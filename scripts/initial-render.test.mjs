@@ -64,3 +64,28 @@ test('data-only isolation preserves original app, language and accessibility ins
    else process.env.UTD_A_ISOLATION_GROUP=previous;
  }
 });
+
+test('G and H retain all startup scripts in their original order without duplicating any',()=>{
+ const html=readFileSync('index.html','utf8');
+ const versions={style:'1111111111111111',data:'2222222222222222',app:'3333333333333333',a11y:'4444444444444444',lang:'5555555555555555'};
+ const input=preloadInitialAssets(html.replace('lang-ny.js?v=002','lang-ny.js?v='+versions.lang),versions);
+ const previous=process.env.UTD_A_ISOLATION_GROUP;
+ try {
+  for(const group of ['G','H']){
+   process.env.UTD_A_ISOLATION_GROUP=group;
+   const output=staticStartupScripts(input,versions);
+   const start=input.indexOf("<script>\n  document.write('<script src=\"data.js");
+   assert.ok(start>=0);
+   assert.equal(output.slice(0,start),input.slice(0,start));
+   const bottom=output.slice(start);
+   const matches=[...bottom.matchAll(/<script src="(data|app|lang-ny|a11y)\.js\?v=/g)];
+   assert.deepEqual(matches.map(m=>m[1]),['data','app','lang-ny','a11y']);
+   assert.equal(bottom.includes("document.write('<script src=\"data.js"),group==='G');
+   assert.ok(bottom.includes('<script src="app.js?v='+versions.app+'"></script>'));
+   for(const file of ['lang-ny','a11y'])assert.ok(bottom.includes("document.write('<script src=\""+file+".js?v="));
+  }
+ } finally {
+  if(previous===undefined)delete process.env.UTD_A_ISOLATION_GROUP;
+  else process.env.UTD_A_ISOLATION_GROUP=previous;
+ }
+});
