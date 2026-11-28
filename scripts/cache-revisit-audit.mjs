@@ -33,7 +33,13 @@ try{
  for(const name of assets){
   const r=await read(new URL(name,root));result.http.push(r.info);
   if(r.info.sha256.slice(0,16)!==new URL(name,root).searchParams.get('v'))throw Error('Asset version mismatch: '+name);
-  if(name.startsWith('data.js?')&&r.info.sha256!==result.publicationBefore.dataSha256)throw Error('Publication data checksum mismatch');
+  if(name.startsWith('data.js?')){
+   if(r.info.sha256!==result.publicationBefore.dataSha256)throw Error('Publication data checksum mismatch');
+   const text=r.bytes.toString('utf8');
+   const stamp=text.match(/^const UTD_DATA_CACHE_REVISION = "([a-f0-9]{64})";\n/);
+   result.dataRevision=stamp?stamp[1]:null;
+   if(stamp&&sha(text.slice(stamp[0].length))!==stamp[1])throw Error('Invalid prediction revision stamp');
+  }
  }
  if(!['app.js','data.js','style.css'].every(name=>assets.some(x=>x.startsWith(name+'?'))))throw Error('Missing critical versioned assets');
  const worker=await read(new URL('OneSignalSDKWorker.js',root),true);result.http.push(worker.info);
@@ -63,7 +69,7 @@ try{
     await p.waitForFunction(()=>document.querySelector('#mainMiniTableBody')?.children.length>0,null,{timeout:30000});
     await p.waitForTimeout(3500);
     const metrics=await p.evaluate(()=>({
-     versions:window.ASSET_VERSIONS,controller:navigator.serviceWorker?.controller?.scriptURL||null,
+     versions:window.ASSET_VERSIONS,dataRevision:typeof UTD_DATA_CACHE_REVISION==='string'?UTD_DATA_CACHE_REVISION:null,controller:navigator.serviceWorker?.controller?.scriptURL||null,
      navigation:performance.getEntriesByType('navigation').map(e=>({domContentLoaded:e.domContentLoadedEventEnd,transferSize:e.transferSize,encodedBodySize:e.encodedBodySize})),
      paint:performance.getEntriesByType('paint').map(e=>({name:e.name,startTime:e.startTime})),
      resources:performance.getEntriesByType('resource').filter(e=>e.name.startsWith(location.origin+'/UTD/')).map(e=>({name:e.name,initiatorType:e.initiatorType,transferSize:e.transferSize,encodedBodySize:e.encodedBodySize,workerStart:e.workerStart}))
@@ -72,6 +78,7 @@ try{
     if(items.some(r=>r.method!=='GET'&&r.method!=='HEAD'))throw Error('Unexpected same-origin write request');
     if(rowErrors(errors))throw Error('Browser errors: '+errors.join('; '));
     if(metrics.versions?.data!==result.publicationBefore.dataSha256.slice(0,16))throw Error('Browser data version differs from pinned publication');
+    if(metrics.dataRevision!==result.dataRevision)throw Error('Browser loaded data revision mismatch');
     const row={device,workerEnabled,round,visit,metrics,requests:items,errors:[...errors]};
     result.observations.push(row);
     console.log('Cache observation '+JSON.stringify({device,workerEnabled,round,visit,controller:metrics.controller,requests:items.length,cacheHits:items.filter(r=>r.cacheEvent||r.fromDiskCache).length,serviceWorkerResponses:items.filter(r=>r.fromServiceWorker).length,encodedBytes:items.reduce((n,r)=>n+(r.encodedDataLength||0),0),errors:row.errors}));
