@@ -50,3 +50,11 @@ export function reuseLocalRanking(app) {
       "    var ranked = getRankedTeams('all');\n    var info = getMyRankedTeam(ranked);\n    if (!info) return null;");
   });
 }
+
+// Select only unregistered images in native selector code. Keep the original
+// per-image error handler, registration timing and full document coverage.
+export function reduceImageFallbackScan(app) {
+  return inFunction(app,'attachImageFallback',s=>replaceOnce(s,
+    "document.querySelectorAll('img').forEach(img => {",
+    "document.querySelectorAll('img:not([data-fallback-listener-added]),img[data-fallback-listener-added=\"\"]').forEach(img => {"));
+}
