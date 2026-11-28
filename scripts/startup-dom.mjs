@@ -59,17 +59,13 @@ export function reduceImageFallbackScan(app) {
     "document.querySelectorAll('img:not([data-fallback-listener-added]),img[data-fallback-listener-added=\"\"]').forEach(img => {"));
 }
 
-// Leave changing values, status transitions, and the live-bar update intact.
-// Avoid reassigning text/markup/attributes only when the live DOM agrees.
+// Skip unchanged language attributes only. Keep the original countdown path:
+// serializing the live HTML on each tick offered no demonstrated benefit.
 export function avoidUnchangedDomWrites(app) {
-  app=inFunction(app,'applyAttrLang',s=>{
+  return inFunction(app,'applyAttrLang',s=>{
     s=replaceOnce(s,"if (v != null) el.title = v;","if (v != null && el.title !== v) el.title = v;");
     s=replaceOnce(s,"if (v != null) el.setAttribute('aria-label', v);","if (v != null && el.getAttribute('aria-label') !== v) el.setAttribute('aria-label', v);");
     return replaceOnce(s,"if (v != null) el.setAttribute('alt', v);","if (v != null && el.getAttribute('alt') !== v) el.setAttribute('alt', v);");
-  });
-  return inFunction(app,'updateAllNextMatchCountdowns',s=>{
-    s=replaceOnce(s,"el.textContent = ddayClockText(kickoffMs);","const text = ddayClockText(kickoffMs);\n      if (el.textContent !== text) el.textContent = text;");
-    return replaceOnce(s,"el.innerHTML = countdownScoreboardHtml(kickoffMs);","const markup = countdownScoreboardHtml(kickoffMs);\n      if (el.innerHTML !== markup) el.innerHTML = markup;");
   });
 }
 
