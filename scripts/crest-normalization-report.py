@@ -27,6 +27,8 @@ rows=[]
 for row in report["rows"]:
     original=before/row["source"];target=after/row["target"]
     assert original.read_bytes()==(after/row["source"]).read_bytes()
+    assert original.stat().st_size==row["sourceBytes"],row["source"]
+    assert target.stat().st_size==row["targetBytes"],row["target"]
     if row["status"]=="normalized":
         assert row["target"]=="utd-crest-"+hashlib.sha256(target.read_bytes()).hexdigest()[:16]+".webp"
         assert row["after"]["extent"]<=.98
@@ -39,4 +41,8 @@ for theme in ("light","dark"):
     page='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UTD crest comparisons</title><style>*{box-sizing:border-box}body{margin:20px;font:15px system-ui,sans-serif;background:'+bg+';color:'+fg+'}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:12px}article{padding:12px;border-radius:8px;background:'+card+'}strong,small{display:block;overflow-wrap:anywhere}small{margin:6px 0 12px}.columns{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}.pair{display:flex;align-items:center;justify-content:space-around;gap:4px;background:linear-gradient(110deg,#06417d 50%,#d91e45 50%);color:white;padding:5px 2px;margin-top:4px}.pair img{width: min(68px,42%);aspect-ratio:1;height:auto;object-fit:contain}.pair span{font-size:10px}</style><h1>UTD optical crest comparison</h1><p>Unchanged Chizumulu SVG on the left of every pair. Before and after use identical image boxes. '+str(len(rows))+' raster club assets; opaque backgrounds are not automatically removed.</p><main>'+''.join(rows)+'</main>'
     (out/(theme+".html")).write_text(page,encoding="utf8")
 (out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
-print("Crest report: "+json.dumps({"total":len(rows),"normalized":len(report["mapping"]),"statuses":{status:sum(r["status"]==status for r in report["rows"]) for status in sorted(set(r["status"] for r in report["rows"]))},"bytesBefore":sum(r["sourceBytes"] for r in report["rows"]),"bytesAfter":sum(r["targetBytes"] for r in report["rows"])}} ,ensure_ascii=False))
+print("Crest report: "+json.dumps({"total":len(rows),"normalized":len(report["mapping"]),"statuses":{status:sum(r["status"]==status for r in report["rows"]) for status in sorted(set(r["status"] for r in report["rows"]))},"bytesBefore":sum(r["sourceBytes"] for r in report["rows"]),"bytesAfter":sum(r["targetBytes"] for r in report["rows"])}, ensure_ascii=False))
+
+# Keep exact per-club metrics available in Actions logs as well as the ZIP.
+for row in report["rows"]:
+    print("Crest detail: "+json.dumps({key:row[key] for key in ("source","target","status","scale","sourceBytes","targetBytes","encoding","maxChannelMeanError")}, ensure_ascii=False))
