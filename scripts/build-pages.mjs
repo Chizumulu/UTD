@@ -1,3 +1,4 @@
+import { optimizeStartupDom } from './startup-dom.mjs';
 import { deferOptionalStats, splitOptionalData, assertNoOptionalDataReference } from './deferred-stats.mjs';
 import { applyResponsiveCrests, applyStaticCrests } from './crest-templates.mjs';
 import { minifyPagesAssets } from './minify-pages-assets.mjs';
@@ -116,7 +117,7 @@ function reserveInitialPanelRows(html) {
 const deferredStats = deferOptionalStats(rawData, readFileSync(appPath,'utf8'));
 const optionalData = splitOptionalData(deferredStats.data);
 writeFileSync(join(output,'data.js'),optionalData.data);
-const splitExport = await splitStandingsExport(releaseInitialPanelRows(renderEarlyHero(optimizeAppLayout(prioritizeInitialRender(applyResponsiveCrests(deferredStats.app, manifest))))));
+const splitExport = await splitStandingsExport(optimizeStartupDom(releaseInitialPanelRows(renderEarlyHero(optimizeAppLayout(prioritizeInitialRender(applyResponsiveCrests(deferredStats.app, manifest)))))));
 const splitCompare = await splitSeasonCompare(splitExport.app);
 const splitTeamMatch = await splitTeamMatchCompare(splitCompare.app);
 const splitPlayers = await splitPlayerModals(splitTeamMatch.app);
