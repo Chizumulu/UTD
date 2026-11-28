@@ -1,0 +1,42 @@
+name: UTD cache and service worker baseline
+on:
+  pull_request:
+    paths:
+      - 'scripts/cache-revisit-audit.mjs'
+      - '.github/workflows/cache-revisit-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cache-revisit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - name: Capture public HTTP headers, content hashes and cold/warm browser visits
+        env:
+          EXPECTED_PUBLICATION: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          set -euo pipefail
+          export CHROME_PATH="$(command -v google-chrome)"
+          mkdir -p cache-audit-results
+          git rev-parse HEAD > cache-audit-results/candidate.txt
+          google-chrome --version > cache-audit-results/chrome.txt
+          node --check scripts/cache-revisit-audit.mjs
+          node scripts/cache-revisit-audit.mjs cache-audit-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cache-revisit-audit
+          path: cache-audit-results/
+          retention-days: 30
