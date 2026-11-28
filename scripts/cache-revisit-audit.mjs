@@ -24,6 +24,7 @@ const result={startedAt:new Date().toISOString(),scope:'public site only, fresh 
 let browser;
 try{
  result.publicationBefore=await publication();
+ if(process.env.EXPECTED_PUBLICATION&&result.publicationBefore.commit!==process.env.EXPECTED_PUBLICATION)throw Error('Live publication does not match PR baseline: '+result.publicationBefore.commit);
  const page=await read(root,true);result.http.push(page.info);
  const html=page.bytes.toString('utf8');
  const assets=[...new Set([...html.matchAll(/(?:src|href)=["'](?:\.\/)?([\w.-]+\.(?:js|css)\?v=[a-f0-9]{16})["']/g)].map(m=>m[1]))];
