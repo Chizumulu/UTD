@@ -12,6 +12,9 @@ on:
       - 'scripts/initial-render.test.mjs'
       - 'scripts/early-hero.mjs'
       - 'scripts/early-hero.test.mjs'
+      - 'scripts/startup-dom.mjs'
+      - 'scripts/startup-dom.test.mjs'
+      - 'scripts/startup-function-profile.mjs'
       - 'scripts/cls-pr149-*.mjs'
       - '.github/workflows/cls-layout-comparison.yml'
   workflow_dispatch:
@@ -47,7 +50,7 @@ jobs:
           python3 -m pip install Pillow==11.3.0
           npm install --no-save --package-lock=false terser@5.44.1 postcss@8.5.6 cssnano@7.1.2 lighthouse@12.8.2 playwright@1.56.1 pngjs@7.0.0 pixelmatch@7.1.0
           (cd "$RUNNER_TEMP/cls-base"; npm install --no-save --package-lock=false terser@5.44.1 postcss@8.5.6 cssnano@7.1.2; node scripts/build-pages.mjs "$RUNNER_TEMP/cls-before/UTD")
-          node --test scripts/early-hero.test.mjs scripts/initial-render.test.mjs scripts/deferred-stats.test.mjs
+          node --test scripts/early-hero.test.mjs scripts/initial-render.test.mjs scripts/deferred-stats.test.mjs scripts/startup-dom.test.mjs
           node scripts/build-pages.mjs "$RUNNER_TEMP/cls-after/UTD"
       - name: Archive exact build bytes
         run: |
@@ -138,6 +141,54 @@ jobs:
         with:
           name: cls-part-${{ matrix.suite }}
           path: ${{ runner.temp }}/cls-results/
+          retention-days: 30
+  profile-functions:
+    if: github.head_ref == 'perf/long-task-dom'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: cls-build
+          path: ${{ runner.temp }}
+      - name: Restore and verify exact build, profile functions in separate browser runs
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          sha256sum -c cls-build.sha256
+          tar -xf cls-build.tar
+          test "$(cat cls-results/candidate.txt)" = "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)"
+          cd "$GITHUB_WORKSPACE"
+          npm install --no-save --package-lock=false playwright@1.56.1
+          export CHROME_PATH="$(command -v google-chrome)"
+          mkdir -p "$RUNNER_TEMP/function-profile"
+          cp "$RUNNER_TEMP/cls-results/candidate.txt" "$RUNNER_TEMP/function-profile/candidate.txt"
+          node scripts/lighthouse-comparison-server.mjs "$RUNNER_TEMP/cls-before" 8081 > "$RUNNER_TEMP/function-profile/server-before.log" 2>&1 &
+          p1=$!
+          node scripts/lighthouse-comparison-server.mjs "$RUNNER_TEMP/cls-after" 8082 > "$RUNNER_TEMP/function-profile/server-after.log" 2>&1 &
+          p2=$!
+          trap 'kill "$p1" "$p2" 2>/dev/null || true' EXIT
+          for port in 8081 8082; do
+            for i in {1..180}; do
+              if curl -fsS "http://127.0.0.1:$port/UTD/" -o /dev/null; then break; fi
+              sleep 1
+            done
+            curl -fsS "http://127.0.0.1:$port/UTD/" -o /dev/null
+          done
+          node scripts/startup-function-profile.mjs "$RUNNER_TEMP/function-profile"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: startup-function-profile
+          path: ${{ runner.temp }}/function-profile/
           retention-days: 30
   compare:
     if: always() && needs.build.result != 'skipped'
