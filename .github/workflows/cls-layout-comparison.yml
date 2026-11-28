@@ -49,6 +49,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Preflight Python syntax before expensive builds
+        run: |
+          python3 -m py_compile scripts/normalize-club-crests.py scripts/test-normalize-club-crests.py scripts/crest-normalization-report.py scripts/generate-crest-assets.py scripts/test-crest-assets.py scripts/cls-parallel-validate.py
       - name: Build pinned baseline and exact candidate
         run: |
           set -euo pipefail
@@ -82,6 +85,18 @@ jobs:
            }
           }finally{await browser.close()}
           JS
+      - name: Verify all crest review outputs are present
+        if: github.head_ref == 'design/crest-optical-normalization'
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/crest-review"
+          test -s "$root/report.json"
+          for theme in light dark; do
+            test -s "$root/$theme.html"
+            for width in 390 768 1440; do
+              test -s "$root/$width-$theme.png"
+            done
+          done
       - uses: actions/upload-artifact@v4
         if: always() && github.head_ref == 'design/crest-optical-normalization'
         with:
