@@ -1,9 +1,10 @@
-name: UTD A isolation 80
+name: UTD A controlled follow-up 64
 on:
   pull_request:
     paths:
       - '.github/workflows/a-isolation.yml'
       - 'scripts/a-isolation-lighthouse.mjs'
+      - 'scripts/a-isolation-controlled-flags.json'
       - 'scripts/initial-render.mjs'
       - 'scripts/deferred-stats.mjs'
       - 'scripts/build-pages.mjs'
@@ -35,7 +36,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Build five variants and measure 40 samples
+      - name: Build four variants and measure 32 samples
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/a-results"
@@ -47,7 +48,7 @@ jobs:
           port=8081
           git worktree add --detach "$RUNNER_TEMP/a-base" "${{ github.event.pull_request.base.sha }}"
           (cd "$RUNNER_TEMP/a-base"; npm install --no-save --package-lock=false terser@5.44.1 postcss@8.5.6 cssnano@7.1.2; node scripts/build-pages.mjs "$RUNNER_TEMP/a-A/UTD")
-          for group in A B C D E; do
+          for group in A D E F; do
             if [ "$group" != A ]; then UTD_A_ISOLATION_GROUP="$group" node scripts/build-pages.mjs "$RUNNER_TEMP/a-$group/UTD"; fi
             node scripts/lighthouse-comparison-server.mjs "$RUNNER_TEMP/a-$group" "$port" > "$RUNNER_TEMP/a-results/server-$group.log" 2>&1 &
             for i in {1..60}; do
@@ -61,7 +62,7 @@ jobs:
             node scripts/lighthouse-comparison-compression-check.mjs "$port" "$RUNNER_TEMP/a-results/compression-$group.json"
             port=$((port+1))
           done
-          node scripts/a-isolation-lighthouse.mjs "$RUNNER_TEMP/a-results" "${{ matrix.profile }}" "$GITHUB_WORKSPACE/scripts/lighthouse-comparison-flags.json"
+          node scripts/a-isolation-lighthouse.mjs "$RUNNER_TEMP/a-results" "${{ matrix.profile }}" "$GITHUB_WORKSPACE/scripts/a-isolation-controlled-flags.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
