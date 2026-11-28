@@ -240,14 +240,12 @@ jobs:
             done
             curl -fsS "http://127.0.0.1:$port/UTD/" -o /dev/null
           done
-          CACHE_AUDIT_ROOT=http://127.0.0.1:8081/UTD/ EXPECTED_PUBLICATION="$BEFORE_SHA" node scripts/cache-revisit-audit.mjs "$RUNNER_TEMP/cache-pair/before" &
-          a=$!
-          CACHE_AUDIT_ROOT=http://127.0.0.1:8082/UTD/ EXPECTED_PUBLICATION="$AFTER_SHA" node scripts/cache-revisit-audit.mjs "$RUNNER_TEMP/cache-pair/after" &
-          b=$!
-          failed=0
-          wait "$a" || failed=1
-          wait "$b" || failed=1
-          test "$failed" -eq 0
+          for asset in OneSignalSDKWorker.js push-client.js push-config.js match-alert-onboarding.js; do
+            cmp "$RUNNER_TEMP/cls-before/UTD/$asset" "$RUNNER_TEMP/cls-after/UTD/$asset"
+          done
+          # Avoid competing browsers on the same runner. Other test jobs run in parallel.
+          CACHE_AUDIT_ROOT=http://127.0.0.1:8081/UTD/ EXPECTED_PUBLICATION="$BEFORE_SHA" node scripts/cache-revisit-audit.mjs "$RUNNER_TEMP/cache-pair/before"
+          CACHE_AUDIT_ROOT=http://127.0.0.1:8082/UTD/ EXPECTED_PUBLICATION="$AFTER_SHA" node scripts/cache-revisit-audit.mjs "$RUNNER_TEMP/cache-pair/after"
           node scripts/cache-revisit-compare.mjs "$RUNNER_TEMP/cache-pair/before/report.json" "$RUNNER_TEMP/cache-pair/after/report.json" "$RUNNER_TEMP/cache-pair/summary.json" "$BEFORE_SHA" "$AFTER_SHA"
       - uses: actions/upload-artifact@v4
         if: always()
