@@ -684,6 +684,81 @@ try{
    assert.deepEqual(faults,[]);
   }finally{await ctx.close()}
  });
+ if(base.hostname==='127.0.0.1')await run('head-to-head actual UI: Mafu, all opponents, and 105 league pairs',async()=>{
+  const summary=[];
+  const mine='Chizumulu United FC',mafu='Mafu Stars FC';
+  for(const mobile of [false,true])for(const lang of ['ko','en']){
+   const label=(mobile?'mobile-390':'desktop-1440')+'-'+lang;
+   const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage(),faults=[];
+   p.on('pageerror',e=>faults.push(e.message));
+   try{
+    await p.goto(new URL('?lang='+lang+'#/compare/chizumulu-united-fc/mafu-stars-fc',base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await visible(p,'#teamCompareBody .tc-h2h-card');
+    await p.waitForFunction(()=>document.querySelector('#tcSelectA')?.value==='Chizumulu United FC'&&document.querySelector('#tcSelectB')?.value==='Mafu Stars FC');
+    const audit=await p.evaluate(()=>{
+     const histories=computeH2HHistory().map(r=>({key:r.key,played:r.played,won:r.won,drawn:r.drawn,lost:r.lost,gf:r.goalsFor,ga:r.goalsAgainst,season:r.matches.filter(m=>m.source==='season').map(m=>({id:m.fixtureId,week:m.weekNum,gf:m.myGoals,ga:m.oppGoals})),memoDuplicates:r.matches.filter(m=>m.source!=='season'&&m.source!=='cup'&&isCurrentH2HLeagueMemo(m.comp)).length}));
+     let pairs=0,legs=0;
+     for(let i=0;i<leagueData.length;i++)for(let j=i+1;j<leagueData.length;j++){
+      const a=leagueData[i],b=leagueData[j],rows=computeTeamSeasonMeetings(a.nameEn,a.nameKo,b.nameEn,b.nameKo);
+      if(rows.length>2||new Set(rows.map(m=>JSON.stringify([m.homeEn,m.awayEn]))).size!==rows.length)throw Error('Duplicate league legs '+a.nameEn+' / '+b.nameEn);
+      pairs++;legs+=rows.length;
+     }
+     return {histories,pairs,legs};
+    });
+    assert.equal(audit.pairs,105);
+    assert.equal(audit.legs,210);
+    assert.ok(audit.histories.every(r=>r.memoDuplicates===0));
+    const card=p.locator('#teamCompareBody .tc-h2h-card');
+    async function verifyRecord(expected){
+     const list=card.locator('.mc-prior-list .mc-prior-row');
+     await list.first().waitFor({state:'visible',timeout:15000});
+     assert.equal(await list.count(),expected.played,'wrong rendered history row count '+expected.key);
+     for(const [cls,n] of [['w',expected.won],['d',expected.drawn],['l',expected.lost]]){
+      assert.equal(Number(await card.locator('.mc-prior-wdl-'+cls+' b').innerText()),n,'wrong rendered WDL '+expected.key);
+      assert.equal(await list.filter({has:p.locator('.mc-prior-badge-'+cls)}).count(),n,'wrong result badges '+expected.key);
+     }
+     const note=await card.locator('.tc-note').last().innerText();
+     assert.ok(lang==='ko'?note.includes(expected.gf+'득점 '+expected.ga+'실점'):note.includes(expected.gf+' for, '+expected.ga+' against'),'wrong rendered goals '+expected.key);
+     assert.equal((await card.locator('.mc-prior-title').innerText()).trim(),lang==='ko'?'역대 상대전적':'All-time Head-to-Head');
+     return await list.allTextContents();
+    }
+    const expected=audit.histories.find(r=>r.key===mafu);
+    assert.ok(expected,'Mafu history missing');
+    assert.equal(expected.season.length,2,'Mafu season legs missing or duplicated');
+    assert.deepEqual(expected.season.map(m=>[m.gf,m.ga]).sort(),[[0,1],[3,0]],'Mafu official results incorrect');
+    const rows=await verifyRecord(expected);
+    const currentRows=rows.filter(r=>r.includes('26/27')&&!/cup|컵/i.test(r));
+    assert.equal(currentRows.length,2,'duplicate current season Mafu row');
+    const latest=await card.locator('.tc-h2h-match:not(.is-upcoming)').first().innerText();
+    assert.match(latest,/3\s*:\s*0/);
+    assert.match(latest,lang==='ko'?/19주차/:/Week 19/i);
+    await card.screenshot({path:join(out,'h2h-mafu-'+label+'.png'),animations:'disabled'});
+    await p.locator('#tcSwapBtn').click();
+    assert.equal(await p.locator('#tcSelectA').inputValue(),mafu);
+    assert.equal(await p.locator('#tcSelectB').inputValue(),mine);
+    await verifyRecord(expected);
+    await p.locator('#tcSwapBtn').click();
+    // Exercise the actual rendered list and totals for every tracked opponent
+    // in addition to all 105 pairs being checked inside the browser.
+    let rendered=1;
+    if(!mobile&&lang==='ko'){
+     for(const r of audit.histories.filter(r=>r.key!==mafu)){
+      if(!await p.locator('#tcSelectB option').evaluateAll((opts,key)=>opts.some(o=>o.value===key),r.key))continue;
+      await p.locator('#tcSelectB').selectOption(r.key);
+      await verifyRecord(r);
+      rendered++;
+     }
+    }
+    assert.deepEqual(faults,[]);
+    summary.push({label,pairs:audit.pairs,legs:audit.legs,rendered,mafu:expected,rows,latest});
+   }finally{await ctx.close()}
+  }
+  writeFileSync(join(out,'h2h-browser-audit.json'),JSON.stringify(summary,null,2)+'\n');
+  console.log('H2H browser audit: '+JSON.stringify(summary.map(({label,pairs,legs,rendered,mafu})=>({label,pairs,legs,rendered,played:mafu.played,won:mafu.won,drawn:mafu.drawn,lost:mafu.lost,gf:mafu.gf,ga:mafu.ga}))));
+ });
  if(base.hostname==='127.0.0.1')await run('season comparison loads only on compare tab, retries, and supports direct route',async()=>{
   for(const direct of [false,true]){
    const ctx=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
