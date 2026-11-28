@@ -52,17 +52,26 @@ test('B4 preserves the actual error callback and existing registration checks',(
   assert.equal(functionSource('attachImageFallback').replace('img:not([data-fallback-listener-added]),img[data-fallback-listener-added=""]','img'),before);
 });
 
-test('B5 unchanged countdown markup does not replace DOM; state transitions and live bar still update',()=>{
-  let text='same',html='same',writes=0,liveCalls=0,markup='same';
-  const mk=(type)=>({getAttribute:()=>String(Date.now()+60000),classList:{toggle:()=>{}},get textContent(){return text},set textContent(v){writes++;text=v},get innerHTML(){return html},set innerHTML(v){writes++;html=v}});
-  const a=mk('text'),b=mk('html');
-  const ctx={document:{querySelectorAll:s=>s.startsWith('.nmh')?[a]:[b]},ddayClockText:()=>markup,countdownScoreboardHtml:()=>markup,updateNextMatchLiveBar:()=>liveCalls++};
-  runInNewContext(functionSource('updateAllNextMatchCountdowns'),ctx);
-  ctx.updateAllNextMatchCountdowns();
-  assert.equal(writes,0);
-  markup='changed';
-  ctx.updateAllNextMatchCountdowns();
+test('B5 preserves the original countdown implementation exactly',()=>{
+  const name='function updateAllNextMatchCountdowns(';
+  const i=original.indexOf(name),j=original.indexOf('\n  }',i);
+  assert.ok(i>=0&&j>i);
+  assert.equal(functionSource('updateAllNextMatchCountdowns'),original.slice(i,j+4));
+});
+test('B5 language attributes skip only identical values and retain theme synchronization',()=>{
+  let writes=0,themes=0;
+  const make=(key,current,next)=>({
+    value:current,get title(){return this.value},set title(v){writes++;this.value=v},
+    getAttribute(name){return name.startsWith('data-')?next:this.value},
+    setAttribute(name,v){assert.equal(name,key);writes++;this.value=v}
+  });
+  const title=make('title','old','new'),aria=make('aria-label','same','same'),alt=make('alt','old','new');
+  const ctx={isKorean:true,document:{querySelectorAll:s=>s.includes('data-title')?[title]:s.includes('data-aria')?[aria]:[alt]},applyTheme:()=>themes++,isDarkTheme:()=>false};
+  runInNewContext(functionSource('applyAttrLang'),ctx);
+  ctx.applyAttrLang();
   assert.equal(writes,2);
-  assert.equal(liveCalls,2);
+  assert.equal(title.value,'new');assert.equal(alt.value,'new');assert.equal(aria.value,'same');
+  ctx.applyAttrLang();
+  assert.equal(writes,2);assert.equal(themes,2);
 });
 test('transforms fail closed on unexpected source',()=>assert.throws(()=>optimizeStartupDom('invalid')));
