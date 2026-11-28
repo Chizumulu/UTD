@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
+import {createContext,runInContext,runInNewContext} from 'node:vm';
 import {stampPredictionData,protectPredictionCache,protectPredictionWorker} from './prediction-cache-coherence.mjs';
 const rawWorker=readFileSync('predict-worker.js','utf8');
 const rawApp=readFileSync('app.js','utf8');
@@ -23,16 +23,12 @@ test('worker loads matching data and returns loaded revision, rejects stale cach
  function boot(stamped,expected){
   const messages=[];
   const ctx={URLSearchParams,self:{location:{search:'?dataV=abcdef&dataRev='+expected},postMessage:m=>messages.push(m)}};
-  ctx.importScripts=url=>{assert.equal(url,'data.js?v=abcdef');runInNewContext(stamped.data,ctx)};
-  // Use a single context so classic-script lexical bindings are shared.
-  const vm=awaitContext(ctx);
-  vm.importScripts=url=>{assert.equal(url,'data.js?v=abcdef');runInNewContext(stamped.data,vm)};
-  runInNewContext(worker,vm);
+  const vm=createContext(ctx);
+  vm.importScripts=url=>{assert.equal(url,'data.js?v=abcdef');runInContext(stamped.data,vm)};
+  runInContext(worker,vm);
   vm.self.onmessage({data:{requestId:1,iterations:1}});
   return messages[0];
  }
- // runInNewContext(contextObject) contextifies the same object on first use.
- function awaitContext(c){return c}
  assert.equal(boot(a,a.revision).result,42);
  assert.equal(boot(a,a.revision).dataRevision,a.revision);
  assert.throws(()=>boot(a,b.revision),/revision mismatch/);
