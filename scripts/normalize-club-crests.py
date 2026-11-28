@@ -5,7 +5,7 @@ import json
 import math
 import re
 from pathlib import Path
-from PIL import Image, ImageOps, ImageDraw
+from PIL import Image, ImageOps, ImageChops, ImageStat
 
 # Current league, historic opponents, cup and loan club assets. Never infer from
 # arbitrary photos, sponsor images or competition emblems.
@@ -47,6 +47,33 @@ def normalize(image):
     canvas.paste(crop,((side-crop.width)//2,(side-crop.height)//2))
     return canvas,"normalized"
 
+def encode_crest(candidate, budget):
+    stream=io.BytesIO()
+    candidate.save(stream,"WEBP",lossless=True,method=6,exact=True)
+    lossless=stream.getvalue()
+    with Image.open(io.BytesIO(lossless)) as check:
+        assert check.convert("RGBA").tobytes()==candidate.tobytes()
+    if len(lossless)<=budget:
+        return lossless,"lossless",0
+    alpha=candidate.getchannel("A")
+    options=[]
+    # Existing responsive WebP quality is 88. Prefer higher quality for the
+    # normalized full-size fallback; never sacrifice silhouette/alpha.
+    for quality in (94,90,88):
+        stream=io.BytesIO()
+        candidate.save(stream,"WEBP",quality=quality,method=6,alpha_quality=100,exact=True)
+        encoded=stream.getvalue()
+        with Image.open(io.BytesIO(encoded)) as opened:
+            decoded=opened.convert("RGBA")
+        if decoded.getchannel("A").tobytes()!=alpha.tobytes():
+            continue
+        error=max(ImageStat.Stat(ImageChops.difference(candidate.convert("RGB"),decoded.convert("RGB")),alpha).mean)
+        if error<=5:
+            options.append((encoded,"webp-q"+str(quality),error))
+            if len(encoded)<=budget:
+                return options[-1]
+    return min(options+[(lossless,"lossless",0)],key=lambda v:len(v[0]))
+
 def replace_refs(text, mapping):
     if not mapping:
         return text
@@ -70,21 +97,18 @@ def generate(root):
         candidate,status=normalize(image)
         after=metrics(candidate)
         if status=="normalized":
-            # Lossless encoding preserves all artwork pixel values.
-            stream=io.BytesIO()
-            candidate.save(stream,"WEBP",lossless=True,method=6,exact=True)
-            encoded=stream.getvalue()
+            encoded,encoding,error=encode_crest(candidate,len(original_bytes))
             target="utd-crest-"+hashlib.sha256(encoded).hexdigest()[:16]+".webp"
             (root/target).write_bytes(encoded)
             mapping[name]=target
-            with Image.open(root/target) as check:
-                assert check.convert("RGBA").tobytes()==candidate.tobytes()
         else:
             target=name
+            encoding,error='original',0
         assert original.read_bytes()==original_bytes
         rows.append({"source":name,"target":target,"status":status,"before":before,
                      "after":after,"scale":after["extent"]/before["extent"],
-                     "sourceBytes":len(original_bytes),"targetBytes":(root/target).stat().st_size})
+                     "sourceBytes":len(original_bytes),"targetBytes":(root/target).stat().st_size,
+                     "encoding":encoding,"maxChannelMeanError":error})
     # All consumers share the same generated filename (including historic maps
     # and loan/cup fields). Exact quoted local paths only; no global substring
     # substitutions, remote URLs, CSS dimensions, or source edits.
