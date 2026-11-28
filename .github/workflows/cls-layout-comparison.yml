@@ -6,6 +6,9 @@ on:
       - 'index.html'
       - 'style.css'
       - 'scripts/build-pages.mjs'
+      - 'scripts/normalize-club-crests.py'
+      - 'scripts/test-normalize-club-crests.py'
+      - 'scripts/crest-normalization-report.py'
       - 'scripts/deferred-stats.mjs'
       - 'scripts/deferred-stats.test.mjs'
       - 'scripts/initial-render.mjs'
@@ -31,7 +34,7 @@ permissions:
   contents: read
 jobs:
   build:
-    if: github.head_ref == 'ci/parallel-performance' || startsWith(github.head_ref, 'perf/') || github.event_name == 'workflow_dispatch'
+    if: github.head_ref == 'ci/parallel-performance' || startsWith(github.head_ref, 'perf/') || github.head_ref == 'design/crest-optical-normalization' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -58,6 +61,33 @@ jobs:
           (cd "$RUNNER_TEMP/cls-base"; npm install --no-save --package-lock=false terser@5.44.1 postcss@8.5.6 cssnano@7.1.2; node scripts/build-pages.mjs "$RUNNER_TEMP/cls-before/UTD")
           node --test scripts/early-hero.test.mjs scripts/initial-render.test.mjs scripts/deferred-stats.test.mjs scripts/startup-dom.test.mjs scripts/prediction-cache-coherence.test.mjs scripts/push-cache-isolation.test.mjs
           node scripts/build-pages.mjs "$RUNNER_TEMP/cls-after/UTD"
+      - name: Verify club crest geometry and produce full comparison sheets
+        if: github.head_ref == 'design/crest-optical-normalization'
+        run: |
+          python3 scripts/test-normalize-club-crests.py
+          python3 scripts/test-crest-assets.py
+          python3 scripts/crest-normalization-report.py "$RUNNER_TEMP/cls-before/UTD" "$RUNNER_TEMP/cls-after/UTD" "$RUNNER_TEMP/crest-review"
+          CHROME_PATH="$(command -v google-chrome)" node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import {pathToFileURL} from 'node:url';
+          const root=process.env.RUNNER_TEMP+'/crest-review';
+          const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--no-sandbox']});
+          try{
+           for(const width of [390,768,1440]) for(const theme of ['light','dark']){
+            const page=await browser.newPage({viewport:{width,height:900},deviceScaleFactor:1});
+            await page.goto(pathToFileURL(root+'/'+theme+'.html').href);
+            await page.evaluate(()=>Promise.all([...document.images].map(i=>i.decode())));
+            await page.screenshot({path:root+'/'+width+'-'+theme+'.png',fullPage:true});
+            await page.close();
+           }
+          }finally{await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always() && github.head_ref == 'design/crest-optical-normalization'
+        with:
+          name: crest-normalization-review
+          path: ${{ runner.temp }}/crest-review/
+          retention-days: 30
       - name: Archive exact build bytes
         run: |
           cd "$RUNNER_TEMP"
