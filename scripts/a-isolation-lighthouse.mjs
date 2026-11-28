@@ -2,7 +2,7 @@ import {auditSample} from './lighthouse-comparison-retry.mjs';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 const [dir,profile,flagsPath]=process.argv.slice(2);
-const groups=['A','B','C','D','E'];
+const groups=['A','D','E','F'];
 if(!['mobile','desktop'].includes(profile))throw Error('Invalid profile');
 mkdirSync(dir,{recursive:true});
 const rows=[];
@@ -14,6 +14,10 @@ try {
   for(const side of order){
    await auditSample({dir,profile,side,index,port:8081+groups.indexOf(side),flagsPath});
    const r=JSON.parse(readFileSync(join(dir,profile+'-'+side+'-'+index+'.json'),'utf8'));
+   const blocked=r.configSettings.blockedUrlPatterns||[];
+   for(const pattern of ['*://api.chizumulu.net/*','*://api.open-meteo.com/*','*://myhits.vercel.app/*','*://utd-match-push.likey00700.workers.dev/*']) if(!blocked.includes(pattern))throw Error('Controlled profile missing block: '+pattern);
+   const requests=r.audits['network-requests'].details.items;
+   if(requests.some(x=>/^(api\.chizumulu\.net|api\.open-meteo\.com|myhits\.vercel\.app|utd-match-push\.likey00700\.workers\.dev)$/.test(new URL(x.url).hostname)&&x.statusCode>=200&&x.statusCode<400))throw Error('Live request leaked into controlled measurement');
    const metrics={score:r.categories.performance.score*100};
    for(const key of keys)metrics[key]=r.audits[key].numericValue;
    if(Object.values(metrics).some(v=>!Number.isFinite(v)))throw Error('Invalid metric');
@@ -28,4 +32,4 @@ try {
  writeFileSync(join(dir,'summary.json'),JSON.stringify({rows,summary},null,2));
  console.log(JSON.stringify(summary));
 }
-if(groups.some(g=>rows.filter(r=>r.side===g).length!==8)||rows.length!==40)throw Error('Expected 40 valid samples per profile');
+if(groups.some(g=>rows.filter(r=>r.side===g).length!==8)||rows.length!==32)throw Error('Expected 32 valid samples per profile');
