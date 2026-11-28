@@ -59,6 +59,7 @@ for (const file of files) {
   mkdirSync(dirname(destination), { recursive: true });
   copyFileSync(file, destination);
 }
+execFileSync('python3', ['scripts/normalize-club-crests.py', output], {stdio:'inherit'});
 execFileSync('python3', ['scripts/generate-crest-assets.py', output], {stdio:'inherit'});
 execFileSync('python3', ['scripts/optimize-player-png.py', output], {stdio:'inherit'});
 const manifest = JSON.parse(readFileSync(join(output,'crest-manifest.json'),'utf8'));
@@ -115,7 +116,7 @@ function reserveInitialPanelRows(html) {
   const style = '<style>@media(max-width:720px){html:not([data-initial-deep-link]) #nmCupPanel[data-initial-panel][hidden],html:not([data-initial-deep-link]) #promoRaceStrip[data-initial-panel][hidden]{display:block!important;box-sizing:border-box;min-height:var(--m-row-h,32px);margin-top:var(--m-row-gap,6px);margin-bottom:0;padding-block:0;pointer-events:none;}html:not([data-initial-deep-link]) [data-initial-panel][hidden]::before{content:"";display:block;width:45%;height:8px;margin:11px auto;border-radius:4px;background:currentColor;opacity:.12;}}</style>';
   return html.replace('</head>','<script>if(location.hash)document.documentElement.setAttribute("data-initial-deep-link","");</script>'+style+'</head>');
 }
-const deferredStats = deferOptionalStats(rawData, readFileSync(appPath,'utf8'));
+const deferredStats = deferOptionalStats(readFileSync(join(output,'data.js'),'utf8'), readFileSync(appPath,'utf8'));
 const optionalData = splitOptionalData(deferredStats.data);
 writeFileSync(join(output,'data.js'),stampPredictionData(optionalData.data).data);
 const predictWorkerPath = join(output,'predict-worker.js');
@@ -162,7 +163,7 @@ function assetVersion(file) {
   return createHash('sha256').update(readFileSync(join(output,file))).digest('hex').slice(0, 16);
 }
 
-const source = readFileSync('index.html', 'utf8');
+const source = readFileSync(join(output,'index.html'), 'utf8');
 const versionBlock = /window\.ASSET_VERSIONS\s*=\s*\{[^}]*\}/;
 const block = source.match(versionBlock);
 if (!block) throw new Error('window.ASSET_VERSIONS was not found in index.html');
