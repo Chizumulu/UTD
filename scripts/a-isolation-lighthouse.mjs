@@ -2,7 +2,7 @@ import {auditSample} from './lighthouse-comparison-retry.mjs';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 const [dir,profile,flagsPath]=process.argv.slice(2);
-const groups=['A','D','E','F'];
+const groups=['A','E','G','H'];
 if(!['mobile','desktop'].includes(profile))throw Error('Invalid profile');
 mkdirSync(dir,{recursive:true});
 const rows=[];
