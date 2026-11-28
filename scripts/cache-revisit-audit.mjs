@@ -5,7 +5,8 @@ import {createHash} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 const [out='cache-audit-results']=process.argv.slice(2);
-const root=new URL('https://chizumulu.github.io/UTD/');
+const root=new URL(process.env.CACHE_AUDIT_ROOT||'https://chizumulu.github.io/UTD/');
+if(root.pathname!=='/UTD/'||!(root.origin==='https://chizumulu.github.io'||root.hostname==='127.0.0.1'))throw Error('Unsupported cache audit root');
 mkdirSync(out,{recursive:true});
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 async function read(url, fresh=false){
@@ -20,8 +21,9 @@ async function publication(){
  if(!/^[0-9a-f]{40}$/.test(m.commit)||!/^[0-9a-f]{64}$/.test(m.dataSha256))throw Error('Invalid publication manifest');
  return m;
 }
-const result={startedAt:new Date().toISOString(),scope:'public site only, fresh isolated Chromium contexts, no push subscription',http:[],observations:[]};
+const result={startedAt:new Date().toISOString(),scope:'fresh isolated Chromium contexts, page-target network records, no push subscription',root:root.href,http:[],observations:[]};
 let browser;
+const rowErrors=errors=>errors.length>0;
 try{
  result.publicationBefore=await publication();
  if(process.env.EXPECTED_PUBLICATION&&result.publicationBefore.commit!==process.env.EXPECTED_PUBLICATION)throw Error('Live publication does not match PR baseline: '+result.publicationBefore.commit);
@@ -36,6 +38,7 @@ try{
  if(!['app.js','data.js','style.css'].every(name=>assets.some(x=>x.startsWith(name+'?'))))throw Error('Missing critical versioned assets');
  const worker=await read(new URL('OneSignalSDKWorker.js',root),true);result.http.push(worker.info);
  result.workerSource={hasFetchHandler:/addEventListener\s*\(\s*["']fetch["']|\.onfetch\s*=/.test(worker.bytes.toString()),hasPushHandler:/addEventListener\s*\(\s*["']push["']/.test(worker.bytes.toString())};
+ if(result.workerSource.hasFetchHandler||!result.workerSource.hasPushHandler)throw Error('Push worker network policy changed');
  browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
  for(const device of ['mobile','desktop'])for(const workerEnabled of [false,true])for(let round=1;round<=2;round++){
   const mobile=device==='mobile';
@@ -44,7 +47,7 @@ try{
    const p=await ctx.newPage(),cdp=await ctx.newCDPSession(p);
    await cdp.send('Network.enable');
    // CDP blocking, not Playwright routing: leave HTTP cache enabled.
-   await cdp.send('Network.setBlockedURLs',{urls:['*://*.google-analytics.com/*','*://*.googletagmanager.com/*','*://*.clarity.ms/*','*://utd-match-push.likey00700.workers.dev/*']});
+   await cdp.send('Network.setBlockedURLs',{urls:['*://*.google-analytics.com/*','*://*.googletagmanager.com/*','*://*.clarity.ms/*','*://utd-match-push.likey00700.workers.dev/*','*://api.chizumulu.net/*','*://api.open-meteo.com/*','*://myhits.vercel.app/*']});
    await cdp.send('Network.setCacheDisabled',{cacheDisabled:false});
    await cdp.send('Emulation.setCPUThrottlingRate',{rate:mobile?4:1});
    let phase='cold',requests=new Map(),errors=[];
@@ -67,6 +70,7 @@ try{
     }));
     const items=[...requests.values()];
     if(items.some(r=>r.method!=='GET'&&r.method!=='HEAD'))throw Error('Unexpected same-origin write request');
+    if(rowErrors(errors))throw Error('Browser errors: '+errors.join('; '));
     if(metrics.versions?.data!==result.publicationBefore.dataSha256.slice(0,16))throw Error('Browser data version differs from pinned publication');
     const row={device,workerEnabled,round,visit,metrics,requests:items,errors:[...errors]};
     result.observations.push(row);
@@ -79,7 +83,7 @@ try{
        await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('Worker activation timeout')),15000))]);
        return (await navigator.serviceWorker.getRegistration('/UTD/'))?.active?.scriptURL;
       });
-      if(!controller?.endsWith('/UTD/OneSignalSDKWorker.js'))throw Error('Unexpected active worker');
+      if(controller!==new URL('OneSignalSDKWorker.js',root).href)throw Error('Unexpected active worker');
     }
     if(visit==='cold')await p.goto('about:blank');
    }
