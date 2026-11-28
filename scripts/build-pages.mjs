@@ -115,7 +115,7 @@ function reserveInitialPanelRows(html) {
 }
 // Isolation groups are measurement-only; production retains all changes.
 const isolationGroup = process.env.UTD_A_ISOLATION_GROUP || 'E';
-if (!['B','C','D','E'].includes(isolationGroup)) throw Error('Unknown A isolation group');
+if (!['B','C','D','E','F'].includes(isolationGroup)) throw Error('Unknown A isolation group');
 const deferEnabled = ['B','E'].includes(isolationGroup);
 const splitEnabled = ['C','E'].includes(isolationGroup);
 const deferredStats = deferEnabled ? deferOptionalStats(rawData, readFileSync(appPath,'utf8')) : {data:rawData,app:readFileSync(appPath,'utf8')};
