@@ -31,3 +31,22 @@ export function avoidEarlyPreviewMove(app) {
     'function renderNextMatchStrip(reuseEarlyHero = false) {\n    nmpDetachCard();',
     'function renderNextMatchStrip(reuseEarlyHero = false) {\n    if (!reuseEarlyHero) nmpDetachCard();');
 }
+
+// Reuse a fresh ranking within one synchronous function, not across events.
+// Each caller outside these functions still computes a fresh ranking.
+export function reuseLocalRanking(app) {
+  app=inFunction(app,'getMyRankedTeam',s=>replaceOnce(s,
+    "function getMyRankedTeam() {\n    const ranked = getRankedTeams('all');",
+    "function getMyRankedTeam(ranked = getRankedTeams('all')) {"));
+  app=inFunction(app,'renderPromoRaceStrip',s=>replaceOnce(s,
+    "      const info = getMyRankedTeam();\n      const ranked = getRankedTeams('all');",
+    "      const ranked = getRankedTeams('all');\n      const info = getMyRankedTeam(ranked);"));
+  app=inFunction(app,'renderNextMatchStripInner',s=>{
+    s=replaceOnce(s,"    const info = getMyRankedTeam();","    const ranked = getRankedTeams('all');\n    const info = getMyRankedTeam(ranked);");
+    return replaceOnce(s,"    const ranked = getRankedTeams('all');\n    const oppIdx","    const oppIdx");
+  });
+  return inFunction(app,'getMyClinchState',s=>{
+    return replaceOnce(s,"    var info = getMyRankedTeam();\n    if (!info) return null;\n    var ranked = getRankedTeams('all');",
+      "    var ranked = getRankedTeams('all');\n    var info = getMyRankedTeam(ranked);\n    if (!info) return null;");
+  });
+}
