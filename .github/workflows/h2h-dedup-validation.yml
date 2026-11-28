@@ -1,0 +1,35 @@
+name: Head-to-head deduplication validation
+
+on:
+  pull_request:
+    paths:
+      - 'data.js'
+      - 'app.js'
+      - 'scripts/h2h-dedup.test.mjs'
+      - '.github/workflows/h2h-dedup-validation.yml'
+      - '.github/workflows/deploy-pages.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'data.js'
+      - 'app.js'
+      - 'scripts/h2h-dedup.test.mjs'
+      - '.github/workflows/h2h-dedup-validation.yml'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node --check data.js
+      - run: node --check app.js
+      - name: Audit all club pairs and reject duplicate head-to-head records
+        run: node --test scripts/h2h-dedup.test.mjs
