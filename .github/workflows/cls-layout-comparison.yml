@@ -15,6 +15,12 @@ on:
       - 'scripts/startup-dom.mjs'
       - 'scripts/startup-dom.test.mjs'
       - 'scripts/startup-function-profile.mjs'
+      - 'scripts/prediction-cache-coherence.mjs'
+      - 'scripts/prediction-cache-coherence.test.mjs'
+      - 'scripts/cache-revisit-audit.mjs'
+      - 'scripts/cache-revisit-compare.mjs'
+      - 'scripts/push-cache-isolation.test.mjs'
+      - 'scripts/lighthouse-comparison-server.mjs'
       - 'scripts/cls-pr149-*.mjs'
       - '.github/workflows/cls-layout-comparison.yml'
   workflow_dispatch:
@@ -50,7 +56,7 @@ jobs:
           python3 -m pip install Pillow==11.3.0
           npm install --no-save --package-lock=false terser@5.44.1 postcss@8.5.6 cssnano@7.1.2 lighthouse@12.8.2 playwright@1.56.1 pngjs@7.0.0 pixelmatch@7.1.0
           (cd "$RUNNER_TEMP/cls-base"; npm install --no-save --package-lock=false terser@5.44.1 postcss@8.5.6 cssnano@7.1.2; node scripts/build-pages.mjs "$RUNNER_TEMP/cls-before/UTD")
-          node --test scripts/early-hero.test.mjs scripts/initial-render.test.mjs scripts/deferred-stats.test.mjs scripts/startup-dom.test.mjs
+          node --test scripts/early-hero.test.mjs scripts/initial-render.test.mjs scripts/deferred-stats.test.mjs scripts/startup-dom.test.mjs scripts/prediction-cache-coherence.test.mjs scripts/push-cache-isolation.test.mjs
           node scripts/build-pages.mjs "$RUNNER_TEMP/cls-after/UTD"
       - name: Archive exact build bytes
         run: |
@@ -189,6 +195,65 @@ jobs:
         with:
           name: startup-function-profile
           path: ${{ runner.temp }}/function-profile/
+          retention-days: 30
+  cache-revisit-pair:
+    if: github.head_ref == 'perf/cache-revisit'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: cls-build
+          path: ${{ runner.temp }}
+      - name: Verify exact build and compare 32 cache-enabled visits
+        env:
+          BEFORE_SHA: ${{ github.event.pull_request.base.sha }}
+          AFTER_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          sha256sum -c cls-build.sha256
+          tar -xf cls-build.tar
+          test "$(cat cls-results/candidate.txt)" = "$AFTER_SHA"
+          cd "$GITHUB_WORKSPACE"
+          npm install --no-save --package-lock=false playwright@1.56.1
+          export CHROME_PATH="$(command -v google-chrome)"
+          export UTD_CACHE_AUDIT_HTTP=1
+          mkdir -p "$RUNNER_TEMP/cache-pair"
+          node scripts/lighthouse-comparison-server.mjs "$RUNNER_TEMP/cls-before" 8081 > "$RUNNER_TEMP/cache-pair/server-before.log" 2>&1 &
+          p1=$!
+          node scripts/lighthouse-comparison-server.mjs "$RUNNER_TEMP/cls-after" 8082 > "$RUNNER_TEMP/cache-pair/server-after.log" 2>&1 &
+          p2=$!
+          trap 'kill "$p1" "$p2" 2>/dev/null || true' EXIT
+          for port in 8081 8082; do
+            for i in {1..180}; do
+              if curl -fsS "http://127.0.0.1:$port/UTD/" -o /dev/null; then break; fi
+              sleep 1
+            done
+            curl -fsS "http://127.0.0.1:$port/UTD/" -o /dev/null
+          done
+          CACHE_AUDIT_ROOT=http://127.0.0.1:8081/UTD/ EXPECTED_PUBLICATION="$BEFORE_SHA" node scripts/cache-revisit-audit.mjs "$RUNNER_TEMP/cache-pair/before" &
+          a=$!
+          CACHE_AUDIT_ROOT=http://127.0.0.1:8082/UTD/ EXPECTED_PUBLICATION="$AFTER_SHA" node scripts/cache-revisit-audit.mjs "$RUNNER_TEMP/cache-pair/after" &
+          b=$!
+          failed=0
+          wait "$a" || failed=1
+          wait "$b" || failed=1
+          test "$failed" -eq 0
+          node scripts/cache-revisit-compare.mjs "$RUNNER_TEMP/cache-pair/before/report.json" "$RUNNER_TEMP/cache-pair/after/report.json" "$RUNNER_TEMP/cache-pair/summary.json" "$BEFORE_SHA" "$AFTER_SHA"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cache-revisit-pair
+          path: ${{ runner.temp }}/cache-pair/
           retention-days: 30
   compare:
     if: always() && needs.build.result != 'skipped'
