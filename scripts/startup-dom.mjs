@@ -23,3 +23,11 @@ export function reuseEarlyCupMarkup(app) {
   app=replaceOnce(app,'try { renderCupHeroPanel(); } catch (e) { console.warn(\'cup hero panel\', e); }','try { renderCupHeroPanel(reuseEarlyHero ? "reuse" : undefined); } catch (e) { console.warn(\'cup hero panel\', e); }');
   return replaceOnce(app,'if (NMC_NARROW_MQ && NMC_NARROW_MQ.matches) {\n        renderCupHeroPanel();\n        nmcPlacePromo();','if (NMC_NARROW_MQ && NMC_NARROW_MQ.matches) {\n        renderCupHeroPanel("record");\n        nmcPlacePromo();');
 }
+
+// The preview is already a child of the reused hero. Detach it only
+// before an actual innerHTML replacement, not before a no-op render.
+export function avoidEarlyPreviewMove(app) {
+  return replaceOnce(app,
+    'function renderNextMatchStrip(reuseEarlyHero = false) {\n    nmpDetachCard();',
+    'function renderNextMatchStrip(reuseEarlyHero = false) {\n    if (!reuseEarlyHero) nmpDetachCard();');
+}
