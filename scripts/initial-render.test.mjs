@@ -48,3 +48,19 @@ test('static startup scripts preserve exact execution order, cache URLs and push
  assert.ok(staticStartupScripts(hashed,{...versions,lang:hashedLang}).includes('<script src="lang-ny.js?v='+hashedLang+'"></script>'));
  assert.throws(()=>staticStartupScripts(preloaded,{...versions,a11y:'bad'}));
 });
+
+test('data-only isolation preserves original app, language and accessibility insertion',()=>{
+ const html=readFileSync('index.html','utf8');
+ const versions={style:'1111111111111111',data:'2222222222222222',app:'3333333333333333',a11y:'4444444444444444'};
+ const previous=process.env.UTD_A_ISOLATION_GROUP;
+ try {
+   process.env.UTD_A_ISOLATION_GROUP='F';
+   const output=staticStartupScripts(preloadInitialAssets(html,versions),versions);
+   assert.ok(output.includes('<script src="data.js?v='+versions.data+'"></script>'));
+   assert.ok(!output.includes("document.write('<script src=\"data.js?v="));
+   for(const file of ['app.js','lang-ny.js','a11y.js']) assert.ok(output.includes("document.write('<script src=\""+file+"?v="));
+ } finally {
+   if(previous===undefined) delete process.env.UTD_A_ISOLATION_GROUP;
+   else process.env.UTD_A_ISOLATION_GROUP=previous;
+ }
+});
