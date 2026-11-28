@@ -48,7 +48,7 @@ jobs:
           port=8081
           git worktree add --detach "$RUNNER_TEMP/a-base" "${{ github.event.pull_request.base.sha }}"
           (cd "$RUNNER_TEMP/a-base"; npm install --no-save --package-lock=false terser@5.44.1 postcss@8.5.6 cssnano@7.1.2; node scripts/build-pages.mjs "$RUNNER_TEMP/a-A/UTD")
-          for group in A D E F; do
+          for group in A E G H; do
             if [ "$group" != A ]; then UTD_A_ISOLATION_GROUP="$group" node scripts/build-pages.mjs "$RUNNER_TEMP/a-$group/UTD"; fi
             node scripts/lighthouse-comparison-server.mjs "$RUNNER_TEMP/a-$group" "$port" > "$RUNNER_TEMP/a-results/server-$group.log" 2>&1 &
             for i in {1..60}; do
