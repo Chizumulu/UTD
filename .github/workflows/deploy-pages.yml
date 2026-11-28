@@ -37,6 +37,8 @@ jobs:
             node --check "$file"
           done
         shell: bash
+      - name: Validate head-to-head fixture identity and history
+        run: node --test scripts/h2h-dedup.test.mjs
       - name: Build site with content-based asset versions
         run: node scripts/build-pages.mjs "$RUNNER_TEMP/pages"
       - name: Name the artifact for this build attempt

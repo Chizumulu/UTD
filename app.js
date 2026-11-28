@@ -22401,7 +22401,7 @@
     return `
       <div class="mc-prior-block">
         <div class="mc-prior-header">
-          <span class="mc-prior-title lbl" data-en="Previous Meetings" data-ko="상대전적(이전경기)">${isKorean ? '상대전적(이전경기)' : 'Previous Meetings'}</span>
+          <span class="mc-prior-title lbl" data-en="${prior.allTime ? 'All-time Head-to-Head' : 'Previous Meetings'}" data-ko="${prior.allTime ? '역대 상대전적' : '상대전적(이전경기)'}">${prior.allTime ? (isKorean ? '역대 상대전적' : 'All-time Head-to-Head') : (isKorean ? '상대전적(이전경기)' : 'Previous Meetings')}</span>
           <span class="mc-prior-played">${playedTxt}</span>
         </div>
         <div class="mc-prior-wdl">
@@ -23506,7 +23506,7 @@
       }
       html += `
         <div class="tc-h2h-match">
-          <span class="tc-h2h-tag">${isKorean ? '이번 시즌 맞대결' : 'This season'} · ${weekLbl}</span>
+          <span class="tc-h2h-tag">${isKorean ? '이번 시즌 최근 맞대결' : 'Latest meeting this season'} · ${weekLbl}</span>
           <span class="tc-h2h-score">${nm(homeT)} ${homeScore} : ${awayScore} ${nm(awayT)}</span>
           <span class="tc-h2h-outcome ${outcomeCls}">${outcomeTxt}</span>
         </div>`;
@@ -23558,7 +23558,7 @@
 
     const myShort = isKorean ? '치주물루' : 'Chizumulu';
     const oppShort = tcShortName(opp);
-    const list = rec.matches.map(m => {
+    const list = rec.matches.slice().sort((a,b) => (a.source === 'season' && b.source === 'season') ? b.weekNum-a.weekNum : 0).map(m => {
       const result = m.myGoals > m.oppGoals ? '치주물루 승'
         : (m.myGoals < m.oppGoals ? `${opp.nameKo.split(' ')[0]} 승` : '무승부');
       if (m.source === 'season') {
@@ -23575,7 +23575,7 @@
     const noteTxt = isKorean
       ? `※ 치주물루 기준 승·무·패 · 통산 득실 ${rec.goalsFor}득점 ${rec.goalsAgainst}실점 (${gdTxt})`
       : `※ W/D/L from Chizumulu's side · all-time goals ${rec.goalsFor} for, ${rec.goalsAgainst} against (${gdTxt})`;
-    return priorMeetingsSectionHtml({ list }) + `<p class="tc-note">${noteTxt}</p>`;
+    return priorMeetingsSectionHtml({ list, allTime: true }) + `<p class="tc-note">${noteTxt}</p>`;
   }
 
   function tcResultHtml(ranked, aEn, bEn) {

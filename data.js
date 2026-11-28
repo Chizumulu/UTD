@@ -2682,13 +2682,49 @@ function resolveH2HOpponent(rawKo, rawEn) {
   return { key: 'hist:' + aliased, nameKo: aliased, nameEn: rawEn || aliased, logoSrc: null, isCurrentLeagueTeam: false };
 }
 
+// Shared identity for the two-legged league: each ordered team pair is one fixture.
+// Prefer scored data to a placeholder, and completed rounds to scheduled copies.
+function collectUniqueH2HLeagueFixtures() {
+  const fixtures = new Map(), byPair = new Map();
+  const isPlayed = m => Number.isInteger(m.homeScore) && m.homeScore >= 0
+    && Number.isInteger(m.awayScore) && m.awayScore >= 0 && !m.postponed;
+  for (const [priority, pool] of [[0, scheduledRounds || {}], [1, roundsData || {}]]) {
+    for (const [roundKey, matches] of Object.entries(pool)) {
+      for (const m of matches || []) {
+        if (!m || m.byeKo || m.byeEn || m.movedToWeek) continue;
+        const home = m.homeEn || m.homeKo, away = m.awayEn || m.awayKo;
+        if (!home || !away || home === away) continue;
+        const pair = JSON.stringify([home, away]);
+        const key = byPair.get(pair) || m.fixtureId || pair;
+        byPair.set(pair, key);
+        const prior = fixtures.get(key);
+        const candidate = { ...m, roundKey, played: isPlayed(m), priority };
+        if (!prior || (candidate.played && !prior.played)
+          || (candidate.played === prior.played && priority > prior.priority)
+          || (candidate.played === prior.played && priority === prior.priority
+            && !!candidate.movedFromWeek && !prior.movedFromWeek)) fixtures.set(key, candidate);
+      }
+    }
+  }
+  return [...fixtures.values()].sort((a,b) => Number(a.roundKey.slice(5))-Number(b.roundKey.slice(5))
+    || String(a.kickoffDate || '').localeCompare(String(b.kickoffDate || ''))
+    || String(a.kickoffTime || '').localeCompare(String(b.kickoffTime || '')));
+}
+
+function isCurrentH2HLeagueMemo(comp) {
+  return /^\s*(?:2026\s*[-/–]\s*(?:2027|27)|26\s*[-/–]\s*27)\s*(?:시즌|season)?\s*(?:(?:NRFA\s*)?(?:리그\s*(?:원|1)|league\s*(?:one|1))|\d+\s*주차|week\s*\d+|연기경기주차)/i.test(String(comp || ''));
+}
+
+function normalizeH2HCompetitionLabel(comp) {
+  return String(comp || '').normalize('NFKC').toLowerCase()
+    .replace(/시즌|\bseason\b/g, '').replace(/[\s·:()–—-]+/g, '');
+}
+
 function computeH2HHistory({ includeCupResults = true } = {}) {
   const table = {};
-  const cupRecordKeys = new Set();
-  const cupRecordKey = (oppKey, comp, gf, ga) => {
-    const label = (comp || '').toLowerCase().replace(/시즌|\bseason\b/g, '').replace(/[\s·:()–—-]+/g, '');
-    return `${oppKey}|${label}|${gf}:${ga}`;
-  };
+  const cupRecordKeys = new Set(), cupFixtureKeys = new Set(), historyKeys = new Set();
+  const cupRecordKey = (oppKey, comp, gf, ga) =>
+    JSON.stringify([oppKey, normalizeH2HCompetitionLabel(comp), gf, ga]);
   const isUs = (en, ko) => en === 'Chizumulu United FC' || ko === '치주물루 유나이티드 FC';
 
   function ensure(info) {
@@ -2717,7 +2753,7 @@ function computeH2HHistory({ includeCupResults = true } = {}) {
   // 1) 이번 시즌 roundsData (확정된 라운드만)
   function scanMatchesForUs(matches, roundKey, weekNum, source) {
     (matches || []).forEach(m => {
-      if (m.byeKo || m.byeEn) return;
+      if (m.byeKo || m.byeEn || m.movedToWeek || m.postponed) return;
       const homeIsUs = isUs(m.homeEn, m.homeKo);
       const awayIsUs = isUs(m.awayEn, m.awayKo);
       if (!homeIsUs && !awayIsUs) return;
@@ -2728,37 +2764,21 @@ function computeH2HHistory({ includeCupResults = true } = {}) {
       const myGoals = homeIsUs ? m.homeScore : m.awayScore;
       const oppGoals = homeIsUs ? m.awayScore : m.homeScore;
 
-      const info = resolveH2HOpponent(oppKo);
+      const info = resolveH2HOpponent(oppKo, oppEn);
       if (!info.isCurrentLeagueTeam && oppEn) info.nameEn = oppEn;
       const rec = ensure(info);
       applyResult(rec, myGoals, oppGoals, {
-        source, roundKey, weekNum, homeAway: homeIsUs ? 'H' : 'A', forfeit: !!m.forfeit, movedFromWeek: m.movedFromWeek || null
+        source, roundKey, weekNum, fixtureId: m.fixtureId, homeAway: homeIsUs ? 'H' : 'A', forfeit: !!m.forfeit, movedFromWeek: m.movedFromWeek || null
       });
     });
   }
 
-  const roundKeysSorted = Object.keys(roundsData).sort((a, b) => {
-    return parseInt(a.replace('round', ''), 10) - parseInt(b.replace('round', ''), 10);
-  });
-  roundKeysSorted.forEach((roundKey, idx) => {
-    scanMatchesForUs(roundsData[roundKey], roundKey, idx + 1, 'season');
-  });
-
-  // 1b) 아직 라운드 전체가 끝나지 않아 scheduledRounds에 남아있지만,
-  // 치주물루 경기 자체는 이미 스코어가 채워진 경우(예: round7 젠다전)도
-  // 라운드가 roundsData로 옮겨지길 기다리지 않고 상대전적에 바로 반영합니다.
-  // (roundsData에 이미 있는 라운드는 중복 집계를 막기 위해 건너뜁니다.)
-  if (typeof scheduledRounds !== 'undefined') {
-    const scheduledKeysSorted = Object.keys(scheduledRounds).sort((a, b) => {
-      return parseInt(a.replace('round', ''), 10) - parseInt(b.replace('round', ''), 10);
-    });
-    scheduledKeysSorted.forEach((roundKey, idx) => {
-      if (roundsData[roundKey]) return; // 이미 확정 라운드로 옮겨졌으면 건너뜁니다
-      scanMatchesForUs(scheduledRounds[roundKey], roundKey, roundKeysSorted.length + idx + 1, 'season');
-    });
+  for (const m of collectUniqueH2HLeagueFixtures()) {
+    if (m.played) scanMatchesForUs([m], m.roundKey, Number(m.roundKey.slice(5)), 'season');
   }
 
-  if (includeCupResults) {
+  // Index official cup results even when the current cup is excluded.
+  {
     for (const cup of getCups()) {
       for (const round of (cup.rounds || []).slice().reverse()) {
         for (const m of round?.matches || []) {
@@ -2784,8 +2804,13 @@ function computeH2HHistory({ includeCupResults = true } = {}) {
           const resultText = myGoals === oppGoals ? '무승부' : `${myGoals > oppGoals ? '치주물루' : oppKo} 승${forfeit}`;
           cupRecordKeys.add(cupRecordKey(info.key, comp, myGoals, oppGoals));
           cupRecordKeys.add(cupRecordKey(info.key, compEn, myGoals, oppGoals));
+          const fixtureKey = JSON.stringify([cup.id || cup.nameEn || cup.nameKo,
+            m.id || [round.id || round.labelEn || round.labelKo, m.home, m.away, m.date || '']]);
+          if (cupFixtureKeys.has(fixtureKey)) continue;
+          cupFixtureKeys.add(fixtureKey);
+          if (!includeCupResults) continue;
           applyResult(ensure(info), myGoals, oppGoals, {
-            source: 'cup', comp, compEn, scoreText: score('치주물루', oppKo),
+            source: 'cup', fixtureId: fixtureKey, comp, compEn, scoreText: score('치주물루', oppKo),
             scoreEn: score('Chizumulu', oppEn), resultText
           });
         }
@@ -2817,9 +2842,17 @@ function computeH2HHistory({ includeCupResults = true } = {}) {
       }
 
       const info = resolveH2HOpponent(oppRaw);
+      // Current league results have a structured source of truth, not notes.
+      if (isCurrentH2HLeagueMemo(h.comp)) return;
       if (cupRecordKeys.has(cupRecordKey(info.key, h.comp, myGoals, oppGoals))) return;
+      const homeAway = isOurTeamLabel(leftRaw) ? 'H' : 'A';
+      const historyKey = JSON.stringify([info.key, normalizeH2HCompetitionLabel(h.comp),
+        homeAway, myGoals, oppGoals]);
+      if (historyKeys.has(historyKey)) return;
+      historyKeys.add(historyKey);
       const rec = ensure(info);
-      applyResult(rec, myGoals, oppGoals, { source, roundKey, comp: h.comp, scoreText, resultText: h.result || '' });
+      applyResult(rec, myGoals, oppGoals, { source, roundKey, comp: h.comp, compEn: h.compEn,
+        scoreText, scoreEn: h.scoreEn, homeAway, historyKey, resultText: h.result || '' });
     });
   }
 
@@ -2860,7 +2893,7 @@ function buildCupAndHistoricalH2HList(record) {
     if (match.source === 'season') return [];
     if (match.source !== 'cup') {
       // 이번 시즌 리그 스코어는 경기 데이터에서 따로 가져옵니다.
-      if (/^\s*26\/27/.test(match.comp || '')) return [];
+      if (isCurrentH2HLeagueMemo(match.comp)) return [];
       const key = (match.comp || '') + '|' + (match.scoreText || '');
       if (seen.has(key)) return [];
       seen.add(key);
@@ -5264,75 +5297,29 @@ function rawFixtureExpectations({ teamHomeAway, homeBaseline, awayBaseline }, ho
 // roundsData(확정 라운드) + scheduledRounds(라운드 전체는 안 끝났어도 그 경기 자체는
 // 스코어가 채워진 경우)를 모두 훑습니다. 아직 안 만났으면 null을 반환합니다.
 function computeTeamSeasonH2H(nameEnA, nameKoA, nameEnB, nameKoB) {
-  const roundKeysSorted = Object.keys(roundsData).sort((a, b) => {
-    return parseInt(a.replace('round', ''), 10) - parseInt(b.replace('round', ''), 10);
-  });
-  const scheduledKeysSorted = Object.keys(scheduledRounds || {})
-    .filter(k => !roundsData[k])
-    .sort((a, b) => parseInt(a.replace('round', ''), 10) - parseInt(b.replace('round', ''), 10));
-  const allKeysSorted = [...roundKeysSorted, ...scheduledKeysSorted];
-
-  for (let i = 0; i < allKeysSorted.length; i++) {
-    const roundKey = allKeysSorted[i];
-    const weekNum = i + 1;
-    const matches = roundsData[roundKey] || (scheduledRounds && scheduledRounds[roundKey]) || [];
-    const found = matches.find(m => {
-      if (m.byeKo || m.byeEn) return false;
-      if (typeof m.homeScore !== 'number' || typeof m.awayScore !== 'number') return false;
-      const isAHome = m.homeEn === nameEnA || m.homeKo === nameKoA;
-      const isBAway = m.awayEn === nameEnB || m.awayKo === nameKoB;
-      const isBHome = m.homeEn === nameEnB || m.homeKo === nameKoB;
-      const isAAway = m.awayEn === nameEnA || m.awayKo === nameKoA;
-      return (isAHome && isBAway) || (isBHome && isAAway);
-    });
-    if (!found) continue;
-
-    const aIsHome = found.homeEn === nameEnA || found.homeKo === nameKoA;
-    return {
-      roundKey, weekNum,
-      aIsHome,
-      aScore: aIsHome ? found.homeScore : found.awayScore,
-      bScore: aIsHome ? found.awayScore : found.homeScore
-    };
-  }
-  return null;
+  const meetings = computeTeamSeasonMeetings(nameEnA, nameKoA, nameEnB, nameKoB).filter(m => m.played);
+  const found = meetings[meetings.length - 1];
+  if (!found) return null;
+  const aIsHome = found.homeEn === nameEnA || found.homeKo === nameKoA;
+  return { roundKey: found.roundKey, weekNum: found.weekNum, aIsHome,
+    aScore: aIsHome ? found.homeScore : found.awayScore,
+    bScore: aIsHome ? found.awayScore : found.homeScore };
 }
 
-
-// 두 팀의 이번 시즌 맞대결을 "전부" 라운드 순서대로 돌려줍니다(1·2차전, 예정 경기 포함).
-// computeTeamSeasonH2H 는 끝난 첫 경기 하나만 돌려주기 때문에, 후반기 재대결까지 보여주려고 따로 만들었습니다.
-// - 라운드에 roundsData 가 있으면 그것을, 없으면 scheduledRounds 를 씁니다(computeTeamSeasonH2H 와 동일).
-// - 다른 주차로 옮겨간 경기(movedToWeek)는 옮겨간 쪽 주차에 다시 나오므로 중복을 피하려고 건너뜁니다.
+// Shared identity and authoritative results for all team combinations.
 function computeTeamSeasonMeetings(nameEnA, nameKoA, nameEnB, nameKoB) {
-  const keys = Array.from(new Set([
-    ...Object.keys(roundsData || {}),
-    ...Object.keys(scheduledRounds || {})
-  ])).sort((a, b) => parseInt(a.replace('round', ''), 10) - parseInt(b.replace('round', ''), 10));
-
-  const isA = (en, ko) => en === nameEnA || ko === nameKoA;
-  const isB = (en, ko) => en === nameEnB || ko === nameKoB;
-  const out = [];
-
-  keys.forEach(roundKey => {
-    const matches = (roundsData && roundsData[roundKey]) || (scheduledRounds && scheduledRounds[roundKey]) || [];
-    matches.forEach(m => {
-      if (m.byeKo || m.byeEn) return;
-      if (m.movedToWeek) return;
-      const pair = (isA(m.homeEn, m.homeKo) && isB(m.awayEn, m.awayKo))
-        || (isB(m.homeEn, m.homeKo) && isA(m.awayEn, m.awayKo));
-      if (!pair) return;
-      out.push({
-        roundKey,
-        weekNum: parseInt(roundKey.replace('round', ''), 10),
-        homeEn: m.homeEn, homeKo: m.homeKo, awayEn: m.awayEn, awayKo: m.awayKo,
-        homeScore: m.homeScore, awayScore: m.awayScore,
-        played: typeof m.homeScore === 'number' && typeof m.awayScore === 'number',
-        postponed: !!m.postponed, movedFromWeek: m.movedFromWeek,
-        kickoffDate: m.kickoffDate, kickoffTime: m.kickoffTime
-      });
-    });
-  });
-  return out;
+  const isA = (en, ko) => (nameEnA && en === nameEnA) || (nameKoA && ko === nameKoA);
+  const isB = (en, ko) => (nameEnB && en === nameEnB) || (nameKoB && ko === nameKoB);
+  return collectUniqueH2HLeagueFixtures().filter(m =>
+    (isA(m.homeEn, m.homeKo) && isB(m.awayEn, m.awayKo))
+    || (isB(m.homeEn, m.homeKo) && isA(m.awayEn, m.awayKo))
+  ).map(m => ({
+    roundKey: m.roundKey, weekNum: Number(m.roundKey.slice(5)), fixtureId: m.fixtureId,
+    homeEn: m.homeEn, homeKo: m.homeKo, awayEn: m.awayEn, awayKo: m.awayKo,
+    homeScore: m.homeScore, awayScore: m.awayScore, played: m.played,
+    postponed: !!m.postponed, movedFromWeek: m.movedFromWeek,
+    kickoffDate: m.kickoffDate, kickoffTime: m.kickoffTime, forfeit: !!m.forfeit
+  }));
 }
 
 
