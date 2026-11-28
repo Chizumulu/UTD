@@ -13,6 +13,9 @@ def generate(root):
     source = (root / "data.js").read_text(encoding="utf-8")
     names = set(re.findall(r"""\blogoSrc\s*:\s*["']([^"']+)["']""", source))
     names.update(("fa-cup-logo.png", "ddds.webp"))
+    normalization = root / "crest-normalization.json"
+    if normalization.exists():
+        names.update(json.loads(normalization.read_text(encoding="utf8"))["mapping"].values())
     manifest = {}
     for name in sorted(names):
         if Path(name).name != name or Path(name).suffix.lower() not in (".png", ".webp", ".jpg", ".jpeg"):
