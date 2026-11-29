@@ -544,6 +544,7 @@ try{
     await dismiss(p);
     assert.equal(await p.locator('#cupSoonBadge').textContent(),lang==='ko'?'개막 전(前)':'Coming Soon');
     assert.equal(await p.locator('#cupOpenMobileBadge').isVisible(),false);
+    await p.locator(width<881?'#cupToggleMobile':'#cupToggleSide').screenshot({path:join(out,'cup-opening-before-'+width+'-'+lang+'.png'),animations:'disabled'});
     await p.clock.setFixedTime(new Date('2026-11-29T22:00:00+09:00'));
     await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
     const badge=p.locator(width<881?'#cupOpenMobileBadge':'#cupSoonBadge');
@@ -551,6 +552,62 @@ try{
     assert.equal(await badge.textContent(),lang==='ko'?'개막':'Open');
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+8),'opening badge overflows document');
     await p.locator(width<881?'#cupToggleMobile':'#cupToggleSide').screenshot({path:join(out,'cup-opening-'+width+'-'+lang+'.png'),animations:'disabled'});
+   }finally{await ctx.close();}
+  });
+ }
+ // Next-fixture notch: real renderer with data-driven league, cup and new cup fixtures.
+ if(base.hostname==='127.0.0.1')for(const width of [320,390,1440])for(const lang of ['ko','en']){
+  await run('Next fixture competition notch '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<881,hasTouch:width<881,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage();
+   try{
+    await p.clock.setFixedTime(new Date('2026-11-29T12:00:00+09:00'));
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await visible(p,'#nextMatchStrip .nmh-eyebrow');
+    await p.evaluate(()=>{
+     const me=leagueData.find(t=>isMyTeamName(t.nameEn,t.nameKo));
+     const opp=leagueData.find(t=>!isMyTeamName(t.nameEn,t.nameKo));
+     const fa=cupTournaments.find(c=>c.id==='faCup2627');
+     const mmb=cupTournaments.find(c=>c.id==='mmbelwaCup');
+     if(!me||!opp||!fa||!mmb)throw Error('Fixture test source missing');
+     window.__notchFixtures={me,opp,fa,mmb};
+     me.nextMatch={isBye:false,homeAway:'H',oppEn:opp.nameEn,oppKo:opp.nameKo,oppLogo:opp.logoSrc,kickoffDate:'2026-12-02',kickoffTime:'15:00'};
+    });
+    const cases=[
+     {id:'league'},
+     {id:'fa-r1',cup:'fa',ko:'지역 1라운드',en:'First Round – Regional',expectedKo:'FA컵 · 지역 1R',expectedEn:'FA Cup · First Round – Regional'},
+     {id:'fa-r2',cup:'fa',ko:'지역 2라운드',en:'Second Round – Regional',expectedKo:'FA컵 · 지역 2R',expectedEn:'FA Cup · Second Round – Regional'},
+     {id:'fa-r32',cup:'fa',ko:'32강',en:'Round of 32',expectedKo:'FA컵 · 32강',expectedEn:'FA Cup · Round of 32'},
+     {id:'mmbelwa-r1',cup:'mmb',ko:'1라운드',en:'Round 1',expectedKo:'음벨와컵 · 1라운드',expectedEn:"M'mbelwa Cup · Round 1"},
+     {id:'new-cup',cup:'new',ko:'준결승',en:'Semifinal',expectedKo:'신규컵 · 준결승',expectedEn:'New Cup · Semifinal'}
+    ];
+    for(const theme of ['light','dark']){
+     await p.evaluate(theme=>applyTheme(theme),theme);
+     for(const scenario of cases){
+      await p.evaluate(scenario=>{
+       const {me,opp,fa,mmb}=window.__notchFixtures;
+       cupTournaments.splice(0,cupTournaments.length);
+       if(scenario.cup){
+        const source=scenario.cup==='fa'?fa:scenario.cup==='mmb'?mmb:{id:'notch-test-new',nameKo:'신규컵',nameEn:'New Cup'};
+        cupTournaments.push({...source,rounds:[{labelKo:scenario.ko,labelEn:scenario.en,matches:[{id:'notch-test-match',home:me.nameEn,homeKo:me.nameKo,away:opp.nameEn,awayKo:opp.nameKo,date:'2026-12-01',time:'15:00'}]}]});
+       }
+       renderNextMatchStripInner();
+      },scenario);
+      const notch=p.locator('#nextMatchStrip .nmh-eyebrow > .lbl');
+      await notch.waitFor({state:'visible'});
+      const actual=await notch.evaluate(el=>({ko:el.getAttribute('data-ko'),en:el.getAttribute('data-en'),text:el.textContent,within:el.getBoundingClientRect().right<=document.documentElement.clientWidth+1&&el.getBoundingClientRect().left>=-1,clipped:el.scrollWidth>el.clientWidth+1}));
+      if(scenario.id==='league'){
+       assert.match(actual.ko,/^리그 · .+$/);assert.match(actual.en,/^League · .+$/);
+      }else{
+       assert.equal(actual.ko,scenario.expectedKo);assert.equal(actual.en,scenario.expectedEn);
+      }
+      assert.equal(actual.text,actual[lang]);
+      assert.ok(actual.within&&!actual.clipped,'notch label clipped: '+JSON.stringify(actual));
+      await p.locator('#nextMatchStrip').screenshot({path:join(out,'next-notch-'+width+'-'+lang+'-'+theme+'-'+scenario.id+'.png'),animations:'disabled'});
+     }
+    }
    }finally{await ctx.close();}
   });
  }
