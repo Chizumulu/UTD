@@ -1758,7 +1758,15 @@ const scheduledRounds = {
     { fixtureId: "utd-2026.chilumba-barracks-fc.chipolopolo-boys-fc", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2026-11-28", kickoffTime: "15:00", homeScore: 3, awayScore: 0, scorersHome: "TONNY MSUKWA, WALIKO MHANGO", scorersAway: "없음" },
     { fixtureId: "utd-2026.vision-s-academy.euthini-veterans-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2026-11-28", kickoffTime: "15:00", homeScore: 3, awayScore: 0, forfeit: true, scorersHome: "없음", scorersAway: "없음" },
     { fixtureId: "utd-2026.m-mbelwa-warriors-fc.luviri-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chibavi-real-stars-fc.jenda-united-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.chibavi-real-stars-fc.jenda-united-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" ,
+      "scorersAway": "없음"
+    ,
+      "scorersHome": "DANIEL SIBALE (2골)"
+    ,
+      "awayScore": 0
+    ,
+      "homeScore": 2
+    },
     { fixtureId: "utd-2026.chintheche-united-fc.ekwendeni-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" ,
       "scorersAway": "없음"
     ,
@@ -3610,6 +3618,8 @@ const playerDirectory = {
       "ESSAU DABBIE": {"nameKo":"에사우 다비","nameEn":"Essau Dabbie"}
     ,
       "SHELIF MAULANA": {"nameKo":"셸리프 마울라나","nameEn":"Shelif Maulana"}
+    ,
+      "DANIEL SIBALE": {"nameKo":"다니엘 시발레","nameEn":"Daniel Sibale"}
     };
 
 function toTitleCase(upperName) {
