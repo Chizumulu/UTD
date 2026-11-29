@@ -9,7 +9,7 @@ import { planCupForfeits } from '../forfeit-approval/plan-cup-forfeits.mjs';
 import { scanYoutubeHighlights } from '../youtube-highlights/rss.mjs';
 import { detectForfeit } from '../forfeit-approval/detect-forfeit.mjs';
 import { planCupScorers } from '../cup-sync/plan-scorers.mjs';
-import { buildLeagueProposal, groupLeagueSnapshots, fixtureGroupKey, fetchLeagueSupplement, fixtureIdentity, evidenceVersion, sourceRows, alternateAnalysis, scorerFingerprint, approvalAllowed, teamKey } from "./league-scorer-evidence.mjs";
+import { buildLeagueProposal, groupLeagueSnapshots, fixtureGroupKey, fetchLeagueSupplement, fixtureIdentity, evidenceVersion, sourceRows, alternateAnalysis, scorerFingerprint, approvalAllowed, teamKey, historicalScorerIndex } from "./league-scorer-evidence.mjs";
 const API_URL = "https://api.chizumulu.net/v1/structured?limit=40";
 const MAX_PROPOSAL_AGE_SECONDS = 60 * 60 * 24 * 14;
 const FINISHED_STATUS = /^(full[_\s-]?time|ft|finished|final|ended|completed|match[_\s-]?ended)$/i;
@@ -573,7 +573,7 @@ async function scanForCompletedMatches(env) {
 
     groups=new Map([...groupLeagueSnapshots(firstSnapshots)].map(([key,snapshots])=>[key,{snapshots}]));
     // Only supplement fixtures that were already present as terminal candidates on page one.
-    const unresolved=new Set([...groups].filter(([,g])=>{const p=buildLeagueProposal(g.snapshots);return p&&!p.scorerVerified}).map(([key])=>key));
+    const unresolved=new Set([...groups].filter(([,g])=>{const p=buildLeagueProposal(g.snapshots,recordedFixtures.scorerHistory);return p&&!p.scorerVerified}).map(([key])=>key));
     if(unresolved.size && data.nextCursor){
       const extra=await fetchLeagueSupplement(data);
       summary.supplementPages=extra.pages;summary.supplementStop=extra.stop;
@@ -593,7 +593,7 @@ async function scanForCompletedMatches(env) {
       if (!terminalSnapshots.length) continue;
       summary.terminalMatchCount += 1;
 
-      let proposal = buildLeagueProposal(group.snapshots);
+      let proposal = buildLeagueProposal(group.snapshots,recordedFixtures.scorerHistory);
       if (!proposal) { summary.incompleteCount += 1; continue; }
       const latestTerminal=terminalSnapshots.filter(s=>!s.undatedCorroboration).slice().sort((a,b)=>(Date.parse(b.item.sourceTimestamp)||0)-(Date.parse(a.item.sourceTimestamp)||0))[0];
       const mergedMatch = { ...latestTerminal.match, homeTeam: proposal.home, awayTeam: proposal.away, homeScore: proposal.homeScore, awayScore: proposal.awayScore, events: group.snapshots.flatMap(s=>Array.isArray(s.match.events)?s.match.events:[]) };
@@ -906,6 +906,7 @@ async function loadRecordedFixtures() {
   }
 
   if (!fixtures.length) throw new Error("No scored fixtures parsed from data.js; refusing to send approval messages");
+  fixtures.scorerHistory=historicalScorerIndex(source);
   return fixtures;
 }
 
@@ -1302,7 +1303,7 @@ async function reanalyzeRejected(p,env){
   const rows=groups.get(fixtureIdentity(p))??[];
   const version=evidenceVersion(rows);
   const recorded=await loadRecordedFixtures();
-  const proposal=rows.length&&!isRecordedFixture(recorded,p.home,p.away,p.matchDate)?alternateAnalysis(rows,p):null;
+  const proposal=rows.length&&!isRecordedFixture(recorded,p.home,p.away,p.matchDate)?alternateAnalysis(rows,p,recorded.scorerHistory):null;
   const updated={...p,lastReanalysisVersion:version};
   // Re-read after network: old UUID still owns the fixture and remains rejected.
   if(await kv.get('match:'+p.matchKey)!==p.id)return;

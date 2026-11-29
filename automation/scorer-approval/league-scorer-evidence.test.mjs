@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildLeagueProposal,fixtureGroupKey,approvalAllowed,scorerFingerprint,revisionDecision,fetchLeagueSupplement,personKey,groupLeagueSnapshots} from './league-scorer-evidence.mjs';
 import {handleAction,signedPayload,publishFocusedProposal} from './worker.js';
-import {alternateAnalysis,fixtureIdentity,evidenceVersion} from './league-scorer-evidence.mjs';
+import {alternateAnalysis,fixtureIdentity,evidenceVersion,historicalScorerIndex} from './league-scorer-evidence.mjs';
 const date='2026-11-29',home='Chihame All Stars',away='Raiply FC';
 const when=n=>new Date(Date.parse(date+'T14:00:00Z')+n*60000).toISOString();
 const event=(team,name,minuteText=null,count=null,extra={})=>({type:'goal',team,minuteText,players:[{name,role:'scorer',...(count!==null?{count}:{})}],...extra});
@@ -170,4 +170,34 @@ test('actual reject can send a provisional 1:5 candidate from repeated previous 
   const msg=calls.find(c=>c.url.includes('meta.invalid'));assert.match(msg.body.template.components[0].parameters[1].text,/잠정/);
   await handleAction(await signedPayload(id,'approve',env),env);assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
  });
+});
+
+const historyFixture='const roundsData = {\n round1: [\n {homeEn:"Chihame All Stars",awayEn:"Raiply FC",homeKo:"치하메",awayKo:"라이플리",kickoffDate:"2026-11-01",homeScore:1,awayScore:1}\n ]\n};\nconst scheduledRounds = {\n};\nconst matchDetails = {\n round1: [\n {match:"치하메 1 : 라이플리 1",scorersHome:"PILIRANI MATUPI",scorersAway:"DAVIE NGOMA"}\n ]\n};\nconst nameAliases = {\n "DAVIE NGOMA": "DAVIE NGOMA"\n};';
+test('prior dated records support raw-only team assignments without list-position guessing',()=>{
+ const history=historicalScorerIndex(historyFixture);assert.equal(history.records.length,2);
+ const s=snap(30,[],[1,2],home+' 1-2 '+away+"\n(Davie Ngoma x2 Pilirani Matupi)");
+ const p=buildLeagueProposal([s],history);assert.equal(p.scorerSource,'historical_raw_affiliation');assert.equal(p.goals.find(g=>g.side==='away').count,2);assert.equal(p.goals.find(g=>g.side==='home').name,'Pilirani Matupi');assert.equal(approvalAllowed(p),false);
+});
+test('future and same fixture history excluded; unknown two-sided names not assigned from score',()=>{
+ const history=historicalScorerIndex(historyFixture.replace('2026-11-01','2026-11-29'));
+ const s=snap(30,[],[1,2],home+' 1-2 '+away+"\n(Davie Ngoma x2 Pilirani Matupi)");
+ assert.equal(buildLeagueProposal([s],history).goals.length,0);
+});
+test('clean sheet raw count with missing comma restores tentative multi-goal names',()=>{
+ const s=snap(30,[],[6,0],home+' 6-0 '+away+'\n(Henderson Kanyika ×4 Clifford Chisale ×2)');
+ const p=buildLeagueProposal([s],historicalScorerIndex(''));assert.equal(p.goals.reduce((n,g)=>n+g.count,0),6);assert.ok(p.goals.every(g=>g.side==='home'&&g.provisional));assert.equal(approvalAllowed(p),false);
+});
+test('complete latest list and earlier partial subset are not a contradiction',()=>{
+ const first=snap(10,[event(home,'Example Name')],[2,0],home+' 2-0 '+away+'\n(Example Name)',[home,away],{dateText:null});
+ const last=snap(30,[event(home,'Example Name'),event(home,'Other Name')],[2,0],home+' 2-0 '+away+'\n(Example Name, Other Name)');
+ const g=[...groupLeagueSnapshots([first,last]).values()][0];assert.equal(approvalAllowed(buildLeagueProposal(g)),true);
+});
+test('historical conflicting club never guesses, prior raw alternative cannot approve',()=>{
+ const history={canonical:personKey,records:[{key:personKey('Example Name'),name:'Example Name',team:'chihame all stars',date:'2026-11-01'},{key:personKey('Example Name'),name:'Example Name',team:'raiply',date:'2026-11-02'}]};
+ const s=snap(30,[],[1,0],home+' 1-0 '+away+'\n(Example Name)');assert.equal(buildLeagueProposal([s],history).goals.length,0);
+});
+test('reject raw historical candidate: same existing input improves missing count, then same result excluded',()=>{
+ const s=snap(30,[],[1,2],home+' 1-2 '+away+'\n(Davie Ngoma x2 Pilirani Matupi)'),hist=historicalScorerIndex(historyFixture);
+ const previous=buildLeagueProposal([s]),p=alternateAnalysis([s],previous,hist);
+ assert.equal(p.reanalysisMethod,'historical_raw_affiliation');assert.equal(p.goals.length,2);assert.equal(approvalAllowed(p),false);assert.equal(alternateAnalysis([s],p,hist),null);
 });
