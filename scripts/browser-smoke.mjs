@@ -525,19 +525,19 @@ try{
     });
     const actual=await inspect();
     report.draw=actual;
-    await shot('all-26',p.locator(panel));
+    await shot('all-28',p.locator(panel));
     await shot('round2-pending',p.locator(panel+' .cup-round').nth(2));
-    assert.deepEqual(actual.rounds.map(r=>r.matches.length),[1,19,6]);
-    assert.equal(await rows().count(),26);
+    assert.deepEqual(actual.rounds.map(r=>r.matches.length),[1,19,8]);
+    assert.equal(await rows().count(),28);
     assert.deepEqual(actual.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>m.names.map(n=>n.name))})),expected.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>m.names)})));
-    assert.deepEqual(expected.refs,[[1,3],[4,2],[8,5],[6,7],[9,12],[10,14]].map(pair=>pair.map(n=>'mmbelwa-r1-'+n)));
+    assert.deepEqual(expected.refs,[[1,3],[4,2],[8,5],[6,7],[9,12],[10,14],[15,16],[17,18]].map(pair=>pair.map(n=>'mmbelwa-r1-'+n)));
     assert.deepEqual(actual.rounds.map(r=>r.matches.map(m=>m.names.map(n=>({name:n.name,candidates:n.candidates})))),expected.rounds.map(r=>r.matches.map(m=>m.slots)),'winner labels and candidates');
     assert.ok(actual.rounds.every(r=>r.matches.every(m=>Math.abs(m.box.height-r.matches[0].box.height)<=1)),'card heights vary within a round');
     assert.ok(actual.rounds[1].matches.every(m=>m.box.height>=72),'two-line card height missing');
     assert.ok(actual.rounds.flatMap(r=>r.matches).every(m=>m.names.every(n=>n.whiteSpace==='normal')),'name wrapping disabled');
     report.checks.uniformCardHeights=true;
     report.checks.separateWinnerCandidates=true;
-    report.checks.all26=true;
+    report.checks.all28=true;
     const all=actual.rounds.flatMap(r=>r.matches);
     assert.ok(all.every(m=>m.mid==='TBD'),'unconfirmed dates or scores displayed');
     report.checks.noInventedResults=true;
@@ -557,9 +557,10 @@ try{
     // Snapshot original data and simulate both winner slots only in this isolated browser.
     restored=await p.evaluate(()=>{
      const c=cupTournaments.find(c=>c.id==='mmbelwaCup'),round=c.rounds[1].matches;
-     const saved=[10,14].map(n=>({n,m:structuredClone(round[n-1])}));
+     const saved=[10,14,15,16,17,18].map(n=>({n,m:structuredClone(round[n-1])}));
      Object.assign(round[9],{homeScore:1,awayScore:1,pso:'4:3'});
      Object.assign(round[13],{homeScore:0,awayScore:1});
+     for(const [n,h,a] of [[15,2,0],[16,0,1],[17,1,0],[18,0,2]])Object.assign(round[n-1],{homeScore:h,awayScore:a});
      return saved;
     });
     await select('mmbelwaCup');
@@ -570,6 +571,10 @@ try{
     assert.deepEqual(last.names.map(n=>n.name),expected.rounds[1].matches[9].names.slice(0,1).concat(expected.rounds[1].matches[13].names.slice(1)));
     assert.ok(last.logo[1]?.loaded,'advancing Chizumulu crest missing');
     assert.ok(last.names.every(n=>n.candidates.length===0&&!n.clipped),'resolved slots still display candidates or clipping');
+    const added=advanced.rounds[2].matches.slice(6);
+    assert.deepEqual(added.map(m=>m.names.map(n=>n.name)),[[expected.rounds[1].matches[14].names[0],expected.rounds[1].matches[15].names[1]],[expected.rounds[1].matches[16].names[0],expected.rounds[1].matches[17].names[1]]]);
+    assert.ok(added.every(m=>m.names.every(n=>n.candidates.length===0&&!n.clipped)));
+    report.checks.addedWinnerSlots=true;
     report.checks.bothWinnerSlots=true;
     await p.evaluate(saved=>{const c=cupTournaments.find(c=>c.id==='mmbelwaCup');for(const {n,m} of saved)c.rounds[1].matches[n-1]=m;},restored);
     restored=null;
