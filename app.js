@@ -4408,6 +4408,8 @@
           homeEn: m.home, homeKo: m.homeKo || (iAmHome ? '치주물루 유나이티드 FC' : ((oppTeam && oppTeam.nameKo) || m.home)),
           awayEn: m.away, awayKo: m.awayKo || (iAmHome ? ((oppTeam && oppTeam.nameKo) || m.away) : '치주물루 유나이티드 FC'),
           roundLabelKo: r.labelKo || r.labelEn || '', roundLabelEn: r.labelEn || r.labelKo || '',
+          notchNameKo: cup.notchNameKo || cup.chipKo || cup.nameKo || '',
+          notchNameEn: cup.notchNameEn || cup.chipEn || cup.nameEn || '',
           venueKo: m.venueKo, venueEn: m.venueEn,
           compKo: (cup.nameKo || '컵대회'), compEn: (cup.nameEn || 'Cup')
         });
@@ -4424,6 +4426,20 @@
     const cup = listMyCupFixtures()[0] || null;
     if (lg && cup) return cupKickoffKey(cup) < cupKickoffKey(lg) ? { primary: cup, secondary: lg } : { primary: lg, secondary: cup };
     return { primary: lg || cup, secondary: null };
+  }
+
+  // 다음 경기 노치만 대회 표시명과 라운드명으로 조합합니다. 새 컵도 동일한 데이터 계약을 사용합니다.
+  function nextMatchNotchLabels(match, week) {
+    const join = (name, round) => [name, round].map(v => String(v || '').trim()).filter(Boolean).join(' · ');
+    if (!match || match.comp !== 'cup') {
+      return { ko: join('리그', wkKo(week)), en: join('League', wkEn(week, 'WK', ' ')) };
+    }
+    const koRound = String(match.roundLabelKo || match.roundLabelEn || '').trim().replace(/^지역\s*(\d+)\s*라운드$/, '지역 $1R');
+    const enRound = String(match.roundLabelEn || match.roundLabelKo || '').trim();
+    return {
+      ko: join(match.notchNameKo || match.notchNameEn || '다음경기', koRound),
+      en: join(match.notchNameEn || match.notchNameKo || 'Next', enRound)
+    };
   }
 
   // PC 전용 실황 합치기: 위 카드가 지금 보여주는 "리그 다음 경기"의 홈/원정/킥오프 정보.
@@ -4460,7 +4476,7 @@
       if (liveBarNone) liveBarNone.removeAttribute('data-kickoff-utc');
       if (t.nextMatch && t.nextMatch.isBye) {
         el.innerHTML = `
-        <div class="nmh-eyebrow lbl" data-en="Next" data-ko="다음경기">${isKorean ? '다음경기' : 'Next'} · ${weekLbl}</div>
+        <div class="nmh-eyebrow lbl" data-en="${escapeHtml(nextMatchNotchLabels(null, nextWeek).en)}" data-ko="${escapeHtml(nextMatchNotchLabels(null, nextWeek).ko)}">${escapeHtml(nextMatchNotchLabels(null, nextWeek)[isKorean ? 'ko' : 'en'])}</div>
         <div class="nmh-bye lbl" data-en="Bye week: no match this round" data-ko="이번 라운드는 쉬는 주예요">${isKorean ? '이번 라운드는 쉬는 주예요' : 'Bye week: no match this round'}</div>`;
       } else {
         // 남은 일정이 아직 등록되지 않았으면(nextMatch === null) 에러 대신 안내 문구를 보여줍니다.
@@ -4501,11 +4517,7 @@
       return;
     }
 
-    // 카드 머리말: 리그면 "N주차", 컵이면 "컵대회 · 라운드명"
-    const cupRoundLbl = isCupNext ? (isKorean ? nmx.roundLabelKo : nmx.roundLabelEn) : '';
-    const stripWeekLbl = isCupNext
-      ? (isKorean ? `컵대회${cupRoundLbl ? ' · ' + cupRoundLbl : ''}` : `Cup${cupRoundLbl ? ' · ' + cupRoundLbl : ''}`)
-      : weekLbl;
+    const notchLabels = nextMatchNotchLabels(nmx, nextWeek);
 
     const ranked = getRankedTeams('all');
     const oppIdx = ranked.findIndex(rt => rt.nameEn === nmx.oppEn);
@@ -4544,7 +4556,7 @@
       homeEn: nmx.homeAway === 'H' ? t.nameEn : nmx.oppEn,
       awayEn: nmx.homeAway === 'H' ? nmx.oppEn : t.nameEn,
       kickoffMs: kickoffMs,
-      weekLbl: stripWeekLbl
+      weekLbl: weekLbl
     } : null;
     // 경기가 있는 당일(또는 이미 시작됨)이면 카드 테두리에 은은하게 맥동하는
     // 그라데이션 빛을 둘러서 "오늘 경기 있음"을 한눈에 알아볼 수 있게 합니다.
@@ -4581,7 +4593,7 @@
     const rightTeamHtml = nmx.homeAway === 'H' ? oppTeamHtml : myTeamHtml;
 
     el.innerHTML = `
-      <div class="nmh-eyebrow"><span class="lbl" data-en="Next · ${stripWeekLbl}" data-ko="다음경기 · ${stripWeekLbl}">${isKorean ? '다음경기' : 'Next'} · ${stripWeekLbl}</span>${ddayTxt ? `<span class="nmh-eyebrow-dday">${ddayTxt}</span>` : ''}</div>
+      <div class="nmh-eyebrow"><span class="lbl" data-en="${escapeHtml(notchLabels.en)}" data-ko="${escapeHtml(notchLabels.ko)}">${escapeHtml(isKorean ? notchLabels.ko : notchLabels.en)}</span>${ddayTxt ? `<span class="nmh-eyebrow-dday">${ddayTxt}</span>` : ''}</div>
       <div class="nmh-top">
         ${leftTeamHtml}
         <div class="nmh-center">
