@@ -99,7 +99,7 @@ function textCounts(text,m,home,away,homeScore,awayScore,known){
  if(block.startsWith('(')||block.startsWith('['))block=block.slice(1);
  if(block.endsWith(']'))block=block.slice(0,-1);
  if(block.endsWith(')')&&(block.match(/\)/g)??[]).length>(block.match(/\(/g)??[]).length)block=block.slice(0,-1);
- const tokens=block.replace(/([×xX]\s*\d+|\(\d+\s*(?:goals?|골)?\))\s+(?=[\p{L}])/gu,'$1, ').split(/[,;]+/).map(x=>x.trim().replace(/^[-\s]+/,'')).filter(Boolean);
+ const tokens=block.replace(/([×xX]\s*\d+|\(\d+\s*(?:goals?|골)?\))\s+(?!(?:OG|own[ -]?goal)\b)(?=[\p{L}])/giu,'$1, ').split(/[,;]+/).map(x=>x.trim().replace(/^[-\s]+/,'')).filter(Boolean);
  const goals=[],hints=[];let ambiguousOwnGoal=false,unmapped=false;
  for(const token of tokens){
   const cleaned=token.replace(/^(?:scorers?|goalscorers?)\s*:\s*/i,'');
