@@ -5,6 +5,8 @@ import {competitionGate} from './competition-gate.mjs';
 export {competitionGate};
 const norm=v=>typeof v==='string'?v.normalize('NFKC').toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim():'';
 const finalStatuses=new Set(['full_time','finished','ended']);
+const storedFinalStatuses=new Set([...finalStatuses,'completed','ft']);
+const special=v=>/^(?:forfeit|walk[ _-]?over|awarded|abandoned|cancelled|canceled|postponed)$/i.test(String(v??''));
 const score=v=>Number.isSafeInteger(v)&&v>=0;
 const present=v=>v!==null&&v!==undefined&&v!=='';
 export function roundKey(value){
@@ -52,7 +54,7 @@ export function indexFixtures(cup,registry=buildTeamRegistry()){
   let winner=null;
   // Only previously stored results may resolve slots. Never trust an incoming
   // batch, a guessed participant, or a drawn score without valid penalties.
-  if(sides.every(Boolean)&&!f.postponed&&!f.forfeit&&(id!=='mmbelwa-playoff-r1'||f.drawConfirmed===true)&&score(f.homeScore)&&score(f.awayScore)){
+  if(sides.every(Boolean)&&!f.postponed&&!f.forfeit&&!f.cancelled&&!f.canceled&&!special(f.resultType)&&!special(f.status)&&(!present(f.status)||storedFinalStatuses.has(f.status))&&(id!=='mmbelwa-playoff-r1'||f.drawConfirmed===true)&&score(f.homeScore)&&score(f.awayScore)){
    const p=shootout(f.pso);
    if(f.homeScore!==f.awayScore&&!present(f.pso))winner=sides[f.homeScore>f.awayScore?0:1];
    else if(f.homeScore===f.awayScore&&p)winner=sides[p[0]>p[1]?0:1];
