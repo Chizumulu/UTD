@@ -9,7 +9,7 @@ import { planCupForfeits } from '../forfeit-approval/plan-cup-forfeits.mjs';
 import { scanYoutubeHighlights } from '../youtube-highlights/rss.mjs';
 import { detectForfeit } from '../forfeit-approval/detect-forfeit.mjs';
 import { planCupScorers } from '../cup-sync/plan-scorers.mjs';
-import { buildLeagueProposal, fixtureGroupKey, teamKey, scorerFingerprint, revisionDecision, approvalAllowed, fetchLeagueSupplement, groupLeagueSnapshots } from "./league-scorer-evidence.mjs";
+import { buildLeagueProposal, fixtureGroupKey, teamKey, scorerFingerprint, revisionDecision, approvalAllowed, fetchLeagueSupplement, groupLeagueSnapshots, fixtureIdentity, sourceRows, recordedLeagueResults, recordedLeagueCorrection, historicalScorerIndex, sameRecordedResult } from "./league-scorer-evidence.mjs";
 import { identity, isLeague, loadInventory, resolveHistory, unchanged, checkpoint, legacyCheckpoint, deliveryReady, terminalMarker, makeMarker } from "./league-kv-safety.mjs";
 const API_URL = "https://api.chizumulu.net/v1/structured?limit=40";
 const MAX_PROPOSAL_AGE_SECONDS = 60 * 60 * 24 * 14;
@@ -596,7 +596,7 @@ async function scanForCompletedMatches(env) {
       if (!terminalSnapshots.length) continue;
       summary.terminalMatchCount += 1;
 
-      let proposal = buildLeagueProposal(group.snapshots);
+      let proposal = buildLeagueProposal(group.snapshots,recordedFixtures.scorerHistory);
       if (!proposal) { summary.incompleteCount += 1; continue; }
       const latestTerminal=terminalSnapshots.filter(s=>!s.undatedCorroboration).slice().sort((a,b)=>(Date.parse(b.item.sourceTimestamp)||0)-(Date.parse(a.item.sourceTimestamp)||0))[0];
       const mergedMatch = { ...latestTerminal.match, homeTeam: proposal.home, awayTeam: proposal.away, homeScore: proposal.homeScore, awayScore: proposal.awayScore, events: group.snapshots.flatMap(s=>Array.isArray(s.match.events)?s.match.events:[]) };
@@ -635,8 +635,9 @@ async function scanForCompletedMatches(env) {
         continue;
       }
       if (proposal.kind !== "forfeit" && isRecordedFixture(recordedFixtures, proposal.home, proposal.away, proposal.matchDate)) {
-        summary.alreadyRecordedCount += 1;
-        continue;
+        const correction=recordedLeagueCorrection(proposal,uniqueRecordedFixture(recordedFixtures,proposal),recordedFixtures.scorerHistory);
+        if(!approvalAllowed(correction)){summary.alreadyRecordedCount += 1;continue;}
+        proposal=correction;
       }
       summary.proposalCount += 1;
       if (proposal.kind === "forfeit") {
@@ -697,33 +698,15 @@ async function loadRecordedFixtures() {
   });
   if (!response.ok) throw new Error("Could not load data.js (" + response.status + "); refusing to send approval messages");
   const source = await response.text();
-  const fixtures = [];
-
-  // A result can already be entered while its round is still active. Check both
-  // completed rounds and scheduled rounds so those fixtures do not trigger
-  // duplicate approval messages before the whole round is archived.
-  for (const sectionName of ["roundsData", "scheduledRounds"]) {
-    const start = source.indexOf("const " + sectionName + " = {");
-    const end = start >= 0 ? source.indexOf("\n};", start) : -1;
-    if (start < 0 || end < 0) {
-      throw new Error("Could not parse " + sectionName + " from data.js; refusing to send approval messages");
-    }
-    const region = source.slice(start, end);
-    for (const objectMatch of region.matchAll(/\{[^{}]*\}/g)) {
-      const row = objectMatch[0];
-      const home = row.match(/\bhomeEn\s*:\s*"([^"]+)"/)?.[1] || "";
-      const away = row.match(/\bawayEn\s*:\s*"([^"]+)"/)?.[1] || "";
-      const date = row.match(/\bkickoffDate\s*:\s*"([^"]+)"/)?.[1] || "";
-      const homeScore = row.match(/\bhomeScore\s*:\s*(\d+)\b/);
-      const awayScore = row.match(/\bawayScore\s*:\s*(\d+)\b/);
-      if (home && away && date && homeScore && awayScore) {
-        fixtures.push({ home, away, date: normalizeMatchDate(date), section: sectionName });
-      }
-    }
-  }
-
-  if (!fixtures.length) throw new Error("No scored fixtures parsed from data.js; refusing to send approval messages");
+  const fixtures=recordedLeagueResults(source);
+  if(!fixtures.length)throw new Error("No scored fixtures parsed from data.js; refusing to send approval messages");
+  fixtures.scorerHistory=historicalScorerIndex(source,fixtures);
   return fixtures;
+}
+
+function uniqueRecordedFixture(fixtures,proposal){
+ const matches=fixtures.filter(f=>isRecordedFixture([f],proposal.home,proposal.away,proposal.matchDate));
+ return matches.length===1?matches[0]:null;
 }
 
 function isRecordedFixture(fixtures, home, away, date) {
@@ -759,10 +742,12 @@ async function sendApprovalMessage(proposal, env, { confirmation = false } = {})
       parameters: [{ type: "payload", payload: await signedPayload(proposal.id, action, env) }]
     }))
   );
-  const matchText = (proposal.kind === "forfeit" ? "[몰수 판정 후보] " : "") + (proposal.competition === "faCup2627" ? "[FA컵] " : "") + proposal.home + " " + proposal.homeScore + "–" + proposal.awayScore + " " + proposal.away;
+  const correctionText=proposal.recordedResult?'[기록 정정 후보] 기존 '+proposal.recordedResult.homeScore+'–'+proposal.recordedResult.awayScore+(proposal.recordedResult.forfeit?' (몰수)':'')+' / API ':'';
+  const matchText = correctionText + (proposal.reanalysisMethod ? "[재분석 결과] " : "") + (proposal.kind === "forfeit" ? "[몰수 판정 후보] " : "") + (proposal.competition === "faCup2627" ? "[FA컵] " : "") + proposal.home + " " + proposal.homeScore + "–" + proposal.awayScore + " " + proposal.away;
   const reviewText = proposal.needsReview
     ? "⚠️ 확인 필요: " + proposal.reviewWarnings.join(" / ") + "\n"
     : "";
+  const priorScorers=proposal.recordedResult?'기존 득점자: 홈 '+(proposal.recordedResult.scorersHome??'미기록').slice(0,140)+' / 원정 '+(proposal.recordedResult.scorersAway??'미기록').slice(0,140)+'\n':'';
   const confirmationText = confirmation
     ? "⚠️ 2차 확인: 아래 승인 버튼을 다시 눌러야 GitHub 반영이 진행됩니다.\n"
     : "";
@@ -784,7 +769,7 @@ async function sendApprovalMessage(proposal, env, { confirmation = false } = {})
           {
             type: "body",
             parameters: [
-              { type: "text", text: sanitizeTemplateText(confirmationText + reviewText + matchText) },
+              { type: "text", text: sanitizeTemplateText(confirmationText + reviewText + matchText + '\n' + priorScorers) },
               { type: "text", text: sanitizeTemplateText(homeScorers.slice(0, 900)) },
               { type: "text", text: sanitizeTemplateText(awayScorers.slice(0, 900)) },
               { type: "text", text: sanitizeTemplateText(proposal.id) }
@@ -851,7 +836,7 @@ async function publishLeagueRevision(proposal,env,providedInventory=null){
    if(external==='marker_conflict'||external==='dispatch_uncertain')return external;
    if(external==='approved')return "terminal";
    if(external==='rejected'&&existing.state!=='rejected')return "rejection_write_uncertain";
-   if(existing.scorerEvidenceVersion===2&& !await deliveryReady(kv,existing))return "delivery_unknown";
+   if(existing.scorerEvidenceVersion===2&& !await deliveryReady(kv,existing)&&!(existing.recordedResult&&existing.deliveryRequired!==true&&existing.matchKey===fixture&&["pending","held","awaiting_confirmation"].includes(existing.state??"pending")))return "delivery_unknown";
   }
   const decision=revisionDecision(existing,proposal);
   if(!["new","replace"].includes(decision)){
@@ -896,6 +881,15 @@ async function publishLeagueRevision(proposal,env,providedInventory=null){
  }finally{leagueLocks.delete(key)}
 }
 
+async function latestLeagueRows(p){
+ const first=await fetch(API_URL,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
+ if(!first.ok)throw Error('reanalysis_api_failed');
+ const data=await first.json(),extra=await fetchLeagueSupplement(data);
+ if(!['cursor_end','page_limit'].includes(extra.stop))throw Error('reanalysis_pages_incomplete');
+ return groupLeagueSnapshots(sourceRows([...(data.items??[]),...extra.items])).get(fixtureIdentity(p))??[];
+}
+
+
 async function handleAction(payload, env) {
   const match = String(payload).match(/^(approve|confirm|reject|hold):([0-9a-f-]{36}):([0-9a-f]{64})$/i);
   if (!match) return;
@@ -922,7 +916,7 @@ async function handleAction(payload, env) {
     if(r.currentId!==id){blocked("proposal_not_current");return;}
     if(r.raw!==raw||!await unchanged(env.APPROVALS,r.checked)){blocked("kv_snapshot_changed");return;}
     if(await terminalMarker(env.APPROVALS,proposal)){blocked("terminal_marker");return;}
-    if(proposal.scorerEvidenceVersion===2&&!await deliveryReady(env.APPROVALS,proposal)){blocked("delivery_not_ready");return;}
+    if(proposal.scorerEvidenceVersion===2&&!await deliveryReady(env.APPROVALS,proposal)){blocked(proposal.recordedResult&&proposal.deliveryRequired!==true?"correction_requires_safe_revision":"delivery_not_ready");return;}
     // A legacy button may be acted on before the next scheduled scan.
     // Persist its fixture checkpoint before changing the old TTL-limited record.
     if(proposal.scorerEvidenceVersion!==2&&!r.history&&["reject","hold"].includes(selected)){
@@ -958,9 +952,18 @@ async function handleAction(payload, env) {
     return;
   }
   if (selected === "confirm") {
-    if (!proposal.needsReview || proposal.state !== "awaiting_confirmation") { blocked("confirmation_not_expected"); return; }
+    if ((!proposal.needsReview&&!proposal.recordedResult) || proposal.state !== "awaiting_confirmation") { blocked("confirmation_not_expected"); return; }
+    if(proposal.recordedResult){
+      let fresh;
+      try{
+        const [rows,recorded]=await Promise.all([latestLeagueRows(proposal),loadRecordedFixtures()]);
+        fresh=recordedLeagueCorrection(buildLeagueProposal(rows,recorded.scorerHistory),uniqueRecordedFixture(recorded,proposal),recorded.scorerHistory);
+      }catch{blocked("correction_revalidation_unavailable");return;}
+      if(!approvalAllowed(fresh)||!sameRecordedResult(proposal.recordedResult,fresh.recordedResult)||scorerFingerprint(proposal)!==scorerFingerprint(fresh)){blocked("correction_evidence_or_base_changed");return;}
+      proposal.confirmedCorrectionAt=new Date().toISOString();
+    }
   } else if (selected === "approve") {
-    if (proposal.needsReview) {
+    if (proposal.needsReview||proposal.recordedResult) {
       if (proposal.state === "awaiting_confirmation") { blocked("awaiting_second_confirmation"); return; }
       if (proposal.state && proposal.state !== "held") return;
 

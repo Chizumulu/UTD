@@ -230,3 +230,35 @@ test('C-6 signed approval callbacks report missing and terminal proposals withou
  assert.equal(calls.length,0);assert.equal(m.writes.length,0);
  assert.ok(!JSON.stringify(logs).includes(m.env.APPROVAL_SIGNING_SECRET));
 }));
+
+
+test('C-4 recorded correction and ordinary approval have separate history keys',async()=>{
+ const p=next(),old={...legacy({state:'approved'}),matchKey:p.matchKey};
+ const correction={...p,id:id2,matchKey:p.matchKey.replace(/^league:/,'correction:'),recordedResult:{fixtureId:'fixture',homeScore:1,awayScore:0,forfeit:false,scorersHome:'OLD',scorersAway:'없음'}};
+ const m=mock({entries:[...entries(old),...entries(correction)]});
+ const inventory=await loadInventory(m.kv);
+ assert.notEqual(identity(old),identity(correction));
+ assert.notEqual(historyKey(old),historyKey(correction));
+ assert.equal(resolveHistory(inventory,old).currentId,id1);
+ assert.equal(resolveHistory(inventory,correction).currentId,id2);
+ assert.equal(resolveHistory(inventory,correction).held,undefined);
+});
+
+test('C-2 correction with a migrated verified proposal requires second confirmation; unavailable revalidation never dispatches',async()=>mockedFetch(async calls=>{
+ const p={...next(),sourceId:'670',finalResultSourceId:'670',finalResultAuthority:true,finalResultSelfConsistent:true,recordedResult:{fixtureId:'fixture',homeScore:1,awayScore:0,forfeit:false,scorersHome:'OLD',scorersAway:'없음'}};
+ p.matchKey=identity(p);
+ const m=mock();
+ assert.equal(approvalAllowed(p),true);
+ assert.equal(await publishLeagueRevision(p,m.env),'sent');
+ const id=m.data.get('match:'+p.matchKey);
+ const approve=await signedPayload(id,'approve',m.env),confirm=await signedPayload(id,'confirm',m.env);
+ await handleAction(confirm,m.env);
+ await handleAction(approve,m.env);
+ await handleAction(approve,m.env);
+ assert.equal(JSON.parse(m.data.get('proposal:'+id)).state,'awaiting_confirmation');
+ assert.equal(calls.filter(x=>x.url.includes('/dispatches')).length,0);
+ await handleAction(confirm,m.env);
+ assert.equal(JSON.parse(m.data.get('proposal:'+id)).state,'awaiting_confirmation');
+ assert.equal(calls.filter(x=>x.url.includes('/dispatches')).length,0);
+ assert.equal(calls.filter(x=>x.url.includes('/messages')).length,2);
+},u=>String(u).includes('/messages')?new Response(null,{status:204}):new Response(null,{status:503})));

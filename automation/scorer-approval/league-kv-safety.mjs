@@ -9,7 +9,7 @@ export const parseRecord=raw=>{try{const p=JSON.parse(raw);return object(p)?p:nu
 export function identity(p){
  if(!object(p))return null;
  const h=teamKey(p.home),a=teamKey(p.away),d=dateKey(p.matchDate);
- return h&&a&&h!==a&&d?'league:'+([h,a].sort().join('|'))+'|'+d:null;
+ return h&&a&&h!==a&&d?(p.recordedResult?'correction:':'league:')+([h,a].sort().join('|'))+'|'+d:null;
 }
 const pair=p=>[teamKey(p?.home),teamKey(p?.away)].sort().join('|');
 const state=p=>p?.state??'pending';
@@ -68,7 +68,7 @@ export function resolveHistory(inventory,p){
  const canonical='match:'+target,hkey=HISTORY_PREFIX+target;
  const hraw=v.get(hkey)??null,h=hraw?parseRecord(hraw):null;
  if(hraw&&!validHistory(h,target))return {held:'invalid_history_marker'};
- const explicit=new Set([canonical,...(p.legacyMatchKeys??[]).map(k=>'match:'+k)]);
+ const explicit=new Set([canonical,...(p.recordedResult?[]:(p.legacyMatchKeys??[])).map(k=>'match:'+k)]);
  const related=new Map(),byPointer=new Map();
  for(const [key,raw] of v){
   if(!key.startsWith('proposal:'))continue;
