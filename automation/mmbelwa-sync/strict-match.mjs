@@ -10,17 +10,19 @@ const provisionalCodes=new Set(['mmbelwa cup','nrfa mmbelwa cup']);
 const finalStatuses=new Set(['full_time','finished','ended']);
 const score=v=>Number.isSafeInteger(v)&&v>=0;
 const present=v=>v!==null&&v!==undefined&&v!=='';
-const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 export function competitionGate(item,m){
  const s=item?.structured??{};
  const codes=[s.competition?.code,m.competitionCode].filter(present);
  const labels=[s.competition?.name,m.competition,item?.latestObservation?.text].filter(present);
  if(s.competition?.conflict||m.competitionConflict||[...codes,...labels].some(foreign))return 'foreign_or_conflicting_competition';
  if(codes.some(c=>!provisionalCodes.has(norm(c))))return 'unverified_competition_code';
+ if([s.competition?.name,m.competition].filter(present).some(v=>!cupSignal(v)))return 'unverified_competition_label';
  if(!labels.some(cupSignal)&&!codes.some(c=>provisionalCodes.has(norm(c))))return 'missing_cup_evidence';
  return null;
 }
 export function roundKey(value){
+ const ko={'플레이오프 1R':'p1','플레이오프 2R':'p2','1라운드':'r1','2라운드':'r2'};
+ if(typeof value==='string'&&Object.hasOwn(ko,value.trim()))return ko[value.trim()];
  const v=norm(value);
  if(/^(?:play off|playoff)\s+(?:round\s+)?(?:1|first|1st)$/.test(v)||/^(?:first|1st)\s+(?:play off|playoff)\s+round$/.test(v))return 'p1';
  if(/^(?:play off|playoff)\s+(?:round\s+)?(?:2|second|2nd)$/.test(v)||/^(?:second|2nd)\s+(?:play off|playoff)\s+round$/.test(v))return 'p2';
@@ -111,6 +113,9 @@ export function matchMmbelwa(items,cup){
    }
    if(present(m.dateText)&&typeof m.dateText!=='string'||present(m.timeText)&&typeof m.timeText!=='string'||present(m.venue)&&typeof m.venue!=='string'){hold('invalid_schedule_field');continue;}
    if(final&&f.fixture.date&&m.dateText&&m.dateText!==f.fixture.date){hold('result_date_requires_review');continue;}
+   if(final&&[f.fixture.homeScore,f.fixture.awayScore].some(present)&&
+    (f.fixture.homeScore!==scores[0]||f.fixture.awayScore!==scores[1])){hold('stored_score_conflict');continue;}
+   if(final&&present(f.fixture.pso)&&(!penalties||shootout(f.fixture.pso)?.join(':')!==penalties.join(':'))){hold('stored_shootout_conflict');continue;}
    const clubMatch=[h.id,a.id].includes('nrfa-chizumulu-united');
    const winner=final?(scores[0]!==scores[1]?(scores[0]>scores[1]?f.homeId:f.awayId):penalties?(penalties[0]>penalties[1]?f.homeId:f.awayId):null):null;
    const row={fixtureId:f.id,round,homeId:f.homeId,awayId:f.awayId,status:m.status??null,
