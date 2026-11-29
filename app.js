@@ -1884,6 +1884,22 @@
         rhtml += '</div></section>';
       });
     }
+    // Keep provisional positions separate from official match rows and fixture consumers.
+    if (isMmbelwaDraw && c.provisionalRound2Layout) {
+      const draft = c.provisionalRound2Layout;
+      const local = (o, key) => o[key + (ko ? 'Ko' : 'En')];
+      const draftSide = (slot, side) => {
+        const candidates = local(slot, side + 'Candidates') || [];
+        return '<div class="cup-team' + (side === 'right' ? ' is-away' : '') + '"><span class="cup-mmbelwa-slot"><b class="cup-mmbelwa-slot-label">' +
+          cupEsc(local(slot, side)) + '</b>' + candidates.map(n => '<span class="cup-mmbelwa-candidate">' + cupEsc(n) + '</span>').join('') + '</span></div>';
+      };
+      rhtml += '<section class="cup-info cup-mmbelwa-round" data-mmbelwa-provisional="true"><h3 class="cup-round-title">' +
+        cupEsc(local(draft, 'title')) + '</h3><p class="cup-br-note">' + cupEsc(local(draft, 'note')) + '</p>' +
+        draft.slots.map(slot => '<div class="cup-match-list"><p class="cup-br-note">' + cupEsc(local(slot, 'label')) + '</p><div class="cup-match" data-provisional-slot="true">' +
+          draftSide(slot, 'left') + '<div class="cup-match-mid"><div class="cup-when">' + (ko ? '미확정' : 'TBD') + '</div></div>' +
+          draftSide(slot, 'right') + '</div></div>').join('') +
+        '<p class="cup-br-note">' + cupEsc(local(draft, 'remaining')) + '</p></section>';
+    }
     const regionalDrawHtml = cupRegionalDrawHtml(c, bracketTiers);
     if (regionalDrawHtml) {
       if (cupRegionalView !== 'table') cupRegionalView = 'bracket';

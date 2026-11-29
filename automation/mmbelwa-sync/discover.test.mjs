@@ -54,6 +54,8 @@ test('confirmed draw has 28 unique fixtures and eight non-overlapping Round 2 ti
  assert.equal(cup.rounds[1].matches[18].home,'Raiply FC');
  assert.equal(cup.rounds[1].matches[18].away,'Solola FC');
  assert.deepEqual(cup.rounds[2].matches.map(f=>f.id),[1,2,3,4,5,6,8,9].map(n=>'mmbelwa-r2-'+n));
+ assert.equal(cup.provisionalRound2Layout.slots.length,3);
+ assert.ok(cup.provisionalRound2Layout.slots.every(s=>!('id' in s)&&!('home' in s)&&!('away' in s)));
  const before=JSON.stringify(cup);
  assert.deepEqual(resolve(cup),cup);
  assert.equal(JSON.stringify(cup),before);

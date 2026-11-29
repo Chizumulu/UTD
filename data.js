@@ -6575,6 +6575,49 @@ const cupTournaments = [
         ] }
       ] }
     ],
+    // Display-only scenario; never included in rounds, fixtures, results or automation.
+    provisionalRound2Layout: {
+      "titleKo": "2라운드 가정 배치 · 미확정",
+      "titleEn": "Round 2 provisional layout · unconfirmed",
+      "noteKo": "리코마–모얄레를 1라운드 상당 경기, 치바비를 2라운드 직행으로 가정한 배치예요. 원문 플레이오프는 별도로 보존합니다. 이 가정에서는 21팀이 진출하므로 10경기와 추가 부전승 1팀이 필요하지만, 실제 방식과 대진은 확인되지 않았어요.",
+      "noteEn": "Assumes Likoma–Moyale is equivalent to Round 1 and Chibavi advances directly to Round 2. The published play-off entry is retained separately. This would yield 21 entrants: ten ties and one additional bye; the actual format and pairings remain unconfirmed.",
+      "slots": [
+        {
+          "labelKo": "2R 7번 · 상대 미정",
+          "labelEn": "R2 Game 7 · opponent TBD",
+          "leftKo": "미정",
+          "leftEn": "TBD",
+          "rightKo": "Game 19 승자",
+          "rightEn": "Game 19 winner",
+          "rightCandidatesKo": [
+            "라이플리 FC",
+            "솔롤라 FC"
+          ],
+          "rightCandidatesEn": [
+            "Raiply FC",
+            "Solola FC"
+          ]
+        },
+        {
+          "labelKo": "번호 미정 · 직행 가정",
+          "labelEn": "Number TBD · direct-entry assumption",
+          "leftKo": "치바비 리얼 스타즈 FC",
+          "leftEn": "Chibavi Real Stars FC",
+          "rightKo": "리코마 / 모얄레 승자",
+          "rightEn": "Likoma / Moyale winner"
+        },
+        {
+          "labelKo": "추가 부전승 자리 · 방식 미정",
+          "labelEn": "Additional bye slot · format TBD",
+          "leftKo": "미정",
+          "leftEn": "TBD",
+          "rightKo": "부전승 여부 미정",
+          "rightEn": "Bye unconfirmed"
+        }
+      ],
+      "remainingKo": "미배정: Game 11 승자, Game 13 승자. 두 팀의 연결과 추가 부전승은 미확정.",
+      "remainingEn": "Unassigned: Game 11 winner and Game 13 winner. Their pairing and any additional bye are unconfirmed."
+    },
     // Published draw, supplied excerpts. Round 2 Game 7 repeats Game 2; withheld pending clarification. Games 8 and 9 confirmed.
     rounds: [
       { labelKo: "플레이오프", labelEn: "Play-offs", matches: [

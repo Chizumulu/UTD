@@ -537,6 +537,15 @@ try{
     assert.ok(actual.rounds.flatMap(r=>r.matches).every(m=>m.names.every(n=>n.whiteSpace==='normal')),'name wrapping disabled');
     report.checks.uniformCardHeights=true;
     report.checks.separateWinnerCandidates=true;
+    const provisional=p.locator(panel+' [data-mmbelwa-provisional="true"]');
+    assert.equal(await provisional.locator('[data-provisional-slot="true"]').count(),3);
+    const draftText=await provisional.innerText();
+    assert.match(draftText,/Game 19/);
+    assert.match(draftText,/21/);
+    assert.match(draftText,/치바비|Chibavi/);
+    assert.match(draftText,/미확정|unconfirmed/i);
+    await shot('provisional-round2',provisional);
+    report.checks.provisionalSlotsSeparated=true;
     report.checks.all28=true;
     const all=actual.rounds.flatMap(r=>r.matches);
     assert.ok(all.every(m=>m.mid==='TBD'),'unconfirmed dates or scores displayed');
