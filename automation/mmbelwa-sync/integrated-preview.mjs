@@ -21,10 +21,10 @@ function readState(state,year,bootstrap){
 }
 export function filterCupItems(items){
  if(!Array.isArray(items)||items.length>40)throw Error('invalid_api_items');
- // Keep original per-post match indexes for evidence identity. Drop entire
- // foreign posts; within a mixed post replace excluded rows with null.
+ // Keep original per-post match indexes and duplicate raw source identities.
+ // Strict downstream matching rejects foreign rows independently.
  let excluded=0,accepted=0;
- const filtered=[];
+ const candidateIds=new Set();
  for(const item of items){
   const rows=item?.structured?.matches;
   if(rows==null)continue;
@@ -36,10 +36,10 @@ export function filterCupItems(items){
   if(matches.some(Boolean)){
    // Keep original source IDs and all original rows, allowing the downstream
    // strict matcher to independently reject non-cup rows; no reindexing.
-   filtered.push(item);
+   candidateIds.add(String(item?.rawUpdateId??''));
   }
  }
- return {filtered,accepted,excluded};
+ return {filtered:items.filter(item=>candidateIds.has(String(item?.rawUpdateId??''))),accepted,excluded};
 }
 export function runIntegratedPreview(source,items,{state,bootstrap=false,publishedVerified=false,now=Date.now()}={}){
  if(!Number.isFinite(now))throw Error('invalid_observation_time');
