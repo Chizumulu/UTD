@@ -493,7 +493,7 @@ try{
    const inspect=()=>p.locator(panel).evaluate(el=>{
     const rounds=[...el.querySelectorAll('.cup-round')],width=document.documentElement.clientWidth;
     const bbox=e=>{const r=e.getBoundingClientRect();return {x:r.x,right:r.right,width:r.width,height:r.height}};
-    const textInfo=e=>{const range=document.createRange();range.selectNodeContents(e);const css=getComputedStyle(e);return {name:e.textContent.trim(),width:e.clientWidth,scrollWidth:e.scrollWidth,clipped:e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2,lines:range.getClientRects().length,whiteSpace:css.whiteSpace,overflow:css.textOverflow}};
+    const textInfo=e=>{const range=document.createRange();range.selectNodeContents(e);const css=getComputedStyle(e),slot=e.querySelector('.cup-mmbelwa-slot-label');return {name:(slot||e).textContent.trim(),candidates:[...e.querySelectorAll('.cup-mmbelwa-candidate')].map(n=>n.textContent.trim()),width:e.clientWidth,scrollWidth:e.scrollWidth,clipped:[e,...e.querySelectorAll('.cup-mmbelwa-candidate,.cup-mmbelwa-slot-label')].some(n=>n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2),lines:range.getClientRects().length,whiteSpace:css.whiteSpace,overflow:css.textOverflow}};
     return {viewportWidth:width,documentWidth:document.documentElement.scrollWidth,
      rounds:rounds.map(r=>({label:r.querySelector('.cup-round-title')?.textContent.trim(),matches:[...r.querySelectorAll('.cup-match')].map(m=>({
       box:bbox(m),names:[...m.querySelectorAll('.cup-team > span')].map(textInfo),
@@ -501,7 +501,7 @@ try{
       mid:m.querySelector('.cup-match-mid')?.textContent.trim(),style:['display','gridTemplateColumns','gap','padding','borderRadius','backgroundColor','boxShadow'].map(k=>getComputedStyle(m)[k])
      }))}))};
    });
-   const signature=x=>JSON.stringify(x.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>({names:m.names.map(n=>n.name),mid:m.mid,style:m.style,width:m.box.width,height:m.box.height,logo:m.logo}))})));
+   const signature=x=>JSON.stringify(x.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>({names:m.names.map(n=>({name:n.name,candidates:n.candidates})),mid:m.mid,style:m.style,width:m.box.width,height:m.box.height,logo:m.logo}))})));
    let restored=null;
    try{
     await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
@@ -517,8 +517,11 @@ try{
     await select('mmbelwaCup');
     await settle();
     const expected=await p.evaluate(()=>{
-     const cup=getCups().find(c=>c.id==='mmbelwaCup');
-     return {rounds:cup.rounds.map(r=>({label:document.documentElement.dataset.lang==='ko'?r.labelKo:r.labelEn,matches:r.matches.map(m=>({names:document.documentElement.dataset.lang==='ko'?[m.homeKo,m.awayKo]:[m.home,m.away],leagueLogo:[m.home,m.away].map(n=>Boolean(leagueData.find(t=>t.nameEn===n)?.logoSrc))}))})),refs:cup.rounds[2].matches.map(m=>[m.homeWinnerOf,m.awayWinnerOf])};
+     const cup=getCups().find(c=>c.id==='mmbelwaCup'),ko=document.documentElement.dataset.lang==='ko';
+     const name=(m,s)=>ko?(m[s+'Ko']||m[s]):m[s];
+     const first=cup.rounds[1].matches;
+     const slots=(m,s)=>{const i=first.findIndex(f=>f.id===m[s+'WinnerOf']);return i<0?{name:name(m,s),candidates:[]}:{name:'Game '+(i+1)+(ko?' 승자':' winner'),candidates:['home','away'].map(side=>name(first[i],side))};};
+     return {rounds:cup.rounds.map(r=>({label:ko?r.labelKo:r.labelEn,matches:r.matches.map(m=>({names:['home','away'].map(s=>slots(m,s).name),slots:['home','away'].map(s=>slots(m,s)),leagueLogo:[m.home,m.away].map(n=>Boolean(leagueData.find(t=>t.nameEn===n)?.logoSrc))}))})),refs:cup.rounds[2].matches.map(m=>[m.homeWinnerOf,m.awayWinnerOf])};
     });
     const actual=await inspect();
     report.draw=actual;
@@ -528,6 +531,12 @@ try{
     assert.equal(await rows().count(),26);
     assert.deepEqual(actual.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>m.names.map(n=>n.name))})),expected.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>m.names)})));
     assert.deepEqual(expected.refs,[[1,3],[4,2],[8,5],[6,7],[9,12],[10,14]].map(pair=>pair.map(n=>'mmbelwa-r1-'+n)));
+    assert.deepEqual(actual.rounds.map(r=>r.matches.map(m=>m.names.map(n=>({name:n.name,candidates:n.candidates})))),expected.rounds.map(r=>r.matches.map(m=>m.slots)),'winner labels and candidates');
+    assert.ok(actual.rounds.every(r=>r.matches.every(m=>Math.abs(m.box.height-r.matches[0].box.height)<=1)),'card heights vary within a round');
+    assert.ok(actual.rounds[1].matches.every(m=>m.box.height>=72),'two-line card height missing');
+    assert.ok(actual.rounds.flatMap(r=>r.matches).every(m=>m.names.every(n=>n.whiteSpace==='normal')),'name wrapping disabled');
+    report.checks.uniformCardHeights=true;
+    report.checks.separateWinnerCandidates=true;
     report.checks.all26=true;
     const all=actual.rounds.flatMap(r=>r.matches);
     assert.ok(all.every(m=>m.mid==='TBD'),'unconfirmed dates or scores displayed');
@@ -560,6 +569,7 @@ try{
     await shot('round2-simulated',p.locator(panel+' .cup-round').nth(2));
     assert.deepEqual(last.names.map(n=>n.name),expected.rounds[1].matches[9].names.slice(0,1).concat(expected.rounds[1].matches[13].names.slice(1)));
     assert.ok(last.logo[1]?.loaded,'advancing Chizumulu crest missing');
+    assert.ok(last.names.every(n=>n.candidates.length===0&&!n.clipped),'resolved slots still display candidates or clipping');
     report.checks.bothWinnerSlots=true;
     await p.evaluate(saved=>{const c=cupTournaments.find(c=>c.id==='mmbelwaCup');for(const {n,m} of saved)c.rounds[1].matches[n-1]=m;},restored);
     restored=null;
@@ -576,8 +586,7 @@ try{
     report.checks.faScreenshotByteIdentical=faBefore.equals(faAfter);
     assert.deepEqual(faults,[]);
     report.checks.noPageErrors=true;
-    // Preserve the existing shared design. Flag truncation as a real issue instead of
-    // treating nowrap/ellipsis as successful wrapping or changing FA Cup styling.
+    // Scope wrapping to the Mmbelwa draw; any remaining truncation is a failure.
     assert.equal(report.longNames.clipped.length,0,'Mmbelwa team names visually clipped: '+report.longNames.clipped.map(n=>n.name).join(' | '));
     report.checks.fullNamesVisible=true;
    }finally{
