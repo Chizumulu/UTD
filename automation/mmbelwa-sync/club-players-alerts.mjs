@@ -120,6 +120,7 @@ export function planClubPlayers(source,items,{now=Date.now()}={}){
   if(h.playerDataScope!=='chizumulu_fixture_only'){excluded++;continue;}
   const f=fixtures.get(h.fixtureId),side=h.homeId===CHI?'home':'away';
   const hold=reason=>review.push({fixtureId:h.fixtureId,reason});
+  if(held.some(x=>x.fixtureId===h.fixtureId)){hold('conflicting_fixture_evidence');continue;}
   if(special(f)||!f.date||h.date!==f.date||present(h.time)&&present(f.time)&&h.time!==f.time||present(h.venue)&&present(f.venueEn)&&h.venue!==f.venueEn){hold('stored_fixture_not_verified');continue;}
   const reports=[];
   for(const ref of h.sources){
@@ -164,13 +165,13 @@ export function planClubAlerts(source,{state,observedAt,now=Date.now()}={}){
   const k=kickoff(f),final=[f.homeScore,f.awayScore].every(score)&&(!present(f.status)||['finished','full_time','ended','completed'].includes(f.status))&&Number.isFinite(k)&&k<=observedAt;
   const rows=manualFor(f,manual,teams);
   // Only actual stored lineups with eleven unique registry names/numbers.
-  const lineup=f.chizumuluLineup??(rows.length===1?rows[0][1]:null);
+  const lineup=rows.length>1||rows.length===1&&present(f.chizumuluLineup)?null:f.chizumuluLineup??(rows.length===1?rows[0][1]:null);
   const ids=Array.isArray(lineup?.starters)?lineup.starters.map(p=>registry.resolve({name:p.nameKo??p.nameEn??p.name,number:p.number})?.id):[];
   const validLineup=ids.length===11&&ids.every(Boolean)&&new Set(ids).size===11?ids.sort():null;
   const value={schedule:Number.isFinite(k)&&!final?k:null,result:final?[f.homeScore,f.awayScore,f.pso??null]:null,lineup:validLineup};
   current[r.id]=value;
   const previous=next.fixtures[r.id];
-  if(!previous){if(final)seen.add('mmbelwa:'+cup.year+':'+r.id+':result:full-time');continue;} // silent baseline per fixture
+  if(!previous){for(const kind of ['schedule','result','lineup'])if(value[kind]!=null)seen.add('mmbelwa:'+cup.year+':'+r.id+':'+kind+':'+(kind==='result'?'full-time':hash(value[kind])));continue;} // silent baseline per fixture
   for(const kind of ['schedule','result','lineup']){
    const v=value[kind],old=previous[kind];
    if(v==null||hash(v)===hash(old)||kind==='schedule'&&v<=now||kind==='result'&&old!==null||kind==='lineup'&&(!Number.isFinite(k)||k+24*3600000<now))continue;
