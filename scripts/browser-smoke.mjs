@@ -531,6 +531,47 @@ try{
   });
  }
 
+
+ // Both locales and widths: real rank text, refresh, and isolation from FA Cup.
+ if(base.hostname==='127.0.0.1')for(const width of [390,1440])for(const lang of ['ko','en']){
+  await run('Mmbelwa rank labels '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width===390,hasTouch:width===390,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage(),faults=[];p.on('pageerror',e=>faults.push(e.message));
+   const report={width,lang,views:{},pageErrors:faults}, label='mmbelwa-ranks-'+width+'-'+lang;
+   try{
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await p.evaluate(()=>{location.hash='#/cup'});
+    await visible(p,'#cupTabsWrap');
+    await p.locator('#cupViewContent .cup-chip[onclick*="mmbelwaCup"]').click();
+    await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
+    const root=p.locator('#cupViewContent');
+    for(const view of ['bracket','table']){
+     await root.locator('.cup-view-toggle [data-v="'+view+'"]').click();
+     const active=root.locator('[data-rview="'+view+'"]');
+     await active.waitFor({state:'visible'});
+     const info=await active.locator('.cup-mmbelwa-rank').evaluateAll(nodes=>nodes.map(n=>({text:n.textContent.trim(),team:n.dataset.mmbelwaLiveRank||null,clipped:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})));
+     assert.ok(info.length>=39);
+     assert.ok(info.every(n=>!n.clipped));
+     assert.ok(info.some(n=>n.text.includes(lang==='ko'?'클러스터 A · 1위':'Cluster A · #1')));
+     assert.ok(info.some(n=>n.text.includes(lang==='ko'?'클러스터 A · 6위':'Cluster A · #6')));
+     assert.ok(info.some(n=>n.text.includes(lang==='ko'?'순위 미확인':'Rank unknown')));
+     const expected=await p.evaluate(()=>{const live=getMiniLiveMatches();return Object.fromEntries((live.length?getLiveProjectedRanking(live).teams:getRankedTeams('all')).map((t,i)=>[t.nameEn,i+1]));});
+     for(const item of info.filter(n=>n.team))assert.ok(item.text.endsWith(lang==='ko'?expected[item.team]+'위':'#'+expected[item.team]));
+     report.views[view]=info;
+     await active.screenshot({path:join(out,label+'-'+view+'.png'),animations:'disabled',timeout:30000});
+    }
+    await root.locator('.cup-chip[onclick*="faCup2627"]').click();
+    assert.equal(await root.locator('.cup-mmbelwa-rank').count(),0);
+    assert.deepEqual(faults,[]);
+   }finally{
+    writeFileSync(join(out,label+'.json'),JSON.stringify(report,null,2)+'\n');
+    await ctx.close();
+   }
+  });
+ }
+
  // Dedicated draw verification on the real PR Pages build. No production data or network writes.
 
  // Scope the home cup-summary regression to the built PR artifact.
