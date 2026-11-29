@@ -1,0 +1,37 @@
+name: Mmbelwa live API schema audit
+on:
+  pull_request:
+    paths:
+      - 'automation/mmbelwa-sync/**'
+      - '.github/workflows/mmbelwa-schema-audit.yml'
+      - 'data.js'
+permissions:
+  contents: read
+concurrency:
+  group: mmbelwa-schema-audit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    # Do not execute fork PR code, target-branch privileged events, or schedules.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Synthetic audit regression
+        run: node --test automation/mmbelwa-sync/schema-audit.test.mjs
+      - name: GET live API and compare existing planners
+        run: node automation/mmbelwa-sync/schema-audit-run.mjs
+      - name: Upload diagnostic summary only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mmbelwa-live-schema-audit
+          path: ${{ runner.temp }}/mmbelwa-schema-audit.json
+          retention-days: 7
+          if-no-files-found: warn
