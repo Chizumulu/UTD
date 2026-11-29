@@ -22663,3 +22663,12 @@ button.match-status:focus-visible {
 .cup-mmbelwa-bracket .cup-br-name { white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; line-height: 1.3; }
 .cup-mmbelwa-bracket .cup-br-team:has(.cup-br-tier) .cup-br-name { white-space: normal; overflow: visible; text-overflow: clip; }
 .cup-mmbelwa-bracket .cup-br-meta { box-sizing: border-box; height: 46px; overflow-wrap: anywhere; }
+
+/* Rank labels only in Mmbelwa draw; preserve existing team crests, score and FA Cup layout. */
+.cup-mmbelwa-bracket .cup-mmbelwa-br-label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cup-mmbelwa-bracket .cup-mmbelwa-br-label .cup-br-name { display: block; flex: none; line-height: 1.15; }
+.cup-mmbelwa-bracket .cup-mmbelwa-rank,
+.cup-mmbelwa-round .cup-mmbelwa-rank { display: block; font-size: var(--fs-2xs); line-height: 1.2; font-weight: 600; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.cup-mmbelwa-round .cup-mmbelwa-team-label { min-width: 0; }
+.cup-mmbelwa-round .cup-mmbelwa-team-name { display: block; }
+

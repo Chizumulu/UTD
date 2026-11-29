@@ -881,6 +881,47 @@
     return cups.find(function (x) { return x.id === cupSelectedId; }) || cups[0] || null;
   }
   let cupTab = 'about', cupStickyObs = null;
+  // Mmbelwa uses the same current overall ranking as the league, including unposted live scores.
+  function mmbelwaLeagueRanks() {
+    const live = getMiniLiveMatches();
+    const rows = live.length ? getLiveProjectedRanking(live).teams : getRankedTeams('all');
+    return new Map(rows.map((team, i) => [team.nameEn, i + 1]));
+  }
+  function mmbelwaRankIndex(c) {
+    const ranks = new Map(), league = mmbelwaLeagueRanks();
+    for (const region of c.regionalQualifiers || []) for (const group of region.groups || []) {
+      const tier = Number(group.labelKo?.match(/^(\d+)부\s*·/)?.[1]);
+      if (tier !== 3 && tier !== 4) continue;
+      for (const team of group.teams || []) {
+        const info = {tier, canonical:team.en, rank:tier===3?league.get(team.en):team.clusterRank, cluster:team.cluster};
+        for (const key of [team.en,...(team.aliases || [])]) if(key && !ranks.has(key)) ranks.set(key,info);
+      }
+    }
+    return ranks;
+  }
+  function mmbelwaRankText(info, ko, includeTier) {
+    const unknown = ko ? '순위 미확인' : 'Rank unknown';
+    if (!info) return unknown;
+    const rank = Number.isInteger(info.rank) && info.rank > 0 ? (ko ? info.rank+'위' : '#'+info.rank) : unknown;
+    const detail = info.tier===4 && info.cluster ? (ko?'클러스터 ':'Cluster ')+info.cluster+' · '+rank : rank;
+    const tier = ko ? info.tier+'부' : 'T'+info.tier;
+    return (includeTier ? tier+' · ' : '')+detail;
+  }
+  function mmbelwaRankHtml(name, ranks, ko, includeTier) {
+    if (!name || name.includes(' / ')) return '';
+    const info = ranks.get(name);
+    return '<small class="cup-mmbelwa-rank"'+(info?.tier===3?' data-mmbelwa-live-rank="'+cupEsc(info.canonical)+'" data-mmbelwa-include-tier="'+(includeTier?'1':'0')+'"':'')+'>'+cupEsc(mmbelwaRankText(info,ko,includeTier))+'</small>';
+  }
+  function refreshMmbelwaLiveRanks() {
+    const root=document.getElementById('cupViewContent');
+    const nodes=root?.querySelectorAll('[data-mmbelwa-live-rank]');
+    if (!nodes?.length) return;
+    const ranks=mmbelwaLeagueRanks();
+    nodes.forEach(n=>{
+      const text=mmbelwaRankText({tier:3,rank:ranks.get(n.dataset.mmbelwaLiveRank)},isKorean,n.dataset.mmbelwaIncludeTier==='1');
+      if(n.textContent!==text)n.textContent=text;
+    });
+  }
   let cupRegionalView = 'bracket'; // 지역 플레이오프 보기 방식: 'bracket'(대진표로 보기) | 'table'(표로 보기)
   // data.js 에 divisionTwo 가 없을 때 쓰는 FA컵 2부 12팀 기본값 (data.js 의 divisionTwo 가 있으면 그쪽이 우선)
   const CUP_FA_DIV2_FALLBACK = [
@@ -1151,12 +1192,12 @@
     if (isNaN(t) || isNaN(n)) return false;
     return (n - t) / 86400000 < 7;
   }
-  function cupTeamHtml(nameEn, nameKoOverride, away) {
+  function cupTeamHtml(nameEn, nameKoOverride, away, rankHtml = '') {
     const t = leagueData.find(function (x) { return x.nameEn === nameEn; });
     const name = isKorean ? (nameKoOverride || (t && t.nameKo) || nameEn) : nameEn;
     const lsrc = cupLogoSrc(nameEn);
     const logo = lsrc ? '<img src="' + cupEsc(lsrc) + '" alt="">' : '';
-    return '<div class="cup-team' + (away ? ' is-away' : '') + '">' + logo + '<span>' + cupEsc(name) + '</span></div>';
+    return '<div class="cup-team' + (away ? ' is-away' : '') + '">' + logo + (rankHtml ? '<span class="cup-mmbelwa-team-label"><span class="cup-mmbelwa-team-name">' + cupEsc(name) + '</span>' + rankHtml + '</span>' : '<span>' + cupEsc(name) + '</span>') + '</div>';
   }
   // 컵대회 소개 탭 맨 위: 치주물루가 낀 컵 경기 일정.
   // 카드 모양은 리그 일정/구단정보 경기결과의 "날짜 카드 + 경기 행"(rmd-day / rmd-row)을 그대로 씁니다.
@@ -1466,7 +1507,7 @@
     const hhmm = String(k.getUTCHours()).padStart(2, '0') + ':' + String(k.getUTCMinutes()).padStart(2, '0');
     return (k.getUTCDate() !== +d[3] ? (ko ? '다음날 ' : '+1d ') : '') + hhmm + ' KST';
   }
-  function cupBracketTeamHtml(tiers, nameEn, nameKo, score, isWin) {
+  function cupBracketTeamHtml(tiers, nameEn, nameKo, score, isWin, rankHtml = '') {
     const ko = isKorean;
     if (!nameEn) return '<div class="cup-br-team is-tbd"><span class="cup-br-name">' + (ko ? '미정' : 'TBD') + '</span></div>';
     if (nameEn.includes(' / ')) {
@@ -1480,13 +1521,13 @@
     const tier = tiers.get(nameEn);
     const badge = tier ? `<span class="cup-br-tier${tier.district ? ' is-district' : ''}" title="${cupEsc(tier.title || tier.label)}">${cupEsc(tier.label)}</span>` : '';
     return '<div class="cup-br-team' + (isWin ? ' is-win' : '') + mine + '">' + logo +
-      '<span class="cup-br-name" title="' + name + '">' + name + '</span>' + badge +
+      (rankHtml ? '<span class="cup-mmbelwa-br-label"><span class="cup-br-name" title="' + name + '">' + name + '</span>' + rankHtml + '</span>' : '<span class="cup-br-name" title="' + name + '">' + name + '</span>') + badge +
       (score != null ? '<span class="cup-br-score">' + cupEsc(score) + '</span>' : '') + '</div>';
   }
 
   // 이전 경기 승자와의 연결은 data.js의 awayWinnerOf를 따릅니다.
   // Mmbelwa: same regional bracket controls, but derive every edge from the actual match IDs.
-  function cupMmbelwaDrawHtml(c, tiers) {
+  function cupMmbelwaDrawHtml(c, tiers, ranks) {
     const ko = isKorean;
     const rounds = c.rounds || [], po = rounds.find(r => r.labelEn === 'Play-offs'), r1 = rounds.find(r => r.labelEn === 'Round 1'), r2 = rounds.find(r => r.labelEn === 'Round 2');
     if (!po || !r1 || !r2) return '';
@@ -1509,7 +1550,7 @@
       if (typeof name==='string' && name.includes(' / ')) {
         return '<div class="cup-br-team is-tbd"><i class="cup-br-dot"></i><span class="cup-br-name" title="'+cupEsc(localized)+'">'+cupEsc(localized)+'</span></div>';
       }
-      return cupBracketTeamHtml(tiers,name,m[side+'Ko'],m[side+'Score'],cupWinnerSide(m)===side);
+      return cupBracketTeamHtml(tiers,name,m[side+'Ko'],m[side+'Score'],cupWinnerSide(m)===side,mmbelwaRankHtml(name,ranks,ko,!tiers.has(name)));
     };
     const box=(m,x,cy,playoff=false)=>{
       const venue=ko?(m.venueKo||m.venueEn):(m.venueEn||m.venueKo);
@@ -1871,12 +1912,13 @@
 
     const rounds = roundsList;
     const isMmbelwaDraw = c.id === 'mmbelwaCup';
+    const mmbelwaRanks = isMmbelwaDraw ? mmbelwaRankIndex(c) : null;
     const mmbelwaFirstRound = isMmbelwaDraw ? rounds.find(r => r.labelEn === 'Round 1') : null;
     const drawTeamHtml = (m, side) => {
       const name = m[side], nameKo = m[side + 'Ko'], away = side === 'away';
       const sourceIndex = isMmbelwaDraw && m[side + 'WinnerOf'] && typeof name === 'string' && name.includes(' / ')
         ? (mmbelwaFirstRound?.matches || []).findIndex(f => f.id === m[side + 'WinnerOf']) : -1;
-      if (sourceIndex < 0 || sourceIndex === false) return cupTeamHtml(name, nameKo, away);
+      if (sourceIndex < 0 || sourceIndex === false) return cupTeamHtml(name, nameKo, away, isMmbelwaDraw ? mmbelwaRankHtml(name,mmbelwaRanks,ko,true) : '');
       const source = mmbelwaFirstRound.matches[sourceIndex];
       const label = 'Game ' + (sourceIndex + 1) + (ko ? ' 승자' : ' winner');
       const candidates = ['home','away'].map(s => ko ? (source[s + 'Ko'] || source[s]) : source[s]);
@@ -1936,7 +1978,7 @@
         rhtml += '</div></section>';
       });
     }
-    const regionalDrawHtml = isMmbelwaDraw ? cupMmbelwaDrawHtml(c, bracketTiers) : cupRegionalDrawHtml(c, bracketTiers);
+    const regionalDrawHtml = isMmbelwaDraw ? cupMmbelwaDrawHtml(c, bracketTiers, mmbelwaRanks) : cupRegionalDrawHtml(c, bracketTiers);
     if (regionalDrawHtml) {
       if (cupRegionalView !== 'table') cupRegionalView = 'bracket';
       const tgl = function (v, label) {
@@ -9060,6 +9102,7 @@
     const sig = miniLiveSignatureOf(getMiniLiveMatches());
     if (sig === miniLiveSignature) return;
     renderMainMiniTable({ quiet: true });
+    if (cupMode && currentView === 'cup') refreshMmbelwaLiveRanks();
   }
 
   function renderLeagueLiveTicker(matches) {
