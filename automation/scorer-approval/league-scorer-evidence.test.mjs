@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildLeagueProposal,fixtureGroupKey,approvalAllowed,scorerFingerprint,revisionDecision,fetchLeagueSupplement,personKey,groupLeagueSnapshots} from './league-scorer-evidence.mjs';
 import {handleAction,signedPayload,publishFocusedProposal} from './worker.js';
-import {alternateAnalysis,fixtureIdentity,evidenceVersion,historicalScorerIndex} from './league-scorer-evidence.mjs';
+import {alternateAnalysis,fixtureIdentity,evidenceVersion,historicalScorerIndex,finalResultAuthority,explicitLeagueForfeit} from './league-scorer-evidence.mjs';
 const date='2026-11-29',home='Chihame All Stars',away='Raiply FC';
 const when=n=>new Date(Date.parse(date+'T14:00:00Z')+n*60000).toISOString();
 const event=(team,name,minuteText=null,count=null,extra={})=>({type:'goal',team,minuteText,players:[{name,role:'scorer',...(count!==null?{count}:{})}],...extra});
@@ -268,4 +268,47 @@ test('actual reject of score-complete disputed list sends distinct provisional h
   assert.equal(calls.filter(x=>x.url.includes('meta.invalid')&&x.body.type==='template').length,1);
   await handleAction(await signedPayload(id,'approve',env),env);assert.equal(calls.filter(x=>x.url.endsWith('/dispatches')).length,0);
  });
+});
+
+const resultRow=s=>({...s,item:{...s.item,structured:{...s.item.structured,postType:'match_results'}}});
+test('latest classified final raw and event agreement supersedes earlier contradictory lists; no goal union',()=>{
+ const a=snap(10,[event(home,'Old Player','10')],[1,0],home+' 1-0 '+away+'\n(Old Player)'),b=resultRow(snap(30,[event(home,'New Player','20')],[1,0],home+' 1-0 '+away+'\n(New Player)'));
+ const p=buildLeagueProposal([a,b]);assert.equal(finalResultAuthority(b),'final_result_summary');assert.equal(p.goals[0].name,'New Player');assert.equal(p.earlierEvidenceDisagrees,true);assert.equal(approvalAllowed(p),true);
+});
+test('latest live/schedule metadata or unscoped result text is not authoritative',()=>{
+ const s=resultRow(snap(30,[event(home,'New Player','20')],[1,0],home+' 1-0 '+away+'\n(New Player)'));
+ assert.equal(finalResultAuthority({...s,item:{...s.item,postType:'live_update'}}),null);
+ assert.equal(finalResultAuthority({...s,item:{...s.item,latestObservation:{text:'Unrelated FC 1-0 Other FC\n(New Player)'}}}),null);
+ assert.equal(finalResultAuthority({...s,match:{...s.match,dateText:null}}),null);
+});
+test('final summary raw counts with independently dated prior affiliations can verify; score-only never verifies',()=>{
+ const h=historicalScorerIndex(historyFixture);
+ const s=resultRow(snap(30,[],[1,2],home+' 1-2 '+away+'\n(Davie Ngoma x2 Pilirani Matupi)'));
+ const p=buildLeagueProposal([s],h);assert.equal(p.scorerSource,'final_raw_affiliation_crosscheck');assert.equal(approvalAllowed(p),true);
+ const u=resultRow(snap(30,[],[1,0],home+' 1-0 '+away+'\n(Unknown Player)'));
+ assert.equal(approvalAllowed(buildLeagueProposal([u],h)),false);
+ const mixed=resultRow(snap(30,[],[1,2],home+' 1-2 '+away+'\n(Unknown Player, Davie Ngoma x2)'));
+ assert.equal(approvalAllowed(buildLeagueProposal([mixed],h)),false);
+});
+test('final result incomplete remains unverified; older conflicting name never silently added',()=>{
+ const a=snap(10,[event(home,'Old Player'),event(away,'Other Player')],[1,1],home+' 1-1 '+away+'\n(Old Player, Other Player)');
+ const b=resultRow(snap(30,[event(away,'New Player')],[1,1],home+' 1-1 '+away+'\n(New Player)'));
+ const p=buildLeagueProposal([a,b],historicalScorerIndex(''));assert.equal(approvalAllowed(p),false);assert.ok(p.goals.every(g=>g.name!=='Old Player'));
+});
+test('explicit match-specific forfeit required; score-only or unrelated roundup forfeit does not qualify',()=>{
+ const s=resultRow(snap(30,[],[3,0],home+' 3-0 '+away+'\n\nOther FC 3-0 Different FC (walkover)'));
+ assert.equal(explicitLeagueForfeit(s),false);
+ assert.equal(explicitLeagueForfeit({...s,match:{...s.match,forfeit:true}}),true);
+ assert.equal(explicitLeagueForfeit({...s,item:{...s.item,latestObservation:{text:home+' 3-0 '+away+' (walkover)'}}}),true);
+ assert.equal(explicitLeagueForfeit({...s,item:{...s.item,latestObservation:{text:home+' 3-0 '+away+'\n(walkover)'}}}),true);
+});
+test('reject latest complete authoritative list can consider repeated earlier corroboration without inventing approval',()=>{
+ const a=snap(10,[event(home,'Earlier Player','10')],[1,0],home+' 1-0 '+away+'\n(Earlier Player)'),b=snap(20,[event(home,'Earlier Player','10')],[1,0],home+' 1-0 '+away+'\n(Earlier Player)'),c=resultRow(snap(30,[event(home,'Later Player','20')],[1,0],home+' 1-0 '+away+'\n(Later Player)'));
+ const p=buildLeagueProposal([a,b,c]);assert.equal(approvalAllowed(p),true);const alt=alternateAnalysis([a,b,c],p);
+ assert.equal(alt.goals[0].name,'Earlier Player');assert.equal(approvalAllowed(alt),false);
+});
+test('Vision S 3:0 named final-result scorers are normal goal evidence, not a forfeit',()=>{
+ const h='Vision S Academy',a='Euthini Veterans',names=['Jomole Phiri','Chikondi Saka','Suzgo Nyondo'];
+ const s=resultRow(snap(30,names.map(n=>event(h,n)),[3,0],h+' 3-0 '+a+'\n('+names.join(', ')+')',[h,a]));
+ const p=buildLeagueProposal([s]);assert.equal(p.hasGoalEvidence,true);assert.equal(approvalAllowed(p),true);assert.equal(explicitLeagueForfeit(s),false);
 });

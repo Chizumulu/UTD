@@ -9,7 +9,7 @@ import { planCupForfeits } from '../forfeit-approval/plan-cup-forfeits.mjs';
 import { scanYoutubeHighlights } from '../youtube-highlights/rss.mjs';
 import { detectForfeit } from '../forfeit-approval/detect-forfeit.mjs';
 import { planCupScorers } from '../cup-sync/plan-scorers.mjs';
-import { buildLeagueProposal, groupLeagueSnapshots, fixtureGroupKey, fetchLeagueSupplement, fixtureIdentity, evidenceVersion, sourceRows, alternateAnalysis, scorerFingerprint, approvalAllowed, teamKey, historicalScorerIndex } from "./league-scorer-evidence.mjs";
+import { buildLeagueProposal, groupLeagueSnapshots, fixtureGroupKey, fetchLeagueSupplement, fixtureIdentity, evidenceVersion, sourceRows, alternateAnalysis, scorerFingerprint, approvalAllowed, teamKey, historicalScorerIndex, explicitLeagueForfeit } from "./league-scorer-evidence.mjs";
 const API_URL = "https://api.chizumulu.net/v1/structured?limit=40";
 const MAX_PROPOSAL_AGE_SECONDS = 60 * 60 * 24 * 14;
 const FINISHED_STATUS = /^(full[_\s-]?time|ft|finished|final|ended|completed|match[_\s-]?ended)$/i;
@@ -607,9 +607,9 @@ async function scanForCompletedMatches(env) {
       // scorer-free sources with no ambiguity beyond the absent goal list.
       if (env.FORFEIT_APPROVALS_ENABLED === "true" && !proposal.hasGoalEvidence && !events.some(e=>/^(goal|penalt|own)/i.test(String(e?.type??''))) && proposal.evidenceWarnings.every(x=>x==='score_mismatch')) {
         const signal = detectForfeit(mergedMatch, proposal.sourceText);
-        if (signal && proposal.matchDate) {
+        if (signal && explicitLeagueForfeit(latestTerminal) && proposal.matchDate) {
           proposal = { ...oldShape, ...signal, kind: "forfeit", matchKey: "forfeit:" + [normalizeTeamIdentity(proposal.home), normalizeTeamIdentity(proposal.away)].sort().join("|") + "|" + proposal.matchDate,
-            reviewWarnings: [signal.explicit ? "몰수 관련 API 문구 감지" : "3:0 또는 0:3, 득점자 없음 — 공식 몰수 여부 확인 필요"] };
+            reviewWarnings: ["해당 경기의 명시적인 몰수 관련 API 근거 확인 — 공식 몰수 여부 검토 필요"] };
         }
       }
 
@@ -636,6 +636,7 @@ async function scanForCompletedMatches(env) {
       }
       if (proposal.kind !== "forfeit" && isRecordedFixture(recordedFixtures, proposal.home, proposal.away, proposal.matchDate)) {
         summary.alreadyRecordedCount += 1;
+        if(proposal.hasGoalEvidence&&recordedFixtures.some(f=>f.forfeit&&isRecordedFixture([f],proposal.home,proposal.away,proposal.matchDate)))console.warn(JSON.stringify({event:'league_recorded_forfeit_scorer_conflict',fixture:fixtureIdentity(proposal),sourceId:proposal.sourceId}));
         continue;
       }
       summary.proposalCount += 1;
@@ -900,7 +901,7 @@ async function loadRecordedFixtures() {
       const homeScore = row.match(/\bhomeScore\s*:\s*(\d+)\b/);
       const awayScore = row.match(/\bawayScore\s*:\s*(\d+)\b/);
       if (home && away && date && homeScore && awayScore) {
-        fixtures.push({ home, away, date: normalizeMatchDate(date), section: sectionName });
+        fixtures.push({ home, away, date: normalizeMatchDate(date), section: sectionName, forfeit: /\bforfeit\s*:\s*true\b/.test(row) });
       }
     }
   }
