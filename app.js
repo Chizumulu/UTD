@@ -1485,6 +1485,58 @@
   }
 
   // 이전 경기 승자와의 연결은 data.js의 awayWinnerOf를 따릅니다.
+  // Mmbelwa: same regional bracket controls, but derive every edge from the actual match IDs.
+  function cupMmbelwaDrawHtml(c, tiers) {
+    const ko = isKorean;
+    const rounds = c.rounds || [], po = rounds.find(r => r.labelEn === 'Play-offs'), r1 = rounds.find(r => r.labelEn === 'Round 1'), r2 = rounds.find(r => r.labelEn === 'Round 2');
+    if (!po || !r1 || !r2) return '';
+    const PW=30, X=[0,35,70], HEAD=58, H=184, STEP=200;
+    const ids=new Map(r1.matches.map((m,i)=>[m.id,{m,i}]));
+    const ordered=[], seen=new Set();
+    for (const m of r2.matches) for (const ref of [m.homeWinnerOf,m.awayWinnerOf]) {
+      if (ids.has(ref) && !seen.has(ref)) { seen.add(ref); ordered.push(ids.get(ref).m); }
+    }
+    for (const m of r1.matches) if (!seen.has(m.id)) ordered.push(m);
+    const y=i=>HEAD+STEP*(i+.5), centers=new Map(ordered.map((m,i)=>[m.id,y(i)]));
+    const gameNo=m=>m.id.split('-').pop();
+    const team=(m,side)=>{
+      const name=m[side], localized=ko?(m[side+'Ko']||name):name;
+      const ref=m[side+'WinnerOf'], feeder=ids.get(ref);
+      if (feeder && typeof name==='string' && name.includes(' / ')) {
+        const title=ko?(feeder.m.homeKo+' / '+feeder.m.awayKo):(feeder.m.home+' / '+feeder.m.away);
+        return '<div class="cup-br-team is-tbd"><i class="cup-br-dot"></i><span class="cup-br-name" title="'+cupEsc(title)+'">Game '+(feeder.i+1)+(ko?' 승자':' winner')+'</span></div>';
+      }
+      if (typeof name==='string' && name.includes(' / ')) {
+        return '<div class="cup-br-team is-tbd"><i class="cup-br-dot"></i><span class="cup-br-name" title="'+cupEsc(localized)+'">'+cupEsc(localized)+'</span></div>';
+      }
+      return cupBracketTeamHtml(tiers,name,m[side+'Ko'],m[side+'Score'],cupWinnerSide(m)===side);
+    };
+    const box=(m,x,cy,playoff=false)=>{
+      const venue=ko?(m.venueKo||m.venueEn):(m.venueEn||m.venueKo);
+      const when=[m.date,m.time,cupKstLabel(m,ko)].filter(Boolean).join(' · ');
+      const label=playoff?(ko?'플레이오프':'Play-off'):'Game '+gameNo(m);
+      const meta=when||venue?'<div class="cup-br-meta"><span>'+cupEsc(when||(ko?'일정 미정':'Date TBD'))+'</span><span>'+cupEsc(venue||(ko?'장소 미정':'Venue TBD'))+'</span></div>':'<div class="cup-br-meta is-tbd"><span>'+(ko?'일정·장소 미정':'Date & venue TBD')+'</span></div>';
+      return '<div class="cup-br-match cup-rd-box" data-mmbelwa-match="'+cupEsc(m.id)+'" style="left:'+x+'%;top:'+(cy-H/2)+'px;width:'+PW+'%"><div class="cup-mmbelwa-game-no">'+cupEsc(label)+(m.pso?' · PSO '+cupEsc(m.pso):'')+'</div>'+team(m,'home')+team(m,'away')+meta+'</div>';
+    };
+    const h=(x1,x2,cy,attrs='')=>'<i class="cup-rd-l" '+attrs+' style="left:'+x1+'%;top:'+(cy-1)+'px;width:'+(x2-x1)+'%;height:2px"></i>';
+    const v=(x,y1,y2)=>'<i class="cup-rd-l" style="left:'+x+'%;top:'+Math.min(y1,y2)+'px;width:2px;height:'+Math.abs(y1-y2)+'px"></i>';
+    let html='';
+    [po,r1,r2].forEach((r,i)=>{html+='<div class="cup-br-head cup-rd-head" style="left:'+X[i]+'%;width:'+PW+'%;height:'+HEAD+'px"><b>'+cupEsc(ko?r.labelKo:r.labelEn)+'</b><small>'+r.matches.length+(ko?'경기':' matches')+'</small></div>';});
+    po.matches.forEach((m,i)=>{html+=box(m,X[0],y(i),true);});
+    ordered.forEach((m,i)=>{html+=box(m,X[1],y(i));});
+    r2.matches.forEach((m,i)=>{
+      const refs=[m.homeWinnerOf,m.awayWinnerOf], ys=refs.map(ref=>centers.get(ref));
+      const valid=ys.every(n=>typeof n==='number'), cy=valid?(ys[0]+ys[1])/2:y(i*2);
+      if(valid){
+        const mid=(X[1]+PW+X[2])/2;
+        refs.forEach((ref,j)=>{html+=h(X[1]+PW,mid,ys[j],'data-mmbelwa-feeder="'+cupEsc(ref)+'" data-mmbelwa-target="'+cupEsc(m.id)+'"');});
+        html+=v(mid,ys[0],ys[1])+h(mid,X[2],cy);
+      }
+      html+=box(m,X[2],cy);
+    });
+    const note=ko?'확정된 대진만 연결했어요. 플레이오프와 1R Game 11·13·19의 후속 대진은 미확정이에요. 1R은 연결 관계에 맞춰 정렬하며 원래 경기 번호는 유지해요. 치프렘베 FC는 참가 명단과의 동일 팀 여부 확인 중이에요.':'Only confirmed ties are connected. Progression from the play-off and Round 1 Games 11, 13 and 19 is unconfirmed. Round 1 is arranged by feeder links; original game numbers are retained. Chiprerembe FC remains unmatched to the entry list.';
+    return '<section class="cup-bracket cup-rdraw cup-mmbelwa-bracket"><div class="cup-br-hint" aria-hidden="true"><span>'+(ko?'옆으로 밀어서 다음 라운드 보기':'Swipe sideways to see more rounds')+'</span><i>›</i></div><div class="cup-br-scroll"><div class="cup-rd-canvas" style="height:'+(HEAD+STEP*Math.max(ordered.length,po.matches.length)+8)+'px">'+html+'</div></div><p class="cup-br-note">'+cupEsc(note)+'</p></section>';
+  }
   function cupRegionalDrawHtml(c, tiers) {
     const ko = isKorean;
     const byLabel = function (labelKo) { return (c.rounds || []).find(function (r) { return r && r.labelKo === labelKo; }); };
@@ -1736,7 +1788,7 @@
     const regionalHtml = (Array.isArray(c.regionalQualifiers) ? c.regionalQualifiers : []).map(function (rg) {
       const total = (rg.groups || []).reduce(function (n, g) { return n + (g.teams || []).length; }, 0);
       const head = '<div class="cup-rq-head"><div class="cup-rq-title">' + cupEsc(ko ? (rg.titleKo || rg.nameKo + ' 예선') : (rg.titleEn || rg.nameEn + ' qualifiers')) + '</div>' +
-        '<div class="cup-rq-stats"><span class="cup-rq-stat"><b>' + total + '</b>' + (ko ? '팀 참가' : ' teams') + '</span>' +
+        '<div class="cup-rq-stats"><span class="cup-rq-stat"><b>' + total + '</b>' + (c.id === 'mmbelwaCup' ? (ko ? '팀 명단' : ' listed teams') : (ko ? '팀 참가' : ' teams')) + '</span>' +
         (rg.advance ? '<span class="cup-rq-stat is-hl"><b>' + rg.advance + '</b>' + (ko ? '팀 32강 진출' : ' advance to R32') + '</span>' : '') + '</div></div>';
       const body = (rg.groups || []).map(function (g) {
         const lbl = String(ko ? g.labelKo : g.labelEn);
@@ -1884,7 +1936,7 @@
         rhtml += '</div></section>';
       });
     }
-    const regionalDrawHtml = cupRegionalDrawHtml(c, bracketTiers);
+    const regionalDrawHtml = isMmbelwaDraw ? cupMmbelwaDrawHtml(c, bracketTiers) : cupRegionalDrawHtml(c, bracketTiers);
     if (regionalDrawHtml) {
       if (cupRegionalView !== 'table') cupRegionalView = 'bracket';
       const tgl = function (v, label) {

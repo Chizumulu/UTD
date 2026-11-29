@@ -54,6 +54,25 @@ test('confirmed draw has 28 unique fixtures and eight non-overlapping Round 2 ti
  assert.equal(cup.rounds[1].matches[18].home,'Raiply FC');
  assert.equal(cup.rounds[1].matches[18].away,'Solola FC');
  assert.deepEqual(cup.rounds[2].matches.map(f=>f.id),[1,2,3,4,5,6,8,9].map(n=>'mmbelwa-r2-'+n));
+ const roster=cup.regionalQualifiers.flatMap(r=>r.groups.flatMap(g=>g.teams));
+ const names=cup.rounds.slice(0,2).flatMap(r=>r.matches.flatMap(m=>[m.home,m.away].flatMap(n=>n.split(' / '))));
+ assert.equal(roster.length,47);
+ assert.equal(cup.registeredTeamCount,41);
+ assert.ok(cup.scheduleKo.some(r=>r[0].includes('12/5')&&r[2].end==='2026-12-06'));
+ assert.ok(cup.scheduleEn.some(r=>r[0].includes('5–6 Dec')&&r[2].end==='2026-12-06'));
+ for(const rows of [cup.infoKo,cup.infoEn]){
+  const prizes=rows.filter(r=>/상금|prize/i.test(r[0])).flatMap(r=>r[1]);
+  assert.deepEqual(prizes.filter(x=>x.meta).map(x=>x.meta),['K8M','K50M']);
+ }
+ assert.match(cup.descKo,/청소년/);
+ assert.match(cup.descEn,/young people/);
+ assert.equal(new Set(names).size,41);
+ assert.deepEqual(names.filter(n=>!roster.some(t=>t.en===n)),cup.drawUnverifiedTeams);
+ assert.equal(cup.rounds[1].matches[6].away,'Euthini Veterans FC');
+ assert.equal(cup.rounds[1].matches[7].away,'Chipohlambo/Mpherembe');
+ assert.ok(roster.find(t=>t.en==='Euthini Veterans FC').aliases.includes('Euthini Kuseri FC'));
+ assert.ok(roster.find(t=>t.en==='Chipohlambo/Mpherembe').aliases.includes('Chipohlambo FC'));
+ assert.ok(cup.rounds[2].matches[3].away.includes('Euthini Veterans FC'));
  const before=JSON.stringify(cup);
  assert.deepEqual(resolve(cup),cup);
  assert.equal(JSON.stringify(cup),before);

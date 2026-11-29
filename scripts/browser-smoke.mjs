@@ -452,8 +452,21 @@ try{
     if(await krw.count()){const before=await krw.getAttribute('aria-checked');await krw.click();assert.notEqual(await krw.getAttribute('aria-checked'),before);}
    }
    await p.locator('#cupViewContent .cup-chip[onclick*="mmbelwaCup"]').click();
-   await p.locator('#cupTabsWrap [data-cup-tab="teams"]').click();
-   await visible(p,'#cupViewContent [data-cup-panel="teams"].is-on');
+   for(const [tab,patterns] of [['about',[/41팀|41 teams/,/K50M/,/청소년|young people/]],['schedule',[/12\/5[–~]6|5–6 Dec/]],['teams',[/41팀|41 teams/,/47팀 명단|47 listed teams/]],['prize',[/K8M/,/K50M/]]]){
+    await p.locator('#cupTabsWrap [data-cup-tab="'+tab+'"]').click();
+    const panel=p.locator('#cupViewContent [data-cup-panel="'+tab+'"].is-on');
+    await panel.waitFor({state:'visible'});
+    const content=await panel.innerText();
+    for(const pattern of patterns)assert.match(content,pattern);
+    if(tab==='prize'){
+     const krw=p.locator('#cupKrwToggle');
+     const before=await krw.getAttribute('aria-checked');
+     await krw.click();
+     assert.notEqual(await krw.getAttribute('aria-checked'),before);
+     await krw.click();
+    }
+    await panel.screenshot({path:join(out,'mmbelwa-info-'+tab+'.png'),animations:'disabled'});
+   }
    await p.evaluate(()=>showView('rank'));
    await visible(p,'#rankView');
    assert.equal(requests,2);
@@ -710,6 +723,29 @@ try{
     report.checks.uniformCardHeights=true;
     report.checks.separateWinnerCandidates=true;
     report.checks.all28=true;
+    const bracket=p.locator(panel+' .cup-mmbelwa-bracket');
+    await p.locator(root+' .cup-view-toggle [data-v="bracket"]').click();
+    await bracket.waitFor({state:'visible'});
+    assert.equal(await p.locator(panel+' [data-rview="table"]').isVisible(),false);
+    const graph=await bracket.evaluate(el=>{
+     const cards=[...el.querySelectorAll('[data-mmbelwa-match]')],scroller=el.querySelector('.cup-br-scroll');
+     return {ids:cards.map(n=>n.dataset.mmbelwaMatch),edges:[...el.querySelectorAll('[data-mmbelwa-feeder]')].map(n=>[n.dataset.mmbelwaFeeder,n.dataset.mmbelwaTarget]),names:cards.map(n=>({id:n.dataset.mmbelwaMatch,names:[...n.querySelectorAll('.cup-br-name')].map(t=>t.textContent.trim()),tiers:[...n.querySelectorAll('.cup-br-tier')].map(t=>t.textContent.trim())})),overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,scrollWidth:scroller.scrollWidth,clientWidth:scroller.clientWidth,clipped:[...el.querySelectorAll('.cup-br-name')].filter(n=>n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2).map(n=>n.textContent.trim())};
+    });
+    report.graph=graph;
+    await shot('bracket',bracket);
+    assert.equal(new Set(graph.ids).size,28);
+    assert.equal(graph.ids.length,28);
+    assert.ok(!graph.ids.includes('mmbelwa-r2-7'));
+    assert.deepEqual(graph.edges,expected.refs.flatMap((refs,i)=>refs.map(ref=>[ref,'mmbelwa-r2-'+[1,2,3,4,5,6,8,9][i]])));
+    assert.equal(graph.names.find(n=>n.id==='mmbelwa-r1-7').names[1],expected.rounds[1].matches[6].names[1]);
+    assert.deepEqual(graph.names.find(n=>n.id==='mmbelwa-r1-7').tiers,['4부','3부']);
+    assert.ok(graph.overflow<=8,'bracket overflows document');
+    assert.deepEqual(graph.clipped,[]);
+    if(mobile)assert.ok(graph.scrollWidth>graph.clientWidth,'bracket horizontal scrolling unavailable');
+    await p.locator(root+' .cup-view-toggle [data-v="table"]').click();
+    assert.equal(await bracket.isVisible(),false);
+    await visible(p,root+' [data-rview="table"]');
+    report.checks.bracket28And16Edges=true;
     const all=actual.rounds.flatMap(r=>r.matches);
     assert.ok(all.every(m=>m.mid==='TBD'),'unconfirmed dates or scores displayed');
     report.checks.noInventedResults=true;
@@ -746,6 +782,12 @@ try{
     const added=advanced.rounds[2].matches.slice(6);
     assert.deepEqual(added.map(m=>m.names.map(n=>n.name)),[[expected.rounds[1].matches[14].names[0],expected.rounds[1].matches[15].names[1]],[expected.rounds[1].matches[16].names[0],expected.rounds[1].matches[17].names[1]]]);
     assert.ok(added.every(m=>m.names.every(n=>n.candidates.length===0&&!n.clipped)));
+    await p.locator(root+' .cup-view-toggle [data-v="bracket"]').click();
+    await bracket.waitFor({state:'visible'});
+    const winners=await bracket.locator('[data-mmbelwa-match="mmbelwa-r2-6"] .cup-br-name').allTextContents();
+    assert.deepEqual(winners,last.names.map(n=>n.name));
+    await p.locator(root+' .cup-view-toggle [data-v="table"]').click();
+    report.checks.bracketWinnerResolved=true;
     report.checks.addedWinnerSlots=true;
     report.checks.bothWinnerSlots=true;
     await p.evaluate(saved=>{const c=cupTournaments.find(c=>c.id==='mmbelwaCup');for(const {n,m} of saved)c.rounds[1].matches[n-1]=m;},restored);
