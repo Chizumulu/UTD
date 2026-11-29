@@ -461,6 +461,55 @@ try{
   }finally{await ctx.close()}
  });
 
+
+ // Verify the new Mmbelwa event information and actual KRW rendering on the built site.
+ if(base.hostname==='127.0.0.1')for(const width of [390,1440])for(const lang of ['ko','en']){
+  await run('Mmbelwa event info and KRW prize '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width===390,hasTouch:width===390,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage(),faults=[];p.on('pageerror',e=>faults.push(e.message));
+   const label='mmbelwa-event-info-'+width+'-'+lang;
+   const report={width,lang,tabs:[],panels:{},before:null,after:null,added:[],pageErrors:faults};
+   try{
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await p.evaluate(()=>{location.hash='#/cup'});
+    await visible(p,'#cupTabsWrap');
+    await p.locator('#cupViewContent .cup-chip[onclick*="mmbelwaCup"]').click();
+    const root=p.locator('#cupViewContent');
+    report.tabs=await p.locator('#cupTabsWrap [data-cup-tab]').evaluateAll(nodes=>nodes.map(n=>({key:n.dataset.cupTab,text:n.textContent.trim()})));
+    for(const tab of report.tabs.filter(t=>['info','overview','prize','schedule'].includes(t.key))){
+     await p.locator('#cupTabsWrap [data-cup-tab="'+tab.key+'"]').click();
+     report.panels[tab.key]=await root.innerText();
+    }
+    const combined=Object.values(report.panels).join('\n')+'\n'+await root.innerText();
+    assert.match(combined,/K\s*50\s*M/i,'K50M sponsorship not visible');
+    assert.match(combined,/41\s*(?:팀|teams)/i,'41 registrations not visible');
+    const prize=p.locator('#cupTabsWrap [data-cup-tab="prize"]');
+    assert.ok(await prize.count(),'Mmbelwa prize tab missing');
+    await prize.click();
+    report.before=await root.innerText();
+    assert.match(report.before,/K\s*8\s*M/i,'K8M winner prize missing');
+    const toggle=p.locator('#cupKrwToggle');
+    await toggle.waitFor({state:'visible',timeout:10000});
+    if(await toggle.getAttribute('aria-checked')==='true')await toggle.click();
+    report.before=await root.innerText();
+    await root.screenshot({path:join(out,label+'-mwk.png'),animations:'disabled'});
+    const checked=await toggle.getAttribute('aria-checked');
+    await toggle.click();
+    assert.notEqual(await toggle.getAttribute('aria-checked'),checked,'KRW toggle did not switch');
+    report.after=await root.innerText();
+    report.added=report.after.split('\n').filter(line=>!report.before.split('\n').includes(line));
+    assert.match(report.added.join('\n'),/₩\s*\d|\d[\d,.]*\s*(?:만|천)?\s*원|KRW\s*\d|\d[\d,.]*\s*KRW/i,'No newly displayed numeric KRW conversion');
+    await root.screenshot({path:join(out,label+'-krw.png'),animations:'disabled'});
+    assert.deepEqual(faults,[]);
+   }finally{
+    writeFileSync(join(out,label+'.json'),JSON.stringify(report,null,2)+'\n');
+    await ctx.close();
+   }
+  });
+ }
+
  // Dedicated draw verification on the real PR Pages build. No production data or network writes.
 
  // Scope the home cup-summary regression to the built PR artifact.
