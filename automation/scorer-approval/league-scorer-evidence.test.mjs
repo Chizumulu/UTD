@@ -402,3 +402,33 @@ test('historical spellings cannot count the same raw player twice',()=>{
  assert.equal(p.goals.length,0);
  assert.equal(approvalAllowed(p),false);
 });
+
+test('final result outranks later live posts even when they carry a full-time status',()=>{
+ const final=snap(30,[event(home,'Final Player','12')],[1,0],home+' 1-0 '+away+'\n(Final Player)');
+ final.item.postType='result';
+ const later=snap(40,[event(away,'Live Player','45')],[0,1],home+' 0-1 '+away+'\n(Live Player)');
+ later.item.postType='live_update';
+ const p=buildLeagueProposal([later,final]);
+ assert.equal(p.finalResultSourceId,'30');
+ assert.equal(p.sourceId,'30');
+ assert.deepEqual(aggregate(p),{'home:Final Player':1});
+ assert.equal(approvalAllowed(p),true);
+ assert.equal(approvalAllowed(buildLeagueProposal([later])),false);
+});
+
+test('only a gap in final-result scorers can use a corroborated in-play tally',()=>{
+ const final=snap(45,[event(away,'Away Player','70')],[1,1],home+' 1-1 '+away+'\n(Away Player)');
+ final.item.postType='result';
+ const live=n=>snap(n,[event(home,'Home Player','22')],[1,0],home+' 1-0 '+away+'\n(Home Player)',[home,away],{status:'in_play'});
+ const p=buildLeagueProposal([live(30),final,live(34)]);
+ assert.equal(p.scorerSource,'live_result_raw_subset');
+ assert.deepEqual(p.goals.map(g=>[g.name,g.side,!!g.provisional]),[['Away Player','away',false],['Home Player','home',true]]);
+ assert.equal(approvalAllowed(p),false);
+ const retracted=snap(37,[],[0,0],home+' 0-0 '+away,[home,away],{status:'in_play'});
+ assert.deepEqual(aggregate(buildLeagueProposal([live(30),live(34),retracted,final])),{'away:Away Player':1});
+ const complete={...final,item:{...final.item,latestObservation:{text:home+' 1-1 '+away+'\n(Other Home Player, Away Player)'}},
+  match:{...final.match,events:[...final.match.events,event(home,'Other Home Player','77')]}};
+ const untouched=buildLeagueProposal([live(30),live(34),complete]);
+ assert.equal(approvalAllowed(untouched),true);
+ assert.deepEqual(aggregate(untouched),{'away:Away Player':1,'home:Other Home Player':1});
+});

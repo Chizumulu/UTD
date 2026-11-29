@@ -9,7 +9,7 @@ import { planCupForfeits } from '../forfeit-approval/plan-cup-forfeits.mjs';
 import { scanYoutubeHighlights } from '../youtube-highlights/rss.mjs';
 import { detectForfeit } from '../forfeit-approval/detect-forfeit.mjs';
 import { planCupScorers } from '../cup-sync/plan-scorers.mjs';
-import { buildLeagueProposal, groupLeagueSnapshots, fixtureGroupKey, fetchLeagueSupplement, fixtureIdentity, evidenceVersion, sourceRows, alternateAnalysis, scorerFingerprint, approvalAllowed, teamKey, historicalScorerIndex, explicitLeagueForfeit, leagueHasEarlierGoalEvidence } from "./league-scorer-evidence.mjs";
+import { buildLeagueProposal, groupLeagueSnapshots, fixtureGroupKey, fetchLeagueSupplement, fixtureIdentity, evidenceVersion, sourceRows, alternateAnalysis, scorerFingerprint, approvalAllowed, teamKey, historicalScorerIndex, explicitLeagueForfeit, leagueHasEarlierGoalEvidence, leagueFinalSnapshot } from "./league-scorer-evidence.mjs";
 const API_URL = "https://api.chizumulu.net/v1/structured?limit=40";
 const MAX_PROPOSAL_AGE_SECONDS = 60 * 60 * 24 * 14;
 const FINISHED_STATUS = /^(full[_\s-]?time|ft|finished|final|ended|completed|match[_\s-]?ended)$/i;
@@ -595,7 +595,7 @@ async function scanForCompletedMatches(env) {
 
       let proposal = buildLeagueProposal(group.snapshots,recordedFixtures.scorerHistory);
       if (!proposal) { summary.incompleteCount += 1; continue; }
-      const latestTerminal=terminalSnapshots.filter(s=>!s.undatedCorroboration).slice().sort((a,b)=>(Date.parse(b.item.sourceTimestamp)||0)-(Date.parse(a.item.sourceTimestamp)||0))[0];
+      const latestTerminal=leagueFinalSnapshot(group.snapshots);
       const mergedMatch = { ...latestTerminal.match, homeTeam: proposal.home, awayTeam: proposal.away, homeScore: proposal.homeScore, awayScore: proposal.awayScore, events: group.snapshots.flatMap(s=>Array.isArray(s.match.events)?s.match.events:[]) };
       const status = String(mergedMatch.status);
       const oldShape=makeProposal(latestTerminal.item,latestTerminal.match);

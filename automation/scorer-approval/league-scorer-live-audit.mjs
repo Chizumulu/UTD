@@ -126,8 +126,11 @@ for(const g of groupLeagueSnapshots(sourceRows(all)).values()){
  const actualForfeitScore=p.homeScore===3&&p.awayScore===0||p.homeScore===0&&p.awayScore===3;
  const omit=classification==='recorded_forfeit_no_scorers'&&actualForfeitScore;
  const nextOnReject=alternateAnalysis(g,p,scorerHistory);
+ const withoutRemainder=p.goals.filter(goal=>!goal.inferredSide);
+ const comparableBefore={...p,goals:withoutRemainder};
  phase6.push({fixture:p.matchKey,score:[p.homeScore,p.awayScore],omittedForfeit:omit,
   before:{scoreComplete:err(p)===0,verified:stage5.approvalAllowed(p),referenceExact:match(p),rejectCandidate:alt5?.reanalysisMethod??null},
+  beforeWithoutRemainder:{scoreComplete:err(comparableBefore)===0,verified:stage5.approvalAllowed(p),referenceExact:match(comparableBefore)},
   after:{scoreComplete:err(p6)===0,verified:approvalAllowed(p6),referenceExact:match(p6),rejectCandidate:nextOnReject?.reanalysisMethod??null},
   warnings:p6.evidenceWarnings,unresolvedScorers:p6.unresolvedScorers??[]});
 }
@@ -137,7 +140,7 @@ const eligible6=phase6.filter(row=>!row.omittedForfeit);
 const counts=key=>({scoreComplete:eligible6.filter(row=>row[key].scoreComplete).length,verified:eligible6.filter(row=>row[key].verified).length,
  referenceExact:eligible6.filter(row=>row[key].referenceExact===true).length,referenceComparable:eligible6.filter(row=>row[key].referenceExact!==null).length});
 const phase6Summary={beforeCommit:'2174f508dd9584522860bc156e92a8da9ba8c04d',eligible:eligible6.length,omittedForfeits:phase6.length-eligible6.length,
- before:counts('before'),after:counts('after'),referenceSource:'repository data.js (reference only)',officialTruthVerified:false};
+ before:counts('before'),beforeWithoutRemainder:counts('beforeWithoutRemainder'),after:counts('after'),referenceSource:'repository data.js (reference only)',officialTruthVerified:false};
 const report={phase6Summary,phase6,phase5Summary,phase5,phase4Summary,phase4,recordedReference,historical,historySummary:{fixtures:historical.length,comparable:historical.filter(x=>x.oldDiscrepancy!==null).length,oldScoreMismatches:historical.filter(x=>x.oldDiscrepancy>0).length,stage1ScoreMismatches:historical.filter(x=>x.stage1Discrepancy>0).length,stage1Alternatives:historical.filter(x=>x.stage1Alternative).length,stage2ScoreMismatches:historical.filter(x=>x.stage2Discrepancy>0).length,stage2Verified:historical.filter(x=>x.stage2Verified).length,stage2Alternatives:historical.filter(x=>x.stage2Alternative).length,currentRejectAlternatives:historical.filter(x=>x.currentReject).length,regressedScore:historical.filter(x=>x.newDiscrepancy>x.stage2Discrepancy).length,newScoreMismatches:historical.filter(x=>x.newDiscrepancy>0).length,verified:historical.filter(x=>x.verified).length,improvedAlternatives:historical.filter(x=>x.reanalysis).length,officialTruthVerified:false},event:'league_scorer_live_audit',mode:'read_only',pages:c.pages.length,requests:c.attempts,stop:c.stop,reports,officialTruthVerified:false,productionWrites:false,notifications:false};
 console.log(JSON.stringify(report));
 
