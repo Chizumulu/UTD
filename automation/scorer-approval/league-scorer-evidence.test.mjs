@@ -124,3 +124,12 @@ test('C-1/C-9 updater preserves recorded fixture corrections and rejects stale/u
   assert.equal(run(proposal).status,0);assert.equal(readFileSync(data,'utf8'),updated);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('C-8 close spellings remain distinct without a verified repository alias',async()=>{
+ const {historicalScorerIndex}=await import('./league-scorer-evidence.mjs');
+ const unlinked=historicalScorerIndex('const nameAliases = {\n};',[]);
+ assert.notEqual(unlinked.canonical('TONNY MSUKWA'),unlinked.canonical('TONY MSUKWA'));
+ const linked=historicalScorerIndex('const nameAliases = {\n  "TONY MSUKWA": "TONNY MSUKWA"\n};',[]);
+ assert.equal(linked.canonical('TONNY MSUKWA'),linked.canonical('TONY MSUKWA'));
+});

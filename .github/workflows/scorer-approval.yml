@@ -82,6 +82,8 @@ jobs:
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "Update scorers: $MATCH_LABEL" --body "This scorer update was approved in WhatsApp. Direct push to main failed after retries, so this PR is available for recovery."
       - name: Record publication receipt
         if: success()
+        env:
+          SCORER_RECEIPT_PROPOSAL_PATH: work/scorer-proposal.json
         run: |
           node scripts/publication-receipt.mjs "$RUNNER_TEMP/publication-receipt.json"
       - uses: actions/upload-artifact@v4
