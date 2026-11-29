@@ -91,9 +91,9 @@ function noticesAuthorize(hit,original,fixture,changes,registry,year,now){
     if(!pair)return false;
     const a=registry.resolve(pair[1])?.id,b=registry.resolve(pair[2])?.id;
     if(!a||!b||a===b||!((a===hit.homeId&&b===hit.awayId)||(a===hit.awayId&&b===hit.homeId)))return false;
-    return parse(n.old_value,year)===fixture[key]&&parse(n.new_value,year)===value;
+    return true;
    });
-   return matches.length===1;
+   return matches.length===1&&parse(matches[0].data.old_value,year)===fixture[key]&&parse(matches[0].data.new_value,year)===value;
   });
  });
 }
