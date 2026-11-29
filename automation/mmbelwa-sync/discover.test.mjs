@@ -39,23 +39,37 @@ test('even populated brackets cannot enable writes',()=>{
 });
 
 
-test('confirmed draw has 28 unique fixtures and eight non-overlapping Round 2 ties',()=>{
+test('confirmed draw has 29 unique fixtures and eight non-overlapping Round 2 ties',()=>{
  const segment=source.slice(source.indexOf('function cupWinnerSide('),source.indexOf('// ============================================================\n// 데이터 검증',source.indexOf('const cupTournaments = [')));
  const {cup,resolve}=new Function(segment+'\nreturn {cup:cupTournaments.find(c=>c.id==="mmbelwaCup"),resolve:resolveCupPlayoffWinners};')();
- assert.deepEqual(cup.rounds.map(r=>r.matches.length),[1,19,8]);
+ assert.deepEqual(cup.rounds.map(r=>r.matches.length),[1,1,19,8]);
  const fixtures=cup.rounds.flatMap(r=>r.matches);
- assert.equal(new Set(fixtures.map(f=>f.id)).size,28);
+ assert.equal(new Set(fixtures.map(f=>f.id)).size,29);
  assert.ok(fixtures.every(f=>f.homeScore===undefined&&f.awayScore===undefined&&f.date===undefined&&f.time===undefined&&f.venueEn===undefined&&f.venueKo===undefined));
- const refs=cup.rounds[2].matches.map(f=>[f.homeWinnerOf,f.awayWinnerOf]);
+ const refs=cup.rounds[3].matches.map(f=>[f.homeWinnerOf,f.awayWinnerOf]);
  assert.deepEqual(refs,[[1,3],[4,2],[8,5],[6,7],[9,12],[10,14],[15,16],[17,18]].map(pair=>pair.map(n=>'mmbelwa-r1-'+n)));
  assert.equal(new Set(refs.flat()).size,16);
- assert.equal(cup.rounds[1].matches[13].home,'Chintheche United FC');
- assert.equal(cup.rounds[1].matches[13].away,'Chizumulu United FC');
- assert.equal(cup.rounds[1].matches[18].home,'Raiply FC');
- assert.equal(cup.rounds[1].matches[18].away,'Solola FC');
- assert.deepEqual(cup.rounds[2].matches.map(f=>f.id),[1,2,3,4,5,6,8,9].map(n=>'mmbelwa-r2-'+n));
+ assert.deepEqual([cup.rounds[0].matches[0].home,cup.rounds[0].matches[0].away],['Likoma United FC','Moyale Reserve FC']);
+ assert.equal(cup.rounds[1].matches[0].id,'mmbelwa-playoff-1');
+ assert.equal(cup.rounds[1].matches[0].home,'Chibavi Real Stars FC');
+ assert.equal(cup.rounds[1].matches[0].awayWinnerOf,'mmbelwa-playoff-r1');
+ assert.equal(fixtures.flatMap(f=>[f.homeWinnerOf,f.awayWinnerOf].filter(Boolean)).length,17);
+ for(const [h,a,pso,winner] of [[2,0,undefined,'Likoma United FC'],[0,2,undefined,'Moyale Reserve FC'],[1,1,'3:4','Moyale Reserve FC']]){
+  const sim=structuredClone(cup);
+  Object.assign(sim.rounds[0].matches[0],{homeScore:h,awayScore:a,pso});
+  assert.equal(resolve(sim).rounds[1].matches[0].away,winner);
+  assert.equal(sim.rounds[1].matches[0].away,cup.rounds[1].matches[0].away);
+ }
+ const pending=structuredClone(cup);
+ Object.assign(pending.rounds[0].matches[0],{homeScore:1,awayScore:1});
+ assert.equal(resolve(pending).rounds[1].matches[0].away,cup.rounds[1].matches[0].away);
+ assert.equal(cup.rounds[2].matches[13].home,'Chintheche United FC');
+ assert.equal(cup.rounds[2].matches[13].away,'Chizumulu United FC');
+ assert.equal(cup.rounds[2].matches[18].home,'Raiply FC');
+ assert.equal(cup.rounds[2].matches[18].away,'Solola FC');
+ assert.deepEqual(cup.rounds[3].matches.map(f=>f.id),[1,2,3,4,5,6,8,9].map(n=>'mmbelwa-r2-'+n));
  const roster=cup.regionalQualifiers.flatMap(r=>r.groups.flatMap(g=>g.teams));
- const names=cup.rounds.slice(0,2).flatMap(r=>r.matches.flatMap(m=>[m.home,m.away].flatMap(n=>n.split(' / '))));
+ const names=cup.rounds.slice(0,3).flatMap(r=>r.matches.flatMap(m=>[m.home,m.away].filter((n,i)=>!m[(i?'away':'home')+'WinnerOf'])));
  assert.equal(roster.length,47);
  assert.equal(cup.registeredTeamCount,41);
  assert.ok(cup.scheduleKo.some(r=>r[0].includes('12/5')&&r[2].end==='2026-12-06'));
@@ -68,22 +82,22 @@ test('confirmed draw has 28 unique fixtures and eight non-overlapping Round 2 ti
  assert.match(cup.descEn,/young people/);
  assert.equal(new Set(names).size,41);
  assert.deepEqual(names.filter(n=>!roster.some(t=>t.en===n)),cup.drawUnverifiedTeams);
- assert.equal(cup.rounds[1].matches[6].away,'Euthini Veterans FC');
- assert.equal(cup.rounds[1].matches[7].away,'Chipohlambo/Mpherembe');
+ assert.equal(cup.rounds[2].matches[6].away,'Euthini Veterans FC');
+ assert.equal(cup.rounds[2].matches[7].away,'Chipohlambo/Mpherembe');
  assert.ok(roster.find(t=>t.en==='Euthini Veterans FC').aliases.includes('Euthini Kuseri FC'));
  assert.ok(roster.find(t=>t.en==='Chipohlambo/Mpherembe').aliases.includes('Chipohlambo FC'));
- assert.ok(cup.rounds[2].matches[3].away.includes('Euthini Veterans FC'));
+ assert.ok(cup.rounds[3].matches[3].away.includes('Euthini Veterans FC'));
  const before=JSON.stringify(cup);
  assert.deepEqual(resolve(cup),cup);
  assert.equal(JSON.stringify(cup),before);
  const simulated=structuredClone(cup);
- Object.assign(simulated.rounds[1].matches[9],{homeScore:1,awayScore:1,pso:'4:3'});
- Object.assign(simulated.rounds[1].matches[13],{homeScore:0,awayScore:1});
- const tie=resolve(simulated).rounds[2].matches[5];
+ Object.assign(simulated.rounds[2].matches[9],{homeScore:1,awayScore:1,pso:'4:3'});
+ Object.assign(simulated.rounds[2].matches[13],{homeScore:0,awayScore:1});
+ const tie=resolve(simulated).rounds[3].matches[5];
  assert.equal(tie.home,'Mzuzu Town Rangers FC');
  assert.equal(tie.away,'Chizumulu United FC');
- assert.equal(simulated.rounds[2].matches[5].away,cup.rounds[2].matches[5].away);
- for(const [n,h,a] of [[15,2,0],[16,0,1],[17,1,0],[18,0,2]])Object.assign(simulated.rounds[1].matches[n-1],{homeScore:h,awayScore:a});
- const added=resolve(simulated).rounds[2].matches.slice(6);
- assert.deepEqual(added.map(f=>[f.home,f.away]),[[cup.rounds[1].matches[14].home,cup.rounds[1].matches[15].away],[cup.rounds[1].matches[16].home,cup.rounds[1].matches[17].away]]);
+ assert.equal(simulated.rounds[3].matches[5].away,cup.rounds[3].matches[5].away);
+ for(const [n,h,a] of [[15,2,0],[16,0,1],[17,1,0],[18,0,2]])Object.assign(simulated.rounds[2].matches[n-1],{homeScore:h,awayScore:a});
+ const added=resolve(simulated).rounds[3].matches.slice(6);
+ assert.deepEqual(added.map(f=>[f.home,f.away]),[[cup.rounds[2].matches[14].home,cup.rounds[2].matches[15].away],[cup.rounds[2].matches[16].home,cup.rounds[2].matches[17].away]]);
 });
