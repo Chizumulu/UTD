@@ -460,6 +460,134 @@ try{
    assert.deepEqual(faults,[]);
   }finally{await ctx.close()}
  });
+
+ // Dedicated draw verification on the real PR Pages build. No production data or network writes.
+ if(base.hostname==='127.0.0.1')for(const mobile of [false,true]){
+  const label=mobile?'mobile-390':'desktop-1440';
+  await run(label+' Mmbelwa Cup confirmed draw, winner slots and FA Cup regression',async()=>{
+   const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage(),faults=[],report={viewport:label,checks:{},screenshots:[]};
+   p.on('pageerror',e=>faults.push(e.message));
+   const root='#cupViewContent',panel=root+' [data-cup-panel="bracket"]';
+   const rows=()=>p.locator(panel+' .cup-round .cup-match');
+   const select=async id=>{
+    await p.locator(root+' .cup-chip[onclick*="'+id+'"]').click();
+    await p.locator(root+' .cup-chip[onclick*="'+id+'"].is-on').waitFor({state:'visible'});
+    await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
+    await visible(p,panel+'.is-on');
+    const table=p.locator(root+' .cup-view-toggle [data-v="table"]');
+    if(await table.count()){await table.click();await visible(p,root+' [data-rview="table"]');}
+    await filled(p,panel);
+   };
+   const settle=async()=>{
+    await p.evaluate(async()=>{await document.fonts.ready;document.querySelectorAll('#cupViewContent [data-cup-panel="bracket"] .cup-match img').forEach(i=>i.loading='eager');});
+    await p.waitForFunction(sel=>Array.from(document.querySelectorAll(sel+' .cup-match img')).every(i=>i.complete),panel,{timeout:20000});
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   };
+   const shot=async(name,locator)=>{
+    const file='mmbelwa-'+label+'-'+name+'.png';
+    const bytes=await locator.screenshot({path:join(out,file),animations:'disabled',timeout:30000});
+    report.screenshots.push(file);return bytes;
+   };
+   const inspect=()=>p.locator(panel).evaluate(el=>{
+    const rounds=[...el.querySelectorAll('.cup-round')],width=document.documentElement.clientWidth;
+    const bbox=e=>{const r=e.getBoundingClientRect();return {x:r.x,right:r.right,width:r.width,height:r.height}};
+    const textInfo=e=>{const range=document.createRange();range.selectNodeContents(e);const css=getComputedStyle(e);return {name:e.textContent.trim(),width:e.clientWidth,scrollWidth:e.scrollWidth,clipped:e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2,lines:range.getClientRects().length,whiteSpace:css.whiteSpace,overflow:css.textOverflow}};
+    return {viewportWidth:width,documentWidth:document.documentElement.scrollWidth,
+     rounds:rounds.map(r=>({label:r.querySelector('.cup-round-title')?.textContent.trim(),matches:[...r.querySelectorAll('.cup-match')].map(m=>({
+      box:bbox(m),names:[...m.querySelectorAll('.cup-team > span')].map(textInfo),
+      logo:[...m.querySelectorAll('.cup-team')].map(t=>{const i=t.querySelector('img');return i?{src:i.getAttribute('src'),loaded:i.complete&&i.naturalWidth>0,width:bbox(i).width,height:bbox(i).height}:null}),
+      mid:m.querySelector('.cup-match-mid')?.textContent.trim(),style:['display','gridTemplateColumns','gap','padding','borderRadius','backgroundColor','boxShadow'].map(k=>getComputedStyle(m)[k])
+     }))}))};
+   });
+   const signature=x=>JSON.stringify(x.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>({names:m.names.map(n=>n.name),mid:m.mid,style:m.style,width:m.box.width,height:m.box.height,logo:m.logo}))})));
+   let restored=null;
+   try{
+    await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await filled(p,'#mainMiniTableBody');
+    await p.locator(mobile?'#cupToggleMobile':'#cupToggleSide').click({timeout:10000});
+    await filled(p,root);
+    await select('faCup2627');
+    await settle();
+    const before=await inspect();
+    assert.ok(before.rounds.flatMap(r=>r.matches).length>0,'FA Cup baseline missing');
+    const faBefore=await shot('fa-before',p.locator(panel));
+    await select('mmbelwaCup');
+    await settle();
+    const expected=await p.evaluate(()=>{
+     const cup=getCups().find(c=>c.id==='mmbelwaCup');
+     return {rounds:cup.rounds.map(r=>({label:document.documentElement.dataset.lang==='ko'?r.labelKo:r.labelEn,matches:r.matches.map(m=>({names:document.documentElement.dataset.lang==='ko'?[m.homeKo,m.awayKo]:[m.home,m.away],leagueLogo:[m.home,m.away].map(n=>Boolean(leagueData.find(t=>t.nameEn===n)?.logoSrc))}))})),refs:cup.rounds[2].matches.map(m=>[m.homeWinnerOf,m.awayWinnerOf])};
+    });
+    const actual=await inspect();
+    report.draw=actual;
+    await shot('all-26',p.locator(panel));
+    await shot('round2-pending',p.locator(panel+' .cup-round').nth(2));
+    assert.deepEqual(actual.rounds.map(r=>r.matches.length),[1,19,6]);
+    assert.equal(await rows().count(),26);
+    assert.deepEqual(actual.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>m.names.map(n=>n.name))})),expected.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>m.names)})));
+    assert.deepEqual(expected.refs,[[1,3],[4,2],[8,5],[6,7],[9,12],[10,14]].map(pair=>pair.map(n=>'mmbelwa-r1-'+n)));
+    report.checks.all26=true;
+    const all=actual.rounds.flatMap(r=>r.matches);
+    assert.ok(all.every(m=>m.mid==='TBD'),'unconfirmed dates or scores displayed');
+    report.checks.noInventedResults=true;
+    assert.ok(actual.documentWidth<=actual.viewportWidth+8,'document overflows horizontally');
+    assert.ok(all.every(m=>m.box.x>=-4&&m.box.right<=actual.viewportWidth+4),'match cards exceed viewport');
+    report.checks.noHorizontalOverflow=true;
+    const exp=expected.rounds.flatMap(r=>r.matches);
+    let expectedLogos=0;
+    for(let i=0;i<all.length;i++)for(let j=0;j<2;j++){
+     if(exp[i].leagueLogo[j]){expectedLogos++;assert.ok(all[i].logo[j],'known league crest missing: '+all[i].names[j].name);}
+     const logo=all[i].logo[j];
+     if(logo)assert.ok(logo.loaded&&logo.width>0&&logo.height>0&&Math.abs(logo.width-logo.height)<=1,'broken or distorted logo: '+JSON.stringify(logo));
+    }
+    assert.ok(expectedLogos>=14,'too few known league crests');
+    report.checks.logos={expectedLogos,rendered:all.flatMap(m=>m.logo).filter(Boolean).length};
+    report.longNames={clipped:all.flatMap(m=>m.names).filter(n=>n.clipped),wrapped:all.flatMap(m=>m.names).filter(n=>n.lines>1)};
+    // Snapshot original data and simulate both winner slots only in this isolated browser.
+    restored=await p.evaluate(()=>{
+     const c=cupTournaments.find(c=>c.id==='mmbelwaCup'),round=c.rounds[1].matches;
+     const saved=[10,14].map(n=>({n,m:structuredClone(round[n-1])}));
+     Object.assign(round[9],{homeScore:1,awayScore:1,pso:'4:3'});
+     Object.assign(round[13],{homeScore:0,awayScore:1});
+     return saved;
+    });
+    await select('mmbelwaCup');
+    await settle();
+    const advanced=await inspect(),last=advanced.rounds[2].matches[5];
+    report.simulatedRound2=last;
+    await shot('round2-simulated',p.locator(panel+' .cup-round').nth(2));
+    assert.deepEqual(last.names.map(n=>n.name),expected.rounds[1].matches[9].names.slice(0,1).concat(expected.rounds[1].matches[13].names.slice(1)));
+    assert.ok(last.logo[1]?.loaded,'advancing Chizumulu crest missing');
+    report.checks.bothWinnerSlots=true;
+    await p.evaluate(saved=>{const c=cupTournaments.find(c=>c.id==='mmbelwaCup');for(const {n,m} of saved)c.rounds[1].matches[n-1]=m;},restored);
+    restored=null;
+    await select('mmbelwaCup');
+    await settle();
+    assert.equal(signature(await inspect()),signature(actual),'simulation was not restored');
+    report.checks.simulationRestored=true;
+    await select('faCup2627');
+    await settle();
+    const after=await inspect();
+    const faAfter=await shot('fa-after',p.locator(panel));
+    assert.equal(signature(after),signature(before),'FA Cup list content or computed layout changed after switching cups');
+    report.checks.faListLayoutUnchanged=true;
+    report.checks.faScreenshotByteIdentical=faBefore.equals(faAfter);
+    assert.deepEqual(faults,[]);
+    report.checks.noPageErrors=true;
+    // Preserve the existing shared design. Flag truncation as a real issue instead of
+    // treating nowrap/ellipsis as successful wrapping or changing FA Cup styling.
+    assert.equal(report.longNames.clipped.length,0,'Mmbelwa team names visually clipped: '+report.longNames.clipped.map(n=>n.name).join(' | '));
+    report.checks.fullNamesVisible=true;
+   }finally{
+    if(restored)await p.evaluate(saved=>{const c=cupTournaments.find(c=>c.id==='mmbelwaCup');for(const {n,m} of saved)c.rounds[1].matches[n-1]=m;},restored).catch(()=>{});
+    report.pageErrors=faults;
+    writeFileSync(join(out,'mmbelwa-'+label+'-report.json'),JSON.stringify(report,null,2)+'\n');
+    await ctx.close();
+   }
+  });
+ }
  if(base.hostname==='127.0.0.1')await run('prediction view loads on demand, retries and preserves model and outlook tabs',async()=>{
   const ctx=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
   await blockAnalytics(ctx);
