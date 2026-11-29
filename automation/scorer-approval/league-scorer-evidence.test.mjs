@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildLeagueProposal,fixtureGroupKey,approvalAllowed,scorerFingerprint,revisionDecision,fetchLeagueSupplement,personKey,groupLeagueSnapshots} from './league-scorer-evidence.mjs';
-import {handleAction,signedPayload,publishFocusedProposal} from './worker.js';
+import {handleAction,signedPayload,publishFocusedProposal,scanForCompletedMatches} from './worker.js';
 import {alternateAnalysis,fixtureIdentity,evidenceVersion,historicalScorerIndex,finalResultAuthority,explicitLeagueForfeit} from './league-scorer-evidence.mjs';
 const date='2026-11-29',home='Chihame All Stars',away='Raiply FC';
 const when=n=>new Date(Date.parse(date+'T14:00:00Z')+n*60000).toISOString();
@@ -92,12 +92,12 @@ function items(snapshots){return snapshots.map(s=>({...s.item,structured:{compet
 const oldKey='chihame all stars|raiply fc|2026-11-29';
 function asStored(p,extra={}){return {...p,id:'11111111-1111-4111-8111-111111111111',matchKey:oldKey,createdAt:new Date().toISOString(),...extra}}
 function store(kv,p){kv.set('proposal:'+p.id,JSON.stringify(p));kv.set('match:'+p.matchKey,p.id)}
-async function mockFetch(snapshots,fn){
+async function mockFetch(snapshots,fn,recordedSource=fakeData){
  const orig=globalThis.fetch,calls=[];
  globalThis.fetch=async(url,opt={})=>{
   const u=String(url);calls.push({url:u,method:opt.method??'GET',body:opt.body?JSON.parse(opt.body):null});
   if(u.includes('api.chizumulu.net'))return Response.json({items:items(snapshots),nextCursor:null});
-  if(u.includes('raw.githubusercontent.com'))return new Response(fakeData);
+  if(u.includes('raw.githubusercontent.com'))return new Response(recordedSource);
   if(u.includes('meta.invalid')||u.endsWith('/dispatches'))return new Response(null,{status:204});
   throw Error('unexpected network '+u);
  };
@@ -311,4 +311,38 @@ test('Vision S 3:0 named final-result scorers are normal goal evidence, not a fo
  const h='Vision S Academy',a='Euthini Veterans',names=['Jomole Phiri','Chikondi Saka','Suzgo Nyondo'];
  const s=resultRow(snap(30,names.map(n=>event(h,n)),[3,0],h+' 3-0 '+a+'\n('+names.join(', ')+')',[h,a]));
  const p=buildLeagueProposal([s]);assert.equal(p.hasGoalEvidence,true);assert.equal(approvalAllowed(p),true);assert.equal(explicitLeagueForfeit(s),false);
+});
+
+test('league scan restores score-only 3:0 and 0:3 forfeit approval route without explicit wording',async()=>{
+ for(const sc of [[3,0],[0,3]]){
+  const {env,kv}=envFactory();env.FORFEIT_APPROVALS_ENABLED='true';
+  const s=resultRow(snap(30,[],sc,home+' '+sc.join('-')+' '+away));
+  await mockFetch([s],async calls=>{
+   const summary=await scanForCompletedMatches(env);assert.equal(summary.sentCount,1);
+   const p=[...kv].filter(([k])=>k.startsWith('proposal:')).map(([,v])=>JSON.parse(v))[0];
+   assert.equal(p.kind,'forfeit');assert.equal(p.explicit,false);assert.equal(p.reason,'three_goal_result_without_scorers');assert.deepEqual(p.goals,[]);
+   assert.equal(p.winnerSide,sc[0]===3?'home':'away');assert.equal(p.needsReview,true);
+   assert.match(calls.find(c=>c.url.includes('meta.invalid')).body.template.components[0].parameters[0].text,/몰수 판정 후보/);
+   await scanForCompletedMatches(env);assert.equal(calls.filter(c=>c.url.includes('meta.invalid')).length,1);
+   assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
+  });
+ }
+});
+test('league scan never classifies named or earlier goal evidence as forfeit; score-only non-3:0 stays league',async()=>{
+ for(const rows of [
+  [resultRow(snap(30,[event(home,'First Player'),event(home,'Second Player'),event(home,'Third Player')],[3,0],home+' 3-0 '+away+'\n(First Player, Second Player, Third Player)'))],
+  [snap(20,[event(home,'First Player')],[1,0],home+' 1-0 '+away+'\n(First Player)',[home,away],{dateText:null}),resultRow(snap(30,[],[3,0],home+' 3-0 '+away))],
+  [snap(20,[],[1,0],home+' 1-0 '+away+'\n(First Player)',[home,away],{dateText:null}),resultRow(snap(30,[],[3,0],home+' 3-0 '+away))],
+  [resultRow(snap(30,[],[2,0],home+' 2-0 '+away))]
+ ]){
+  const {env,kv}=envFactory();env.FORFEIT_APPROVALS_ENABLED='true';
+  await mockFetch(rows,async()=>{await scanForCompletedMatches(env);const p=[...kv].filter(([k])=>k.startsWith('proposal:')).map(([,v])=>JSON.parse(v))[0];assert.ok(p);assert.notEqual(p.kind,'forfeit')});
+ }
+});
+test('already recorded league result including existing forfeit is not automatically rewritten or notified',async()=>{
+ const stored='const roundsData = {\n round1:[{homeEn:"Chihame All Stars",awayEn:"Raiply FC",kickoffDate:"2026-11-29",homeScore:3,awayScore:0,forfeit:true}]\n};\nconst scheduledRounds = {\n};';
+ for(const s of [resultRow(snap(30,[],[3,0],home+' 3-0 '+away)),resultRow(snap(30,[event(home,'First Player'),event(home,'Second Player'),event(home,'Third Player')],[3,0],home+' 3-0 '+away+'\n(First Player, Second Player, Third Player)'))]){
+  const {env,kv}=envFactory();env.FORFEIT_APPROVALS_ENABLED='true';
+  await mockFetch([s],async calls=>{const summary=await scanForCompletedMatches(env);assert.equal(summary.alreadyRecordedCount,1);assert.equal(kv.size,0);assert.equal(calls.filter(c=>c.method==='POST').length,0)},stored);
+ }
 });

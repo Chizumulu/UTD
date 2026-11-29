@@ -265,6 +265,14 @@ export function explicitLeagueForfeit(s){
  return false;
 }
 
+export function leagueHasEarlierGoalEvidence(snapshots,p){
+ return snapshots.some(s=>{
+  if(!sameFixtureEvidence(s,p))return false;
+  const sc=score(s.match,p.home,p.away);
+  if(!sc)return false;
+  return analyzeSnapshot(s,p.home,p.away,sc[0],sc[1],knownScorers([s],p.home,p.away)).hasGoalEvidence;
+ });
+}
 function buildPrimaryLeagueProposal(snapshots){
  const rows=snapshots.filter(s=>!s?.undatedCorroboration&&s?.item&&s?.match&&finished.test(String(s.match.status??''))&&int(s.match.homeScore)&&int(s.match.awayScore));
  rows.sort((a,b)=>(Number.isFinite(time(b.item.sourceTimestamp))?time(b.item.sourceTimestamp):-Infinity)-(Number.isFinite(time(a.item.sourceTimestamp))?time(a.item.sourceTimestamp):-Infinity));
