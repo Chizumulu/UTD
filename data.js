@@ -6252,6 +6252,7 @@ const cupTournaments = [
     logoSrc: './fam-logo.png',
     logoSrc2: './fa-cup-logo.png', // 컵 화면 상단 두 번째 로고(FAM 로고 오른쪽). 없으면 표시 안 함
     chipKo: '대통령배 FA컵', chipEn: 'Presidential FA Cup',
+    notchNameKo: 'FA컵', notchNameEn: 'FA Cup',
     status: 'upcoming',
     // 지역 플레이오프(예선)는 리그가 아니라 토너먼트(한 경기 패배 = 탈락)라 순위/승무패 표시는 쓰지 않습니다.
     descKo: '말라위 공화국 대통령과 말라위축구협회(FAM)가 주최하고 말라위 스포츠부와 축구협회가 주관하는 컵대회예요. 32강 이전은 지역 플레이오프로 치르고, 32강부터 결승까지는 토너먼트로 진행돼요. 1부 16개 팀은 32강에 자동 진출해요. 초대 대회로, 모든 디비전 클럽에 전국 무대를 열어 주고 유망주 발굴과 풀뿌리 축구 발전을 도모해요.',
