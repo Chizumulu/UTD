@@ -22641,3 +22641,9 @@ button.match-status:focus-visible {
   #nmCupPanel.nmc-dual:not(.nmc-live-feed) .nmc-pc-item { padding-left: 5px; }
   #nmCupPanel.nmc-dual:not(.nmc-live-feed) .nmc-pc-item::after { left: 48px; }
 }
+
+/* 모바일 컵 바: 두 슬라이드가 같은 그리드 행의 전체 높이를 공유합니다.
+   긴 영문 문구로 행이 커져도 로고와 버튼은 중앙에 유지. PC/라이브 피드 제외. */
+@media (max-width: 1199px) {
+  #nmCupPanel.nmc-dual:not(.nmc-live-feed) > .nmc-sec { align-self: stretch; }
+}
