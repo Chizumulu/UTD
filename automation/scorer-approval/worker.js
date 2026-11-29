@@ -9,7 +9,7 @@ import { planCupForfeits } from '../forfeit-approval/plan-cup-forfeits.mjs';
 import { scanYoutubeHighlights } from '../youtube-highlights/rss.mjs';
 import { detectForfeit } from '../forfeit-approval/detect-forfeit.mjs';
 import { planCupScorers } from '../cup-sync/plan-scorers.mjs';
-import { buildLeagueProposal, fixtureGroupKey, teamKey, scorerFingerprint, revisionDecision, approvalAllowed, fetchLeagueSupplement } from "./league-scorer-evidence.mjs";
+import { buildLeagueProposal, fixtureGroupKey, teamKey, scorerFingerprint, revisionDecision, approvalAllowed, fetchLeagueSupplement, groupLeagueSnapshots } from "./league-scorer-evidence.mjs";
 const API_URL = "https://api.chizumulu.net/v1/structured?limit=40";
 const MAX_PROPOSAL_AGE_SECONDS = 60 * 60 * 24 * 14;
 const FINISHED_STATUS = /^(full[_\s-]?time|ft|finished|final|ended|completed|match[_\s-]?ended)$/i;
@@ -542,7 +542,8 @@ async function scanForCompletedMatches(env) {
     const items = Array.isArray(data.items) ? data.items : [];
     summary.itemCount = items.length;
 
-    const groups = new Map();
+    let groups = new Map();
+    const firstSnapshots=[];
     let sequence = 0;
     for (const item of items) {
       const structured = item?.structured;
@@ -563,34 +564,28 @@ async function scanForCompletedMatches(env) {
         const status = String(match?.status || "(missing)").trim();
         summary.statusCounts[status] = (summary.statusCounts[status] || 0) + 1;
 
-        const groupKey = fixtureGroupKey(item, match);
-        if (!groupKey) { summary.unverifiableDateCount += 1; continue; }
-        if (structured.competition?.conflict === true || (match.competitionCode && structured.competition?.code && String(match.competitionCode).toLowerCase() !== String(structured.competition.code).toLowerCase())) { summary.competitionSkippedCount += 1; continue; }
-        let group = groups.get(groupKey);
-        if (!group) {
-          group = { snapshots: [] };
-          groups.set(groupKey, group);
-        }
-        group.snapshots.push({
-          item,
-          match,
-          timestamp: Date.parse(item.sourceTimestamp || ""),
-          sequence
-        });
+        if (structured.competition?.conflict === true || (match?.competitionCode && structured.competition?.code && String(match.competitionCode).toLowerCase() !== String(structured.competition.code).toLowerCase())) { summary.competitionSkippedCount += 1; continue; }
+        if(!match)continue;
+        if(!fixtureGroupKey(item,match))summary.unverifiableDateCount++;
+        firstSnapshots.push({item,match,timestamp:Date.parse(item.sourceTimestamp||''),sequence});
 
       }
     }
 
+    groups=new Map([...groupLeagueSnapshots(firstSnapshots)].map(([key,snapshots])=>[key,{snapshots}]));
     // Only supplement fixtures that were already present as terminal candidates on page one.
     const unresolved=new Set([...groups].filter(([,g])=>{const p=buildLeagueProposal(g.snapshots);return p&&!p.scorerVerified}).map(([key])=>key));
     if(unresolved.size && data.nextCursor){
       const extra=await fetchLeagueSupplement(data);
       summary.supplementPages=extra.pages;summary.supplementStop=extra.stop;
+      const extraSnapshots=[];
       if(["page_limit","cursor_end"].includes(extra.stop))for(const item of extra.items)for(const match of item?.structured?.matches??[]){
         const code=String(match?.competitionCode||item.structured.competition?.code||"").toLowerCase();
         if(code!==summary.targetCompetitionCode||item.structured.competition?.conflict===true||match?.competitionCode&&item.structured.competition?.code&&String(match.competitionCode).toLowerCase()!==String(item.structured.competition.code).toLowerCase())continue;
-        const key=fixtureGroupKey(item,match);if(unresolved.has(key))groups.get(key).snapshots.push({item,match});
+        if(match)extraSnapshots.push({item,match});
       }
+      const regrouped=groupLeagueSnapshots([...firstSnapshots,...extraSnapshots]);
+      for(const key of unresolved)if(regrouped.has(key))groups.set(key,{snapshots:regrouped.get(key)});
     }
     for (const group of groups.values()) {
       const terminalSnapshots = group.snapshots.filter(snapshot =>
@@ -601,7 +596,7 @@ async function scanForCompletedMatches(env) {
 
       let proposal = buildLeagueProposal(group.snapshots);
       if (!proposal) { summary.incompleteCount += 1; continue; }
-      const latestTerminal=terminalSnapshots.slice().sort((a,b)=>(Date.parse(b.item.sourceTimestamp)||0)-(Date.parse(a.item.sourceTimestamp)||0))[0];
+      const latestTerminal=terminalSnapshots.filter(s=>!s.undatedCorroboration).slice().sort((a,b)=>(Date.parse(b.item.sourceTimestamp)||0)-(Date.parse(a.item.sourceTimestamp)||0))[0];
       const mergedMatch = { ...latestTerminal.match, homeTeam: proposal.home, awayTeam: proposal.away, homeScore: proposal.homeScore, awayScore: proposal.awayScore, events: group.snapshots.flatMap(s=>Array.isArray(s.match.events)?s.match.events:[]) };
       const status = String(mergedMatch.status);
       const events = group.snapshots.flatMap(s=>Array.isArray(s.match.events)?s.match.events:[]);
@@ -816,10 +811,11 @@ function formatScorersForMessage(goals, side) {
       name,
       nameKo: String(goal.nameKo || "").trim(),
       count: 0,
-      ownGoal: Boolean(goal.ownGoal)
+      ownGoal: Boolean(goal.ownGoal), provisional: Boolean(goal.provisional)
     };
     if (!current.nameKo && goal.nameKo) current.nameKo = String(goal.nameKo).trim();
     current.count += Number(goal.count || 1);
+    current.provisional = current.provisional || Boolean(goal.provisional);
     byPlayer.set(key, current);
   }
   return Array.from(byPlayer.values(), player => {
@@ -827,7 +823,7 @@ function formatScorersForMessage(goals, side) {
     const bilingualName = player.nameKo
       ? player.name + " (" + player.nameKo + ")"
       : player.name;
-    return bilingualName + suffix + (player.ownGoal ? " (자책골)" : "");
+    return bilingualName + suffix + (player.ownGoal ? " (자책골)" : "") + (player.provisional ? " (잠정)" : "");
   }).join("\n") || "없음";
 }
 

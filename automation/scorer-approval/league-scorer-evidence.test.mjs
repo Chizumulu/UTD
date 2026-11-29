@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildLeagueProposal,fixtureGroupKey,approvalAllowed,scorerFingerprint,revisionDecision,fetchLeagueSupplement,personKey} from './league-scorer-evidence.mjs';
+import {buildLeagueProposal,fixtureGroupKey,approvalAllowed,scorerFingerprint,revisionDecision,fetchLeagueSupplement,personKey,groupLeagueSnapshots} from './league-scorer-evidence.mjs';
 import {publishLeagueRevision,handleAction,signedPayload} from './worker.js';
 const date='2026-11-29',home='Chihame All Stars',away='Raiply FC';
 const when=n=>new Date(Date.parse(date+'T14:00:00Z')+n*60000).toISOString();
@@ -78,3 +78,25 @@ test('actual Worker legacy rejection, new same evidence and unknown delivery do 
  }finally{globalThis.fetch=orig}
 });
 test('actual Worker simultaneous scans on one isolate are serialized',async()=>{const {env}=envFactory(),orig=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;return new Response(null,{status:204})};try{const p=valid(),results=await Promise.all([publishLeagueRevision(p,env),publishLeagueRevision(p,env)]);assert.deepEqual(results.sort(),['local_scan_busy','sent']);assert.equal(calls,1)}finally{globalThis.fetch=orig}});
+
+test('actual API malformed keycap score header and xN raw count are normalized without score-position team assignment',()=>{
+ const text='Chihame  All Stars t1️⃣➖5️⃣Raiply FC\n(Pilirani Matupi, Zakalia Mphamba, Gracious Yassin, Davie Ngoma x2, Jason Zimba)';
+ const ev=full.map(e=>({...e,players:e.players.map(p=>p.name==="Davie Ng'oma"?{...p,name:'Davie Ngoma'}:p)}));
+ const p=buildLeagueProposal([snap(30,ev,[1,5],text)]);assert.equal(approvalAllowed(p),true,JSON.stringify(p.evidenceWarnings));
+});
+test('actual Mmbelwa x4 OG source with inconsistent own-goal team: provisional four normal goals, no credited own goal, never approve',()=>{
+ const h="M'mbelwa Warriors",a='Luviri FC';
+ const prior=snap(20,[...Array.from({length:4},()=>event(h,'Luke Jere')),event(h,'Makwini Phiri')],[5,1],h+' 5️⃣-1️⃣ '+a+'\n(Luke Jere x4 OG, Makwini Phiri)',[h,a],{dateText:null});
+ const latest=snap(30,[event(h,'Luke Jere'),event(h,'Luke Jere',null,null,{type:'own_goal'}),event(h,'Keston Mhone'),event(h,'Makwini Phiri')],[6,1],h+' 6️⃣-1️⃣ '+a+'\n(Luke Jere x4 OG,Keston Mhone, Makwini Phiri)',[h,a]);
+ const groups=groupLeagueSnapshots([prior,latest]),p=buildLeagueProposal([...groups.values()][0]);
+ assert.equal(p.goals.find(g=>g.name==='Luke Jere').count,4);assert.equal(p.goals.find(g=>g.name==='Luke Jere').provisional,true);
+ assert.equal(p.goals.filter(g=>g.ownGoal).length,0);assert.equal(p.goals.reduce((n,g)=>n+g.count,0),6);assert.equal(approvalAllowed(p),false);assert.ok(p.evidenceWarnings.includes('raw_own_goal_ambiguous'));
+});
+test('actual Chihame latest dated 0:5 player allocation conflicts with earlier undated final: do not invent home scorer or promote stale record',()=>{
+ const latest=snap(30,[event(away,'Pilira Mtape'),event(away,'Zakalia Mphamba'),event(away,'Gracious Yassin'),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')],[1,5],'Chihame All Stars t1️⃣➖5️⃣Raiply FC\nPilira Mtape, Zakalia Mphamba, Gracious Yassin, Davie Ng\'oma, Jason Zimba)');
+ const prior=snap(20,full,[1,5],'Chihame All Stars 1-5 Raiply FC\nPilirani Matupi',[home,away],{dateText:null});
+ const p=buildLeagueProposal([...groupLeagueSnapshots([latest,prior]).values()][0]);
+ assert.equal(p.sourceId,'30');assert.equal(p.goals.filter(g=>g.side==='home').length,0);assert.equal(approvalAllowed(p),false);assert.ok(p.evidenceWarnings.includes('undated_same_score_conflict'));assert.equal(p.undatedEvidence.length,1);
+});
+test('undated source alone and wrong Malawi day cannot authorize a fixture',()=>{const a=snap(20,full,[1,5],raw,[home,away],{dateText:null});assert.equal(groupLeagueSnapshots([a]).size,0);a.item.sourceTimestamp='2026-11-28T14:20:00Z';const p=buildLeagueProposal([...groupLeagueSnapshots([a,snap(30,full,[1,5],raw)]).values()][0]);assert.equal(p.undatedEvidence.length,0)});
+test('legitimate own goal can be assigned only from explicit player affiliation or beneficiary; normal and own goal same actual team allowed',()=>{const normal=event(home,'Example Name','10'),og=event(home,'Example Name','20',1,{type:'own_goal',players:[{name:'Example Name',role:'scorer',team:home}]});const p=buildLeagueProposal([snap(20,[normal,og],[1,1])]);assert.equal(approvalAllowed(p),true,JSON.stringify(p.evidenceWarnings));assert.equal(p.goals.find(g=>g.ownGoal).side,'away')});

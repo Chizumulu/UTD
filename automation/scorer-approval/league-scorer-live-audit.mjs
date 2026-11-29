@@ -1,7 +1,7 @@
 import {execFileSync} from 'node:child_process';
 import vm from 'node:vm';
 import {collectPagination} from '../mmbelwa-sync/pagination-audit.mjs';
-import {buildLeagueProposal,fixtureGroupKey,teamKey,approvalAllowed} from './league-scorer-evidence.mjs';
+import {buildLeagueProposal,fixtureGroupKey,teamKey,approvalAllowed,groupLeagueSnapshots} from './league-scorer-evidence.mjs';
 const base='0c2d687a8f9d2e5a09b30216f9e3d416d4a11132';
 const old=execFileSync('git',['show',base+':automation/scorer-approval/worker.js'],{encoding:'utf8',maxBuffer:2*1024*1024});
 const legacy=vm.runInNewContext(old.slice(old.indexOf('const FINISHED_STATUS ='),old.indexOf('\nexport default'))+'\n'+old.slice(old.indexOf('function matchSnapshotKey('),old.indexOf('async function sendApprovalMessage('))+'\n({matchSnapshotKey,snapshotEventKey,makeProposal,FINISHED_STATUS})');
@@ -9,7 +9,7 @@ const pairs=[{key:'chihame_raiply',teams:['chihame all stars','raiply'],score:[1
 const c=await collectPagination();
 if(!['page_limit','cursor_end'].includes(c.stop)||c.conflictingIds.length)throw Error('unsafe_live_api_collection:'+c.stop);
 const first=c.pages[0]?.items??[],all=c.pages.flatMap(p=>p.items);
-const compact=p=>p?{home:p.home,away:p.away,score:[p.homeScore,p.awayScore],goals:p.goals,scorerSource:p.scorerSource,sourceTimestamp:p.sourceTimestamp,sourceId:p.sourceId,needsReview:p.needsReview,reviewWarnings:p.reviewWarnings,evidenceWarnings:p.evidenceWarnings,approvalAllowed:approvalAllowed(p)}:null;
+const compact=p=>p?{home:p.home,away:p.away,score:[p.homeScore,p.awayScore],goals:p.goals,scorerSource:p.scorerSource,sourceTimestamp:p.sourceTimestamp,sourceId:p.sourceId,rawCountHints:p.rawCountHints,undatedEvidence:p.undatedEvidence,needsReview:p.needsReview,reviewWarnings:p.reviewWarnings,evidenceWarnings:p.evidenceWarnings,approvalAllowed:approvalAllowed(p)}:null;
 function oldReplay(rows){
  const groups=new Map();
  rows.forEach((s,i)=>{const key=legacy.matchSnapshotKey(s.item,s.match,i),g=groups.get(key)??{rows:[],events:new Map()};g.rows.push(s);for(const e of s.match.events??[])g.events.set(legacy.snapshotEventKey(e),{...e,_snapshotHome:s.match.homeTeam,_snapshotAway:s.match.awayTeam,_sourceText:s.item.latestObservation?.text??''});groups.set(key,g)});
@@ -32,8 +32,7 @@ function scopedText(text,teams){
 function rows(items,t){const seen=new Set(),out=[];for(const item of items)for(const match of item?.structured?.matches??[]){const code=String(match.competitionCode||item.structured.competition?.code||'').toLowerCase();if(code!=='nrfa_league_one')continue;const p=[teamKey(match.homeTeam),teamKey(match.awayTeam)];if(!t.teams.every(x=>p.includes(x)))continue;const key=String(item.rawUpdateId)+'|'+JSON.stringify(match);if(seen.has(key))continue;seen.add(key);out.push({item,match})}return out}
 const reports=[];
 for(const t of pairs){
- const observed=rows(all,t),byFixture=new Map();
- for(const s of observed){const k=fixtureGroupKey(s.item,s.match);if(!k)continue;const a=byFixture.get(k)??[];a.push(s);byFixture.set(k,a)}
+ const observed=rows(all,t),byFixture=groupLeagueSnapshots(observed);
  const matches=[...byFixture.values()].filter(g=>g.some(s=>{const m=s.match,reverse=teamKey(m.homeTeam)!==t.teams[0];return Number(reverse?m.awayScore:m.homeScore)===t.score[0]&&Number(reverse?m.homeScore:m.awayScore)===t.score[1]&&legacy.FINISHED_STATUS.test(m.status??'')}));
  const groups=matches.map(g=>{const p=buildLeagueProposal(g),firstIds=new Set(first.map(i=>String(i.rawUpdateId))),firstRows=g.filter(s=>firstIds.has(String(s.item.rawUpdateId)));return {fixtureKey:fixtureGroupKey(g[0].item,g[0].match),legacyFirstPage:oldReplay(firstRows),legacyAllPages:oldReplay(g),newProposal:compact(p),observations:g.map(({item,match})=>({sourceId:item.rawUpdateId,sourceTimestamp:item.sourceTimestamp,score:[match.homeScore,match.awayScore],home:match.homeTeam,away:match.awayTeam,status:match.status,originalTargetLines:scopedText(item.latestObservation?.text,t.teams),koreanTargetLines:scopedText(item.korean?.text,t.key==='chihame_raiply'?['치하메','라이플리']:['음벨와','루비리']),events:(match.events??[]).filter(e=>/^(goal|penalt|own)/i.test(String(e.type??''))||e.players?.some(p=>/scorer/i.test(p.role??''))).map(e=>({team:e.team,side:e._side,minute:e.minuteText??e.minute,type:e.type,outcome:e.outcome,players:(e.players??[]).map(p=>({name:p.name,nameKo:p.nameKo,role:p.role,count:p.count,team:p.team}))}))}))}});
  reports.push({target:t.key,status:groups.length?'target_observed':'target_not_observed',observedRows:observed.length,groups,allTargetObservations:observed.map(({item,match})=>({sourceId:item.rawUpdateId,sourceTimestamp:item.sourceTimestamp,dateText:match.dateText??null,fixtureId:match.matchId??match.match_id??match.fixtureId??match.id??null,score:[match.homeScore,match.awayScore],home:match.homeTeam,away:match.awayTeam,status:match.status,matchIndex:match.index??null,sourceText:scopedText(item.latestObservation?.text,t.teams),koreanText:scopedText(item.korean?.text,t.key==='chihame_raiply'?['치하메','라이플리']:['음벨와','루비리']),events:(match.events??[]).filter(e=>/^(goal|penalt|own)/i.test(String(e.type??''))||e.players?.some(p=>/scorer/i.test(p.role??''))).map(e=>({team:e.team,side:e._side,minute:e.minuteText??e.minute,type:e.type,outcome:e.outcome??e.result??e.status??null,beneficiaryTeam:e.beneficiaryTeam??e.scoringTeam??null,players:(e.players??[]).map(p=>({name:p.name,role:p.role,count:p.count,team:p.team??p.teamName??p.club??null,ownGoal:p.ownGoal??p.isOwnGoal??null}))}))}))});
