@@ -230,7 +230,7 @@ export function buildLeagueProposal(snapshots){
  if(chosen)for(const w of chosen.warnings)warnings.add(w);
  if(chosen&&(conflict(latest.match)||conflict(latest.item.structured)||latest.item.structured?.competition?.conflict===true))warnings.add('api_conflict');
  if(same.some(s=>time(s.item.sourceTimestamp)===time(latest.item.sourceTimestamp)&&JSON.stringify(score(s.match,h,a))!==JSON.stringify([hs,as])))warnings.add('simultaneous_score_conflict');
- if(chosen&&!correction(chosen.s.item.latestObservation?.text)&&chosen.goals.some(g=>(known.get(personKey(g.name))?.size??0)>1))warnings.add('historical_team_conflict');
+ if(chosen&&!correction(chosen.s.item.latestObservation?.text)&&chosen.goals.some(g=>new Set([...(known.get(personKey(g.name))?.values()??[])].map(affiliation)).size>1))warnings.add('historical_team_conflict');
  if(chosen&&chosen.complete){
   const sig=goalSignature(chosen.goals);
   for(const old of meaningful.slice(1)){
