@@ -44,7 +44,7 @@ const special=v=>/^(?:forfeit|walk[ _-]?over|awarded|abandoned|cancelled|cancele
 const fields=['date','time','venueEn','homeScore','awayScore','pso'];
 const same=(a,b)=>a===b;
 const completed=f=>present(f.homeScore)||present(f.awayScore)||present(f.pso)||['finished','full_time','ended','completed','ft'].includes(f.status);
-const protectedFixture=f=>f.postponed||f.forfeit||special(f.status)||special(f.resultType);
+const protectedFixture=f=>f.postponed||f.forfeit||f.status==='postponed'||special(f.status)||special(f.resultType);
 const localKickoff=(date,time)=>Date.parse(date+'T'+(time||'00:00')+':00+02:00');
 const localDate=ms=>new Date(ms+7200000).toISOString().slice(0,10);
 function validTimestamp(v){
@@ -116,13 +116,15 @@ export function planMmbelwaChanges(items,cup,{now=Date.now()}={}){
   if(hit.status!=='scheduled'&&!hit.final){hold('not_scheduled_or_final');continue;}
   // No inferred forfeits. An explicit special result is left untouched,
   // rather than silently converted into an ordinary completed match.
-  const incoming=hit.sources.map(ref=>normalized.find(i=>String(i?.rawUpdateId??'')===ref.source)?.structured?.matches?.[ref.index]);
+  const sources=evidenceFor(hit,normalized);
+  if(!sources){hold('ambiguous_or_missing_source_identity');continue;}
+  const incoming=sources.map((item,i)=>item.structured.matches[hit.sources[i].index]);
   if(incoming.some(m=>m?.forfeit===true||special(m?.resultType))){hold('explicit_special_result_outside_scope');continue;}
   const date=parseMmbelwaDate(hit.date,year),time=parseMmbelwaTime(hit.time),venue=parseMmbelwaVenue(hit.venue);
   if(!date||present(hit.time)&&!time||present(hit.venue)&&!venue){hold('invalid_or_missing_schedule_evidence');continue;}
   const planned={date,...(time?{time}:{}),...(venue?{venueEn:venue}:{})};
   if(hit.final){
-   if(date>localDate(now)||time&&localKickoff(date,time)>now){hold('future_final_result');continue;}
+   if(date>localDate(now)||(time||f.time)&&localKickoff(date,time||f.time)>now){hold('future_final_result');continue;}
    if(!hit.bracketScores.every(score)){hold('invalid_final_score');continue;}
    Object.assign(planned,{homeScore:hit.bracketScores[0],awayScore:hit.bracketScores[1]});
    if(hit.penalties)planned.pso=hit.penalties.join(':');
