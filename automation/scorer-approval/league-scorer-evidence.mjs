@@ -51,6 +51,7 @@ export function scorerFingerprint(p){
 }
 export function approvalAllowed(p){
  if(!p)return false;
+ if(p.recordedResult&&(p.kind||p.competition==='faCup2627'||!p.finalResultAuthority||!p.finalResultSelfConsistent||p.sourceId!==p.finalResultSourceId))return false;
  if(p.kind||p.competition==='faCup2627')return true;
  if(p.scorerEvidenceVersion!==2||p.scorerVerified!==true||p.needsReview!==false||!Array.isArray(p.evidenceWarnings)||p.evidenceWarnings.length||!Array.isArray(p.goals)||!int(p.homeScore)||!int(p.awayScore)||!dateKey(p.matchDate)||!Number.isFinite(time(p.sourceTimestamp)))return false;
  if(p.goals.some(g=>!['home','away'].includes(g.side)||!personKey(g.name)||g.provisional===true||!Number.isInteger(g.count)||g.count<1||g.count>20))return false;
@@ -305,4 +306,14 @@ export async function fetchLeagueSupplement(first,{fetcher=fetch,url='https://ap
   }catch{return {items:[],pages:pages.length,stop:'transport_error'}}
  }
  return {items:pages.slice(1).flat(),pages:pages.length,stop:cursor?'page_limit':'cursor_end'};
+}
+
+// Main-compatible snapshot helpers for compare-before-write corrections.
+export function recordedResultFields(fixture,detail){
+ return {fixtureId:fixture.fixtureId??null,homeScore:fixture.homeScore,awayScore:fixture.awayScore,forfeit:fixture.forfeit===true,
+  scorersHome:typeof detail?.scorersHome==='string'?detail.scorersHome:null,
+  scorersAway:typeof detail?.scorersAway==='string'?detail.scorersAway:null};
+}
+export function sameRecordedResult(left,right){
+ return !!left&&!!right&&['fixtureId','homeScore','awayScore','forfeit','scorersHome','scorersAway'].every(k=>left[k]===right[k]);
 }

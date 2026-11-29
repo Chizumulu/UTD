@@ -100,3 +100,27 @@ test('actual Chihame latest dated 0:5 player allocation conflicts with earlier u
 });
 test('undated source alone and wrong Malawi day cannot authorize a fixture',()=>{const a=snap(20,full,[1,5],raw,[home,away],{dateText:null});assert.equal(groupLeagueSnapshots([a]).size,0);a.item.sourceTimestamp='2026-11-28T14:20:00Z';const p=buildLeagueProposal([...groupLeagueSnapshots([a,snap(30,full,[1,5],raw)]).values()][0]);assert.equal(p.undatedEvidence.length,0)});
 test('legitimate own goal can be assigned only from explicit player affiliation or beneficiary; normal and own goal same actual team allowed',()=>{const normal=event(home,'Example Name','10'),og=event(home,'Example Name','20',1,{type:'own_goal',players:[{name:'Example Name',role:'scorer',team:home}]});const p=buildLeagueProposal([snap(20,[normal,og],[1,1])]);assert.equal(approvalAllowed(p),true,JSON.stringify(p.evidenceWarnings));assert.equal(p.goals.find(g=>g.ownGoal).side,'away')});
+
+
+test('C-1/C-9 updater preserves recorded fixture corrections and rejects stale/unconfirmed changes',async()=>{
+ const {mkdtempSync,writeFileSync,readFileSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {spawnSync}=await import('node:child_process');
+ const dir=mkdtempSync(join(tmpdir(),'utd-recorded-correction-'));
+ try{
+  const fixtureId='utd-2026.chilumba-barracks-fc.chipolopolo-boys-fc';
+  const fixture={fixtureId,homeKo:'칠룸바 배럭스 FC',homeEn:'Chilumba Barracks FC',awayKo:'치폴로폴로 보이즈 FC',awayEn:'Chipolopolo Boys FC',kickoffDate:'2026-11-28',homeScore:3,awayScore:0,scorersHome:'TONNY MSUKWA, WALIKO MHANGO',scorersAway:'없음'};
+  const source='const roundsData = {};\nconst scheduledRounds = '+JSON.stringify({round20:[fixture]})+';\nconst matchDetails = {};\nconst playerDirectory = {};\nconst nameAliases = {};\nfunction toTitleCase(x){return x;}\n';
+  const proposal={id:'bf0bffb3-95ec-4f19-abec-81a28ad1ad8c',home:fixture.homeEn,away:fixture.awayEn,matchDate:fixture.kickoffDate,homeScore:3,awayScore:0,goals:[{name:'Tonny Msukwa',side:'home',count:2},{name:'Waliko Mhango',side:'home',count:1}],scorerEvidenceVersion:2,scorerVerified:true,needsReview:false,evidenceWarnings:[],sourceTimestamp:'2026-11-29T15:00:00Z',sourceId:42,finalResultSourceId:42,finalResultAuthority:true,finalResultSelfConsistent:true,state:'approved',confirmedCorrectionAt:'2026-11-29T16:00:00Z',recordedResult:{fixtureId,homeScore:3,awayScore:0,forfeit:false,scorersHome:fixture.scorersHome,scorersAway:fixture.scorersAway}};
+  const data=join(dir,'data.js'),input=join(dir,'proposal.json');
+  const run=p=>{writeFileSync(input,JSON.stringify(p));return spawnSync(process.execPath,['automation/scorer-approval/apply-approved-proposal.mjs'],{encoding:'utf8',env:{...process.env,DATA_PATH:data,PROPOSAL_PATH:input}});};
+  writeFileSync(data,source);
+  for(const p of [{...proposal,confirmedCorrectionAt:undefined},{...proposal,finalResultAuthority:false},{...proposal,recordedResult:undefined},{...proposal,recordedResult:{...proposal.recordedResult,scorersHome:'SOME OTHER PLAYER'}}]){
+   const r=run(p);assert.notEqual(r.status,0,r.stdout);assert.equal(readFileSync(data,'utf8'),source);
+  }
+  const r=run(proposal);assert.equal(r.status,0,r.stderr);const updated=readFileSync(data,'utf8');
+  assert.match(updated,/TONNY MSUKWA \(2골\), WALIKO MHANGO/);
+  assert.equal(run(proposal).status,0);assert.equal(readFileSync(data,'utf8'),updated);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
