@@ -452,8 +452,21 @@ try{
     if(await krw.count()){const before=await krw.getAttribute('aria-checked');await krw.click();assert.notEqual(await krw.getAttribute('aria-checked'),before);}
    }
    await p.locator('#cupViewContent .cup-chip[onclick*="mmbelwaCup"]').click();
-   await p.locator('#cupTabsWrap [data-cup-tab="teams"]').click();
-   await visible(p,'#cupViewContent [data-cup-panel="teams"].is-on');
+   for(const [tab,patterns] of [['about',[/41팀|41 teams/,/5,000만|50 million/,/청소년|young people/]],['schedule',[/12\/5|5–Sun 6 Dec/,/12\/6|6 Dec/]],['teams',[/41팀|41 teams/,/47팀 명단|47 listed teams/]],['prize',[/K8M/,/K50M/]]]){
+    await p.locator('#cupTabsWrap [data-cup-tab="'+tab+'"]').click();
+    const panel=p.locator('#cupViewContent [data-cup-panel="'+tab+'"].is-on');
+    await panel.waitFor({state:'visible'});
+    const content=await panel.innerText();
+    for(const pattern of patterns)assert.match(content,pattern);
+    if(tab==='prize'){
+     const krw=p.locator('#cupKrwToggle');
+     const before=await krw.getAttribute('aria-checked');
+     await krw.click();
+     assert.notEqual(await krw.getAttribute('aria-checked'),before);
+     await krw.click();
+    }
+    await panel.screenshot({path:join(out,'mmbelwa-info-'+tab+'.png'),animations:'disabled'});
+   }
    await p.evaluate(()=>showView('rank'));
    await visible(p,'#rankView');
    assert.equal(requests,2);

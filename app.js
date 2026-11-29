@@ -1788,7 +1788,7 @@
     const regionalHtml = (Array.isArray(c.regionalQualifiers) ? c.regionalQualifiers : []).map(function (rg) {
       const total = (rg.groups || []).reduce(function (n, g) { return n + (g.teams || []).length; }, 0);
       const head = '<div class="cup-rq-head"><div class="cup-rq-title">' + cupEsc(ko ? (rg.titleKo || rg.nameKo + ' 예선') : (rg.titleEn || rg.nameEn + ' qualifiers')) + '</div>' +
-        '<div class="cup-rq-stats"><span class="cup-rq-stat"><b>' + total + '</b>' + (ko ? '팀 참가' : ' teams') + '</span>' +
+        '<div class="cup-rq-stats"><span class="cup-rq-stat"><b>' + total + '</b>' + (c.id === 'mmbelwaCup' ? (ko ? '팀 명단' : ' listed teams') : (ko ? '팀 참가' : ' teams')) + '</span>' +
         (rg.advance ? '<span class="cup-rq-stat is-hl"><b>' + rg.advance + '</b>' + (ko ? '팀 32강 진출' : ' advance to R32') + '</span>' : '') + '</div></div>';
       const body = (rg.groups || []).map(function (g) {
         const lbl = String(ko ? g.labelKo : g.labelEn);
