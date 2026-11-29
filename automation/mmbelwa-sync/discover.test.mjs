@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {classifyCompetition,discoverFromSource,discover} from './discover.mjs';
 const source=readFileSync('data.js','utf8');
 const item=(text,match,code)=>({rawUpdateId:'synthetic-test-only',latestObservation:{text},structured:{competition:{code},matches:match?[match]:[]}});
@@ -35,27 +36,43 @@ test('even populated brackets cannot enable writes',()=>{
  const cup={id:'mmbelwaCup',rounds:[{matches:[{home:'A',away:'B'}]}],regionalQualifiers:[{groups:[{teams:[{en:'A',ko:'A'},{en:'B',ko:'B'}]}]}]};
  const r=discover([item('Mmbelwa Cup',{homeTeam:'A',awayTeam:'B',status:'finished',homeScore:2,awayScore:1})],cup);
  assert.equal(r.candidates[0].reason,'fixture_requires_review');
- assert.equal(cup.rounds[0].matches[0].homeScore,undefined);
+ assert.equal(cup.rounds.flatMap(r=>r.matches).find(m=>m.home==='A'&&m.away==='B').homeScore,undefined);
 });
 
 
-test('confirmed draw has 28 unique fixtures and eight non-overlapping Round 2 ties',()=>{
+test('confirmed draw has 29 unique fixtures and eight non-overlapping Round 2 ties',()=>{
  const segment=source.slice(source.indexOf('function cupWinnerSide('),source.indexOf('// ============================================================\n// 데이터 검증',source.indexOf('const cupTournaments = [')));
  const {cup,resolve}=new Function(segment+'\nreturn {cup:cupTournaments.find(c=>c.id==="mmbelwaCup"),resolve:resolveCupPlayoffWinners};')();
- assert.deepEqual(cup.rounds.map(r=>r.matches.length),[1,19,8]);
+ assert.deepEqual(cup.rounds.map(r=>r.matches.length),[1,1,19,8]);
  const fixtures=cup.rounds.flatMap(r=>r.matches);
- assert.equal(new Set(fixtures.map(f=>f.id)).size,28);
+ const round=(c,label)=>{const rows=c.rounds.filter(r=>r.labelEn===label);assert.equal(rows.length,1,'round identity '+label);return rows[0];};
+ const match=(c,id)=>{const rows=c.rounds.flatMap(r=>r.matches).filter(m=>m.id===id);assert.equal(rows.length,1,'fixture identity '+id);return rows[0];};
+ assert.equal(new Set(fixtures.map(f=>f.id)).size,29);
  assert.ok(fixtures.every(f=>f.homeScore===undefined&&f.awayScore===undefined&&f.date===undefined&&f.time===undefined&&f.venueEn===undefined&&f.venueKo===undefined));
- const refs=cup.rounds[2].matches.map(f=>[f.homeWinnerOf,f.awayWinnerOf]);
+ const refs=round(cup,'Round 2').matches.map(f=>[f.homeWinnerOf,f.awayWinnerOf]);
  assert.deepEqual(refs,[[1,3],[4,2],[8,5],[6,7],[9,12],[10,14],[15,16],[17,18]].map(pair=>pair.map(n=>'mmbelwa-r1-'+n)));
  assert.equal(new Set(refs.flat()).size,16);
- assert.equal(cup.rounds[1].matches[13].home,'Chintheche United FC');
- assert.equal(cup.rounds[1].matches[13].away,'Chizumulu United FC');
- assert.equal(cup.rounds[1].matches[18].home,'Raiply FC');
- assert.equal(cup.rounds[1].matches[18].away,'Solola FC');
- assert.deepEqual(cup.rounds[2].matches.map(f=>f.id),[1,2,3,4,5,6,8,9].map(n=>'mmbelwa-r2-'+n));
+ assert.deepEqual([match(cup,'mmbelwa-playoff-r1').home,match(cup,'mmbelwa-playoff-r1').away],['Likoma United FC','Moyale Reserve FC']);
+ assert.equal(match(cup,'mmbelwa-playoff-1').id,'mmbelwa-playoff-1');
+ assert.equal(match(cup,'mmbelwa-playoff-1').home,'Chibavi Real Stars FC');
+ assert.equal(match(cup,'mmbelwa-playoff-1').awayWinnerOf,'mmbelwa-playoff-r1');
+ assert.equal(fixtures.flatMap(f=>[f.homeWinnerOf,f.awayWinnerOf].filter(Boolean)).length,17);
+ for(const [h,a,pso,winner] of [[2,0,undefined,'Likoma United FC'],[0,2,undefined,'Moyale Reserve FC'],[1,1,'3:4','Moyale Reserve FC']]){
+  const sim=structuredClone(cup);
+  Object.assign(match(sim,'mmbelwa-playoff-r1'),{homeScore:h,awayScore:a,pso});
+  assert.equal(match(resolve(sim),'mmbelwa-playoff-1').away,winner);
+  assert.equal(match(sim,'mmbelwa-playoff-1').away,match(cup,'mmbelwa-playoff-1').away);
+ }
+ const pending=structuredClone(cup);
+ Object.assign(match(pending,'mmbelwa-playoff-r1'),{homeScore:1,awayScore:1});
+ assert.equal(match(resolve(pending),'mmbelwa-playoff-1').away,match(cup,'mmbelwa-playoff-1').away);
+ assert.equal(match(cup,'mmbelwa-r1-14').home,'Chintheche United FC');
+ assert.equal(match(cup,'mmbelwa-r1-14').away,'Chizumulu United FC');
+ assert.equal(match(cup,'mmbelwa-r1-19').home,'Raiply FC');
+ assert.equal(match(cup,'mmbelwa-r1-19').away,'Solola FC');
+ assert.deepEqual(round(cup,'Round 2').matches.map(f=>f.id),[1,2,3,4,5,6,8,9].map(n=>'mmbelwa-r2-'+n));
  const roster=cup.regionalQualifiers.flatMap(r=>r.groups.flatMap(g=>g.teams));
- const names=cup.rounds.slice(0,2).flatMap(r=>r.matches.flatMap(m=>[m.home,m.away].flatMap(n=>n.split(' / '))));
+ const names=cup.rounds.filter(r=>['Play-off Round 1','Play-off Round 2','Round 1'].includes(r.labelEn)).flatMap(r=>r.matches.flatMap(m=>[m.home,m.away].filter((n,i)=>!m[(i?'away':'home')+'WinnerOf'])));
  assert.equal(roster.length,47);
  assert.equal(cup.registeredTeamCount,41);
  assert.ok(cup.scheduleKo.some(r=>r[0].includes('12/5')&&r[2].end==='2026-12-06'));
@@ -68,22 +85,42 @@ test('confirmed draw has 28 unique fixtures and eight non-overlapping Round 2 ti
  assert.match(cup.descEn,/young people/);
  assert.equal(new Set(names).size,41);
  assert.deepEqual(names.filter(n=>!roster.some(t=>t.en===n)),cup.drawUnverifiedTeams);
- assert.equal(cup.rounds[1].matches[6].away,'Euthini Veterans FC');
- assert.equal(cup.rounds[1].matches[7].away,'Chipohlambo/Mpherembe');
+ assert.equal(match(cup,'mmbelwa-r1-7').away,'Euthini Veterans FC');
+ assert.equal(match(cup,'mmbelwa-r1-8').away,'Chipohlambo/Mpherembe');
  assert.ok(roster.find(t=>t.en==='Euthini Veterans FC').aliases.includes('Euthini Kuseri FC'));
  assert.ok(roster.find(t=>t.en==='Chipohlambo/Mpherembe').aliases.includes('Chipohlambo FC'));
- assert.ok(cup.rounds[2].matches[3].away.includes('Euthini Veterans FC'));
+ assert.ok(match(cup,'mmbelwa-r2-4').away.includes('Euthini Veterans FC'));
  const before=JSON.stringify(cup);
  assert.deepEqual(resolve(cup),cup);
  assert.equal(JSON.stringify(cup),before);
  const simulated=structuredClone(cup);
- Object.assign(simulated.rounds[1].matches[9],{homeScore:1,awayScore:1,pso:'4:3'});
- Object.assign(simulated.rounds[1].matches[13],{homeScore:0,awayScore:1});
- const tie=resolve(simulated).rounds[2].matches[5];
+ Object.assign(match(simulated,'mmbelwa-r1-10'),{homeScore:1,awayScore:1,pso:'4:3'});
+ Object.assign(match(simulated,'mmbelwa-r1-14'),{homeScore:0,awayScore:1});
+ const tie=match(resolve(simulated),'mmbelwa-r2-6');
  assert.equal(tie.home,'Mzuzu Town Rangers FC');
  assert.equal(tie.away,'Chizumulu United FC');
- assert.equal(simulated.rounds[2].matches[5].away,cup.rounds[2].matches[5].away);
- for(const [n,h,a] of [[15,2,0],[16,0,1],[17,1,0],[18,0,2]])Object.assign(simulated.rounds[1].matches[n-1],{homeScore:h,awayScore:a});
- const added=resolve(simulated).rounds[2].matches.slice(6);
- assert.deepEqual(added.map(f=>[f.home,f.away]),[[cup.rounds[1].matches[14].home,cup.rounds[1].matches[15].away],[cup.rounds[1].matches[16].home,cup.rounds[1].matches[17].away]]);
+ assert.equal(match(simulated,'mmbelwa-r2-6').away,match(cup,'mmbelwa-r2-6').away);
+ for(const [n,h,a] of [[15,2,0],[16,0,1],[17,1,0],[18,0,2]])Object.assign(match(simulated,'mmbelwa-r1-'+n),{homeScore:h,awayScore:a});
+ const added=['mmbelwa-r2-8','mmbelwa-r2-9'].map(id=>match(resolve(simulated),id));
+ assert.deepEqual(added.map(f=>[f.home,f.away]),[[match(cup,'mmbelwa-r1-15').home,match(cup,'mmbelwa-r1-16').away],[match(cup,'mmbelwa-r1-17').home,match(cup,'mmbelwa-r1-18').away]]);
+});
+
+test('repository audit: Mmbelwa references must use stable round names and fixture IDs',()=>{
+ const files=execFileSync('git',['ls-files','-z'],{encoding:'utf8'}).split('\0').filter(p=>/\.(js|mjs|cjs|ts|html|py|ya?ml)$/.test(p));
+ const positional=/\brounds\s*(?:\?\.)?\s*\[\s*\d+/;
+ const findings=[],unsafe=[];
+ for(const path of files){
+  const content=readFileSync(path,'utf8'),related=/mmbelwa/i.test(path+'\n'+content);
+  const lines=content.split(/\r?\n/);
+  for(let i=0;i<lines.length;i++){
+   if(!positional.test(lines[i]))continue;
+   const entry=path+':'+(i+1)+': '+lines[i].trim().slice(0,200);
+   findings.push(entry);
+   // FA-only synthetic fixtures may intentionally assert an exact test-array shape.
+   if(related)unsafe.push(entry);
+  }
+ }
+ console.log('Round index audit: '+files.length+' tracked source/workflow files, '+findings.length+' positional references, '+unsafe.length+' in Mmbelwa-related files.');
+ for(const finding of findings)console.log('Round index audit: '+finding);
+ assert.deepEqual(unsafe,[],'Mmbelwa-related fixed round indices');
 });

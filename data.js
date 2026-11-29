@@ -6488,8 +6488,8 @@ const cupTournaments = [
     chipKo: '음벨와컵', chipEn: "M'mbelwa Cup",
     status: 'upcoming',
     registeredTeamCount: 41,
-    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회로, 2026년 12월 5~6일 개최 예정이에요. 북부지역 청소년들이 축구 재능을 펼칠 기회를 마련하는 것이 주된 목적이며, 잉코시 야 마코시 음벨와 5세가 K50M 규모로 후원해요. 등록 팀은 총 41팀으로 알려졌어요. 공개된 플레이오프·1라운드·확정 2라운드 8경기를 표시해요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
-    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), scheduled for 5–6 December 2026. It aims to provide young people in the Northern Region with a platform to showcase their football talents and is sponsored by Inkosi ya Makhosi M\'mbelwa V to the tune of K50M. A total of 41 teams have reportedly registered. The published play-off, Round 1 and eight confirmed Round 2 ties are shown. Remaining ties and dates will be added once confirmed.',
+    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회로, 2026년 12월 5~6일 개최 예정이에요. 북부지역 청소년들이 축구 재능을 펼칠 기회를 마련하는 것이 주된 목적이며, 잉코시 야 마코시 음벨와 5세가 K50M 규모로 후원해요. 등록 팀은 총 41팀으로 알려졌어요. 플레이오프 1·2R과 1라운드·확정 2라운드 8경기를 표시해요. 플레이오프 1R은 기존 복합 상대 표기를 선행 경기로 해석했으며 공식 세부 일정은 미확정이에요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
+    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), scheduled for 5–6 December 2026. It aims to provide young people in the Northern Region with a platform to showcase their football talents and is sponsored by Inkosi ya Makhosi M\'mbelwa V to the tune of K50M. A total of 41 teams have reportedly registered. Play-off Rounds 1 and 2, Round 1 and eight confirmed Round 2 ties are shown. Play-off Round 1 interprets the composite opponent as a feeder match; official fixture details are unconfirmed. Remaining ties and dates will be added once confirmed.',
     infoKo: [
       ['주최', 'NRFA (북부 지역 축구협회)'],
       ['개최 기간', '2026년 12월 5~6일 (예정)'],
@@ -6595,8 +6595,12 @@ const cupTournaments = [
     // Do not merge it with Chipelembe FC or Chipohlambo/Mpherembe without confirmation.
     drawUnverifiedTeams: ['Chiprerembe FC'],
     rounds: [
-      { labelKo: "플레이오프", labelEn: "Play-offs", matches: [
-        {"id":"mmbelwa-playoff-1","home":"Chibavi Real Stars FC","homeKo":"치바비 리얼 스타즈 FC","away":"Likoma United FC / Moyale Reserve FC","awayKo":"리코마 유나이티드 FC / 모얄레 리저브 FC"}
+      // Interpret the composite opponent as a feeder; official fixture details remain unconfirmed.
+      { labelKo: "플레이오프 1R", labelEn: "Play-off Round 1", matches: [
+        {"id":"mmbelwa-playoff-r1","home":"Likoma United FC","homeKo":"리코마 유나이티드 FC","away":"Moyale Reserve FC","awayKo":"모얄레 리저브 FC"}
+      ] },
+      { labelKo: "플레이오프 2R", labelEn: "Play-off Round 2", matches: [
+        {"id":"mmbelwa-playoff-1","home":"Chibavi Real Stars FC","homeKo":"치바비 리얼 스타즈 FC","away":"Likoma United FC / Moyale Reserve FC winner","awayKo":"리코마 유나이티드 FC / 모얄레 리저브 FC 승자","awayWinnerOf":"mmbelwa-playoff-r1"}
       ] },
       { labelKo: "1라운드", labelEn: "Round 1", matches: [
         {"id":"mmbelwa-r1-1","home":"Chipolopolo Boys FC","homeKo":"치폴로폴로 보이즈 FC","away":"NAD FC","awayKo":"나드 FC"},
