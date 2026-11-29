@@ -30,6 +30,8 @@ jobs:
           node-version: 22
       - name: Synthetic replay and metadata regression
         run: node --test automation/mmbelwa-sync/artifact-replay-pilot.test.mjs
+      - name: League live goal deduplication integration regression
+        run: node --test scripts/live-goal-dedup.test.mjs
       - name: First live GET and isolated synthetic transaction
         run: node automation/mmbelwa-sync/artifact-replay-run.mjs bootstrap
       - name: Upload first diagnostic state
