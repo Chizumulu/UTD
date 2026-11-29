@@ -10,7 +10,7 @@ const score=v=>Number.isSafeInteger(v)&&v>=0;
 const finalStatus=new Set(['finished','full_time','ended','completed','ft']);
 const special=v=>/^(?:forfeit|walk[ _-]?over|awarded|abandoned|cancelled|canceled|postponed)$/i.test(String(v??''));
 const hasResult=f=>present(f.homeScore)||present(f.awayScore)||present(f.pso)||finalStatus.has(f.status);
-const protectedState=f=>f.postponed||f.forfeit||special(f.status)||special(f.resultType);
+const protectedState=f=>f.postponed||f.forfeit||f.cancelled||f.canceled||special(f.status)||special(f.resultType);
 function winnerSide(f){
  if(protectedState(f)||present(f.status)&&!finalStatus.has(f.status))return null;
  if(!score(f.homeScore)||!score(f.awayScore))return null;

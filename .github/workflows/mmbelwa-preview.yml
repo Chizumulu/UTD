@@ -1,0 +1,101 @@
+name: Mmbelwa Cup integrated preview
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+    inputs:
+      bootstrap:
+        description: 'Explicitly initialize a new diagnostic ledger only if no prior state artifact exists'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+# This lock is intentionally distinct from the existing production writer lock.
+# The job never publishes data or dispatches any other workflow.
+concurrency:
+  group: mmbelwa-preview-state-main
+  queue: max
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main' && vars.MMBELWA_PREVIEW_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MMBELWA_PREVIEW_ENABLED: ${{ vars.MMBELWA_PREVIEW_ENABLED }}
+      MMBELWA_WRITE_ENABLED: ${{ vars.MMBELWA_WRITE_ENABLED }}
+      MMBELWA_DISPATCH_ENABLED: ${{ vars.MMBELWA_DISPATCH_ENABLED }}
+      MMBELWA_BOOTSTRAP: ${{ github.event_name == 'workflow_dispatch' && inputs.bootstrap && 'true' || 'false' }}
+    steps:
+      - name: Reject write or dispatch flags
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$MMBELWA_PREVIEW_ENABLED" = true
+          test "$MMBELWA_WRITE_ENABLED" != true
+          test "$MMBELWA_DISPATCH_ENABLED" != true
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Recover latest trusted diagnostic artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/mmbelwa-preview"
+          mkdir -p "$root/prior"
+          workflow_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mmbelwa-preview.yml" --jq '.id')
+          # Exact artifact name, trusted workflow and main only. Failed or
+          # skipped attempts cannot create a committed next state.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mmbelwa-preview-state&per_page=100" |
+            jq -s '[.[].artifacts[] | select(.name=="mmbelwa-preview-state" and .workflow_run.head_branch=="main")] | sort_by(.created_at,.id) | reverse' > "$root/artifacts.json"
+          previous=''
+          expired=''
+          while IFS= read -r entry; do
+            id=$(jq -r '.workflow_run.id' <<< "$entry")
+            test "$id" != "$GITHUB_RUN_ID" || continue
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id")
+            if jq -e --argjson w "$workflow_id" --arg repo "$GITHUB_REPOSITORY" '.workflow_id==$w and .head_branch=="main" and .repository.full_name==$repo and .head_repository.full_name==$repo and .conclusion=="success" and (.event=="schedule" or .event=="workflow_dispatch")' <<< "$run" >/dev/null; then
+              previous="$id"
+              expired=$(jq -r '.expired' <<< "$entry")
+              break
+            fi
+          done < <(jq -c '.[]' "$root/artifacts.json")
+          if [[ -n "$previous" ]]; then
+            test "$MMBELWA_BOOTSTRAP" != true
+            test "$expired" = false
+            gh run download "$previous" --repo "$GITHUB_REPOSITORY" --name mmbelwa-preview-state --dir "$root/prior"
+            test -s "$root/prior/state.json"
+          else
+            # No automatic empty-state recovery after retention or data loss.
+            test "$MMBELWA_BOOTSTRAP" = true
+          fi
+      - name: Check published commit metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          published=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-pages.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""')
+          if [[ "$published" = "$GITHUB_SHA" ]]; then
+            echo 'MMBELWA_PUBLISHED_VERIFIED=true' >> "$GITHUB_ENV"
+          else
+            echo 'MMBELWA_PUBLISHED_VERIFIED=false' >> "$GITHUB_ENV"
+          fi
+      - name: Execute full read-only preview
+        run: node automation/mmbelwa-sync/integrated-preview-run.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mmbelwa-preview-report
+          path: ${{ runner.temp }}/mmbelwa-preview/report.json
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mmbelwa-preview-state
+          path: ${{ runner.temp }}/mmbelwa-preview/state.json
+          if-no-files-found: error
+          retention-days: 30

@@ -4,6 +4,8 @@ on:
     paths:
       - 'automation/mmbelwa-sync/**'
       - '.github/workflows/mmbelwa-discovery.yml'
+      - '.github/workflows/mmbelwa-preview.yml'
+      - 'automation/scorer-approval/worker.js'
       - 'data.js'
   schedule:
     - cron: '3,13,23,33,43,53 * * * *'
@@ -21,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: node --test automation/mmbelwa-sync/discover.test.mjs automation/mmbelwa-sync/strict-match.test.mjs automation/mmbelwa-sync/plan-changes.test.mjs automation/mmbelwa-sync/plan-advancement.test.mjs automation/mmbelwa-sync/protected-sync.test.mjs automation/mmbelwa-sync/club-players-alerts.test.mjs
+      - run: node --test automation/mmbelwa-sync/discover.test.mjs automation/mmbelwa-sync/strict-match.test.mjs automation/mmbelwa-sync/plan-changes.test.mjs automation/mmbelwa-sync/plan-advancement.test.mjs automation/mmbelwa-sync/protected-sync.test.mjs automation/mmbelwa-sync/club-players-alerts.test.mjs automation/mmbelwa-sync/integrated-preview.test.mjs automation/health-monitor/health.test.mjs
   discover:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.UTD_HEALTH_MONITOR_ENABLED == 'true'
     needs: validate
