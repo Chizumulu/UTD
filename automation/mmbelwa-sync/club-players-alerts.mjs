@@ -69,7 +69,8 @@ function goalPlan(m,hit,registry,teams,expected){
  if(!Array.isArray(m.events))return {reason:'missing_goal_events'};
  const seen=new Map(),minutes=new Map(),goals=new Map();
  for(const e of m.events){
-  const type=String(e?.type??'').toLowerCase();
+  if(!e||typeof e!=='object')return {reason:'invalid_goal_event'};
+  const type=String(e.type??'').toLowerCase();
   if(/shoot.?out|pso/.test(type+' '+String(e?.phase??'')))continue;
   if(!/^(goal|penalty|own.goal)$/.test(type))continue;
   const team=teams.resolve(e.team)?.id;
@@ -77,7 +78,7 @@ function goalPlan(m,hit,registry,teams,expected){
   if(team!==CHI)continue;
   if(/own.goal/.test(type)||e.ownGoal)return {reason:'own_goal_requires_review'};
   if(type==='penalty'&&!/^(goal|scored|converted|successful)$/i.test(String(e.outcome??e.result??'')))return {reason:'unverified_penalty_goal'};
-  const players=(e.players??[]).filter(p=>/^(scorer|goalscorer)$/i.test(p.role??''));
+  const players=(Array.isArray(e.players)?e.players:[]).filter(p=>/^(scorer|goalscorer)$/i.test(p.role??''));
   if(players.length!==1)return {reason:'ambiguous_scorer'};
   const p=registry.resolve(players[0]),count=players[0].count??1;
   if(!p||!Number.isSafeInteger(count)||count<1||players[0].ownGoal||players[0].isOwnGoal)return {reason:'unknown_or_conflicting_player'};
@@ -110,7 +111,8 @@ function lineupPlan(m,registry,teams){
 }
 export function planClubPlayers(source,items,{now=Date.now()}={}){
  const data=readSeoData(source),cup=data.cupTournaments.find(c=>c.id===CUP),teams=buildTeamRegistry(),registry=buildPlayerRegistry(data.squadData),manual=manualLineup(source);
- const normalized=items.map(i=>({...i,structured:{...i.structured,matches:i.structured?.matches?.map(m=>({...m,dateText:parseMmbelwaDate(m.dateText,cup.year)??m.dateText}))}}));
+ if(!Array.isArray(items)||!Number.isFinite(now))throw Error('Invalid player preview input');
+ const normalized=items.map(i=>({...i,structured:{...i?.structured,matches:Array.isArray(i?.structured?.matches)?i.structured.matches.map(m=>m&&typeof m==='object'?({...m,dateText:parseMmbelwaDate(m.dateText,cup.year)??m.dateText}):m):[]}}));
  const {matched,held}=matchMmbelwa(normalized,cup);
  const fixtures=new Map(indexFixtures(cup,teams).map(r=>[r.id,r.fixture]));
  const proposals=[],review=[...held];let excluded=0;
@@ -118,7 +120,7 @@ export function planClubPlayers(source,items,{now=Date.now()}={}){
   if(h.playerDataScope!=='chizumulu_fixture_only'){excluded++;continue;}
   const f=fixtures.get(h.fixtureId),side=h.homeId===CHI?'home':'away';
   const hold=reason=>review.push({fixtureId:h.fixtureId,reason});
-  if(special(f)||!f.date||h.date!==f.date){hold('stored_fixture_not_verified');continue;}
+  if(special(f)||!f.date||h.date!==f.date||present(h.time)&&present(f.time)&&h.time!==f.time||present(h.venue)&&present(f.venueEn)&&h.venue!==f.venueEn){hold('stored_fixture_not_verified');continue;}
   const reports=[];
   for(const ref of h.sources){
    const found=normalized.filter(i=>String(i.rawUpdateId??'')===ref.source);
@@ -139,7 +141,7 @@ export function planClubPlayers(source,items,{now=Date.now()}={}){
    if(values.some(v=>v.reason)){hold(values.find(v=>v.reason).reason);continue;}
    if(values.some(v=>hash(v.value)!==hash(values[0].value))){hold('conflicting_'+kind+'_reports');continue;}
    if(kind==='scorers'&&!values[0].value.length)continue;
-   proposals.push({...safe,cupId:CUP,fixtureId:h.fixtureId,kind,date:f.date,side,players:values[0].value,sources:candidates.map(r=>r.source),id:hash([CUP,cup.year,h.fixtureId,kind,values[0].value])});
+   proposals.push({...safe,cupId:CUP,fixtureId:h.fixtureId,kind,date:f.date,side,players:values[0].value,baseSourceHash:createHash('sha256').update(source).digest('hex'),sources:candidates.map(r=>r.source),id:hash([CUP,cup.year,h.fixtureId,kind,values[0].value])});
   }
  }
  return {...safe,registeredPlayers:registry.byId.size,excludedNonClubFixtures:excluded,proposals,held:review};
@@ -147,18 +149,19 @@ export function planClubPlayers(source,items,{now=Date.now()}={}){
 // Separate preview state for published-data transitions. It is NOT a delivery
 // receipt, never consumes existing D1 keys and never sends a push.
 export function planClubAlerts(source,{state,observedAt,now=Date.now()}={}){
- const cup=readSeoData(source).cupTournaments.find(c=>c.id===CUP),teams=buildTeamRegistry();
- const registry=buildPlayerRegistry(readSeoData(source).squadData);
+ const data=readSeoData(source),cup=data.cupTournaments.find(c=>c.id===CUP),teams=buildTeamRegistry();
+ const registry=buildPlayerRegistry(data.squadData);
  const current=Object.create(null),manual=manualLineup(source);
- if(!Number.isFinite(observedAt)||observedAt>now||now-observedAt>24*3600000)throw Error('Unverified published snapshot time');
+ if(!Number.isFinite(now)||!Number.isFinite(observedAt)||observedAt>now||now-observedAt>24*3600000)throw Error('Unverified published snapshot time');
  const next=structuredClone(state??{version:1,cupId:CUP,year:cup.year,observedAt:null,fixtures:{},seen:[]});
  if(next.version!==1||next.cupId!==CUP||next.year!==cup.year||!next.fixtures||!Array.isArray(next.seen)||next.seen.some(x=>typeof x!=='string'||!/^mmbelwa:/.test(x)))throw Error('Invalid alert preview state');
+ if(next.observedAt!=null&&!Number.isFinite(next.observedAt))throw Error('Invalid prior observation time');
  if(next.observedAt!=null&&observedAt<=next.observedAt)return {...safe,decision:'stale_or_repeated_snapshot',candidates:[],nextState:next};
  const candidates=[],seen=new Set(next.seen);
  for(const r of indexFixtures(cup,teams)){
   if(!r.homeId||!r.awayId||![r.homeId,r.awayId].includes(CHI)||r.provisional)continue;
   const f=r.fixture;if(special(f))continue;
-  const k=kickoff(f),final=[f.homeScore,f.awayScore].every(score)&&(!present(f.status)||['finished','full_time','ended','completed'].includes(f.status))&&Number.isFinite(k)&&k<=now;
+  const k=kickoff(f),final=[f.homeScore,f.awayScore].every(score)&&(!present(f.status)||['finished','full_time','ended','completed'].includes(f.status))&&Number.isFinite(k)&&k<=observedAt;
   const rows=manualFor(f,manual,teams);
   // Only actual stored lineups with eleven unique registry names/numbers.
   const lineup=f.chizumuluLineup??(rows.length===1?rows[0][1]:null);
@@ -167,11 +170,11 @@ export function planClubAlerts(source,{state,observedAt,now=Date.now()}={}){
   const value={schedule:Number.isFinite(k)&&!final?k:null,result:final?[f.homeScore,f.awayScore,f.pso??null]:null,lineup:validLineup};
   current[r.id]=value;
   const previous=next.fixtures[r.id];
-  if(!previous)continue; // silent baseline per fixture
+  if(!previous){if(final)seen.add('mmbelwa:'+cup.year+':'+r.id+':result:full-time');continue;} // silent baseline per fixture
   for(const kind of ['schedule','result','lineup']){
    const v=value[kind],old=previous[kind];
    if(v==null||hash(v)===hash(old)||kind==='schedule'&&v<=now||kind==='result'&&old!==null||kind==='lineup'&&(!Number.isFinite(k)||k+24*3600000<now))continue;
-   const id='mmbelwa:'+cup.year+':'+r.id+':'+kind+':'+hash(v);
+   const id='mmbelwa:'+cup.year+':'+r.id+':'+kind+':'+(kind==='result'?'full-time':hash(v));
    if(seen.has(id))continue;
    seen.add(id);
    candidates.push({...safe,id,fixtureId:r.id,cupId:CUP,kind,preference:kind==='lineup'?'live':kind,value:v});
