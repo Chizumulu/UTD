@@ -1,0 +1,69 @@
+name: Publish corroborated Mmbelwa Cup results
+on:
+  schedule:
+    - cron: '7,17,27,37,47,57 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mmbelwa-publish.yml'
+      - 'automation/mmbelwa-sync/publish-results.mjs'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check the live source without writing
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - '.github/workflows/mmbelwa-publish.yml'
+      - 'automation/mmbelwa-sync/**'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node --test automation/mmbelwa-sync/*.test.mjs
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    concurrency:
+      group: approved-scorer-proposals-main
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.SCORER_GITHUB_TOKEN }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Reconcile live results and publish
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ "$DRY_RUN" == true ]]; then
+            node automation/mmbelwa-sync/publish-results.mjs
+            exit 0
+          fi
+          node automation/mmbelwa-sync/publish-results.mjs --apply
+          if git diff --quiet -- data.js; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- data.js
+          git commit -m 'Publish corroborated Mmbelwa Cup results' \
+            -m "Mmbelwa-Published-Fields: $(cat "$RUNNER_TEMP/mmbelwa-published-fields")"
+          git push origin HEAD:main
