@@ -478,7 +478,7 @@ try{
     await p.locator('#cupViewContent .cup-chip[onclick*="mmbelwaCup"]').click();
     const root=p.locator('#cupViewContent');
     report.tabs=await p.locator('#cupTabsWrap [data-cup-tab]').evaluateAll(nodes=>nodes.map(n=>({key:n.dataset.cupTab,text:n.textContent.trim()})));
-    for(const tab of report.tabs.filter(t=>['info','overview','prize','schedule'].includes(t.key))){
+    for(const tab of report.tabs.filter(t=>['about','teams','prize','schedule'].includes(t.key))){
      await p.locator('#cupTabsWrap [data-cup-tab="'+tab.key+'"]').click();
      report.panels[tab.key]=await root.innerText();
     }
@@ -490,6 +490,7 @@ try{
     await prize.click();
     report.before=await root.innerText();
     assert.match(report.before,/K\s*8\s*M/i,'K8M winner prize missing');
+    assert.match(report.before,/K\s*50\s*M/i,'K50M sponsorship missing from prize tab');
     const toggle=p.locator('#cupKrwToggle');
     await toggle.waitFor({state:'visible',timeout:10000});
     if(await toggle.getAttribute('aria-checked')==='true')await toggle.click();
@@ -501,6 +502,13 @@ try{
     report.after=await root.innerText();
     report.added=report.after.split('\n').filter(line=>!report.before.split('\n').includes(line));
     assert.match(report.added.join('\n'),/₩\s*\d|\d[\d,.]*\s*(?:만|천)?\s*원|KRW\s*\d|\d[\d,.]*\s*KRW/i,'No newly displayed numeric KRW conversion');
+    for(const [amount,expected] of [['K8M',lang==='ko'?['610만원','248만원']:['₩6.1M','₩2.5M']],['K50M',lang==='ko'?['3,814만원','1,552만원']:['₩38.1M','₩15.5M']]]){
+     const meta=root.locator('.cup-tier-meta').filter({hasText:amount});
+     assert.equal(await meta.count(),1,'Expected unique prize meta '+amount);
+     const lines=meta.locator('.cup-krw-line');
+     assert.equal(await lines.count(),2);
+     for(let i=0;i<2;i++){assert.ok(await lines.nth(i).isVisible(),'Hidden KRW line '+amount);assert.ok((await lines.nth(i).innerText()).includes(expected[i]),'Unexpected conversion '+amount+': '+await lines.nth(i).innerText());}
+    }
     await root.screenshot({path:join(out,label+'-krw.png'),animations:'disabled'});
     assert.deepEqual(faults,[]);
    }finally{
