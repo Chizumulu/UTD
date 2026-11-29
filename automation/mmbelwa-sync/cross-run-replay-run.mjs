@@ -18,7 +18,7 @@ let report;
 try{
  const event=JSON.parse(readFileSync(env.GITHUB_EVENT_PATH,'utf8'));
  const pr=json(api+'/pulls/'+prNumber);
- if(!Number.isSafeInteger(prNumber)||event.number!==prNumber||pr.number!==prNumber||pr.state!=='open'||pr.draft!==true||pr.base?.ref!=='main'||pr.head?.sha!==headSha||pr.head?.ref!==branch||pr.head?.repo?.full_name!==repo||pr.base?.repo?.full_name!==repo||event.pull_request?.head?.sha!==headSha||mode==='bootstrap'&&event.action!=='opened'||mode==='restore'&&(event.action!=='labeled'||event.label?.name!=='mmbelwa-cross-run-restore'))throw Error('pr_context_invalid');
+ if(!Number.isSafeInteger(prNumber)||event.number!==prNumber||pr.number!==prNumber||pr.state!=='open'||pr.draft!==true||pr.base?.ref!=='main'||pr.head?.sha!==headSha||pr.head?.ref!==branch||pr.head?.repo?.full_name!==repo||pr.base?.repo?.full_name!==repo||event.pull_request?.head?.sha!==headSha||mode==='bootstrap'&&!['opened','synchronize'].includes(event.action)||mode==='restore'&&(event.action!=='labeled'||event.label?.name!=='mmbelwa-cross-run-restore'))throw Error('pr_context_invalid');
  const checkout=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
  if(checkout!==headSha)throw Error('checkout_mismatch');
  const current=json(api+'/actions/runs/'+env.GITHUB_RUN_ID);
