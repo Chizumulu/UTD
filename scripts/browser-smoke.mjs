@@ -462,6 +462,69 @@ try{
  });
 
  // Dedicated draw verification on the real PR Pages build. No production data or network writes.
+
+ // Scope the home cup-summary regression to the built PR artifact.
+ if(base.hostname==='127.0.0.1')for(const width of [390,1280,1440])for(const lang of ['ko','en']){
+  const mobile=width===390,label='cup-summary-'+width+'-'+lang;
+  await run(label+' compact names, unchanged crests and aligned cards',async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:mobile?844:900},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage(),faults=[];p.on('pageerror',e=>faults.push(e.message));
+   const root=p.locator('#nmCupPanel');
+   try{
+    const url=new URL(base.href);url.searchParams.set('lang',lang);
+    await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await visible(p,'#nmCupPanel.nmc-dual:not(.nmc-live-feed)');
+    await p.evaluate(async()=>{await document.fonts.ready;});
+    const expected=lang==='ko'?'친테체 UTD':'Chintheche UTD';
+    const actual=await p.evaluate(()=>{
+     const el=document.querySelector('#nmCupPanel'),rect=x=>{const r=x.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}};
+     return {viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,panel:rect(el),
+      pc:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,head:rect(n.querySelector('.nmc-pc-head b')),stage:rect(n.querySelector('.nmc-pc-stage')),next:rect(n.querySelector('.nmc-pc-next')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),divider:parseFloat(getComputedStyle(n,'::after').left),overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
+      mobile:[...el.querySelectorAll(':scope > .nmc-sec')].map(n=>({cup:n.dataset.cup,box:rect(n),logo:rect(n.querySelector('.nmc-logo')),opp:n.querySelector('.nmc-opp')?.textContent.trim()})),
+      original:cupTournaments.find(c=>c.id==='mmbelwaCup').rounds[1].matches[13].home};
+    });
+    assert.equal(actual.original,'Chintheche United FC','formal name was modified');
+    assert.ok(actual.document<=actual.viewport+8,'document overflow');
+    assert.equal(actual.pc[1].opp,expected,'PC summary abbreviation');
+    assert.equal(actual.mobile.find(n=>n.cup==='mmbelwaCup').opp,expected,'mobile summary abbreviation');
+    if(!mobile){
+     assert.equal(actual.pc.length,2);
+     assert.ok(Math.abs(actual.pc[0].box.height-actual.pc[1].box.height)<=1,'summary cards unequal height');
+     const logoSize=width<1400?40:46,offset=width<1400?51:58;
+     for(const row of actual.pc){
+      assert.ok(row.logoLoaded,'cup crest missing');
+      assert.ok(Math.abs(row.logo.width-logoSize)<=1&&Math.abs(row.logo.height-logoSize)<=1,'crest size changed');
+      assert.ok(Math.abs(row.head.x-row.box.x-offset)<=1,'left area not compacted');
+      assert.ok(row.logo.right<=row.box.x+row.divider+1,'crest overlaps divider');
+      assert.ok(row.head.x>row.box.x+row.divider,'text overlaps divider');
+      assert.ok(Math.abs((row.logo.y+row.logo.height/2)-(row.box.y+row.box.height/2))<=2,'crest not vertically centered');
+      assert.ok(row.next.right<=row.box.right+1&&!row.overflow,'summary card overflow');
+     }
+     await root.screenshot({path:join(out,label+'.png'),animations:'disabled'});
+    }else{
+     assert.equal(actual.mobile.length,2);
+     assert.ok(Math.abs(actual.mobile[0].box.height-actual.mobile[1].box.height)<=2||Math.abs(actual.mobile[0].box.y-actual.mobile[1].box.y)<=4,'mobile bar slides not aligned');
+     // Show the second slide in this test only, retaining the production rotation logic.
+     await p.evaluate(()=>{const el=document.querySelector('#nmCupPanel');el.querySelectorAll(':scope > .nmc-sec').forEach(n=>{n.classList.toggle('is-active',n.dataset.cup==='mmbelwaCup');n.classList.remove('is-leaving');});});
+     await visible(p,'#nmCupPanel .nmc-sec.is-active .nmc-opp');
+     assert.equal((await p.locator('#nmCupPanel .nmc-sec.is-active .nmc-opp').innerText()).trim(),expected);
+     await root.screenshot({path:join(out,label+'.png'),animations:'disabled'});
+    }
+    // Real detailed draw must still display the registered name.
+    if(mobile)await p.locator('#nmCupPanel .nmc-sec.is-active .nmc-btn').click();
+    else await p.locator('#nmCupPanel .nmc-pc-item').nth(1).click();
+    await visible(p,'#cupViewContent');
+    await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
+    await visible(p,'#cupViewContent [data-cup-panel="bracket"].is-on');
+    const formal=lang==='ko'?'친테체 유나이티드 FC':'Chintheche United FC';
+    assert.ok(await p.locator('#cupViewContent [data-cup-panel="bracket"] .cup-round .cup-team > span').filter({hasText:formal}).count(),'formal name missing from detailed draw');
+    assert.deepEqual(faults,[]);
+    writeFileSync(join(out,label+'-report.json'),JSON.stringify(actual,null,2)+'\n');
+   }finally{await ctx.close();}
+  });
+ }
  if(base.hostname==='127.0.0.1')for(const mobile of [false,true]){
   const label=mobile?'mobile-390':'desktop-1440';
   await run(label+' Mmbelwa Cup confirmed draw, winner slots and FA Cup regression',async()=>{

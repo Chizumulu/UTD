@@ -6415,6 +6415,10 @@
     window.scrollTo(0, 0);
   }
   // PC 컵 패널(2분할)용 한 칸의 내용: 컵 이름 / 예선·본선 단계 / 상대(또는 다음 일정) + D-day(날짜 미정이면 '미정')
+  // Display-only shorthand for the home cup summary, never for fixture data or other views.
+  function nmcCompactOpponent(name) {
+    return String(name || '').replace(/유나이티드/g, 'UTD').replace(/\bUnited\b/gi, 'UTD');
+  }
   function nmcCupInfo(cup, elim) {
     const ko = isKorean;
     const nowK = nmcKst(Date.now());
@@ -6468,8 +6472,8 @@
         info.main = ko ? '일정 대기 중' : 'Awaiting schedule';
       }
     }
-    info.opp = info.opp.replace(/\s+FC$/i, ''); // 좁은 칸이라 팀명 뒤 FC는 생략
-    if (!ko) info.opp = info.opp.split(/\s+/)[0]; // 영문은 첫 단어만 (Chilumba Barracks → Chilumba, Chibavi Real Stars → Chibavi)
+    info.opp = nmcCompactOpponent(info.opp.replace(/\s+FC$/i, '')); // 요약 카드에서만 FC 생략, United → UTD
+    if (!ko && !/\bUTD\b/.test(info.opp)) info.opp = info.opp.split(/\s+/)[0]; // 기존 영문 축약 유지 (United 구단은 UTD까지 표시)
     return info;
   }
   function nmcPcCupBlock(cup, info, alt) {
@@ -6637,7 +6641,7 @@
     const stageHtml = compactStage === stageLine ? esc(stageLine)
       : `<span class="nmc-stage-full">${esc(stageLine)}</span><abbr class="nmc-stage-compact" title="${esc(stageLine)}">${esc(compactStage)}</abbr>`;
     const opponent = nextMain.startsWith('vs ') ? nextMain.slice(3) : '';
-    const opponentHtml = esc(opponent).replace(/(\s+FC)$/i, '<span class="nmc-opp-suffix">$1</span>');
+    const opponentHtml = esc(nmcCompactOpponent(opponent)).replace(/(\s+FC)$/i, '<span class="nmc-opp-suffix">$1</span>');
     const tournamentState = cup.status || 'upcoming';
     const cupState = tournamentState === 'live' || tournamentState === 'finished' ? tournamentState
       : next ? 'upcoming' : 'date-pending';
