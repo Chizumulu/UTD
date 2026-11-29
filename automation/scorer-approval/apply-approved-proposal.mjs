@@ -297,6 +297,9 @@ function archiveCompletedRounds(input) {
 // ============================================================
 
 function validateProposal(p) {
+  // Legacy explicitly approved payloads stay compatible until Worker deployment;
+  // new evidence-version proposals must pass the strict Worker gate.
+  if (p?.scorerEvidenceVersion === 2 && (p.scorerVerified !== true || p.needsReview !== false)) throw new Error("Unverified scorer evidence.");
   if (
     !p ||
     !p.id ||

@@ -9,6 +9,7 @@ import { planCupForfeits } from '../forfeit-approval/plan-cup-forfeits.mjs';
 import { scanYoutubeHighlights } from '../youtube-highlights/rss.mjs';
 import { detectForfeit } from '../forfeit-approval/detect-forfeit.mjs';
 import { planCupScorers } from '../cup-sync/plan-scorers.mjs';
+import { buildLeagueProposal, fixtureGroupKey, teamKey, scorerFingerprint, revisionDecision, approvalAllowed } from "./league-scorer-evidence.mjs";
 const API_URL = "https://api.chizumulu.net/v1/structured?limit=40";
 const MAX_PROPOSAL_AGE_SECONDS = 60 * 60 * 24 * 14;
 const FINISHED_STATUS = /^(full[_\s-]?time|ft|finished|final|ended|completed|match[_\s-]?ended)$/i;
@@ -484,12 +485,13 @@ async function runAuthorizedResend(request, env) {
         result.results.push({ ...resultItem, status: "proposal_date_mismatch_or_missing", proposalId });
         continue;
       }
-      const terminalStates = ["approved", "rejected", "dispatching", "superseded"];
+      const terminalStates = ["approved", "rejected", "dispatching", "superseded", "staging", "delivery_unknown"];
       if (terminalStates.includes(String(proposal.state || "").toLowerCase())) {
         result.skippedCount += 1;
         result.results.push({ ...resultItem, status: "already_" + proposal.state, proposalId });
         continue;
       }
+      if (!proposal.kind && proposal.competition !== "faCup2627" && (proposal.scorerEvidenceVersion !== 2 || await env.APPROVALS.get("match:"+proposal.matchKey) !== proposalId)) { result.skippedCount++; result.results.push({...resultItem,status:"stale_or_legacy_proposal",proposalId}); continue; }
       try {
         await sendApprovalMessage(proposal, env, {
           confirmation: proposal.state === "awaiting_confirmation"
@@ -542,7 +544,7 @@ async function scanForCompletedMatches(env) {
     const groups = new Map();
     let sequence = 0;
     for (const item of items) {
-      const structured = item.structured;
+      const structured = item?.structured;
       if (!structured || !Array.isArray(structured.matches)) {
         summary.nonStructuredItemCount += 1;
         continue;
@@ -560,10 +562,12 @@ async function scanForCompletedMatches(env) {
         const status = String(match?.status || "(missing)").trim();
         summary.statusCounts[status] = (summary.statusCounts[status] || 0) + 1;
 
-        const groupKey = matchSnapshotKey(item, match, sequence);
+        const groupKey = fixtureGroupKey(item, match);
+        if (!groupKey) { summary.unverifiableDateCount += 1; continue; }
+        if (structured.competition?.conflict === true || (match.competitionCode && structured.competition?.code && String(match.competitionCode).toLowerCase() !== String(structured.competition.code).toLowerCase())) { summary.competitionSkippedCount += 1; continue; }
         let group = groups.get(groupKey);
         if (!group) {
-          group = { snapshots: [], events: new Map() };
+          group = { snapshots: [] };
           groups.set(groupKey, group);
         }
         group.snapshots.push({
@@ -572,16 +576,7 @@ async function scanForCompletedMatches(env) {
           timestamp: Date.parse(item.sourceTimestamp || ""),
           sequence
         });
-        for (const event of Array.isArray(match.events) ? match.events : []) {
-          if (event && typeof event === "object") {
-            group.events.set(snapshotEventKey(event), {
-              ...event,
-              _snapshotHome: String(match.homeTeam || ""),
-              _snapshotAway: String(match.awayTeam || ""),
-              _sourceText: String(item.latestObservation?.text || "")
-            });
-          }
-        }
+
       }
     }
 
@@ -592,63 +587,15 @@ async function scanForCompletedMatches(env) {
       if (!terminalSnapshots.length) continue;
       summary.terminalMatchCount += 1;
 
-      const candidate = terminalSnapshots.reduce((latest, snapshot) => {
-        if (!latest) return snapshot;
-        const currentTime = Number.isFinite(snapshot.timestamp) ? snapshot.timestamp : -Infinity;
-        const latestTime = Number.isFinite(latest.timestamp) ? latest.timestamp : -Infinity;
-        return currentTime > latestTime ||
-          (currentTime === latestTime && snapshot.sequence > latest.sequence)
-          ? snapshot
-          : latest;
-      }, null);
-
-      const events = Array.from(group.events.values()).sort((a, b) => {
-        const minuteA = Number.parseInt(a.minuteText || a.minute || "", 10);
-        const minuteB = Number.parseInt(b.minuteText || b.minute || "", 10);
-        return (Number.isFinite(minuteA) ? minuteA : Number.MAX_SAFE_INTEGER) -
-          (Number.isFinite(minuteB) ? minuteB : Number.MAX_SAFE_INTEGER);
-      });
-      const mergedMatch = { ...candidate.match, events };
-      const status = String(mergedMatch.status || "(missing)").trim();
-      // The latest full-time snapshot may not be the post that contains the scorer list.
-      // Search the terminal snapshots newest-first, while keeping the chosen match orientation/score.
-      const terminalTexts = terminalSnapshots
-        .filter(snapshot =>
-          Number(snapshot.match.homeScore) === Number(candidate.match.homeScore) &&
-          Number(snapshot.match.awayScore) === Number(candidate.match.awayScore)
-        )
-        .sort((a, b) => {
-          const at = Number.isFinite(a.timestamp) ? a.timestamp : -Infinity;
-          const bt = Number.isFinite(b.timestamp) ? b.timestamp : -Infinity;
-          return bt - at || b.sequence - a.sequence;
-        })
-        .map(snapshot => String(snapshot.item.latestObservation?.text || snapshot.item.korean?.text || ""))
-        .filter(Boolean);
-      const terminalKoreanTexts = terminalSnapshots
-        .filter(snapshot =>
-          Number(snapshot.match.homeScore) === Number(candidate.match.homeScore) &&
-          Number(snapshot.match.awayScore) === Number(candidate.match.awayScore)
-        )
-        .sort((a, b) => {
-          const at = Number.isFinite(a.timestamp) ? a.timestamp : -Infinity;
-          const bt = Number.isFinite(b.timestamp) ? b.timestamp : -Infinity;
-          return bt - at || b.sequence - a.sequence;
-        })
-        .map(snapshot => String(snapshot.item.korean?.text || ""))
-        .filter(Boolean);
-      const proposalItem = {
-        ...candidate.item,
-        latestObservation: {
-          ...(candidate.item.latestObservation || {}),
-          text: terminalTexts.join("\n\n")
-        },
-        korean: {
-          ...(candidate.item.korean || {}),
-          text: terminalKoreanTexts.join("\n\n")
-        }
-      };
-      let proposal = makeProposal(proposalItem, mergedMatch);
-      if (env.FORFEIT_APPROVALS_ENABLED === "true" && proposal && !proposal.goals.length) {
+      let proposal = buildLeagueProposal(group.snapshots);
+      if (!proposal) { summary.incompleteCount += 1; continue; }
+      const mergedMatch = { ...terminalSnapshots[0].match, homeTeam: proposal.home, awayTeam: proposal.away, homeScore: proposal.homeScore, awayScore: proposal.awayScore, status: 'finished', events: [] };
+      const status = String(mergedMatch.status);
+      const events = group.snapshots.flatMap(s=>Array.isArray(s.match.events)?s.match.events:[]);
+      // Never convert missing/conflicting parsed scorer evidence into a forfeit.
+      // Preserve the existing separate forfeit candidate path only for genuinely
+      // scorer-free sources with no ambiguity beyond the absent goal list.
+      if (env.FORFEIT_APPROVALS_ENABLED === "true" && !proposal.hasGoalEvidence && !events.some(e=>/^(goal|penalt|own)/i.test(String(e?.type??''))) && proposal.evidenceWarnings.every(x=>x==='score_mismatch')) {
         const signal = detectForfeit(mergedMatch, proposal.sourceText);
         if (signal && proposal.matchDate) {
           proposal = { ...proposal, ...signal, kind: "forfeit", matchKey: "forfeit:" + [normalizeTeamIdentity(proposal.home), normalizeTeamIdentity(proposal.away)].sort().join("|") + "|" + proposal.matchDate,
@@ -682,85 +629,20 @@ async function scanForCompletedMatches(env) {
         continue;
       }
       summary.proposalCount += 1;
-      const key = "match:" + proposal.matchKey;
-      const existingId = await env.APPROVALS.get(key);
-      if (existingId) {
-        summary.duplicateCount += 1;
-        const proposalKey = "proposal:" + existingId;
-        const existingRaw = await env.APPROVALS.get(proposalKey);
-        if (existingRaw) {
-          const existing = JSON.parse(existingRaw);
-          const terminalStates = ["approved", "rejected", "dispatching"];
-          const recent = Date.parse(existing.createdAt || "") >= Date.now() - 48 * 60 * 60 * 1000;
-          if (!terminalStates.includes(existing.state) && recent &&
-              approvalDetailsSignature(existing) !== approvalDetailsSignature(proposal)) {
-            const updated = {
-              ...existing,
-              home: proposal.home,
-              away: proposal.away,
-              matchDate: proposal.matchDate,
-              homeScore: proposal.homeScore,
-              awayScore: proposal.awayScore,
-              goals: proposal.goals,
-              needsReview: proposal.needsReview,
-              reviewWarnings: proposal.reviewWarnings
-            };
-            if (updated.state === "awaiting_confirmation" && !updated.needsReview) {
-              delete updated.state;
-            }
-            await env.APPROVALS.put(proposalKey, JSON.stringify(updated), {
-              expirationTtl: MAX_PROPOSAL_AGE_SECONDS
-            });
-            try {
-              await sendApprovalMessage(updated, env, {
-                confirmation: updated.state === "awaiting_confirmation"
-              });
-              summary.updatedCount += 1;
-              console.log(JSON.stringify({
-                event: "whatsapp_approval_details_updated",
-                matchKey: proposal.matchKey,
-                scorerCount: updated.goals.length,
-                needsReview: updated.needsReview,
-                proposalId: existingId
-              }));
-            } catch (error) {
-              await env.APPROVALS.put(proposalKey, existingRaw, {
-                expirationTtl: MAX_PROPOSAL_AGE_SECONDS
-              });
-              throw error;
-            }
-          }
-        }
+      if (proposal.kind === "forfeit") {
+        const key="match:"+proposal.matchKey;
+        if(await env.APPROVALS.get(key)){summary.duplicateCount++;continue}
+        const id=crypto.randomUUID();proposal={...proposal,id,createdAt:new Date().toISOString()};
+        await env.APPROVALS.put("proposal:"+id,JSON.stringify(proposal),{expirationTtl:MAX_PROPOSAL_AGE_SECONDS});
+        await env.APPROVALS.put(key,id,{expirationTtl:MAX_PROPOSAL_AGE_SECONDS});
+        try{await sendApprovalMessage(proposal,env);summary.sentCount++}catch(error){await env.APPROVALS.delete("proposal:"+id);await env.APPROVALS.delete(key);throw error}
         continue;
       }
+      const outcome=await publishLeagueRevision(proposal,env);
+      if(outcome==="sent")summary.sentCount++;
+      else if(outcome==="revised"){summary.sentCount++;summary.updatedCount++}
+      else{summary.duplicateCount++;console.log(JSON.stringify({event:"league_scorer_revision_held",matchKey:proposal.matchKey,reason:outcome}))}
 
-      const id = crypto.randomUUID();
-      proposal.id = id;
-      proposal.createdAt = new Date().toISOString();
-      await env.APPROVALS.put("proposal:" + id, JSON.stringify(proposal), {
-        expirationTtl: MAX_PROPOSAL_AGE_SECONDS
-      });
-      await env.APPROVALS.put(key, id, { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
-      try {
-        await sendApprovalMessage(proposal, env);
-        summary.sentCount += 1;
-        console.log(JSON.stringify({
-          event: "whatsapp_approval_sent",
-          matchKey: proposal.matchKey,
-          score: proposal.homeScore + "-" + proposal.awayScore,
-          scorerCount: proposal.goals.length,
-          proposalId: id
-        }));
-      } catch (error) {
-        await env.APPROVALS.delete("proposal:" + id);
-        await env.APPROVALS.delete(key);
-        console.error(JSON.stringify({
-          event: "whatsapp_approval_send_failed",
-          matchKey: proposal.matchKey,
-          error: error.message || String(error)
-        }));
-        throw error;
-      }
     }
 
     console.log(JSON.stringify({ event: "scorer_scan_summary", ...summary }));
@@ -777,197 +659,12 @@ async function scanForCompletedMatches(env) {
   }
 }
 
-function matchSnapshotKey(item, match, sequence) {
-  const stableId = String(match.matchId || match.match_id || match.fixtureId || match.id || "").trim();
-  if (stableId) return "id:" + normalize(stableId);
-
-  const home = normalizeTeamIdentity(match.homeTeam);
-  const away = normalizeTeamIdentity(match.awayTeam);
-  const dateSource = String(match.dateText || item.sourceTimestamp || "").trim();
-  const dayFirst = dateSource.match(/\b(\d{1,2})-(\d{1,2})-(\d{4})\b/);
-  let day = "";
-  if (dayFirst) {
-    day = dayFirst[3] + "-" + dayFirst[2].padStart(2, "0") + "-" + dayFirst[1].padStart(2, "0");
-  } else {
-    const parsed = Date.parse(dateSource);
-    day = Number.isFinite(parsed)
-      ? new Date(parsed).toISOString().slice(0, 10)
-      : String(item.sourceTimestamp || "").slice(0, 10);
-  }
-  if (!home || !away || !day) {
-    return "snapshot:" + String(item.rawUpdateId || item.sourceMessageId || sequence);
-  }
-  // API posts can reverse the displayed home/away order for the same fixture.
-  // Group by an unordered pair; makeProposal keeps the latest final snapshot's orientation.
-  return [home, away].sort().join("|") + "|" + day;
-}
-
 function normalizeTeamIdentity(value) {
   const team = normalize(value)
     .replace(/\b(?:fc|sc|afc|club|football)\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  if (team === "chibavi rs") return "chibavi real stars";
-  return team;
-}
-
-function snapshotEventKey(event) {
-  const players = (Array.isArray(event.players) ? event.players : [])
-    .map(player => [
-      normalize(player?.name || ""),
-      normalize(player?.role || ""),
-      String(player?.count ?? ""),
-      Boolean(player?.ownGoal || player?.isOwnGoal)
-    ].join(":"))
-    .sort()
-    .join(",");
-  return [
-    String(event.type || "").toLowerCase(),
-    normalize(event.team || ""),
-    String(event.minuteText || event.minute || ""),
-    players
-  ].join("|");
-}
-
-function approvalDetailsSignature(proposal) {
-  return JSON.stringify({
-    home: proposal.home || "",
-    away: proposal.away || "",
-    matchDate: proposal.matchDate || "",
-    homeScore: proposal.homeScore ?? null,
-    awayScore: proposal.awayScore ?? null,
-    goals: proposal.goals || [],
-    needsReview: Boolean(proposal.needsReview),
-    reviewWarnings: proposal.reviewWarnings || []
-  });
-}
-
-function parseResultTextScorers(text, home, away, homeScore, awayScore) {
-  if (!text) return null;
-  const clean = String(text)
-    .replace(/(\d)\uFE0F?\u20E3/g, "$1")
-    .replace(/\\?\*/g, "");
-  const lines = clean.split(/\r?\n/);
-  const matchLine = /^\s*(.+?)\s+(\d+)\s*[-–:]\s*(\d+)\s+(.+?)\s*$/;
-  let names = null;
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].replace(/\s+@.*$/, "").trim();
-    const match = line.match(matchLine);
-    if (!match) continue;
-    if (normalizeTeamIdentity(match[1]) !== normalizeTeamIdentity(home) ||
-        normalizeTeamIdentity(match[4]) !== normalizeTeamIdentity(away) ||
-        Number(match[2]) !== homeScore || Number(match[3]) !== awayScore) continue;
-
-    const following = [];
-    for (let j = i + 1; j < lines.length; j++) {
-      const next = lines[j].trim();
-      if (!next || next.startsWith("#") || matchLine.test(next)) break;
-      following.push(next.replace(/[()\[\]]/g, ""));
-    }
-    names = following.join(",");
-    break;
-  }
-  if (names == null) return null;
-
-  // This API result omitted punctuation between two Raiply scorers:
-  // "Jasan Zimba Limbani Kamanga". Preserve the two known names rather than
-  // treating the full string as one scorer.
-  names = names.replace(/\b(Jasan\s+Zimba)\s+(Limbani\s+Kamanga)\b/i, "$1, $2");
-
-  const parsed = [];
-  for (const raw of names.split(/[,;]+/)) {
-    let token = raw.trim().replace(/^[-\s]+|[-\s]+$/g, "");
-    if (!token) continue;
-    let count = 1;
-    const suffix = token.match(/\s*(?:[×xX]\s*(\d+)|\((\d+)\s*(?:goals?|골)?\))\s*$/i);
-    if (suffix) {
-      count = Number(suffix[1] || suffix[2]);
-      token = token.slice(0, suffix.index).trim();
-    } else if (/\bbrace\b/i.test(token)) {
-      count = 2;
-      token = token.replace(/\bbrace\b/ig, "").trim();
-    } else if (/\bhat[ -]?trick\b/i.test(token)) {
-      count = 3;
-      token = token.replace(/\bhat[ -]?trick\b/ig, "").trim();
-    }
-    if (!/[A-Za-z]{2}/.test(token) || !Number.isInteger(count) || count < 1 || count > 9) continue;
-    parsed.push({ name: token, count, ownGoal: false });
-  }
-  if (!parsed.length) return null;
-
-  const expectedTotal = homeScore + awayScore;
-  const listedTotal = parsed.reduce((sum, scorer) => sum + scorer.count, 0);
-  // Do not infer a brace from the team score alone. If the source list is incomplete,
-  // use structured goal events instead; any remaining score mismatch stays reviewable.
-  if (listedTotal !== expectedTotal) return null;
-
-  let homeRemaining = homeScore;
-  const assigned = [];
-  for (const scorer of parsed) {
-    if (homeRemaining > 0 && scorer.count <= homeRemaining) {
-      assigned.push({ side: "home", ...scorer });
-      homeRemaining -= scorer.count;
-    } else if (homeRemaining === 0) {
-      assigned.push({ side: "away", ...scorer });
-    } else {
-      // A multi-goal entry crossing the home/away score boundary needs roster data.
-      return null;
-    }
-  }
-  const assignedHome = assigned.filter(goal => goal.side === "home").reduce((sum, goal) => sum + goal.count, 0);
-  const assignedAway = assigned.filter(goal => goal.side === "away").reduce((sum, goal) => sum + goal.count, 0);
-  return assignedHome === homeScore && assignedAway === awayScore ? assigned : null;
-}
-
-function parseKoreanResultScorers(text, matchIndex, homeScore, awayScore) {
-  if (!text) return null;
-  const clean = String(text)
-    .replace(/(\d)\uFE0F?\u20E3/g, "$1")
-    .replace(/\\?\*/g, "");
-  const lines = clean.split(/\r?\n/);
-  const scoreLine = /^\s*(.+?)\s+(\d+)\s*[-–:]\s*(\d+)\s+(.+?)\s*$/;
-  const rows = [];
-  for (let i = 0; i < lines.length; i++) {
-    const match = lines[i].trim().match(scoreLine);
-    if (!match || !/[가-힣]/.test(match[1]) || !/[가-힣]/.test(match[4])) continue;
-    rows.push({ lineIndex: i, homeScore: Number(match[2]), awayScore: Number(match[3]) });
-  }
-  let row = Number.isInteger(matchIndex) ? rows[matchIndex] : null;
-  if (!row || row.homeScore !== homeScore || row.awayScore !== awayScore) {
-    const candidates = rows.filter(item =>
-      item.homeScore === homeScore && item.awayScore === awayScore
-    );
-    if (candidates.length !== 1) return null;
-    row = candidates[0];
-  }
-
-  const scorerLines = [];
-  for (let i = row.lineIndex + 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line || line.startsWith("#") || scoreLine.test(line)) break;
-    scorerLines.push(line.replace(/[()\[\]]/g, ""));
-  }
-  const parsed = [];
-  for (const raw of scorerLines.join(",").split(/[,;]+/)) {
-    let name = raw.trim().replace(/^[-\s]+|[-\s]+$/g, "");
-    if (!name) continue;
-    let count = 1;
-    const suffix = name.match(/\s*(?:[×xX]\s*(\d+)|\((\d+)\s*골?\))\s*$/i);
-    if (suffix) {
-      count = Number(suffix[1] || suffix[2]);
-      name = name.slice(0, suffix.index).trim();
-    } else if (/\b해트트릭\b/.test(name)) {
-      count = 3;
-      name = name.replace(/\b해트트릭\b/g, "").trim();
-    } else if (/\b두\s*골\b/.test(name)) {
-      count = 2;
-      name = name.replace(/\b두\s*골\b/g, "").trim();
-    }
-    if (!/[가-힣]/.test(name) || !Number.isInteger(count) || count < 1 || count > 9) continue;
-    parsed.push({ name, count });
-  }
-  return parsed.length ? parsed : null;
+  return teamKey(value);
 }
 
 function normalizeMatchDate(value) {
@@ -1025,207 +722,6 @@ function isRecordedFixture(fixtures, home, away, date) {
     fixture.date === wantedDate &&
     [normalizeTeamIdentity(fixture.home), normalizeTeamIdentity(fixture.away)].sort().join("|") === wantedTeams
   );
-}
-
-function makeProposal(item, match) {
-  if (!match || !FINISHED_STATUS.test(String(match.status || "").trim())) return null;
-  const home = String(match.homeTeam || "").trim();
-  const away = String(match.awayTeam || "").trim();
-  if (match.homeScore == null || match.awayScore == null) return null;
-  const homeScore = Number(match.homeScore);
-  const awayScore = Number(match.awayScore);
-  if (!home || !away || !Number.isInteger(homeScore) || !Number.isInteger(awayScore) || homeScore < 0 || awayScore < 0) return null;
-
-  const goals = [];
-  const reviewWarnings = [];
-  const quality = String(match.quality || match.dataQuality || "").trim().toLowerCase();
-  const hasConflict =
-    match.conflict === true ||
-    match.hasConflict === true ||
-    (Array.isArray(match.conflicts) && match.conflicts.length > 0) ||
-    ["conflict", "conflicted", "needs_review", "review"].includes(quality);
-  if (hasConflict) {
-    reviewWarnings.push("API가 경기 데이터 충돌 또는 검토 필요 상태로 표시함");
-  }
-  const textGoals = parseResultTextScorers(
-    item.latestObservation?.text || item.korean?.text || "",
-    home,
-    away,
-    homeScore,
-    awayScore
-  );
-  if (textGoals) {
-    goals.push(...textGoals);
-  } else {
-    const seenGoals = new Map();
-    for (const event of match.events || []) {
-      const eventType = String(event.type || "").toLowerCase();
-      const players = Array.isArray(event.players) ? event.players.filter(Boolean) : [];
-      const explicitScorers = players.filter(player =>
-        /scorer|own[ _-]?goal/i.test(String(player.role || "")) ||
-        player.ownGoal === true || player.isOwnGoal === true
-      );
-      const isGoalEvent = /^(goal|penalt|own)/i.test(eventType) || explicitScorers.length > 0;
-      if (!isGoalEvent) continue;
-  
-      if (eventType.startsWith("penalt")) {
-        const outcome = normalize(event.outcome || event.result || event.status || "");
-        const confirmedScorer = explicitScorers.length > 0;
-        if (!confirmedScorer && !/goal|scor|convert|successful/.test(outcome)) {
-          reviewWarnings.push("페널티 이벤트의 득점 여부 확인 필요");
-          continue;
-        }
-      }
-  
-      // Match the live card: scorer roles win; otherwise a goal event contributes its first
-      // non-assist player. Do not count every participant in an event as a scorer.
-      let scorerPlayers = explicitScorers.length
-        ? explicitScorers
-        : players.filter(player => !/assist/i.test(String(player.role || ""))).slice(0, 1);
-      if (!scorerPlayers.length) {
-        reviewWarnings.push("득점 이벤트에 득점자 정보가 없음");
-        continue;
-      }
-  
-      let side = teamSide(event.team, home, away);
-      if (!side && (event._side === "home" || event._side === "away")) {
-        side = event._side;
-        const sourceHome = normalizeTeamIdentity(event._snapshotHome || "");
-        const sourceAway = normalizeTeamIdentity(event._snapshotAway || "");
-        if (sourceHome && sourceAway &&
-            sourceHome === normalizeTeamIdentity(away) &&
-            sourceAway === normalizeTeamIdentity(home)) {
-          side = side === "home" ? "away" : "home";
-        }
-      }
-      if (!side) {
-        reviewWarnings.push("득점 이벤트의 팀을 확인할 수 없음");
-        continue;
-      }
-  
-      for (const player of scorerPlayers) {
-        const name = String(player.name || "").replace(/\s*[×xX]\s*\d+\s*$/, "").trim();
-        const inlineCount = String(player.name || "").match(/[×xX]\s*(\d+)\s*$/);
-        const count = Math.max(Number(player.count || 1), inlineCount ? Number(inlineCount[1]) : 1);
-        if (!name || !Number.isInteger(count) || count < 1 || count > 9) {
-          reviewWarnings.push("득점자 이름 또는 득점 횟수가 올바르지 않음");
-          continue;
-        }
-        const minute = String(event.minuteText || event.minute || "").trim();
-        const minuteMatch = minute.match(/(\d+)\s*(?:\+\s*(\d+))?/);
-        const minuteKey = minuteMatch
-          ? (minuteMatch[2] ? minuteMatch[1] + "+" + minuteMatch[2] : minuteMatch[1])
-          : minute;
-        const ownGoal = Boolean(player.ownGoal || player.isOwnGoal ||
-          /own[ _-]?goal/i.test(String(player.role || "")) || event.ownGoal);
-        const normalizedName = normalizeScorerName(name);
-        const duplicate = Array.from(seenGoals.values()).find(goal =>
-          goal.side === side && goal.minuteKey === minuteKey &&
-          similarScorerNames(normalizeScorerName(goal.name), normalizedName)
-        );
-        if (duplicate) {
-          duplicate.count = Math.max(duplicate.count, count);
-          duplicate.ownGoal = duplicate.ownGoal || ownGoal;
-        } else {
-          const goal = { side, name, count, minute, minuteKey, ownGoal };
-          seenGoals.set(seenGoals.size, goal);
-        }
-      }
-    }
-    goals.push(...seenGoals.values());
-    for (const goal of goals) {
-      delete goal.minuteKey;
-    }
-  
-  
-  }
-
-  const translatedNames = parseKoreanResultScorers(
-    item.korean?.text || "",
-    Number.isInteger(match.index) ? match.index : null,
-    homeScore,
-    awayScore
-  );
-  if (translatedNames && translatedNames.length === goals.length &&
-      translatedNames.every((translated, index) => translated.count === goals[index].count)) {
-    goals.forEach((goal, index) => { goal.nameKo = translatedNames[index].name; });
-  }
-
-  const homeCount = goals.filter(g => g.side === "home").reduce((n, g) => n + g.count, 0);
-  const awayCount = goals.filter(g => g.side === "away").reduce((n, g) => n + g.count, 0);
-  if (homeCount !== homeScore || awayCount !== awayScore) {
-    reviewWarnings.push("득점자 합계 " + homeCount + "-" + awayCount + "가 최종 점수 " + homeScore + "-" + awayScore + "와 다름");
-  }
-
-  const matchDate = normalizeMatchDate(match.dateText || "");
-  const sourceId = String(item.rawUpdateId || item.sourceMessageId || "");
-  const stableMatchId = String(match.matchId || match.match_id || match.fixtureId || match.id || "").trim();
-  const dateSource = String(match.dateText || item.sourceTimestamp || "");
-  const parsedDate = Date.parse(dateSource);
-  const matchDay = Number.isFinite(parsedDate) ? new Date(parsedDate).toISOString().slice(0, 10) : dateSource.slice(0, 10);
-  if (!stableMatchId && !match.dateText) {
-    reviewWarnings.push("경기 고유 ID와 경기 날짜가 없어 경기 식별 확인 필요");
-  }
-  const matchKey = stableMatchId
-    ? "id:" + stableMatchId.toLowerCase()
-    : normalize(home) + "|" + normalize(away) + "|" + matchDay;
-  return {
-    sourceId,
-    matchKey,
-    matchDate,
-    home,
-    away,
-    homeScore,
-    awayScore,
-    goals,
-    scorerSource: textGoals ? "result_text" : "structured_events",
-    needsReview: reviewWarnings.length > 0,
-    reviewWarnings,
-    sourceText: String(item.latestObservation?.text || "").slice(0, 1800)
-  };
-}
-
-function normalizeScorerName(value) {
-  return String(value || "").toLowerCase().replace(/[×x]\s*\d+\s*$/i, "")
-    .replace(/[^a-z]/g, "").replace(/h/g, "");
-}
-
-function scorerEditDistance(a, b) {
-  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    let previous = row[0];
-    row[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const old = row[j];
-      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
-      previous = old;
-    }
-  }
-  return row[b.length];
-}
-
-function similarScorerNames(a, b) {
-  if (!a || !b) return false;
-  if (a === b) return true;
-  const min = Math.min(a.length, b.length), max = Math.max(a.length, b.length);
-  if (min < 5) return false;
-  const tolerance = max >= 14 ? 4 : max >= 10 ? 3 : max >= 7 ? 2 : 1;
-  return max - min <= tolerance && scorerEditDistance(a, b) <= tolerance;
-}
-
-function teamSide(value, home, away) {
-  const candidate = teamTokens(value);
-  const h = teamTokens(home);
-  const a = teamTokens(away);
-  if (!candidate.length) return null;
-  const hm = candidate.every(t => h.includes(t)) || h.every(t => candidate.includes(t));
-  const am = candidate.every(t => a.includes(t)) || a.every(t => candidate.includes(t));
-  if (hm === am) return null;
-  return hm ? "home" : "away";
-}
-
-function teamTokens(value) {
-  return normalizeTeamIdentity(value).split(" ").filter(Boolean);
 }
 
 function normalize(value) {
@@ -1321,6 +817,62 @@ function formatScorersForMessage(goals, side) {
   }).join("\n") || "없음";
 }
 
+// Immutable proposal IDs: a previous button never approves changed details.
+// KV is eventually consistent; these are conservative read-back guards, not
+// an atomic distributed transaction or exactly-once delivery guarantee.
+const leagueLocks=new Set();
+async function publishLeagueRevision(proposal,env){
+ const key="match:"+proposal.matchKey;
+ if(leagueLocks.has(key))return "local_scan_busy";
+ leagueLocks.add(key);
+ try{
+  const keys=[key,...(proposal.legacyMatchKeys??[]).map(k=>"match:"+k)].filter((k,i,a)=>a.indexOf(k)===i);
+  const pointers=await Promise.all(keys.map(k=>env.APPROVALS.get(k)));
+  const existingIds=[...new Set(pointers.filter(Boolean))];
+  // Canonical pointer is authoritative only if all legacy pointers agree
+  // or point to a superseded/rejected ancestor of the canonical revision.
+  let currentId=pointers[0]??existingIds[0]??null;
+  if(existingIds.length>1){
+   if(!pointers[0])return "legacy_pointer_conflict";
+   const currentRaw=await env.APPROVALS.get("proposal:"+currentId);
+   if(!currentRaw)return "missing_prior_proposal";
+   const ancestors=JSON.parse(currentRaw).ancestorIds??[];
+   if(existingIds.some(id=>id!==currentId&&!ancestors.includes(id)))return "legacy_pointer_conflict";
+  }
+  const raw=currentId?await env.APPROVALS.get("proposal:"+currentId):null;
+  if(currentId&&!raw)return "missing_prior_proposal";
+  const existing=raw?JSON.parse(raw):null;
+  const decision=revisionDecision(existing,proposal);
+  if(!["new","replace"].includes(decision))return decision;
+  const rejected=[...new Set([...(existing?.rejectedFingerprints??[]),...(existing?.state==="rejected"?[scorerFingerprint(existing)]:[])])];
+  const ancestors=[...new Set([...(existing?.ancestorIds??[]),...(currentId?[currentId]:[])])];
+  if(rejected.length>12||ancestors.length>12)return "revision_limit";
+  if(rejected.includes(scorerFingerprint(proposal)))return "rejected_repeat";
+  const id=crypto.randomUUID();
+  const next={...proposal,id,createdAt:new Date().toISOString(),state:"staging",ancestorIds:ancestors,rejectedFingerprints:rejected,previousProposalId:currentId};
+  const opts={expirationTtl:MAX_PROPOSAL_AGE_SECONDS};
+  await env.APPROVALS.put("proposal:"+id,JSON.stringify(next),opts);
+  // Detect a competing update/rejection before replacing the pointer.
+  const checked=await Promise.all(keys.map(k=>env.APPROVALS.get(k)));
+  if(checked.some((v,i)=>v!==pointers[i])||currentId&&await env.APPROVALS.get("proposal:"+currentId)!==raw)return "revision_race_held";
+  await env.APPROVALS.put(key,id,opts);
+  if(await env.APPROVALS.get(key)!==id)return "pointer_readback_failed";
+  if(existing&&existing.state!=="rejected")await env.APPROVALS.put("proposal:"+currentId,JSON.stringify({...existing,state:"superseded",supersededBy:id}),opts);
+  delete next.state;
+  await env.APPROVALS.put("proposal:"+id,JSON.stringify(next),opts);
+  try{
+   await sendApprovalMessage(next,env);
+  }catch(error){
+   // A network error can occur after Meta accepts a message. Do not
+   // automatically create a second ID / notification in that case.
+   await env.APPROVALS.put("proposal:"+id,JSON.stringify({...next,state:"delivery_unknown"}),opts);
+   throw error;
+  }
+  console.log(JSON.stringify({event:"whatsapp_approval_sent",matchKey:proposal.matchKey,proposalId:id,previousProposalId:currentId,scorerVerified:proposal.scorerVerified}));
+  return currentId?"revised":"sent";
+ }finally{leagueLocks.delete(key)}
+}
+
 async function handleAction(payload, env) {
   const match = String(payload).match(/^(approve|confirm|reject|hold):([0-9a-f-]{36}):([0-9a-f]{64})$/i);
   if (!match) return;
@@ -1332,7 +884,9 @@ async function handleAction(payload, env) {
   const raw = await env.APPROVALS.get(key);
   if (!raw) return;
   const proposal = JSON.parse(raw);
-  if (["approved", "rejected", "dispatching"].includes(proposal.state)) return;
+  if (["approved", "rejected", "dispatching", "superseded", "staging", "delivery_unknown"].includes(proposal.state)) return;
+  const league = !proposal.kind && proposal.competition !== "faCup2627";
+  if (league && proposal.scorerEvidenceVersion === 2 && await env.APPROVALS.get("match:"+proposal.matchKey) !== id) return;
 
   if (selected === "hold") {
     proposal.state = "held";
@@ -1342,11 +896,16 @@ async function handleAction(payload, env) {
   }
   if (selected === "reject") {
     proposal.state = "rejected";
+    if (league) { proposal.rejectionReason = "admin_rejected"; proposal.rejectedFingerprints = [...new Set([...(proposal.rejectedFingerprints??[]),scorerFingerprint(proposal)])]; }
     proposal.lastActionAt = new Date().toISOString();
     await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
     return;
   }
 
+  if (league && !approvalAllowed(proposal)) {
+    console.log(JSON.stringify({event:"league_scorer_approval_blocked",proposalId:id,reason:"unverified_scorer_evidence"}));
+    return;
+  }
   if(proposal.kind==="lineup" && (proposal.unresolvedSlots??[]).length){
     await sendLineupApproval(proposal,env,false);
     return;
@@ -1383,6 +942,7 @@ async function handleAction(payload, env) {
   const [owner, repository] = String(env.GITHUB_REPOSITORY || "").split("/");
   if (!owner || !repository || !env.GITHUB_TOKEN) throw new Error("GitHub dispatch settings are incomplete");
 
+  if (league && (await env.APPROVALS.get("match:"+proposal.matchKey) !== id || await env.APPROVALS.get(key) !== raw)) return;
   const priorState = proposal.state;
   proposal.state = "dispatching";
   await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
@@ -1578,3 +1138,6 @@ async function runLineupDiagnostics(request, env) {
  const ok=checks.signingSecretConfigured&&checks.templateConfigured&&checks.partialValid&&checks.duplicateCorrectionRejected&&checks.correctionValid&&checks.templateVariables&&checks.prematureConfirmationBlocked&&checks.holdValid&&checks.rejectValid&&checks.disabledDispatchBlocked&&checks.instagramRead&&!checks.localChecksFailed;
  return Response.json({ok:Boolean(ok),checks,mode:"read-only; no production KV writes, WhatsApp sends or GitHub dispatches"},{status:ok?200:503});
 }
+
+// Named exports are used by isolated Node regression tests; Worker default handler unchanged.
+export { scanForCompletedMatches, handleAction, signedPayload, publishLeagueRevision };
