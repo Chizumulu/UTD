@@ -1,0 +1,35 @@
+name: Mmbelwa API pagination audit
+on:
+  pull_request:
+    paths:
+      - 'automation/mmbelwa-sync/pagination-audit*.mjs'
+      - '.github/workflows/mmbelwa-pagination-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: mmbelwa-pagination-audit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Synthetic pagination regression
+        run: node --test automation/mmbelwa-sync/pagination-audit.test.mjs
+      - name: GET bounded live cursor pages
+        run: node automation/mmbelwa-sync/pagination-audit-run.mjs
+      - name: Upload diagnostic summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mmbelwa-pagination-audit
+          path: ${{ runner.temp }}/mmbelwa-pagination-audit.json
+          retention-days: 7
+          if-no-files-found: warn
