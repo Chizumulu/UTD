@@ -33,6 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
           test "$MMBELWA_PREVIEW_ENABLED" = true
           test "$MMBELWA_WRITE_ENABLED" != true
           test "$MMBELWA_DISPATCH_ENABLED" != true
