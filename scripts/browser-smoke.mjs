@@ -517,13 +517,15 @@ try{
     if(!mobile){
      assert.equal(actual.pc.length,2);
      assert.ok(Math.abs(actual.pc[0].box.height-actual.pc[1].box.height)<=1,'summary cards unequal height');
-     const logoSize=width<1400?40:46,offset=width<1400?51:58;
+     const logoSize=width<1400?40:46,offset=width<1400?53:60,divider=width<1400?48:55;
      for(const row of actual.pc){
       assert.ok(row.logoLoaded,'cup crest missing');
       assert.ok(Math.abs(row.logo.width-logoSize)<=1&&Math.abs(row.logo.height-logoSize)<=1,'crest size changed');
       assert.ok(Math.abs(row.head.x-row.box.x-offset)<=1,'left area not compacted');
       assert.ok(row.logo.right<=row.box.x+row.divider+1,'crest overlaps divider');
-      assert.ok(row.head.x>row.box.x+row.divider,'text overlaps divider');
+      assert.ok(Math.abs(row.divider-divider)<=0.5,'divider moved');
+      assert.ok(Math.abs(row.head.x-row.stage.x)<=1&&Math.abs(row.head.x-row.next.x)<=1,'text rows misaligned');
+      assert.ok(Math.abs(row.head.x-row.box.x-row.divider-5)<=1,'divider-to-text gap must be 5px');
       assert.ok(Math.abs((row.logo.y+row.logo.height/2)-(row.box.y+row.box.height/2))<=2,'crest not vertically centered');
       assert.ok(row.next.right<=row.box.right+1&&!row.overflow,'summary card overflow');
      }
