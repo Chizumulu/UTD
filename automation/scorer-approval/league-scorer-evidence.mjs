@@ -6,7 +6,7 @@ export const teamKey=v=>{
  const k=norm(v).replace(/['’]/g,'').replace(/[^\p{L}\p{N} ]/gu,' ').replace(/\b(?:fc|sc|afc|club|football)\b/g,' ').replace(/\s+/g,' ').trim();
  return ({'chibavi rs':'chibavi real stars','vision academy':'vision s academy','mafu':'mafu stars','m mbelwa warriors':'mmbelwa warriors'})[k]??k;
 };
-const int=v=>v!==null&&v!==''&&Number.isInteger(Number(v))&&Number(v)>=0;
+const int=v=>(typeof v==='number'||typeof v==='string'&&/^\d+$/.test(v.trim()))&&Number.isSafeInteger(Number(v))&&Number(v)>=0&&Number(v)<=99;
 const time=v=>typeof v==='string'&&/(?:Z|[+-]\d{2}:\d{2})$/.test(v)?Date.parse(v):NaN;
 const idOf=m=>String(m?.matchId??m?.match_id??m?.fixtureId??m?.id??'').trim().toLowerCase();
 export function dateKey(v){
@@ -26,9 +26,10 @@ export function scorerFingerprint(p){
  return JSON.stringify({date:p.matchDate,score:[[teams.home,p.homeScore],[teams.away,p.awayScore]].sort(),goals:aggregates(p.goals??[]).map(([,g])=>[teams[g.side],personKey(g.name),Boolean(g.ownGoal),g.count]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))});
 }
 export function approvalAllowed(p){
- if(!p||p.kind||p.competition==='faCup2627')return true;
- if(p.scorerEvidenceVersion!==2||p.scorerVerified!==true||p.needsReview||!Array.isArray(p.goals)||!int(p.homeScore)||!int(p.awayScore))return false;
- if(p.goals.some(g=>!['home','away'].includes(g.side)||!personKey(g.name)||!Number.isInteger(g.count)||g.count<1))return false;
+ if(!p)return false;
+ if(p.kind||p.competition==='faCup2627')return true;
+ if(p.scorerEvidenceVersion!==2||p.scorerVerified!==true||p.needsReview!==false||!Array.isArray(p.evidenceWarnings)||p.evidenceWarnings.length||!Array.isArray(p.goals)||!int(p.homeScore)||!int(p.awayScore)||!dateKey(p.matchDate)||!Number.isFinite(time(p.sourceTimestamp)))return false;
+ if(p.goals.some(g=>!['home','away'].includes(g.side)||!personKey(g.name)||!Number.isInteger(g.count)||g.count<1||g.count>20))return false;
  const c=total(p.goals);return c.home===Number(p.homeScore)&&c.away===Number(p.awayScore)&&!crossTeam(p.goals);
 }
 function crossTeam(goals){
@@ -67,7 +68,9 @@ function textCounts(text,m,home,away,homeScore,awayScore,known){
  }
  if(!blocks.length)return {status:'absent'};
  if(blocks.length!==1)return {status:'ambiguous'};
- const tokens=blocks[0].trim().replace(/^\s*[\[(]|\s*[\])]\s*$/g,'').split(/[,;]+/).map(x=>x.trim().replace(/^[-\s]+/,'')).filter(Boolean);
+ let block=blocks[0].trim();
+ if((block.startsWith('(')&&block.endsWith(')'))||(block.startsWith('[')&&block.endsWith(']')))block=block.slice(1,-1);
+ const tokens=block.split(/[,;]+/).map(x=>x.trim().replace(/^[-\s]+/,'')).filter(Boolean);
  const goals=[];
  for(const token of tokens){
   const p=parseName(token.replace(/^(?:scorers?|goalscorers?)\s*:\s*/i,''));
@@ -175,7 +178,9 @@ export function buildLeagueProposal(snapshots){
  const chosen=meaningful[0]??analyzed[0];
  if(!chosen){warnings.add('no_trusted_final_snapshot')}
  if(chosen)for(const w of chosen.warnings)warnings.add(w);
- if(chosen&&conflict(latest.match))warnings.add('api_conflict');
+ if(chosen&&(conflict(latest.match)||conflict(latest.item.structured)||latest.item.structured?.competition?.conflict===true))warnings.add('api_conflict');
+ if(same.some(s=>time(s.item.sourceTimestamp)===time(latest.item.sourceTimestamp)&&JSON.stringify(score(s.match,h,a))!==JSON.stringify([hs,as])))warnings.add('simultaneous_score_conflict');
+ if(chosen&&!correction(chosen.s.item.latestObservation?.text)&&chosen.goals.some(g=>(known.get(personKey(g.name))?.size??0)>1))warnings.add('historical_team_conflict');
  if(chosen&&chosen.complete){
   const sig=goalSignature(chosen.goals);
   for(const old of meaningful.slice(1)){
@@ -202,9 +207,35 @@ export function revisionDecision(existing,next){
  const previous=Array.isArray(existing.rejectedFingerprints)?existing.rejectedFingerprints:[];
  if(previous.includes(fresh))return 'rejected_repeat';
  if(old===fresh&&Boolean(existing.scorerVerified)===Boolean(next.scorerVerified))return 'unchanged';
- const before=time(existing.sourceTimestamp??existing.lastActionAt??existing.createdAt),after=time(next.sourceTimestamp);
+ const before=Math.max(...[existing.sourceTimestamp??existing.createdAt,existing.state==='rejected'?existing.lastActionAt:null].map(time).filter(Number.isFinite).concat([-Infinity])),after=time(next.sourceTimestamp);
  if(!Number.isFinite(before)||!Number.isFinite(after)||after<=before)return 'not_newer';
  if(existing.state==='rejected'&&(!approvalAllowed(next)||old===fresh))return 'rejected_no_verified_correction';
  if(previous.length>=12)return 'revision_limit';
  return 'replace';
+}
+
+export async function fetchLeagueSupplement(first,{fetcher=fetch,url='https://api.chizumulu.net/v1/structured?limit=40',maxPages=5}={}){
+ const items=Array.isArray(first?.items)?first.items:[],pages=[items],seen=new Set(),ids=new Map();
+ if(!Number.isInteger(maxPages)||maxPages<1||maxPages>5)throw Error('invalid_page_limit');
+ const identity=x=>String(x?.rawUpdateId??x?.sourceMessageId??'');
+ const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
+ const check=rows=>{if(!Array.isArray(rows)||rows.length>40)return false;for(const x of rows){const id=identity(x);if(!id)return false;const sig=stable(x);if(ids.has(id)&&ids.get(id)!==sig)return false;ids.set(id,sig)}return true};
+ if(!check(items))return {items:[],pages:1,stop:'invalid_source_identity'};
+ let cursor=first.nextCursor,bytes=0;
+ for(let page=1;page<maxPages&&cursor!=null&&cursor!=='';page++){
+  if(typeof cursor!=='string'||cursor.length>2048||/[\u0000-\u001f\u007f]/.test(cursor)||seen.has(cursor))return {items:[],pages:pages.length,stop:'unsafe_cursor'};
+  seen.add(cursor);
+  const target=new URL(url);target.searchParams.set('cursor',cursor);
+  try{
+   const r=await fetcher(target.toString(),{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
+   if(!r.ok||!r.body)return {items:[],pages:pages.length,stop:'http_error'};
+   const chunks=[],reader=r.body.getReader();let size=0;
+   try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;bytes+=value.byteLength;if(size>2*1024*1024||bytes>6*1024*1024){await reader.cancel();return {items:[],pages:pages.length,stop:'body_limit'}}chunks.push(value)}}finally{reader.releaseLock()}
+   const raw=new Uint8Array(size);let off=0;for(const chunk of chunks){raw.set(chunk,off);off+=chunk.byteLength}
+   const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)),rows=data?.items,before=ids.size;
+   if(!check(rows)||(!Object.hasOwn(data,'nextCursor'))||!rows.length&&data.nextCursor||rows.length&&ids.size===before)return {items:[],pages:pages.length,stop:'unsafe_page'};
+   pages.push(rows);cursor=data.nextCursor;
+  }catch{return {items:[],pages:pages.length,stop:'transport_error'}}
+ }
+ return {items:pages.slice(1).flat(),pages:pages.length,stop:cursor?'page_limit':'cursor_end'};
 }

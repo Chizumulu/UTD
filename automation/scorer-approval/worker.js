@@ -9,7 +9,7 @@ import { planCupForfeits } from '../forfeit-approval/plan-cup-forfeits.mjs';
 import { scanYoutubeHighlights } from '../youtube-highlights/rss.mjs';
 import { detectForfeit } from '../forfeit-approval/detect-forfeit.mjs';
 import { planCupScorers } from '../cup-sync/plan-scorers.mjs';
-import { buildLeagueProposal, fixtureGroupKey, teamKey, scorerFingerprint, revisionDecision, approvalAllowed } from "./league-scorer-evidence.mjs";
+import { buildLeagueProposal, fixtureGroupKey, teamKey, scorerFingerprint, revisionDecision, approvalAllowed, fetchLeagueSupplement } from "./league-scorer-evidence.mjs";
 const API_URL = "https://api.chizumulu.net/v1/structured?limit=40";
 const MAX_PROPOSAL_AGE_SECONDS = 60 * 60 * 24 * 14;
 const FINISHED_STATUS = /^(full[_\s-]?time|ft|finished|final|ended|completed|match[_\s-]?ended)$/i;
@@ -438,6 +438,7 @@ async function runAuthorizedResend(request, env) {
       cursor = page.list_complete ? undefined : page.cursor;
     } while (cursor);
 
+    keys.sort((a,b)=>Number(b.name.startsWith('match:league:'))-Number(a.name.startsWith('match:league:')));
     const result = { ok: true, resentCount: 0, skippedCount: 0, results: [] };
     for (const requested of body.matches) {
       const requestedDate = normalizeMatchDate(requested?.date || "");
@@ -580,6 +581,17 @@ async function scanForCompletedMatches(env) {
       }
     }
 
+    // Only supplement fixtures that were already present as terminal candidates on page one.
+    const unresolved=new Set([...groups].filter(([,g])=>{const p=buildLeagueProposal(g.snapshots);return p&&!p.scorerVerified}).map(([key])=>key));
+    if(unresolved.size && data.nextCursor){
+      const extra=await fetchLeagueSupplement(data);
+      summary.supplementPages=extra.pages;summary.supplementStop=extra.stop;
+      if(["page_limit","cursor_end"].includes(extra.stop))for(const item of extra.items)for(const match of item?.structured?.matches??[]){
+        const code=String(match?.competitionCode||item.structured.competition?.code||"").toLowerCase();
+        if(code!==summary.targetCompetitionCode||item.structured.competition?.conflict===true||match?.competitionCode&&item.structured.competition?.code&&String(match.competitionCode).toLowerCase()!==String(item.structured.competition.code).toLowerCase())continue;
+        const key=fixtureGroupKey(item,match);if(unresolved.has(key))groups.get(key).snapshots.push({item,match});
+      }
+    }
     for (const group of groups.values()) {
       const terminalSnapshots = group.snapshots.filter(snapshot =>
         FINISHED_STATUS.test(String(snapshot.match.status || "").trim())
@@ -589,7 +601,8 @@ async function scanForCompletedMatches(env) {
 
       let proposal = buildLeagueProposal(group.snapshots);
       if (!proposal) { summary.incompleteCount += 1; continue; }
-      const mergedMatch = { ...terminalSnapshots[0].match, homeTeam: proposal.home, awayTeam: proposal.away, homeScore: proposal.homeScore, awayScore: proposal.awayScore, status: 'finished', events: [] };
+      const latestTerminal=terminalSnapshots.slice().sort((a,b)=>(Date.parse(b.item.sourceTimestamp)||0)-(Date.parse(a.item.sourceTimestamp)||0))[0];
+      const mergedMatch = { ...latestTerminal.match, homeTeam: proposal.home, awayTeam: proposal.away, homeScore: proposal.homeScore, awayScore: proposal.awayScore, events: group.snapshots.flatMap(s=>Array.isArray(s.match.events)?s.match.events:[]) };
       const status = String(mergedMatch.status);
       const events = group.snapshots.flatMap(s=>Array.isArray(s.match.events)?s.match.events:[]);
       // Never convert missing/conflicting parsed scorer evidence into a forfeit.
@@ -664,7 +677,8 @@ function normalizeTeamIdentity(value) {
     .replace(/\b(?:fc|sc|afc|club|football)\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  return teamKey(value);
+  if (team === "chibavi rs") return "chibavi real stars";
+  return team;
 }
 
 function normalizeMatchDate(value) {
@@ -716,11 +730,11 @@ async function loadRecordedFixtures() {
 
 function isRecordedFixture(fixtures, home, away, date) {
   const wantedDate = normalizeMatchDate(date);
-  const wantedTeams = [normalizeTeamIdentity(home), normalizeTeamIdentity(away)].sort().join("|");
+  const wantedTeams = [teamKey(home), teamKey(away)].sort().join("|");
   if (!wantedDate || !wantedTeams.replace(/\|/g, "")) return false;
   return fixtures.some(fixture =>
     fixture.date === wantedDate &&
-    [normalizeTeamIdentity(fixture.home), normalizeTeamIdentity(fixture.away)].sort().join("|") === wantedTeams
+    [teamKey(fixture.home), teamKey(fixture.away)].sort().join("|") === wantedTeams
   );
 }
 
@@ -886,7 +900,11 @@ async function handleAction(payload, env) {
   const proposal = JSON.parse(raw);
   if (["approved", "rejected", "dispatching", "superseded", "staging", "delivery_unknown"].includes(proposal.state)) return;
   const league = !proposal.kind && proposal.competition !== "faCup2627";
-  if (league && proposal.scorerEvidenceVersion === 2 && await env.APPROVALS.get("match:"+proposal.matchKey) !== id) return;
+  const lockKey = league && proposal.scorerEvidenceVersion === 2 ? "match:"+proposal.matchKey : null;
+  if (lockKey && leagueLocks.has(lockKey)) return;
+  if (lockKey) leagueLocks.add(lockKey);
+  try {
+  if (lockKey && (await env.APPROVALS.get(lockKey) !== id || await env.APPROVALS.get(key) !== raw)) return;
 
   if (selected === "hold") {
     proposal.state = "held";
@@ -976,6 +994,7 @@ async function handleAction(payload, env) {
   proposal.state = "approved";
   proposal.lastActionAt = new Date().toISOString();
   await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
+  } finally { if (lockKey) leagueLocks.delete(lockKey); }
 }
 
 async function signedPayload(id, action, env) {

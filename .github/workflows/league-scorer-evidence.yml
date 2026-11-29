@@ -1,0 +1,37 @@
+name: League WhatsApp scorer evidence validation
+on:
+  pull_request:
+    paths:
+      - 'automation/scorer-approval/**'
+      - '.github/workflows/league-scorer-evidence.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false acorn@8
+      - name: League scorer and rejection lifecycle tests
+        run: node --test automation/scorer-approval/league-scorer-evidence.test.mjs
+      - name: Existing automation and live score regressions
+        run: node --test automation/*/*.test.mjs scripts/live-goal-dedup.test.mjs scripts/data-write-queue.test.mjs scripts/match-alert-onboarding.test.mjs scripts/push-cache-isolation.test.mjs
+      - name: Actual API read-only target audit
+        run: |
+          mkdir -p "$RUNNER_TEMP/league-scorer"
+          node automation/scorer-approval/league-scorer-live-audit.mjs | tee "$RUNNER_TEMP/league-scorer/report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: league-scorer-live-audit
+          path: ${{ runner.temp }}/league-scorer/report.json
+          if-no-files-found: warn
+          retention-days: 7
