@@ -23,9 +23,12 @@ jobs:
       - name: League scorer and rejection lifecycle tests
         run: node --test automation/scorer-approval/league-scorer-evidence.test.mjs
       - name: Existing automation and live score regressions
-        run: node --test automation/*/*.test.mjs scripts/live-goal-dedup.test.mjs scripts/data-write-queue.test.mjs scripts/match-alert-onboarding.test.mjs scripts/push-cache-isolation.test.mjs
+        run: |
+          mapfile -t files < <(find automation -name '*.test.mjs' ! -name league-scorer-evidence.test.mjs | sort)
+          node --test "${files[@]}" scripts/live-goal-dedup.test.mjs scripts/data-write-queue.test.mjs scripts/match-alert-onboarding.test.mjs scripts/push-cache-isolation.test.mjs
       - name: Actual API read-only target audit
         run: |
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/league-scorer"
           node automation/scorer-approval/league-scorer-live-audit.mjs | tee "$RUNNER_TEMP/league-scorer/report.json"
       - uses: actions/upload-artifact@v4
