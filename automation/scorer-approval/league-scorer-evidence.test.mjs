@@ -148,3 +148,26 @@ test('scheduled scan reopens only for a genuinely new verified result and does n
   assert.notEqual(await publishFocusedProposal(n,[],env),'revised');
  });
 });
+
+test('observed Raiply pattern: multiple same-final posts recover provisional 1:5, not verified truth',()=>{
+ const oldEvents=[event(home,'Pilirani Matupi'),event(away,'Zakalia Mphamba','11'),event(away,'Gracious Yassin','15'),event(away,"Davie Ng'oma"),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')];
+ const latest=snap(30,[event(away,'Pilira Mtape'),event(away,'Zakalia Mphamba'),event(away,'Gracious Yassin'),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')],[1,5]);
+ const rows=[snap(10,oldEvents,[1,5],home+' 1-5 '+away+'\nPilirani Matupi'),snap(20,oldEvents,[1,5],home+' 1-5 '+away+'\nPilirani Matupi'),latest];
+ const p=buildLeagueProposal(rows),alternate=alternateAnalysis(rows,p);
+ assert.equal(alternate.reanalysisMethod,'repeated_final_snapshot_candidate');assert.equal(alternate.reanalysisSourceIds.length,2);assert.equal(approvalAllowed(alternate),false);
+ assert.equal(alternate.goals.find(g=>g.name==="Davie Ng'oma").count,2);assert.equal(alternate.goals.find(g=>g.side==='home').name,'Pilirani Matupi');
+ assert.equal(alternateAnalysis([rows[0],latest],buildLeagueProposal([rows[0],latest])),null);
+});
+test('actual reject can send a provisional 1:5 candidate from repeated previous evidence and cannot approve',async()=>{
+ const e=[event(home,'Pilirani Matupi'),event(away,'Zakalia Mphamba','11'),event(away,'Gracious Yassin','15'),event(away,"Davie Ng'oma"),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')];
+ const rows=[snap(10,e,[1,5]),snap(20,e,[1,5]),snap(30,[event(away,'Pilira Mtape'),event(away,'Zakalia Mphamba'),event(away,'Gracious Yassin'),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')],[1,5])];
+ const {env,kv}=envFactory(),old=asStored(buildLeagueProposal(rows));store(kv,old);
+ await mockFetch(rows,async calls=>{
+  await handleAction(await signedPayload(old.id,'reject',env),env);
+  const id=kv.get('match:'+oldKey),p=JSON.parse(kv.get('proposal:'+id));
+  assert.notEqual(id,old.id);assert.equal(p.reanalysisMethod,'repeated_final_snapshot_candidate');
+  assert.equal(approvalAllowed(p),false);
+  const msg=calls.find(c=>c.url.includes('meta.invalid'));assert.match(msg.body.template.components[0].parameters[1].text,/잠정/);
+  await handleAction(await signedPayload(id,'approve',env),env);assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
+ });
+});

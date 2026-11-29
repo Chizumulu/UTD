@@ -331,6 +331,34 @@ export function evidenceVersion(rows){
  let h=2166136261;for(const ch of JSON.stringify(sorted)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}
  return String(h>>>0)+':'+sorted.length;
 }
+
+function repeatedSnapshotCandidate(s,primary){
+ const h=primary.home,a=primary.away,goals=[],map=new Map();
+ if(conflict(s.match)||conflict(s.item.structured))return null;
+ for(const e of Array.isArray(s.match.events)?s.match.events:[]){
+  const type=norm(e?.type),outcome=norm(e?.outcome??e?.result??e?.status);
+  if(!/^(goal|penalt|own)/.test(type))continue;
+  if(type!=='goal'||/miss|sav|cancel|disallow|overturn|unsuccess/.test(outcome))return null;
+  const b=side(e.team,h,a),players=(e.players??[]).filter(p=>/^(?:goal[_ -]?scorer|scorer)$/i.test(String(p?.role??'')));
+  if(!b||players.length!==1)return null;
+  const p=players[0],name=parseName(p.name),k=personKey(name.name),mk=minute(e.minuteText??e.minute);
+  if(!k||mk===null||p.ownGoal||p.isOwnGoal||e.ownGoal||p.count!=null&&Number(p.count)!==1||name.count!=null&&name.count!==1)return null;
+  if(p.team&&side(p.team,h,a)!==b)return null;
+  const key=b+'|'+k,g=map.get(key)??{side:b,name:name.name,count:0,ownGoal:false,times:new Set(),untimed:0};
+  if(mk)g.times.add(mk);else g.untimed++;
+  map.set(key,g);
+ }
+ for(const g of map.values()){
+  // Mixed timed and untimed duplicates cannot be safely distinguished.
+  if(g.times.size&&g.untimed)return null;
+  const count=g.times.size||g.untimed;if(count>20)return null;
+  goals.push({side:g.side,name:g.name,count,ownGoal:false,minute:g.times.size===1?[...g.times][0]:''});
+ }
+ if(crossTeam(goals))return null;
+ const sums=total(goals);if(sums.home!==primary.homeScore||sums.away!==primary.awayScore)return null;
+ return goals;
+}
+
 export function alternateAnalysis(snapshots,previous){
  const primary=buildLeagueProposal(snapshots);
  if(!primary||fixtureIdentity(primary)!==fixtureIdentity(previous))return null;
@@ -358,6 +386,23 @@ export function alternateAnalysis(snapshots,previous){
   p.reviewWarnings=['재분석 후보: 이전 최종 원문·팀별 이벤트 일치, 최신 자료와 충돌 — 승인 불가'];
   p.goals=p.goals.map(g=>({...g,provisional:true}));
   candidates.push(p);
+ }
+ // Repeated same-score lists are corroboration of what the API reports,
+ // not independent proof of actual goals. Show as tentative only.
+ if(priorError>0&&!primary.evidenceWarnings.some(w=>['fixture_id_conflict','api_conflict','simultaneous_score_conflict','source_timestamp_missing'].includes(w))){
+  const repeated=new Map();
+  for(const s of sameFinal){
+   const goals=repeatedSnapshotCandidate(s,primary),id=String(s.item.rawUpdateId??s.item.sourceMessageId??'');
+   if(!goals||!id)continue;
+   const sig=goalSignature(goals),entry=repeated.get(sig)??{goals,ids:new Set(),sources:[]};
+   entry.ids.add(id);entry.sources.push(s);repeated.set(sig,entry);
+  }
+  for(const x of repeated.values()){
+   if(x.ids.size<2)continue;
+   const p={...primary,goals:x.goals.map(g=>({...g,provisional:true})),scorerVerified:false,needsReview:true,reanalysisMethod:'repeated_final_snapshot_candidate',evidenceRank:60,reanalysisSourceIds:[...x.ids].sort(),
+    evidenceWarnings:[...new Set([...primary.evidenceWarnings,'untimed_events_unverified'])],reviewWarnings:['재분석 잠정 후보: 같은 점수의 이전 게시물 '+x.ids.size+'개에서 같은 명단 확인. 무시간 이벤트 중복 및 최신 원문 충돌 확인 필요 — 승인 불가']};
+   if(!rejected.has(scorerFingerprint(p)))candidates.push(p);
+  }
  }
  // A partial but demonstrably improved primary can be shown as a candidate
  // only when the score discrepancy strictly decreases and evidence exists.
