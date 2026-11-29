@@ -6488,51 +6488,44 @@ const cupTournaments = [
     chipKo: '음벨와컵', chipEn: "M'mbelwa Cup",
     status: 'upcoming',
     registeredTeamCount: 41,
-    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회예요. 북부 지역 청소년들이 재능을 펼칠 수 있는 장을 마련하는 것이 주된 목적이에요. 2026년 12월 5~6일 개최 예정으로 발표됐으며, 총 41팀이 등록했어요. 공개된 플레이오프·1라운드·확정 2라운드 8경기를 표시해요.',
-    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), primarily to provide a platform for young people in the Northern Region to showcase their talents. The announced event dates are 5–6 December 2026, with 41 teams registered. The published play-off, Round 1 and eight confirmed Round 2 ties are shown.',
+    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회로, 2026년 12월 5~6일 개최 예정이에요. 북부지역 청소년들이 축구 재능을 펼칠 기회를 마련하는 것이 주된 목적이며, 잉코시 야 마코시 음벨와 5세가 K50M 규모로 후원해요. 등록 팀은 총 41팀으로 알려졌어요. 공개된 플레이오프·1라운드·확정 2라운드 8경기를 표시해요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
+    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), scheduled for 5–6 December 2026. It aims to provide young people in the Northern Region with a platform to showcase their football talents and is sponsored by Inkosi ya Makhosi M\'mbelwa V to the tune of K50M. A total of 41 teams have reportedly registered. The published play-off, Round 1 and eight confirmed Round 2 ties are shown. Remaining ties and dates will be added once confirmed.',
     infoKo: [
       ['주최', 'NRFA (북부 지역 축구협회)'],
-      ['개최 예정', '2026년 12월 5~6일 (세부 경기 일정 미정)'],
-      ['등록 규모', '총 41팀'],
-      ['개최 목적', '북부 지역 청소년들이 재능을 펼칠 수 있는 장 마련'],
-      ['후원', "잉코시 야 마코시 음벨와 5세 (Inkosi ya Makhosi M'mbelwa V) · 5,000만 콰차"],
+      ['개최 기간', '2026년 12월 5~6일 (예정)'],
+      ['후원자', '잉코시 야 마코시 음벨와 5세 (Inkosi ya Makhosi M\'mbelwa V)'],
+      ['우승 상금', [{ tag: '우승', name: '우승팀', meta: 'K8M', hl: true }, { note: '※ M = 100만 콰차. 후원 규모와 우승 상금은 별도 항목이에요. 원화 환산은 참고용이며 기존 공식·비공식 환율 기준을 적용해요.' }]],
+      ['후원 규모 (상금과 별도)', [{ tag: '후원', name: '전체 대회 후원 규모', meta: 'K50M' }]],
+      ['등록 팀 수', '총 41팀 (발표 기준)'],
       ['참가 팀', [
         { tag: '등록', name: '실제 등록팀', meta: '41팀', hl: true },
-        { tag: '3부', name: '지역 1부 리그 (리그 원)', sub: 'Regional League One · 기존 지역 팀 명단', meta: '15팀' },
-        { tag: '4부', name: '지역 2부 리그 (리그 투)', sub: 'Regional League Two · 기존 지역 팀 명단', meta: '32팀' },
-        { note: '※ 기존 NRFA 지역 팀 명단은 47팀(15+32)이며, 실제 등록 41팀과 구분합니다. 개별 등록팀의 전체 명단이 확인될 때까지 기존 지역 팀 명단을 유지합니다.' }
-      ]],
-      ['상금', [
-        { tag: '우승', name: '우승팀', meta: 'K8M', hl: true },
-        { tag: '후원', name: '대회 후원 규모 (상금 총액 아님)', meta: 'K50M' },
-        { note: '※ 후원 규모는 K50M이며, 전체 상금 배분은 미확인입니다. 원화 환산은 기존 공식·비공식 참고환율을 사용합니다.' }
+        { tag: '3부', name: '지역 1부 리그 (리그 원)', sub: 'Regional League One · NRFA 명단 표기: Division 1', meta: '15팀' },
+        { tag: '4부', name: '지역 2부 리그 (리그 투)', sub: 'Regional League Two · NRFA 명단 표기: Division 2', meta: '32팀' },
+        { note: '※ 기존 NRFA 지역 팀 명단은 총 47팀(15+32)으로, 발표된 등록 수 41팀과 차이가 있어요. 최종 명단 확인 전까지 기존 명단을 유지해요.' }
       ]]
     ],
     infoEn: [
       ['Host', 'NRFA (Northern Region Football Association)'],
-      ['Announced dates', '5–6 December 2026 (individual fixtures TBD)'],
-      ['Registration', '41 teams registered'],
-      ['Purpose', 'Provide a platform for young people in the Northern Region to showcase their talents'],
-      ['Sponsorship', "Inkosi ya Makhosi M'mbelwa V · 50 million kwacha"],
+      ['Dates', '5–6 December 2026 (scheduled)'],
+      ['Sponsor', 'Inkosi ya Makhosi M\'mbelwa V'],
+      ['Winner’s prize', [{ tag: 'Winner', name: 'Champions', meta: 'K8M', hl: true }, { note: '* M = million kwacha. Sponsorship and the winner’s prize are separate items. KRW conversions are indicative and use the existing official and unofficial exchange-rate assumptions.' }]],
+      ['Sponsorship (separate from prize money)', [{ tag: 'Sponsor', name: 'Total tournament sponsorship', meta: 'K50M' }]],
+      ['Registered teams', '41 teams (reported)'],
       ['Teams', [
         { tag: 'Registered', name: 'Actual registrations', meta: '41 teams', hl: true },
-        { tag: 'T3', name: 'Regional League One', sub: 'Existing regional list', meta: '15 teams' },
-        { tag: 'T4', name: 'Regional League Two', sub: 'Existing regional list', meta: '32 teams' },
-        { note: '* The earlier NRFA regional list contains 47 teams (15+32), distinct from the 41 registrations. The regional list is retained pending confirmation of the complete registered roster.' }
-      ]],
-      ['Prize money', [
-        { tag: 'Winner', name: 'Champions', meta: 'K8M', hl: true },
-        { tag: 'Sponsor', name: 'Event sponsorship (not total prize money)', meta: 'K50M' },
-        { note: '* Sponsorship is K50M; the full prize allocation is unconfirmed. KRW figures use the existing indicative official and unofficial exchange rates.' }
+        { tag: 'T3', name: 'Regional League One', sub: 'Listed by the NRFA as Division 1', meta: '15 teams' },
+        { tag: 'T4', name: 'Regional League Two', sub: 'Listed by the NRFA as Division 2', meta: '32 teams' },
+        { note: '* The existing NRFA regional list contains 47 teams (15+32), differing from the reported 41 registrations. The existing list is retained pending confirmation of the final entrants.' }
       ]]
     ],
+    // 일정 형식: [날짜, 내용, { end: 'YYYY-MM-DD', tag: '추첨' 같은 작은 표시 }] — 대진·경기 일정이 나오면 아래에 이어서 추가하세요.
     scheduleKo: [
       ['11/28 (토) 09:00', "음벨와컵 추첨 (1부·2부 팀) · 루윙가 인클루시브 아카데미", { end: '2026-11-28', tag: '추첨' }],
-      ['12/5 (토)~12/6 (일)', '대회 개최 예정 · 세부 경기 일정 미정', { end: '2026-12-06', tag: '개최 예정' }]
+      ['12/5–6', '대회 개최 예정 (세부 경기 일정 미확정)', { end: '2026-12-06' }]
     ],
     scheduleEn: [
       ['Sat 28 Nov, 09:00', "M'mbelwa Cup draw (Division 1 & 2) · Luwinga Inclusive Academy", { end: '2026-11-28', tag: 'Draw' }],
-      ['Sat 5–Sun 6 Dec', 'Announced event dates · individual fixtures TBD', { end: '2026-12-06', tag: 'Scheduled' }]
+      ['5–6 Dec', 'Scheduled tournament dates (individual fixtures to be confirmed)', { end: '2026-12-06' }]
     ],
     // 참가 팀 명단 (NRFA "MMBELWA CUP · REGIONAL TEAMS" 문서 기준). 1부 15팀은 리그 팀이라 leagueData 의 영문명을 그대로 씁니다(로고·한글 이름 자동 연결).
     // 4부 32팀: en/ko 는 대표 표기, aliases 는 자료마다 다르게 적힌 같은 팀의 다른 표기예요(화면에는 안 나오고 참고용). 철자가 바뀌면 en/ko 만 고치세요. advance 가 없으면 '32강 진출' 문구는 표시되지 않습니다.
