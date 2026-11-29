@@ -1,4 +1,5 @@
 import { approvalAllowed } from "./league-scorer-evidence.mjs";
+import { isLeague } from "./league-kv-safety.mjs";
 
 import fs from "node:fs";
 import { parse } from "acorn";
@@ -300,7 +301,7 @@ function archiveCompletedRounds(input) {
 function validateProposal(p) {
   // Legacy explicitly approved payloads stay compatible until Worker deployment;
   // new evidence-version proposals must pass the strict Worker gate.
-  if (p?.scorerEvidenceVersion === 2 && !approvalAllowed(p)) throw new Error("Unverified scorer evidence.");
+  if (p?.scorerEvidenceVersion === 2 && (!isLeague(p) || p.state !== "approved" || !approvalAllowed(p))) throw new Error("Unverified scorer evidence.");
   if (
     !p ||
     !p.id ||

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import vm from 'node:vm';
+import fs from 'node:fs';
+import path from 'node:path';
 import {buildLeagueProposal,scorerFingerprint,approvalAllowed} from './league-scorer-evidence.mjs';
 import {publishLeagueRevision,handleAction,signedPayload} from './worker.js';
 import {identity,loadInventory,resolveHistory,analyzeInventory,historyKey,legacyCheckpoint,makeMarker} from './league-kv-safety.mjs';
@@ -178,4 +180,40 @@ test('incomplete pagination, inventory cap, and changing values fail closed',asy
  await assert.rejects(()=>loadInventory({...x.kv,list:async()=>({keys:[],list_complete:false,cursor:'repeat'})}),/kv_cursor_invalid/);
  let pass=0;const reader={...x.kv,list:async args=>{if(args.prefix==='match:')pass++;return x.kv.list(args)},get:async keys=>{const r=await x.kv.get(keys);if(pass===2)for(const k of keys)if(k.startsWith('proposal:'))r.set(k,r.get(k)+' ');return r}};
  const report=await runPreflight(reader);assert.equal(report.stableTwoReads,false);assert.equal(report.readyForMigrationReview,false);
+});
+
+test('legacy button rejection before first scan creates persistent fixture checkpoint and survives expiry',async()=>mockedFetch(async calls=>{
+ const old=legacy({state:'pending'}),m=mock({entries:entries(old)}),p=next();
+ await handleAction(await signedPayload(id1,'reject',m.env),m.env);
+ assert.ok(m.data.has(historyKey(p)));assert.ok(m.data.has('league-decision:'+id1));
+ m.data.delete('match:'+old.matchKey);m.data.delete('proposal:'+id1);
+ assert.equal(await publishLeagueRevision(p,m.env),'retained_history_proposal_missing');assert.equal(calls.length,0);
+}));
+test('actual old Worker callback cannot enforce v2 marker: direct downgrade is blocked by preflight',async()=>mockedFetch(async calls=>{
+ const p=next(),incomplete={...p,goals:[],scorerVerified:false,needsReview:true,evidenceWarnings:['score_mismatch'],reviewWarnings:['mismatch']},m=mock();
+ await publishLeagueRevision(incomplete,m.env);const id=m.data.get('match:'+p.matchKey);
+ await handleAction(await signedPayload(id,'approve',m.env),m.env);assert.equal(calls.length,1);
+ // Use the actual pre-change callback, in an isolated VM with mocked delivery.
+ const legacyHandler=vm.runInNewContext('const MAX_PROPOSAL_AGE_SECONDS=1209600;\n'+oldSource.slice(oldSource.indexOf('async function handleAction('),oldSource.indexOf('async function scanCupApprovals('))+'\nhandleAction',{crypto,TextEncoder,fetch:(...args)=>globalThis.fetch(...args),sendApprovalMessage:async()=>{},sendLineupApproval:async()=>{}});
+ await legacyHandler(await signedPayload(id,'approve',m.env),m.env);
+ assert.equal(JSON.parse(m.data.get('proposal:'+id)).state,'awaiting_confirmation');
+ await legacyHandler(await signedPayload(id,'confirm',m.env),m.env);
+ assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,1);
+ assert.equal((await inspect(m)).rollbackToV1Safe,false);
+}));
+test('actual old and new GitHub writer produce byte-identical output for legacy approved proposal on isolated fixture; v2 unverified/pending payloads fail without writes',()=>{
+ const dir=fs.mkdtempSync(path.join(process.cwd(),'.league-kv-writer-'));
+ try{
+  const oldWriter=path.join(dir,'old-writer.mjs'),newWriter=path.resolve('automation/scorer-approval/apply-approved-proposal.mjs');
+  fs.writeFileSync(oldWriter,execFileSync('git',['show',base+':automation/scorer-approval/apply-approved-proposal.mjs'],{encoding:'utf8'}));
+  const source='const roundsData = {};\nconst scheduledRounds = {round2:[{homeEn:"Chihame All Stars",awayEn:"Raiply FC",homeKo:"치하메",awayKo:"라이플리",kickoffDate:"2026-11-29",homeScore:null,awayScore:null}]};\nconst matchDetails = {};\nconst playerDirectory = {};\nconst nameAliases = {};\nfunction toTitleCase(s){return s}\n';
+  const prop=legacy({state:'approved',events:[goal(home,'Verified Person')],sourceId:670}),p=next(),payload=path.join(dir,'proposal.json'),data=path.join(dir,'data.js');
+  const execute=(script,proposal)=>{fs.writeFileSync(payload,JSON.stringify(proposal));fs.writeFileSync(data,source);execFileSync(process.execPath,[script],{encoding:'utf8',env:{...process.env,PROPOSAL_PATH:payload,DATA_PATH:data},stdio:['ignore','pipe','pipe']});return fs.readFileSync(data,'utf8')};
+  const before=execute(oldWriter,prop),after=execute(newWriter,prop);
+  assert.notEqual(before,source);assert.equal(after,before);assert.match(after,/VERIFIED PERSON/);
+  assert.equal(execute(newWriter,{...p,id:id2,state:'approved'}),before);
+  for(const invalid of [{...p,id:id2,state:'held'},{...p,id:id2,state:'approved',scorerVerified:false},{...p,id:id2,state:'approved',kind:'forfeit'},{...p,id:id2,state:'approved',goals:[]}]){
+   assert.throws(()=>execute(newWriter,invalid));assert.equal(fs.readFileSync(data,'utf8'),source);
+  }
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });

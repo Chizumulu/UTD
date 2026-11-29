@@ -155,6 +155,8 @@ export function analyzeInventory(inv,{now=Date.now()}={}){
   if(typeof exp==='number'&&exp*1000-now<=86400000)report.nearExpiry++;
   if(!legacy&&(!marker(v.get('league-delivery:'+p.id),p.id,id,'sent')&&!['rejected','superseded','approved'].includes(s))){report.interrupted++;issue('delivery_not_confirmed')}
   if(v.has('league-dispatch:'+p.id)&&!v.has('league-dispatch-result:'+p.id)){report.interrupted++;issue('dispatch_not_confirmed')}
+  if(v.has('league-decision:'+p.id)&&(!marker(v.get('league-decision:'+p.id),p.id,id,'rejected')||s!=='rejected'))issue('rejection_record_mismatch');
+  if(v.has('league-dispatch-result:'+p.id)&&(!marker(v.get('league-dispatch-result:'+p.id),p.id,id,'accepted')||!v.has('league-dispatch:'+p.id)||s!=='approved'))issue('dispatch_record_mismatch');
  }
  for(const p of targets.values()){const r=resolveHistory(inv,p);if(r.held)issue(r.held)}
  for(const [k,raw] of v)if(k.startsWith(HISTORY_PREFIX)){
@@ -162,6 +164,12 @@ export function analyzeInventory(inv,{now=Date.now()}={}){
   if(!validHistory(h,fixture)){issue('invalid_history_marker');continue}
   if(!v.has('proposal:'+h.currentId))issue('retained_history_proposal_missing');
   if(h.phase==='reserved'&&v.get('match:'+fixture)!==h.currentId){report.interrupted++;issue('interrupted_pointer_migration')}
+ }
+ for(const [k,raw] of v){
+  if(!/^league-(?:delivery|decision|dispatch|dispatch-result):/.test(k))continue;
+  const p=parseRecord(raw),id=k.slice(k.indexOf(':')+1),h=p?.fixture?parseRecord(v.get(HISTORY_PREFIX+p.fixture)):null;
+  const status=k.startsWith('league-delivery:')?'sent':k.startsWith('league-decision:')?'rejected':k.startsWith('league-dispatch-result:')?'accepted':'reserved';
+  if(!uuid(id)||!p||!marker(raw,id,p.fixture,status)||!validHistory(h,p.fixture)||h.currentId!==id&&!h.ancestorIds.includes(id))issue('orphan_or_invalid_effect_marker');
  }
  const hasMarkers=[...v.keys()].some(k=>k.startsWith('league-')||k.startsWith('match:league:'));
  report.rollbackToV1Safe=!hasMarkers&&report.v2===0&&!Object.keys(report.issues).length;

@@ -919,6 +919,13 @@ async function handleAction(payload, env) {
     const r=resolveHistory(await loadInventory(env.APPROVALS),{...proposal,matchKey:fixture});
     if(r.held||r.currentId!==id||r.raw!==raw||!await unchanged(env.APPROVALS,r.checked)||await terminalMarker(env.APPROVALS,proposal))return;
     if(proposal.scorerEvidenceVersion===2&&!await deliveryReady(env.APPROVALS,proposal))return;
+    // A legacy button may be acted on before the next scheduled scan.
+    // Persist its fixture checkpoint before changing the old TTL-limited record.
+    if(proposal.scorerEvidenceVersion!==2&&!r.history&&["reject","hold"].includes(selected)){
+      const archived=JSON.stringify(legacyCheckpoint(proposal));
+      await env.APPROVALS.put(r.hkey,archived);
+      if(await env.APPROVALS.get(r.hkey)!==archived||await env.APPROVALS.get(key)!==raw)return;
+    }
   }
 
   if (selected === "hold") {
