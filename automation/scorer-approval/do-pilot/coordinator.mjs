@@ -6,7 +6,7 @@ const stamp=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
 const json=JSON.stringify,parse=JSON.parse,now=()=>new Date().toISOString();
 const MAX=14*86400000;
 const safe={mode:'local_shadow',productionWrites:false,productionNotifications:false,productionDispatch:false,deploymentAllowed:false};
-const state=p=>p.state??'pending';
+const state=p=>p?.state??'pending';
 const liveState=new Set(['pending','held','awaiting_confirmation']);
 const currentVersion=1;
 const bytes=x=>new TextEncoder().encode(x).length;
@@ -155,7 +155,7 @@ export class LeagueApprovalCoordinator {
  }
  inspect(id){
   const x=id?this.get(id):null;
-  return {status:'inspection',schema:this.meta('version'),mode:this.meta('mode'),importDigest:this.meta('import_digest')??null,proposal:x?.p??null,expires:x?.expires??null,current:x?this.current(identity(x.p)):null,effects:id?this.q('SELECT id,kind,status,receipt FROM outbox WHERE proposal_id=? ORDER BY kind',id):[],counts:Object.fromEntries(['fixtures','proposals','legacy_keys','rejected','outbox','audit'].map(t=>[t,this.one('SELECT count(*) AS n FROM '+t).n])),unsafeDowngradeToV1:true,distributedCloudVerified:false};
+  return {status:'inspection',schema:this.meta('version'),ledgerMode:this.meta('mode'),importDigest:this.meta('import_digest')??null,proposal:x?.p??null,expires:x?.expires??null,current:x?this.current(identity(x.p)):null,effects:id?this.q('SELECT id,kind,status,receipt FROM outbox WHERE proposal_id=? ORDER BY kind',id):[],counts:Object.fromEntries(['fixtures','proposals','legacy_keys','rejected','outbox','audit'].map(t=>[t,this.one('SELECT count(*) AS n FROM '+t).n])),unsafeDowngradeToV1:true,distributedCloudVerified:false};
  }
  async fetch(req){
   if(this.env.LOCAL_DO_PILOT!=='local-only' || req.headers.get('x-pilot-token')!==this.env.PILOT_TOKEN)return new Response('disabled',{status:403});

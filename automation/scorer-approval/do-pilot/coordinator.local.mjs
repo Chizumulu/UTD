@@ -46,7 +46,7 @@ async function command(mf,b,auth=token){
 const init=(mf,e=[])=>{const snapshot=snap(e);return command(mf,{op:'import',snapshot,seal:seal(snapshot)})};
 const button=(mf,id,action)=>signedPayload(id,action,{APPROVAL_SIGNING_SECRET:secret}).then(payload=>command(mf,{op:'action',payload}));
 async function settle(mf,effect,outcome='accepted'){
- const claim=await command(mf,{op:'claim',id:effect});assert.equal(claim.status,'claimed');
+ const claim=await command(mf,{op:'claim',id:effect});assert.equal(claim.status,'claimed',JSON.stringify({effect,claim}));
  const res=await command(mf,{op:'settle',id:effect,token:claim.token,outcome,receipt:'mock:'+claim.token});assert.equal(res.status,outcome);return claim;
 }
 async function use(fn){const p=join(root,String(++ordinal));let mf=await launch(p);try{return await fn(mf,p)}finally{await mf.dispose()}}
@@ -55,7 +55,7 @@ test('DO-1 actual workerd SQLite schema, local auth, empty initialization and re
  assert.equal((await command(mf,{op:'submit',proposal:candidate()})).status,'safe_stopped');
  const s=snap([]);assert.equal((await command(mf,{op:'import',snapshot:s,seal:'wrong'})).reason,'snapshot_digest_mismatch');
  assert.equal((await init(mf)).status,'imported');assert.equal((await init(mf)).reason,'already_initialized');
- const r=await command(mf,{op:'inspect'});assert.equal(r.schema,'1');assert.equal(r.mode,'shadow');assert.equal(r.counts.proposals,0);
+ const r=await command(mf,{op:'inspect'});assert.equal(r.schema,'1');assert.equal(r.ledgerMode,'shadow');assert.equal(r.counts.proposals,0);
 }));
 test('DO-2 invalid evidence cannot approve, valid current signed UUID can hold, reject, or approve exactly once',()=>use(async mf=>{
  await init(mf);const p=candidate(),bad={...p,sourceTimestamp:stamp,goals:[],scorerVerified:false,needsReview:true,evidenceWarnings:['score_mismatch']};
@@ -112,7 +112,7 @@ test('DO-4 conflicting legacy pointers and missing expiry fail atomically; expir
 }));
 for(const n of [10,100,1000])test('DO-5 '+n+' concurrent candidate submissions and approval button replays',()=>use(async mf=>{
  await init(mf);const p=candidate(),t=performance.now(),a=await Promise.all(Array.from({length:n},()=>command(mf,{op:'submit',proposal:p})));
- const won=a.filter(x=>x.status==='reserved');assert.equal(won.length,1);assert.ok(a.every(x=>['reserved','effect_in_flight'].includes(x.status)));const submitMs=performance.now()-t;
+ const won=a.filter(x=>x.status==='reserved');assert.equal(won.length,1,JSON.stringify(a.slice(0,3)));assert.ok(a.every(x=>['reserved','effect_in_flight'].includes(x.status)));const submitMs=performance.now()-t;
  await settle(mf,won[0].effect);const payload=await signedPayload(won[0].id,'approve',{APPROVAL_SIGNING_SECRET:secret}),t2=performance.now();
  const b=await Promise.all(Array.from({length:n},()=>command(mf,{op:'action',payload})));
  assert.equal(b.filter(x=>x.status==='reserved').length,1);assert.ok(b.every(x=>['reserved','stale_or_terminal'].includes(x.status)));
