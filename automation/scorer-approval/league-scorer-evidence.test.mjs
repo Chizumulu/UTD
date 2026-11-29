@@ -45,7 +45,7 @@ test('bounded extra page traversal and conflicting source IDs fail closed',async
 const envFactory=()=>{const kv=new Map();return {kv,env:{APPROVALS:{get:async k=>Array.isArray(k)?new Map(k.map(x=>[x,kv.get(x)??null])):kv.get(k)??null,list:async({prefix})=>({keys:[...kv.keys()].filter(k=>k.startsWith(prefix)).map(name=>({name})),list_complete:true}),put:async(k,v)=>{kv.set(k,v)},delete:async k=>kv.delete(k)},APPROVAL_SIGNING_SECRET:'test-only-signing-key-never-production-00000000',WHATSAPP_GRAPH_URL:'https://meta.invalid',WHATSAPP_PHONE_NUMBER_ID:'test',WHATSAPP_ACCESS_TOKEN:'test',WHATSAPP_ADMIN_WA_ID:'test',WHATSAPP_TEMPLATE_NAME:'test',GITHUB_REPOSITORY:'Chizumulu/UTD',GITHUB_TOKEN:'test'}}};
 test('actual Worker lifecycle: rejected partial then new verified ID, old button blocked, duplicate replay silent',async()=>{
  const {env,kv}=envFactory(),calls=[],orig=globalThis.fetch;
- globalThis.fetch=async(url,opt)=>{calls.push({url:String(url),body:JSON.parse(opt.body)});return new Response(null,{status:204})};
+ globalThis.fetch=async(url,opt)=>{const u=String(url);calls.push({url:u,body:opt?.body?JSON.parse(opt.body):null});if(u.includes('raw.githubusercontent.com'))return new Response("const roundsData = {\n round1:[{homeEn:\"Other FC\",awayEn:\"Another FC\",kickoffDate:\"2026-11-01\",homeScore:1,awayScore:0}]\n};\nconst scheduledRounds = {\n};");if(u.includes('api.chizumulu.net'))return Response.json({items:[],nextCursor:null});return new Response(null,{status:204})};
  try{
   const p=valid(),bad={...p,goals:p.goals.slice(0,2),scorerVerified:false,needsReview:true,evidenceWarnings:['score_mismatch'],reviewWarnings:['mismatch'],sourceTimestamp:'2026-11-29T14:00:00Z'};
   assert.equal(await publishLeagueRevision(bad,env),'sent');
@@ -57,10 +57,13 @@ test('actual Worker lifecycle: rejected partial then new verified ID, old button
   assert.notEqual(await publishLeagueRevision(bad,env),'revised');
   const fresh={...p,sourceTimestamp:new Date(Date.now()+1000).toISOString()};
   assert.equal(await publishLeagueRevision(fresh,env),'revised');const id=kv.get('match:'+p.matchKey);assert.notEqual(id,old);
-  await handleAction(await signedPayload(old,'approve',env),env);assert.equal(calls.length,2);
-  await publishLeagueRevision(fresh,env);assert.equal(calls.length,2);
-  await handleAction(await signedPayload(id,'approve',env),env);assert.equal(calls.length,3);
-  assert.equal(calls[2].body.event_type,'scorer-proposal-approved');
+  const templates=()=>calls.filter(c=>c.body?.type==='template');
+  const dispatches=()=>calls.filter(c=>c.url.endsWith('/dispatches'));
+  assert.equal(calls.filter(c=>c.body?.type==='text').length,1);
+  await handleAction(await signedPayload(old,'approve',env),env);assert.equal(templates().length,2);assert.equal(dispatches().length,0);
+  await publishLeagueRevision(fresh,env);assert.equal(templates().length,2);
+  await handleAction(await signedPayload(id,'approve',env),env);assert.equal(dispatches().length,1);
+  assert.equal(dispatches()[0].body.event_type,'scorer-proposal-approved');
   assert.equal(JSON.parse(kv.get('proposal:'+id)).state,'approved');
  }finally{globalThis.fetch=orig}
 });
@@ -84,13 +87,13 @@ test('actual API malformed keycap score header and xN raw count are normalized w
  const ev=full.map(e=>({...e,players:e.players.map(p=>p.name==="Davie Ng'oma"?{...p,name:'Davie Ngoma'}:p)}));
  const p=buildLeagueProposal([snap(30,ev,[1,5],text)]);assert.equal(approvalAllowed(p),true,JSON.stringify(p.evidenceWarnings));
 });
-test('actual Mmbelwa x4 OG source with inconsistent own-goal team: provisional four normal goals, no credited own goal, never approve',()=>{
+test('actual Mmbelwa x4 OG source: ambiguous repeated untimed events cannot establish four goals',()=>{
  const h="M'mbelwa Warriors",a='Luviri FC';
  const prior=snap(20,[...Array.from({length:4},()=>event(h,'Luke Jere')),event(h,'Makwini Phiri')],[5,1],h+' 5️⃣-1️⃣ '+a+'\n(Luke Jere x4 OG, Makwini Phiri)',[h,a],{dateText:null});
  const latest=snap(30,[event(h,'Luke Jere'),event(h,'Luke Jere',null,null,{type:'own_goal'}),event(h,'Keston Mhone'),event(h,'Makwini Phiri')],[6,1],h+' 6️⃣-1️⃣ '+a+'\n(Luke Jere x4 OG,Keston Mhone, Makwini Phiri)',[h,a]);
  const groups=groupLeagueSnapshots([prior,latest]),p=buildLeagueProposal([...groups.values()][0]);
- assert.equal(p.goals.find(g=>g.name==='Luke Jere').count,4);assert.equal(p.goals.find(g=>g.name==='Luke Jere').provisional,true);
- assert.equal(p.goals.filter(g=>g.ownGoal).length,0);assert.equal(p.goals.reduce((n,g)=>n+g.count,0),6);assert.equal(approvalAllowed(p),false);assert.ok(p.evidenceWarnings.includes('raw_own_goal_ambiguous'));
+ assert.equal(p.goals.find(g=>g.name==='Luke Jere').count,1);assert.equal(p.goals.find(g=>g.name==='Luke Jere').provisional,true);
+ assert.equal(p.goals.filter(g=>g.ownGoal).length,0);assert.equal(p.goals.reduce((n,g)=>n+g.count,0),3);assert.equal(approvalAllowed(p),false);assert.ok(p.evidenceWarnings.includes('raw_own_goal_ambiguous'));
 });
 test('actual Chihame latest dated 0:5 player allocation conflicts with earlier undated final: do not invent home scorer or promote stale record',()=>{
  const latest=snap(30,[event(away,'Pilira Mtape'),event(away,'Zakalia Mphamba'),event(away,'Gracious Yassin'),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')],[1,5],'Chihame All Stars t1️⃣➖5️⃣Raiply FC\nPilira Mtape, Zakalia Mphamba, Gracious Yassin, Davie Ng\'oma, Jason Zimba)');

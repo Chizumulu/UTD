@@ -1360,7 +1360,17 @@ async function handleAction(payload, env) {
     if(r.currentId!==id){blocked("proposal_not_current");return;}
     if(r.raw!==raw||!await unchanged(env.APPROVALS,r.checked)){blocked("kv_snapshot_changed");return;}
     if(await terminalMarker(env.APPROVALS,proposal)){blocked("terminal_marker");return;}
-    if(proposal.scorerEvidenceVersion===2&&!await deliveryReady(env.APPROVALS,proposal)&&!(proposal.deliveryRequired!==true&&["hold","reject"].includes(selected))){blocked(proposal.recordedResult&&proposal.deliveryRequired!==true?"correction_requires_safe_revision":"delivery_not_ready");return;}
+    if(proposal.scorerEvidenceVersion===2&&!await deliveryReady(env.APPROVALS,proposal)&&!(proposal.deliveryRequired!==true&&["hold","reject"].includes(selected))){
+      blocked(proposal.recordedResult&&proposal.deliveryRequired!==true?"correction_requires_safe_revision":"delivery_not_ready");
+      if(proposal.deliveryRequired!==true&&!proposal.recordedResult&&selected==="approve"&&approvalAllowed(proposal)){
+        try{
+          const recorded=await loadRecordedFixtures();
+          if(await env.APPROVALS.get(key)===raw&&await unchanged(env.APPROVALS,r.checked)&&isRecordedFixture(recorded,proposal.home,proposal.away,proposal.matchDate))
+            await sendReanalysisStatus(proposal,env,"이미 기록된 경기입니다. 기록 정정 알림에서 다시 확인해 주세요.");
+        }catch{blocked("legacy_recorded_fixture_notice_unavailable");}
+      }
+      return;
+    }
     // A legacy button may be acted on before the next scheduled scan.
     // Persist its fixture checkpoint before changing the old TTL-limited record.
     if(proposal.deliveryRequired!==true&&!r.history&&["reject","hold"].includes(selected)){

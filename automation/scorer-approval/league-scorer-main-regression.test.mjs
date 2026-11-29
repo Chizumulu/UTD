@@ -95,6 +95,7 @@ const envFactory=()=>{const kv=new Map();return {kv,env:{APPROVALS:{get:async k=
 const fakeData='const roundsData = {\n round1:[{homeEn:"Other FC",awayEn:"Another FC",kickoffDate:"2026-11-01",homeScore:1,awayScore:0}]\n};\nconst scheduledRounds = {\n};';
 function items(snapshots){return snapshots.map(s=>({...s.item,structured:{competition:{code:'nrfa_league_one'},matches:[s.match]}}))}
 const oldKey='chihame all stars|raiply fc|2026-11-29';
+const canonicalKey='league:chihame all stars|raiply|2026-11-29';
 function asStored(p,extra={}){return {...p,id:'11111111-1111-4111-8111-111111111111',matchKey:oldKey,createdAt:new Date().toISOString(),...extra}}
 function store(kv,p){kv.set('proposal:'+p.id,JSON.stringify(p));kv.set('match:'+p.matchKey,p.id)}
 async function mockFetch(snapshots,fn,recordedSource=fakeData){
@@ -113,7 +114,7 @@ test('actual Worker legacy reject immediately reanalyses unchanged source, sends
  const {env,kv}=envFactory(),p=valid(),old=asStored({...p,goals:p.goals.slice(0,2),scorerEvidenceVersion:undefined,scorerVerified:undefined,needsReview:true});store(kv,old);
  await mockFetch([snap(30,full,[1,5],raw)],async calls=>{
   const reject=await signedPayload(old.id,'reject',env);await handleAction(reject,env);
-  const id=kv.get('match:'+oldKey);assert.notEqual(id,old.id);
+  const id=kv.get('match:'+canonicalKey);assert.notEqual(id,old.id);assert.equal(kv.get('match:'+oldKey),old.id);
   assert.equal(JSON.parse(kv.get('proposal:'+old.id)).state,'rejected');
   const next=JSON.parse(kv.get('proposal:'+id));assert.equal(next.reanalysisAttempts,1);assert.equal(approvalAllowed(next),true);
   const sent=calls.filter(x=>x.url.includes('meta.invalid'));assert.equal(sent.length,1);assert.equal(sent[0].body.type,'template');assert.match(sent[0].body.template.components[0].parameters[0].text,/재분석 결과/);
@@ -146,7 +147,7 @@ test('actual Worker unresolved candidate cannot approve or confirm; no dispatch'
  });
 });
 test('scheduled scan reopens only for a genuinely new verified result and does not re-send a rejected fingerprint',async()=>{
- const {env,kv}=envFactory(),p=valid(),old=asStored({...p,goals:p.goals.slice(0,2),state:'rejected',lastActionAt:when(20),rejectedFingerprints:[]});store(kv,old);
+ const {env,kv}=envFactory(),p=valid(),old=asStored({...p,goals:p.goals.slice(0,2),state:'rejected',sourceTimestamp:when(19),lastActionAt:when(20),rejectedFingerprints:[]});store(kv,old);
  await mockFetch([],async calls=>{
   const n={...p,matchKey:oldKey,analysisVersion:'new'};
   assert.equal(await publishFocusedProposal(n,[],env),'revised');
@@ -184,7 +185,7 @@ test('real-shape rejection sends the supported home candidate once and no GitHub
  const {env,kv}=envFactory(),old=asStored(buildLeagueProposal([rows.at(-1)]));store(kv,old);
  await mockFetch(rows,async calls=>{
   await handleAction(await signedPayload(old.id,'reject',env),env);
-  const id=kv.get('match:'+oldKey),p=JSON.parse(kv.get('proposal:'+id));
+  const id=kv.get('match:'+canonicalKey),p=JSON.parse(kv.get('proposal:'+id));assert.equal(kv.get('match:'+oldKey),old.id);
   assert.notEqual(id,old.id);
   assert.equal(p.reanalysisMethod,'independent_same_score_raw_subset');
   assert.equal(approvalAllowed(p),false);
@@ -294,7 +295,7 @@ test('actual reject of score-complete disputed list sends distinct provisional h
  const {env,kv}=envFactory(),old=asStored(buildLeagueProposal([a,b,c]));store(kv,old);
  await mockFetch([a,b,c],async calls=>{
   await handleAction(await signedPayload(old.id,'reject',env),env);
-  const id=kv.get('match:'+oldKey),p=JSON.parse(kv.get('proposal:'+id));assert.notEqual(id,old.id);assert.equal(p.goals[0].name,'Earlier Player');assert.equal(approvalAllowed(p),false);
+  const id=kv.get('match:'+canonicalKey),p=JSON.parse(kv.get('proposal:'+id));assert.equal(kv.get('match:'+oldKey),old.id);assert.notEqual(id,old.id);assert.equal(p.goals[0].name,'Earlier Player');assert.equal(approvalAllowed(p),false);
   assert.equal(calls.filter(x=>x.url.includes('meta.invalid')&&x.body.type==='template').length,1);
   await handleAction(await signedPayload(id,'approve',env),env);assert.equal(calls.filter(x=>x.url.endsWith('/dispatches')).length,0);
  });
