@@ -6493,8 +6493,8 @@ const cupTournaments = [
       ['주최', 'NRFA (북부 지역 축구협회)'],
       ['개최 기간', '2026년 12월 5~6일 (예정)'],
       ['후원자', '잉코시 야 마코시 음벨와 5세 (Inkosi ya Makhosi M\'mbelwa V)'],
-      ['후원 규모', [{ tag: '후원', name: '전체 대회 후원 규모', meta: 'K50M' }]],
       ['우승 상금', [{ tag: '우승', name: '우승팀', meta: 'K8M', hl: true }, { note: '※ M = 100만 콰차. 후원 규모와 우승 상금은 별도 항목이에요. 원화 환산은 참고용이며 기존 공식·비공식 환율 기준을 적용해요.' }]],
+      ['후원 규모 (상금과 별도)', [{ tag: '후원', name: '전체 대회 후원 규모', meta: 'K50M' }]],
       ['등록 팀 수', '총 41팀 (발표 기준)'],
       ['참가 팀', [
         { tag: '3부', name: '지역 1부 리그 (리그 원)', sub: 'Regional League One · NRFA 명단 표기: Division 1', meta: '15팀' },
@@ -6506,8 +6506,8 @@ const cupTournaments = [
       ['Host', 'NRFA (Northern Region Football Association)'],
       ['Dates', '5–6 December 2026 (scheduled)'],
       ['Sponsor', 'Inkosi ya Makhosi M\'mbelwa V'],
-      ['Sponsorship', [{ tag: 'Sponsor', name: 'Total tournament sponsorship', meta: 'K50M' }]],
       ['Winner’s prize', [{ tag: 'Winner', name: 'Champions', meta: 'K8M', hl: true }, { note: '* M = million kwacha. Sponsorship and the winner’s prize are separate items. KRW conversions are indicative and use the existing official and unofficial exchange-rate assumptions.' }]],
+      ['Sponsorship (separate from prize money)', [{ tag: 'Sponsor', name: 'Total tournament sponsorship', meta: 'K50M' }]],
       ['Registered teams', '41 teams (reported)'],
       ['Teams', [
         { tag: 'T3', name: 'Regional League One', sub: 'Listed by the NRFA as Division 1', meta: '15 teams' },
