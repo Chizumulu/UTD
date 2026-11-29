@@ -73,7 +73,7 @@ function stage(fn,project){
  try{return {execution:'executed',...project(fn())};}
  catch{return {execution:'error',reason:'engine_rejected_input'};}
 }
-const assessment=(n,compatible)=>n===0?'unobserved':compatible===0?'observed_not_compatible':'compatible_sample_observed';
+const assessment=(n,compatible)=>n===0?'unobserved':compatible===0?'observed_not_compatible':compatible<n?'mixed_compatibility_observed':'compatible_sample_observed';
 export function auditApiSchema(source,payload,{now=Date.now(),origin='captured',responseSha256=null}={}){
  if(!Number.isFinite(now))throw Error('invalid_audit_time');
  const data=readSeoData(source),cup=data.cupTournaments.find(c=>c.id==='mmbelwaCup');
@@ -82,22 +82,25 @@ export function auditApiSchema(source,payload,{now=Date.now(),origin='captured',
   registered:{teams:teams.byId.size,fixtures:fixtures.length,players:players.byId.size},
   limitations:['one_latest_40_snapshot_not_complete_history','compatible_samples_are_not_verified_api_contract','no_operating_state_or_publication_or_delivery_verified']};
  if(!object(payload)||!Array.isArray(payload.items)||payload.items.length>40)return {...report,status:'invalid_api_envelope',rootTypes:inventory([payload]),coverage:[],unverified:['api_envelope','all_cup_fields'],stages:{}};
- const items=payload.items,allMatches=[],candidateRows=[],candidateItems=new Set(),classifications=new Map(),gateReasons=new Map(),codes=new Map(),statuses=new Map(),rounds=new Map(),teamNames=new Map();
+ const items=payload.items,allMatches=[],candidateRows=[],candidateItems=new Set(),classifications=new Map(),gateReasons=new Map(),codes=new Map(),statuses=new Map(),rounds=new Map(),teamNames=new Map(),allCompetitionCodes=new Map(),announcementRows=[];
  const ownEvents=[],ownScorers=[],ownLineups=[],ownLineupPlayers=[],notices=[],sourceIds=new Map();
  let announcements=0,malformedItems=0,malformedMatchLists=0,clubMatches=0,clubFinals=0,clubScorerMatches=0,clubLineupMatches=0,nonClubPlayerPayloads=0;
  for(const [itemIndex,item] of items.entries()){
   if(!object(item)){malformedItems++;continue;}
   if(present(item.rawUpdateId))inc(sourceIds,String(item.rawUpdateId));
   const list=item.structured?.matches;
+  if(present(item.structured?.competition?.code))inc(allCompetitionCodes,label(item.structured.competition.code)??'[invalid_code]');
   if(list!=null&&!Array.isArray(list)){malformedMatchLists++;}
+  if(Array.isArray(list)&&list.length>200)return {...report,status:'invalid_api_envelope',rootTypes:inventory([payload]),coverage:[],unverified:['oversized_match_list','all_cup_fields'],stages:{}};
   if(!Array.isArray(list)||!list.length){
    const classification=classifyCompetition(item,{});inc(classifications,classification);
-   if(['candidate','code_requires_review'].includes(classification)||cupNamed(item.structured?.competition?.code)||cupNamed(item.structured?.competition?.name)||cupNamed(item.latestObservation?.text)){announcements++;candidateItems.add(item);}
+   if(['candidate','code_requires_review'].includes(classification)||cupNamed(item.structured?.competition?.code)||cupNamed(item.structured?.competition?.name)||cupNamed(item.latestObservation?.text)){announcements++;candidateItems.add(item);announcementRows.push({itemIndex,source:/^\d{1,20}$/.test(String(item.rawUpdateId??''))?String(item.rawUpdateId):null,classification,competitionCode:label(item.structured?.competition?.code),reason:'announcement_requires_review'});}
    continue;
   }
   for(const [index,m] of list.entries()){
    if(!object(m)){inc(classifications,'invalid_match');continue;}
    allMatches.push(m);
+   if(present(m.competitionCode))inc(allCompetitionCodes,label(m.competitionCode)??'[invalid_code]');
    const classification=classifyCompetition(item,m);inc(classifications,classification);
    const gate=competitionGate(item,m);
    // Broad observation is NOT permission to write: include unknown code and
@@ -146,8 +149,8 @@ export function auditApiSchema(source,payload,{now=Date.now(),origin='captured',
  const coverage=[
   ['cup_match',rows.length,rows.filter(r=>r.gate==='provisional_gate_accepted').length],
   ['competition_code',codeRows.length,codeRows.filter(x=>x.row.gate==='provisional_gate_accepted').length],
-  ['source_timestamp',rows.filter(r=>r.sourceTimestampCompatible).length,rows.filter(r=>r.sourceFresh).length],
-  ['team_pair',rows.filter(r=>r.homeId||r.awayId).length,rows.filter(r=>r.homeId&&r.awayId&&r.homeId!==r.awayId).length],
+  ['source_timestamp',candidateRows.filter(x=>present(x.item.sourceTimestamp)).length,rows.filter(r=>r.sourceFresh).length],
+  ['team_pair',matches.filter(m=>present(m.homeTeam)||present(m.awayTeam)).length,rows.filter(r=>r.homeId&&r.awayId&&r.homeId!==r.awayId).length],
   ['round_fixture',rows.filter((r,i)=>present(matches[i].roundText)).length,rows.filter(r=>r.fixtureIds.length===1&&!r.provisionalFixture).length],
   ['date',matches.filter(m=>present(m.dateText)).length,rows.filter(r=>r.dateCompatible).length],
   ['time',matches.filter(m=>present(m.timeText)).length,rows.filter(r=>r.timeCompatible).length],
@@ -175,7 +178,7 @@ export function auditApiSchema(source,payload,{now=Date.now(),origin='captured',
  const executed=Object.values(stages).every(s=>s.execution==='executed');
  const status=!rows.length?'no_cup_match_data':!executed?'engine_comparison_error':!rows.some(r=>r.gate==='provisional_gate_accepted')?'cup_evidence_requires_review':'partial_observation';
  return {...report,status,summary:{items:items.length,allMatches:allMatches.length,cupEvidenceRows:rows.length,cupAnnouncements:announcements,malformedItems,malformedMatchLists,clubMatches,clubFinals,clubScorerMatches,clubLineupMatches,nonClubPlayerPayloadsExcluded:nonClubPlayerPayloads,duplicateSourceIds:[...sourceIds.values()].filter(n=>n>1).length},
-  classifications:counts(classifications),gateReasons:counts(gateReasons),competitionCodes:counts(codes),statuses:counts(statuses),roundLabels:counts(rounds),
+  classifications:counts(classifications),gateReasons:counts(gateReasons),competitionCodes:counts(codes),allCompetitionCodes:counts(allCompetitionCodes),announcements:announcementRows,statuses:counts(statuses),roundLabels:counts(rounds),
   teamNames:[...teamNames].map(([k,count])=>{const [name,internalId]=JSON.parse(k);return {name,internalId,count};}),rows,
   inventory:{global:inventory([payload]),cupMatches:inventory(matches),clubEvents:inventory(ownEvents),clubScorers:inventory(ownScorers),clubLineups:inventory(ownLineups),clubLineupPlayers:inventory(ownLineupPlayers)},
   fields:{posts:fieldStats(posts,{rawUpdateId:rule('nonempty string or safe integer',v=>typeof v==='string'&&!!v.trim()||integer(v)),sourceTimestamp:rule('ISO timestamp with zone',timestamp),structured:obj,latestObservation:obj}),
@@ -187,5 +190,5 @@ export function auditApiSchema(source,payload,{now=Date.now(),origin='captured',
    clubLineups:fieldStats(ownLineups,{team:strings,starters:rule('11 players',v=>Array.isArray(v)&&v.length===11),bench:rule('0–12 players',v=>Array.isArray(v)&&v.length<=12),formation:strings,captain:obj}),
    clubLineupPlayers:fieldStats(ownLineupPlayers,{name:rule('registered player with corroborating fields',(v,p)=>!!players.resolve(p)),number:optionalNumber,internalPlayerId:strings}),
    notices:fieldStats(notices,{subject:strings,field:strings,old_value:strings,new_value:strings})},
-  coverage,unverified:coverage.map(x=>x.field),missingEvidence:coverage.filter(x=>!x.samples||!x.compatible).map(x=>x.field),stages};
+  coverage,unverified:coverage.map(x=>x.field),missingEvidence:coverage.filter(x=>!x.samples||!x.compatible).map(x=>x.field),incompatibleEvidence:coverage.filter(x=>x.samples>x.compatible).map(x=>x.field),stages};
 }
