@@ -22647,3 +22647,10 @@ button.match-status:focus-visible {
 @media (max-width: 1199px) {
   #nmCupPanel.nmc-dual:not(.nmc-live-feed) > .nmc-sec { align-self: stretch; }
 }
+
+/* PC 컵 요약 카드: 구분선은 고정하고 오른쪽 텍스트만 2px 이동. */
+@media (min-width: 1200px) {
+  #nmCupPanel.nmc-dual:not(.nmc-live-feed) .nmc-pc-head b,
+  #nmCupPanel.nmc-dual:not(.nmc-live-feed) .nmc-pc-stage,
+  #nmCupPanel.nmc-dual:not(.nmc-live-feed) .nmc-pc-next { margin-left: 2px; }
+}
