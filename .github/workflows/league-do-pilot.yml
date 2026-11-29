@@ -1,0 +1,35 @@
+name: League Durable Object isolated pilot
+on:
+  pull_request:
+    paths:
+      - 'automation/scorer-approval/**'
+      - '.github/workflows/league-do-pilot.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install pinned local-only emulator dependencies
+        run: npm install --no-save --package-lock=false miniflare@4.20260730.0 esbuild@0.25.12
+      - name: SQLite concurrency, legacy import, restart and shadow pilot
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/do-pilot"
+          DO_PILOT_REPORT="$RUNNER_TEMP/do-pilot/report.json" node --test --test-concurrency=1 automation/scorer-approval/do-pilot/coordinator.local.mjs | tee "$RUNNER_TEMP/do-pilot/test.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: league-do-local-report
+          path: ${{ runner.temp }}/do-pilot/
+          if-no-files-found: warn
+          retention-days: 7
