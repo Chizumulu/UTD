@@ -233,3 +233,39 @@ test('malformed grouped Mafu goal corrected by prior Norman affiliation and uniq
  const h='Mafu Stars',a='Chihame All Stars',s=snap(30,[{type:'goal',team:h,players:[{name:'Norman Ndhlovu',role:'scorer'},{name:'Elia Munthali',role:'scorer'}]}],[2,1],h+' 2-1 '+a+'\n(Norman Ndhlovu x2 Elia Munthali)',[h,a]);
  const p=buildLeagueProposal([s],hist);assert.equal(p.goals.find(g=>g.name==='Norman Ndhlovu').count,2);assert.equal(p.goals.find(g=>g.name==='Elia Munthali').side,'away');assert.equal(approvalAllowed(p),false);
 });
+
+test('dated same-final structured sides plus missing-separator raw totals verify six normal goals',()=>{
+ const h='Chibavi Real Stars',a='Ekwendeni FC',text=h+' 6-0 '+a+'\n(Henderson Kanyika ×4 Clifford Chisale ×2)';
+ const earlier=snap(10,[...Array.from({length:4},()=>event(h,'Henderson Kanyika')),...Array.from({length:2},()=>event(h,'Clifford Chisale'))],[6,0],text,[h,a]);
+ const later=snap(30,[],[6,0],text,[h,a]);
+ const p=buildLeagueProposal([earlier,later],historicalScorerIndex(''));assert.equal(approvalAllowed(p),true,JSON.stringify(p.evidenceWarnings));assert.equal(p.goals.find(g=>g.name==='Henderson Kanyika').count,4);
+});
+test('score-complete rejected list can propose only a uniquely corroborated distinct historical alternative',()=>{
+ const a=snap(10,[event(home,'Earlier Player','10')],[1,0],home+' 1-0 '+away+'\n(Earlier Player)');
+ const b=snap(20,[event(home,'Earlier Player','10')],[1,0],home+' 1-0 '+away+'\n(Earlier Player)');
+ const c=snap(30,[event(home,'Later Player','20')],[1,0],home+' 1-0 '+away+'\n(Later Player)');
+ const p=buildLeagueProposal([a,b,c]);assert.equal(approvalAllowed(p),false);
+ const alt=alternateAnalysis([a,b,c],p);assert.equal(alt.goals[0].name,'Earlier Player');assert.equal(approvalAllowed(alt),false);assert.equal(alt.reanalysisSourceIds.length,2);
+ assert.equal(alternateAnalysis([a,c],buildLeagueProposal([a,c])),null);
+ assert.equal(alternateAnalysis([a,b,c],{...p,rejectedFingerprints:[scorerFingerprint(alt)]}),null);
+});
+test('same rejected scorer through registered spelling alias is never resent',()=>{
+ const p=valid(),old={...p,goals:p.goals.map(g=>g.name==="Davie Ng'oma"?{...g,name:'Davy Ngoma'}:g)};
+ const hist={canonical:n=>personKey(n)==='davyngoma'?'daviengoma':personKey(n),records:[]};
+ assert.equal(alternateAnalysis([snap(30,full,[1,5],raw)],old,hist),null);
+});
+test('ambiguous OG chronology records score transitions without inventing a scorer or beneficiary',()=>{
+ const h="M'mbelwa Warriors",a='Luviri FC',r=(n,sc,events,text)=>snap(n,events,sc,h+' '+sc.join('-')+' '+a+'\n('+text+')',[h,a],n===50?{}:{dateText:null});
+ const rows=[r(10,[2,0],[event(h,'Luke Jere',null,2)],'Luke Jere x2'),r(20,[3,0],[event(h,'Luke Jere',null,3)],'Luke Jere x3'),r(30,[5,0],[event(a,'Luke Jere',null,null,{type:'own_goal'})],'Luke Jere x4 OG'),r(40,[5,1],[...Array.from({length:4},()=>event(h,'Luke Jere')),event(h,'Makwini Phiri')],'Luke Jere x4 OG, Makwini Phiri'),r(50,[6,1],[event(h,'Luke Jere'),event(h,'Luke Jere',null,null,{type:'own_goal'}),event(h,'Makwini Phiri'),event(h,'Keston Mhone')],'Luke Jere x4 OG, Makwini Phiri, Keston Mhone')];
+ const g=[...groupLeagueSnapshots(rows).values()][0],p=buildLeagueProposal(g);assert.deepEqual(p.ownGoalTimeline.map(x=>x.score),[[2,0],[3,0],[5,0],[5,1],[6,1]]);assert.equal(p.goals.filter(g=>g.ownGoal).length,0);assert.equal(approvalAllowed(p),false);
+});
+test('actual reject of score-complete disputed list sends distinct provisional historical alternative',async()=>{
+ const a=snap(10,[event(home,'Earlier Player','10')],[1,0],home+' 1-0 '+away+'\n(Earlier Player)'),b=snap(20,[event(home,'Earlier Player','10')],[1,0],home+' 1-0 '+away+'\n(Earlier Player)'),c=snap(30,[event(home,'Later Player','20')],[1,0],home+' 1-0 '+away+'\n(Later Player)');
+ const {env,kv}=envFactory(),old=asStored(buildLeagueProposal([a,b,c]));store(kv,old);
+ await mockFetch([a,b,c],async calls=>{
+  await handleAction(await signedPayload(old.id,'reject',env),env);
+  const id=kv.get('match:'+oldKey),p=JSON.parse(kv.get('proposal:'+id));assert.notEqual(id,old.id);assert.equal(p.goals[0].name,'Earlier Player');assert.equal(approvalAllowed(p),false);
+  assert.equal(calls.filter(x=>x.url.includes('meta.invalid')&&x.body.type==='template').length,1);
+  await handleAction(await signedPayload(id,'approve',env),env);assert.equal(calls.filter(x=>x.url.endsWith('/dispatches')).length,0);
+ });
+});
