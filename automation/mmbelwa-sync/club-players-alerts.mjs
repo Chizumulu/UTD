@@ -9,7 +9,7 @@ const norm=v=>typeof v==='string'?v.normalize('NFKC').toLowerCase().replace(/[^\
 const slug=v=>v.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const score=v=>Number.isSafeInteger(v)&&v>=0;
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
-const special=f=>f.forfeit||f.postponed||f.cancelled||/^(forfeit|walk[ _-]?over|awarded|abandoned|cancelled|canceled|postponed)$/i.test(f.resultType??f.status??'');
+const special=f=>f.forfeit||f.postponed||f.cancelled||f.canceled||[f.resultType,f.status].some(v=>/^(forfeit|walk[ _-]?over|awarded|abandoned|cancelled|canceled|postponed)$/i.test(v??''));
 const present=v=>v!==null&&v!==undefined&&v!=='';
 const stamp=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(v)?Date.parse(v):NaN;
 const kickoff=f=>/^\d{4}-\d{2}-\d{2}$/.test(f.date??'')&&/^\d{2}:\d{2}$/.test(f.time??'')?Date.parse(f.date+'T'+f.time+':00+02:00'):NaN;
