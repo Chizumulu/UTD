@@ -217,3 +217,16 @@ test('actual old and new GitHub writer produce byte-identical output for legacy 
   }
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+
+test('C-6 signed approval callbacks report missing and terminal proposals without dispatch or sensitive payload logging',async()=>mockedFetch(async calls=>{
+ const old=legacy({state:'approved'}),m=mock({entries:entries(old)}),logs=[];
+ const warn=console.warn;console.warn=value=>logs.push(JSON.parse(value));
+ try{
+  await handleAction(await signedPayload(id2,'confirm',m.env),m.env);
+  await handleAction(await signedPayload(id1,'confirm',m.env),m.env);
+ }finally{console.warn=warn;}
+ assert.deepEqual(logs.map(x=>[x.proposalId,x.action,x.reason]),[[id2,'confirm','proposal_missing'],[id1,'confirm','terminal_or_inflight_state']]);
+ assert.equal(calls.length,0);assert.equal(m.writes.length,0);
+ assert.ok(!JSON.stringify(logs).includes(m.env.APPROVAL_SIGNING_SECRET));
+}));

@@ -905,20 +905,24 @@ async function handleAction(payload, env) {
 
   const key = "proposal:" + id;
   const raw = await env.APPROVALS.get(key);
-  if (!raw) return;
+  if (!raw) { console.warn(JSON.stringify({event:"approval_callback_blocked",proposalId:id,action:selected,reason:"proposal_missing"})); return; }
   const proposal = JSON.parse(raw);
-  if (["approved", "rejected", "dispatching", "superseded", "staging", "delivery_unknown"].includes(proposal.state)) return;
+  const blocked = reason => { if (isLeague(proposal)) console.warn(JSON.stringify({event:"league_scorer_approval_blocked",proposalId:id,action:selected,reason})); };
+  if (["approved", "rejected", "dispatching", "superseded", "staging", "delivery_unknown"].includes(proposal.state)) { blocked("terminal_or_inflight_state"); return; }
   const league = isLeague(proposal);
   const fixture=league?identity(proposal):null;
-  if(league&&!fixture)return;
+  if(league&&!fixture){blocked("fixture_identity_missing");return;}
   const lockKey = league ? "match:"+fixture : null;
-  if (lockKey && leagueLocks.has(lockKey)) return;
+  if (lockKey && leagueLocks.has(lockKey)) { blocked("fixture_locked"); return; }
   if (lockKey) leagueLocks.add(lockKey);
   try {
   if(league){
     const r=resolveHistory(await loadInventory(env.APPROVALS),{...proposal,matchKey:fixture});
-    if(r.held||r.currentId!==id||r.raw!==raw||!await unchanged(env.APPROVALS,r.checked)||await terminalMarker(env.APPROVALS,proposal))return;
-    if(proposal.scorerEvidenceVersion===2&&!await deliveryReady(env.APPROVALS,proposal))return;
+    if(r.held){blocked("history_held");return;}
+    if(r.currentId!==id){blocked("proposal_not_current");return;}
+    if(r.raw!==raw||!await unchanged(env.APPROVALS,r.checked)){blocked("kv_snapshot_changed");return;}
+    if(await terminalMarker(env.APPROVALS,proposal)){blocked("terminal_marker");return;}
+    if(proposal.scorerEvidenceVersion===2&&!await deliveryReady(env.APPROVALS,proposal)){blocked("delivery_not_ready");return;}
     // A legacy button may be acted on before the next scheduled scan.
     // Persist its fixture checkpoint before changing the old TTL-limited record.
     if(proposal.scorerEvidenceVersion!==2&&!r.history&&["reject","hold"].includes(selected)){
@@ -954,10 +958,10 @@ async function handleAction(payload, env) {
     return;
   }
   if (selected === "confirm") {
-    if (!proposal.needsReview || proposal.state !== "awaiting_confirmation") return;
+    if (!proposal.needsReview || proposal.state !== "awaiting_confirmation") { blocked("confirmation_not_expected"); return; }
   } else if (selected === "approve") {
     if (proposal.needsReview) {
-      if (proposal.state === "awaiting_confirmation") return;
+      if (proposal.state === "awaiting_confirmation") { blocked("awaiting_second_confirmation"); return; }
       if (proposal.state && proposal.state !== "held") return;
 
       const priorState = proposal.state;
@@ -985,12 +989,12 @@ async function handleAction(payload, env) {
   const [owner, repository] = String(env.GITHUB_REPOSITORY || "").split("/");
   if (!owner || !repository || !env.GITHUB_TOKEN) throw new Error("GitHub dispatch settings are incomplete");
 
-  if (league && (!await deliveryReady(env.APPROVALS,proposal)||await env.APPROVALS.get(key)!==raw||await terminalMarker(env.APPROVALS,proposal))) return;
+  if (league && (!await deliveryReady(env.APPROVALS,proposal)||await env.APPROVALS.get(key)!==raw||await terminalMarker(env.APPROVALS,proposal))) { blocked("dispatch_precondition_changed"); return; }
   const priorState = proposal.state;
   if(league){
     const reservation=makeMarker(id,fixture,"reserved");
     await env.APPROVALS.put("league-dispatch:"+id,reservation);
-    if(await env.APPROVALS.get("league-dispatch:"+id)!==reservation||!await deliveryReady(env.APPROVALS,proposal)||await env.APPROVALS.get(key)!==raw)return;
+    if(await env.APPROVALS.get("league-dispatch:"+id)!==reservation||!await deliveryReady(env.APPROVALS,proposal)||await env.APPROVALS.get(key)!==raw){blocked("dispatch_reservation_changed");return;}
   }else{
     proposal.state = "dispatching";
     await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
