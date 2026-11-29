@@ -140,6 +140,65 @@ try{
     await analyticsScreen(page,'home',{entry_type:'entry'});
     assert.equal((await analyticsEvents(page)).length,1,'initial home must count once');
    });
+   if(base.hostname==='127.0.0.1') await run(label+' live scorer duplicate regression',async()=>{
+    const result=await page.evaluate(()=>{
+     const h='Chihame All Stars FC',a='Raiply FC';
+     const match={homeTeam:{name:h},awayTeam:{name:a},score:{home:1,away:5},status:'live',minute:30};
+     const goal=(name,minuteText,count=1,team=a)=>({type:'goal',team,minuteText,players:[{name,role:'scorer',count}]});
+     const events=[goal('Pilirani Matupi','',1,h),goal("Davie Ng'oma","8'",2),goal('Test Scorer B','11th minute',2),goal('Gracious Yassin',"15'",2)];
+     const apply=ev=>applyLeagueScorerCounts(ev,new Map());
+     const attach=(raw,score=match.score,status='live')=>attachLeagueGoalEvents([{...match,score,status}], [{homeNameEn:h,awayNameEn:a,match:{homeScore:score.home,awayScore:score.away,status,events:normalizeLeagueGoalEvents(raw)}}])[0];
+     const snapshot=attach(events.map(apply));
+     const normal=attach([goal("Davie Ng'oma","8'"),goal("Davie Ng'oma","18'"),goal("Davie Ng'oma","18th minute"),goal('Gracious Yassin',"45+2'"),goal('Gracious Yassin',"45+3'")],{home:0,away:4});
+     const brace=attach([applyLeagueScorerCounts(goal("Davie Ng'oma","8'"),new Map([[leagueScorerNameKey("Davie Ng'oma"),2]]))],{home:0,away:2});
+     const summary=attach([goal("Davie Ng'oma","8'"),goal("Davie Ng'oma",'',1),goal("Davie Ng'oma",'',3)],{home:0,away:3},'full_time');
+     const alias=attach([goal("Davie Ng'oma","8'",2,'Raiply FC'),goal("Davie Ng'oma","8th minute",2,'Raiply')],{home:0,away:1});
+     const actual=attach([
+      goal('Pilirani Matupi','',1,h),
+      ...['Raiply FC','RAIPLY'].flatMap(team=>[goal("Davie Ng'oma",'8',1,team),goal('Zakalia Mphamba','11',1,team),goal('Gracious Yassin','15',1,team)]),
+      goal("Davie Ng'oma",'',2),goal('Jason Zimba','')
+     ],{home:1,away:5},'full_time');
+     // Exercise actual renderer in an isolated DOM snapshot and restore its
+     // live window guard and original cache immediately; no API/state write.
+     const originalWindow=isLeagueMatchInLiveWindow,originalCache=leagueLiveRenderedCache;
+     const originalOrientation=normalizeLeagueMatchOrientation;
+     const wrap=document.getElementById('leagueLiveTicker'),scroller=document.getElementById('leagueLiveTickerScroller');
+     const originalHTML=scroller.innerHTML,originalDisplay=wrap.style.display,originalHidden=scroller.hidden;
+     let rows=[],actualRows=[];
+     try{
+      isLeagueMatchInLiveWindow=()=>true;
+      normalizeLeagueMatchOrientation=m=>m;
+      renderLeagueLiveTicker([snapshot]);
+      rows=[...scroller.querySelectorAll('.llt-goal-row')].map(e=>e.textContent.trim());
+      renderLeagueLiveTicker([actual]);
+      actualRows=[...scroller.querySelectorAll('.llt-goal-row')].map(e=>e.textContent.trim());
+     }finally{
+      isLeagueMatchInLiveWindow=originalWindow;
+      normalizeLeagueMatchOrientation=originalOrientation;
+      leagueLiveRenderedCache=originalCache;
+      scroller.innerHTML=originalHTML;wrap.style.display=originalDisplay;scroller.hidden=originalHidden;
+      syncMiniTableWithLive();
+     }
+     return {snapshot,normal,brace,summary,alias,rows,actual,actualRows};
+    });
+    assert.deepEqual(result.snapshot.score,{home:1,away:5});
+    assert.equal(result.snapshot.goals.filter(g=>!g.isHome).length,3);
+    assert.deepEqual(result.snapshot.goals.filter(g=>!g.isHome).map(g=>g.minuteText),["8'","11th minute","15'"]);
+    assert.equal(result.normal.goals.length,4);
+    assert.equal(result.brace.goals.length,2);
+    assert.equal(result.brace.goals.filter(g=>g.minuteText).length,1);
+    assert.equal(result.summary.goals.length,3);
+    assert.equal(result.summary.goals.filter(g=>g.minuteText).length,1);
+    assert.equal(result.alias.goals.length,1);
+    assert.equal(result.rows.length,4);
+    assert.equal(result.actual.goals.filter(g=>!g.isHome).length,5);
+    assert.equal(result.actual.goals.filter(g=>g.isHome).length,1);
+    assert.equal(result.actualRows.length,5);
+    assert.equal(result.actualRows.filter(r=>/×2/.test(r)).length,1);
+    assert.equal(result.actualRows.filter(r=>/×1/.test(r)).length,4);
+    assert.ok(result.rows.every(r=>/×1/.test(r)),'rendered duplicate scorer counts: '+JSON.stringify(result.rows));
+    console.log(label+' scorer duplicate reproduction: '+JSON.stringify({score:result.snapshot.score,rows:result.rows,normalMultiGoals:result.normal.goals.length,brace:result.brace.goals.length,summary:result.summary.goals.length,alias:result.alias.goals.length,actualRows:result.actualRows}));
+   });
    for(const [view,selector] of [['leagueRank','#leagueTableBody'],['rounds','#roundMatchList'],['scorers','#scorersTableBody'],['squad','#teamInfoRecordTab'],['report','#reportViewContent'],['predict','#predictTableBody']]){
     await run(label+' '+view,async()=>{
      await dismiss(page);

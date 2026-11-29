@@ -9406,8 +9406,17 @@
   // 2번 세어졌고, 그 결과 스코어가 2:0 → 3:0으로 잘못 올라갔습니다.
   //  - 분이 있는 골이 이미 있는 (팀, 선수)는 분 없는 요약 항목에서 제외합니다.
   //  - 분 없는 요약 이벤트에 선수가 여러 명이면 선수별 골로 풀어서 처리합니다(players[0]만 보던 문제 해결).
+  // A timed event is one observed goal, not a cumulative scorer total.
+  // Keep explicitly reported totals as untimed evidence; never clone a minute.
+  function leagueTimedGoalMinuteKey(value) {
+    const m = String(value || '').match(/(\d+)\s*(?:\+\s*(\d+))?/);
+    return m ? String(Number(m[1])) + (m[2] ? '+' + String(Number(m[2])) : '') : '';
+  }
+  function leagueExactScorerKey(value) {
+    return String(value || '').normalize('NFKC').trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+  }
   function normalizeLeagueGoalEvents(events) {
-    const hasMinute = (ev) => /\d/.test(String(ev.minuteText || ''));
+    const hasMinute = (ev) => !!leagueTimedGoalMinuteKey(ev.minuteText);
     const teamKey = (ev) => {
       const resolved = resolveLeagueTeamNameEn({ name: ev.team });
       return (resolved || String(ev.team || '').trim()).toLowerCase();
@@ -9425,6 +9434,31 @@
       return raw;
     };
 
+    // Resolve team aliases before counting timed events. A source's explicit
+    // brace/hat-trick total is cumulative, so only its unexplained remainder
+    // may be represented without a minute. A parser count alone on a timed
+    // event is not sufficient evidence of another goal.
+    const timedSeen = new Set(), prepared = [], explicitTotals = [];
+    for (const ev of events) {
+      if (!ev || ev.type !== 'goal' || !hasMinute(ev)) { prepared.push(ev); continue; }
+      const p = ev.players && ev.players[0];
+      const name = leagueExactScorerKey(p && p.name);
+      const key = teamKey(ev) + '|' + leagueTimedGoalMinuteKey(ev.minuteText) + '|' + name;
+      if (name && timedSeen.has(key)) continue;
+      if (name) timedSeen.add(key);
+      const hint = p && p._leagueScorerTotalHint;
+      if (name && Number.isInteger(hint) && hint > 1 && hint <= 9) {
+        const summaryPlayer = Object.assign({}, p, { count: hint });
+        delete summaryPlayer._leagueScorerTotalHint;
+        explicitTotals.push(Object.assign({}, ev, { minuteText: '', minute: null, players: [summaryPlayer] }));
+      }
+      if (p) {
+        const one = Object.assign({}, p, { count: 1 });
+        delete one._leagueScorerTotalHint;
+        prepared.push(Object.assign({}, ev, { players: [one] }));
+      } else prepared.push(ev);
+    }
+    events = prepared.concat(explicitTotals);
     // (팀, 선수)별로 "분이 적힌 골"이 몇 개인지 셉니다.
     const minutedCount = new Map();
     for (const ev of events) {
@@ -9437,6 +9471,17 @@
       minutedCount.set(k, (minutedCount.get(k) || 0) + ((p && p.count) || 1));
     }
 
+    const summaryTotals = new Map();
+    for (const ev of events) {
+      if (!ev || ev.type !== 'goal' || hasMinute(ev)) continue;
+      for (const p of Array.isArray(ev.players) ? ev.players : []) {
+        const tk = teamKey(ev), n = nameKeyTeam(tk, p);
+        if (!n) continue;
+        const key = tk + '|' + n;
+        const total = Number.isInteger(p.count) && p.count > 0 ? Math.min(9, p.count) : 1;
+        summaryTotals.set(key, Math.max(summaryTotals.get(key) || 0, total));
+      }
+    }
     const out = [];
     const seenMinuteless = new Set();
     for (const ev of events) {
@@ -9452,7 +9497,7 @@
         if (!n) { out.push(p ? Object.assign({}, ev, { players: [p] }) : ev); continue; }
         // 요약 게시물의 "총 N골"에는 분이 적힌 골도 이미 포함돼 있으므로, 그만큼 빼고 남은 골만 추가합니다.
         // 예) 노먼 ×3 요약 + 50' 노먼 골 1개 → 분 없는 골은 2개만 추가(총 3골).
-        const total = (p && p.count) || 1;
+        const total = summaryTotals.get(key) || 1;
         const extra = total - (minutedCount.get(key) || 0);
         if (extra <= 0) continue;
         const np = Object.assign({}, p, { count: extra });
@@ -9579,8 +9624,19 @@
       if (!p) return p;
       const inlineMul = String(p.name || '').match(/[×xX]\s*(\d+)\s*$/);
       const cleanName = String(p.name || '').replace(/\s*[×xX]\s*\d+\s*$/, '').trim();
-      const n = Math.max(inlineMul ? parseInt(inlineMul[1], 10) : 1, counts.get(leagueScorerNameKey(cleanName)) || 1);
-      if (n > 1 || cleanName !== p.name) { changed = true; return Object.assign({}, p, { name: cleanName, count: n }); }
+      const n = Math.min(9, Math.max(inlineMul ? parseInt(inlineMul[1], 10) : 1, counts.get(leagueScorerNameKey(cleanName)) || 1));
+      if (leagueTimedGoalMinuteKey(ev.minuteText)) {
+        // p.count is sometimes a cumulative or duplicated parser count.
+        // A known minute identifies a single event. Only an explicit text
+        // multiplier is retained separately for the untimed summary pass.
+        const one = Object.assign({}, p, { name: cleanName, count: 1 });
+        delete one._leagueScorerTotalHint;
+        if (n > 1) one._leagueScorerTotalHint = n;
+        changed = true;
+        return one;
+      }
+      const total = Math.max(n, Number.isInteger(p.count) && p.count > 0 ? Math.min(9, p.count) : 1);
+      if (total > 1 || cleanName !== p.name) { changed = true; return Object.assign({}, p, { name: cleanName, count: total }); }
       return p;
     });
     return changed ? Object.assign({}, ev, { players }) : ev;
@@ -9778,7 +9834,8 @@
               const mm = String(txt || '').match(/(\d+)\s*(?:\+\s*(\d+))?/);
               return mm ? (mm[2] ? `${mm[1]}+${mm[2]}` : mm[1]) : String(txt || '').trim();
             };
-            let dedupeKey = `${(scorerEv.team || '').trim().toLowerCase()}|${goalMinuteKey(scorerEv.minuteText)}|${scorerName.trim().toLowerCase()}`;
+            const resolvedGoalTeam = ev => (resolveLeagueTeamNameEn({ name: ev.team }) || String(ev.team || '').trim()).toLowerCase();
+            let dedupeKey = `${scorerEv.type === 'goal' ? resolvedGoalTeam(scorerEv) : (scorerEv.team || '').trim().toLowerCase()}|${goalMinuteKey(scorerEv.minuteText)}|${scorerName.trim().toLowerCase()}`;
             if (scorerEv.type !== 'goal') {
               const allNames = (Array.isArray(scorerEv.players) ? scorerEv.players : []).map(p => (p && p.name || '').trim().toLowerCase()).join(',');
               const descKey = String(scorerEv.description || scorerEv.text || scorerEv.detail || scorerEv.note || '').trim().toLowerCase();
@@ -9786,11 +9843,11 @@
             }
             // 같은 골이 게시물마다 철자만 다르게 적힌 경우(같은 팀·같은 분·비슷한 이름)는 같은 골로 봅니다.
             if (scorerEv.type === 'goal' && scorerName && !goalMap.has(dedupeKey)) {
-              const myTeam = (scorerEv.team || '').trim().toLowerCase();
+              const myTeam = resolvedGoalTeam(scorerEv);
               const myKey = leagueScorerNameKey(scorerName);
               for (const [k, g] of goalMap) {
                 if (g.type !== 'goal') continue;
-                if ((g.team || '').trim().toLowerCase() !== myTeam) continue;
+                if (resolvedGoalTeam(g) !== myTeam) continue;
                 if (goalMinuteKey(g.minuteText) !== goalMinuteKey(scorerEv.minuteText)) continue;
                 const gn = (g.players && g.players[0] && g.players[0].name) || '';
                 if (leagueSimilarScorerKeys(leagueScorerNameKey(gn), myKey)) { dedupeKey = k; break; }
@@ -9799,7 +9856,9 @@
             const prevEv = goalMap.get(dedupeKey);
             const evCount = (scorerEv.players && scorerEv.players[0] && scorerEv.players[0].count) || 1;
             const prevCount = (prevEv && prevEv.players && prevEv.players[0] && prevEv.players[0].count) || 1;
-            if (!prevEv || evCount > prevCount) {
+            const evHint = (scorerEv.players && scorerEv.players[0] && scorerEv.players[0]._leagueScorerTotalHint) || 0;
+            const prevHint = (prevEv && prevEv.players && prevEv.players[0] && prevEv.players[0]._leagueScorerTotalHint) || 0;
+            if (!prevEv || evCount > prevCount || (evCount === prevCount && evHint > prevHint)) {
               goalMap.set(dedupeKey, Object.assign({}, scorerEv, {
                 _ts: Math.max(ts, (prevEv && prevEv._ts) || 0),
                 _first: Math.min(ts, (prevEv && prevEv._first) || ts)
@@ -10128,7 +10187,7 @@
             _first: ev._first || 0
           };
           // 분 없는 요약 골에 "×2" 같은 배수가 있으면 그 수만큼 골을 풀어서 보여줍니다.
-          const n = Math.max(1, Math.min(9, (ev.players && ev.players[0] && ev.players[0].count) || 1));
+          const n = leagueTimedGoalMinuteKey(ev.minuteText) ? 1 : Math.max(1, Math.min(9, (ev.players && ev.players[0] && ev.players[0].count) || 1));
           return Array.from({ length: n }, () => Object.assign({}, base));
         })
         .sort((a, b) => parseMinuteForSort(a.minuteText) - parseMinuteForSort(b.minuteText));
@@ -10149,8 +10208,16 @@
       const goals = (function reconcileGoals(list) {
         const hasMin = g => /\d/.test(String(g.minuteText || ''));
         const norm = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '').replace(/h/g, '');
+        const seenTimed = new Set();
         let out = list.filter(g => {
-          if (hasMin(g)) return true;
+          if (hasMin(g)) {
+            const name = leagueExactScorerKey(g.scorer);
+            if (!name) return true;
+            const key = String(g.isHome) + '|' + leagueTimedGoalMinuteKey(g.minuteText) + '|' + name;
+            if (seenTimed.has(key)) return false;
+            seenTimed.add(key);
+            return true;
+          }
           const key = norm(g.scorer);
           if (!key) return true;
           return !list.some(o => o !== g && o.isHome !== g.isHome && norm(o.scorer) === key);
