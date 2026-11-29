@@ -247,7 +247,15 @@ function buildPrimaryLeagueProposal(snapshots){
  const alternatives=snapshots.filter(s=>s.undatedCorroboration).map(s=>{const sc=score(s.match,h,a);if(!sc)return null;return {sourceId:String(s.item.rawUpdateId??''),sourceTimestamp:s.item.sourceTimestamp,score:sc,...analyzeSnapshot(s,h,a,sc[0],sc[1],known)}}).filter(Boolean);
  // Same-score date-less observations can reveal contradictions, not authorize
  // an update. Keep both alternatives visible for administrator review.
- if(chosen&&alternatives.some(x=>x.score[0]===hs&&x.score[1]===as&&x.hasGoalEvidence&&goalSignature(x.goals)!==goalSignature(goals)&&!(chosen.complete&&x.goals.length&&compatibleSubset(x.goals,goals)&&!x.warnings.some(w=>['api_conflict','team_conflict','player_team_conflict','own_goal_side_unverified','raw_own_goal_ambiguous','same_name_both_teams','raw_structured_conflict'].includes(w)))))warnings.add('undated_same_score_conflict');
+ if(chosen&&alternatives.some(x=>{
+  if(x.score[0]!==hs||x.score[1]!==as||!x.hasGoalEvidence||goalSignature(x.goals)===goalSignature(goals))return false;
+  if(!chosen.complete||x.warnings.some(w=>['api_conflict','team_conflict','player_team_conflict','own_goal_side_unverified','raw_own_goal_ambiguous','same_name_both_teams','raw_structured_conflict','raw_text_ambiguous','raw_text_unmapped'].includes(w)))return true;
+  const s=snapshots.find(s=>s.undatedCorroboration&&String(s.item.rawUpdateId??'')===x.sourceId&&s.item.sourceTimestamp===x.sourceTimestamp);
+  if(!s)return true;
+  const raw=textCounts(s.item.latestObservation?.text,s.match,h,a,hs,as,known);
+  if(raw.status!=='absent'&&(!raw.goals?.length||!compatibleSubset(raw.goals,goals)))return true;
+  return !(compatibleSubset(x.goals,goals)&&(x.goals.length||raw.goals?.length));
+ }))warnings.add('undated_same_score_conflict');
  // Observed x4 OG pattern: retain as a *provisional normal count candidate*
  // only if an earlier same-day linked report explicitly contains at least
  // that many normal rows for this same player and team. Own-goal beneficiary
@@ -435,8 +443,8 @@ export function historicalScorerIndex(source){
    const matching=details.filter(x=>{const z=String(x.match??'').match(/^(.+?)\s+(\d+)\s*:\s*(.+?)\s+(\d+)$/);return x.round===f.round&&z&&String(f.homeKo??'').startsWith(z[1].trim())&&String(f.awayKo??'').startsWith(z[3].trim())&&Number(z[2])===f.homeScore&&Number(z[4])===f.awayScore});
    if(matching.length!==1)continue;h=matching[0].scorersHome;a=matching[0].scorersAway;
   }
-  const hl=names(h,f.homeScore),al=names(a,f.awayScore);if(!hl||!al)continue;
-  for(const [team,opponent,list] of [[f.homeEn,f.awayEn,hl],[f.awayEn,f.homeEn,al]])for(const g of list){
+  const hl=names(h,f.homeScore),al=names(a,f.awayScore);
+  for(const [team,opponent,list] of [[f.homeEn,f.awayEn,hl],[f.awayEn,f.homeEn,al]])for(const g of list??[]){
    if(g.own)continue; // own-goal attribution does not prove a player's club
    records.push({key:canonical(g.name),name:g.name,team:teamKey(team),date:f.kickoffDate});
   }
@@ -465,6 +473,7 @@ function recoverRaw(snapshots,primary,history){
  const canonical=history.canonical??personKey, h=primary.home,a=primary.away,d=primary.matchDate;
  const rows=snapshots.filter(s=>s?.item&&s?.match&&Number.isFinite(time(s.item.sourceTimestamp))&&time(s.item.sourceTimestamp)<=time(primary.sourceTimestamp)+48*3600000&&time(primary.sourceTimestamp)-time(s.item.sourceTimestamp)<=48*3600000);
  const exact=new Map(),prior=new Map(),spellings=new Map();
+ const knownSpelling=n=>spellings.has(personKey(n))||[...spellings.keys()].some(k=>canonical(k)===canonical(n));
  const add=(map,name,club)=>{const k=canonical(name),v=map.get(k)??new Set();if(k&&club){v.add(club);map.set(k,v);spellings.set(personKey(name),name)}};
  for(const r of history.records??[]){if(r.date>=d)continue;const v=prior.get(r.key)??new Set();v.add(r.team);prior.set(r.key,v);spellings.set(personKey(r.name),r.name)}
  // Same-fixture earlier scores can establish affiliation, but not final count.
@@ -486,13 +495,13 @@ function recoverRaw(snapshots,primary,history){
   for(const chunk of chunks){
    const parsed=parseName(chunk);
    const words=parsed.name.split(/\s+/);
-   if(words.length>3&&!spellings.has(personKey(parsed.name))){
-    const splits=[];for(let i=2;i<=words.length-2;i++){const l=words.slice(0,i).join(' '),r=words.slice(i).join(' ');if(spellings.has(personKey(l))&&spellings.has(personKey(r)))splits.push([l,r])}
+   if(words.length>3&&!knownSpelling(parsed.name)){
+    const splits=[];for(let i=2;i<=words.length-2;i++){const l=words.slice(0,i).join(' '),r=words.slice(i).join(' ');if(knownSpelling(l)&&knownSpelling(r))splits.push([l,r])}
     if(splits.length!==1||parsed.count!==null){tokens.length=0;break}tokens.push(...splits[0].map(name=>({name,count:1})));
    }else tokens.push({name:parsed.name,count:parsed.count??1});
   }
   if(!tokens.length)continue;
-  const goals=[];let unsupported=false,weak=false,teamConflict=false;
+  const goals=[],unknown=[];let unsupported=false,weak=false,teamConflict=false;
   for(const x of tokens){
    if(!/^[\p{L}][\p{L}'’.-]*(?:\s+[\p{L}][\p{L}'’.-]*){1,4}$/u.test(x.name)||!Number.isInteger(x.count)||x.count<1||x.count>20){unsupported=true;break}
    const k=canonical(x.name),direct=exact.get(k)??new Set(),past=prior.get(k)??new Set();
@@ -502,10 +511,31 @@ function recoverRaw(snapshots,primary,history){
    if(direct.size&&past.size===1&&!past.has(club)){teamConflict=true;break}
    if(!direct.size)weak=true;
    if(!club&&(primary.homeScore===0||primary.awayScore===0)){club=teamKey(primary.homeScore===0?a:h);weak=true}
-   const b=side(club,h,a);if(!b){unsupported=true;break}
+   const b=side(club,h,a);
+   if(club&&!b){teamConflict=true;break}
+   if(!b){unknown.push(x);continue}
    goals.push({side:b,name:x.name,count:x.count,ownGoal:false,minute:''});
   }
   if(unsupported||teamConflict||crossTeam(goals))continue;
+  // A missing name is never invented. Only names actually present in a
+  // complete raw list may be tested against the remaining score constraints.
+  // Require at least one independently scoped name and exactly one solution.
+  // Assignment by elimination is always tentative, never verified.
+  let inferred=false;
+  if(unknown.length){
+   if(!goals.length||unknown.length>8)continue;
+   const fixed=total(goals),solutions=[];
+   const visit=(i,hh,aa,arr)=>{
+    if(solutions.length>1||hh>primary.homeScore||aa>primary.awayScore)return;
+    if(i===unknown.length){if(hh===primary.homeScore&&aa===primary.awayScore)solutions.push(arr);return}
+    const x=unknown[i];
+    for(const b of ['home','away'])visit(i+1,hh+(b==='home'?x.count:0),aa+(b==='away'?x.count:0),[...arr,{side:b,name:x.name,count:x.count,ownGoal:false,minute:'',inferredSide:true}]);
+   };
+   visit(0,fixed.home,fixed.away,[]);
+   if(solutions.length!==1)continue;
+   goals.push(...solutions[0]);inferred=true;
+  }
+  if(crossTeam(goals))continue;
   const merged=aggregates(goals).map(([,g])=>g),sums=total(merged);
   if(sums.home!==primary.homeScore||sums.away!==primary.awayScore)continue;
   // A complete raw list must not erase a valid structured scorer. For a
@@ -513,12 +543,13 @@ function recoverRaw(snapshots,primary,history){
   // correct the event grouping, but the result is still provisional.
   const exactGoals=primary.goals.filter(g=>!g.ownGoal&&exact.get(canonical(g.name))?.has(teamKey(g.side==='home'?h:a)));
   if(!compatibleSubset(exactGoals,merged))continue;
-  candidates.push({goals:merged,s,weak,signature:JSON.stringify(merged.map(g=>[g.side,canonical(g.name),g.count]).sort())});
+  candidates.push({goals:merged,s,weak,inferred,signature:JSON.stringify(merged.map(g=>[g.side,canonical(g.name),g.count]).sort())});
  }
  if(!candidates.length||new Set(candidates.map(x=>x.signature)).size!==1)return null;
  const best=candidates.sort((x,y)=>time(y.s.item.sourceTimestamp)-time(x.s.item.sourceTimestamp))[0];
  if(scoreError(primary)===0)return null; // never replace an already complete list
- return {...primary,goals:best.goals.map(g=>({...g,provisional:true})),scorerSource:'historical_raw_affiliation',scorerVerified:false,needsReview:true,hasGoalEvidence:true,recoverySourceIds:[...new Set(candidates.map(x=>String(x.s.item.rawUpdateId??'')))],evidenceWarnings:[...new Set([...primary.evidenceWarnings.filter(x=>x!=='score_mismatch'),'historical_affiliation_candidate'])],reviewWarnings:['잠정 복원: 원문 득점 횟수와 이전 소속 근거 또는 무실점 팀 조건 대조. 공식 득점자 확인 필요 — 승인 불가']};
+ const inferred=candidates.some(x=>x.inferred);
+ return {...primary,goals:best.goals.map(g=>({...g,provisional:true})),scorerSource:'historical_raw_affiliation',scorerVerified:false,needsReview:true,hasGoalEvidence:true,recoverySourceIds:[...new Set(candidates.map(x=>String(x.s.item.rawUpdateId??'')))],evidenceWarnings:[...new Set([...primary.evidenceWarnings.filter(x=>x!=='score_mismatch'),'historical_affiliation_candidate',...(inferred?['side_inferred_from_unique_remainder']:[])])],reviewWarnings:[inferred?'잠정 복원: 원문에 실제 등장한 선수의 소속 일부를 유일한 잔여 점수 조건으로 추정. 소속 확인 필요 — 승인 불가':'잠정 복원: 원문 득점 횟수와 이전 소속 근거 또는 무실점 팀 조건 대조. 공식 득점자 확인 필요 — 승인 불가']};
 }
 
 export function buildLeagueProposal(snapshots,history){

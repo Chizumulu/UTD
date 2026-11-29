@@ -201,3 +201,35 @@ test('reject raw historical candidate: same existing input improves missing coun
  const previous=buildLeagueProposal([s]),p=alternateAnalysis([s],previous,hist);
  assert.equal(p.reanalysisMethod,'historical_raw_affiliation');assert.equal(p.goals.length,2);assert.equal(approvalAllowed(p),false);assert.equal(alternateAnalysis([s],p,hist),null);
 });
+
+test('unique remaining score can assign named unknown only provisionally; known names not assigned by list order',()=>{
+ const hist={canonical:personKey,records:[{key:personKey('Known Player'),name:'Known Player',team:'chihame all stars',date:'2026-11-01'}]};
+ const s=snap(30,[],[2,1],home+' 2-1 '+away+'\n(Unknown Player, Known Player x2)');
+ const p=buildLeagueProposal([s],hist);assert.equal(p.goals.find(g=>g.name==='Unknown Player').side,'away');assert.equal(p.goals.find(g=>g.name==='Unknown Player').inferredSide,true);assert.equal(approvalAllowed(p),false);
+});
+test('ambiguous remaining assignment cannot choose between two unknown named scorers',()=>{
+ const hist={canonical:personKey,records:[{key:personKey('Known Player'),name:'Known Player',team:'chihame all stars',date:'2026-11-01'}]};
+ const s=snap(30,[],[2,1],home+' 2-1 '+away+'\n(Known Player, Unknown Player, Other Player)');
+ assert.equal(buildLeagueProposal([s],hist).goals.length,0);
+});
+test('missing comma between explicit alias and known adjacent name is parsed without fuzzy matching',()=>{
+ const hist={canonical:n=>personKey(n)==='jasanzimba'?'jasonzimba':personKey(n),records:[{key:'jasonzimba',name:'Jason Zimba',team:'raiply',date:'2026-11-01'},{key:'limbanikamanga',name:'Limbani Kamanga',team:'raiply',date:'2026-11-01'}]};
+ const p=buildLeagueProposal([snap(30,[],[0,2],home+' 0-2 '+away+'\n(Jasan Zimba Limbani Kamanga)')],hist);
+ assert.equal(p.goals.length,2);assert.ok(p.goals.every(g=>g.side==='away'));assert.equal(approvalAllowed(p),false);
+});
+test('score-only fixture never creates unnamed goals and third-club conflict never assigned by elimination',()=>{
+ const hist={canonical:personKey,records:[{key:'knownplayer',name:'Known Player',team:'chihame all stars',date:'2026-11-01'},{key:'otherplayer',name:'Other Player',team:'luviri',date:'2026-11-01'}]};
+ assert.equal(buildLeagueProposal([snap(30,[],[3,0],home+' 3-0 '+away)],hist).goals.length,0);
+ assert.equal(buildLeagueProposal([snap(30,[],[1,1],home+' 1-1 '+away+'\n(Known Player, Other Player)')],hist).goals.length,0);
+});
+test('raw-only older partial subset does not block a later complete final, contradictory raw still blocks',()=>{
+ const older=snap(10,[],[2,0],home+' 2-0 '+away+'\n(Known Player)',[home,away],{dateText:null});
+ const later=snap(30,[event(home,'Known Player'),event(home,'Other Player')],[2,0],home+' 2-0 '+away+'\n(Known Player, Other Player)');
+ let group=[...groupLeagueSnapshots([older,later]).values()][0];assert.equal(approvalAllowed(buildLeagueProposal(group)),true);
+ const wrong={...older,item:{...older.item,latestObservation:{text:home+' 2-0 '+away+'\n(Wrong Player)'}}};group=[...groupLeagueSnapshots([wrong,later]).values()][0];assert.equal(approvalAllowed(buildLeagueProposal(group)),false);
+});
+test('malformed grouped Mafu goal corrected by prior Norman affiliation and unique raw remainder',()=>{
+ const hist={canonical:personKey,records:[{key:personKey('Norman Ndhlovu'),name:'Norman Ndhlovu',team:'mafu stars',date:'2026-11-01'}]};
+ const h='Mafu Stars',a='Chihame All Stars',s=snap(30,[{type:'goal',team:h,players:[{name:'Norman Ndhlovu',role:'scorer'},{name:'Elia Munthali',role:'scorer'}]}],[2,1],h+' 2-1 '+a+'\n(Norman Ndhlovu x2 Elia Munthali)',[h,a]);
+ const p=buildLeagueProposal([s],hist);assert.equal(p.goals.find(g=>g.name==='Norman Ndhlovu').count,2);assert.equal(p.goals.find(g=>g.name==='Elia Munthali').side,'away');assert.equal(approvalAllowed(p),false);
+});
