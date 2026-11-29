@@ -462,6 +462,119 @@ try{
  });
 
  // Dedicated draw verification on the real PR Pages build. No production data or network writes.
+
+ // Scope the home cup-summary regression to the built PR artifact.
+ if(base.hostname==='127.0.0.1')for(const width of [390,1280,1440])for(const lang of ['ko','en']){
+  const mobile=width===390,label='cup-summary-'+width+'-'+lang;
+  await run(label+' compact names, unchanged crests and aligned cards',async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:mobile?844:900},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage(),faults=[];p.on('pageerror',e=>faults.push(e.message));
+   const root=p.locator('#nmCupPanel');
+   const report={viewport:width,language:lang,actual:null,checks:{},screenshots:[],pageErrors:faults};
+   const capture=async(name,locator)=>{
+    const file=label+name+'.png';
+    try{
+     if(locator)await locator.screenshot({path:join(out,file),animations:'disabled',timeout:8000});
+     else await p.screenshot({path:join(out,file),animations:'disabled',timeout:8000});
+     report.screenshots.push(file);
+    }catch(e){(report.captureErrors??=[]).push(String(e.message));}
+   };
+   const measure=()=>p.evaluate(()=>{
+     const el=document.querySelector('#nmCupPanel'),rect=x=>{const r=x.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}};
+     return {viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,panel:rect(el),
+      pc:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,head:rect(n.querySelector('.nmc-pc-head b')),stage:rect(n.querySelector('.nmc-pc-stage')),next:rect(n.querySelector('.nmc-pc-next')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),divider:parseFloat(getComputedStyle(n,'::after').left),overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
+      mobile:[...el.querySelectorAll(':scope > .nmc-sec')].map(n=>({cup:n.dataset.cup,box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,body:rect(n.querySelector('.nmc-body')),button:rect(n.querySelector('.nmc-btn')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),alignSelf:getComputedStyle(n).alignSelf,transform:getComputedStyle(n).transform,overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
+      original:cupTournaments.find(c=>c.id==='mmbelwaCup').rounds[1].matches[13].home};
+   });
+   const activate=async cup=>{
+    await p.evaluate(id=>{const el=document.querySelector('#nmCupPanel');el.querySelectorAll(':scope > .nmc-sec').forEach(n=>{n.classList.toggle('is-active',n.dataset.cup===id);n.classList.remove('is-leaving');});},cup);
+    await visible(p,'#nmCupPanel .nmc-sec.is-active .nmc-opp');
+    await p.waitForTimeout(250);
+   };
+   try{
+    const url=new URL(base.href);url.searchParams.set('lang',lang);
+    await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await visible(p,'#nmCupPanel.nmc-dual:not(.nmc-live-feed)');
+    await p.evaluate(async()=>{await document.fonts.ready;});
+    const expected=lang==='ko'?'친테체 UTD':'Chintheche UTD';
+    await p.waitForFunction(()=>Array.from(document.querySelectorAll('#nmCupPanel img.nmc-logo')).every(i=>i.complete),null,{timeout:20000});
+    const actual=await measure();report.actual=actual;
+    if(mobile){
+     // Capture both resting states before assertions, even if the layout is defective.
+     await activate('faCup2627');
+     report.faActive=await measure();
+     await capture('-fa',root);
+     await activate('mmbelwaCup');
+     report.mmbelwaActive=await measure();
+    }
+    await capture('',root);
+    assert.equal(actual.original,'Chintheche United FC','formal name was modified');
+    assert.ok(actual.document<=actual.viewport+8,'document overflow');
+    assert.equal(actual.pc[1].opp,expected,'PC summary abbreviation');
+    assert.equal(actual.mobile.find(n=>n.cup==='mmbelwaCup').opp,expected,'mobile summary abbreviation');
+    if(!mobile){
+     assert.equal(actual.pc.length,2);
+     assert.ok(Math.abs(actual.pc[0].box.height-actual.pc[1].box.height)<=1,'summary cards unequal height');
+     const logoSize=width<1400?40:46,offset=width<1400?51:58;
+     for(const row of actual.pc){
+      assert.ok(row.logoLoaded,'cup crest missing');
+      assert.ok(Math.abs(row.logo.width-logoSize)<=1&&Math.abs(row.logo.height-logoSize)<=1,'crest size changed');
+      assert.ok(Math.abs(row.head.x-row.box.x-offset)<=1,'left area not compacted');
+      assert.ok(row.logo.right<=row.box.x+row.divider+1,'crest overlaps divider');
+      assert.ok(row.head.x>row.box.x+row.divider,'text overlaps divider');
+      assert.ok(Math.abs((row.logo.y+row.logo.height/2)-(row.box.y+row.box.height/2))<=2,'crest not vertically centered');
+      assert.ok(row.next.right<=row.box.right+1&&!row.overflow,'summary card overflow');
+     }
+     report.checks.pcLayout=true;
+    }else{
+     assert.equal(actual.mobile.length,2);
+     for(const state of [report.faActive,report.mmbelwaActive]){
+      const [first,second]=state.mobile;
+      assert.ok(Math.abs(first.box.height-second.box.height)<=1,'mobile slide heights differ: '+JSON.stringify(state.mobile));
+      assert.ok(Math.abs(first.box.y-second.box.y)<=1,'mobile slide positions differ: '+JSON.stringify(state.mobile));
+      for(const row of state.mobile){
+       assert.ok(row.alignSelf==='stretch','mobile slide is not stretched');
+       assert.ok(row.logoLoaded&&Math.abs(row.logo.width-22)<=1&&Math.abs(row.logo.height-22)<=1,'mobile crest missing or resized');
+       const center=row.box.y+row.box.height/2;
+       assert.ok(Math.abs(row.logo.y+row.logo.height/2-center)<=1.5,'mobile logo not centered');
+       assert.ok(Math.abs(row.button.y+row.button.height/2-center)<=1.5,'mobile details button not centered');
+       assert.ok(row.box.x>=state.panel.x-1&&row.box.right<=state.panel.right+1&&!row.overflow,'mobile slide overflows');
+      }
+     }
+     assert.ok(Math.abs(report.faActive.panel.height-report.mmbelwaActive.panel.height)<=1,'cup bar height changed during switching');
+     assert.ok(Math.abs(report.faActive.panel.y-report.mmbelwaActive.panel.y)<=1,'cup bar position changed during switching');
+     assert.equal((await p.locator('#nmCupPanel .nmc-sec.is-active .nmc-opp').innerText()).trim(),expected);
+     report.checks.mobileAligned=true;
+    }
+    // Real detailed draw must still display the registered name.
+    if(mobile)await p.locator('#nmCupPanel .nmc-sec.is-active .nmc-btn').click();
+    else await p.locator('#nmCupPanel .nmc-pc-item').nth(1).click();
+    await visible(p,'#cupViewContent');
+    await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
+    await visible(p,'#cupViewContent [data-cup-panel="bracket"].is-on');
+    const formal=lang==='ko'?'친테체 유나이티드 FC':'Chintheche United FC';
+    assert.ok(await p.locator('#cupViewContent [data-cup-panel="bracket"] .cup-round .cup-team > span').filter({hasText:formal}).count(),'formal name missing from detailed draw');
+    assert.deepEqual(faults,[]);
+    report.checks.formalNameAndRuntime=true;
+    assert.ok(report.screenshots.includes(label+'.png'),'summary screenshot missing');
+    if(mobile)assert.ok(report.screenshots.includes(label+'-fa.png'),'FA slide screenshot missing');
+    report.ok=true;
+   }catch(e){
+    report.ok=false;report.error=String(e.stack||e.message||e);
+    await capture('-failure',null);
+    if(!report.screenshots.includes(label+'.png')){
+     if(await root.isVisible().catch(()=>false))await capture('',root);
+     if(!report.screenshots.includes(label+'.png'))await capture('',null);
+    }
+    throw e;
+   }finally{
+    writeFileSync(join(out,label+'-report.json'),JSON.stringify(report,null,2)+'\n');
+    await ctx.close();
+   }
+  });
+ }
  if(base.hostname==='127.0.0.1')for(const mobile of [false,true]){
   const label=mobile?'mobile-390':'desktop-1440';
   await run(label+' Mmbelwa Cup confirmed draw, winner slots and FA Cup regression',async()=>{

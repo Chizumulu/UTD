@@ -22627,3 +22627,23 @@ button.match-status:focus-visible {
   .nmc-pc-head .nmc-logo { width: 40px; height: 40px; }
   .nmc-dual:not(.nmc-live-feed) .nmc-pc-item::after { left: 56px; }
 }
+
+/* 메인 컵 요약 카드 전용: 로고의 실제 크기는 유지하고 좌우 여백만 압축.
+   기존 텍스트 시작 72px → 58px (약 19.4% 축소), 좁은 PC 64px → 51px (약 20.3%).
+   모바일 회전 바 및 라이브 피드의 기존 배치를 보존합니다. */
+@media (min-width: 1200px) {
+  #nmCupPanel.nmc-dual:not(.nmc-live-feed) .nmc-pcwrap { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  #nmCupPanel.nmc-dual:not(.nmc-live-feed) .nmc-pc-item { padding-left: 6px; column-gap: 6px; align-content: center; align-items: center; }
+  #nmCupPanel.nmc-dual:not(.nmc-live-feed) .nmc-pc-item + .nmc-pc-item { margin-top: 0; }
+  #nmCupPanel.nmc-dual:not(.nmc-live-feed) .nmc-pc-item::after { left: 55px; }
+}
+@media (min-width: 1200px) and (max-width: 1399px) {
+  #nmCupPanel.nmc-dual:not(.nmc-live-feed) .nmc-pc-item { padding-left: 5px; }
+  #nmCupPanel.nmc-dual:not(.nmc-live-feed) .nmc-pc-item::after { left: 48px; }
+}
+
+/* 모바일 컵 바: 두 슬라이드가 같은 그리드 행의 전체 높이를 공유합니다.
+   긴 영문 문구로 행이 커져도 로고와 버튼은 중앙에 유지. PC/라이브 피드 제외. */
+@media (max-width: 1199px) {
+  #nmCupPanel.nmc-dual:not(.nmc-live-feed) > .nmc-sec { align-self: stretch; }
+}
