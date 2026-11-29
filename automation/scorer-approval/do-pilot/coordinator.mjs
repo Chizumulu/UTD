@@ -87,7 +87,7 @@ export class LeagueApprovalCoordinator {
   this.putMeta('import_digest',seal);this.putMeta('mode','shadow');this.audit('legacy_import');
   return {status:'imported',count:proposals.length,legacyKeys:this.one('SELECT count(*) AS n FROM legacy_keys').n,seal};
  }
- submit(p){
+ evaluate(p){
   need(validProposal(p)&&p.scorerEvidenceVersion===2&&p.matchKey===identity(p)&&stamp(p.sourceTimestamp),'invalid_candidate');
   const f=identity(p),id=this.current(f),old=id?this.get(id):null;
   need(!id||old,'missing_current');
@@ -95,6 +95,10 @@ export class LeagueApprovalCoordinator {
   if(old&&this.blocked(id))return {status:'effect_in_flight'};
   if(this.rejected(p))return {status:'rejected_repeat'};
   const prior=old?.p??null,decision=revisionDecision(prior,p);
+  return {status:decision,id,old,prior,fixture:f};
+ }
+ submit(p){
+  const assessment=this.evaluate(p),{status:decision,id,old,prior,fixture:f}=assessment;
   if(!['new','replace'].includes(decision))return {status:decision,id};
   const fresh={...p,id:crypto.randomUUID(),createdAt:now(),state:state(prior)==='held'?'held':'pending',previousProposalId:id};
   // Never trust caller lifecycle fields.
@@ -173,6 +177,7 @@ export class LeagueApprovalCoordinator {
      if(!this.active())return {status:'safe_stopped'};
      let out;
      switch(b.op){
+      case 'preview':{const r=this.evaluate(b.proposal);out={status:r.status,id:r.id??null,readOnly:true};break;}
       case 'submit':out=this.submit(b.proposal);break;
       case 'action':out=this.action(button.id,button.action);break;
       case 'resend':out=this.resend(b.id);break;

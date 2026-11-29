@@ -58,7 +58,7 @@ test('DO-1 actual workerd SQLite schema, local auth, empty initialization and re
  const r=await command(mf,{op:'inspect'});assert.equal(r.schema,'1');assert.equal(r.mode,'shadow');assert.equal(r.counts.proposals,0);
 }));
 test('DO-2 invalid evidence cannot approve, valid current signed UUID can hold, reject, or approve exactly once',()=>use(async mf=>{
- await init(mf);const p=candidate(),bad={...p,goals:[],scorerVerified:false,needsReview:true,evidenceWarnings:['score_mismatch']};
+ await init(mf);const p=candidate(),bad={...p,sourceTimestamp:stamp,goals:[],scorerVerified:false,needsReview:true,evidenceWarnings:['score_mismatch']};
  const a=await command(mf,{op:'submit',proposal:bad});await settle(mf,a.effect);
  assert.equal((await button(mf,a.id,'approve')).status,'approval_blocked');
  assert.equal((await button(mf,a.id,'hold')).status,'held');
@@ -152,7 +152,7 @@ test('DO-6 GitHub unknown effect persists and refuses any repeat dispatch',()=>u
 test('DO-7 shadow decision comparison against actual existing evidence policy, no outbound effect',async()=>{
  for(const state of ['rejected','approved','dispatching','held','pending'])await use(async mf=>{
   const p=legacy(state),n=candidate();await init(mf,entries(p));
-  const expected=revisionDecision(p,n);const got=await command(mf,{op:'submit',proposal:n});
+  const expected=revisionDecision(p,n);const before=await command(mf,{op:'inspect'});const preview=await command(mf,{op:'preview',proposal:n});assert.equal(preview.status,expected);assert.equal(preview.readOnly,true);assert.equal(preview.sqlRows.written,0);assert.deepEqual((await command(mf,{op:'inspect'})).counts,before.counts);const got=await command(mf,{op:'submit',proposal:n});
   assert.equal(got.status,['new','replace'].includes(expected)?'reserved':expected);
   assert.equal(got.productionNotifications,false);assert.equal(got.productionDispatch,false);
  });
