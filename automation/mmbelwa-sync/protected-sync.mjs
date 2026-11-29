@@ -100,13 +100,27 @@ export function planProtectedSync(source,items,{ledger,now=Date.now()}={}){
  const plan=planMmbelwaWithAdvancement(items,cup,{now});
  if(plan.blocked)return envelope(l,{decision:'held',reason:plan.reason,plan:null});
  const patches=collectPatches(plan,cup),held=[];
- if(!patches.length)return envelope(l,{decision:'no_change',held:[...(plan.resultPlan?.held??[]),...(plan.advancement?.held??[])]});
+ if(!patches.length){
+  const reasons=[...(plan.resultPlan?.held??[]),...(plan.advancement?.held??[])];
+  const conflicts=reasons.some(h=>/conflict|protected|special|ambiguous_or_missing_source/.test(h.reason));
+  return envelope(l,{decision:conflicts?'held':'no_change',held:reasons});
+ }
  const ev=evidence(plan,items,now);held.push(...ev.held);
  for(const p of patches)for(const [field,value] of Object.entries(p.changes)){
   // With no verified provenance, every populated schedule value is manual.
   // Even a valid reschedule notice needs review; never claim ownership merely
   // because a previous candidate was observed in main.
   if(RESULT_FIELDS.has(field)&&present(p.before[field])&&p.before[field]!==value)held.push({fixtureId:p.fixtureId,field,reason:'manual_existing_value_protected'});
+ }
+ // A previously observed target is not proof of automated ownership. If
+ // a human later clears or changes one of its fields, do not restore it.
+ const current=fixtureMap(cup);
+ for(const p of patches)for(const t of l.records.filter(x=>x.state==='observed_target'))for(const old of t.patches){
+  if(old.fixtureId!==p.fixtureId)continue;
+  for(const field of Object.keys(p.changes)){
+   if(Object.hasOwn(old.changes,field)&&(current.get(p.fixtureId)[field]??null)!==old.changes[field])
+    held.push({fixtureId:p.fixtureId,field,reason:'previous_target_manually_changed'});
+  }
  }
  for(const e of ev.evidence)for(const t of l.records)for(const old of t.evidence){
   if(old.fixtureId!==e.fixtureId)continue;
@@ -133,6 +147,7 @@ export function validateQueueCandidate(source,ledger,id,{now=Date.now()}={}){
  reconcile(l,source,cup,now);
  if(!['pending','retry_wait'].includes(t.state))return envelope(l,{decision:'held',reason:t.state});
  if(hash(source)!==t.baseSource||digest(cup)!==t.baseCup)return envelope(l,{decision:'held',reason:'base_changed'});
+ if(!Number.isFinite(now)||now<t.createdAt)return envelope(l,{decision:'held',reason:'invalid_validation_time'});
  if(now<t.retryAt)return envelope(l,{decision:'held',reason:'retry_not_due'});
  if(t.attempts>=MAX_ATTEMPTS)return envelope(l,{decision:'held',reason:'retry_exhausted'});
  if(now-t.createdAt>MAX_AGE||t.evidence.some(e=>e.published>now||now-e.published>MAX_AGE))return envelope(l,{decision:'held',reason:'candidate_expired'});
