@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {classifyCompetition,discoverFromSource,discover} from './discover.mjs';
 const source=readFileSync('data.js','utf8');
 const item=(text,match,code)=>({rawUpdateId:'synthetic-test-only',latestObservation:{text},structured:{competition:{code},matches:match?[match]:[]}});
@@ -102,4 +103,24 @@ test('confirmed draw has 29 unique fixtures and eight non-overlapping Round 2 ti
  for(const [n,h,a] of [[15,2,0],[16,0,1],[17,1,0],[18,0,2]])Object.assign(match(simulated,'mmbelwa-r1-'+n),{homeScore:h,awayScore:a});
  const added=['mmbelwa-r2-8','mmbelwa-r2-9'].map(id=>match(resolve(simulated),id));
  assert.deepEqual(added.map(f=>[f.home,f.away]),[[match(cup,'mmbelwa-r1-15').home,match(cup,'mmbelwa-r1-16').away],[match(cup,'mmbelwa-r1-17').home,match(cup,'mmbelwa-r1-18').away]]);
+});
+
+test('repository audit: Mmbelwa references must use stable round names and fixture IDs',()=>{
+ const files=execFileSync('git',['ls-files','-z'],{encoding:'utf8'}).split('\0').filter(p=>/\.(js|mjs|cjs|ts|html|py|ya?ml)$/.test(p));
+ const positional=/\brounds\s*(?:\?\.)?\s*\[\s*\d+/;
+ const findings=[],unsafe=[];
+ for(const path of files){
+  const content=readFileSync(path,'utf8'),related=/mmbelwa/i.test(path+'\n'+content);
+  const lines=content.split(/\r?\n/);
+  for(let i=0;i<lines.length;i++){
+   if(!positional.test(lines[i]))continue;
+   const entry=path+':'+(i+1)+': '+lines[i].trim().slice(0,200);
+   findings.push(entry);
+   // FA-only synthetic fixtures may intentionally assert an exact test-array shape.
+   if(related)unsafe.push(entry);
+  }
+ }
+ console.log('Round index audit: '+files.length+' tracked source/workflow files, '+findings.length+' positional references, '+unsafe.length+' in Mmbelwa-related files.');
+ for(const finding of findings)console.log('Round index audit: '+finding);
+ assert.deepEqual(unsafe,[],'Mmbelwa-related fixed round indices');
 });
