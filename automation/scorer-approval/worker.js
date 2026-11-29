@@ -10,6 +10,7 @@ import { scanYoutubeHighlights } from '../youtube-highlights/rss.mjs';
 import { detectForfeit } from '../forfeit-approval/detect-forfeit.mjs';
 import { planCupScorers } from '../cup-sync/plan-scorers.mjs';
 import { buildLeagueProposal, fixtureGroupKey, teamKey, scorerFingerprint, revisionDecision, approvalAllowed, fetchLeagueSupplement, groupLeagueSnapshots } from "./league-scorer-evidence.mjs";
+import { identity, isLeague, loadInventory, resolveHistory, unchanged, checkpoint, legacyCheckpoint, deliveryReady, terminalMarker, makeMarker, marker, historyKey } from "./league-kv-safety.mjs";
 const API_URL = "https://api.chizumulu.net/v1/structured?limit=40";
 const MAX_PROPOSAL_AGE_SECONDS = 60 * 60 * 24 * 14;
 const FINISHED_STATUS = /^(full[_\s-]?time|ft|finished|final|ended|completed|match[_\s-]?ended)$/i;
@@ -492,7 +493,7 @@ async function runAuthorizedResend(request, env) {
         result.results.push({ ...resultItem, status: "already_" + proposal.state, proposalId });
         continue;
       }
-      if (!proposal.kind && proposal.competition !== "faCup2627" && (proposal.scorerEvidenceVersion !== 2 || await env.APPROVALS.get("match:"+proposal.matchKey) !== proposalId)) { result.skippedCount++; result.results.push({...resultItem,status:"stale_or_legacy_proposal",proposalId}); continue; }
+      if (isLeague(proposal) && (!await deliveryReady(env.APPROVALS,proposal)||await terminalMarker(env.APPROVALS,proposal))) { result.skippedCount++; result.results.push({...resultItem,status:"stale_or_legacy_proposal",proposalId}); continue; }
       try {
         await sendApprovalMessage(proposal, env, {
           confirmation: proposal.state === "awaiting_confirmation"
@@ -832,53 +833,63 @@ function formatScorersForMessage(goals, side) {
 // an atomic distributed transaction or exactly-once delivery guarantee.
 const leagueLocks=new Set();
 async function publishLeagueRevision(proposal,env){
- const key="match:"+proposal.matchKey;
+ const fixture=identity(proposal);
+ if(!fixture||proposal.matchKey!==fixture)return "invalid_fixture_identity";
+ const key="match:"+fixture,kv=env.APPROVALS;
  if(leagueLocks.has(key))return "local_scan_busy";
  leagueLocks.add(key);
  try{
-  const keys=[key,...(proposal.legacyMatchKeys??[]).map(k=>"match:"+k)].filter((k,i,a)=>a.indexOf(k)===i);
-  const pointers=await Promise.all(keys.map(k=>env.APPROVALS.get(k)));
-  const existingIds=[...new Set(pointers.filter(Boolean))];
-  // Canonical pointer is authoritative only if all legacy pointers agree
-  // or point to a superseded/rejected ancestor of the canonical revision.
-  let currentId=pointers[0]??existingIds[0]??null;
-  if(existingIds.length>1){
-   if(!pointers[0])return "legacy_pointer_conflict";
-   const currentRaw=await env.APPROVALS.get("proposal:"+currentId);
-   if(!currentRaw)return "missing_prior_proposal";
-   const ancestors=JSON.parse(currentRaw).ancestorIds??[];
-   if(existingIds.some(id=>id!==currentId&&!ancestors.includes(id)))return "legacy_pointer_conflict";
+  const inventory=await loadInventory(kv);
+  const r=resolveHistory(inventory,proposal);
+  if(r.held)return r.held;
+  const {currentId,history}=r;
+  let existing=r.current;
+  if(existing){
+   const external=await terminalMarker(kv,existing);
+   if(external==='marker_conflict'||external==='dispatch_uncertain')return external;
+   if(external==='approved')return "terminal";
+   if(external==='rejected'&&existing.state!=='rejected')return "rejection_write_uncertain";
+   if(existing.scorerEvidenceVersion===2&& !await deliveryReady(kv,existing))return "delivery_unknown";
   }
-  const raw=currentId?await env.APPROVALS.get("proposal:"+currentId):null;
-  if(currentId&&!raw)return "missing_prior_proposal";
-  const existing=raw?JSON.parse(raw):null;
   const decision=revisionDecision(existing,proposal);
-  if(!["new","replace"].includes(decision))return decision;
-  const rejected=[...new Set([...(existing?.rejectedFingerprints??[]),...(existing?.state==="rejected"?[scorerFingerprint(existing)]:[])])];
-  const ancestors=[...new Set([...(existing?.ancestorIds??[]),...(currentId?[currentId]:[])])];
+  if(!["new","replace"].includes(decision)){
+   // Capture the old checkpoint before its 14-day keys can expire. No TTL on
+   // this compact season-scoped safety marker. No automatic pruning.
+   if(existing&&existing.scorerEvidenceVersion!==2&&!history&&await unchanged(kv,r.checked)){
+    await kv.put(r.hkey,JSON.stringify(legacyCheckpoint(existing)));
+   }
+   return decision;
+  }
+  const rejected=[...new Set([...(history?.rejectedFingerprints??[]),...(existing?.rejectedFingerprints??[]),...(existing?.state==="rejected"?[scorerFingerprint(existing)]:[])])];
+  const ancestors=[...new Set([...r.ancestors,...(currentId?[currentId]:[])])];
   if(rejected.length>12||ancestors.length>12)return "revision_limit";
   if(rejected.includes(scorerFingerprint(proposal)))return "rejected_repeat";
-  const id=crypto.randomUUID();
-  const next={...proposal,id,createdAt:new Date().toISOString(),state:"staging",ancestorIds:ancestors,rejectedFingerprints:rejected,previousProposalId:currentId};
-  const opts={expirationTtl:MAX_PROPOSAL_AGE_SECONDS};
-  await env.APPROVALS.put("proposal:"+id,JSON.stringify(next),opts);
-  // Detect a competing update/rejection before replacing the pointer.
-  const checked=await Promise.all(keys.map(k=>env.APPROVALS.get(k)));
-  if(checked.some((v,i)=>v!==pointers[i])||currentId&&await env.APPROVALS.get("proposal:"+currentId)!==raw)return "revision_race_held";
-  await env.APPROVALS.put(key,id,opts);
-  if(await env.APPROVALS.get(key)!==id)return "pointer_readback_failed";
-  if(existing&&existing.state!=="rejected")await env.APPROVALS.put("proposal:"+currentId,JSON.stringify({...existing,state:"superseded",supersededBy:id}),opts);
-  delete next.state;
-  await env.APPROVALS.put("proposal:"+id,JSON.stringify(next),opts);
-  try{
-   await sendApprovalMessage(next,env);
-  }catch(error){
-   // A network error can occur after Meta accepts a message. Do not
-   // automatically create a second ID / notification in that case.
-   await env.APPROVALS.put("proposal:"+id,JSON.stringify({...next,state:"delivery_unknown"}),opts);
-   throw error;
+  const id=crypto.randomUUID(),opts={expirationTtl:MAX_PROPOSAL_AGE_SECONDS};
+  const next={...proposal,id,createdAt:new Date().toISOString(),deliveryRequired:true,ancestorIds:ancestors,rejectedFingerprints:rejected,previousProposalId:currentId};
+  if(existing?.state==='held')next.state='held';
+  const reserve=JSON.stringify(checkpoint(next,existing,history,ancestors,rejected));
+  if(!await unchanged(kv,r.checked))return "revision_race_held";
+  // Persistent reservation BEFORE any mutable pointer or outbound message.
+  // Do not overwrite it with a second phase in the same invocation: KV has
+  // a per-key write rate limit. Distinct immutable marker keys record outcomes.
+  await kv.put(r.hkey,reserve);
+  if(await kv.get(r.hkey)!==reserve)return "reservation_readback_failed";
+  await kv.put("proposal:"+id,JSON.stringify(next),opts);
+  if(await kv.get("proposal:"+id)!==JSON.stringify(next))return "proposal_readback_failed";
+  const expected=new Map(r.checked);expected.set(r.hkey,reserve);
+  if(!await unchanged(kv,expected))return "revision_race_held";
+  await kv.put(key,id,opts);
+  if(await kv.get(key)!==id||await kv.get(r.hkey)!==reserve)return "pointer_readback_failed";
+  if(existing&&existing.state!=="rejected"){
+   await kv.put("proposal:"+currentId,JSON.stringify({...existing,state:"superseded",supersededFromState:existing.state??"pending",supersededBy:id}),opts);
   }
-  console.log(JSON.stringify({event:"whatsapp_approval_sent",matchKey:proposal.matchKey,proposalId:id,previousProposalId:currentId,scorerVerified:proposal.scorerVerified}));
+  if(await kv.get(key)!==id||await kv.get(r.hkey)!==reserve)return "pointer_readback_failed";
+  // If any operation after reservation fails, the next scan holds instead
+  // of allocating a new id. Even a crash after Meta accepts is not retried.
+  await sendApprovalMessage(next,env);
+  await kv.put("league-delivery:"+id,makeMarker(id,fixture,"sent"));
+  if(!await deliveryReady(kv,next))return "delivery_readback_failed";
+  console.log(JSON.stringify({event:"whatsapp_approval_sent",matchKey:fixture,proposalId:id,previousProposalId:currentId,scorerVerified:proposal.scorerVerified}));
   return currentId?"revised":"sent";
  }finally{leagueLocks.delete(key)}
 }
@@ -895,12 +906,18 @@ async function handleAction(payload, env) {
   if (!raw) return;
   const proposal = JSON.parse(raw);
   if (["approved", "rejected", "dispatching", "superseded", "staging", "delivery_unknown"].includes(proposal.state)) return;
-  const league = !proposal.kind && proposal.competition !== "faCup2627";
-  const lockKey = league && proposal.scorerEvidenceVersion === 2 ? "match:"+proposal.matchKey : null;
+  const league = isLeague(proposal);
+  const fixture=league?identity(proposal):null;
+  if(league&&!fixture)return;
+  const lockKey = league ? "match:"+fixture : null;
   if (lockKey && leagueLocks.has(lockKey)) return;
   if (lockKey) leagueLocks.add(lockKey);
   try {
-  if (lockKey && (await env.APPROVALS.get(lockKey) !== id || await env.APPROVALS.get(key) !== raw)) return;
+  if(league){
+    const r=resolveHistory(await loadInventory(env.APPROVALS),{...proposal,matchKey:fixture});
+    if(r.held||r.currentId!==id||r.raw!==raw||!await unchanged(env.APPROVALS,r.checked)||await terminalMarker(env.APPROVALS,proposal))return;
+    if(proposal.scorerEvidenceVersion===2&&!await deliveryReady(env.APPROVALS,proposal))return;
+  }
 
   if (selected === "hold") {
     proposal.state = "held";
@@ -910,7 +927,10 @@ async function handleAction(payload, env) {
   }
   if (selected === "reject") {
     proposal.state = "rejected";
-    if (league) { proposal.rejectionReason = "admin_rejected"; proposal.rejectedFingerprints = [...new Set([...(proposal.rejectedFingerprints??[]),scorerFingerprint(proposal)])]; }
+    if (league) {
+      proposal.rejectionReason = "admin_rejected"; proposal.rejectedFingerprints = [...new Set([...(proposal.rejectedFingerprints??[]),scorerFingerprint(proposal)])];
+      await env.APPROVALS.put("league-decision:"+id,makeMarker(id,fixture,"rejected"));
+    }
     proposal.lastActionAt = new Date().toISOString();
     await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
     return;
@@ -956,10 +976,16 @@ async function handleAction(payload, env) {
   const [owner, repository] = String(env.GITHUB_REPOSITORY || "").split("/");
   if (!owner || !repository || !env.GITHUB_TOKEN) throw new Error("GitHub dispatch settings are incomplete");
 
-  if (league && (await env.APPROVALS.get("match:"+proposal.matchKey) !== id || await env.APPROVALS.get(key) !== raw)) return;
+  if (league && (!await deliveryReady(env.APPROVALS,proposal)||await env.APPROVALS.get(key)!==raw||await terminalMarker(env.APPROVALS,proposal))) return;
   const priorState = proposal.state;
-  proposal.state = "dispatching";
-  await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
+  if(league){
+    const reservation=makeMarker(id,fixture,"reserved");
+    await env.APPROVALS.put("league-dispatch:"+id,reservation);
+    if(await env.APPROVALS.get("league-dispatch:"+id)!==reservation||!await deliveryReady(env.APPROVALS,proposal)||await env.APPROVALS.get(key)!==raw)return;
+  }else{
+    proposal.state = "dispatching";
+    await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
+  }
   const approvedProposal = { ...proposal, state: "approved", approvedAt: new Date().toISOString() };
   let response;
   try {
@@ -978,15 +1004,14 @@ async function handleAction(payload, env) {
       })
     });
   } catch (error) {
-    proposal.state = priorState;
-    await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
+    if(!league){proposal.state = priorState;await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });}
     throw error;
   }
   if (!response.ok) {
-    proposal.state = priorState;
-    await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
+    if(!league){proposal.state = priorState;await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });}
     throw new Error("GitHub dispatch failed: " + response.status + " " + (await response.text()).slice(0, 500));
   }
+  if(league)await env.APPROVALS.put("league-dispatch-result:"+id,makeMarker(id,fixture,"accepted"));
   proposal.state = "approved";
   proposal.lastActionAt = new Date().toISOString();
   await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
