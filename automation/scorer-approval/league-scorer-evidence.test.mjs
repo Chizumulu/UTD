@@ -64,3 +64,87 @@ test('actual Chihame latest dated 0:5 player allocation conflicts with earlier u
 });
 test('undated source alone and wrong Malawi day cannot authorize a fixture',()=>{const a=snap(20,full,[1,5],raw,[home,away],{dateText:null});assert.equal(groupLeagueSnapshots([a]).size,0);a.item.sourceTimestamp='2026-11-28T14:20:00Z';const p=buildLeagueProposal([...groupLeagueSnapshots([a,snap(30,full,[1,5],raw)]).values()][0]);assert.equal(p.undatedEvidence.length,0)});
 test('legitimate own goal can be assigned only from explicit player affiliation or beneficiary; normal and own goal same actual team allowed',()=>{const normal=event(home,'Example Name','10'),og=event(home,'Example Name','20',1,{type:'own_goal',players:[{name:'Example Name',role:'scorer',team:home}]});const p=buildLeagueProposal([snap(20,[normal,og],[1,1])]);assert.equal(approvalAllowed(p),true,JSON.stringify(p.evidenceWarnings));assert.equal(p.goals.find(g=>g.ownGoal).side,'away')});
+
+test('alternate analysis immediately reuses older exact evidence without waiting for a newer timestamp',()=>{
+ const p=valid(),bad={...p,goals:p.goals.slice(0,2),state:'rejected',lastActionAt:when(60)};
+ const found=alternateAnalysis([snap(30,full,[1,5],raw)],bad);
+ assert.equal(found.reanalysisMethod,'full_crosscheck');assert.equal(approvalAllowed(found),true);
+ assert.notEqual(scorerFingerprint(found),scorerFingerprint(bad));
+ assert.equal(alternateAnalysis([snap(30,full,[1,5],raw)],{...p,state:'rejected'}),null);
+});
+test('alternate independent earlier final raw and scoped teams: disputed alternative is provisional, never approval',()=>{
+ const old=snap(20,full,[1,5],raw);
+ const latest=snap(30,[event(away,'Pilira Mtape'),event(away,'Zakalia Mphamba'),event(away,'Gracious Yassin'),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')],[1,5]);
+ const initial=buildLeagueProposal([old,latest]);assert.equal(approvalAllowed(initial),false);
+ const p=alternateAnalysis([old,latest],initial);assert.equal(p.reanalysisMethod,'independent_final_raw_crosscheck');
+ assert.equal(p.goals.reduce((n,g)=>n+g.count,0),6);assert.equal(approvalAllowed(p),false);assert.ok(p.goals.every(g=>g.provisional));
+});
+test('conflicting complete alternatives never arbitrarily selected',()=>{
+ const s1=snap(10,[event(home,'One Player','10')],[1,0],home+' 1-0 '+away+'\n(One Player)');
+ const s2=snap(20,[event(home,'Two Player','10')],[1,0],home+' 1-0 '+away+'\n(Two Player)');
+ const s3=snap(30,[],[1,0]);
+ const prior={...buildLeagueProposal([s1]),goals:[]};
+ assert.equal(alternateAnalysis([s1,s2,s3],prior),null);
+});
+const envFactory=()=>{const kv=new Map();return {kv,env:{APPROVALS:{get:async k=>kv.get(k)??null,put:async(k,v)=>{kv.set(k,v)},delete:async k=>kv.delete(k)},APPROVAL_SIGNING_SECRET:'test-only-signing-key-never-production-00000000',WHATSAPP_GRAPH_URL:'https://meta.invalid',WHATSAPP_PHONE_NUMBER_ID:'test',WHATSAPP_ACCESS_TOKEN:'test',WHATSAPP_ADMIN_WA_ID:'test',WHATSAPP_TEMPLATE_NAME:'test',GITHUB_REPOSITORY:'Chizumulu/UTD',GITHUB_TOKEN:'test'}}};
+const fakeData='const roundsData = {\n round1:[{homeEn:"Other FC",awayEn:"Another FC",kickoffDate:"2026-11-01",homeScore:1,awayScore:0}]\n};\nconst scheduledRounds = {\n};';
+function items(snapshots){return snapshots.map(s=>({...s.item,structured:{competition:{code:'nrfa_league_one'},matches:[s.match]}}))}
+const oldKey='chihame all stars|raiply fc|2026-11-29';
+function asStored(p,extra={}){return {...p,id:'11111111-1111-4111-8111-111111111111',matchKey:oldKey,createdAt:new Date().toISOString(),...extra}}
+function store(kv,p){kv.set('proposal:'+p.id,JSON.stringify(p));kv.set('match:'+p.matchKey,p.id)}
+async function mockFetch(snapshots,fn){
+ const orig=globalThis.fetch,calls=[];
+ globalThis.fetch=async(url,opt={})=>{
+  const u=String(url);calls.push({url:u,method:opt.method??'GET',body:opt.body?JSON.parse(opt.body):null});
+  if(u.includes('api.chizumulu.net'))return Response.json({items:items(snapshots),nextCursor:null});
+  if(u.includes('raw.githubusercontent.com'))return new Response(fakeData);
+  if(u.includes('meta.invalid')||u.endsWith('/dispatches'))return new Response(null,{status:204});
+  throw Error('unexpected network '+u);
+ };
+ try{return await fn(calls)}finally{globalThis.fetch=orig}
+}
+test('actual Worker legacy reject immediately reanalyses unchanged source, sends new UUID and old button cannot approve',async()=>{
+ const {env,kv}=envFactory(),p=valid(),old=asStored({...p,goals:p.goals.slice(0,2),scorerEvidenceVersion:undefined,scorerVerified:undefined,needsReview:true});store(kv,old);
+ await mockFetch([snap(30,full,[1,5],raw)],async calls=>{
+  const reject=await signedPayload(old.id,'reject',env);await handleAction(reject,env);
+  const id=kv.get('match:'+oldKey);assert.notEqual(id,old.id);
+  assert.equal(JSON.parse(kv.get('proposal:'+old.id)).state,'rejected');
+  const next=JSON.parse(kv.get('proposal:'+id));assert.equal(next.reanalysisAttempts,1);assert.equal(approvalAllowed(next),true);
+  const sent=calls.filter(x=>x.url.includes('meta.invalid'));assert.equal(sent.length,1);assert.equal(sent[0].body.type,'template');assert.match(sent[0].body.template.components[0].parameters[0].text,/재분석 결과/);
+  await handleAction(reject,env);await handleAction(await signedPayload(old.id,'approve',env),env);
+  assert.equal(calls.filter(x=>x.url.endsWith('/dispatches')).length,0);assert.equal(calls.filter(x=>x.url.includes('meta.invalid')).length,1);
+  await handleAction(await signedPayload(id,'approve',env),env);assert.equal(calls.filter(x=>x.url.endsWith('/dispatches')).length,1);
+ });
+});
+test('no improved candidate returns one no-result text, never the same wrong template; repeated reject is inert',async()=>{
+ const {env,kv}=envFactory(),old=asStored(valid());store(kv,old);
+ await mockFetch([snap(30,full,[1,5],raw)],async calls=>{
+  const button=await signedPayload(old.id,'reject',env);await handleAction(button,env);await handleAction(button,env);
+  assert.equal(kv.get('match:'+oldKey),old.id);const messages=calls.filter(x=>x.url.includes('meta.invalid'));
+  assert.equal(messages.length,1);assert.equal(messages[0].body.type,'text');assert.match(messages[0].body.text.body,/근거가 부족/);
+ });
+});
+test('reanalysis attempt cap: no fetch or alternative after two attempts; only status',async()=>{
+ const {env,kv}=envFactory(),old=asStored(valid(),{reanalysisAttempts:2});store(kv,old);
+ await mockFetch([snap(30,full,[1,5],raw)],async calls=>{
+  await handleAction(await signedPayload(old.id,'reject',env),env);
+  assert.equal(calls.filter(x=>x.url.includes('api.chizumulu.net')).length,0);assert.equal(calls.filter(x=>x.url.includes('meta.invalid')).length,1);assert.match(calls.find(x=>x.url.includes('meta.invalid')).body.text.body,/2회/);
+ });
+});
+test('actual Worker unresolved candidate cannot approve or confirm; no dispatch',async()=>{
+ const {env,kv}=envFactory(),old=asStored({...valid(),goals:[],scorerVerified:false,needsReview:true,evidenceWarnings:['score_mismatch'],reviewWarnings:['mismatch']});store(kv,old);
+ await mockFetch([],async calls=>{
+  await handleAction(await signedPayload(old.id,'approve',env),env);
+  await handleAction(await signedPayload(old.id,'confirm',env),env);
+  assert.equal(calls.length,0);
+ });
+});
+test('scheduled scan reopens only for a genuinely new verified result and does not re-send a rejected fingerprint',async()=>{
+ const {env,kv}=envFactory(),p=valid(),old=asStored({...p,goals:p.goals.slice(0,2),state:'rejected',lastActionAt:when(20),rejectedFingerprints:[]});store(kv,old);
+ await mockFetch([],async calls=>{
+  const n={...p,matchKey:oldKey,analysisVersion:'new'};
+  assert.equal(await publishFocusedProposal(n,[],env),'revised');
+  assert.equal(calls.filter(x=>x.url.includes('meta.invalid')).length,1);
+  assert.notEqual(await publishFocusedProposal(n,[],env),'revised');
+ });
+});

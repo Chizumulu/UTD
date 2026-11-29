@@ -361,7 +361,7 @@ export function alternateAnalysis(snapshots,previous){
  }
  // A partial but demonstrably improved primary can be shown as a candidate
  // only when the score discrepancy strictly decreases and evidence exists.
- if(!approvalAllowed(primary)&&primary.hasGoalEvidence&&scoreError(primary)<priorError&&!rejected.has(scorerFingerprint(primary))){
+ if(!approvalAllowed(primary)&&primary.hasGoalEvidence&&!primary.evidenceWarnings.some(w=>['fixture_id_conflict','api_conflict','simultaneous_score_conflict','source_timestamp_missing'].includes(w))&&scoreError(primary)<priorError&&!rejected.has(scorerFingerprint(primary))){
   candidates.push({...primary,reanalysisMethod:'improved_partial_crosscheck',evidenceRank:40});
  }
  candidates.sort((a,b)=>b.evidenceRank-a.evidenceRank||scoreError(a)-scoreError(b));

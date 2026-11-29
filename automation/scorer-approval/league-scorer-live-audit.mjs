@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {parse} from 'acorn';
 import {execFileSync} from 'node:child_process';
 import vm from 'node:vm';
 import {collectPagination} from '../mmbelwa-sync/pagination-audit.mjs';
@@ -38,5 +40,45 @@ for(const t of pairs){
  reports.push({target:t.key,status:groups.length?'target_observed':'target_not_observed',observedRows:observed.length,groups,allTargetObservations:observed.map(({item,match})=>({sourceId:item.rawUpdateId,sourceTimestamp:item.sourceTimestamp,dateText:match.dateText??null,fixtureId:match.matchId??match.match_id??match.fixtureId??match.id??null,score:[match.homeScore,match.awayScore],home:match.homeTeam,away:match.awayTeam,status:match.status,matchIndex:match.index??null,sourceText:scopedText(item.latestObservation?.text,t.teams),koreanText:scopedText(item.korean?.text,t.key==='chihame_raiply'?['치하메','라이플리']:['음벨와','루비리']),events:(match.events??[]).filter(e=>/^(goal|penalt|own)/i.test(String(e.type??''))||e.players?.some(p=>/scorer/i.test(p.role??''))).map(e=>({team:e.team,side:e._side,minute:e.minuteText??e.minute,type:e.type,outcome:e.outcome??e.result??e.status??null,beneficiaryTeam:e.beneficiaryTeam??e.scoringTeam??null,players:(e.players??[]).map(p=>({name:p.name,role:p.role,count:p.count,team:p.team??p.teamName??p.club??null,ownGoal:p.ownGoal??p.isOwnGoal??null}))}))}))});
 }
 const historical=[...groupLeagueSnapshots(sourceRows(all)).values()].map(g=>{const p=buildLeagueProposal(g);if(!p)return null;const old=oldReplay(g),baseline=old.find(x=>x.score[0]===p.homeScore&&x.score[1]===p.awayScore);const previous=baseline?{...baseline,matchDate:p.matchDate}:null;const alternative=previous?alternateAnalysis(g,previous):null;const discrepancy=q=>Math.abs(q.goals.filter(x=>x.side==='home').reduce((n,x)=>n+x.count,0)-q.score[0])+Math.abs(q.goals.filter(x=>x.side==='away').reduce((n,x)=>n+x.count,0)-q.score[1]);return {fixture:p.matchKey,oldDiscrepancy:baseline?discrepancy(baseline):null,newDiscrepancy:discrepancy({goals:p.goals,score:[p.homeScore,p.awayScore]}),verified:approvalAllowed(p),reanalysis:alternative?compact(alternative):null}}).filter(Boolean);
-const report={historical,historySummary:{fixtures:historical.length,comparable:historical.filter(x=>x.oldDiscrepancy!==null).length,oldScoreMismatches:historical.filter(x=>x.oldDiscrepancy>0).length,newScoreMismatches:historical.filter(x=>x.newDiscrepancy>0).length,verified:historical.filter(x=>x.verified).length,improvedAlternatives:historical.filter(x=>x.reanalysis).length,officialTruthVerified:false},event:'league_scorer_live_audit',mode:'read_only',pages:c.pages.length,requests:c.attempts,stop:c.stop,reports,officialTruthVerified:false,productionWrites:false,notifications:false};
+const dataSource=readFileSync('data.js','utf8'),ast=parse(dataSource,{ecmaVersion:'latest',sourceType:'module'});
+const decls=new Map(ast.body.filter(n=>n.type==='VariableDeclaration').flatMap(n=>n.declarations).filter(n=>n.id.type==='Identifier').map(n=>[n.id.name,n.init]));
+function literal(n){if(!n)return null;if(n.type==='Literal')return n.value;if(n.type==='ArrayExpression')return n.elements.map(literal);if(n.type==='ObjectExpression')return Object.fromEntries(n.properties.filter(p=>p.type==='Property'&&!p.computed).map(p=>[p.key.name??p.key.value,literal(p.value)]));return null}
+const records=literal(decls.get('roundsData'))??{},scheduled=literal(decls.get('scheduledRounds'))??{},details=literal(decls.get('matchDetails'))??{};
+const person=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+function referenceList(text,score){
+ if(typeof text!=='string')return null;
+ if(/^(없음|none|-)$/i.test(text.trim()))return score===0?[]:null;
+ const list=text.split(',').map(x=>x.trim()).filter(Boolean).map(x=>{
+  const n=x.match(/\((\d+)\s*골\)/),og=/자책골|\bOG\b/i.test(x);
+  const name=x.replace(/\([^)]*\)/g,'').trim();return {name,count:n?Number(n[1]):1,ownGoal:og};
+ });
+ return list.every(g=>person(g.name))&&list.reduce((n,g)=>n+g.count,0)===score?list:null;
+}
+function findReference(p){
+ const candidates=[];
+ for(const [kind,rounds] of [['completed',records],['scheduled',scheduled]])for(const [round,fixtures] of Object.entries(rounds))for(const f of Array.isArray(fixtures)?fixtures:[]){
+  const forward=teamKey(f.homeEn)===teamKey(p.home)&&teamKey(f.awayEn)===teamKey(p.away),reverse=teamKey(f.homeEn)===teamKey(p.away)&&teamKey(f.awayEn)===teamKey(p.home);
+  if(!(forward||reverse)||f.kickoffDate!==p.matchDate||f.homeScore!==(forward?p.homeScore:p.awayScore)||f.awayScore!==(forward?p.awayScore:p.homeScore))continue;
+  let h=f.scorersHome,b=f.scorersAway;
+  if(kind==='completed'){
+   const matching=(details[round]??[]).filter(d=>{
+    const x=String(d.match??'').match(/^(.+?)\s+(\d+)\s*:\s*(.+?)\s+(\d+)$/);
+    return x&&String(f.homeKo??'').startsWith(x[1].trim())&&String(f.awayKo??'').startsWith(x[3].trim())&&Number(x[2])===f.homeScore&&Number(x[4])===f.awayScore;
+   });
+   if(matching.length!==1)continue;h=matching[0].scorersHome;b=matching[0].scorersAway;
+  }
+  const hl=referenceList(h,f.homeScore),al=referenceList(b,f.awayScore);if(!hl||!al)continue;
+  candidates.push([...hl.map(g=>({...g,side:forward?'home':'away'})),...al.map(g=>({...g,side:forward?'away':'home'}))]);
+ }
+ return candidates.length===1?candidates[0]:null;
+}
+function exactSignature(goals){const map=new Map();for(const g of goals??[]){const k=g.side+'|'+person(g.name)+'|'+Boolean(g.ownGoal);map.set(k,(map.get(k)??0)+g.count)}return JSON.stringify([...map].sort())}
+const refs=[];
+for(const g of groupLeagueSnapshots(sourceRows(all)).values()){
+ const p=buildLeagueProposal(g);if(!p)continue;const reference=findReference(p);if(!reference)continue;
+ const before=oldReplay(g).find(x=>teamKey(x.home)===teamKey(p.home)&&teamKey(x.away)===teamKey(p.away)&&x.score[0]===p.homeScore&&x.score[1]===p.awayScore);
+ refs.push({fixture:p.matchKey,baselineComparable:!!before,baselineExact:before?exactSignature(before.goals)===exactSignature(reference):null,newExact:exactSignature(p.goals)===exactSignature(reference),newVerified:approvalAllowed(p)});
+}
+const recordedReference={source:'repository data.js, not independently verified official truth',matched:refs.length,baselineComparable:refs.filter(x=>x.baselineComparable).length,baselineExact:refs.filter(x=>x.baselineExact===true).length,newExact:refs.filter(x=>x.newExact).length,newVerifiedExact:refs.filter(x=>x.newExact&&x.newVerified).length,rows:refs};
+const report={recordedReference,historical,historySummary:{fixtures:historical.length,comparable:historical.filter(x=>x.oldDiscrepancy!==null).length,oldScoreMismatches:historical.filter(x=>x.oldDiscrepancy>0).length,newScoreMismatches:historical.filter(x=>x.newDiscrepancy>0).length,verified:historical.filter(x=>x.verified).length,improvedAlternatives:historical.filter(x=>x.reanalysis).length,officialTruthVerified:false},event:'league_scorer_live_audit',mode:'read_only',pages:c.pages.length,requests:c.attempts,stop:c.stop,reports,officialTruthVerified:false,productionWrites:false,notifications:false};
 console.log(JSON.stringify(report));

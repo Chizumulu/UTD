@@ -608,7 +608,7 @@ async function scanForCompletedMatches(env) {
       if (env.FORFEIT_APPROVALS_ENABLED === "true" && !proposal.hasGoalEvidence && !events.some(e=>/^(goal|penalt|own)/i.test(String(e?.type??''))) && proposal.evidenceWarnings.every(x=>x==='score_mismatch')) {
         const signal = detectForfeit(mergedMatch, proposal.sourceText);
         if (signal && proposal.matchDate) {
-          proposal = { ...proposal, ...signal, kind: "forfeit", matchKey: "forfeit:" + [normalizeTeamIdentity(proposal.home), normalizeTeamIdentity(proposal.away)].sort().join("|") + "|" + proposal.matchDate,
+          proposal = { ...oldShape, ...signal, kind: "forfeit", matchKey: "forfeit:" + [normalizeTeamIdentity(proposal.home), normalizeTeamIdentity(proposal.away)].sort().join("|") + "|" + proposal.matchDate,
             reviewWarnings: [signal.explicit ? "몰수 관련 API 문구 감지" : "3:0 또는 0:3, 득점자 없음 — 공식 몰수 여부 확인 필요"] };
         }
       }
@@ -911,11 +911,11 @@ async function loadRecordedFixtures() {
 
 function isRecordedFixture(fixtures, home, away, date) {
   const wantedDate = normalizeMatchDate(date);
-  const wantedTeams = [normalizeTeamIdentity(home), normalizeTeamIdentity(away)].sort().join("|");
+  const wantedTeams = [teamKey(home), teamKey(away)].sort().join("|");
   if (!wantedDate || !wantedTeams.replace(/\|/g, "")) return false;
   return fixtures.some(fixture =>
     fixture.date === wantedDate &&
-    [normalizeTeamIdentity(fixture.home), normalizeTeamIdentity(fixture.away)].sort().join("|") === wantedTeams
+    [teamKey(fixture.home), teamKey(fixture.away)].sort().join("|") === wantedTeams
   );
 }
 
@@ -1291,7 +1291,7 @@ async function sendReanalysisStatus(p,env,text){
 async function reanalyzeRejected(p,env){
  const kv=env.APPROVALS,key='proposal:'+p.id;
  try{
-  if((p.reanalysisAttempts??0)>=maxReanalysis){
+  if(p.reanalysisLimitReached){
    await sendReanalysisStatus(p,env,'즉시 재분석 2회 완료. 동일 오답은 재전송하지 않고 새로운 정정 근거만 감시합니다.');return;
   }
   const first=await fetch(API_URL,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
@@ -1303,12 +1303,11 @@ async function reanalyzeRejected(p,env){
   const version=evidenceVersion(rows);
   const recorded=await loadRecordedFixtures();
   const proposal=rows.length&&!isRecordedFixture(recorded,p.home,p.away,p.matchDate)?alternateAnalysis(rows,p):null;
-  const updated={...p,reanalysisAttempts:(p.reanalysisAttempts??0)+1,lastReanalysisVersion:version};
+  const updated={...p,lastReanalysisVersion:version};
   // Re-read after network: old UUID still owns the fixture and remains rejected.
   if(await kv.get('match:'+p.matchKey)!==p.id)return;
   const raw=await kv.get(key);if(!raw||JSON.parse(raw).state!=='rejected')return;
-  await kv.put(key,JSON.stringify(updated),ttl);
-  const stored=JSON.stringify(updated);
+  const stored=raw;
   if(proposal){
    const result=await replaceFocused({...proposal,analysisVersion:version,scorerFixtureKey:fixtureIdentity(p)}, {key:p.matchKey,id:p.id,existing:updated,raw:stored},env,{reanalysis:true});
    if(result==='revised')return;
@@ -1347,7 +1346,7 @@ async function handleAction(payload, env) {
   if (selected === "reject") {
     proposal.state = "rejected";
     proposal.lastActionAt = new Date().toISOString();
-    if(league)proposal.rejectedFingerprints=fingerprints(proposal);
+    if(league){proposal.rejectedFingerprints=fingerprints(proposal);proposal.reanalysisLimitReached=(proposal.reanalysisAttempts??0)>=maxReanalysis;if(!proposal.reanalysisLimitReached)proposal.reanalysisAttempts=(proposal.reanalysisAttempts??0)+1;proposal.lastReanalysisVersion=proposal.analysisVersion??null;}
     await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
     if(league)await reanalyzeRejected(proposal,env);
     return;

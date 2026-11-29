@@ -1,0 +1,40 @@
+name: Focused league scorer reanalysis validation
+on:
+  pull_request:
+    paths:
+      - 'automation/scorer-approval/**'
+      - '.github/workflows/league-scorer-focused.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false acorn@8
+      - name: Scorer evidence and immediate rejection mock tests
+        run: node --test automation/scorer-approval/league-scorer-evidence.test.mjs
+      - name: Existing automation and live score regressions
+        run: |
+          mapfile -t files < <(find automation -name '*.test.mjs' ! -name league-scorer-evidence.test.mjs | sort)
+          node --test "${files[@]}" scripts/live-goal-dedup.test.mjs scripts/data-write-queue.test.mjs scripts/match-alert-onboarding.test.mjs scripts/push-cache-isolation.test.mjs
+      - name: Actual API and repository historical reference read-only audit
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/scorer-focused"
+          node automation/scorer-approval/league-scorer-live-audit.mjs | tee "$RUNNER_TEMP/scorer-focused/report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: league-scorer-focused-audit
+          path: ${{ runner.temp }}/scorer-focused/report.json
+          if-no-files-found: warn
+          retention-days: 7
