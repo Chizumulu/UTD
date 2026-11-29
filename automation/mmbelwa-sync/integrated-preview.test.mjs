@@ -149,3 +149,10 @@ test('workflow and Worker wiring default off, isolated read-only state queue, no
  assert.ok(w.includes('if (env.MMBELWA_PREVIEW_ENABLED === "true") tasks.push({name:"mmbelwa_preview"'));
  assert.ok(!/node:|\.put\(|method:'POST'/.test(p));
 });
+
+test('foreign-only duplicate raw source ID cannot authorize a cup result after prefiltering',()=>{
+ const foreign=item({competitionCode:'nrfa_league_one'});
+ const p=run(scheduled,[item(),foreign],{bootstrap:true,now:late});
+ assert.notEqual(p.report.resultDecision,'candidate');
+ assert.equal(p.report.transaction,null);
+});
