@@ -1,3 +1,4 @@
+import { approvalAllowed } from "./league-scorer-evidence.mjs";
 
 import fs from "node:fs";
 import { parse } from "acorn";
@@ -297,6 +298,7 @@ function archiveCompletedRounds(input) {
 // ============================================================
 
 function validateProposal(p) {
+  if(p?.scorerEvidenceVersion===2&&!approvalAllowed(p))throw Error('Unverified league scorer evidence');
   if (
     !p ||
     !p.id ||
