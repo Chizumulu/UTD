@@ -39,13 +39,13 @@ export class TransitionCoordinator extends LeagueApprovalCoordinator {
  usage(){
   const tables=['meta','transition_meta','fixtures','proposals','legacy_keys','rejected','outbox','audit','legacy_leases','imported_raw','evidence','archived_proposals'];
   const counts=Object.fromEntries(tables.map(t=>[t,this.one('SELECT count(*) AS n FROM '+t).n]));
-  const total=this.one('PRAGMA page_count')?.page_count;const size=this.one('PRAGMA page_size')?.page_size;
+  const databaseBytes=Number(this.sql.databaseSize??0);
   // Logical payload budget is independent of SQLite page overhead.
   let logicalBytes=0;
   for(const [t,cols] of [['proposals',['body']],['outbox',['body','receipt','token']],['imported_raw',['key','value']],['evidence',['body']],['archived_proposals',['body','fingerprint']],['rejected',['fingerprint']]]){
    logicalBytes+=this.one('SELECT COALESCE(SUM('+cols.map(c=>'COALESCE(length(CAST('+c+' AS BLOB)),0)').join('+')+'),0) AS n FROM '+t).n;
   }
-  return {counts,logicalBytes,pageBytes:Number(total)*Number(size),limit:Number(this.tm('quota')),retention:'retain_identity_and_effects_no_automatic_delete',physicalQuotaVerified:false};
+  return {counts,logicalBytes,pageBytes:databaseBytes,limit:Number(this.tm('quota')),retention:'retain_identity_and_effects_no_automatic_delete',physicalQuotaVerified:false};
  }
  checkQuota(extra=0){need(this.usage().logicalBytes+extra<=Number(this.tm('quota')),'storage_budget_held')}
  importMixed(snapshot,seal){
@@ -226,7 +226,7 @@ export class TransitionCoordinator extends LeagueApprovalCoordinator {
     this.checkQuota();return out;
    });
    return Response.json({...result,...safe,owner:this.owner(),epoch:this.epoch()});
-  }catch(e){return Response.json({...safe,status:'held',reason:/^[a-z0-9_]+$/.test(e?.message??'')?e.message:'transition_error'},{status:409})}
+  }catch(e){if(!/^[a-z0-9_]+$/.test(e?.message??''))console.error('LOCAL transition diagnostic:',String(e?.message??'unknown').slice(0,240));return Response.json({...safe,status:'held',reason:/^[a-z0-9_]+$/.test(e?.message??'')?e.message:'transition_error'},{status:409})}
  }
 }
 export default {async fetch(req,env){
