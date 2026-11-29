@@ -82,3 +82,9 @@ for(const g of groupLeagueSnapshots(sourceRows(all)).values()){
 const recordedReference={source:'repository data.js, not independently verified official truth',matched:refs.length,baselineComparable:refs.filter(x=>x.baselineComparable).length,baselineExact:refs.filter(x=>x.baselineExact===true).length,newExact:refs.filter(x=>x.newExact).length,newVerifiedExact:refs.filter(x=>x.newExact&&x.newVerified).length,baselineUnwarnedExact:refs.filter(x=>x.oldExactAndUnwarned===true).length,rows:refs};
 const report={recordedReference,historical,historySummary:{fixtures:historical.length,comparable:historical.filter(x=>x.oldDiscrepancy!==null).length,oldScoreMismatches:historical.filter(x=>x.oldDiscrepancy>0).length,newScoreMismatches:historical.filter(x=>x.newDiscrepancy>0).length,verified:historical.filter(x=>x.verified).length,improvedAlternatives:historical.filter(x=>x.reanalysis).length,officialTruthVerified:false},event:'league_scorer_live_audit',mode:'read_only',pages:c.pages.length,requests:c.attempts,stop:c.stop,reports,officialTruthVerified:false,productionWrites:false,notifications:false};
 console.log(JSON.stringify(report));
+
+const diagnostics=[...groupLeagueSnapshots(sourceRows(all)).values()].map(g=>{
+ const p=buildLeagueProposal(g);if(!p)return null;
+ return {fixture:p.matchKey,score:[p.homeScore,p.awayScore],home:p.home,away:p.away,old:oldReplay(g),current:compact(p),reference:findReference(p),observations:g.map(({item,match,undatedCorroboration})=>({id:item.rawUpdateId,ts:item.sourceTimestamp,date:match.dateText,status:match.status,score:[match.homeScore,match.awayScore],home:match.homeTeam,away:match.awayTeam,linked:!!undatedCorroboration,raw:scopedText(item.latestObservation?.text,[teamKey(match.homeTeam),teamKey(match.awayTeam)]),events:match.events??[]}))};
+}).filter(Boolean);
+for(const row of diagnostics)console.log(JSON.stringify({event:'fixture_diagnostic',...row}));
