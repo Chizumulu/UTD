@@ -22672,3 +22672,11 @@ button.match-status:focus-visible {
 .cup-mmbelwa-round .cup-mmbelwa-team-label { min-width: 0; }
 .cup-mmbelwa-round .cup-mmbelwa-team-name { display: block; }
 
+
+/* Mmbelwa draw only: native top scrollbar mirrors the existing lower scrollbar. */
+.cup-mmbelwa-top-scroll { overflow-x: auto; overflow-y: hidden; height: 16px; margin: 0 0 6px; scrollbar-width: thin; scrollbar-color: var(--color-text-secondary) transparent; }
+.cup-mmbelwa-top-scroll[hidden] { display: none !important; }
+.cup-mmbelwa-top-scroll > div { height: 1px; }
+.cup-toggle-mobile .mobile-cup-open { margin-left: 0; padding: 1px 4px; font-size: 9px; }
+.cup-toggle-mobile .mobile-cup-open[hidden], .cup-toggle-mobile.is-on .mobile-cup-open { display: none !important; }
+@media (max-width: 420px) { .cup-toggle-mobile:has(.mobile-cup-open:not([hidden])):not(.is-on) { gap: 3px; padding-inline: 6px; } .cup-toggle-mobile:has(.mobile-cup-open:not([hidden])):not(.is-on) .cup-toggle-icon { display: none; } }

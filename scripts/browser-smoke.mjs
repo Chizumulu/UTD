@@ -532,6 +532,28 @@ try{
  }
 
 
+ // Opening badge changes at exactly 22:00 KST without reloading.
+ if(base.hostname==='127.0.0.1')for(const width of [320,390,1440])for(const lang of ['ko','en']){
+  await run('Cup opening badge '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<881,hasTouch:width<881,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage();
+   try{
+    await p.clock.setFixedTime(new Date('2026-11-29T21:59:59+09:00'));
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    assert.equal(await p.locator('#cupSoonBadge').textContent(),lang==='ko'?'개막 전(前)':'Coming Soon');
+    assert.equal(await p.locator('#cupOpenMobileBadge').isVisible(),false);
+    await p.clock.setFixedTime(new Date('2026-11-29T22:00:00+09:00'));
+    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    const badge=p.locator(width<881?'#cupOpenMobileBadge':'#cupSoonBadge');
+    await badge.waitFor({state:'visible'});
+    assert.equal(await badge.textContent(),lang==='ko'?'개막':'Open');
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+8),'opening badge overflows document');
+    await p.locator(width<881?'#cupToggleMobile':'#cupToggleSide').screenshot({path:join(out,'cup-opening-'+width+'-'+lang+'.png'),animations:'disabled'});
+   }finally{await ctx.close();}
+  });
+ }
  // Both locales and widths: real rank text, refresh, and isolation from FA Cup.
  if(base.hostname==='127.0.0.1')for(const width of [390,1440])for(const lang of ['ko','en']){
   await run('Mmbelwa rank labels '+width+' '+lang,async()=>{
@@ -556,9 +578,20 @@ try{
      assert.ok(info.every(n=>!n.clipped));
      assert.ok(info.some(n=>n.text.includes(lang==='ko'?'클러스터 A · 1위':'Cluster A · #1')));
      assert.ok(info.some(n=>n.text.includes(lang==='ko'?'클러스터 A · 6위':'Cluster A · #6')));
-     assert.ok(info.some(n=>n.text.includes(lang==='ko'?'순위 미확인':'Rank unknown')));
+     assert.ok(info.some(n=>n.text.includes(lang==='ko'?'클러스터 C · 1위':'Cluster C · #1')));
      const expected=await p.evaluate(()=>{const live=getMiniLiveMatches();return Object.fromEntries((live.length?getLiveProjectedRanking(live).teams:getRankedTeams('all')).map((t,i)=>[t.nameEn,i+1]));});
      for(const item of info.filter(n=>n.team))assert.ok(item.text.endsWith(lang==='ko'?expected[item.team]+'위':'#'+expected[item.team]));
+     if(view==='bracket'){
+      const top=active.locator('.cup-mmbelwa-top-scroll'),bottom=active.locator('.cup-br-scroll').first();
+      await top.waitFor({state:'visible'});
+      const max=await bottom.evaluate(el=>el.scrollWidth-el.clientWidth);
+      assert.ok(max>0,'expected horizontal overflow');
+      await top.evaluate(el=>{el.scrollLeft=el.scrollWidth;});
+      await p.waitForFunction(()=>{const s=document.querySelector('.cup-mmbelwa-bracket');const a=s.querySelector('.cup-mmbelwa-top-scroll'),b=s.querySelector('.cup-br-scroll');return Math.abs(a.scrollLeft-b.scrollLeft)<=1&&b.scrollLeft>0;});
+      await bottom.evaluate(el=>{el.scrollLeft=0;});
+      await p.waitForFunction(()=>document.querySelector('.cup-mmbelwa-top-scroll').scrollLeft===0);
+      await top.evaluate(el=>{el.scrollLeft=0;});
+     }
      report.views[view]=info;
      await active.screenshot({path:join(out,label+'-'+view+'.png'),animations:'disabled',timeout:30000});
     }
@@ -811,7 +844,7 @@ try{
      for(const l of labels.filter(n=>n.canonical))assert.ok(l.text.endsWith(expectedRanks[l.canonical].rank+'위'),'wrong live rank '+l.canonical+': '+l.text);
      assert.ok(labels.some(n=>n.text.includes('클러스터 A · 1위')));
      assert.ok(labels.some(n=>n.text.includes('클러스터 A · 6위')));
-     assert.ok(labels.some(n=>n.text.includes('순위 미확인')));
+     assert.ok(labels.some(n=>n.text.includes('클러스터 C · 1위')));
      assert.equal(await scope.locator('.cup-mmbelwa-slot .cup-mmbelwa-rank,.is-tbd .cup-mmbelwa-rank').count(),0);
      return labels;
     };

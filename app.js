@@ -1583,8 +1583,30 @@
       }
       html+=box(m,X[3],cy);
     });
-    const note=ko?'플레이오프 1R은 기존 복합 상대를 선행 경기로 해석했어요. 플레이오프 2R과 1R Game 11·13·19의 후속 대진은 미확정이에요. 1R은 연결 관계에 맞춰 정렬하며 원래 경기 번호는 유지해요. 치프렘베 FC는 참가 명단과의 동일 팀 여부 확인 중이에요.':'Play-off R1 interprets the composite opponent as a feeder match. Progression from Play-off R2 and Round 1 Games 11, 13 and 19 is unconfirmed. Round 1 is arranged by feeder links; original game numbers are retained. Chiprerembe FC remains unmatched to the entry list.';
-    return '<section class="cup-bracket cup-rdraw cup-mmbelwa-bracket"><div class="cup-br-hint" aria-hidden="true"><span>'+(ko?'옆으로 밀어서 다음 라운드 보기':'Swipe sideways to see more rounds')+'</span><i>›</i></div><div class="cup-br-scroll"><div class="cup-rd-canvas" style="height:'+(HEAD+STEP*Math.max(ordered.length,po1.matches.length,po2.matches.length)+8)+'px">'+html+'</div></div><p class="cup-br-note">'+cupEsc(note)+'</p></section>';
+    const note=ko?'플레이오프 1R은 기존 복합 상대를 선행 경기로 해석했어요. 플레이오프 2R과 1R Game 11·13·19의 후속 대진은 미확정이에요. 1R은 연결 관계에 맞춰 정렬하며 원래 경기 번호는 유지해요.':'Play-off R1 interprets the composite opponent as a feeder match. Progression from Play-off R2 and Round 1 Games 11, 13 and 19 is unconfirmed. Round 1 is arranged by feeder links; original game numbers are retained.';
+    return '<section class="cup-bracket cup-rdraw cup-mmbelwa-bracket"><div class="cup-br-hint" aria-hidden="true"><span>'+(ko?'옆으로 밀어서 다음 라운드 보기':'Swipe sideways to see more rounds')+'</span><i>›</i></div><div class="cup-mmbelwa-top-scroll" role="region" aria-label="'+(ko?'대진표 가로 스크롤':'Bracket horizontal scroll')+'" tabindex="0" hidden><div></div></div><div class="cup-br-scroll"><div class="cup-rd-canvas" style="height:'+(HEAD+STEP*Math.max(ordered.length,po1.matches.length,po2.matches.length)+8)+'px">'+html+'</div></div><p class="cup-br-note">'+cupEsc(note)+'</p></section>';
+  }
+  function setupMmbelwaTopScroll(root) {
+    if (root._mmbelwaScrollObserver) root._mmbelwaScrollObserver.disconnect();
+    root._mmbelwaScrollObserver = null;
+    const section=root.querySelector('.cup-mmbelwa-bracket');
+    if (!section) return;
+    const top=section.querySelector('.cup-mmbelwa-top-scroll'), bottom=section.querySelector('.cup-br-scroll'), canvas=section.querySelector('.cup-rd-canvas');
+    if (!top || !bottom || !canvas) return;
+    const sync=()=> {
+      if (!bottom.clientWidth) return;
+      top.hidden=bottom.scrollWidth<=bottom.clientWidth+1;
+      top.firstElementChild.style.width=bottom.scrollWidth+'px';
+      top.scrollLeft=bottom.scrollLeft;
+    };
+    top.addEventListener('scroll',()=>{if(Math.abs(bottom.scrollLeft-top.scrollLeft)>1)bottom.scrollLeft=top.scrollLeft;});
+    bottom.addEventListener('scroll',()=>{if(Math.abs(top.scrollLeft-bottom.scrollLeft)>1)top.scrollLeft=bottom.scrollLeft;});
+    if (typeof ResizeObserver==='function') {
+      root._mmbelwaScrollObserver=new ResizeObserver(sync);
+      root._mmbelwaScrollObserver.observe(bottom);
+      root._mmbelwaScrollObserver.observe(canvas);
+    }
+    sync();
   }
   function cupRegionalDrawHtml(c, tiers) {
     const ko = isKorean;
@@ -2002,6 +2024,7 @@
         (t.id === 'bracket' ? bracketPanel : t.html) + '</div>';
     }).join('') + '</div>';
     root.innerHTML = html;
+    setupMmbelwaTopScroll(root);
     applyCupKrw();
     setupCupSticky();
     updateSegIndicator(document.getElementById('cupTabsWrap'));
