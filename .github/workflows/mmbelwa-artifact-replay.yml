@@ -1,0 +1,107 @@
+name: Mmbelwa independent artifact replay pilot
+on:
+  pull_request:
+    paths:
+      - 'automation/mmbelwa-sync/artifact-replay*.mjs'
+      - '.github/workflows/mmbelwa-artifact-replay.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mmbelwa-artifact-replay-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  PILOT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  PILOT_PR_NUMBER: ${{ github.event.pull_request.number }}
+jobs:
+  first:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      artifact_id: ${{ steps.state.outputs.artifact-id }}
+      artifact_digest: ${{ steps.state.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Synthetic replay and metadata regression
+        run: node --test automation/mmbelwa-sync/artifact-replay-pilot.test.mjs
+      - name: First live GET and isolated synthetic transaction
+        run: node automation/mmbelwa-sync/artifact-replay-run.mjs bootstrap
+      - name: Upload first diagnostic state
+        id: state
+        uses: actions/upload-artifact@v4
+        with:
+          name: mmbelwa-replay-state-first
+          path: ${{ runner.temp }}/mmbelwa-replay-pilot/state/*.json
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mmbelwa-replay-report-first
+          path: ${{ runner.temp }}/mmbelwa-replay-pilot/report.json
+          if-no-files-found: warn
+          retention-days: 7
+  restore:
+    needs: first
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PILOT_ARTIFACT_ID: ${{ needs.first.outputs.artifact_id }}
+      PILOT_ARTIFACT_DIGEST: ${{ needs.first.outputs.artifact_digest }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Confirm exact first artifact exists in this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          [[ "$PILOT_ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          [[ "$PILOT_ARTIFACT_DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          root="$RUNNER_TEMP/mmbelwa-replay-pilot"
+          mkdir -p "$root"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" > "$root/metadata.json"
+          jq -e --arg id "$PILOT_ARTIFACT_ID" --arg digest "sha256:$PILOT_ARTIFACT_DIGEST" '[.artifacts[] | select((.id|tostring)==$id and .name=="mmbelwa-replay-state-first" and .expired==false and .digest==$digest)] | length==1' "$root/metadata.json"
+      - name: Verify genuinely missing artifact is rejected by Actions
+        id: missing
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: mmbelwa-replay-intentionally-absent
+          path: ${{ runner.temp }}/mmbelwa-replay-pilot/absent
+      - name: Require missing artifact failure
+        env:
+          MISSING_OUTCOME: ${{ steps.missing.outcome }}
+        run: test "$MISSING_OUTCOME" = failure
+      - name: Restore first state on independent runner
+        uses: actions/download-artifact@v4
+        with:
+          name: mmbelwa-replay-state-first
+          path: ${{ runner.temp }}/mmbelwa-replay-pilot/prior
+      - name: Second live GET and nonempty transaction replay
+        run: node automation/mmbelwa-sync/artifact-replay-run.mjs restore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mmbelwa-replay-state-second
+          path: ${{ runner.temp }}/mmbelwa-replay-pilot/state/*.json
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mmbelwa-replay-report-second
+          path: ${{ runner.temp }}/mmbelwa-replay-pilot/report.json
+          if-no-files-found: warn
+          retention-days: 7
