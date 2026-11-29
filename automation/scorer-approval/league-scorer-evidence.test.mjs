@@ -48,13 +48,13 @@ test('actual API malformed keycap score header and xN raw count are normalized w
  const ev=full.map(e=>({...e,players:e.players.map(p=>p.name==="Davie Ng'oma"?{...p,name:'Davie Ngoma'}:p)}));
  const p=buildLeagueProposal([snap(30,ev,[1,5],text)]);assert.equal(approvalAllowed(p),true,JSON.stringify(p.evidenceWarnings));
 });
-test('actual Mmbelwa x4 OG source with inconsistent own-goal team: provisional four normal goals, no credited own goal, never approve',()=>{
+test('actual Mmbelwa x4 OG source with inconsistent own-goal team: repeated ambiguous rows do not establish four normal goals or any own goal, never approve',()=>{
  const h="M'mbelwa Warriors",a='Luviri FC';
  const prior=snap(20,[...Array.from({length:4},()=>event(h,'Luke Jere')),event(h,'Makwini Phiri')],[5,1],h+' 5️⃣-1️⃣ '+a+'\n(Luke Jere x4 OG, Makwini Phiri)',[h,a],{dateText:null});
  const latest=snap(30,[event(h,'Luke Jere'),event(h,'Luke Jere',null,null,{type:'own_goal'}),event(h,'Keston Mhone'),event(h,'Makwini Phiri')],[6,1],h+' 6️⃣-1️⃣ '+a+'\n(Luke Jere x4 OG,Keston Mhone, Makwini Phiri)',[h,a]);
  const groups=groupLeagueSnapshots([prior,latest]),p=buildLeagueProposal([...groups.values()][0]);
- assert.equal(p.goals.find(g=>g.name==='Luke Jere').count,4);assert.equal(p.goals.find(g=>g.name==='Luke Jere').provisional,true);
- assert.equal(p.goals.filter(g=>g.ownGoal).length,0);assert.equal(p.goals.reduce((n,g)=>n+g.count,0),6);assert.equal(approvalAllowed(p),false);assert.ok(p.evidenceWarnings.includes('raw_own_goal_ambiguous'));
+ assert.equal(p.goals.find(g=>g.name==='Luke Jere').count,1);assert.equal(p.goals.find(g=>g.name==='Luke Jere').provisional,true);
+ assert.equal(p.goals.filter(g=>g.ownGoal).length,0);assert.equal(p.goals.reduce((n,g)=>n+g.count,0),3);assert.equal(approvalAllowed(p),false);assert.ok(p.evidenceWarnings.includes('raw_own_goal_ambiguous'));
 });
 test('actual Chihame latest dated 0:5 player allocation conflicts with earlier undated final: do not invent home scorer or promote stale record',()=>{
  const latest=snap(30,[event(away,'Pilira Mtape'),event(away,'Zakalia Mphamba'),event(away,'Gracious Yassin'),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')],[1,5],'Chihame All Stars t1️⃣➖5️⃣Raiply FC\nPilira Mtape, Zakalia Mphamba, Gracious Yassin, Davie Ng\'oma, Jason Zimba)');
@@ -149,26 +149,49 @@ test('scheduled scan reopens only for a genuinely new verified result and does n
  });
 });
 
-test('observed Raiply pattern: multiple same-final posts recover provisional 1:5, not verified truth',()=>{
- const oldEvents=[event(home,'Pilirani Matupi'),event(away,'Zakalia Mphamba','11'),event(away,'Gracious Yassin','15'),event(away,"Davie Ng'oma"),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')];
- const latest=snap(30,[event(away,'Pilira Mtape'),event(away,'Zakalia Mphamba'),event(away,'Gracious Yassin'),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')],[1,5]);
- const rows=[snap(10,oldEvents,[1,5],home+' 1-5 '+away+'\nPilirani Matupi'),snap(20,oldEvents,[1,5],home+' 1-5 '+away+'\nPilirani Matupi'),latest];
- const p=buildLeagueProposal(rows),alternate=alternateAnalysis(rows,p);
- assert.equal(alternate.reanalysisMethod,'repeated_final_snapshot_candidate');assert.equal(alternate.reanalysisSourceIds.length,2);assert.equal(approvalAllowed(alternate),false);
- assert.equal(alternate.goals.find(g=>g.name==="Davie Ng'oma").count,2);assert.equal(alternate.goals.find(g=>g.side==='home').name,'Pilirani Matupi');
- assert.equal(alternateAnalysis([rows[0],latest],buildLeagueProposal([rows[0],latest])),null);
+function raiplyAuditRows(){
+ const earlier=[event(home,'Pilirani Matupi'),event(away,'Zakalia Mphamba','11'),event(away,'Gracious Yassin','15'),event(away,"Davie Ng'oma"),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')];
+ const latestNames=['Pilira Mtape','Zakalia Mphamba','Gracious Yassin',"Davie Ng'oma",'Jason Zimba'];
+ const header='Chihame  All Stars t1️⃣➖5️⃣Raiply FC\n';
+ const latest=snap(30,latestNames.map(name=>event(away,name)),[1,5],header+latestNames.join(', ')+')');
+ latest.item.postType='results';
+ return [snap(10,earlier,[1,5],header+'Pilirani Matupi',[home,away],{dateText:null}),
+  snap(20,earlier,[1,5],header+'Pilirani Matupi',[home,away],{dateText:null}),latest];
+}
+test('same-score current away list and earlier home raw/event evidence yield one provisional addition',()=>{
+ const [a,b,c]=raiplyAuditRows(),rows=[...groupLeagueSnapshots([a,b,c]).values()][0];
+ const p=buildLeagueProposal(rows);
+ assert.equal(p.scorerSource,'same_score_raw_subset');
+ assert.deepEqual(p.recoverySourceIds,['10','20']);
+ assert.deepEqual(p.goals.filter(g=>g.side==='home').map(g=>[g.name,g.count,g.provisional]),[['Pilirani Matupi',1,true]]);
+ assert.equal(p.goals.find(g=>g.name==="Davie Ng'oma").count,1);
+ assert.equal(p.goals.find(g=>g.name==='Pilira Mtape').side,'away');
+ assert.equal(approvalAllowed(p),false);
+ for(const inputs of [[a,c],[a,a,c],[{...a,match:{...a.match,awayScore:4}},b,c]]){
+  const group=[...groupLeagueSnapshots(inputs).values()][0];
+  assert.ok(buildLeagueProposal(group).goals.every(g=>g.side==='away'));
+ }
+ assert.equal(alternateAnalysis(rows,p),null);
 });
-test('actual reject can send a provisional 1:5 candidate from repeated previous evidence and cannot approve',async()=>{
- const e=[event(home,'Pilirani Matupi'),event(away,'Zakalia Mphamba','11'),event(away,'Gracious Yassin','15'),event(away,"Davie Ng'oma"),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')];
- const rows=[snap(10,e,[1,5]),snap(20,e,[1,5]),snap(30,[event(away,'Pilira Mtape'),event(away,'Zakalia Mphamba'),event(away,'Gracious Yassin'),event(away,"Davie Ng'oma"),event(away,'Jason Zimba')],[1,5])];
- const {env,kv}=envFactory(),old=asStored(buildLeagueProposal(rows));store(kv,old);
+test('real-shape rejection sends the supported home candidate once and no GitHub dispatch',async()=>{
+ const rows=raiplyAuditRows();
+ const {env,kv}=envFactory(),old=asStored(buildLeagueProposal([rows.at(-1)]));store(kv,old);
  await mockFetch(rows,async calls=>{
   await handleAction(await signedPayload(old.id,'reject',env),env);
   const id=kv.get('match:'+oldKey),p=JSON.parse(kv.get('proposal:'+id));
-  assert.notEqual(id,old.id);assert.equal(p.reanalysisMethod,'repeated_final_snapshot_candidate');
+  assert.notEqual(id,old.id);
+  assert.equal(p.reanalysisMethod,'independent_same_score_raw_subset');
   assert.equal(approvalAllowed(p),false);
-  const msg=calls.find(c=>c.url.includes('meta.invalid'));assert.match(msg.body.template.components[0].parameters[1].text,/잠정/);
-  await handleAction(await signedPayload(id,'approve',env),env);assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
+  const alternatives=calls.filter(c=>c.url.includes('meta.invalid')&&c.body?.type==='template');
+  assert.equal(alternatives.length,1);
+  assert.match(alternatives[0].body.template.components[0].parameters[1].text,/Pilirani Matupi 1골 \(잠정\)/);
+  assert.match(alternatives[0].body.template.components[0].parameters[2].text,/Pilira Mtape/);
+  await handleAction(await signedPayload(id,'approve',env),env);
+  await handleAction(await signedPayload(id,'confirm',env),env);
+  await handleAction(await signedPayload(old.id,'reject',env),env);
+  await handleAction(await signedPayload(id,'reject',env),env);
+  assert.equal(calls.filter(c=>c.url.includes('meta.invalid')&&c.body?.type==='template').length,1);
+  assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
  });
 });
 
@@ -183,9 +206,9 @@ test('future and same fixture history excluded; unknown two-sided names not assi
  const s=snap(30,[],[1,2],home+' 1-2 '+away+"\n(Davie Ngoma x2 Pilirani Matupi)");
  assert.equal(buildLeagueProposal([s],history).goals.length,0);
 });
-test('clean sheet raw count with missing comma restores tentative multi-goal names',()=>{
+test('clean sheet retains unassigned raw names and explicit counts',()=>{
  const s=snap(30,[],[6,0],home+' 6-0 '+away+'\n(Henderson Kanyika ×4 Clifford Chisale ×2)');
- const p=buildLeagueProposal([s],historicalScorerIndex(''));assert.equal(p.goals.reduce((n,g)=>n+g.count,0),6);assert.ok(p.goals.every(g=>g.side==='home'&&g.provisional));assert.equal(approvalAllowed(p),false);
+ const p=buildLeagueProposal([s],historicalScorerIndex(''));assert.equal(p.goals.length,0);assert.deepEqual(p.unresolvedScorers,[{name:'Henderson Kanyika',count:4},{name:'Clifford Chisale',count:2}]);assert.equal(approvalAllowed(p),false);
 });
 test('complete latest list and earlier partial subset are not a contradiction',()=>{
  const first=snap(10,[event(home,'Example Name')],[2,0],home+' 2-0 '+away+'\n(Example Name)',[home,away],{dateText:null});
@@ -202,15 +225,16 @@ test('reject raw historical candidate: same existing input improves missing coun
  assert.equal(p.reanalysisMethod,'historical_raw_affiliation');assert.equal(p.goals.length,2);assert.equal(approvalAllowed(p),false);assert.equal(alternateAnalysis([s],p,hist),null);
 });
 
-test('unique remaining score can assign named unknown only provisionally; known names not assigned by list order',()=>{
+test('even a unique remainder leaves a raw name without an assigned club',()=>{
  const hist={canonical:personKey,records:[{key:personKey('Known Player'),name:'Known Player',team:'chihame all stars',date:'2026-11-01'}]};
  const s=snap(30,[],[2,1],home+' 2-1 '+away+'\n(Unknown Player, Known Player x2)');
- const p=buildLeagueProposal([s],hist);assert.equal(p.goals.find(g=>g.name==='Unknown Player').side,'away');assert.equal(p.goals.find(g=>g.name==='Unknown Player').inferredSide,true);assert.equal(approvalAllowed(p),false);
+ const p=buildLeagueProposal([s],hist);assert.deepEqual(aggregate(p),{'home:Known Player':2});assert.deepEqual(p.unresolvedScorers,[{name:'Unknown Player',count:1}]);assert.equal(approvalAllowed(p),false);
 });
 test('ambiguous remaining assignment cannot choose between two unknown named scorers',()=>{
  const hist={canonical:personKey,records:[{key:personKey('Known Player'),name:'Known Player',team:'chihame all stars',date:'2026-11-01'}]};
  const s=snap(30,[],[2,1],home+' 2-1 '+away+'\n(Known Player, Unknown Player, Other Player)');
- assert.equal(buildLeagueProposal([s],hist).goals.length,0);
+ const p=buildLeagueProposal([s],hist);
+ assert.deepEqual(aggregate(p),{'home:Known Player':1});assert.equal(p.unresolvedScorers.length,2);
 });
 test('missing comma between explicit alias and known adjacent name is parsed without fuzzy matching',()=>{
  const hist={canonical:n=>personKey(n)==='jasanzimba'?'jasonzimba':personKey(n),records:[{key:'jasonzimba',name:'Jason Zimba',team:'raiply',date:'2026-11-01'},{key:'limbanikamanga',name:'Limbani Kamanga',team:'raiply',date:'2026-11-01'}]};
@@ -228,10 +252,10 @@ test('raw-only older partial subset does not block a later complete final, contr
  let group=[...groupLeagueSnapshots([older,later]).values()][0];assert.equal(approvalAllowed(buildLeagueProposal(group)),true);
  const wrong={...older,item:{...older.item,latestObservation:{text:home+' 2-0 '+away+'\n(Wrong Player)'}}};group=[...groupLeagueSnapshots([wrong,later]).values()][0];assert.equal(approvalAllowed(buildLeagueProposal(group)),false);
 });
-test('malformed grouped Mafu goal corrected by prior Norman affiliation and unique raw remainder',()=>{
+test('malformed grouped Mafu goal retains only the raw name with separate club evidence',()=>{
  const hist={canonical:personKey,records:[{key:personKey('Norman Ndhlovu'),name:'Norman Ndhlovu',team:'mafu stars',date:'2026-11-01'}]};
  const h='Mafu Stars',a='Chihame All Stars',s=snap(30,[{type:'goal',team:h,players:[{name:'Norman Ndhlovu',role:'scorer'},{name:'Elia Munthali',role:'scorer'}]}],[2,1],h+' 2-1 '+a+'\n(Norman Ndhlovu x2 Elia Munthali)',[h,a]);
- const p=buildLeagueProposal([s],hist);assert.equal(p.goals.find(g=>g.name==='Norman Ndhlovu').count,2);assert.equal(p.goals.find(g=>g.name==='Elia Munthali').side,'away');assert.equal(approvalAllowed(p),false);
+ const p=buildLeagueProposal([s],hist);assert.equal(p.goals.find(g=>g.name==='Norman Ndhlovu').count,2);assert.deepEqual(p.unresolvedScorers,[{name:'Elia Munthali',count:1}]);assert.ok(p.goals.every(g=>g.name!=='Elia Munthali'));assert.equal(approvalAllowed(p),false);
 });
 
 test('dated same-final structured sides plus missing-separator raw totals verify six normal goals',()=>{
@@ -257,7 +281,7 @@ test('same rejected scorer through registered spelling alias is never resent',()
 test('ambiguous OG chronology records score transitions without inventing a scorer or beneficiary',()=>{
  const h="M'mbelwa Warriors",a='Luviri FC',r=(n,sc,events,text)=>snap(n,events,sc,h+' '+sc.join('-')+' '+a+'\n('+text+')',[h,a],n===50?{}:{dateText:null});
  const rows=[r(10,[2,0],[event(h,'Luke Jere',null,2)],'Luke Jere x2'),r(20,[3,0],[event(h,'Luke Jere',null,3)],'Luke Jere x3'),r(30,[5,0],[event(a,'Luke Jere',null,null,{type:'own_goal'})],'Luke Jere x4 OG'),r(40,[5,1],[...Array.from({length:4},()=>event(h,'Luke Jere')),event(h,'Makwini Phiri')],'Luke Jere x4 OG, Makwini Phiri'),r(50,[6,1],[event(h,'Luke Jere'),event(h,'Luke Jere',null,null,{type:'own_goal'}),event(h,'Makwini Phiri'),event(h,'Keston Mhone')],'Luke Jere x4 OG, Makwini Phiri, Keston Mhone')];
- const g=[...groupLeagueSnapshots(rows).values()][0],p=buildLeagueProposal(g);assert.deepEqual(p.ownGoalTimeline.map(x=>x.score),[[2,0],[3,0],[5,0],[5,1],[6,1]]);assert.equal(p.goals.filter(g=>g.ownGoal).length,0);assert.equal(approvalAllowed(p),false);
+ const g=[...groupLeagueSnapshots(rows).values()][0],p=buildLeagueProposal(g);assert.deepEqual(p.ownGoalTimeline.map(x=>x.score),[[2,0],[3,0],[5,0],[5,1],[6,1]]);assert.equal(p.goals.find(g=>g.name==='Luke Jere').count,3);assert.equal(p.goals.filter(g=>g.ownGoal).length,0);assert.equal(approvalAllowed(p),false);
 });
 test('actual reject of score-complete disputed list sends distinct provisional historical alternative',async()=>{
  const a=snap(10,[event(home,'Earlier Player','10')],[1,0],home+' 1-0 '+away+'\n(Earlier Player)'),b=snap(20,[event(home,'Earlier Player','10')],[1,0],home+' 1-0 '+away+'\n(Earlier Player)'),c=snap(30,[event(home,'Later Player','20')],[1,0],home+' 1-0 '+away+'\n(Later Player)');
@@ -345,4 +369,36 @@ test('already recorded league result including existing forfeit is not automatic
   const {env,kv}=envFactory();env.FORFEIT_APPROVALS_ENABLED='true';
   await mockFetch([s],async calls=>{const summary=await scanForCompletedMatches(env);assert.equal(summary.alreadyRecordedCount,1);assert.equal(kv.size,0);assert.equal(calls.filter(c=>c.method==='POST').length,0)},stored);
  }
+});
+
+test('own-goal beneficiary and player affiliation fields must agree',()=>{
+ const fields=[{beneficiaryTeam:home,scoringTeam:away},
+  {beneficiaryTeam:'Third Club',players:[{name:'Example Name',role:'scorer',team:away}]},
+  {beneficiaryTeam:home,players:[{name:'Example Name',role:'scorer',team:away,club:home}]},
+  {beneficiaryTeam:home,players:[{name:'Example Name',role:'scorer',team:home}]}];
+ for(const extra of fields){
+  const p=buildLeagueProposal([snap(20,[event(away,'Example Name','10',1,{type:'own_goal',...extra})],[1,0])]);
+  assert.equal(p.goals.length,0);
+  assert.equal(approvalAllowed(p),false);
+ }
+ const supported=event(away,'Example Name','10',1,{type:'own_goal',beneficiaryTeam:home,players:[{name:'Example Name',role:'scorer',club:away}]});
+ assert.equal(approvalAllowed(buildLeagueProposal([snap(20,[supported],[1,0])])),true);
+});
+
+test('decreasing score step prevents carrying earlier provisional normal-goal totals',()=>{
+ const h="M'mbelwa Warriors",a='Luviri FC';
+ const r=(n,sc,events,text)=>snap(n,events,sc,h+' '+sc.join('-')+' '+a+'\n('+text+')',[h,a],n===30?{}:{dateText:null});
+ const rows=[r(10,[3,0],[event(h,'Luke Jere',null,3)],'Luke Jere x3'),
+  r(20,[2,0],[event(h,'Luke Jere',null,2)],'Luke Jere x2'),
+  r(30,[6,1],[event(h,'Luke Jere'),event(h,'Keston Mhone')],'Luke Jere x4 OG, Keston Mhone')];
+ const p=buildLeagueProposal([...groupLeagueSnapshots(rows).values()][0]);
+ assert.equal(p.goals.find(g=>g.name==='Luke Jere').count,2);
+ assert.equal(approvalAllowed(p),false);
+});
+
+test('historical spellings cannot count the same raw player twice',()=>{
+ const hist={canonical:n=>personKey(n)==='jasanzimba'?'jasonzimba':personKey(n),records:[{key:'jasonzimba',name:'Jason Zimba',team:'raiply',date:'2026-11-01'}]};
+ const p=buildLeagueProposal([snap(30,[],[0,2],home+' 0-2 '+away+'\n(Jasan Zimba, Jason Zimba)')],hist);
+ assert.equal(p.goals.length,0);
+ assert.equal(approvalAllowed(p),false);
 });
