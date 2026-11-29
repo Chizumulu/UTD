@@ -1,0 +1,25 @@
+name: Live goal duplicate validation
+on:
+  pull_request:
+    paths:
+      - 'app.js'
+      - 'scripts/live-goal-dedup*.mjs'
+      - '.github/workflows/live-goal-dedup.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node --test scripts/live-goal-dedup.test.mjs
+      - name: Read-only live API diagnostic (best effort)
+        continue-on-error: true
+        run: node scripts/live-goal-dedup-api-audit.mjs
