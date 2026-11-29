@@ -1755,8 +1755,8 @@ const scheduledRounds = {
   // ── 정규 19주차 (엑셀 "Week 19") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
   round20: [
     { fixtureId: "utd-2026.chizumulu-united-fc.mafu-stars-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2026-11-27", kickoffTime: "15:00", movedFromWeek: 18, homeScore: 3, awayScore: 0, forfeit: true, scorersHome: "없음", scorersAway: "없음" }, // 17주차(round18)에서 연기된 경기 (킥오프 시간은 기존 값 유지, 확정 시 수정)
-    { fixtureId: "utd-2026.chilumba-barracks-fc.chipolopolo-boys-fc", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2026-11-28", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.vision-s-academy.euthini-veterans-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2026-11-28", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.chilumba-barracks-fc.chipolopolo-boys-fc", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2026-11-28", kickoffTime: "15:00", homeScore: 3, awayScore: 0, scorersHome: "TONNY MSUKWA, WALIKO MHANGO", scorersAway: "없음" },
+    { fixtureId: "utd-2026.vision-s-academy.euthini-veterans-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2026-11-28", kickoffTime: "15:00", homeScore: 3, awayScore: 0, forfeit: true, scorersHome: "없음", scorersAway: "없음" },
     { fixtureId: "utd-2026.m-mbelwa-warriors-fc.luviri-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" },
     { fixtureId: "utd-2026.chibavi-real-stars-fc.jenda-united-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" },
     { fixtureId: "utd-2026.chintheche-united-fc.ekwendeni-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" },
@@ -3437,6 +3437,8 @@ squadData.forEach(p => {
 // 영문 이름(대문자) -> 한글/영문 표기 사전. matchDetails 에 새 득점자가
 // 나오면 이 사전에 한 줄만 추가하면 나머지는 자동으로 계산됩니다.
 const playerDirectory = {
+  "TONNY MSUKWA": { nameKo: "토니 음수콰", nameEn: "Tonny Msukwa" },
+  "WALIKO MHANGO": { nameKo: "왈리코 음항고", nameEn: "Waliko Mhango" },
   "OVERTON NGULUBE MHONE": { nameKo: "오버턴 은굴루베", nameEn: "Overton Ngulube Mhone" },
   "RICHARD SAKALA": { nameKo: "리처드 사칼라", nameEn: "Richard Sakala" },
   "BORNFACE MWANDIRA": { nameKo: "본페이스 므완디라", nameEn: "Bornface Mwandira" },
