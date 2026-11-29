@@ -14738,6 +14738,17 @@ body.season-archive .cup-toggle-mobile { display: none !important; }
   .cup-match { padding: 10px; gap: 6px; }
   .cup-team { font-size: var(--fs-sm); }
 }
+/* 음벨와컵 경기 목록: 2줄 기본 높이, 긴 이름은 생략하지 않고 확장. 대통령배와 다른 화면에는 적용하지 않음. */
+.cup-mmbelwa-round .cup-match-list { display: grid; grid-auto-rows: 1fr; }
+.cup-mmbelwa-round .cup-match { box-sizing: border-box; min-height: 72px; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+.cup-mmbelwa-round .cup-team { min-height: 2.7em; align-items: center; }
+.cup-mmbelwa-round .cup-team span { min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.35; }
+.cup-mmbelwa-round .cup-team > span { display: block; }
+.cup-mmbelwa-round .cup-mmbelwa-slot { display: flex; flex-direction: column; gap: 3px; }
+.cup-mmbelwa-round .cup-team > .cup-mmbelwa-slot { display: flex; }
+.cup-mmbelwa-round .cup-mmbelwa-slot-label { display: block; font-weight: 800; line-height: 1.35; }
+.cup-mmbelwa-round .cup-mmbelwa-candidate { display: block; font-size: var(--fs-xs); color: var(--color-text-secondary); font-weight: 500; }
+.cup-mmbelwa-round .cup-match-mid { align-self: center; }
 /* 컵 선택 칩 + 대회 안내/일정 표 */
 .cup-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
 .cup-chip {

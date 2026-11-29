@@ -6211,16 +6211,19 @@ function cupWinnerSide(match) {
 }
 
 function resolveCupPlayoffWinners(cup) {
-  if (!cup.rounds?.some(round => round?.matches?.some(match => match?.awayWinnerOf))) return cup;
+  if (!cup.rounds?.some(round => round?.matches?.some(match => match?.homeWinnerOf || match?.awayWinnerOf))) return cup;
   const winners = new Map();
   const rounds = cup.rounds.map(round => !Array.isArray(round?.matches) ? round : ({
     ...round,
     matches: round.matches.map(match => {
       if (!match) return match;
-      const qualifier = winners.get(match.awayWinnerOf);
-      const resolved = qualifier && (!match.away || match.away.includes(' / '))
-        ? { ...match, away: qualifier.en, awayKo: qualifier.ko }
-        : match;
+      let resolved = match;
+      for (const side of ['home', 'away']) {
+        const qualifier = winners.get(match[side + 'WinnerOf']);
+        if (qualifier && (!match[side] || match[side].includes(' / '))) {
+          resolved = { ...resolved, [side]: qualifier.en, [side + 'Ko']: qualifier.ko };
+        }
+      }
       const side = cupWinnerSide(resolved);
       const team = resolved[side];
       if (resolved.id && team && !team.includes(' / ')) {
@@ -6477,15 +6480,15 @@ const cupTournaments = [
   {
     id: 'mmbelwaCup',
     year: 2026,
-    updatedAt: '2026-11-26',
+    updatedAt: '2026-11-29',
     nameKo: 'NRFA 음벨와컵 2026',
     nameEn: "NRFA M'mbelwa Cup 2026",
     organizerKo: 'NRFA', organizerEn: 'NRFA',
     logoSrc: './ddds.webp',
     chipKo: '음벨와컵', chipEn: "M'mbelwa Cup",
     status: 'upcoming',
-    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회예요. 지역 1부 리그 15팀과 2부 리그 32팀이 참가 명단에 올랐어요. 대진과 일정이 발표되는 대로 이곳에 업데이트돼요.',
-    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA). 15 Regional League One clubs and 32 Regional League Two clubs are on the entry list. Draw and fixtures will appear here as soon as they are announced.',
+    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회예요. 지역 1부 리그 15팀과 2부 리그 32팀이 참가 명단에 올랐어요. 공개된 플레이오프·1라운드·확정 2라운드 8경기를 표시해요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
+    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA). 15 Regional League One clubs and 32 Regional League Two clubs are on the entry list. The published play-off, Round 1 and eight confirmed Round 2 ties are shown. Remaining ties and dates will be added once confirmed.',
     infoKo: [
       ['주최', 'NRFA (북부 지역 축구협회)'],
       ['참가 팀', [
@@ -6572,7 +6575,43 @@ const cupTournaments = [
         ] }
       ] }
     ],
-    rounds: []
+    // Published draw, supplied excerpts. Round 2 Game 7 repeats Game 2; withheld pending clarification. Games 8 and 9 confirmed.
+    rounds: [
+      { labelKo: "플레이오프", labelEn: "Play-offs", matches: [
+        {"id":"mmbelwa-playoff-1","home":"Chibavi Real Stars FC","homeKo":"치바비 리얼 스타즈 FC","away":"Likoma United FC / Moyale Reserve FC","awayKo":"리코마 유나이티드 FC / 모얄레 리저브 FC"}
+      ] },
+      { labelKo: "1라운드", labelEn: "Round 1", matches: [
+        {"id":"mmbelwa-r1-1","home":"Chipolopolo Boys FC","homeKo":"치폴로폴로 보이즈 FC","away":"NAD FC","awayKo":"나드 FC"},
+        {"id":"mmbelwa-r1-2","home":"Wovwe Vision FC","homeKo":"워브웨 비전 FC","away":"Thumbi FC","awayKo":"툼비 FC"},
+        {"id":"mmbelwa-r1-3","home":"Kapotolora FC","homeKo":"카포톨로라 FC","away":"Chilumba Barracks FC","awayKo":"칠룸바 배럭스 FC"},
+        {"id":"mmbelwa-r1-4","home":"Mzwawa FC","homeKo":"음즈와와 FC","away":"Air Sport FC","awayKo":"에어 스포츠 FC"},
+        {"id":"mmbelwa-r1-5","home":"Bwabwa United","homeKo":"브와브와 유나이티드","away":"Madede FC","awayKo":"마데데 FC"},
+        {"id":"mmbelwa-r1-6","home":"Blue Spot FC","homeKo":"블루 스팟 FC","away":"Malidade FC","awayKo":"말리다데 FC"},
+        {"id":"mmbelwa-r1-7","home":"Euthini Arrows FC","homeKo":"에우티니 애로우즈 FC","away":"Euthini Kuseri FC","awayKo":"에우티니 쿠세리 FC"},
+        {"id":"mmbelwa-r1-8","home":"Chamaliwa FC","homeKo":"차말리와 FC","away":"Chipohlambo FC","awayKo":"치폴람보 FC"},
+        {"id":"mmbelwa-r1-9","home":"Sonda United FC","homeKo":"손다 유나이티드 FC","away":"Mafu Stars FC","awayKo":"마푸 스타즈 FC"},
+        {"id":"mmbelwa-r1-10","home":"Mzuzu Town Rangers FC","homeKo":"음주주 타운 레인저스 FC","away":"Masamba Asiyana FC","awayKo":"마삼바 아시야나 FC"},
+        {"id":"mmbelwa-r1-11","home":"Tough Rangers FC","homeKo":"터프 레인저스 FC","away":"Chihame All Stars FC","awayKo":"치하메 올스타즈 FC"},
+        {"id":"mmbelwa-r1-12","home":"Chiprerembe FC","homeKo":"치프렘베 FC","away":"Lube Masters FC","awayKo":"루베 마스터즈 FC"},
+        {"id":"mmbelwa-r1-13","home":"Ekwendeni FC","homeKo":"에크웬데니 FC","away":"Vision S Academy","awayKo":"비전 S 아카데미"},
+        {"id":"mmbelwa-r1-14","home":"Chintheche United FC","homeKo":"친테체 유나이티드 FC","away":"Chizumulu United FC","awayKo":"치주물루 유나이티드 FC"},
+        {"id":"mmbelwa-r1-15","home":"Kazomba Hardknockers FC","homeKo":"카좀바 하드노커스 FC","away":"Mzimba United FC","awayKo":"음주바 유나이티드 FC"},
+        {"id":"mmbelwa-r1-16","home":"Chikaya Rangers FC","homeKo":"치카야 레인저스 FC","away":"Jenda United FC","awayKo":"젠다 유나이티드 FC"},
+        {"id":"mmbelwa-r1-17","home":"M'mbelwa Warriors FC","homeKo":"음벨와 워리어스 FC","away":"Danger Boys FC","awayKo":"데인저 보이즈 FC"},
+        {"id":"mmbelwa-r1-18","home":"Luviri FC","homeKo":"루비리 FC","away":"Esigohleni FC","awayKo":"에시고흘레니 FC"},
+        {"id":"mmbelwa-r1-19","home":"Raiply FC","homeKo":"라이플리 FC","away":"Solola FC","awayKo":"솔롤라 FC"}
+      ] },
+      { labelKo: "2라운드", labelEn: "Round 2", matches: [
+        {"id":"mmbelwa-r2-1","home":"Chipolopolo Boys FC / NAD FC winner","homeKo":"치폴로폴로 보이즈 FC / 나드 FC 승자","away":"Kapotolora FC / Chilumba Barracks FC winner","awayKo":"카포톨로라 FC / 칠룸바 배럭스 FC 승자","homeWinnerOf":"mmbelwa-r1-1","awayWinnerOf":"mmbelwa-r1-3"},
+        {"id":"mmbelwa-r2-2","home":"Mzwawa FC / Air Sport FC winner","homeKo":"음즈와와 FC / 에어 스포츠 FC 승자","away":"Wovwe Vision FC / Thumbi FC winner","awayKo":"워브웨 비전 FC / 툼비 FC 승자","homeWinnerOf":"mmbelwa-r1-4","awayWinnerOf":"mmbelwa-r1-2"},
+        {"id":"mmbelwa-r2-3","home":"Chamaliwa FC / Chipohlambo FC winner","homeKo":"차말리와 FC / 치폴람보 FC 승자","away":"Bwabwa United / Madede FC winner","awayKo":"브와브와 유나이티드 / 마데데 FC 승자","homeWinnerOf":"mmbelwa-r1-8","awayWinnerOf":"mmbelwa-r1-5"},
+        {"id":"mmbelwa-r2-4","home":"Blue Spot FC / Malidade FC winner","homeKo":"블루 스팟 FC / 말리다데 FC 승자","away":"Euthini Arrows FC / Euthini Kuseri FC winner","awayKo":"에우티니 애로우즈 FC / 에우티니 쿠세리 FC 승자","homeWinnerOf":"mmbelwa-r1-6","awayWinnerOf":"mmbelwa-r1-7"},
+        {"id":"mmbelwa-r2-5","home":"Sonda United FC / Mafu Stars FC winner","homeKo":"손다 유나이티드 FC / 마푸 스타즈 FC 승자","away":"Chiprerembe FC / Lube Masters FC winner","awayKo":"치프렘베 FC / 루베 마스터즈 FC 승자","homeWinnerOf":"mmbelwa-r1-9","awayWinnerOf":"mmbelwa-r1-12"},
+        {"id":"mmbelwa-r2-6","home":"Mzuzu Town Rangers FC / Masamba Asiyana FC winner","homeKo":"음주주 타운 레인저스 FC / 마삼바 아시야나 FC 승자","away":"Chintheche United FC / Chizumulu United FC winner","awayKo":"친테체 유나이티드 FC / 치주물루 유나이티드 FC 승자","homeWinnerOf":"mmbelwa-r1-10","awayWinnerOf":"mmbelwa-r1-14"},
+        {"id":"mmbelwa-r2-8","home":"Kazomba Hardknockers FC / Mzimba United FC winner","homeKo":"카좀바 하드노커스 FC / 음주바 유나이티드 FC 승자","away":"Chikaya Rangers FC / Jenda United FC winner","awayKo":"치카야 레인저스 FC / 젠다 유나이티드 FC 승자","homeWinnerOf":"mmbelwa-r1-15","awayWinnerOf":"mmbelwa-r1-16"},
+        {"id":"mmbelwa-r2-9","home":"M'mbelwa Warriors FC / Danger Boys FC winner","homeKo":"음벨와 워리어스 FC / 데인저 보이즈 FC 승자","away":"Luviri FC / Esigohleni FC winner","awayKo":"루비리 FC / 에시고흘레니 FC 승자","homeWinnerOf":"mmbelwa-r1-17","awayWinnerOf":"mmbelwa-r1-18"}
+      ] }
+    ]
   }
 ];
 

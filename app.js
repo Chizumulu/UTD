@@ -1818,6 +1818,19 @@
     let bracketPanel = mainBracketFold + regionalBracketHtml;
 
     const rounds = roundsList;
+    const isMmbelwaDraw = c.id === 'mmbelwaCup';
+    const mmbelwaFirstRound = isMmbelwaDraw ? rounds.find(r => r.labelEn === 'Round 1') : null;
+    const drawTeamHtml = (m, side) => {
+      const name = m[side], nameKo = m[side + 'Ko'], away = side === 'away';
+      const sourceIndex = isMmbelwaDraw && m[side + 'WinnerOf'] && typeof name === 'string' && name.includes(' / ')
+        ? (mmbelwaFirstRound?.matches || []).findIndex(f => f.id === m[side + 'WinnerOf']) : -1;
+      if (sourceIndex < 0 || sourceIndex === false) return cupTeamHtml(name, nameKo, away);
+      const source = mmbelwaFirstRound.matches[sourceIndex];
+      const label = 'Game ' + (sourceIndex + 1) + (ko ? ' 승자' : ' winner');
+      const candidates = ['home','away'].map(s => ko ? (source[s + 'Ko'] || source[s]) : source[s]);
+      return '<div class="cup-team' + (away ? ' is-away' : '') + '"><span class="cup-mmbelwa-slot"><b class="cup-mmbelwa-slot-label">' +
+        cupEsc(label) + '</b>' + candidates.map(n => '<span class="cup-mmbelwa-candidate">' + cupEsc(n) + '</span>').join('') + '</span></div>';
+    };
     let rhtml = '';
     if (!rounds.length) {
       rhtml += '<div class="cup-empty"><div class="cup-empty-title">' + (ko ? '대진 발표 대기 중' : 'Draw not announced yet') + '</div>' +
@@ -1825,15 +1838,15 @@
         '<button type="button" class="cup-back-btn" onclick="showView(\'rank\')">' + (ko ? '리그 메인으로' : 'Back to league') + '</button></div>';
     } else {
       rounds.forEach(function (r) {
-        rhtml += '<section class="cup-round"><h3 class="cup-round-title">' + cupEsc(ko ? (r.labelKo || r.labelEn) : (r.labelEn || r.labelKo)) + '</h3><div class="cup-match-list">';
+        rhtml += '<section class="cup-round' + (isMmbelwaDraw ? ' cup-mmbelwa-round' : '') + '"><h3 class="cup-round-title">' + cupEsc(ko ? (r.labelKo || r.labelEn) : (r.labelEn || r.labelKo)) + '</h3><div class="cup-match-list">';
         r.matches.forEach(function (m) {
           const played = m.homeScore != null && m.awayScore != null;
           const mid = played
             ? '<div class="cup-score">' + m.homeScore + ' : ' + m.awayScore + (m.pso ? '<small>PSO ' + cupEsc(m.pso) + '</small>' : '') + '</div>'
             : '<div class="cup-when">' + cupEsc(m.date || 'TBD') + (m.time ? '<br>' + cupEsc(m.time) + (cupKstLabel(m, ko) ? ' <span class="cup-when-sep">|</span> <span class="cup-when-kst">' + cupEsc(cupKstLabel(m, ko)) + '</span>' : '') : '') + '</div>';
           const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
-          rhtml += '<div class="cup-match">' + cupTeamHtml(m.home, m.homeKo, false) + '<div class="cup-match-mid">' + mid + '</div>' +
-            cupTeamHtml(m.away, m.awayKo, true) +
+          rhtml += '<div class="cup-match">' + drawTeamHtml(m, 'home') + '<div class="cup-match-mid">' + mid + '</div>' +
+            drawTeamHtml(m, 'away') +
             (venue ? '<div class="cup-venue">' + cupEsc(venue) +
               ((c.id === 'faCup2627' || m.venueType === 'neutral') &&
                (isMyTeamName(m.home, m.homeKo) ||
