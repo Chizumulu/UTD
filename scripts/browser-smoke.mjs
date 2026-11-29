@@ -596,7 +596,7 @@ try{
      return {viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,panel:rect(el),
       pc:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,head:rect(n.querySelector('.nmc-pc-head b')),stage:rect(n.querySelector('.nmc-pc-stage')),next:rect(n.querySelector('.nmc-pc-next')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),divider:parseFloat(getComputedStyle(n,'::after').left),overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
       mobile:[...el.querySelectorAll(':scope > .nmc-sec')].map(n=>({cup:n.dataset.cup,box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,body:rect(n.querySelector('.nmc-body')),button:rect(n.querySelector('.nmc-btn')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),alignSelf:getComputedStyle(n).alignSelf,transform:getComputedStyle(n).transform,overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
-      original:cupTournaments.find(c=>c.id==='mmbelwaCup').rounds[1].matches[13].home};
+      original:cupTournaments.find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches).find(m=>m.id==='mmbelwa-r1-14').home};
    });
    const activate=async cup=>{
     await p.evaluate(id=>{const el=document.querySelector('#nmCupPanel');el.querySelectorAll(':scope > .nmc-sec').forEach(n=>{n.classList.toggle('is-active',n.dataset.cup===id);n.classList.remove('is-leaving');});},cup);
@@ -745,21 +745,27 @@ try{
     const expected=await p.evaluate(()=>{
      const cup=getCups().find(c=>c.id==='mmbelwaCup'),ko=document.documentElement.dataset.lang==='ko';
      const name=(m,s)=>ko?(m[s+'Ko']||m[s]):m[s];
-     const first=cup.rounds[2].matches,playoff=cup.rounds[0].matches[0];
+     const first=cup.rounds.find(r=>r.labelEn==='Round 1').matches,playoff=cup.rounds.flatMap(r=>r.matches).find(m=>m.id==='mmbelwa-playoff-r1');
      const slots=(m,s)=>{if(m[s+'WinnerOf']===playoff.id)return {name:ko?'플레이오프 1R 승자':'Play-off R1 winner',candidates:['home','away'].map(side=>name(playoff,side))};const i=first.findIndex(f=>f.id===m[s+'WinnerOf']);return i<0?{name:name(m,s),candidates:[]}:{name:'Game '+(i+1)+(ko?' 승자':' winner'),candidates:['home','away'].map(side=>name(first[i],side))};};
-     return {rounds:cup.rounds.map(r=>({label:ko?r.labelKo:r.labelEn,matches:r.matches.map(m=>({names:['home','away'].map(s=>slots(m,s).name),slots:['home','away'].map(s=>slots(m,s)),leagueLogo:[m.home,m.away].map(n=>Boolean(leagueData.find(t=>t.nameEn===n)?.logoSrc))}))})),refs:cup.rounds[3].matches.map(m=>[m.homeWinnerOf,m.awayWinnerOf])};
+     return {rounds:cup.rounds.map(r=>({label:ko?r.labelKo:r.labelEn,labelEn:r.labelEn,matches:r.matches.map(m=>({id:m.id,names:['home','away'].map(s=>slots(m,s).name),slots:['home','away'].map(s=>slots(m,s)),leagueLogo:[m.home,m.away].map(n=>Boolean(leagueData.find(t=>t.nameEn===n)?.logoSrc))}))})),refs:cup.rounds.find(r=>r.labelEn==='Round 2').matches.map(m=>[m.homeWinnerOf,m.awayWinnerOf])};
     });
+    const expectedRound=label=>{const r=expected.rounds.find(r=>r.labelEn===label);assert.ok(r,'missing round '+label);return r;};
+    const expectedMatch=id=>{const m=expected.rounds.flatMap(r=>r.matches).find(m=>m.id===id);assert.ok(m,'missing fixture '+id);return m;};
+    const actualRound=(snapshot,label)=>{const r=snapshot.rounds.find(r=>r.label===expectedRound(label).label);assert.ok(r,'missing rendered round '+label);return r;};
+    const actualMatch=(snapshot,id)=>{const r=expected.rounds.find(r=>r.matches.some(m=>m.id===id));assert.ok(r,'missing round for '+id);return actualRound(snapshot,r.labelEn).matches[r.matches.findIndex(m=>m.id===id)];};
+    const tableRound=label=>p.locator(panel+' [data-rview="table"] .cup-round').filter({has:p.getByRole('heading',{name:expectedRound(label).label,exact:true})});
+    const tableMatch=id=>{const r=expected.rounds.find(r=>r.matches.some(m=>m.id===id));return tableRound(r.labelEn).locator('.cup-match').nth(r.matches.findIndex(m=>m.id===id));};
     const actual=await inspect();
     report.draw=actual;
     await shot('all-29',p.locator(panel));
-    await shot('round2-pending',p.locator(panel+' .cup-round').nth(3));
+    await shot('round2-pending',tableRound('Round 2'));
     assert.deepEqual(actual.rounds.map(r=>r.matches.length),[1,1,19,8]);
     assert.equal(await rows().count(),29);
     assert.deepEqual(actual.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>m.names.map(n=>n.name))})),expected.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>m.names)})));
     assert.deepEqual(expected.refs,[[1,3],[4,2],[8,5],[6,7],[9,12],[10,14],[15,16],[17,18]].map(pair=>pair.map(n=>'mmbelwa-r1-'+n)));
     assert.deepEqual(actual.rounds.map(r=>r.matches.map(m=>m.names.map(n=>({name:n.name,candidates:n.candidates})))),expected.rounds.map(r=>r.matches.map(m=>m.slots)),'winner labels and candidates');
     assert.ok(actual.rounds.every(r=>r.matches.every(m=>Math.abs(m.box.height-r.matches[0].box.height)<=1)),'card heights vary within a round');
-    assert.ok(actual.rounds[2].matches.every(m=>m.box.height>=72),'two-line card height missing');
+    assert.ok(actualRound(actual,'Round 1').matches.every(m=>m.box.height>=72),'two-line card height missing');
     assert.ok(actual.rounds.flatMap(r=>r.matches).every(m=>m.names.every(n=>n.whiteSpace==='normal')),'name wrapping disabled');
     report.checks.uniformCardHeights=true;
     report.checks.separateWinnerCandidates=true;
@@ -778,7 +784,7 @@ try{
     assert.equal(graph.ids.length,29);
     assert.ok(!graph.ids.includes('mmbelwa-r2-7'));
     assert.deepEqual(graph.edges,[['mmbelwa-playoff-r1','mmbelwa-playoff-1'],...expected.refs.flatMap((refs,i)=>refs.map(ref=>[ref,'mmbelwa-r2-'+[1,2,3,4,5,6,8,9][i]]))]);
-    assert.equal(graph.names.find(n=>n.id==='mmbelwa-r1-7').names[1],expected.rounds[2].matches[6].names[1]);
+    assert.equal(graph.names.find(n=>n.id==='mmbelwa-r1-7').names[1],expectedMatch('mmbelwa-r1-7').names[1]);
     assert.deepEqual(graph.names.find(n=>n.id==='mmbelwa-r1-7').tiers,['4부','3부']);
     assert.ok(graph.overflow<=8,'bracket overflows document');
     assert.deepEqual(graph.clipped,[]);
@@ -823,12 +829,12 @@ try{
     });
     assert.equal(liveUpdate,true,'rank label did not update from league source');
     report.checks.rankLabelsAndRefresh=true;
-    const playoffTable=p.locator(panel+' [data-rview="table"] .cup-round').nth(0);
+    const playoffTable=tableRound('Play-off Round 1');
     assert.deepEqual(await playoffTable.locator('.cup-mmbelwa-rank').allTextContents(),['4부 · 클러스터 C · 7위','4부 · 클러스터 C · 2위']);
-    const playoffSaved=await p.evaluate(()=>{const c=cupTournaments.find(c=>c.id==='mmbelwaCup'),m=c.rounds[0].matches[0],saved=structuredClone(m);Object.assign(m,{homeScore:0,awayScore:1});return saved;});
+    const playoffSaved=await p.evaluate(()=>{const c=cupTournaments.find(c=>c.id==='mmbelwaCup'),m=c.rounds.flatMap(r=>r.matches).find(m=>m.id==='mmbelwa-playoff-r1'),saved=structuredClone(m);Object.assign(m,{homeScore:0,awayScore:1});return saved;});
     try{
      await select('mmbelwaCup');
-     const playoff2=p.locator(panel+' [data-rview="table"] .cup-round').nth(1);
+     const playoff2=tableRound('Play-off Round 2');
      assert.ok((await playoff2.innerText()).includes('모얄레 리저브 FC'));
      assert.ok((await playoff2.innerText()).includes('4부 · 클러스터 C · 2위'));
      await shot('playoff-advanced-table',playoff2);
@@ -839,7 +845,7 @@ try{
      await shot('playoff-advanced-bracket',bracket);
      report.checks.playoffWinnerAndRank=true;
     }finally{
-     await p.evaluate(saved=>{cupTournaments.find(c=>c.id==='mmbelwaCup').rounds[0].matches[0]=saved;},playoffSaved);
+     await p.evaluate(saved=>{const c=cupTournaments.find(c=>c.id==='mmbelwaCup');const r=c.rounds.find(r=>r.matches.some(m=>m.id===saved.id));r.matches[r.matches.findIndex(m=>m.id===saved.id)]=saved;},playoffSaved);
      await select('mmbelwaCup');
      await settle();
     }
@@ -861,23 +867,24 @@ try{
     report.longNames={clipped:all.flatMap(m=>m.names).filter(n=>n.clipped),wrapped:all.flatMap(m=>m.names).filter(n=>n.lines>1)};
     // Snapshot original data and simulate both winner slots only in this isolated browser.
     restored=await p.evaluate(()=>{
-     const c=cupTournaments.find(c=>c.id==='mmbelwaCup'),round=c.rounds[2].matches;
-     const saved=[10,14,15,16,17,18].map(n=>({n,m:structuredClone(round[n-1])}));
-     Object.assign(round[9],{homeScore:1,awayScore:1,pso:'4:3'});
-     Object.assign(round[13],{homeScore:0,awayScore:1});
-     for(const [n,h,a] of [[15,2,0],[16,0,1],[17,1,0],[18,0,2]])Object.assign(round[n-1],{homeScore:h,awayScore:a});
+     const c=cupTournaments.find(c=>c.id==='mmbelwaCup'),fixtures=c.rounds.flatMap(r=>r.matches);
+     const match=n=>fixtures.find(m=>m.id==='mmbelwa-r1-'+n);
+     const saved=[10,14,15,16,17,18].map(n=>structuredClone(match(n)));
+     Object.assign(match(10),{homeScore:1,awayScore:1,pso:'4:3'});
+     Object.assign(match(14),{homeScore:0,awayScore:1});
+     for(const [n,h,a] of [[15,2,0],[16,0,1],[17,1,0],[18,0,2]])Object.assign(match(n),{homeScore:h,awayScore:a});
      return saved;
     });
     await select('mmbelwaCup');
     await settle();
-    const advanced=await inspect(),last=advanced.rounds[3].matches[5];
+    const advanced=await inspect(),last=actualMatch(advanced,'mmbelwa-r2-6');
     report.simulatedRound2=last;
-    await shot('round2-simulated',p.locator(panel+' .cup-round').nth(3));
-    assert.deepEqual(last.names.map(n=>n.name),expected.rounds[2].matches[9].names.slice(0,1).concat(expected.rounds[2].matches[13].names.slice(1)));
+    await shot('round2-simulated',tableRound('Round 2'));
+    assert.deepEqual(last.names.map(n=>n.name),expectedMatch('mmbelwa-r1-10').names.slice(0,1).concat(expectedMatch('mmbelwa-r1-14').names.slice(1)));
     assert.ok(last.logo[1]?.loaded,'advancing Chizumulu crest missing');
     assert.ok(last.names.every(n=>n.candidates.length===0&&!n.clipped),'resolved slots still display candidates or clipping');
-    const added=advanced.rounds[3].matches.slice(6);
-    assert.deepEqual(added.map(m=>m.names.map(n=>n.name)),[[expected.rounds[2].matches[14].names[0],expected.rounds[2].matches[15].names[1]],[expected.rounds[2].matches[16].names[0],expected.rounds[2].matches[17].names[1]]]);
+    const added=['mmbelwa-r2-8','mmbelwa-r2-9'].map(id=>actualMatch(advanced,id));
+    assert.deepEqual(added.map(m=>m.names.map(n=>n.name)),[[expectedMatch('mmbelwa-r1-15').names[0],expectedMatch('mmbelwa-r1-16').names[1]],[expectedMatch('mmbelwa-r1-17').names[0],expectedMatch('mmbelwa-r1-18').names[1]]]);
     assert.ok(added.every(m=>m.names.every(n=>n.candidates.length===0&&!n.clipped)));
     await p.locator(root+' .cup-view-toggle [data-v="bracket"]').click();
     await bracket.waitFor({state:'visible'});
@@ -886,12 +893,12 @@ try{
     const advancingRank=bracket.locator('[data-mmbelwa-match="mmbelwa-r2-6"] [data-mmbelwa-live-rank="Chizumulu United FC"]');
     assert.equal(await advancingRank.count(),1);
     assert.ok((await advancingRank.innerText()).endsWith(expectedRanks['Chizumulu United FC'].rank+'위'));
-    assert.equal(await p.locator(panel+' [data-rview="table"] .cup-round').nth(3).locator('.cup-match').nth(5).locator('[data-mmbelwa-live-rank="Chizumulu United FC"]').count(),1);
+    assert.equal(await tableMatch('mmbelwa-r2-6').locator('[data-mmbelwa-live-rank="Chizumulu United FC"]').count(),1);
     await p.locator(root+' .cup-view-toggle [data-v="table"]').click();
     report.checks.bracketWinnerResolved=true;
     report.checks.addedWinnerSlots=true;
     report.checks.bothWinnerSlots=true;
-    await p.evaluate(saved=>{const c=cupTournaments.find(c=>c.id==='mmbelwaCup');for(const {n,m} of saved)c.rounds[2].matches[n-1]=m;},restored);
+    await p.evaluate(saved=>{const c=cupTournaments.find(c=>c.id==='mmbelwaCup');for(const m of saved){const r=c.rounds.find(r=>r.matches.some(f=>f.id===m.id));r.matches[r.matches.findIndex(f=>f.id===m.id)]=m;}},restored);
     restored=null;
     await select('mmbelwaCup');
     await settle();
@@ -910,7 +917,7 @@ try{
     assert.equal(report.longNames.clipped.length,0,'Mmbelwa team names visually clipped: '+report.longNames.clipped.map(n=>n.name).join(' | '));
     report.checks.fullNamesVisible=true;
    }finally{
-    if(restored)await p.evaluate(saved=>{const c=cupTournaments.find(c=>c.id==='mmbelwaCup');for(const {n,m} of saved)c.rounds[2].matches[n-1]=m;},restored).catch(()=>{});
+    if(restored)await p.evaluate(saved=>{const c=cupTournaments.find(c=>c.id==='mmbelwaCup');for(const m of saved){const r=c.rounds.find(r=>r.matches.some(f=>f.id===m.id));r.matches[r.matches.findIndex(f=>f.id===m.id)]=m;}},restored).catch(()=>{});
     report.pageErrors=faults;
     writeFileSync(join(out,'mmbelwa-'+label+'-report.json'),JSON.stringify(report,null,2)+'\n');
     await ctx.close();
