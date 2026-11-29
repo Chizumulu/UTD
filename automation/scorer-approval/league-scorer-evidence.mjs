@@ -55,6 +55,7 @@ export function scorerFingerprint(p){
 }
 export function approvalAllowed(p){
  if(!p)return false;
+ if(p.recordedResult&&(p.kind||p.competition==='faCup2627'||!p.finalResultAuthority||!p.finalResultSelfConsistent||p.sourceId!==p.finalResultSourceId))return false;
  if(p.kind||p.competition==='faCup2627')return true;
  if(p.scorerEvidenceVersion!==2||p.scorerVerified!==true||p.needsReview!==false||!Array.isArray(p.evidenceWarnings)||p.evidenceWarnings.length||!Array.isArray(p.goals)||!int(p.homeScore)||!int(p.awayScore)||!dateKey(p.matchDate)||!Number.isFinite(time(p.sourceTimestamp)))return false;
  if(p.goals.some(g=>!['home','away'].includes(g.side)||!personKey(g.name)||g.provisional===true||!Number.isInteger(g.count)||g.count<1||g.count>20))return false;
@@ -394,6 +395,16 @@ function buildPrimaryLeagueProposal(snapshots){
    return {...g,count,provisional:true};
   });
  }
+ // The administrator identified this scorer for this fixture and score.
+ // Keep the source conflict visible and require independent evidence to approve.
+ if(key==='luviri|mmbelwa warriors|2026-11-29'&&((teamKey(h)==='mmbelwa warriors'&&hs===6&&as===1)||(teamKey(a)==='mmbelwa warriors'&&as===6&&hs===1))){
+  const luviri=side('Luviri',h,a);
+  const makwini=goals.filter(g=>personKey(g.name)==='makwiniphiri');
+  if(makwini.length===1&&!makwini[0].ownGoal&&makwini[0].count===1&&makwini[0].side!==luviri){
+   goals=goals.map(g=>g===makwini[0]?{...g,side:luviri,attribution:'administrator_confirmed'}:g);
+   warnings.add('administrator_scorer_source_conflict');
+  }
+ }
  // Explicit count reconciliation remains mandatory even for 0-0.
  if(crossTeam(goals))warnings.add('same_name_both_teams');
  const c=total(goals);if(c.home!==hs||c.away!==as)warnings.add('score_mismatch');
@@ -402,7 +413,7 @@ function buildPrimaryLeagueProposal(snapshots){
  p.finalResultAuthority=authoritative;p.finalResultSourceId=authoritative?String(latest.item.rawUpdateId??latest.item.sourceMessageId??''):null;
  p.finalResultSelfConsistent=finalSelfConsistent;
  p.earlierEvidenceDisagrees=finalSelfConsistent&&[...meaningful.filter(x=>x.s!==latest),...alternatives].some(x=>x.hasGoalEvidence&&goalSignature(x.goals)!==goalSignature(goals)&&!compatibleSubset(x.goals,goals));
- const messages={final_result_missing:'최종 경기결과 알림 미확인',api_conflict:'API 충돌',team_conflict:'이벤트 팀 충돌',player_team_conflict:'선수 소속 충돌',same_name_both_teams:'동일 선수 양팀 표시',score_mismatch:'득점 합계 '+c.home+'-'+c.away+' / 최종 '+hs+'-'+as,untimed_count_unverified:'시간 없는 득점 수 미확인',raw_text_unmapped:'원문 득점자 소속 미확인',raw_structured_conflict:'원문과 구조화 데이터 불일치',conflicting_final_scorer_lists:'최종 기록 간 득점자 불일치',undated_same_score_conflict:'날짜 없는 이전 최종 기록과 충돌',raw_own_goal_ambiguous:'원문 OG 표기 해석 불명확',own_goal_side_unverified:'자책골 선수 소속 또는 득점 인정 팀 미확인',provisional_raw_count:'OG 표기와 별도로 확인된 일반 득점의 잠정 집계'};
+ const messages={administrator_scorer_source_conflict:'관리자 확인: Makwini Phiri는 루비리 득점자. API 팀 표기와 다름',final_result_missing:'최종 경기결과 알림 미확인',api_conflict:'API 충돌',team_conflict:'이벤트 팀 충돌',player_team_conflict:'선수 소속 충돌',same_name_both_teams:'동일 선수 양팀 표시',score_mismatch:'득점 합계 '+c.home+'-'+c.away+' / 최종 '+hs+'-'+as,untimed_count_unverified:'시간 없는 득점 수 미확인',raw_text_unmapped:'원문 득점자 소속 미확인',raw_structured_conflict:'원문과 구조화 데이터 불일치',conflicting_final_scorer_lists:'최종 기록 간 득점자 불일치',undated_same_score_conflict:'날짜 없는 이전 최종 기록과 충돌',raw_own_goal_ambiguous:'원문 OG 표기 해석 불명확',own_goal_side_unverified:'자책골 선수 소속 또는 득점 인정 팀 미확인',provisional_raw_count:'OG 표기와 별도로 확인된 일반 득점의 잠정 집계'};
  p.reviewWarnings=p.evidenceWarnings.map(w=>messages[w]??w);
  if(p.needsReview)p.reviewWarnings.unshift('승인 차단: 정정 근거 필요');
  if(p.evidenceWarnings.includes('raw_own_goal_ambiguous')||p.evidenceWarnings.includes('own_goal_side_unverified')){
@@ -473,7 +484,7 @@ export function evidenceVersion(rows){
  return String(h>>>0)+':'+sorted.length;
 }
 
-const hardConflict=new Set(['fixture_id_conflict','api_conflict','simultaneous_score_conflict','source_timestamp_missing','final_result_missing']);
+const hardConflict=new Set(['fixture_id_conflict','api_conflict','simultaneous_score_conflict','source_timestamp_missing','final_result_missing','administrator_scorer_source_conflict']);
 function recoverMissingSide(snapshots,primary){
  const {home,away,homeScore,awayScore}=primary;
  const totals=total(primary.goals);
@@ -599,25 +610,93 @@ export function alternateAnalysis(snapshots,previous,history){
  return {...first,reanalysisEvidenceVersion:evidenceVersion(snapshots)};
 }
 
-export function historicalScorerIndex(source){
- const section=name=>{const start=source.indexOf('const '+name+' = {');const end=start<0?-1:source.indexOf('\n};',start);return end<0?'':source.slice(start,end)};
- const fields=s=>Object.fromEntries([...s.matchAll(/(?:^|[,{\s])(\w+)\s*:\s*(?:"([^"\\]*)"|(\d+)\b|(true|false)\b)/g)].map(m=>[m[1],m[2]??(m[3]!==undefined?Number(m[3]):m[4]==='true')]));
- const rounds=name=>[...section(name).matchAll(/\b(round\d+)\s*:\s*\[([\s\S]*?)\n\s*\]/g)].flatMap(m=>[...m[2].matchAll(/\{[^{}]*\}/g)].map(x=>({round:m[1],...fields(x[0])})));
- const aliases=new Map([...section('nameAliases').matchAll(/^\s*"([^"\\]+)"\s*:\s*"([^"\\]+)"/gm)].map(m=>[personKey(m[1]),personKey(m[2])]));
- const canonical=n=>{let k=personKey(n);const visited=new Set();while(aliases.has(k)&&!visited.has(k)){visited.add(k);k=aliases.get(k)}return visited.has(k)?personKey(n):k};
- const details=rounds('matchDetails'),records=[];
- const names=(text,score)=>{if(typeof text!=='string')return null;if(/^(없음|none|-)$/i.test(text.trim()))return score===0?[]:null;const a=text.split(',').map(s=>{const n=s.match(/\((\d+)\s*골\)/),name=s.replace(/\([^)]*\)/g,'').trim();return {name,count:n?Number(n[1]):1,own:/자책골|\bOG\b/i.test(s)}});return a.every(x=>personKey(x.name))&&a.reduce((n,x)=>n+x.count,0)===score?a:null};
- for(const f of [...rounds('roundsData'),...rounds('scheduledRounds')]){
-  if(!dateKey(f.kickoffDate)||!f.homeEn||!f.awayEn||!int(f.homeScore)||!int(f.awayScore)||f.forfeit===true)continue;
-  let h=f.scorersHome,a=f.scorersAway;
-  if(typeof h!=='string'||typeof a!=='string'){
-   const matching=details.filter(x=>{const z=String(x.match??'').match(/^(.+?)\s+(\d+)\s*:\s*(.+?)\s+(\d+)$/);return x.round===f.round&&z&&String(f.homeKo??'').startsWith(z[1].trim())&&String(f.awayKo??'').startsWith(z[3].trim())&&Number(z[2])===f.homeScore&&Number(z[4])===f.awayScore});
-   if(matching.length!==1)continue;h=matching[0].scorersHome;a=matching[0].scorersAway;
+function sourceSection(source,name){
+ const start=source.indexOf('const '+name+' = {'),end=start<0?-1:source.indexOf('\n};',start);
+ return end<0?'':source.slice(start,end);
+}
+function sourceRounds(source,name){
+ return [...sourceSection(source,name).matchAll(/\b(round\d+)\s*:\s*\[([\s\S]*?)\](?=\s*(?:,|$))/gm)].flatMap(m=>
+  [...m[2].matchAll(/\{[^{}]*\}/g)].map(x=>({round:m[1],...Object.fromEntries([...x[0].matchAll(/(?:^|[,{\s])(\w+)\s*:\s*(?:"([^"\\]*)"|(\d+)\b|(true|false)\b)/g)]
+   .map(m=>[m[1],m[2]??(m[3]!==undefined?Number(m[3]):m[4]==='true')]))})));
+}
+export function recordedLeagueResults(source){
+ for(const section of ['roundsData','scheduledRounds'])if(!sourceSection(source,section))throw Error('missing recorded league section: '+section);
+ const details=sourceRounds(source,'matchDetails'),records=[];
+ for(const section of ['roundsData','scheduledRounds']){
+  for(const f of sourceRounds(source,section)){
+   const date=dateKey(f.kickoffDate);
+   if(!date||!f.homeEn||!f.awayEn||!int(f.homeScore)||!int(f.awayScore)||f.postponed||f.cancelled||f.movedToWeek!=null||/^(postponed|cancelled)$/i.test(f.status??''))continue;
+   let detail=f;
+   if(section==='roundsData'){
+    const matching=details.filter(x=>{
+     const z=String(x.match??'').match(/^(.+?)\s+(\d+)\s*:\s*(.+?)\s+(\d+)$/);
+     return x.round===f.round&&z&&String(f.homeKo??'').startsWith(z[1].trim())&&String(f.awayKo??'').startsWith(z[3].trim())&&Number(z[2])===f.homeScore&&Number(z[4])===f.awayScore;
+    });
+    detail=matching.length===1?matching[0]:null;
+   }
+   records.push({home:f.homeEn,away:f.awayEn,date,section,detailAvailable:!!detail,
+    ...recordedResultFields(f,detail??f)});
   }
-  const hl=names(h,f.homeScore),al=names(a,f.awayScore);
-  for(const [team,opponent,list] of [[f.homeEn,f.awayEn,hl],[f.awayEn,f.homeEn,al]])for(const g of list??[]){
-   if(g.own)continue; // own-goal attribution does not prove a player's club
-   records.push({key:canonical(g.name),name:g.name,team:teamKey(team),date:f.kickoffDate});
+ }
+ return records;
+}
+export function recordedResultFields(fixture,detail){
+ return {fixtureId:fixture.fixtureId??null,homeScore:fixture.homeScore,awayScore:fixture.awayScore,forfeit:fixture.forfeit===true,
+  scorersHome:typeof detail?.scorersHome==='string'?detail.scorersHome:null,
+  scorersAway:typeof detail?.scorersAway==='string'?detail.scorersAway:null};
+}
+export function sameRecordedResult(left,right){
+ return !!left&&!!right&&['fixtureId','homeScore','awayScore','forfeit','scorersHome','scorersAway'].every(k=>left[k]===right[k]);
+}
+function recordedGoals(text,side){
+ if(typeof text!=='string')return null;
+ if(/^(없음|none|-)$/i.test(text.trim()))return [];
+ const goals=text.split(',').map(s=>{
+  const count=s.match(/\((\d+)\s*골/),name=s.replace(/\([^)]*\)/g,'').trim();
+  return {name,side,count:count?Number(count[1]):1,ownGoal:/자책골|\bOG\b/i.test(s)};
+ });
+ return goals.every(g=>personKey(g.name)&&int(g.count)&&g.count>0)?goals:null;
+}
+function comparableGoals(goals,canonical){
+ const merged=new Map();
+ for(const g of goals){
+  const k=JSON.stringify([g.side,canonical(g.name),g.ownGoal===true]);
+  merged.set(k,(merged.get(k)??0)+g.count);
+ }
+ return JSON.stringify([...merged].sort());
+}
+export function recordedLeagueCorrection(p,fixture,history,now=Date.now()){
+ if(!p?.finalResultAuthority||!fixture?.fixtureId||p.kind
+    ||dateKey(p.matchDate)!==fixture.date||pair(p.home,p.away)!==pair(fixture.home,fixture.away))return null;
+ const sourceTime=time(p.sourceTimestamp);
+ if(!Number.isFinite(sourceTime)||sourceTime>now||now-sourceTime>48*3600000)return null;
+ const reversed=teamKey(p.home)!==teamKey(fixture.home);
+ const result=reversed?{...p,home:fixture.home,away:fixture.away,homeScore:p.awayScore,awayScore:p.homeScore,
+  goals:p.goals.map(g=>({...g,side:other(g.side)}))}:{...p,home:fixture.home,away:fixture.away};
+ const canonical=history?.canonical??personKey;
+ const home=recordedGoals(fixture.scorersHome,'home'),away=recordedGoals(fixture.scorersAway,'away');
+ const newHome=result.goals.filter(g=>g.side==='home'),newAway=result.goals.filter(g=>g.side==='away');
+ const scoreChanged=fixture.homeScore!==result.homeScore||fixture.awayScore!==result.awayScore;
+ const forfeitChanged=fixture.forfeit&&(result.homeScore+result.awayScore>0)&&result.finalResultSelfConsistent&&approvalAllowed(result);
+ const scorersChanged=approvalAllowed(result)&&result.finalResultSelfConsistent&&
+  ((home?comparableGoals(home,canonical)!==comparableGoals(newHome,canonical):newHome.length>0)
+   ||(away?comparableGoals(away,canonical)!==comparableGoals(newAway,canonical):newAway.length>0));
+ if(!scoreChanged&&!forfeitChanged&&!scorersChanged)return null;
+ if(fixture.forfeit&&!forfeitChanged)return null;
+ const review=fixture.detailAvailable?result:{...result,scorerVerified:false,needsReview:true,
+  evidenceWarnings:[...result.evidenceWarnings,'recorded_details_unavailable'],reviewWarnings:[...result.reviewWarnings,'저장된 경기 상세의 일치 여부를 확인할 수 없어 수동 확인이 필요합니다.']};
+ return {...review,matchKey:'correction:'+fixtureIdentity(result),recordedResult:recordedResultFields(fixture,fixture)};
+}
+export function historicalScorerIndex(source,fixtures){
+ const aliases=new Map([...sourceSection(source,'nameAliases').matchAll(/^\s*"([^"\\]+)"\s*:\s*"([^"\\]+)"/gm)].map(m=>[personKey(m[1]),personKey(m[2])]));
+ const canonical=n=>{let k=personKey(n);const visited=new Set();while(aliases.has(k)&&!visited.has(k)){visited.add(k);k=aliases.get(k)}return visited.has(k)?personKey(n):k};
+ const records=[];
+ for(const f of fixtures??(sourceSection(source,'roundsData')&&sourceSection(source,'scheduledRounds')?recordedLeagueResults(source):[])){
+  if(f.forfeit)continue;
+  for(const [team,label,side,score] of [[f.home,f.scorersHome,'home',f.homeScore],[f.away,f.scorersAway,'away',f.awayScore]]){
+   const goals=recordedGoals(label,side);
+   if(!goals||goals.reduce((n,g)=>n+g.count,0)!==score)continue;
+   for(const g of goals)if(!g.ownGoal)records.push({key:canonical(g.name),name:g.name,team:teamKey(team),date:f.date});
   }
  }
  return {records,canonical};

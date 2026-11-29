@@ -1,8 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdtemp,readFile,rmdir,unlink,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {buildLeagueProposal,fixtureGroupKey,approvalAllowed,scorerFingerprint,revisionDecision,fetchLeagueSupplement,personKey,groupLeagueSnapshots} from './league-scorer-evidence.mjs';
 import {handleAction,signedPayload,publishFocusedProposal,scanForCompletedMatches} from './worker.js';
-import {alternateAnalysis,fixtureIdentity,evidenceVersion,historicalScorerIndex,finalResultAuthority,explicitLeagueForfeit} from './league-scorer-evidence.mjs';
+import {alternateAnalysis,fixtureIdentity,evidenceVersion,historicalScorerIndex,finalResultAuthority,explicitLeagueForfeit,recordedLeagueResults,recordedLeagueCorrection} from './league-scorer-evidence.mjs';
 const date='2026-11-29',home='Chihame All Stars',away='Raiply FC';
 const when=n=>new Date(Date.parse(date+'T14:00:00Z')+n*60000).toISOString();
 const event=(team,name,minuteText=null,count=null,extra={})=>({type:'goal',team,minuteText,players:[{name,role:'scorer',...(count!==null?{count}:{})}],...extra});
@@ -96,7 +101,8 @@ async function mockFetch(snapshots,fn,recordedSource=fakeData){
  const orig=globalThis.fetch,calls=[];
  globalThis.fetch=async(url,opt={})=>{
   const u=String(url);calls.push({url:u,method:opt.method??'GET',body:opt.body?JSON.parse(opt.body):null});
-  if(u.includes('api.chizumulu.net'))return Response.json({items:items(snapshots),nextCursor:null});
+  if(u.includes('api.chizumulu.net')&&snapshots.apiStatus)return new Response(null,{status:snapshots.apiStatus});
+  if(u.includes('api.chizumulu.net'))return Response.json({items:Array.isArray(snapshots)?items(snapshots):snapshots.items,nextCursor:null});
   if(u.includes('raw.githubusercontent.com'))return new Response(recordedSource);
   if(u.includes('meta.invalid')||u.endsWith('/dispatches'))return new Response(null,{status:204});
   throw Error('unexpected network '+u);
@@ -464,7 +470,7 @@ test('a decorative OG marker is ignored when individually scoped names reconcile
  const ev=[event(h,'Luke Jere',null,4),event(h,'Keston Mhone'),event(h,'Makwini Phiri'),event(a,'Away Player'),
   event(h,'Luke Jere',null,null,{type:'own_goal'})];
  const raw=h+' 6-1 '+a+'\n(Luke Jere x4 OG, Keston Mhone, Makwini Phiri, Away Player)';
- const base=snap(30,ev,[6,1],raw,[h,a]);
+ const base=snap(30,ev,[6,1],raw,[h,a],{dateText:'2026-11-28'});
  const p=buildLeagueProposal([base]);
  assert.equal(approvalAllowed(p),true,JSON.stringify(p.evidenceWarnings));
  assert.equal(p.goals.find(g=>g.name==='Luke Jere').count,4);
@@ -481,4 +487,200 @@ test('a decorative OG marker is ignored when individually scoped names reconcile
  assert.equal(approvalAllowed(own),true);
  assert.equal(own.goals[0].ownGoal,true);
  assert.equal(own.goals[0].side,'home');
+});
+
+const saturdayDate='2026-11-28';
+const chilumba=['Chilumba Barracks','Chipolopolo Boys FC'];
+const vision=['Vision S Academy','Euthini Veterans'];
+const saturdayStored='const roundsData = {\n};\nconst scheduledRounds = {\n round19:[\n'
+ +'{fixtureId:"chilumba-chipolopolo",homeEn:"Chilumba Barracks FC",awayEn:"Chipolopolo Boys FC",kickoffDate:"2026-11-28",homeScore:3,awayScore:0,scorersHome:"TONNY MSUKWA, WALIKO MHANGO",scorersAway:"없음"},\n'
+ +'{fixtureId:"vision-euthini",homeEn:"Vision S Academy",awayEn:"Euthini Veterans FC",kickoffDate:"2026-11-28",homeScore:3,awayScore:0,forfeit:true,scorersHome:"없음",scorersAway:"없음"}\n]\n};';
+const freshFinal=(n,teams,sc,goals)=>{
+ const [h,a]=teams;
+ const text=h+' '+sc.join('-')+' '+a+'\n('+goals.map(g=>g[1]+(g[2]>1?' ×'+g[2]:'')).join(', ')+')';
+ const s=snap(n,goals.map(([team,name,count])=>event(team,name,null,count)),sc,text,teams,{dateText:saturdayDate});
+ s.item.postType='result';
+ s.item.sourceTimestamp=new Date(Date.now()-n*1000).toISOString();
+ return s;
+};
+const chilumbaFinal=(n=30)=>freshFinal(n,chilumba,[3,0],[[chilumba[0],'Tony Msukwa',2],[chilumba[0],'Waliko Mhango',1]]);
+const visionFinal=(n=30)=>freshFinal(n,vision,[3,0],[[vision[0],'Jomole Phiri',1],[vision[0],'Chikondi Saka',1],[vision[0],'Suzgo Nyondo',1]]);
+const correctionProposals=kv=>[...kv].filter(([key])=>key.startsWith('proposal:')).map(([,value])=>JSON.parse(value)).filter(p=>p.recordedResult);
+
+test('a mixed weekend final sends both stored-result discrepancies once and requires explicit reconfirmation',async()=>{
+ const a=chilumbaFinal(),b=visionFinal(),{env,kv}=envFactory();
+ const sunday=snap(33,[],[null,null],home+' vs '+away,[home,away],{dateText:'2026-11-29',status:'scheduled'});
+ const raw='Final results\nSaturday\n'+a.item.latestObservation.text+'\n'+b.item.latestObservation.text+'\n\nSunday\n'+sunday.item.latestObservation.text;
+ const round={items:[{...a.item,latestObservation:{text:raw},structured:{competition:{code:'nrfa_league_one'},matches:[a.match,b.match,sunday.match]}}]};
+ await mockFetch(round,async calls=>{
+  await scanForCompletedMatches(env);
+  await scanForCompletedMatches(env);
+  const corrections=correctionProposals(kv);
+  assert.equal(corrections.length,2);
+  const chilumbaFix=corrections.find(x=>x.home.includes('Chilumba'));
+  const visionFix=corrections.find(x=>x.home.includes('Vision'));
+  assert.equal(chilumbaFix.recordedResult.scorersHome,'TONNY MSUKWA, WALIKO MHANGO');
+  assert.equal(visionFix.recordedResult.forfeit,true);
+  assert.ok(corrections.every(p=>p.matchDate===saturdayDate&&approvalAllowed(p)));
+  const msgs=calls.filter(x=>x.url.includes('meta.invalid'));
+  assert.equal(msgs.length,2);
+  assert.match(msgs[0].body.template.components[0].parameters[0].text,/기존 3–0.*TONNY MSUKWA/);
+  assert.match(msgs[1].body.template.components[0].parameters[0].text,/기존 3–0 \(몰수\)/);
+  await handleAction(await signedPayload(visionFix.id,'approve',env),env);
+  assert.equal(calls.filter(x=>x.url.endsWith('/dispatches')).length,0);
+  await handleAction(await signedPayload(visionFix.id,'confirm',env),env);
+  const dispatches=calls.filter(x=>x.url.endsWith('/dispatches'));
+  assert.equal(dispatches.length,1);
+  assert.ok(dispatches[0].body.client_payload.proposal.confirmedCorrectionAt);
+ },saturdayStored);
+});
+
+test('rejecting a correction rechecks current API and reports status or a changed proposal once',async()=>{
+ const original=chilumbaFinal(),newer=freshFinal(15,chilumba,[4,0],[[chilumba[0],'Tony Msukwa',3],[chilumba[0],'Waliko Mhango',1]]);
+ const {env,kv}=envFactory();
+ await mockFetch([original],async()=>{await scanForCompletedMatches(env)},saturdayStored);
+ const first=correctionProposals(kv)[0];
+ await mockFetch([original,newer],async calls=>{
+  await handleAction(await signedPayload(first.id,'reject',env),env);
+  await handleAction(await signedPayload(first.id,'reject',env),env);
+  const next=correctionProposals(kv).find(p=>p.id!==first.id);
+  assert.equal(next.homeScore,4);
+  assert.equal(next.reanalysisMethod,'full_crosscheck');
+  assert.equal(calls.filter(c=>c.url.includes('meta.invalid')&&c.body.type==='template').length,1);
+  assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
+ },saturdayStored);
+ const next=correctionProposals(kv).find(p=>p.id!==first.id);
+ await mockFetch([newer],async calls=>{
+  await handleAction(await signedPayload(next.id,'reject',env),env);
+  const msgs=calls.filter(c=>c.url.includes('meta.invalid'));
+  assert.equal(msgs.length,1);
+  assert.equal(msgs[0].body.type,'text');
+ },saturdayStored);
+});
+
+test('a changed saved baseline or changed final result prevents confirming an older correction',async()=>{
+ const {env,kv}=envFactory(),rows=[visionFinal()];
+ await mockFetch(rows,async()=>{await scanForCompletedMatches(env)},saturdayStored);
+ const original=correctionProposals(kv)[0];
+ await mockFetch(rows,async()=>{await handleAction(await signedPayload(original.id,'approve',env),env)},saturdayStored);
+ const patched=saturdayStored.replace('forfeit:true,scorersHome:"없음"','forfeit:false,scorersHome:"JOMOLE PHIRI"');
+ await mockFetch(rows,async calls=>{
+  await handleAction(await signedPayload(original.id,'confirm',env),env);
+  assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
+  assert.equal(calls.filter(c=>c.url.includes('meta.invalid')).length,1);
+ },patched);
+ const changed=freshFinal(5,vision,[2,0],[[vision[0],'Jomole Phiri',1],[vision[0],'Chikondi Saka',1]]);
+ await mockFetch([changed],async calls=>{
+  await handleAction(await signedPayload(original.id,'confirm',env),env);
+  assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
+ },saturdayStored);
+});
+
+test('an API correction first seen in a later scheduled scan can reopen a rejected result',async()=>{
+ const {env,kv}=envFactory(),rows=[chilumbaFinal()];
+ await mockFetch(rows,async()=>{await scanForCompletedMatches(env)},saturdayStored);
+ const first=correctionProposals(kv)[0];
+ await mockFetch(rows,async()=>{await handleAction(await signedPayload(first.id,'reject',env),env)},saturdayStored);
+ const newer=freshFinal(5,chilumba,[4,0],[[chilumba[0],'Tony Msukwa',3],[chilumba[0],'Waliko Mhango',1]]);
+ const stored=JSON.parse(kv.get('proposal:'+first.id));
+ stored.lastActionAt=new Date(Date.now()-10000).toISOString();kv.set('proposal:'+first.id,JSON.stringify(stored));
+ await mockFetch([newer],async calls=>{
+  await scanForCompletedMatches(env);
+  await scanForCompletedMatches(env);
+  const next=correctionProposals(kv).find(x=>x.id!==first.id);
+  assert.equal(next.homeScore,4);
+  assert.match(calls.find(c=>c.url.includes('meta.invalid')).body.template.components[0].parameters[0].text,/재분석 결과/);
+  assert.equal(calls.filter(c=>c.url.includes('meta.invalid')).length,1);
+ },saturdayStored);
+});
+
+test('operator-confirmed Makwini attribution changes this fixture only and does not fill the disputed home goals',()=>{
+ const h="M'mbelwa Warriors",a="Luviri FC",names=['Luke Jere','Keston Mhone','Makwini Phiri'];
+ const source=snap(30,names.map(n=>event(h,n)),[6,1],h+' 6-1 '+a+'\n(Luke Jere x4 OG, Keston Mhone, Makwini Phiri)',[h,a]);
+ source.item.postType='result';
+ const p=buildLeagueProposal([source]);
+ assert.deepEqual(p.goals.filter(g=>g.side==='away').map(g=>[g.name,g.count,g.attribution]),[['Makwini Phiri',1,'administrator_confirmed']]);
+ assert.equal(approvalAllowed(p),false);
+ assert.ok(p.evidenceWarnings.includes('administrator_scorer_source_conflict'));
+ const different={...source,match:{...source.match,dateText:saturdayDate}};
+ assert.equal(buildLeagueProposal([different]).goals.find(g=>g.name==='Makwini Phiri').side,'home');
+});
+
+test('confirmed correction applies to only its active or archived record and refuses a stale baseline',async t=>{
+ const tmp=await mkdtemp(join(tmpdir(),'utd-recorded-correction-'));
+ const dataPath=join(tmp,'data.js'),proposalPath=join(tmp,'proposal.json');
+ t.after(async()=>{await unlink(dataPath);await unlink(proposalPath);await rmdir(tmp)});
+ const script=fileURLToPath(new URL('./apply-approved-proposal.mjs',import.meta.url));
+ const run=()=>spawnSync(process.execPath,[script],{encoding:'utf8',env:{...process.env,DATA_PATH:dataPath,PROPOSAL_PATH:proposalPath}});
+ const supporting='\nconst playerDirectory = {};\nconst nameAliases = {};\nfunction toTitleCase(v) { return v; }\n';
+ const archive='const roundsData = {\n round19:[\n'
+  +'{fixtureId:"vision-euthini",homeEn:"Vision S Academy",awayEn:"Euthini Veterans FC",homeKo:"비전 S 아카데미",awayKo:"에우티니 베테랑스",kickoffDate:"2026-11-28",homeScore:3,awayScore:0,forfeit:true}\n]\n};\n'
+  +'const scheduledRounds = {\n};\nconst matchDetails = {\n round19:[\n'
+  +'{match:"비전 3 : 에우티니 0",scorersHome:"없음",scorersAway:"없음"}\n]\n};';
+ for(const base of [saturdayStored,archive]){
+  const source=base+supporting;
+  const fixture=recordedLeagueResults(source).find(x=>x.fixtureId==='vision-euthini');
+  const p=recordedLeagueCorrection(buildLeagueProposal([visionFinal()]),fixture);
+  assert.ok(p);
+  const approved={...p,id:'mock-uuid',state:'approved',confirmedCorrectionAt:new Date().toISOString()};
+  await writeFile(dataPath,source);
+  await writeFile(proposalPath,JSON.stringify({...approved,confirmedCorrectionAt:null}));
+  assert.notEqual(run().status,0);
+  assert.equal(await readFile(dataPath,'utf8'),source);
+  await writeFile(proposalPath,JSON.stringify(approved));
+  const stale=source.replace(/(fixtureId:"vision-euthini"[^{}]+?)homeScore:3/,'$1homeScore:7');
+  await writeFile(dataPath,stale);
+  assert.notEqual(run().status,0);
+  assert.equal(await readFile(dataPath,'utf8'),stale);
+  await writeFile(dataPath,source);
+  const applied=run();
+  assert.equal(applied.status,0,applied.stderr);
+  const after=await readFile(dataPath,'utf8');
+  const corrected=recordedLeagueResults(after).find(x=>x.fixtureId==='vision-euthini');
+  assert.equal(corrected.forfeit,false);
+  assert.equal(corrected.homeScore,3);
+  assert.match(corrected.scorersHome,/JOMOLE PHIRI/);
+  assert.equal(run().status,0);
+  assert.equal(await readFile(dataPath,'utf8'),after);
+ }
+});
+
+test('new score-only final for an already recorded ordinary match alerts but cannot dispatch',async()=>{
+ const row=chilumbaFinal();
+ row.item.latestObservation.text=chilumba[0]+' 4-0 '+chilumba[1];
+ row.match={...row.match,homeScore:4,events:[]};
+ const {env,kv}=envFactory();env.FORFEIT_APPROVALS_ENABLED='true';
+ await mockFetch([row],async calls=>{
+  await scanForCompletedMatches(env);
+  const correction=correctionProposals(kv)[0];
+  assert.equal(correction.homeScore,4);
+  assert.equal(approvalAllowed(correction),false);
+  await handleAction(await signedPayload(correction.id,'approve',env),env);
+  assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
+ },saturdayStored);
+});
+
+test('an old ordinary approval button cannot replace a manually entered result',async()=>{
+ const {env,kv}=envFactory(),row=chilumbaFinal(),p=buildLeagueProposal([row]);
+ const normal=asStored(p);
+ store(kv,normal);
+ await mockFetch([row],async calls=>{
+  await handleAction(await signedPayload(normal.id,'approve',env),env);
+  assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
+  assert.match(calls.find(c=>c.url.includes('meta.invalid')).body.text.body,/이미 기록된 경기/);
+ },saturdayStored);
+});
+
+test('rejection survives an API outage and sends one status without resending a rejected candidate',async()=>{
+ const p=valid(),{env,kv}=envFactory(),old=asStored(p);
+ store(kv,old);
+ await mockFetch({apiStatus:503},async calls=>{
+  const reject=await signedPayload(old.id,'reject',env);
+  await handleAction(reject,env);
+  await handleAction(reject,env);
+  assert.equal(JSON.parse(kv.get('proposal:'+old.id)).state,'rejected');
+  const msgs=calls.filter(c=>c.url.includes('meta.invalid'));
+  assert.equal(msgs.length,1);
+  assert.match(msgs[0].body.text.body,/자료를 가져오지 못했습니다/);
+ });
 });

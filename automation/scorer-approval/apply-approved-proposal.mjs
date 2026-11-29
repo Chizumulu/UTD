@@ -1,4 +1,4 @@
-import { approvalAllowed } from "./league-scorer-evidence.mjs";
+import { approvalAllowed, recordedResultFields, sameRecordedResult, teamKey } from "./league-scorer-evidence.mjs";
 
 import fs from "node:fs";
 import { parse } from "acorn";
@@ -51,6 +51,7 @@ const goalsAway = formatScorers(
 );
 
 const edits = [];
+const correction = proposal.recordedResult;
 if (!declarations.playerDirectory || !playerDirectory || !declarations.nameAliases || !nameAliases) {
   throw new Error("playerDirectory and nameAliases are required for Korean scorer names.");
 }
@@ -107,7 +108,7 @@ if (location.kind === "completed") {
     entries,
     source,
     fixture,
-    proposal
+    correction ? fixture : proposal
   );
 
   if (!target) {
@@ -124,6 +125,18 @@ if (location.kind === "completed") {
     );
   }
 
+  if (!correction) requireCorrectionForRecorded(fixture,parsedTarget);
+  if (correction) {
+    checkCorrectionBase(fixture, parsedTarget);
+    const fixtureRound = objectProperty(declarations.roundsData, location.roundKey);
+    const original = fixtureRound?.value?.elements?.[location.matchIndex];
+    if (!original) throw new Error("Could not find the recorded score to correct.");
+    edits.push(...correctionScoreEdits(original,fixture));
+    const label = parseMatchLabel(parsedTarget.match);
+    edits.push(propertyEdit(source,target,"match",label.home+" "+proposal.homeScore+" : "+label.away+" "+proposal.awayScore));
+    if (typeof fixture.scorersHome === "string") edits.push(propertyEdit(source,original,"scorersHome",goalsHome));
+    if (typeof fixture.scorersAway === "string") edits.push(propertyEdit(source,original,"scorersAway",goalsAway));
+  }
   edits.push(propertyEdit(source, target, "scorersHome", goalsHome));
   edits.push(propertyEdit(source, target, "scorersAway", goalsAway));
 
@@ -146,8 +159,15 @@ if (location.kind === "completed") {
     );
   }
 
-  edits.push(propertyEdit(source, target, "homeScore", proposal.homeScore));
-  edits.push(propertyEdit(source, target, "awayScore", proposal.awayScore));
+  const fixture=scheduledRounds[location.roundKey][location.matchIndex];
+  if(!correction)requireCorrectionForRecorded(fixture,fixture);
+  if(correction){
+    checkCorrectionBase(fixture,fixture);
+    edits.push(...correctionScoreEdits(target,fixture));
+  }else{
+    edits.push(propertyEdit(source,target,"homeScore",proposal.homeScore));
+    edits.push(propertyEdit(source,target,"awayScore",proposal.awayScore));
+  }
   edits.push(propertyEdit(source, target, "scorersHome", goalsHome));
   edits.push(propertyEdit(source, target, "scorersAway", goalsAway));
 }
@@ -161,7 +181,7 @@ for (const edit of edits.filter(Boolean).sort((a, b) => b.start - a.start)) {
     updated.slice(edit.end);
 }
 
-const archiveResult = archiveCompletedRounds(updated);
+const archiveResult = correction ? { source: updated, archivedRounds: [] } : archiveCompletedRounds(updated);
 updated = archiveResult.source;
 
 if (updated === source) {
@@ -184,6 +204,34 @@ console.log(
     ? "; archived " + archiveResult.archivedRounds.join(", ")
     : "")
 );
+
+
+function requireCorrectionForRecorded(fixture, detail) {
+  if(proposal.scorerEvidenceVersion!==2||!Number.isInteger(fixture.homeScore)||!Number.isInteger(fixture.awayScore))return;
+  if(fixture.forfeit!==true&&fixture.homeScore===proposal.homeScore&&fixture.awayScore===proposal.awayScore&&detail.scorersHome===goalsHome&&detail.scorersAway===goalsAway){
+    console.log("Approved scorer data is already in the stored fixture.");
+    process.exit(0);
+  }
+  throw new Error("The fixture is already recorded and requires explicit correction confirmation.");
+}
+
+function checkCorrectionBase(fixture, detail) {
+  const current=recordedResultFields(fixture,detail);
+  const wanted={...correction,homeScore:proposal.homeScore,awayScore:proposal.awayScore,forfeit:false,scorersHome:goalsHome,scorersAway:goalsAway};
+  if(sameRecordedResult(current,wanted)){
+    console.log("Approved correction is already in the stored fixture.");
+    process.exit(0);
+  }
+  if(!sameRecordedResult(current,correction))throw new Error("The stored fixture changed after this correction was approved.");
+}
+
+function correctionScoreEdits(target, fixture) {
+  return [
+    propertyEdit(source,target,"homeScore",proposal.homeScore),
+    propertyEdit(source,target,"awayScore",proposal.awayScore),
+    ...(fixture.forfeit===true?[propertyEdit(source,target,"forfeit",false)]:[])
+  ];
+}
 
 
 
@@ -298,6 +346,7 @@ function archiveCompletedRounds(input) {
 // ============================================================
 
 function validateProposal(p) {
+  if(p?.recordedResult&&(p.state!=='approved'||!p.confirmedCorrectionAt||!p.recordedResult.fixtureId||p.scorerEvidenceVersion!==2||!approvalAllowed(p)))throw Error('Unconfirmed league result correction');
   if(p?.scorerEvidenceVersion===2&&!approvalAllowed(p))throw Error('Unverified league scorer evidence');
   if (
     !p ||
@@ -486,8 +535,10 @@ function findFixture(p, completed, scheduled) {
         if (match.postponed || match.cancelled || match.movedToWeek != null ||
             status === "postponed" || status === "cancelled") continue;
         if (p.matchDate && match.kickoffDate && p.matchDate !== match.kickoffDate) continue;
-        if (sameTeam(match.homeEn || match.homeKo, p.home) &&
-            sameTeam(match.awayEn || match.awayKo, p.away)) {
+        const teamsMatch=p.recordedResult
+          ? match.fixtureId===p.recordedResult.fixtureId&&match.kickoffDate===p.matchDate&&teamKey(match.homeEn)===teamKey(p.home)&&teamKey(match.awayEn)===teamKey(p.away)
+          : sameTeam(match.homeEn || match.homeKo, p.home)&&sameTeam(match.awayEn || match.awayKo, p.away);
+        if (teamsMatch) {
           hits.push({ roundKey, matchIndex, kind, kickoffDate: match.kickoffDate });
         }
       }
