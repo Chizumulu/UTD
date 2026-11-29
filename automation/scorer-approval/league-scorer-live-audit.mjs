@@ -28,8 +28,18 @@ function oldReplay(rows){
 }
 function scopedText(text,teams){
  const lines=String(text??'').split(/\r?\n/),out=[];
- for(let i=0;i<lines.length;i++){const line=lines[i],k=teamKey(line);if(!teams.every(t=>k.includes(t)))continue;out.push(line.slice(0,500));for(let j=i+1;j<Math.min(i+4,lines.length);j++){const l=lines[j];if(!l.trim()||l.trim().startsWith('#')||/\s+\d+\s*[-–:]\s*\d+\s+/.test(l))break;out.push(l.slice(0,500))}}
- return out.slice(0,8);
+ const scoreLine=l=>/^.+?\s*\d+\s*[-:]\s*\d+\s*[\p{L}]/u.test(l.replace(/(\d)\uFE0F?\u20E3/g,'$1').replace(/[➖−–—]/g,'-').replace(/\*/g,'').trim());
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i],k=teamKey(line);
+  if(!teams.every(t=>k.includes(t)))continue;
+  out.push(line.slice(0,500));
+  for(let j=i+1;j<Math.min(i+12,lines.length);j++){
+   const l=lines[j];
+   if(l.trim().startsWith('#')||scoreLine(l))break;
+   out.push(l.slice(0,500));
+  }
+ }
+ return out.slice(0,12);
 }
 function rows(items,t){const seen=new Set(),out=[];for(const item of items)for(const match of item?.structured?.matches??[]){const code=String(match.competitionCode||item.structured.competition?.code||'').toLowerCase();if(code!=='nrfa_league_one')continue;const p=[teamKey(match.homeTeam),teamKey(match.awayTeam)];if(!t.teams.every(x=>p.includes(x)))continue;const key=String(item.rawUpdateId)+'|'+JSON.stringify(match);if(seen.has(key))continue;seen.add(key);out.push({item,match})}return out}
 const dataSource=readFileSync('data.js','utf8'),scorerHistory=historicalScorerIndex(dataSource);

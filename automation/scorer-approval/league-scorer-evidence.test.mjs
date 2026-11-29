@@ -432,3 +432,53 @@ test('only a gap in final-result scorers can use a corroborated in-play tally',(
  assert.equal(approvalAllowed(untouched),true);
  assert.deepEqual(aggregate(untouched),{'away:Away Player':1,'home:Other Home Player':1});
 });
+
+test('captured Chihame update joins both scorer blocks and keeps the explicit Davie brace together',async()=>{
+ const [,b,latest]=raiplyAuditRows();
+ const text="Goal update\nChihame  All Stars t1️⃣➖5️⃣Raiply FC\nPilirani Matupi\n\nZakalia Mphamba 11\nGracious Yassin 15\nDavie Ng'oma ×2\nJason Zimba\n\nM'mbelwa Warriors 5️⃣-1️⃣ Luviri FC\n(Luke Jere x4 OG, Makwini Phiri)";
+ const first={...b,item:{...b.item,rawUpdateId:10,sourceTimestamp:when(10),latestObservation:{text}}};
+ const second={...b,item:{...b.item,latestObservation:{text}}};
+ const group=[...groupLeagueSnapshots([first,second,latest]).values()][0];
+ const p=buildLeagueProposal(group);
+ assert.equal(p.scorerSource,'earlier_complete_raw_list');
+ assert.deepEqual(aggregate(p),{'home:Pilirani Matupi':1,'away:Zakalia Mphamba':1,'away:Gracious Yassin':1,"away:Davie Ng'oma":2,'away:Jason Zimba':1});
+ assert.deepEqual(p.goals.filter(g=>g.minute).map(g=>[g.name,g.minute]),[['Gracious Yassin','15'],['Zakalia Mphamba','11']]);
+ assert.deepEqual(p.recoverySourceIds,['10','20']);
+ assert.equal(approvalAllowed(p),false);
+ const original=buildLeagueProposal([latest]),{env,kv}=envFactory(),old=asStored(original);
+ assert.equal(alternateAnalysis(group,original).reanalysisMethod,'independent_earlier_complete_raw_list');
+ store(kv,old);
+ await mockFetch([first,second,latest],async calls=>{
+  await handleAction(await signedPayload(old.id,'reject',env),env);
+  const msg=calls.find(c=>c.url.includes('meta.invalid')&&c.body?.type==='template');
+  const params=msg.body.template.components[0].parameters;
+  assert.match(params[1].text,/Pilirani Matupi 1골/);
+  assert.match(params[2].text,/Davie Ng'oma 2골/);
+  assert.doesNotMatch(params[2].text,/Pilira Mtape/);
+  assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
+ });
+});
+
+test('a decorative OG marker is ignored when individually scoped names reconcile both teams',()=>{
+ const h="M'mbelwa Warriors",a='Luviri FC';
+ const ev=[event(h,'Luke Jere',null,4),event(h,'Keston Mhone'),event(h,'Makwini Phiri'),event(a,'Away Player'),
+  event(h,'Luke Jere',null,null,{type:'own_goal'})];
+ const raw=h+' 6-1 '+a+'\n(Luke Jere x4 OG, Keston Mhone, Makwini Phiri, Away Player)';
+ const base=snap(30,ev,[6,1],raw,[h,a]);
+ const p=buildLeagueProposal([base]);
+ assert.equal(approvalAllowed(p),true,JSON.stringify(p.evidenceWarnings));
+ assert.equal(p.goals.find(g=>g.name==='Luke Jere').count,4);
+ assert.ok(p.goals.every(g=>!g.ownGoal));
+ const structuredOnly={...base,item:{...base.item,latestObservation:{text:raw.replace(', Away Player','')}}};
+ assert.equal(approvalAllowed(buildLeagueProposal([structuredOnly])),true);
+ const homeOnly={...structuredOnly,match:{...structuredOnly.match,events:ev.filter(g=>g.team!==a)}};
+ assert.equal(approvalAllowed(buildLeagueProposal([homeOnly])),false);
+ const conflicting={...base,match:{...base.match,events:[...ev.slice(0,-1),{...ev.at(-1),beneficiaryTeam:h,scoringTeam:a}]}};
+ assert.equal(approvalAllowed(buildLeagueProposal([conflicting])),false);
+ const verifiedOwnGoal=snap(40,[event(a,'Away Player',null,null,{type:'own_goal',beneficiaryTeam:h,
+  players:[{name:'Away Player',role:'scorer',team:a}]})],[1,0],h+' 1-0 '+a+'\n(Away Player OG)',[h,a]);
+ const own=buildLeagueProposal([verifiedOwnGoal]);
+ assert.equal(approvalAllowed(own),true);
+ assert.equal(own.goals[0].ownGoal,true);
+ assert.equal(own.goals[0].side,'home');
+});
