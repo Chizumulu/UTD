@@ -1759,7 +1759,15 @@ const scheduledRounds = {
     { fixtureId: "utd-2026.vision-s-academy.euthini-veterans-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2026-11-28", kickoffTime: "15:00", homeScore: 3, awayScore: 0, forfeit: true, scorersHome: "없음", scorersAway: "없음" },
     { fixtureId: "utd-2026.m-mbelwa-warriors-fc.luviri-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" },
     { fixtureId: "utd-2026.chibavi-real-stars-fc.jenda-united-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chintheche-united-fc.ekwendeni-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.chintheche-united-fc.ekwendeni-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" ,
+      "scorersAway": "없음"
+    ,
+      "scorersHome": "STEWARD LONGWE, SHELIF MAULANA (2골), ESSAU DABBIE"
+    ,
+      "awayScore": 0
+    ,
+      "homeScore": 4
+    },
     { fixtureId: "utd-2026.chihame-all-stars-fc.raiply-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" },
     { fixtureId: "utd-2026.chizumulu-united-fc.lube-masters-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-01", kickoffTime: "15:00" }
   ],
@@ -3598,6 +3606,10 @@ const playerDirectory = {
       "ESAU NZIMA": {"nameKo":"에사우 은지마","nameEn":"Esau Nzima"}
     ,
       "MUSSA PHIRI": {"nameKo":"무사 피리","nameEn":"Mussa Phiri"}
+    ,
+      "ESSAU DABBIE": {"nameKo":"에사우 다비","nameEn":"Essau Dabbie"}
+    ,
+      "SHELIF MAULANA": {"nameKo":"셸리프 마울라나","nameEn":"Shelif Maulana"}
     };
 
 function toTitleCase(upperName) {
