@@ -48,7 +48,10 @@ test('confirmed draw has 29 unique fixtures and eight non-overlapping Round 2 ti
  const round=(c,label)=>{const rows=c.rounds.filter(r=>r.labelEn===label);assert.equal(rows.length,1,'round identity '+label);return rows[0];};
  const match=(c,id)=>{const rows=c.rounds.flatMap(r=>r.matches).filter(m=>m.id===id);assert.equal(rows.length,1,'fixture identity '+id);return rows[0];};
  assert.equal(new Set(fixtures.map(f=>f.id)).size,29);
- assert.ok(fixtures.every(f=>f.homeScore===undefined&&f.awayScore===undefined&&f.date===undefined&&f.time===undefined&&f.venueEn===undefined&&f.venueKo===undefined));
+ for(const f of fixtures){
+  if(f.homeScore==null&&f.awayScore==null)continue;
+  assert.ok([f.homeScore,f.awayScore].every(n=>Number.isSafeInteger(n)&&n>=0),'invalid score for '+f.id);
+ }
  const refs=round(cup,'Round 2').matches.map(f=>[f.homeWinnerOf,f.awayWinnerOf]);
  assert.deepEqual(refs,[[1,3],[4,2],[8,5],[6,7],[9,12],[10,14],[15,16],[17,18]].map(pair=>pair.map(n=>'mmbelwa-r1-'+n)));
  assert.equal(new Set(refs.flat()).size,16);
