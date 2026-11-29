@@ -46,3 +46,16 @@ test('raw parser count is not treated as explicit text multiplier on known minut
  assert.equal(normalized.players[0]._leagueScorerTotalHint,undefined);
  assert.equal(ev.players[0].count,2);
 });
+
+test('actual Raiply alias observation plus final scorer summary yields exactly five away goals and correct brace',async()=>{
+ const timed=team=>[goal("Davie Ng'oma",'8',1,team),goal('Zakalia Mphamba','11',1,team),goal('Gracious Yassin','15',1,team)];
+ const result=await evaluate([
+  post([],{status:'full_time',ts:'2026-11-29T15:36:10Z'}),
+  post([goal('Pilirani Matupi','',1,HOME),goal('Zakalia Mphamba','11'),goal('Gracious Yassin','15'),goal("Davie Ng'oma",''),goal("Davie Ng'oma",''),goal('Jason Zimba','')],{status:'full_time',ts:'2026-11-29T15:25:33Z',text:"Davie Ng'oma x2"}),
+  post(timed('Raiply FC'),{score:[0,3],status:'full_time',ts:'2026-11-29T14:55:41Z'}),
+  post(timed('RAIPLY'),{score:[0,3],status:'full_time',ts:'2026-11-29T14:26:00Z'})
+ ],{status:'full_time'});
+ assert.deepEqual(result.score,{home:1,away:5});
+ assert.equal(result.goals.filter(g=>g.isHome).length,1);
+ assert.deepEqual(result.goals.filter(g=>!g.isHome).map(g=>[g.scorer,g.minuteText]),[["Davie Ng'oma",'8'],['Zakalia Mphamba','11'],['Gracious Yassin','15'],["Davie Ng'oma",''],['Jason Zimba','']]);
+});
