@@ -65,7 +65,7 @@ export function indexFixtures(cup,registry=buildTeamRegistry()){
   let winner=null;
   // Only previously stored results may resolve slots. Never trust an incoming
   // batch, a guessed participant, or a drawn score without valid penalties.
-  if(sides.every(Boolean)&&!f.postponed&&!f.forfeit&&score(f.homeScore)&&score(f.awayScore)){
+  if(sides.every(Boolean)&&!f.postponed&&!f.forfeit&&(id!=='mmbelwa-playoff-r1'||f.drawConfirmed===true)&&score(f.homeScore)&&score(f.awayScore)){
    const p=shootout(f.pso);
    if(f.homeScore!==f.awayScore&&!present(f.pso))winner=sides[f.homeScore>f.awayScore?0:1];
    else if(f.homeScore===f.awayScore&&p)winner=sides[p[0]>p[1]?0:1];
@@ -86,7 +86,8 @@ export function matchMmbelwa(items,cup){
   const source=String(item?.rawUpdateId??'');
   if(!Array.isArray(matches)||!matches.length){held.push({source,reason:'no_structured_matches'});continue;}
   for(const [index,m] of matches.entries()){
-   const hold=reason=>held.push({source,index,reason});
+   let fixtureId;
+   const hold=reason=>held.push({source,index,...(fixtureId?{fixtureId}:{}),reason});
    if(!m||typeof m!=='object'){hold('invalid_match');continue;}
    const gate=competitionGate(item,m);if(gate){hold(gate);continue;}
    const h=registry.resolve(m.homeTeam),a=registry.resolve(m.awayTeam);
@@ -97,6 +98,7 @@ export function matchMmbelwa(items,cup){
     f.homeId===h.id&&f.awayId===a.id||f.homeId===a.id&&f.awayId===h.id));
    if(candidates.length!==1){hold(candidates.length?'ambiguous_fixture':'no_resolved_fixture');continue;}
    const f=candidates[0],reversed=f.homeId!==h.id;
+   fixtureId=f.id;
    if(f.provisional){hold('inferred_fixture_requires_confirmation');continue;}
    // Unknown external IDs are never equated to internal IDs. If the caller
    // supplies a trusted internal ID, it must agree with the pair and round.
