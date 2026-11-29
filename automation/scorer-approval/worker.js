@@ -1,3 +1,4 @@
+import { probeMmbelwaPreview } from '../mmbelwa-sync/worker-preview-probe.mjs';
 import { dashboardResponse } from '../admin-center/dashboard.mjs';
 import { monitorCredentialsIfDue } from '../admin-center/credentials.mjs';
 import { monitorCron, healthResponse } from '../health-monitor/health.mjs';
@@ -69,6 +70,8 @@ export default {
       {name:"instagram",enabled:env.INSTAGRAM_LINEUP_ENABLED==="true",run:()=>scanInstagramLineups(env)},
       {name:"missing_matches",enabled:env.MATCH_MISSING_ENABLED==="true",run:()=>scanMissingMatches(env)}
     ];
+    // Opt-in, read-only probe; disabled leaves existing task list and health shape unchanged.
+    if (env.MMBELWA_PREVIEW_ENABLED === "true") tasks.push({name:"mmbelwa_preview",enabled:true,run:()=>probeMmbelwaPreview(env)});
     ctx.waitUntil(env.HEALTH_MONITOR_ENABLED==="true"
       ? monitorCron(env,tasks)
       : Promise.allSettled(tasks.filter(t=>t.enabled).map(t=>t.run())));
