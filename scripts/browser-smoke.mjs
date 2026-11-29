@@ -538,8 +538,7 @@ try{
   return page.evaluate(inject=>{
    const row=document.querySelector('.side-crest-row');
    const cup=row.querySelector('.cup-toggle-mobile');
-   const previous=cup.style.transform;
-   if(inject)cup.style.transform='translateX(-40px)';
+   const previous=cup.style.transform, previousTransition=cup.style.transition;
    try{
     const visible=e=>e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
     const rect=r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height});
@@ -551,6 +550,22 @@ try{
     const label=cup.querySelector('.cup-toggle-text');
     const badge=cup.querySelector('.mobile-cup-open');
     const titleRects=[...title.querySelectorAll('.sponsor-line,.main-line')].flatMap(textRects);
+    let injection=null;
+    if(inject){
+     // Align the button center with the largest real title text rectangle.
+     // This guarantees a real intersection regardless of spare space or language.
+     const target=titleRects.filter(r=>r.width>2&&r.height>2).sort((a,b)=>b.width*b.height-a.width*a.height)[0];
+     const before=box(cup);
+     if(!target||before.width<=2||before.height<=2)throw Error('Negative control requires measurable title and button');
+     const dx=(target.left+target.right-before.left-before.right)/2;
+     const dy=(target.top+target.bottom-before.top-before.bottom)/2;
+     cup.style.transition='none';
+     cup.style.transform='translate('+dx+'px, '+dy+'px)';
+     const after=box(cup);
+     const overlapWidth=Math.min(target.right,after.right)-Math.max(target.left,after.left);
+     const overlapHeight=Math.min(target.bottom,after.bottom)-Math.max(target.top,after.top);
+     injection={dx,dy,target,before,after,overlapWidth,overlapHeight};
+    }
     const cupRect=box(cup),weekRect=box(week),logoRect=box(logo),titleRect=box(title),rowRect=box(row);
     const labelRects=textRects(label),badgeRects=visible(badge)?textRects(badge):[];
     const overlaps=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
@@ -564,8 +579,8 @@ try{
     for(const a of [...labelRects,...badgeRects])if(!inside(a,cupRect))violations.push('cup text outside button');
     for(const a of labelRects)for(const b of badgeRects)if(overlaps(a,b))violations.push('cup label overlaps opening badge');
     if(!inside(cupRect,rowRect)||!inside(weekRect,rowRect))violations.push('cup or week outside header row');
-    return {violations:[...new Set(violations)],titleRects,cupRect,weekRect,logoRect,titleRect,rowRect,labelRects,badgeRects};
-   }finally{cup.style.transform=previous;}
+    return {violations:[...new Set(violations)],titleRects,cupRect,weekRect,logoRect,titleRect,rowRect,labelRects,badgeRects,injection};
+   }finally{if(inject){cup.style.transform=previous;cup.getBoundingClientRect();cup.style.transition=previousTransition;}}
   },injectOverlap);
  }
  // Opening badge changes at exactly 22:00 KST without reloading.
@@ -593,9 +608,12 @@ try{
      await p.locator('.side-crest-row').screenshot({path:join(out,'cup-opening-header-'+width+'-'+lang+'.png'),animations:'disabled'});
      const geometry=await openingHeaderGeometry(p);
      const injected=await openingHeaderGeometry(p,true);
-     writeFileSync(join(out,'cup-opening-geometry-'+width+'-'+lang+'.json'),JSON.stringify({width,lang,geometry,negativeControl:injected.violations},null,2));
-     assert.ok(injected.violations.some(v=>/overlap/.test(v)),'overlap detector failed to detect deliberately shifted button');
+     const restored=await openingHeaderGeometry(p);
+     writeFileSync(join(out,'cup-opening-geometry-'+width+'-'+lang+'.json'),JSON.stringify({width,lang,geometry,negativeControl:injected.violations,injection:injected.injection,restored},null,2));
+     assert.ok(injected.injection?.overlapWidth>1&&injected.injection?.overlapHeight>1,'negative control did not produce a real intersection');
+     assert.ok(injected.violations.includes('title text overlaps cup button'),'overlap detector failed to detect deliberately overlapping title and button');
      assert.deepEqual(geometry.violations,[],'opening header geometry: '+JSON.stringify(geometry));
+     assert.deepEqual(restored,geometry,'negative control did not restore original geometry');
     }
    }finally{await ctx.close();}
   });
