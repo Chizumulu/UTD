@@ -532,6 +532,42 @@ try{
  }
 
 
+ // Inspect actual text glyph rectangles, not just document scrollWidth: nowrap text can
+ // escape a shrinking flex item even when all element boxes fit the viewport.
+ async function openingHeaderGeometry(page, injectOverlap=false){
+  return page.evaluate(inject=>{
+   const row=document.querySelector('.side-crest-row');
+   const cup=row.querySelector('.cup-toggle-mobile');
+   const previous=cup.style.transform;
+   if(inject)cup.style.transform='translateX(-40px)';
+   try{
+    const visible=e=>e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+    const rect=r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height});
+    const box=e=>rect(e.getBoundingClientRect());
+    const textRects=e=>{const r=document.createRange();r.selectNodeContents(e);return [...r.getClientRects()].filter(b=>b.width>0&&b.height>0).map(rect);};
+    const title=row.querySelector('.side-crest-text');
+    const week=row.querySelector('.side-week-badge');
+    const logo=row.querySelector('.club-logo');
+    const label=cup.querySelector('.cup-toggle-text');
+    const badge=cup.querySelector('.mobile-cup-open');
+    const titleRects=[...title.querySelectorAll('.sponsor-line,.main-line')].flatMap(textRects);
+    const cupRect=box(cup),weekRect=box(week),logoRect=box(logo),titleRect=box(title),rowRect=box(row);
+    const labelRects=textRects(label),badgeRects=visible(badge)?textRects(badge):[];
+    const overlaps=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+    const inside=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
+    const violations=[];
+    for(const a of titleRects){
+     if(!inside(a,titleRect))violations.push('title text outside its flex item');
+     for(const [name,b] of [['cup button',cupRect],['week badge',weekRect],['logo',logoRect]])if(overlaps(a,b))violations.push('title text overlaps '+name);
+    }
+    for(const [name,a,b] of [['logo/title',logoRect,titleRect],['title/cup',titleRect,cupRect],['cup/week',cupRect,weekRect]])if(overlaps(a,b))violations.push(name+' boxes overlap');
+    for(const a of [...labelRects,...badgeRects])if(!inside(a,cupRect))violations.push('cup text outside button');
+    for(const a of labelRects)for(const b of badgeRects)if(overlaps(a,b))violations.push('cup label overlaps opening badge');
+    if(!inside(cupRect,rowRect)||!inside(weekRect,rowRect))violations.push('cup or week outside header row');
+    return {violations:[...new Set(violations)],titleRects,cupRect,weekRect,logoRect,titleRect,rowRect,labelRects,badgeRects};
+   }finally{cup.style.transform=previous;}
+  },injectOverlap);
+ }
  // Opening badge changes at exactly 22:00 KST without reloading.
  if(base.hostname==='127.0.0.1')for(const width of [320,390,1440])for(const lang of ['ko','en']){
   await run('Cup opening badge '+width+' '+lang,async()=>{
@@ -545,6 +581,7 @@ try{
     assert.equal(await p.locator('#cupSoonBadge').textContent(),lang==='ko'?'개막 전(前)':'Coming Soon');
     assert.equal(await p.locator('#cupOpenMobileBadge').isVisible(),false);
     await p.locator(width<881?'#cupToggleMobile':'#cupToggleSide').screenshot({path:join(out,'cup-opening-before-'+width+'-'+lang+'.png'),animations:'disabled'});
+    if(width<881)await p.locator('.side-crest-row').screenshot({path:join(out,'cup-opening-header-before-'+width+'-'+lang+'.png'),animations:'disabled'});
     await p.clock.setFixedTime(new Date('2026-11-29T22:00:00+09:00'));
     await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
     const badge=p.locator(width<881?'#cupOpenMobileBadge':'#cupSoonBadge');
@@ -552,6 +589,14 @@ try{
     assert.equal(await badge.textContent(),lang==='ko'?'개막':'Open');
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+8),'opening badge overflows document');
     await p.locator(width<881?'#cupToggleMobile':'#cupToggleSide').screenshot({path:join(out,'cup-opening-'+width+'-'+lang+'.png'),animations:'disabled'});
+    if(width<881){
+     await p.locator('.side-crest-row').screenshot({path:join(out,'cup-opening-header-'+width+'-'+lang+'.png'),animations:'disabled'});
+     const geometry=await openingHeaderGeometry(p);
+     const injected=await openingHeaderGeometry(p,true);
+     writeFileSync(join(out,'cup-opening-geometry-'+width+'-'+lang+'.json'),JSON.stringify({width,lang,geometry,negativeControl:injected.violations},null,2));
+     assert.ok(injected.violations.some(v=>/overlap/.test(v)),'overlap detector failed to detect deliberately shifted button');
+     assert.deepEqual(geometry.violations,[],'opening header geometry: '+JSON.stringify(geometry));
+    }
    }finally{await ctx.close();}
   });
  }
