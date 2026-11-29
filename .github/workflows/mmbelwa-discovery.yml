@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: node --test automation/mmbelwa-sync/discover.test.mjs
+      - run: node --test automation/mmbelwa-sync/discover.test.mjs automation/mmbelwa-sync/strict-match.test.mjs
   discover:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.UTD_HEALTH_MONITOR_ENABLED == 'true'
     needs: validate
