@@ -3437,6 +3437,8 @@ squadData.forEach(p => {
 // 영문 이름(대문자) -> 한글/영문 표기 사전. matchDetails 에 새 득점자가
 // 나오면 이 사전에 한 줄만 추가하면 나머지는 자동으로 계산됩니다.
 const playerDirectory = {
+  "TONNY MSUKWA": { nameKo: "토니 음수콰", nameEn: "Tonny Msukwa" },
+  "WALIKO MHANGO": { nameKo: "왈리코 음항고", nameEn: "Waliko Mhango" },
   "OVERTON NGULUBE MHONE": { nameKo: "오버턴 은굴루베", nameEn: "Overton Ngulube Mhone" },
   "RICHARD SAKALA": { nameKo: "리처드 사칼라", nameEn: "Richard Sakala" },
   "BORNFACE MWANDIRA": { nameKo: "본페이스 므완디라", nameEn: "Bornface Mwandira" },
