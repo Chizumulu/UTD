@@ -72,7 +72,7 @@ export function planAdvancement(cup,{baseline=cup,blockedFixtureIds=[]}={}){
  const winners=new Map(),proposals=[],held=[],unchanged=[],blocked=new Set(blockedFixtureIds);
  const statusByLink=new Map();
  for(const {f} of sorted){
-  const row=target.get(f.id),pending=[],ids={},problems=[];
+  const row=target.get(f.id),pending=[],confirmed=[],ids={},problems=[];
   for(const side of SIDES){
    const ref=f[side+'WinnerOf'],direct=registry.resolve(f[side]);
    if(!present(ref)){
@@ -85,6 +85,7 @@ export function planAdvancement(cup,{baseline=cup,blockedFixtureIds=[]}={}){
    const win=winners.get(ref);
    // A concrete, manually assigned participant must be proven by the feeder.
    if(!win){
+    if(!direct&&(!exactPlaceholder(f[side],prev,' winner')||!exactPlaceholder(f[side+'Ko'],prev,' 승자',true)))problems.push({...edge,reason:'unrecognized_or_manual_slot_text'});
     statusByLink.set(key,{...edge,status:'pending'});
     held.push({...edge,reason:direct?'confirmed_slot_without_verified_winner':'winner_unresolved'});
     continue;
@@ -92,7 +93,7 @@ export function planAdvancement(cup,{baseline=cup,blockedFixtureIds=[]}={}){
    const team=names.get(win);
    if(direct){
     if(direct.id!==win){problems.push({...edge,reason:'confirmed_team_conflict',existingTeam:direct.id,winner:win});continue;}
-    ids[side]=win;unchanged.push({...edge,teamId:win});
+    ids[side]=win;confirmed.push({...edge,teamId:win});
     statusByLink.set(key,{...edge,status:'unchanged',teamId:win});continue;
    }
    if(!exactPlaceholder(f[side],prev,' winner')||!exactPlaceholder(f[side+'Ko'],prev,' 승자',true)){
@@ -116,6 +117,7 @@ export function planAdvancement(cup,{baseline=cup,blockedFixtureIds=[]}={}){
    }
    continue;
   }
+  unchanged.push(...confirmed);
   for(const p of pending){
    Object.assign(row,p.changes);proposals.push(p);
    statusByLink.set(f.id+':'+p.side,{from:p.from,to:p.to,side:p.side,status:'proposed',teamId:p.teamId});
@@ -143,7 +145,7 @@ export function planMmbelwaWithAdvancement(items,cup,options){
    resultPlan:null,advancement:initial,blocked:true,reason:'stored_draw_conflict'};
  }
  const resultPlan=planMmbelwaChanges(items,cup,options);
- const blockedFixtureIds=[...new Set(resultPlan.held.filter(h=>h.fixtureId&&/conflict|protected|special/.test(h.reason)).map(h=>h.fixtureId))];
+ const blockedFixtureIds=[...new Set(resultPlan.held.filter(h=>h.fixtureId&&/conflict|protected|special|ambiguous_or_missing_source/.test(h.reason)).map(h=>h.fixtureId))];
  // Do not match downstream API results against speculative incoming winners:
  // 2-C still requires participants fixed by the original stored bracket.
  const advancement=planAdvancement(resultPlan.preview,{baseline:cup,blockedFixtureIds});
