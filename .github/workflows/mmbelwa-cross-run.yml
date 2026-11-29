@@ -1,0 +1,56 @@
+name: Mmbelwa independent workflow-run replay
+on:
+  pull_request:
+    types: [opened, labeled]
+    paths:
+      - 'automation/mmbelwa-sync/cross-run-replay*.mjs'
+      - '.github/workflows/mmbelwa-cross-run.yml'
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+concurrency:
+  group: mmbelwa-cross-run-${ github.event.pull_request.number }
+  cancel-in-progress: false
+  queue: max
+jobs:
+  pilot:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.draft && (github.event.action == 'opened' || (github.event.action == 'labeled' && github.event.label.name == 'mmbelwa-cross-run-restore'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CROSS_PR: ${ github.event.pull_request.number }
+      CROSS_HEAD: ${ github.event.pull_request.head.sha }
+      CROSS_BRANCH: ${ github.event.pull_request.head.ref }
+      CROSS_MODE: ${ github.event.action == 'opened' && 'bootstrap' || 'restore' }
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${ github.event.pull_request.head.sha }
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Cross-run synthetic regressions
+        run: node --test automation/mmbelwa-sync/cross-run-replay.test.mjs
+      - name: Existing replay and league live-goal regressions
+        run: node --test automation/mmbelwa-sync/artifact-replay-pilot.test.mjs scripts/live-goal-dedup.test.mjs
+      - name: Execute isolated cross-run diagnostic
+        env:
+          GH_TOKEN: ${ github.token }
+        run: node automation/mmbelwa-sync/cross-run-replay-run.mjs "$CROSS_MODE"
+      - name: Upload checksummed diagnostic state
+        uses: actions/upload-artifact@v4
+        with:
+          name: mmbelwa-cross-run-state
+          path: ${ runner.temp }/mmbelwa-cross-run/state.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mmbelwa-cross-run-report
+          path: ${ runner.temp }/mmbelwa-cross-run/report.json
+          retention-days: 7
+          if-no-files-found: warn
