@@ -532,6 +532,148 @@ try{
  }
 
 
+ // Inspect actual text glyph rectangles, not just document scrollWidth: nowrap text can
+ // escape a shrinking flex item even when all element boxes fit the viewport.
+ async function openingHeaderGeometry(page, injectOverlap=false){
+  return page.evaluate(inject=>{
+   const row=document.querySelector('.side-crest-row');
+   const cup=row.querySelector('.cup-toggle-mobile');
+   const previous=cup.style.transform, previousTransition=cup.style.transition;
+   try{
+    const visible=e=>e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+    const rect=r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height});
+    const box=e=>rect(e.getBoundingClientRect());
+    const textRects=e=>{const r=document.createRange();r.selectNodeContents(e);return [...r.getClientRects()].filter(b=>b.width>0&&b.height>0).map(rect);};
+    const title=row.querySelector('.side-crest-text');
+    const week=row.querySelector('.side-week-badge');
+    const logo=row.querySelector('.club-logo');
+    const label=cup.querySelector('.cup-toggle-text');
+    const badge=cup.querySelector('.mobile-cup-open');
+    const titleRects=[...title.querySelectorAll('.sponsor-line,.main-line')].flatMap(textRects);
+    let injection=null;
+    if(inject){
+     // Align the button center with the largest real title text rectangle.
+     // This guarantees a real intersection regardless of spare space or language.
+     const target=titleRects.filter(r=>r.width>2&&r.height>2).sort((a,b)=>b.width*b.height-a.width*a.height)[0];
+     const before=box(cup);
+     if(!target||before.width<=2||before.height<=2)throw Error('Negative control requires measurable title and button');
+     const dx=(target.left+target.right-before.left-before.right)/2;
+     const dy=(target.top+target.bottom-before.top-before.bottom)/2;
+     cup.style.transition='none';
+     cup.style.transform='translate('+dx+'px, '+dy+'px)';
+     const after=box(cup);
+     const overlapWidth=Math.min(target.right,after.right)-Math.max(target.left,after.left);
+     const overlapHeight=Math.min(target.bottom,after.bottom)-Math.max(target.top,after.top);
+     injection={dx,dy,target,before,after,overlapWidth,overlapHeight};
+    }
+    const cupRect=box(cup),weekRect=box(week),logoRect=box(logo),titleRect=box(title),rowRect=box(row);
+    const labelRects=textRects(label),badgeRects=visible(badge)?textRects(badge):[];
+    const overlaps=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+    const inside=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
+    const violations=[];
+    for(const a of titleRects){
+     if(!inside(a,titleRect))violations.push('title text outside its flex item');
+     for(const [name,b] of [['cup button',cupRect],['week badge',weekRect],['logo',logoRect]])if(overlaps(a,b))violations.push('title text overlaps '+name);
+    }
+    for(const [name,a,b] of [['logo/title',logoRect,titleRect],['title/cup',titleRect,cupRect],['cup/week',cupRect,weekRect]])if(overlaps(a,b))violations.push(name+' boxes overlap');
+    for(const a of [...labelRects,...badgeRects])if(!inside(a,cupRect))violations.push('cup text outside button');
+    for(const a of labelRects)for(const b of badgeRects)if(overlaps(a,b))violations.push('cup label overlaps opening badge');
+    if(!inside(cupRect,rowRect)||!inside(weekRect,rowRect))violations.push('cup or week outside header row');
+    return {violations:[...new Set(violations)],titleRects,cupRect,weekRect,logoRect,titleRect,rowRect,labelRects,badgeRects,injection};
+   }finally{if(inject){cup.style.transform=previous;cup.getBoundingClientRect();cup.style.transition=previousTransition;}}
+  },injectOverlap);
+ }
+ // Opening badge changes at exactly 22:00 KST without reloading.
+ if(base.hostname==='127.0.0.1')for(const width of [320,390,1440])for(const lang of ['ko','en']){
+  await run('Cup opening badge '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<881,hasTouch:width<881,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage();
+   try{
+    await p.clock.setFixedTime(new Date('2026-11-29T21:59:59+09:00'));
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    assert.equal(await p.locator('#cupSoonBadge').textContent(),lang==='ko'?'개막 전(前)':'Coming Soon');
+    assert.equal(await p.locator('#cupOpenMobileBadge').isVisible(),false);
+    await p.locator(width<881?'#cupToggleMobile':'#cupToggleSide').screenshot({path:join(out,'cup-opening-before-'+width+'-'+lang+'.png'),animations:'disabled'});
+    if(width<881)await p.locator('.side-crest-row').screenshot({path:join(out,'cup-opening-header-before-'+width+'-'+lang+'.png'),animations:'disabled'});
+    await p.clock.setFixedTime(new Date('2026-11-29T22:00:00+09:00'));
+    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    const badge=p.locator(width<881?'#cupOpenMobileBadge':'#cupSoonBadge');
+    await badge.waitFor({state:'visible'});
+    assert.equal(await badge.textContent(),lang==='ko'?'개막':'Open');
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+8),'opening badge overflows document');
+    await p.locator(width<881?'#cupToggleMobile':'#cupToggleSide').screenshot({path:join(out,'cup-opening-'+width+'-'+lang+'.png'),animations:'disabled'});
+    if(width<881){
+     await p.locator('.side-crest-row').screenshot({path:join(out,'cup-opening-header-'+width+'-'+lang+'.png'),animations:'disabled'});
+     const geometry=await openingHeaderGeometry(p);
+     const injected=await openingHeaderGeometry(p,true);
+     const restored=await openingHeaderGeometry(p);
+     writeFileSync(join(out,'cup-opening-geometry-'+width+'-'+lang+'.json'),JSON.stringify({width,lang,geometry,negativeControl:injected.violations,injection:injected.injection,restored},null,2));
+     assert.ok(injected.injection?.overlapWidth>1&&injected.injection?.overlapHeight>1,'negative control did not produce a real intersection');
+     assert.ok(injected.violations.includes('title text overlaps cup button'),'overlap detector failed to detect deliberately overlapping title and button');
+     assert.deepEqual(geometry.violations,[],'opening header geometry: '+JSON.stringify(geometry));
+     assert.deepEqual(restored,geometry,'negative control did not restore original geometry');
+    }
+   }finally{await ctx.close();}
+  });
+ }
+ // Next-fixture notch: real renderer with data-driven league, cup and new cup fixtures.
+ if(base.hostname==='127.0.0.1')for(const width of [320,390,1440])for(const lang of ['ko','en']){
+  await run('Next fixture competition notch '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<881,hasTouch:width<881,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage();
+   try{
+    await p.clock.setFixedTime(new Date('2026-11-29T12:00:00+09:00'));
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await visible(p,'#nextMatchStrip .nmh-eyebrow');
+    await p.evaluate(()=>{
+     const me=leagueData.find(t=>isMyTeamName(t.nameEn,t.nameKo));
+     const opp=leagueData.find(t=>!isMyTeamName(t.nameEn,t.nameKo));
+     const fa=cupTournaments.find(c=>c.id==='faCup2627');
+     const mmb=cupTournaments.find(c=>c.id==='mmbelwaCup');
+     if(!me||!opp||!fa||!mmb)throw Error('Fixture test source missing');
+     window.__notchFixtures={me,opp,fa,mmb};
+     me.nextMatch={isBye:false,homeAway:'H',oppEn:opp.nameEn,oppKo:opp.nameKo,oppLogo:opp.logoSrc,kickoffDate:'2026-12-02',kickoffTime:'15:00'};
+    });
+    const cases=[
+     {id:'league'},
+     {id:'fa-r1',cup:'fa',ko:'지역 1라운드',en:'First Round – Regional',expectedKo:'FA컵 · 지역 1R',expectedEn:'FA Cup · First Round – Regional'},
+     {id:'fa-r2',cup:'fa',ko:'지역 2라운드',en:'Second Round – Regional',expectedKo:'FA컵 · 지역 2R',expectedEn:'FA Cup · Second Round – Regional'},
+     {id:'fa-r32',cup:'fa',ko:'32강',en:'Round of 32',expectedKo:'FA컵 · 32강',expectedEn:'FA Cup · Round of 32'},
+     {id:'mmbelwa-r1',cup:'mmb',ko:'1라운드',en:'Round 1',expectedKo:'음벨와컵 · 1라운드',expectedEn:"M'mbelwa Cup · Round 1"},
+     {id:'new-cup',cup:'new',ko:'준결승',en:'Semifinal',expectedKo:'신규컵 · 준결승',expectedEn:'New Cup · Semifinal'}
+    ];
+    for(const theme of ['light','dark']){
+     await p.evaluate(theme=>applyTheme(theme),theme);
+     for(const scenario of cases){
+      await p.evaluate(scenario=>{
+       const {me,opp,fa,mmb}=window.__notchFixtures;
+       cupTournaments.splice(0,cupTournaments.length);
+       if(scenario.cup){
+        const source=scenario.cup==='fa'?fa:scenario.cup==='mmb'?mmb:{id:'notch-test-new',nameKo:'신규컵',nameEn:'New Cup'};
+        cupTournaments.push({...source,rounds:[{labelKo:scenario.ko,labelEn:scenario.en,matches:[{id:'notch-test-match',home:me.nameEn,homeKo:me.nameKo,away:opp.nameEn,awayKo:opp.nameKo,date:'2026-12-01',time:'15:00'}]}]});
+       }
+       renderNextMatchStripInner();
+      },scenario);
+      const notch=p.locator('#nextMatchStrip .nmh-eyebrow > .lbl');
+      await notch.waitFor({state:'visible'});
+      const actual=await notch.evaluate(el=>({ko:el.getAttribute('data-ko'),en:el.getAttribute('data-en'),text:el.textContent,within:el.getBoundingClientRect().right<=document.documentElement.clientWidth+1&&el.getBoundingClientRect().left>=-1,clipped:el.scrollWidth>el.clientWidth+1}));
+      if(scenario.id==='league'){
+       assert.match(actual.ko,/^리그 · .+$/);assert.match(actual.en,/^League · .+$/);
+      }else{
+       assert.equal(actual.ko,scenario.expectedKo);assert.equal(actual.en,scenario.expectedEn);
+      }
+      assert.equal(actual.text,actual[lang]);
+      assert.ok(actual.within&&!actual.clipped,'notch label clipped: '+JSON.stringify(actual));
+      await p.locator('#nextMatchStrip').screenshot({path:join(out,'next-notch-'+width+'-'+lang+'-'+theme+'-'+scenario.id+'.png'),animations:'disabled'});
+     }
+    }
+   }finally{await ctx.close();}
+  });
+ }
  // Both locales and widths: real rank text, refresh, and isolation from FA Cup.
  if(base.hostname==='127.0.0.1')for(const width of [390,1440])for(const lang of ['ko','en']){
   await run('Mmbelwa rank labels '+width+' '+lang,async()=>{
@@ -556,9 +698,20 @@ try{
      assert.ok(info.every(n=>!n.clipped));
      assert.ok(info.some(n=>n.text.includes(lang==='ko'?'클러스터 A · 1위':'Cluster A · #1')));
      assert.ok(info.some(n=>n.text.includes(lang==='ko'?'클러스터 A · 6위':'Cluster A · #6')));
-     assert.ok(info.some(n=>n.text.includes(lang==='ko'?'순위 미확인':'Rank unknown')));
+     assert.ok(info.some(n=>n.text.includes(lang==='ko'?'클러스터 C · 1위':'Cluster C · #1')));
      const expected=await p.evaluate(()=>{const live=getMiniLiveMatches();return Object.fromEntries((live.length?getLiveProjectedRanking(live).teams:getRankedTeams('all')).map((t,i)=>[t.nameEn,i+1]));});
      for(const item of info.filter(n=>n.team))assert.ok(item.text.endsWith(lang==='ko'?expected[item.team]+'위':'#'+expected[item.team]));
+     if(view==='bracket'){
+      const top=active.locator('.cup-mmbelwa-top-scroll'),bottom=active.locator('.cup-br-scroll').first();
+      await top.waitFor({state:'visible'});
+      const max=await bottom.evaluate(el=>el.scrollWidth-el.clientWidth);
+      assert.ok(max>0,'expected horizontal overflow');
+      await top.evaluate(el=>{el.scrollLeft=el.scrollWidth;});
+      await p.waitForFunction(()=>{const s=document.querySelector('.cup-mmbelwa-bracket');const a=s.querySelector('.cup-mmbelwa-top-scroll'),b=s.querySelector('.cup-br-scroll');return Math.abs(a.scrollLeft-b.scrollLeft)<=1&&b.scrollLeft>0;});
+      await bottom.evaluate(el=>{el.scrollLeft=0;});
+      await p.waitForFunction(()=>document.querySelector('.cup-mmbelwa-top-scroll').scrollLeft===0);
+      await top.evaluate(el=>{el.scrollLeft=0;});
+     }
      report.views[view]=info;
      await active.screenshot({path:join(out,label+'-'+view+'.png'),animations:'disabled',timeout:30000});
     }
@@ -811,7 +964,7 @@ try{
      for(const l of labels.filter(n=>n.canonical))assert.ok(l.text.endsWith(expectedRanks[l.canonical].rank+'위'),'wrong live rank '+l.canonical+': '+l.text);
      assert.ok(labels.some(n=>n.text.includes('클러스터 A · 1위')));
      assert.ok(labels.some(n=>n.text.includes('클러스터 A · 6위')));
-     assert.ok(labels.some(n=>n.text.includes('순위 미확인')));
+     assert.ok(labels.some(n=>n.text.includes('클러스터 C · 1위')));
      assert.equal(await scope.locator('.cup-mmbelwa-slot .cup-mmbelwa-rank,.is-tbd .cup-mmbelwa-rank').count(),0);
      return labels;
     };

@@ -75,6 +75,12 @@ test('confirmed draw has 29 unique fixtures and eight non-overlapping Round 2 ti
  const names=cup.rounds.filter(r=>['Play-off Round 1','Play-off Round 2','Round 1'].includes(r.labelEn)).flatMap(r=>r.matches.flatMap(m=>[m.home,m.away].filter((n,i)=>!m[(i?'away':'home')+'WinnerOf'])));
  assert.equal(roster.length,47);
  assert.equal(cup.registeredTeamCount,41);
+ assert.equal(match(cup,'mmbelwa-r1-12').home,'Chipelembe FC');
+ assert.ok(match(cup,'mmbelwa-r2-5').away.includes('Chipelembe FC'));
+ const chipe=roster.find(t=>t.en==='Chipelembe FC');
+ assert.equal(chipe.cluster,'C');assert.equal(chipe.clusterRank,1);assert.ok(chipe.aliases.includes('Chiprerembe FC'));
+ const alias=discoverFromSource(source,[item('Mmbelwa Cup',{homeTeam:'Chiprerembe FC',awayTeam:'Lube Masters FC'},'mmbelwa_cup')]);
+ assert.equal(alias.candidates[0].home,'Chipelembe FC');
  assert.ok(cup.scheduleKo.some(r=>r[0].includes('12/5')&&r[2].end==='2026-12-06'));
  assert.ok(cup.scheduleEn.some(r=>r[0].includes('5–6 Dec')&&r[2].end==='2026-12-06'));
  for(const rows of [cup.infoKo,cup.infoEn]){

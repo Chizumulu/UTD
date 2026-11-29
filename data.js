@@ -6252,6 +6252,7 @@ const cupTournaments = [
     logoSrc: './fam-logo.png',
     logoSrc2: './fa-cup-logo.png', // 컵 화면 상단 두 번째 로고(FAM 로고 오른쪽). 없으면 표시 안 함
     chipKo: '대통령배 FA컵', chipEn: 'Presidential FA Cup',
+    notchNameKo: 'FA컵', notchNameEn: 'FA Cup',
     status: 'upcoming',
     // 지역 플레이오프(예선)는 리그가 아니라 토너먼트(한 경기 패배 = 탈락)라 순위/승무패 표시는 쓰지 않습니다.
     descKo: '말라위 공화국 대통령과 말라위축구협회(FAM)가 주최하고 말라위 스포츠부와 축구협회가 주관하는 컵대회예요. 32강 이전은 지역 플레이오프로 치르고, 32강부터 결승까지는 토너먼트로 진행돼요. 1부 16개 팀은 32강에 자동 진출해요. 초대 대회로, 모든 디비전 클럽에 전국 무대를 열어 주고 유망주 발굴과 풀뿌리 축구 발전을 도모해요.',
@@ -6567,7 +6568,7 @@ const cupTournaments = [
           { en: 'Chipohlambo/Mpherembe', ko: '치폴람보/음페렘베', aliases: ['Chipohlambo FC', 'Chipohlambo'], cluster: 'B', clusterRank: 6, stats: { p: 11, w: 4, d: 2, l: 5, gf: 16, ga: 13, gd: 3, pts: 14 } },
           { en: 'Kamsolo FC', ko: '캄솔로 FC', cluster: 'B', clusterRank: 7, stats: { p: 11, w: 3, d: 3, l: 5, gf: 16, ga: 26, gd: -10, pts: 12 } },
           { en: 'Malidade FC', ko: '말리다데 FC', cluster: 'B', clusterRank: 8, stats: { p: 10, w: 2, d: 2, l: 6, gf: 15, ga: 26, gd: -11, pts: 8 } },
-          { en: 'Chipelembe FC', ko: '치펠렘베 FC', cluster: 'C', clusterRank: 1, stats: { p: 9, w: 5, d: 3, l: 1, gf: 16, ga: 8, gd: 8, pts: 18 } },
+          { en: 'Chipelembe FC', ko: '치펠렘베 FC', aliases: ['Chiprerembe FC'], cluster: 'C', clusterRank: 1, stats: { p: 9, w: 5, d: 3, l: 1, gf: 16, ga: 8, gd: 8, pts: 18 } },
           { en: 'Moyale Reserve FC', ko: '모얄레 리저브 FC', cluster: 'C', clusterRank: 2, stats: { p: 10, w: 5, d: 2, l: 3, gf: 18, ga: 13, gd: 5, pts: 17 } },
           { en: 'Sonda United FC', ko: '손다 유나이티드 FC', cluster: 'C', clusterRank: 3, stats: { p: 9, w: 5, d: 2, l: 2, gf: 15, ga: 10, gd: 5, pts: 17 } },
           { en: 'Masamba Asiyana FC', ko: '마삼바 아시야나 FC', cluster: 'C', clusterRank: 4, stats: { p: 10, w: 4, d: 3, l: 3, gf: 14, ga: 11, gd: 3, pts: 15 } },
@@ -6591,9 +6592,8 @@ const cupTournaments = [
       ] }
     ],
     // Published draw, supplied excerpts. Round 2 Game 7 repeats Game 2; withheld pending clarification. Games 8 and 9 confirmed.
-    // Roster reconciliation: Chiprerembe FC is not an exact match in the published entry list.
-    // Do not merge it with Chipelembe FC or Chipohlambo/Mpherembe without confirmation.
-    drawUnverifiedTeams: ['Chiprerembe FC'],
+    // Roster reconciliation: treat draw spelling Chiprerembe FC as Chipelembe FC (user-confirmed mapping).
+    drawUnverifiedTeams: [],
     rounds: [
       // Interpret the composite opponent as a feeder; official fixture details remain unconfirmed.
       { labelKo: "플레이오프 1R", labelEn: "Play-off Round 1", matches: [
@@ -6614,7 +6614,7 @@ const cupTournaments = [
         {"id":"mmbelwa-r1-9","home":"Sonda United FC","homeKo":"손다 유나이티드 FC","away":"Mafu Stars FC","awayKo":"마푸 스타즈 FC"},
         {"id":"mmbelwa-r1-10","home":"Mzuzu Town Rangers FC","homeKo":"음주주 타운 레인저스 FC","away":"Masamba Asiyana FC","awayKo":"마삼바 아시야나 FC"},
         {"id":"mmbelwa-r1-11","home":"Tough Rangers FC","homeKo":"터프 레인저스 FC","away":"Chihame All Stars FC","awayKo":"치하메 올스타즈 FC"},
-        {"id":"mmbelwa-r1-12","home":"Chiprerembe FC","homeKo":"치프렘베 FC","away":"Lube Masters FC","awayKo":"루베 마스터즈 FC"},
+        {"id":"mmbelwa-r1-12","home":"Chipelembe FC","homeKo":"치펠렘베 FC","away":"Lube Masters FC","awayKo":"루베 마스터즈 FC"},
         {"id":"mmbelwa-r1-13","home":"Ekwendeni FC","homeKo":"에크웬데니 FC","away":"Vision S Academy","awayKo":"비전 S 아카데미"},
         {"id":"mmbelwa-r1-14","home":"Chintheche United FC","homeKo":"친테체 유나이티드 FC","away":"Chizumulu United FC","awayKo":"치주물루 유나이티드 FC"},
         {"id":"mmbelwa-r1-15","home":"Kazomba Hardknockers FC","homeKo":"카좀바 하드노커스 FC","away":"Mzimba United FC","awayKo":"음주바 유나이티드 FC"},
@@ -6628,7 +6628,7 @@ const cupTournaments = [
         {"id":"mmbelwa-r2-2","home":"Mzwawa FC / Air Sport FC winner","homeKo":"음즈와와 FC / 에어 스포츠 FC 승자","away":"Wovwe Vision FC / Thumbi FC winner","awayKo":"워브웨 비전 FC / 툼비 FC 승자","homeWinnerOf":"mmbelwa-r1-4","awayWinnerOf":"mmbelwa-r1-2"},
         {"id":"mmbelwa-r2-3","home":"Chamaliwa FC / Chipohlambo/Mpherembe winner","homeKo":"차말리와 FC / 치폴람보/음페렘베 승자","away":"Bwabwa United / Madede FC winner","awayKo":"브와브와 유나이티드 / 마데데 FC 승자","homeWinnerOf":"mmbelwa-r1-8","awayWinnerOf":"mmbelwa-r1-5"},
         {"id":"mmbelwa-r2-4","home":"Blue Spot FC / Malidade FC winner","homeKo":"블루 스팟 FC / 말리다데 FC 승자","away":"Euthini Arrows FC / Euthini Veterans FC winner","awayKo":"에우티니 애로우즈 FC / 에우티니 베테랑스 FC 승자","homeWinnerOf":"mmbelwa-r1-6","awayWinnerOf":"mmbelwa-r1-7"},
-        {"id":"mmbelwa-r2-5","home":"Sonda United FC / Mafu Stars FC winner","homeKo":"손다 유나이티드 FC / 마푸 스타즈 FC 승자","away":"Chiprerembe FC / Lube Masters FC winner","awayKo":"치프렘베 FC / 루베 마스터즈 FC 승자","homeWinnerOf":"mmbelwa-r1-9","awayWinnerOf":"mmbelwa-r1-12"},
+        {"id":"mmbelwa-r2-5","home":"Sonda United FC / Mafu Stars FC winner","homeKo":"손다 유나이티드 FC / 마푸 스타즈 FC 승자","away":"Chipelembe FC / Lube Masters FC winner","awayKo":"치펠렘베 FC / 루베 마스터즈 FC 승자","homeWinnerOf":"mmbelwa-r1-9","awayWinnerOf":"mmbelwa-r1-12"},
         {"id":"mmbelwa-r2-6","home":"Mzuzu Town Rangers FC / Masamba Asiyana FC winner","homeKo":"음주주 타운 레인저스 FC / 마삼바 아시야나 FC 승자","away":"Chintheche United FC / Chizumulu United FC winner","awayKo":"친테체 유나이티드 FC / 치주물루 유나이티드 FC 승자","homeWinnerOf":"mmbelwa-r1-10","awayWinnerOf":"mmbelwa-r1-14"},
         {"id":"mmbelwa-r2-8","home":"Kazomba Hardknockers FC / Mzimba United FC winner","homeKo":"카좀바 하드노커스 FC / 음주바 유나이티드 FC 승자","away":"Chikaya Rangers FC / Jenda United FC winner","awayKo":"치카야 레인저스 FC / 젠다 유나이티드 FC 승자","homeWinnerOf":"mmbelwa-r1-15","awayWinnerOf":"mmbelwa-r1-16"},
         {"id":"mmbelwa-r2-9","home":"M'mbelwa Warriors FC / Danger Boys FC winner","homeKo":"음벨와 워리어스 FC / 데인저 보이즈 FC 승자","away":"Luviri FC / Esigohleni FC winner","awayKo":"루비리 FC / 에시고흘레니 FC 승자","homeWinnerOf":"mmbelwa-r1-17","awayWinnerOf":"mmbelwa-r1-18"}

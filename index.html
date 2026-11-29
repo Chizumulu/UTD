@@ -21,9 +21,9 @@
      data.js 버전까지 전부 이 객체 하나에서만 나옵니다 — 다른 곳은 고칠 필요 없습니다. -->
 <script>
   window.ASSET_VERSIONS = {
-    style: '073',
-    data: '019',
-    app: '065',
+    style: '074',
+    data: '020',
+    app: '066',
     report: '002',
     archive: '200',
     predictWorker: '220',
@@ -136,6 +136,28 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <script src="./push-config.js?v=2"></script>
 <script src="./push-client.js?v=5" defer></script>
 <script src="./match-alert-onboarding.js?v=3" defer></script>
+<script>
+  // Generic cup button opening time: 29 Nov 2026, 22:00 KST (13:00 UTC).
+  document.addEventListener('DOMContentLoaded',function(){
+    var threshold=Date.parse('2026-11-29T22:00:00+09:00');
+    var desktop=document.getElementById('cupSoonBadge'), mobile=document.getElementById('cupOpenMobileBadge');
+    if(!desktop||!mobile)return;
+    function refresh(){
+      var opened=Date.now()>=threshold, ko=document.documentElement.dataset.lang!=='en'&&document.documentElement.dataset.lang!=='ny';
+      desktop.setAttribute('data-ko',opened?'개막':'개막 전(前)');
+      desktop.setAttribute('data-en',opened?'Open':'Coming Soon');
+      desktop.textContent=ko?desktop.getAttribute('data-ko'):desktop.getAttribute('data-en');
+      mobile.textContent=ko?'개막':'Open';
+      mobile.hidden=!opened;
+    }
+    refresh();
+    new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
+    var remaining=threshold-Date.now();
+    if(remaining>0&&remaining<2147483647)setTimeout(refresh,remaining+20);
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('focus',refresh);
+  });
+</script>
 <style>
   .match-alert-confirm {
     width: min(92vw, 360px);
@@ -253,6 +275,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <button type="button" class="cup-toggle-mobile" id="cupToggleMobile" onclick="toggleCupView()" aria-pressed="false">
       <svg class="cup-toggle-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 4h10v4.5a5 5 0 0 1-10 0V4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 6H4.5v1.2A3 3 0 0 0 7.5 10.2M17 6h2.5v1.2a3 3 0 0 1-3 3M12 13.5V17M8.5 20h7M10 17h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span class="lbl cup-toggle-text" id="cupToggleMobileLbl" data-ko="컵대회" data-en="Cup">컵대회</span>
+      <span class="side-cup-soon mobile-cup-open" id="cupOpenMobileBadge" hidden>개막</span>
     </button>
     <div class="side-week-badge" id="sideWeekBadge">
       <span class="side-week-badge-num" id="weekBadgeNum">5</span>
