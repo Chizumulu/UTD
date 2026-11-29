@@ -44,7 +44,7 @@ const special=v=>/^(?:forfeit|walk[ _-]?over|awarded|abandoned|cancelled|cancele
 const fields=['date','time','venueEn','homeScore','awayScore','pso'];
 const same=(a,b)=>a===b;
 const completed=f=>present(f.homeScore)||present(f.awayScore)||present(f.pso)||['finished','full_time','ended','completed','ft'].includes(f.status);
-const protectedFixture=f=>f.postponed||f.forfeit||f.status==='postponed'||special(f.status)||special(f.resultType);
+const protectedFixture=f=>f.postponed||f.forfeit||f.cancelled||f.canceled||f.status==='postponed'||special(f.status)||special(f.resultType);
 const localKickoff=(date,time)=>Date.parse(date+'T'+(time||'00:00')+':00+02:00');
 const localDate=ms=>new Date(ms+7200000).toISOString().slice(0,10);
 function validTimestamp(v){
