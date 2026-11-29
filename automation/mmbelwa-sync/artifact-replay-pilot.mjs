@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {competitionGate} from './competition-gate.mjs';
+import {classifyCompetition} from './discover.mjs';
 import {runIntegratedPreview} from './integrated-preview.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 
@@ -13,6 +14,8 @@ const stamp=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 const MAX_AGE=7*86400000;
 const MAX_HISTORY=400;
 const STOP_OK=new Set(['page_limit','cursor_end']);
+const cupNamed=v=>typeof v==='string'&&/\bmmbelwa cup\b/.test(v.normalize('NFKC').toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim());
+const cupEvidence=(i,m={})=>['candidate','code_requires_review'].includes(classifyCompetition(i,m))||[i?.structured?.competition?.code,i?.structured?.competition?.name,i?.latestObservation?.text,m?.competitionCode,m?.competition].some(cupNamed);
 function canonical(v){
  if(Array.isArray(v))return '['+v.map(canonical).join(',')+']';
  if(obj(v))return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';
@@ -50,7 +53,7 @@ export function selectArtifact(list,expected,options){
 export function preparePilotInput(collection){
  if(!obj(collection)||!Array.isArray(collection.pages)||collection.pages.length<1||collection.pages.length>5||!STOP_OK.has(collection.stop))fail('incomplete_or_unsafe_pagination');
  if(!Array.isArray(collection.conflictingIds)||collection.conflictingIds.length)fail('cross_page_source_conflict');
- const seen=new Map(),items=[];let duplicates=0,allMatches=0,acceptedRows=0,excludedRows=0,postCount=0;
+ const seen=new Map(),items=[];let duplicates=0,allMatches=0,acceptedRows=0,excludedRows=0,postCount=0,announcements=0,unverifiedCupRows=0;
  for(const [index,p] of collection.pages.entries()){
   if(p.number!==index+1||p.repeated||!Array.isArray(p.items)||p.items.length>40||!hex(p.responseSha256)||p.missingIds!==0)fail('invalid_page_identity');
   for(const i of p.items){
@@ -64,17 +67,19 @@ export function preparePilotInput(collection){
    }
    const matches=i.structured?.matches;
    if(matches!=null&&(!Array.isArray(matches)||matches.length>200))fail('invalid_match_list');
-   let relevant=false;
+   let eligible=false,relevant=false;
+   if(!(matches??[]).length&&cupEvidence(i)){relevant=true;announcements++;}
    for(const m of matches??[]){
     allMatches++;
-    if(obj(m)&&!competitionGate(i,m)){relevant=true;acceptedRows++;}else excludedRows++;
+    if(obj(m)&&!competitionGate(i,m)){eligible=true;relevant=true;acceptedRows++;}
+    else{excludedRows++;if(obj(m)&&cupEvidence(i,m)){relevant=true;unverifiedCupRows++;}}
    }
    seen.set(id,{id,hash,relevant});
-   if(relevant)items.push(i);
+   if(eligible)items.push(i);
   }
  }
  if(items.length>40)fail('relevant_post_limit_exceeded');
- return {items,observed:[...seen.values()].sort((a,b)=>a.id.localeCompare(b.id)),stats:{pages:collection.pages.length,postCount,uniqueSourceIds:seen.size,duplicates,allMatches,acceptedRows,excludedRows,relevantPosts:items.length,stop:collection.stop,responseHashes:collection.pages.map(p=>p.responseSha256)}};
+ return {items,observed:[...seen.values()].sort((a,b)=>a.id.localeCompare(b.id)),stats:{pages:collection.pages.length,postCount,uniqueSourceIds:seen.size,duplicates,allMatches,acceptedRows,excludedRows,announcements,unverifiedCupRows,relevantPosts:items.length,stop:collection.stop,responseHashes:collection.pages.map(p=>p.responseSha256)}};
 }
 function validateHistory(rows){
  if(!Array.isArray(rows)||rows.length>MAX_HISTORY||rows.some(r=>!obj(r)||!validId(r.id)||typeof r.id!=='string'||!hex(r.hash)||typeof r.relevant!=='boolean')||new Set(rows.map(r=>r.id)).size!==rows.length)fail('invalid_pilot_history');
