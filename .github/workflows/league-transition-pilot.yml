@@ -1,0 +1,35 @@
+name: League transition safety isolated pilot
+on:
+  pull_request:
+    paths:
+      - 'automation/scorer-approval/**'
+      - '.github/workflows/league-transition-pilot.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install isolated test dependencies
+        run: npm install --no-save --package-lock=false miniflare@4.20260730.0 esbuild@0.25.12 acorn@8
+      - name: Transition protocol, mixed import, proof and safe rollback
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/transition-pilot"
+          node --test --test-concurrency=1 automation/scorer-approval/do-pilot/transition.local.mjs | tee "$RUNNER_TEMP/transition-pilot/test.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: league-transition-local-report
+          path: ${{ runner.temp }}/transition-pilot/
+          if-no-files-found: warn
+          retention-days: 7
