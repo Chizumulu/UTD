@@ -84,6 +84,7 @@ export function resolveHistory(inventory,p){
  for(const [key,id] of v){
   if(!key.startsWith('match:'))continue;
   if(explicit.has(key)&&!related.has(id))return {held:'legacy_pointer_conflict_or_missing'};
+  if(!v.has('proposal:'+id)&&!/^match:(?:cup:|forfeit:|lineup:)/.test(key))return {held:'unknown_dangling_league_pointer'};
   if(related.has(id))byPointer.set(key,id);
  }
  if(h&&!related.has(h.currentId))return {held:'retained_history_proposal_missing'};
@@ -133,7 +134,8 @@ export async function terminalMarker(kv,p){
 export function analyzeInventory(inv,{now=Date.now()}={}){
  const v=inv.values,report={readOnly:true,keys:v.size,leagueProposals:0,legacy:0,v2:0,states:{},issues:{},nearExpiry:0,legacyUnarchived:0,interrupted:0,rollbackToV1Safe:false,distributedAtomicityVerified:false,productionMigrationVerified:false};
  const issue=k=>{report.issues[k]=(report.issues[k]??0)+1};
- const targets=new Map(),referenced=new Set();
+ const targets=new Map(),referenced=new Set(),archived=new Set();
+ for(const [k,raw] of v)if(k.startsWith(HISTORY_PREFIX)){const h=parseRecord(raw);if(validHistory(h,k.slice(HISTORY_PREFIX.length)))for(const id of h.ancestorIds)archived.add(id)}
  for(const [k,raw] of v)if(k.startsWith('match:')){
   referenced.add(raw);
   if(!v.has('proposal:'+raw))issue('dangling_match_pointer');
@@ -146,7 +148,7 @@ export function analyzeInventory(inv,{now=Date.now()}={}){
   if(legacy)report.legacy++;else report.v2++;
   const s=state(p);report.states[s]=(report.states[s]??0)+1;
   const id=identity(p);if(!id){issue('invalid_fixture_identity');continue}
-  if(!referenced.has(p.id))issue('orphan_proposal');
+  if(!referenced.has(p.id)&&!archived.has(p.id))issue('orphan_proposal');
   if(legacy&&!v.has(HISTORY_PREFIX+id))report.legacyUnarchived++;
   if(!targets.has(id))targets.set(id,{...p,matchKey:id});
   const exp=inv.meta.get(k)?.expiration;
@@ -164,6 +166,8 @@ export function analyzeInventory(inv,{now=Date.now()}={}){
  const hasMarkers=[...v.keys()].some(k=>k.startsWith('league-')||k.startsWith('match:league:'));
  report.rollbackToV1Safe=!hasMarkers&&report.v2===0&&!Object.keys(report.issues).length;
  report.readyForMigrationReview=!Object.keys(report.issues).length&&report.nearExpiry===0;
+ report.archiveRequired=report.legacyUnarchived>0;
+ report.rollbackAssessment='structural_only';
  // Never represent a read-only scan as deployment approval or atomic recovery.
  report.deploymentAllowed=false;
  return report;

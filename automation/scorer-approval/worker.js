@@ -10,7 +10,7 @@ import { scanYoutubeHighlights } from '../youtube-highlights/rss.mjs';
 import { detectForfeit } from '../forfeit-approval/detect-forfeit.mjs';
 import { planCupScorers } from '../cup-sync/plan-scorers.mjs';
 import { buildLeagueProposal, fixtureGroupKey, teamKey, scorerFingerprint, revisionDecision, approvalAllowed, fetchLeagueSupplement, groupLeagueSnapshots } from "./league-scorer-evidence.mjs";
-import { identity, isLeague, loadInventory, resolveHistory, unchanged, checkpoint, legacyCheckpoint, deliveryReady, terminalMarker, makeMarker, marker, historyKey } from "./league-kv-safety.mjs";
+import { identity, isLeague, loadInventory, resolveHistory, unchanged, checkpoint, legacyCheckpoint, deliveryReady, terminalMarker, makeMarker } from "./league-kv-safety.mjs";
 const API_URL = "https://api.chizumulu.net/v1/structured?limit=40";
 const MAX_PROPOSAL_AGE_SECONDS = 60 * 60 * 24 * 14;
 const FINISHED_STATUS = /^(full[_\s-]?time|ft|finished|final|ended|completed|match[_\s-]?ended)$/i;
@@ -588,6 +588,7 @@ async function scanForCompletedMatches(env) {
       const regrouped=groupLeagueSnapshots([...firstSnapshots,...extraSnapshots]);
       for(const key of unresolved)if(regrouped.has(key))groups.set(key,{snapshots:regrouped.get(key)});
     }
+    let leagueInventory=null;
     for (const group of groups.values()) {
       const terminalSnapshots = group.snapshots.filter(snapshot =>
         FINISHED_STATUS.test(String(snapshot.match.status || "").trim())
@@ -647,7 +648,8 @@ async function scanForCompletedMatches(env) {
         try{await sendApprovalMessage(proposal,env);summary.sentCount++}catch(error){await env.APPROVALS.delete("proposal:"+id);await env.APPROVALS.delete(key);throw error}
         continue;
       }
-      const outcome=await publishLeagueRevision(proposal,env);
+      leagueInventory??=await loadInventory(env.APPROVALS);
+      const outcome=await publishLeagueRevision(proposal,env,leagueInventory);
       if(outcome==="sent")summary.sentCount++;
       else if(outcome==="revised"){summary.sentCount++;summary.updatedCount++}
       else{summary.duplicateCount++;console.log(JSON.stringify({event:"league_scorer_revision_held",matchKey:proposal.matchKey,reason:outcome}))}
@@ -832,14 +834,14 @@ function formatScorersForMessage(goals, side) {
 // KV is eventually consistent; these are conservative read-back guards, not
 // an atomic distributed transaction or exactly-once delivery guarantee.
 const leagueLocks=new Set();
-async function publishLeagueRevision(proposal,env){
+async function publishLeagueRevision(proposal,env,providedInventory=null){
  const fixture=identity(proposal);
  if(!fixture||proposal.matchKey!==fixture)return "invalid_fixture_identity";
  const key="match:"+fixture,kv=env.APPROVALS;
  if(leagueLocks.has(key))return "local_scan_busy";
  leagueLocks.add(key);
  try{
-  const inventory=await loadInventory(kv);
+  const inventory=providedInventory??await loadInventory(kv);
   const r=resolveHistory(inventory,proposal);
   if(r.held)return r.held;
   const {currentId,history}=r;

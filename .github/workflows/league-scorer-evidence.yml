@@ -22,9 +22,11 @@ jobs:
       - run: npm install --no-save --package-lock=false acorn@8
       - name: League scorer and rejection lifecycle tests
         run: node --test automation/scorer-approval/league-scorer-evidence.test.mjs
+      - name: Legacy KV migration, fault injection and read-only preflight
+        run: node --test automation/scorer-approval/league-kv-safety.test.mjs
       - name: Existing automation and live score regressions
         run: |
-          mapfile -t files < <(find automation -name '*.test.mjs' ! -name league-scorer-evidence.test.mjs | sort)
+          mapfile -t files < <(find automation -name '*.test.mjs' ! -name league-scorer-evidence.test.mjs ! -name league-kv-safety.test.mjs | sort)
           node --test "${files[@]}" scripts/live-goal-dedup.test.mjs scripts/data-write-queue.test.mjs scripts/match-alert-onboarding.test.mjs scripts/push-cache-isolation.test.mjs
       - name: Actual API read-only target audit
         run: |
