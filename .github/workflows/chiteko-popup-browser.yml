@@ -69,7 +69,13 @@ jobs:
           const hash=p=>createHash('sha256').update(readFileSync(p)).digest('hex');
           assert.equal(manifest.dataSha256,hash(join(root,'data.js')));
           assert.equal(manifest.sourceDataSha256,hash('data.js'));
-          assert.equal(existsSync(join(root,'chiteko-news-feed.json')),false,'Production feed must remain disabled');
+          const trackedFeed=existsSync('chiteko-news-feed.json');
+          const trackedMarker=existsSync('chiteko-news-enabled.json');
+          assert.equal(existsSync(join(root,'chiteko-news-feed.json')),trackedFeed);
+          assert.equal(existsSync(join(root,'chiteko-news-enabled.json')),trackedMarker);
+          if(trackedFeed)assert.equal(manifest.chitekoNewsSha256,hash(join(root,'chiteko-news-feed.json')));
+          else assert.equal(manifest.chitekoNewsSha256,undefined);
+          assert.equal(readFileSync(join(root,'index.html'),'utf8').includes('window.UTD_CHITEKO_PUBLIC_FEED_ENABLED=true;'),trackedFeed&&trackedMarker);
           for(const name of ['chiteko-news-hub.js','chiteko-news-popup.js','chiteko-news-popup.css'])assert.ok(readFileSync(join(root,name)).length>0);
           writeFileSync('news-pages-results/provenance.json',JSON.stringify({sha,manifest,newsAssets:['chiteko-news-hub.js','chiteko-news-popup.js','chiteko-news-popup.css'].map(name=>({name,sha256:hash(join(root,name))}))},null,2));
           JS
