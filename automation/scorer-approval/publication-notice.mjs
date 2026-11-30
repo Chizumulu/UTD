@@ -41,3 +41,29 @@ export async function deliverScorerPublicationNotice(input,{reserve,send,settle}
  await settle(planned.key,lease.token,'accepted');
  return {status:'notice_accepted',noticeStatus:planned.status};
 }
+
+
+// Authenticated read-only provider interface. No default credentials, network
+// or send route. Fetch exact run/attempt artifacts, then independently verify
+// the bytes at the reported commit and ancestry before allowing a notice.
+export async function trackScorerPublication({runId,proposal,lastInboundAt,now=Date.now()},provider,transport){
+ if(!positive(runId)||!provider||!uuid(proposal?.id))return {status:'untrusted_context'};
+ try{
+  const run=await provider.getRun(runId);
+  if(!matches(run?.id,runId)||run?.repository?.full_name!=='Chizumulu/UTD'||run.path!=='.github/workflows/scorer-approval.yml'||run.event!=='repository_dispatch')return {status:'untrusted_context'};
+  if(run.status!=='completed')return {status:'pending'};
+  const correlation=await provider.getArtifact(run.id,run.run_attempt,'scorer-run-correlation');
+  let receipt=null,pr=null,mainAncestryVerified=false;
+  if(run.conclusion==='success'){
+   receipt=await provider.getArtifact(run.id,run.run_attempt,'publication-receipt');
+   if(!sha(receipt?.commit)||!digest(receipt?.dataSha256))return {status:'receipt_unverified'};
+   const bytes=await provider.getDataBytes(receipt.commit);
+   if(!(bytes instanceof Uint8Array))return {status:'receipt_unverified'};
+   const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+   if(hash!==receipt.dataSha256)return {status:'receipt_unverified'};
+   if(receipt.branch==='main')mainAncestryVerified=await provider.isMainAncestor(receipt.commit)===true;
+   else if(/^automation\/scorer-[a-zA-Z0-9-]+$/.test(receipt.branch))pr=await provider.getRecoveryPR(receipt.branch,receipt.commit);
+  }
+  return await deliverScorerPublicationNotice({run,correlation,receipt,pr,mainAncestryVerified,proposal,lastInboundAt,now},transport);
+ }catch{return {status:'tracking_unavailable'}}
+}

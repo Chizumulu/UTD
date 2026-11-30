@@ -180,3 +180,35 @@ test('T-10 compatible rollback safe stop persists across actual runtime restart;
  }finally{if(active)await active.dispose()}
 });
 test.after(async()=>{await rm(root,{recursive:true,force:true})});
+
+
+test('D-3-2 transition correction: two signed stages, delivered confirmation, fresh signed independent evidence and 100 concurrent confirmations',()=>use(async c=>{
+ const a=await activate(c),h='Chilumba Barracks FC',away='Chipolopolo Boys FC',d='2026-11-28';
+ const source='const roundsData = {\n};\nconst scheduledRounds = {\n round20:[{fixtureId:"local-chilumba",homeEn:"Chilumba Barracks FC",awayEn:"Chipolopolo Boys FC",kickoffDate:"2026-11-28",homeScore:3,awayScore:0,scorersHome:"TONNY MSUKWA, WALIKO MHANGO",scorersAway:"없음"}]\n};\nconst nameAliases = {\n};';
+ const {approvalAllowed,recordedLeagueCorrection,recordedLeagueResults,historicalScorerIndex}=await import('../league-scorer-evidence.mjs');
+ const row={...ss('Tony Msukwa',d,new Date(Date.now()-1000).toISOString()),match:{homeTeam:h,awayTeam:away,dateText:d,status:'full_time',homeScore:3,awayScore:0,events:[{type:'goal',team:h,players:[{name:'Tony Msukwa',role:'scorer',count:2}]},{type:'goal',team:h,players:[{name:'Waliko Mhango',role:'scorer',count:1}]}]}};
+ row.item={...row.item,postType:'result',latestObservation:{text:h+' 3-0 '+away+'\n(Tony Msukwa ×2, Waliko Mhango)'}};
+ const fixtures=recordedLeagueResults(source),proposal=recordedLeagueCorrection(buildLeagueProposal([row]),fixtures[0],historicalScorerIndex(source,fixtures));assert.ok(proposal);assert.equal(approvalAllowed(proposal),true);
+ const p=await a.submitRecordedCorrection(proposal);assert.equal(p.status,'reserved',JSON.stringify(p));await delivered(c,a,p);
+ const first=await button(p.id,'approve'),second=await button(p.id,'confirm');
+ assert.equal((await a.button(second)).status,'confirmation_not_delivered');
+ const firsts=await Promise.all(Array.from({length:20},()=>a.button(first)));
+ const confirmation=firsts.find(x=>x.status==='confirmation_reserved');assert.ok(confirmation);assert.equal(firsts.filter(x=>x.status==='confirmation_reserved').length,1);
+ await delivered(c,a,confirmation);
+ assert.equal((await a.button(second)).status,'correction_revalidation_required');
+ const current=(await c({op:'inspect_transition',id:p.id})).ledger.proposal;
+ const evidence={proposalId:p.id,epoch:3,nonce:current.confirmationNonce,checkedAt:new Date().toISOString(),complete:true,stop:'cursor_end',items:[{...row.item,structured:{competition:{code:'nrfa_league_one'},matches:[row.match]}}],recordedSource:source};
+ const ask=e=>a.confirmCorrection(second,e,signObservation(e,evidenceSecret));
+ assert.equal((await a.confirmCorrection(second,evidence,'0'.repeat(64))).reason,'invalid_revalidation_signature');
+ assert.equal((await ask({...evidence,nonce:'old'})).status,'revalidation_stale');
+ assert.equal((await ask({...evidence,complete:false})).status,'revalidation_unavailable');
+ assert.equal((await ask({...evidence,recordedSource:source.replace('TONNY MSUKWA, WALIKO MHANGO','OTHER PLAYER')})).status,'revalidation_changed');
+ const replies=await Promise.all(Array.from({length:100},()=>ask(evidence)));
+ assert.equal(replies.filter(x=>x.status==='reserved').length,1);
+ const dispatch=await effect(c,'github:'+p.id);assert.ok(dispatch);assert.ok(JSON.parse(dispatch.body).confirmedCorrectionAt);
+ assert.equal((await c({op:'inspect_transition',id:p.id})).effects.filter(x=>x.kind==='github').length,1);
+ const claim=await a.claim(dispatch.id);assert.equal(claim.status,'claimed');
+ await reconcile(c,a,dispatch.id,{outcome:'uncertain'});
+ assert.equal((await ask(evidence)).status,'effect_in_flight');
+ assert.equal((await a.claim(dispatch.id)).status,'claim_blocked');
+}));

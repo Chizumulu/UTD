@@ -8,6 +8,8 @@ export function transitionAdapter({command,epoch}){
   // Same input shape as the existing Worker league scan evidence builder.
   async scan(snapshots){const proposal=buildLeagueProposal(snapshots);return proposal?call('submit',{proposal}):{status:'no_candidate'}},
   async button(payload){return call('action',{payload})},
+  async confirmCorrection(payload,revalidation,revalidationSignature){return call('action',{payload,revalidation,revalidationSignature})},
+  async submitRecordedCorrection(proposal){if(!proposal?.recordedResult)return {status:'not_a_correction'};return call('submit',{proposal})},
   async resend({home,away,date,id,recorded}){
    if(recorded===true)return {status:'already_in_data'};
    const q=await call('inspect_transition',{id}),p=q.ledger?.proposal;

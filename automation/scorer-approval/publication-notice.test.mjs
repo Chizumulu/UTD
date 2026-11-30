@@ -36,3 +36,19 @@ test('D-2 ambiguous notification delivery is held, never automatically resent',a
  assert.equal((await deliver(x,transport)).status,'delivery_uncertain');
  assert.equal(final,'uncertain');assert.equal((await deliver(x,transport)).status,'duplicate_or_held');assert.equal(sent,1);
 });
+
+
+test('D-2-2 tracking reads exact attempt and commit bytes before sending, refuses stale artifact and failed provider',async()=>{
+ const {trackScorerPublication}=await import('./publication-notice.mjs');
+ const x=input(),bytes=new TextEncoder().encode('verified fixture data');
+ const checksum=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+ const receipt={...x.receipt,dataSha256:checksum};let sends=0,reserved=false;
+ const provider={getRun:async id=>{assert.equal(id,123);return x.run},getArtifact:async(id,attempt,name)=>{assert.equal(id,123);assert.equal(attempt,1);return name==='publication-receipt'?receipt:x.correlation},getDataBytes:async commit=>{assert.equal(commit,receipt.commit);return bytes},isMainAncestor:async()=>true};
+ const tx={reserve:async()=>{if(reserved)return null;reserved=true;return {token:'one'}},send:async()=>{sends++;return {accepted:true}},settle:async()=>{}};
+ const params={runId:123,proposal:x.proposal,lastInboundAt:x.lastInboundAt,now:x.now};
+ assert.equal((await trackScorerPublication(params,{...provider,getDataBytes:async()=>new Uint8Array([1])},tx)).status,'receipt_unverified');
+ assert.equal((await trackScorerPublication(params,{...provider,getArtifact:async()=>{throw Error('read outage')}},tx)).status,'tracking_unavailable');
+ assert.equal(sends,0);
+ assert.equal((await trackScorerPublication(params,provider,tx)).status,'notice_accepted');
+ assert.equal((await trackScorerPublication(params,provider,tx)).status,'duplicate_or_held');assert.equal(sends,1);
+});

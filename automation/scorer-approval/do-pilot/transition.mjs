@@ -1,7 +1,7 @@
 // Transition-only simulator, never imported by production Worker.
 import {LeagueApprovalCoordinator} from './coordinator.mjs';
 import {identity,isLeague,analyzeInventory,resolveHistory,parseRecord,marker} from '../league-kv-safety.mjs';
-import {approvalAllowed,scorerFingerprint} from '../league-scorer-evidence.mjs';
+import {approvalAllowed,scorerFingerprint,buildLeagueProposal,recordedLeagueCorrection,recordedLeagueResults,historicalScorerIndex,fixtureIdentity,groupLeagueSnapshots,sourceRows,sameRecordedResult} from '../league-scorer-evidence.mjs';
 const safe={mode:'transition_local_only',productionWrites:false,productionNotifications:false,productionDispatch:false,deploymentAllowed:false};
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -16,7 +16,7 @@ async function verify(s,sig,secret){
  const key=await crypto.subtle.importKey('raw',enc(secret),{name:'HMAC',hash:'SHA-256'},false,['verify']);
  return crypto.subtle.verify('HMAC',key,Uint8Array.from(sig.match(/../g),x=>parseInt(x,16)),enc(s));
 }
-const kinds=['whatsapp','github','resend'];
+const kinds=['whatsapp','github','resend','confirmation'];
 export class TransitionCoordinator extends LeagueApprovalCoordinator {
  constructor(ctx,env){
   super(ctx,env);
@@ -128,10 +128,39 @@ export class TransitionCoordinator extends LeagueApprovalCoordinator {
   }
  }
  blocked(id){return !!this.one("SELECT id FROM outbox WHERE proposal_id=? AND status IN ('queued','claimed','uncertain','dispatched','failed_review') LIMIT 1",id)}
- action(id,action){
+ action(id,action,proof=null){
   // Legacy accepted/uncertain effects cannot be converted to another dispatch.
   if(this.blocked(id))return {status:'effect_in_flight'};
-  return super.action(id,action);
+  const x=this.get(id),p=x?.p;
+  if(!p?.recordedResult||!['approve','confirm'].includes(action))return super.action(id,action);
+  if(this.current(identity(p))!==id||!['pending','held','awaiting_confirmation'].includes(state(p))||x.expires<=Date.now())return {status:'stale_or_terminal'};
+  if(this.out('whatsapp:'+id)?.status!=='accepted'||!approvalAllowed(p))return {status:'approval_blocked'};
+  if(action==='approve'){
+   if(!['pending','held'].includes(state(p))||this.out('confirmation:'+id))return {status:'confirmation_already_requested'};
+   const next={...p,state:'awaiting_confirmation',confirmationRequestedAt:now(),confirmationNonce:crypto.randomUUID()};
+   delete next.confirmedCorrectionAt;
+   this.write(next,x.expires);
+   const effect=this.queue(next,'confirmation');this.audit('confirmation_reserved',id);
+   return {status:'confirmation_reserved',effect,id};
+  }
+  if(state(p)!=='awaiting_confirmation'||this.out('confirmation:'+id)?.status!=='accepted')return {status:'confirmation_not_delivered'};
+  if(!proof)return {status:'correction_revalidation_required'};
+  const checked=Date.parse(proof.checkedAt),requestTime=Date.parse(p.confirmationRequestedAt);
+  if(proof.proposalId!==id||proof.epoch!==this.epoch()||proof.nonce!==p.confirmationNonce||!Number.isFinite(checked)||!Number.isFinite(requestTime)||checked<requestTime||checked>Date.now()||Date.now()-checked>60000)return {status:'revalidation_stale'};
+  if(proof.complete!==true||!['cursor_end','page_limit'].includes(proof.stop)||!Array.isArray(proof.items)||proof.items.length>200||typeof proof.recordedSource!=='string')return {status:'revalidation_unavailable'};
+  let fresh;
+  try{
+   const fixtures=recordedLeagueResults(proof.recordedSource),history=historicalScorerIndex(proof.recordedSource,fixtures);
+   const matching=fixtures.filter(f=>fixtureIdentity({home:f.home,away:f.away,matchDate:f.date})===fixtureIdentity(p));
+   if(matching.length!==1)return {status:'revalidation_fixture_ambiguous'};
+   const rows=groupLeagueSnapshots(sourceRows(proof.items)).get(fixtureIdentity(p))??[];
+   fresh=recordedLeagueCorrection(buildLeagueProposal(rows,history),matching[0],history);
+  }catch{return {status:'revalidation_unavailable'}}
+  if(!approvalAllowed(fresh)||!sameRecordedResult(p.recordedResult,fresh.recordedResult)||scorerFingerprint(p)!==scorerFingerprint(fresh))return {status:'revalidation_changed'};
+  const next={...p,state:'dispatching',confirmedCorrectionAt:now(),lastActionAt:now()};
+  this.write(next,x.expires);
+  const effect=this.queue({...next,state:'approved',approvedAt:now()},'github');this.audit('correction_approval_reserved',id);
+  return {status:'reserved',effect,id};
  }
  settle(b){
   // All new settlement uses authenticated mock observations rather than
@@ -183,11 +212,12 @@ export class TransitionCoordinator extends LeagueApprovalCoordinator {
   try{
    const raw=await req.text();need(enc(raw).length<=5*1024*1024,'request_limit');const b=JSON.parse(raw);
    need(b&&typeof b.op==='string'&&b.protocol===1,'unsupported_protocol');
-   let seal=null,button=null,evidence=null;
+   let seal=null,button=null,evidence=null,proof=null;
    if(b.op==='import_mixed'){seal=await digest(json(b.snapshot));need(seal===b.seal,'snapshot_digest_mismatch')}
    if(b.op==='action'){
     const m=String(b.payload??'').match(/^(approve|confirm|hold|reject):([0-9a-f-]{36}):([a-f0-9]{64})$/);
     need(m&&uuid(m[2])&&await verify(m[2]+':'+m[1],m[3],this.env.PILOT_SIGNING_SECRET),'invalid_button');button={id:m[2],action:m[1]};
+    if(b.revalidation!==undefined){need(button.action==='confirm'&&enc(json(b.revalidation)).length<=4*1024*1024&&await verify(json(b.revalidation),b.revalidationSignature,this.env.PILOT_EVIDENCE_SECRET),'invalid_revalidation_signature');proof=b.revalidation;}
    }
    if(b.op==='reconcile'){
     evidence=b.evidence;need(await verify(json(evidence),b.signature,this.env.PILOT_EVIDENCE_SECRET),'invalid_observation_signature');
@@ -215,7 +245,7 @@ export class TransitionCoordinator extends LeagueApprovalCoordinator {
     switch(b.op){
      case 'preview':{const r=this.evaluate(b.proposal);return {status:r.status,readOnly:true}}
      case 'submit':out=super.submit(b.proposal);break;
-     case 'action':out=this.action(button.id,button.action);break;
+     case 'action':out=this.action(button.id,button.action,proof);break;
      case 'resend':out=super.resend(b.id);break;
      case 'claim':out=super.claim(b.id);break;
      case 'archive':out=this.archive(b);break;
