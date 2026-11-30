@@ -285,3 +285,37 @@ test('reviewed match backfill requires exact recent evidence and rejects duplica
  assert.throws(()=>reviewedMatchEvents(snap,[{...request,evidenceHash:'bad'}],{now:B}));
  assert.throws(()=>reviewedMatchEvents(snap,[request],{now:'2026-12-10T09:00:00Z'}));
 });
+
+import {inspectPublicationSchedule} from './schedule-monitor.mjs';
+test('schedule monitor observes only scheduled main runs and handles access failure',async()=>{
+ const result=await inspectPublicationSchedule({token:'read-token',now:Date.parse(B),fetcher:async(url,opts)=>{
+  assert.equal(new URL(url).searchParams.get('event'),'schedule');assert.equal(opts.method,undefined);
+  return Response.json({workflow_runs:[{event:'schedule',head_branch:'main',created_at:A}]});
+ }});
+ assert.equal(result.status,'delayed');
+ assert.equal((await inspectPublicationSchedule({token:'read-token',fetcher:async()=>new Response('',{status:403})})).status,'unavailable');
+});
+test('real FA Cup winner-only baseline then score correction yields one article after receipt',()=>{
+ const before=structuredClone(site);
+ const find=s=>s.cups.find(c=>c.id==='faCup2627').rounds.flatMap(r=>r.matches).find(m=>m.id==='north-playoff-1');
+ const row=find(before);assert.equal(row.home,'Emazwini FC');assert.equal(row.away,'Chandamale FC');
+ delete row.homeScore;delete row.awayScore;row.winnerSide='away';
+ const baseline=ack(p(emptyCheckpoint(),A,{ok:false},{source:before}));
+ const after=structuredClone(before);Object.assign(find(after),{homeScore:0,awayScore:3,winnerSide:'away'});
+ const corrected=p(baseline,B,{ok:false},{source:after});
+ const id='faCup2627:north-playoff-1';
+ const entry=corrected.ledger.articles.find(a=>a.id===id);
+ assert.ok(entry);assert.equal(entry.article.type,'correction');assert.match(entry.article.en.subtitle,/0-3/);
+ const repeated=p(ack(corrected),C,{ok:false},{source:after});
+ assert.equal(repeated.ledger.articles.filter(a=>a.id===id).length,1);
+});
+test('reviewed baseline match backfill is integrated, idempotent and does not alter cutoff',()=>{
+ const initial=ack(p());const id='faCup2627:north-playoff-1';
+ const fact=initial.ledger.snapshot.facts.find(f=>f.id===id);assert.deepEqual(fact.result.score,[0,3]);
+ const request={id,evidenceHash:fingerprint(fact),reason:'confirmed registered score'};
+ const recovered=p(initial,B,{ok:false},{reviewedMatches:[request]});
+ assert.equal(recovered.ledger.articles.filter(a=>a.id===id).length,1);
+ assert.equal(recovered.ledger.snapshot.cutoff,initial.ledger.snapshot.cutoff);
+ const again=p(ack(recovered),C,{ok:false},{reviewedMatches:[request]});
+ assert.deepEqual(again.ledger.articles,recovered.ledger.articles);
+});
