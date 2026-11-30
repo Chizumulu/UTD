@@ -33,7 +33,8 @@ export async function runProduction(env=process.env){
   return await runPublicationCycle({mode:'production',store,
    collect:({checkpoint})=>collectNewsInputs({checkpoint,token:cfg.readToken}),
    publish:createProductionPublisher({enabled:true,token:cfg.publishToken}),
-   verify:s=>reconcilePagesPublication(s,{token:cfg.readToken})});
+   verify:s=>reconcilePagesPublication(s,{token:cfg.readToken}),
+   report:event=>console.log(JSON.stringify(event))});
  }finally{
   for(const k of keys){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
   rmSync(dir,{recursive:true,force:true});

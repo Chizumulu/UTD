@@ -1,19 +1,20 @@
 // 4-D orchestration. Disabled by default; only an explicit isolated rehearsal is supported.
 // No scheduler, production credentials, remote creation or deployment in this module.
 import {prepare,reservePublication,pendingPublication,validateCheckpoint} from './publication.mjs';
+import {receiptDiagnostic} from './recovery-diagnostics.mjs';
 import {CheckpointConflict} from './git-checkpoint.mjs';
 const owned=(s,mode)=>s.stage?.automation?.mode===mode+'-v1'&&s.stage.automation.digest===s.stage.digest;
 const expected=old=>({expectedHead:old.head,expectedSequence:old.state.sequence});
 const outcome=(status,state,pending)=>({status,sequence:state.sequence,digest:pending?.digest??null});
-async function recover(store,verify,pending){
+async function recover(store,verify,pending,report,phase){
  try{
   const observed=await verify(store);
   validateCheckpoint(observed.state);
   if(observed.state.publicationReceipt?.digest===pending.digest)return observed;
- }catch{/* Evidence unavailable or changed; preserve reservation. */}
+ }catch(error){report(receiptDiagnostic(error,phase));}
  return null;
 }
-export async function runPublicationCycle({mode='disabled',store,collect,publish,verify}={}){
+export async function runPublicationCycle({mode='disabled',store,collect,publish,verify,report=()=>{}}={}){
  if(mode==='disabled')return {status:'disabled'};
  if(!['rehearsal','production'].includes(mode)||typeof store?.read!=='function'||typeof store?.commit!=='function'||
   typeof collect!=='function'||typeof publish!=='function'||typeof verify!=='function')throw Error('Explicit rehearsal or production adapters required');
@@ -41,7 +42,7 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
    }
    if(!owned(old.state,mode))throw Error('Unowned publication reservation; explicit operator review required');
    // Try authoritative observation before any repeat write.
-   const recovered=await recover(store,verify,pending);
+   const recovered=await recover(store,verify,pending,report,'before-publish');
    if(recovered)return outcome('confirmed',recovered.state,pending);
    const latest=await store.read();
    if(pendingPublication(latest.state)?.digest!==pending.digest){
@@ -50,11 +51,12 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
    }
    // Publisher MUST implement exact-byte idempotency and reject old publication IDs.
    // Never use a transport that cannot guarantee these properties.
-   try{await publish(Object.freeze({...pending}));}catch{
-    const observed=await recover(store,verify,pending);
+   try{await publish(Object.freeze({...pending}));}catch(error){
+    report(receiptDiagnostic(error,'publish'));
+    const observed=await recover(store,verify,pending,report,'after-publish-error');
     return observed?outcome('confirmed',observed.state,pending):outcome('waiting-receipt',latest.state,pending);
    }
-   const observed=await recover(store,verify,pending);
+   const observed=await recover(store,verify,pending,report,'after-publish');
    return observed?outcome('confirmed',observed.state,pending):outcome('waiting-receipt',latest.state,pending);
   }catch(error){
    if(!(error instanceof CheckpointConflict)||attempt===2)throw error;
