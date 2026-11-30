@@ -140,3 +140,25 @@ test('receipt-only deployment cannot collect or publish even after restart or fa
  assert.equal(site.git(['rev-parse',REHEARSAL_REF]),head);
  assert.equal(counts().publications,1);
 }));
+
+import {runBoundedPublication} from './publication-cycle.mjs';
+test('bounded production orchestration performs exactly two cycles only after recovering an existing reservation',async()=>fixture(async({options,state,setObserve,counts})=>{
+ setObserve(false);await runPublicationCycle(options);
+ const events=[];let calls=0;
+ setObserve(true);
+ const result=await runBoundedPublication({...options,report:e=>events.push(e)},{cycle:async opts=>{calls++;return runPublicationCycle(opts);}});
+ assert.equal(calls,2);assert.equal(result.status,'unchanged');assert.equal(counts().publications,1);
+ assert.equal(events.filter(e=>e.event==='chiteko-recovered-before-scan').length,1);
+ assert.equal(pendingPublication(state.read().state),null);
+}));
+test('bounded orchestration stops after one cycle for pending outage, idle and receipt-only modes',async()=>fixture(async({options,state,setObserve})=>{
+ let calls=0;const cycle=async opts=>{calls++;return runPublicationCycle(opts);};
+ setObserve(false);assert.equal((await runBoundedPublication(options,{cycle})).status,'waiting-receipt');assert.equal(calls,1);
+ calls=0;assert.equal((await runBoundedPublication(options,{cycle})).status,'waiting-receipt');assert.equal(calls,1);
+ setObserve(true);calls=0;
+ assert.equal((await runBoundedPublication({...options,receiptOnly:true,collect:()=>assert.fail('collect'),publish:()=>assert.fail('publish')},{cycle})).status,'confirmed');assert.equal(calls,1);
+ calls=0;assert.equal((await runBoundedPublication(options,{cycle})).status,'unchanged');assert.equal(calls,1);
+}));
+test('malformed null completion payload fails closed without API requests',async()=>{
+ assert.equal((await publicationTrigger({GITHUB_EVENT_NAME:'workflow_run'},{readEvent:()=>null,fetcher:()=>assert.fail('unexpected')})).mode,'skip');
+});

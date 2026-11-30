@@ -11,7 +11,7 @@ export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON
  let payload;
  try{payload=readEvent(env.GITHUB_EVENT_PATH);}catch{return skip('invalid-event');}
  const run=payload?.workflow_run;
- if(payload.action!=='completed'||payload.repository?.full_name!==repo||run?.path!==workflow||
+ if(payload?.action!=='completed'||payload.repository?.full_name!==repo||run?.path!==workflow||
   run.head_repository?.full_name!==repo||run.head_branch!=='main'||run.status!=='completed'||
   run.conclusion!=='success'||!['push','workflow_dispatch'].includes(run.event)||!sha(run.head_sha)||
   !Number.isSafeInteger(run.id)||run.id<=0)return skip('untrusted-deployment');

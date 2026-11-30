@@ -73,3 +73,13 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
   }
  }
 }
+
+// At most two cycle invocations per workflow, distinct from bounded CAS retries within a cycle.
+export async function runBoundedPublication(options,{cycle=runPublicationCycle}={}){
+ if(options.mode==='disabled')return cycle(options);
+ const hadPending=!options.receiptOnly&&!!pendingPublication((await options.store.read()).state);
+ const first=await cycle(options);
+ if(!hadPending||first.status!=='confirmed')return first;
+ options.report?.({event:'chiteko-recovered-before-scan',sequence:first.sequence});
+ return cycle(options);
+}

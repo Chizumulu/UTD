@@ -7,8 +7,7 @@ import {openPrivateCheckpoint} from './private-checkpoint.mjs';
 import {collectNewsInputs} from './collect-inputs.mjs';
 import {createProductionPublisher} from './production-publisher.mjs';
 import {publicationTrigger} from './publication-trigger.mjs';
-import {pendingPublication} from './publication.mjs';
-import {runPublicationCycle} from './publication-cycle.mjs';
+import {runBoundedPublication} from './publication-cycle.mjs';
 import {snapshot} from './engine.mjs';
 import {reviewedRecoveryRequests} from './match-backfill.mjs';
 import {inspectPublicationSchedule} from './schedule-monitor.mjs';
@@ -50,15 +49,7 @@ export async function runProduction(env=process.env){
    publish:createProductionPublisher({enabled:true,token:cfg.publishToken}),
    verify:s=>reconcilePagesPublication(s,{token:cfg.readToken}),
    report:event=>console.log(JSON.stringify(event))};
-  const hadPending=trigger.mode==='full'&&!!pendingPublication((await store.read()).state);
-  const first=await runPublicationCycle(options);
-  // At most one extra pass after recovering a pre-existing reservation.
-  // Never continue from a feed-triggered receipt-only run.
-  if(hadPending&&first.status==='confirmed'){
-   console.log(JSON.stringify({event:'chiteko-recovered-before-scan',sequence:first.sequence}));
-   return await runPublicationCycle(options);
-  }
-  return first;
+  return await runBoundedPublication(options);
  }finally{
   for(const k of keys){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
   rmSync(dir,{recursive:true,force:true});
