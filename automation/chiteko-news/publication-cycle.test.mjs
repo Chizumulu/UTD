@@ -92,3 +92,14 @@ test('async Pages receipt store accepts empty pending without synchronous assump
  const store={read:async()=>state.read(),commit:async()=>{throw Error('unexpected write');}};
  assert.equal((await reconcilePagesPublication(store)).state.sequence,0);
 }));
+
+ test('receipt diagnostics preserve pending bytes and redact arbitrary errors',async()=>fixture(async({options,state,counts})=>{
+ const events=[];
+ const result=await runPublicationCycle({...options,verify:async()=>{throw Error('secret-token-private-url');},report:e=>events.push(e)});
+ assert.equal(result.status,'waiting-receipt');
+ assert.equal(pendingPublication(state.read().state).digest,result.digest);
+ assert.equal(counts().collected,1);
+ assert.ok(events.length>=2);
+ assert.ok(events.filter(e=>e.event==='chiteko-publication-diagnostic').every(e=>e.code==='unclassified'));
+ assert.ok(!JSON.stringify(events).includes('secret-token'));
+ }));

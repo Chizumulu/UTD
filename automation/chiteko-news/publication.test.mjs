@@ -267,3 +267,78 @@ test('Pages rejects failed and forged evidence and recovers the same bytes and f
   assert.equal(confirmed.state.firstPublished['video:'+recoveredVideo.id],F);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+import {publicationHealth,scheduleHealth} from './recovery-health.mjs';
+import {reviewedMatchEvents} from './match-backfill.mjs';
+import {fingerprint} from './engine.mjs';
+test('schedule and pending health distinguish delay from no evidence',()=>{
+ const now=Date.parse(B);assert.equal(publicationHealth({generatedAt:A},now).status,'stalled');
+ assert.equal(scheduleHealth([],now).status,'no-evidence');
+ assert.equal(scheduleHealth([{event:'schedule',head_branch:'main',created_at:A}],now).status,'delayed');
+ assert.equal(scheduleHealth([{event:'workflow_dispatch',head_branch:'main',created_at:B}],now).status,'no-evidence');
+});
+test('reviewed match backfill requires exact recent evidence and rejects duplicates',()=>{
+ const fact={id:'faCup2627:example',kind:'match',competition:'faCup2627',resolved:true,postponed:false,date:'2026-11-30',result:{kind:'score',score:[0,3],winner:'away',pso:null},club:false};
+ const request={id:fact.id,evidenceHash:fingerprint(fact),reason:'reviewed source'};
+ const snap={facts:[fact]};assert.equal(reviewedMatchEvents(snap,[request],{now:B})[0].type,'qualifier');
+ assert.throws(()=>reviewedMatchEvents(snap,[request,request],{now:B}));
+ assert.throws(()=>reviewedMatchEvents(snap,[{...request,evidenceHash:'bad'}],{now:B}));
+ assert.throws(()=>reviewedMatchEvents(snap,[request],{now:'2026-12-10T09:00:00Z'}));
+});
+
+import {inspectPublicationSchedule} from './schedule-monitor.mjs';
+test('schedule monitor observes only scheduled main runs and handles access failure',async()=>{
+ const result=await inspectPublicationSchedule({token:'read-token',now:Date.parse(B),fetcher:async(url,opts)=>{
+  assert.equal(new URL(url).searchParams.get('event'),'schedule');assert.equal(opts.method,undefined);
+  return Response.json({workflow_runs:[{event:'schedule',head_branch:'main',created_at:A}]});
+ }});
+ assert.equal(result.status,'delayed');
+ assert.equal((await inspectPublicationSchedule({token:'read-token',fetcher:async()=>new Response('',{status:403})})).status,'unavailable');
+});
+test('real FA Cup winner-only baseline then score correction yields one article after receipt',()=>{
+ const before=structuredClone(site);
+ const find=s=>s.cups.find(c=>c.id==='faCup2627').rounds.flatMap(r=>r.matches).find(m=>m.id==='north-playoff-1');
+ const row=find(before);assert.equal(row.home,'Emazwini FC');assert.equal(row.away,'Chandamale FC');
+ delete row.homeScore;delete row.awayScore;row.winnerSide='away';
+ const baseline=ack(p(emptyCheckpoint(),A,{ok:false},{source:before}));
+ const after=structuredClone(before);Object.assign(find(after),{homeScore:0,awayScore:3,winnerSide:'away'});
+ const corrected=p(baseline,B,{ok:false},{source:after});
+ const id='faCup2627:north-playoff-1';
+ const entry=corrected.ledger.articles.find(a=>a.id===id);
+ assert.ok(entry);assert.equal(entry.article.type,'correction');assert.match(entry.article.en.subtitle,/0-3/);
+ const repeated=p(ack(corrected),C,{ok:false},{source:after});
+ assert.equal(repeated.ledger.articles.filter(a=>a.id===id).length,1);
+});
+test('reviewed baseline match backfill is integrated, idempotent and does not alter cutoff',()=>{
+ const initial=ack(p());const id='faCup2627:north-playoff-1';
+ const fact=initial.ledger.snapshot.facts.find(f=>f.id===id);assert.deepEqual(fact.result.score,[0,3]);
+ const request={id,evidenceHash:fingerprint(fact),reason:'confirmed registered score'};
+ const recovered=p(initial,B,{ok:false},{reviewedMatches:[request]});
+ assert.equal(recovered.ledger.articles.filter(a=>a.id===id).length,1);
+ assert.equal(recovered.ledger.snapshot.cutoff,initial.ledger.snapshot.cutoff);
+ const again=p(ack(recovered),C,{ok:false},{reviewedMatches:[request]});
+ assert.deepEqual(again.ledger.articles,recovered.ledger.articles);
+});
+
+import {reviewedRecoveryRequests} from './match-backfill.mjs';
+import {receiptDiagnostic} from './recovery-diagnostics.mjs';
+test('reviewed production recovery is limited to the exact real fixture, excludes expired and already stored results',()=>{
+ const initial=ack(p());const snap=initial.ledger.snapshot;
+ const requests=reviewedRecoveryRequests(snap,initial.ledger,B);assert.equal(requests.length,1);
+ const recovered=p(initial,B,{ok:false},{reviewedMatches:requests});
+ assert.equal(recovered.ledger.articles.filter(a=>a.id===requests[0].id).length,1);
+ assert.deepEqual(reviewedRecoveryRequests(snap,recovered.ledger,B),[]);
+ assert.deepEqual(reviewedRecoveryRequests(snap,initial.ledger,'2026-12-10T09:00:00Z'),[]);
+ const changed=structuredClone(snap);changed.facts.find(f=>f.id===requests[0].id).result.score=[0,2];
+ assert.deepEqual(reviewedRecoveryRequests(changed,initial.ledger,B),[]);
+});
+test('receipt diagnostics identify evidence stage without leaking causes',async()=>{
+ const reserved=reservePublication(p());const pending=pendingPublication(reserved);
+ const store={read:async()=>({state:reserved,head:null}),commit:async()=>assert.fail('unexpected write')};
+ await assert.rejects(reconcilePagesPublication(store,{token:'read-token',fetcher:pagesFixture(pending,{http:404}),clock:()=>new Date(D)}),error=>{
+  assert.deepEqual(receiptDiagnostic(error,'before-publish'),{event:'chiteko-publication-diagnostic',phase:'before-publish',code:'evidence-http',stage:'public-feed',status:404});return true;
+ });
+});
+test('recent failed scheduled run is not healthy',()=>{
+ assert.equal(scheduleHealth([{event:'schedule',head_branch:'main',created_at:B,status:'completed',conclusion:'failure'}],Date.parse(B)).status,'failed');
+});

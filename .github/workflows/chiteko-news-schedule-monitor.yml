@@ -1,0 +1,24 @@
+name: Chiteko News independent schedule monitor
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observe:
+    if: github.repository == 'Chizumulu/UTD' && github.ref == 'refs/heads/main' && vars.CHITEKO_NEWS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Observe publication schedule without writes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node automation/chiteko-news/run-schedule-monitor.mjs
