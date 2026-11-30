@@ -141,6 +141,7 @@ export function analysisCandidates(before,after,teams){
  return out.sort((a,b)=>b.points-a.points||cmp(a.id,b.id));
 }
 const ko=r=>short(r.nameKo||r.id),en=r=>short(r.id);
+const pointsText=n=>n+(n===1?' point':' points');
 const counts=(r,k)=>k?r.played+'경기 '+r.pts+'점':r.pts+' pts from '+r.played+' matches';
 const compare=(a,b,k)=>k?ko(a)+' '+counts(a,true)+' · '+ko(b)+' '+counts(b,true):en(a)+' '+counts(a,false)+' · '+en(b)+' '+counts(b,false);
 const caution=(a,b,k)=>a.played===b.played?null:k?'두 팀의 소화 경기수가 '+Math.abs(a.played-b.played)+'경기 차이 나므로 승점 차이만으로 경기력을 단정할 수 없다.':'The teams differ by '+Math.abs(a.played-b.played)+' matches played; the points gap alone does not establish relative performance.';
@@ -148,7 +149,7 @@ function feature(c,k){
  const e=c.evidence,t=e.team;
  if(c.type==='leader-race'){
   const l=e.leader,r=e.runnerUp,g=e.gap;
-  const title=k?(g===0?ko(l)+'·'+ko(r)+', 승점 동률의 선두 경쟁':e.changedLeader?ko(l)+', 등록 순위표 선두로 올라서다':ko(l)+' 선두 유지… 2위와 '+g+'점 차'):(g===0?en(l)+' and '+en(r)+' level on points at the top':e.changedLeader?en(l)+' move to the top of the recorded table':en(l)+' lead by '+g+' points');
+  const title=k?(g===0?ko(l)+'·'+ko(r)+', 승점 동률의 선두 경쟁':e.changedLeader?ko(l)+', 등록 순위표 선두로 올라서다':ko(l)+' 선두 유지… 2위와 '+g+'점 차'):(g===0?en(l)+' and '+en(r)+' level on points at the top':e.changedLeader?en(l)+' move to the top of the recorded table':en(l)+' lead by '+pointsText(g));
   return {title,subtitle:compare(l,r,k),paragraphs:[k?'현재 등록 순위표에서 '+ko(l)+'가 1위, '+ko(r)+'가 2위다. 승점 차는 '+g+'점이다.':en(l)+' are first and '+en(r)+' second in the recorded table, with a gap of '+g+' points.',k?'직전 데이터 기준 선두는 '+ko(e.previousLeader)+', 1·2위 승점 차는 '+e.previousGap+'점이었다.':'The preceding snapshot had '+en(e.previousLeader)+' first, with a '+e.previousGap+'-point gap.',...(g===0?[k?'승점 동률은 기존 순위 산정 기준에 따라 정렬됐다.':'The tied points totals are ordered using the existing tiebreak rules.']:[]),caution(l,r,k)].filter(Boolean)};
  }
  if(c.type==='rank-change'){
@@ -163,7 +164,7 @@ function feature(c,k){
  }
  if(c.type==='club-chase'){
   const r=e.target,n=e.next,opp=short(n.home===CLUB?(k?n.awayKo||n.away:n.away):(k?n.homeKo||n.home:n.home)),g=e.gap;
-  return {title:k?'치주물루, 다음 경기에서 승점 추격 기회':'Chizumulu have a chance to close the points gap',subtitle:compare(t,r,k),paragraphs:[k?'현재 바로 위 순위인 '+ko(r)+'와 승점 차는 '+g+'점이다.':'The side immediately above Chizumulu, '+en(r)+', is '+g+' points ahead.',k?'등록된 다음 경기는 '+opp+'전('+n.date+' '+n.time+' CAT)이다. 승리한다면 치주물루의 승점은 '+e.conditionalPoints+'점이 된다.':'The next registered fixture is against '+opp+' ('+n.date+' '+n.time+' CAT). A win would take Chizumulu to '+e.conditionalPoints+' points.',k?'상대 팀들의 결과와 동률 처리에 따라 실제 순위는 달라질 수 있다. 승리나 순위 상승을 예측한 것은 아니다.':'The actual position depends on other results and tiebreaks. This is not a prediction of a win or a rank increase.',caution(t,r,k)].filter(Boolean)};
+  return {title:k?'치주물루, 다음 경기에서 승점 추격 기회':'Chizumulu have a chance to close the points gap',subtitle:compare(t,r,k),paragraphs:[k?'현재 바로 위 순위인 '+ko(r)+'와 승점 차는 '+g+'점이다.':(g===0?'Chizumulu are level on points with '+en(r)+', the side immediately above them.':'The side immediately above Chizumulu, '+en(r)+', is '+pointsText(g)+' ahead.'),k?'등록된 다음 경기는 '+opp+'전('+n.date+' '+n.time+' CAT)이다. 승리한다면 치주물루의 승점은 '+e.conditionalPoints+'점이 된다.':'The next registered fixture is against '+opp+' ('+n.date+' '+n.time+' CAT). A win would take Chizumulu to '+e.conditionalPoints+' points.',k?'상대 팀들의 결과와 동률 처리에 따라 실제 순위는 달라질 수 있다. 승리나 순위 상승을 예측한 것은 아니다.':'The actual position depends on other results and tiebreaks. This is not a prediction of a win or a rank increase.',caution(t,r,k)].filter(Boolean)};
  }
  return null;
 }

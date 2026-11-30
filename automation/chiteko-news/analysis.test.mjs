@@ -81,6 +81,8 @@ test('club conditional next-match chase with unequal counts and no promised rank
  const old=[match('1',A,B,2,0,'2026-11-01'),match('2',A,C,1,0,'2026-11-02'),match('3',A,CLUB,1,0,'2026-11-03'),match('4',CLUB,B,1,0,'2026-11-04'),match('5',CLUB,C,1,0,'2026-11-05'),match('6',CLUB,B,0,1,'2026-11-06')];
  const next={...match('future',CLUB,C,0,0,'2026-12-01'),result:null};
  const e=candidates(old,[...old,match('7',CLUB,A,0,0,'2026-11-29'),next]).find(x=>x.type==='club-chase');assert.ok(e);const a=renderAnalysis(e).article;assert.match(a.ko.paragraphs.join(' '),/승리한다면/);assert.match(a.ko.paragraphs.join(' '),/예측한 것은 아니다/);assert.equal(e.evidence.conditionalPoints,10);
+ assert.match(renderAnalysis({...e,evidence:{...e.evidence,gap:1}}).article.en.paragraphs[0],/1 point ahead/);
+ assert.match(renderAnalysis({...e,evidence:{...e.evidence,gap:0}}).article.en.paragraphs[0],/level on points/);
  assert.ok(!candidates(old,[...old,match('7',CLUB,A,0,0,'2026-11-29'),{...next,date:'2026-11-01'}]).some(x=>x.type==='club-chase'));
 });
 test('rank movement is snapshot-specific and no false movement on replay',()=>{
