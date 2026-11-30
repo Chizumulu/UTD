@@ -9,9 +9,11 @@ const valid=a=>a&&idOK(a.id)&&['league','faCup2627','mmbelwaCup','video'].includ
 function crestURL(value){
  try{if(typeof value!=='string'||!value||/[\\?#]/.test(value))return null;const u=new URL(value,document.baseURI),base=new URL('.',document.baseURI);if(u.origin!==base.origin||!u.pathname.startsWith(base.pathname)||!/\.([a-z]+)$/i.test(u.pathname)||!/\.(webp|png|svg|jpe?g)$/i.test(u.pathname))return null;return u.href;}catch{return null;}
 }
+const stampFormatters=new Map();
 function stamp(v,lang){
  if(!isTime(v))return '';
- const parts=new Intl.DateTimeFormat(lang==='ko'?'ko-KR':'en-GB',{timeZone:lang==='ko'?'Asia/Seoul':'Africa/Blantyre',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(v));
+ if(!stampFormatters.has(lang))stampFormatters.set(lang,new Intl.DateTimeFormat(lang==='ko'?'ko-KR':'en-GB',{timeZone:lang==='ko'?'Asia/Seoul':'Africa/Blantyre',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}));
+ const parts=stampFormatters.get(lang).formatToParts(new Date(v));
  const m=Object.fromEntries(parts.map(p=>[p.type,p.value]));return m.year+'.'+m.month+'.'+m.day+' '+m.hour+':'+m.minute+' '+(lang==='ko'?'KST':'CAT');
 }
 export function chitekoStories(rows){

@@ -520,5 +520,40 @@ try{
   assert.equal(await mobile.hub.locator('.ctn-hub-tabs').isVisible(),false);
   await finish(mobile,'mobile permalink does not add search or archive menu');
  }
+ {
+  // Instrument only DateTimeFormat creation and search normalization, not wall time.
+  // The real 72-sample workflow records timing separately.
+  const base=projection.articles[0];
+  const many=Array.from({length:80},(_,i)=>({...base,id:'perf-news-'+i,status:'archived',ko:{...base.ko,title:'검색전용 '+i},en:{...base.en,title:'Unique archive '+i}}));
+  const feed={...appPreview,articles:[base],archive:many};
+  const s=await appPage({feed,hash:'#/news',setup:page=>page.addInitScript(()=>{
+   window.ctnProbe={formatters:0,normalize:0};
+   const Original=Intl.DateTimeFormat;
+   Intl.DateTimeFormat=new Proxy(Original,{construct(target,args,newTarget){
+    if(args[1]?.timeZone==='Asia/Seoul'||args[1]?.timeZone==='Africa/Blantyre')window.ctnProbe.formatters++;
+    return Reflect.construct(target,args,newTarget);
+   }});
+   const norm=String.prototype.normalize;
+   String.prototype.normalize=function(...args){
+    if(args[0]==='NFKC'&&String(this).includes('Unique archive'))window.ctnProbe.normalize++;
+    return norm.apply(this,args);
+   };
+  })});
+  const {page,hub}=s;
+  await hub.locator('#chitekoArticleSearch').waitFor();
+  assert.equal(await page.evaluate(()=>window.ctnProbe.normalize),0);
+  const before=await page.evaluate(()=>window.ctnProbe.formatters);
+  await hub.locator('#chitekoIncludeArchive').check();
+  assert.equal(await hub.locator('.ctn-story').count(),20);
+  assert.equal(await page.evaluate(()=>window.ctnProbe.normalize),0);
+  await hub.locator('#chitekoArticleSearch').fill('unique archive');
+  assert.equal(await hub.locator('.ctn-search-count').innerText(),'80건');
+  assert.equal(await page.evaluate(()=>window.ctnProbe.normalize),80);
+  await hub.locator('#chitekoArticleSearch').fill('unique archive 79');
+  assert.equal(await hub.locator('.ctn-story').count(),1);
+  assert.equal(await page.evaluate(()=>window.ctnProbe.normalize),80);
+  assert.ok(await page.evaluate(n=>window.ctnProbe.formatters-n<=2,before));
+  await finish(s,'lazy archive index and reusable date formatters');
+ }
 }finally{writeFileSync(out+'/report.json',JSON.stringify({results,actualPreviewCount:projection.articles.length},null,2));await browser.close();await new Promise(r=>server.close(r));}
 console.log('Chiteko popup and hub browser checks: '+results.length);
