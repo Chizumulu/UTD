@@ -439,6 +439,7 @@ async function runAuthorizedResend(request, env) {
     } while (cursor);
 
     const result = { ok: true, resentCount: 0, skippedCount: 0, results: [] };
+    const seenProposals = new Set();
     for (const requested of body.matches) {
       const requestedDate = normalizeMatchDate(requested?.date || "");
       if (!requestedDate) {
@@ -455,6 +456,7 @@ async function runAuthorizedResend(request, env) {
       }
       let proposal = null;
       let proposalId = "";
+      let selectedRaw = null;
       for (const entry of keys) {
         const id = await env.APPROVALS.get(entry.name);
         if (!id) continue;
@@ -466,6 +468,7 @@ async function runAuthorizedResend(request, env) {
             normalizeMatchDate(candidate.matchDate || "") === requestedDate) {
           proposal = candidate;
           proposalId = id;
+          selectedRaw = raw;
           break;
         }
       }
@@ -476,9 +479,38 @@ async function runAuthorizedResend(request, env) {
         continue;
       }
       if (isRecordedFixture(recordedFixtures, requested.home, requested.away, requestedDate)) {
-        result.skippedCount += 1;
-        result.results.push({ ...resultItem, status: "already_in_data" });
-        continue;
+        if (
+          !(body.confirmationOnly === true || body.dryRun === true) ||
+          !leagueProposal(proposal) ||
+          !proposal.recordedResult ||
+          proposal.state !== "awaiting_confirmation"
+        ) {
+          result.skippedCount += 1;
+          result.results.push({ ...resultItem, status: "already_in_data" });
+          continue;
+        }
+
+        const rows = await latestLeagueRows(proposal);
+        const fixture = uniqueRecordedFixture(recordedFixtures, proposal);
+        const current = recordedLeagueCorrection(
+          buildLeagueProposal(rows, recordedFixtures.scorerHistory),
+          fixture,
+          recordedFixtures.scorerHistory
+        );
+
+        if (
+          !approvalAllowed(current) ||
+          !sameRecordedResult(proposal.recordedResult, current.recordedResult) ||
+          scorerFingerprint(proposal) !== scorerFingerprint(current)
+        ) {
+          result.skippedCount += 1;
+          result.results.push({
+            ...resultItem,
+            status: "correction_changed_or_unverified",
+            proposalId
+          });
+          continue;
+        }
       }
       if (normalizeMatchDate(proposal.matchDate || "") !== requestedDate) {
         result.skippedCount += 1;
@@ -493,6 +525,36 @@ async function runAuthorizedResend(request, env) {
       }
       if(leagueProposal(proposal)&&await env.APPROVALS.get("match:"+proposal.matchKey)!==proposalId){result.skippedCount++;result.results.push({...resultItem,status:"stale_proposal",proposalId});continue;}
       try {
+        if (body.confirmationOnly === true || body.dryRun === true) {
+          if (proposal.state !== "awaiting_confirmation") {
+            result.skippedCount += 1;
+            result.results.push({ ...resultItem, status: "not_awaiting_confirmation", proposalId });
+            continue;
+          }
+
+          if (seenProposals.has(proposalId)) {
+            result.skippedCount += 1;
+            result.results.push({ ...resultItem, status: "duplicate_request", proposalId });
+            continue;
+          }
+
+          seenProposals.add(proposalId);
+
+          if (
+            await env.APPROVALS.get("proposal:" + proposalId) !== selectedRaw ||
+            (leagueProposal(proposal) && await env.APPROVALS.get("match:" + proposal.matchKey) !== proposalId)
+          ) {
+            result.skippedCount += 1;
+            result.results.push({ ...resultItem, status: "proposal_changed", proposalId });
+            continue;
+          }
+
+          if (body.dryRun === true) {
+            result.results.push({ ...resultItem, status: "would_resend_confirmation", proposalId });
+            continue;
+          }
+        }
+
         await sendApprovalMessage(proposal, env, {
           confirmation: proposal.state === "awaiting_confirmation"
         });
@@ -1289,7 +1351,7 @@ async function sendReanalysisStatus(p,env,text){
  if(!r.ok)throw Error('reanalysis_status_send_failed');
 }
 async function latestLeagueRows(p){
- const first=await fetch(API_URL,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
+ const first=await fetch(API_URL,{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(8000)});
  if(!first.ok)throw Error('reanalysis_api_failed');
  const data=await first.json(),extra=await fetchLeagueSupplement(data);
  if(!['cursor_end','page_limit'].includes(extra.stop))throw Error('reanalysis_pages_incomplete');
