@@ -2,6 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {isAbsolute} from 'node:path';
 import {validateCheckpoint,emptyCheckpoint} from './publication.mjs';
 import {fingerprint} from './engine.mjs';
+import {assertStorage} from './storage-limits.mjs';
 
 export const STATE_REF='refs/heads/chiteko-news-state';
 const sha=value=>typeof value==='string'&&/^[a-f0-9]{40}$/.test(value);
@@ -49,7 +50,9 @@ export class GitCheckpoint{
   if(expectedHead!==null&&!sha(expectedHead))throw Error('Explicit expected head required');
   const old=this.read();
   if(old.head!==expectedHead||old.state.sequence!==expectedSequence||state.sequence!==expectedSequence+1)throw new CheckpointConflict();
-  const blob=this.git(['hash-object','-w','--stdin'],JSON.stringify({digest:fingerprint(state),state})+'\n');
+  const record=JSON.stringify({digest:fingerprint(state),state})+'\n';
+  assertStorage({recordBytes:Buffer.byteLength(record)});
+  const blob=this.git(['hash-object','-w','--stdin'],record);
   const tree=this.git(['mktree'],'100644 blob '+blob+'\tcheckpoint.json\n');
   return this.git(['commit-tree',tree,...(old.head?['-p',old.head]:[]),'-m','Chiteko checkpoint '+state.sequence]);
  }
