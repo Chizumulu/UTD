@@ -31,3 +31,62 @@ jobs:
           path: news-popup-results/
           retention-days: 7
           if-no-files-found: warn
+  pages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install Pillow==11.3.0
+      - run: npm install --no-save --package-lock=false playwright@1.56.1 terser@5.44.1 postcss@8.5.6 cssnano@7.1.2
+      - run: sudo python3 scripts/playwright-ci-apt.py
+      - run: bash scripts/playwright-ci-install.sh news-pages-results/install
+      - name: Build actual Pages assets and verify provenance
+        run: |
+          set -euo pipefail
+          mkdir -p news-pages-results
+          node scripts/build-pages.mjs "$RUNNER_TEMP/chiteko-pages/UTD"
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+          import {join} from 'node:path';
+          import {createHash} from 'node:crypto';
+          import {execFileSync} from 'node:child_process';
+          import assert from 'node:assert/strict';
+          const root=join(process.env.RUNNER_TEMP,'chiteko-pages','UTD');
+          const manifest=JSON.parse(readFileSync(join(root,'publication.json'),'utf8'));
+          const sha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+          assert.equal(manifest.commit,sha);
+          const hash=p=>createHash('sha256').update(readFileSync(p)).digest('hex');
+          assert.equal(manifest.dataSha256,hash(join(root,'data.js')));
+          assert.equal(manifest.sourceDataSha256,hash('data.js'));
+          assert.equal(existsSync(join(root,'chiteko-news-feed.json')),false,'Production feed must remain disabled');
+          for(const name of ['chiteko-news-hub.js','chiteko-news-popup.js','chiteko-news-popup.css'])assert.ok(readFileSync(join(root,name)).length>0);
+          writeFileSync('news-pages-results/provenance.json',JSON.stringify({sha,manifest,newsAssets:['chiteko-news-hub.js','chiteko-news-popup.js','chiteko-news-popup.css'].map(name=>({name,sha256:hash(join(root,name))}))},null,2));
+          JS
+      - name: Run all news checks against the built assets and /UTD/ route
+        run: |
+          set -euo pipefail
+          node scripts/lighthouse-comparison-server.mjs "$RUNNER_TEMP/chiteko-pages" 8081 > news-pages-results/server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..180}; do
+            if curl -fsS http://127.0.0.1:8081/UTD/publication.json -o news-pages-results/served-publication.json; then break; fi
+            sleep 1
+          done
+          cmp "$RUNNER_TEMP/chiteko-pages/UTD/publication.json" news-pages-results/served-publication.json
+          CHITEKO_ASSET_ROOT="$RUNNER_TEMP/chiteko-pages/UTD" CHITEKO_APP_URL="http://127.0.0.1:8081/UTD/index.html" NEWS_OUTPUT=news-pages-results node scripts/chiteko-popup-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chiteko-news-pages-browser-results
+          path: news-pages-results/
+          retention-days: 7
+          if-no-files-found: warn

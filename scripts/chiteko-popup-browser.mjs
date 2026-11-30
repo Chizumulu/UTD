@@ -7,7 +7,7 @@ import {readSiteFile} from '../automation/chiteko-news/site-source.mjs';
 import {snapshot} from '../automation/chiteko-news/engine.mjs';
 import {emptyLedger,reconcile} from '../automation/chiteko-news/ledger.mjs';
 import {projectNews} from '../automation/chiteko-news/popup-projection.mjs';
-const root=process.cwd(),out=process.env.NEWS_OUTPUT||'news-popup-results';mkdirSync(out,{recursive:true});
+const root=resolve(process.env.CHITEKO_ASSET_ROOT||process.cwd()),out=process.env.NEWS_OUTPUT||'news-popup-results';mkdirSync(out,{recursive:true});
 const actual=readSiteFile(),A='2026-11-30T08:00:00.000Z',B='2026-11-30T09:00:00.000Z';
 const old=structuredClone(actual);let removed=0;
 for(const matches of Object.values(old.roundsData))for(const f of matches){if(removed<6&&f.homeScore!=null&&f.awayScore!=null&&!f.postponed){delete f.homeScore;delete f.awayScore;removed++;}}
