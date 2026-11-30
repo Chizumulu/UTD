@@ -760,6 +760,7 @@ try{
       },item.key);
       const root=p.locator('#matchDetailBody > .linked-fixture-info');
       await root.waitFor({state:'visible'});
+      assert.equal((await p.locator('#matchDetailTitle').textContent()).trim(),lang==='ko'?'리그 · 19주차':'League · WK 19');
       assert.equal((await root.locator('.fixture-info-score strong').textContent()).trim(),item.score);
       assert.equal((await root.locator('.fixture-info-status').textContent()).trim(),item.status);
       assert.equal(await root.locator('.fixture-info-hero .fixture-info-side').count(),2);
@@ -790,6 +791,46 @@ try{
      }
     }
     assert.deepEqual(faults,[]);
+   }finally{await ctx.close();}
+  });
+ }
+ // Cup match-info entry and competition headings. Use actual cup data and declared stage labels.
+ if(base.hostname==='127.0.0.1')for(const lang of ['ko','en']){
+  await run('Cup fixture summary heading '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width:390,height:900},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage();
+   try{
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await filled(p,'#mainMiniTableBody');
+    await p.evaluate(()=>{location.hash='#/cup'});
+    await visible(p,'#cupTabsWrap');
+    await p.locator('#cupViewContent .cup-chip[onclick*="faCup2627"]').click();
+    await p.locator('#cupTabsWrap [data-cup-tab="about"]').click();
+    const btn=p.locator('#cupViewContent .cup-mymatch [data-cup-league-action="info"]').first();
+    await btn.waitFor({state:'visible'});
+    const source=await btn.evaluate(el=>{
+     const c=getCups().find(x=>x.id===el.dataset.cupId);
+     const r=c.rounds[Number(el.dataset.cupRound)],m=r.matches[Number(el.dataset.cupMatch)];
+     return {ko:r.labelKo,en:r.labelEn,home:m.home,away:m.away};
+    });
+    await btn.click();
+    await visible(p,'#matchDetailBody .fixture-info-hero');
+    const title=(await p.locator('#matchDetailTitle').textContent()).trim();
+    assert.ok(title.startsWith(lang==='ko'?'FA컵 · ':'FA Cup · '),title);
+    assert.ok(title.includes(lang==='ko'?source.ko.replace(/^지역/, '지역 예선'):source.en.replace(/Regional/i,'Regional Qualifier'))||title.includes(lang==='ko'?source.ko:source.en),title);
+    assert.equal(await p.locator('#matchDetailBody .fixture-info-side').count(),2);
+    assert.ok(!await p.locator('#matchDetailShareBtn').isVisible(),'cup must not share a league fixture URL');
+    await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,'linked-fixture-cup-'+lang+'.png'),animations:'disabled'});
+    await p.evaluate(()=>closeMatchDetail());
+    const stages=await p.evaluate(()=>{
+     const c=getCups().find(x=>x.id==='faCup2627');
+     return c.rounds.filter(r=>r.labelKo&&r.labelEn).map(r=>({ko:r.labelKo,en:r.labelEn,heading:linkedFixtureHeading({comp:'cup',cupId:c.id,notchNameKo:c.notchNameKo,notchNameEn:c.notchNameEn,roundLabelKo:r.labelKo,roundLabelEn:r.labelEn})}));
+    });
+    const main=await p.evaluate(()=>linkedFixtureHeading({comp:'cup',cupId:'faCup2627',notchNameKo:'FA컵',notchNameEn:'FA Cup',roundLabelKo:'32강',roundLabelEn:'Round of 32'}));
+    assert.equal(main,lang==='ko'?'FA컵 · 본선 32강':'FA Cup · Main Draw · Round of 32');
+    assert.ok(stages.every(s=>s.heading.startsWith(lang==='ko'?'FA컵 · ':'FA Cup · ')));
    }finally{await ctx.close();}
   });
  }
