@@ -1,0 +1,36 @@
+name: Chiteko News production publication
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+concurrency:
+  group: chiteko-news-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Chizumulu/UTD' && github.ref == 'refs/heads/main' && vars.CHITEKO_NEWS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: chiteko-news-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify activation marker
+        run: node -e "const c=require('./chiteko-news-enabled.json');if(c.version!==1||c.enabled!==true||Object.keys(c).length!==2)process.exit(1)"
+      - name: Run durable publication cycle
+        env:
+          CHITEKO_NEWS_ENABLED: ${{ vars.CHITEKO_NEWS_ENABLED }}
+          CHITEKO_STATE_REPO: ${{ vars.CHITEKO_STATE_REPO }}
+          CHITEKO_STATE_REPO_ID: ${{ vars.CHITEKO_STATE_REPO_ID }}
+          CHITEKO_STATE_TOKEN: ${{ secrets.CHITEKO_STATE_TOKEN }}
+          CHITEKO_PUBLISH_TOKEN: ${{ secrets.CHITEKO_PUBLISH_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node automation/chiteko-news/run-production.mjs

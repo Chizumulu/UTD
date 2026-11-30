@@ -7,8 +7,11 @@
   const ASSET_VERSIONS = window.ASSET_VERSIONS || {};
 
   const optionalAssetLoads = new Map();
+  let chitekoHub, chitekoModule, chitekoNavigation = 0, chitekoLoadAttempt = 0, chitekoReportActive = false;
+  let syncChitekoArticlePath = () => {};
+  const emptyChitekoFeed = {revision:'unavailable',articles:[],archive:[]};
 
-  function loadOptionalAsset(url, ready, stylesheet = false) {
+  function loadOptionalAsset(url, ready, stylesheet = false, timeoutMs = 0) {
     if (optionalAssetLoads.has(url)) return optionalAssetLoads.get(url);
     const asset = document.createElement(stylesheet ? 'link' : 'script');
     if (stylesheet) {
@@ -18,13 +21,20 @@
       asset.src = url;
     }
     const pending = new Promise((resolve, reject) => {
+      let timer;
       const fail = () => {
+        clearTimeout(timer);
+        asset.onload = asset.onerror = null;
         asset.remove();
         optionalAssetLoads.delete(url);
         reject(new Error('Could not load ' + url));
       };
       asset.onerror = fail;
-      asset.onload = () => !ready || ready() ? resolve() : fail();
+      asset.onload = () => {
+        clearTimeout(timer);
+        if (!ready || ready()) resolve(); else fail();
+      };
+      if (timeoutMs) timer = setTimeout(fail, timeoutMs);
     });
     optionalAssetLoads.set(url, pending);
     document.head.appendChild(asset);
@@ -755,6 +765,7 @@
   const automaticNotices = new Map();
   const completedAutomaticNotices = new Set();
   let automaticNoticeTimer = null;
+  let automaticNoticePending = false;
   let automaticNoticeReady = false;
   let pwaBannerActive = false;
   let nativeInstallPending = false;
@@ -777,7 +788,7 @@
   }
 
   function scheduleAutomaticNotices(delay = 250) {
-    if (!automaticNoticeReady || automaticNoticeTimer !== null || !automaticNotices.size) return;
+    if (!automaticNoticeReady || automaticNoticePending || automaticNoticeTimer !== null || !automaticNotices.size) return;
     automaticNoticeTimer = setTimeout(() => {
       automaticNoticeTimer = null;
       const installBanner = document.getElementById('pwaInstallBanner');
@@ -791,7 +802,17 @@
       if (Date.now() < next.due) { scheduleAutomaticNotices(Math.min(1000, next.due-Date.now())); return; }
       automaticNotices.delete(next.key);
       completedAutomaticNotices.add(next.key);
-      try { next.show(); } catch (error) { console.warn('Automatic notice failed:', next.key, error); }
+      try {
+        const pending = next.show();
+        if (pending && typeof pending.then === 'function') {
+          automaticNoticePending = true;
+          Promise.resolve(pending).catch(error => console.warn('Automatic notice failed:', next.key, error)).finally(() => {
+            automaticNoticePending = false;
+            scheduleAutomaticNotices();
+          });
+          return;
+        }
+      } catch (error) { console.warn('Automatic notice failed:', next.key, error); }
       scheduleAutomaticNotices();
     }, delay);
   }
@@ -1027,12 +1048,14 @@
     window.scrollTo(0, 0);
   }
   function showCupView() {
+    chitekoNavigation++;
+    restoreStandaloneReport();
     rememberRoundScroll();
     setArchiveMode(false);
     currentView = 'cup';
     document.body.setAttribute('data-view', 'cup');
     ['rankView', 'leagueRankView', 'squadView', 'roundsView', 'statsView', 'scorersView', 'predictView',
-     'venuesView', 'teamCompareView', 'reportView', 'nextMatchStrip', 'nextMatchPreviewCard'].forEach(function (id) {
+     'venuesView', 'teamCompareView', 'reportView', 'chitekoNewsView', 'nextMatchStrip', 'nextMatchPreviewCard'].forEach(function (id) {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
     });
@@ -2045,6 +2068,12 @@
   }
 
   function showView(view) {
+    chitekoNavigation++;
+    const embeddedReport=view==='newsReport'&&chitekoHub&&readChitekoFeed();
+    if(view==='newsReport')view='report';
+    if(!embeddedReport)restoreStandaloneReport();
+    chitekoReportActive=!!embeddedReport;
+    if (view === 'news' && !chitekoHub) view = 'report';
     const returningToRounds = view === 'rounds' && (currentView !== 'rounds' || archiveMode);
     if (view !== 'rounds') rememberRoundScroll();
     setArchiveMode(false); // 25/26 전용 화면에서 다른 화면으로 가면 항상 현재 시즌으로 복귀
@@ -2066,6 +2095,7 @@
     const venuesView = document.getElementById('venuesView');
     const teamCompareView = document.getElementById('teamCompareView');
     const reportView = document.getElementById('reportView');
+    const chitekoView = document.getElementById('chitekoNewsView');
     const nextMatchStrip = document.getElementById('nextMatchStrip');
     const nextMatchPreviewCardEl = document.getElementById('nextMatchPreviewCard');
     const rankBtn = document.getElementById('viewRankBtn');
@@ -2089,6 +2119,7 @@
     if (venuesView) venuesView.style.display = 'none';
     if (teamCompareView) teamCompareView.style.display = 'none';
     if (reportView) reportView.style.display = 'none';
+    if (chitekoView) chitekoView.style.display = 'none';
     { const cupViewEl = document.getElementById('cupView'); if (cupViewEl) cupViewEl.style.display = 'none'; }
     if (nextMatchStrip) nextMatchStrip.style.display = 'none';
     if (nextMatchPreviewCardEl) nextMatchPreviewCardEl.style.display = 'none';
@@ -2148,7 +2179,16 @@
       if (venuesBtn) venuesBtn.classList.add('active');
       renderVenuesView();
       playViewEnterAnimation(venuesView);
+    } else if (view === 'news') {
+      chitekoHub.showTab('news');
+      chitekoView.style.display = '';
+      if (reportBtn) reportBtn.classList.add('active');
+      playViewEnterAnimation(chitekoView);
     } else if (view === 'report') {
+      if (chitekoReportActive) {
+        chitekoHub.showTab('report',reportView,chitekoReportLanguage());
+        chitekoView.style.display = '';
+      }
       if (reportView) reportView.style.display = '';
       if (reportBtn) reportBtn.classList.add('active');
       renderRoundResultReport();
@@ -24156,7 +24196,10 @@
       showTeamInfoForKey(currentTeamInfoKey);
     } else if (currentView === 'rounds') {
       renderRoundsView();
+    } else if (currentView === 'news') {
+      chitekoHub?.setLanguage(isKorean ? 'ko' : 'en',chitekoReportLanguage());
     } else if (currentView === 'report') {
+      if(chitekoReportActive)chitekoHub.setLanguage(isKorean?'ko':'en',chitekoReportLanguage());
       renderRoundResultReport();
     } else if (currentView === 'teamCompare') {
       renderTeamCompareView();
@@ -24977,7 +25020,8 @@
                 homeEn: cm.home, homeKo: koOf(cm.home, cm.homeKo),
                 awayEn: cm.away, awayKo: koOf(cm.away, cm.awayKo),
                 kickoffDate: cm.date, kickoffTime: cm.time,
-                homeScore: cm.homeScore, awayScore: cm.awayScore
+                homeScore: cm.homeScore, awayScore: cm.awayScore,
+                winnerSide: cm.winnerSide, forfeit: cm.forfeit, pso: cm.pso
               },
               ms: ms || 0,
               pos: 0,
@@ -25008,6 +25052,218 @@
     const img = logo ? `<img src="${escapeHtml(logo)}" alt="" loading="lazy" onerror="this.style.display='none'">` : '';
     const label = `<span class="lbl" data-en="${escapeHtml(nameEn)}" data-ko="${escapeHtml(nameKo)}">${escapeHtml(isKorean ? nameKo : nameEn)}</span>`;
     return `<div class="matchday-popup-team is-${side}">${side === 'home' ? label + img : img + label}</div>`;
+  }
+
+  function chitekoDesktop() {
+    return window.matchMedia('(min-width: 1024px)').matches;
+  }
+
+  // Explicit opt-in only; no production flag is shipped in this PR.
+  let chitekoPublicFeed=null, chitekoPublicLoader=null, chitekoPublicRequest=null;
+  function publicChitekoEnabled() { return window.UTD_CHITEKO_PUBLIC_FEED_ENABLED===true; }
+  async function ensurePublicChitekoFeed() {
+    if (!publicChitekoEnabled() || window.UTD_CHITEKO_NEWS_FEED) return;
+    if (!chitekoPublicRequest) {
+      chitekoPublicRequest=(async()=>{
+        try {
+          if (!chitekoPublicLoader) {
+            const {createPublicFeedLoader}=await import('./chiteko-public-feed.js?v='+encodeURIComponent(ASSET_VERSIONS.app||'preview'));
+            chitekoPublicLoader=createPublicFeedLoader();
+          }
+          chitekoPublicFeed=await chitekoPublicLoader.get();
+        } catch {chitekoPublicFeed=null;}
+        syncChitekoNavigation();
+      })().finally(()=>{chitekoPublicRequest=null;});
+    }
+    return chitekoPublicRequest;
+  }
+  function readChitekoFeed(allowMobile=false) {
+    const feed = window.UTD_CHITEKO_NEWS_FEED || (publicChitekoEnabled()?chitekoPublicFeed:null);
+    return (allowMobile || chitekoDesktop()) && typeof feed?.revision === 'string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(feed.revision) &&
+      Array.isArray(feed.articles) && Array.isArray(feed.archive) ? feed : null;
+  }
+
+  function syncChitekoNavigation() {
+    const button = document.getElementById('viewReportBtn');
+    const news = !!readChitekoFeed();
+    const labels = news ? ['치테코 뉴스', 'Chiteko News'] : ['주차별 리포트', 'Weekly Report'];
+    if (!button || button.dataset.ko === labels[0]) return;
+    [button.dataset.ko,button.dataset.en] = labels;
+    for (const label of button.querySelectorAll('.lbl')) {
+      const short = label.classList.contains('view-toggle-label-short');
+      [label.dataset.ko,label.dataset.en] = !news && short ? ['리포트','Report'] : labels;
+      label.textContent = isKorean ? label.dataset.ko : label.dataset.en;
+    }
+  }
+
+  function loadChitekoHub() {
+    if (!chitekoModule) {
+      const version = ASSET_VERSIONS.app || 'preview';
+      const query = '?v='+encodeURIComponent(version);
+      const retry = chitekoLoadAttempt ? '&retry='+chitekoLoadAttempt : '';
+      chitekoModule = Promise.all([
+        import('./chiteko-news-hub.js'+query+retry),
+        loadOptionalAsset('./chiteko-news-popup.css'+query,null,true,4000)
+      ]).then(([module])=>module).catch(error=>{
+        chitekoModule=null;
+        chitekoLoadAttempt++;
+        throw error;
+      });
+    }
+    return chitekoModule;
+  }
+
+  function chitekoReportLanguage() {
+    const selected=new URLSearchParams(location.search).get('lang')?.toLowerCase();
+    return selected==='ny'||selected==='chichewa'?'ny':isKorean?'ko':'en';
+  }
+
+  function restoreStandaloneReport() {
+    if(!chitekoReportActive)return;
+    const report=document.getElementById('reportView');
+    document.getElementById('chitekoNewsView').after(report);
+    chitekoReportActive=false;
+  }
+
+  async function prepareChitekoHub({articleId,tab='news',preserve=false}={}) {
+    const articleRoute=typeof articleId==='string';
+    const request = ++chitekoNavigation;
+    const origin = location.hash;
+    const fromArchive = archiveMode;
+    if (publicChitekoEnabled() && (articleRoute||chitekoDesktop())) await ensurePublicChitekoFeed();
+    if (request!==chitekoNavigation || origin!==location.hash || archiveMode!==fromArchive) return null;
+    const getFeed=()=>readChitekoFeed(articleRoute)||(articleRoute?emptyChitekoFeed:null);
+    const feed=getFeed();
+    if (!feed) return null;
+    const isCurrent = () => request===chitekoNavigation && origin===location.hash &&
+      archiveMode===fromArchive && feed===getFeed();
+    let timer;
+    try {
+      const timeout = new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Error('Chiteko hub load timed out')),4500);
+      });
+      const {createChitekoNewsHub} = await Promise.race([loadChitekoHub(),timeout]);
+      if (!isCurrent()) return null;
+      const root = document.getElementById('chitekoNewsView');
+      if (!chitekoHub) chitekoHub=createChitekoNewsHub(root,{onTab:key=>{
+        if(!readChitekoFeed()){showView('report');return;}
+        showView(key==='report'?'newsReport':'news');
+        chitekoHub.focusTab();
+      },onArticleChange:()=>syncChitekoArticlePath()});
+      return () => {
+        if (!isCurrent()) return false;
+        const today=kstDateKey(Date.now());
+        let matches=[];
+        try { matches=chitekoMatchdayRows(collectTodayMatches()); } catch {}
+        chitekoHub.enter({feed,language:isKorean?'ko':'en',articleId,preserve,articleOnly:articleRoute&&(!chitekoDesktop()||feed===emptyChitekoFeed),matchday:{date:today,matches}});
+        showView(tab==='report'?'newsReport':'news');
+        chitekoHub.focus();
+        return true;
+      };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function openReportOrChitekoNews() {
+    syncChitekoNavigation();
+    if (!readChitekoFeed() && !(publicChitekoEnabled()&&chitekoDesktop())) return showView('report');
+    const pending=prepareChitekoHub();
+    const request=chitekoNavigation,origin=location.hash;
+    pending.then(handoff=>{
+      if (handoff?.()) return;
+      if (request===chitekoNavigation && origin===location.hash) showView('report');
+    });
+  }
+
+  function chitekoMatchdayRows(list) {
+    const leagueLabel = it => [wkKo(it.pos), wkEn(it.pos, 'Week', ' ')];
+    return list.map(it => {
+      const m = it.m, label = it.cup ? [[it.cup.compKo,it.cup.roundKo].filter(Boolean).join(' · '),[it.cup.compEn,it.cup.roundEn].filter(Boolean).join(' · ')] : leagueLabel(it);
+      const hasScore = [m.homeScore,m.awayScore].every(x=>Number.isInteger(x)&&x>=0);
+      const kst = it.ms ? new Date(it.ms + KST_OFFSET_MS) : null;
+      const kt = kst ? String(kst.getUTCHours()).padStart(2,'0')+':'+String(kst.getUTCMinutes()).padStart(2,'0') : '';
+      const cat = m.kickoffTime || '';
+      return {homeEn:m.homeEn,homeKo:m.homeKo,awayEn:m.awayEn,awayKo:m.awayKo,
+        homeCrest:getTeamLogo(m.homeEn),awayCrest:getTeamLogo(m.awayEn),
+        club:isMyTeamName(m.homeEn,m.homeKo)||isMyTeamName(m.awayEn,m.awayKo),
+        labelKo:label[0],labelEn:label[1],timeKo:cat&&kt?kt+' KST ('+cat+' CAT)':'시간 미정',
+        timeEn:cat?cat+' CAT':'Time TBD',score:hasScore?[m.homeScore,m.awayScore]:null,
+        winnerSide:m.winnerSide||null,forfeit:!!m.forfeit,pso:m.pso||null};
+    });
+  }
+
+  function chitekoNoticeSuppressed() {
+    return /^#\/news\/article(?:\/|$)/.test(location.hash) ||
+      (publicChitekoEnabled() && (/^#\/news(?:\/|$)/.test(location.hash) || currentView==='news' || chitekoReportActive));
+  }
+  function showMatchdayOrChitekoNotice() {
+    if (chitekoNoticeSuppressed()) return false;
+    if (publicChitekoEnabled()&&chitekoDesktop()&&!window.UTD_CHITEKO_NEWS_FEED) {
+      return ensurePublicChitekoFeed().then(()=> chitekoNoticeSuppressed()?false:showReadyChitekoNotice());
+    }
+    return showReadyChitekoNotice();
+  }
+  function showReadyChitekoNotice() {
+    if (chitekoNoticeSuppressed()) return false;
+    const feed = readChitekoFeed();
+    if (!feed) return showMatchdayPopupIfNeeded();
+    syncChitekoNavigation();
+    const today = kstDateKey(Date.now());
+    const getHidden = key => { try { return localStorage.getItem(key); } catch { return null; } };
+    const list = getHidden(MATCHDAY_POPUP_KEY) === today ? [] : collectTodayMatches();
+    const matches = chitekoMatchdayRows(list);
+    const newsKey = 'nrfa-chiteko-news-seen-v1';
+    const revision = feed.revision;
+    const showNews = getHidden(newsKey) !== revision;
+    if (!showNews && !matches.length) return false;
+    const retry = () => {
+      if (chitekoNoticeSuppressed()) return false;
+      completedAutomaticNotices.delete('matchday');
+      enqueueAutomaticNotice('matchday',30,250,showMatchdayOrChitekoNotice);
+      return false;
+    };
+    const fallback = () => chitekoNoticeSuppressed() ? false : (automaticModalBusy() || document.hidden ? retry() : showMatchdayPopupIfNeeded());
+    return (async () => {
+      let popup=null, timer;
+      try {
+        const version=ASSET_VERSIONS.app;
+        const url='./chiteko-news-popup.js'+(version?'?v='+encodeURIComponent(version):'');
+        const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Chiteko notice load timed out')),4000);});
+        const mod=await Promise.race([import(url),timeout]);
+        if (chitekoNoticeSuppressed()) return false;
+        if (automaticModalBusy() || document.hidden) return retry();
+        if (kstDateKey(Date.now())!==today) return retry();
+        if (!window.matchMedia('(min-width: 1024px)').matches) return fallback();
+        popup=mod.createChitekoNewsPopup({
+          articles:showNews?feed.articles:[],archive:feed.archive,language:isKorean?'ko':'en',
+          crestByTeam:feed.crestByTeam||{},preview:feed.preview===true,
+          matchday:{date:today,matches},
+          onNavigate:({id})=>prepareChitekoHub({articleId:id}),
+          canOpen:()=>!chitekoNoticeSuppressed()&&!automaticModalBusy()&&!document.hidden&&kstDateKey(Date.now())===today&&window.matchMedia('(min-width: 1024px)').matches,
+          onClose:({news,matchday})=>{
+            // Preview must not consume real dismissal keys.
+            if (feed.preview!==true) {
+              try {
+                if(news)localStorage.setItem(newsKey,revision);
+                if(matchday)localStorage.setItem(MATCHDAY_POPUP_KEY,today);
+              } catch {}
+            }
+            popup.destroy();
+            scheduleAutomaticNotices(0);
+          }
+        });
+        const opened=await Promise.race([popup.open(),timeout]);
+        if (!opened) {popup.destroy();return fallback();}
+        return true;
+      } catch(error) {
+        if(popup)popup.destroy();
+        console.warn('Chiteko notice fallback:',error);
+        return fallback();
+      } finally {clearTimeout(timer);}
+    })();
   }
 
   function showMatchdayPopupIfNeeded() {
@@ -25094,6 +25350,14 @@
     initSpotlightCards();
     startLeagueLiveTicker();
 
+    syncChitekoNavigation();
+    window.matchMedia('(min-width: 1024px)').addEventListener?.('change',()=>{
+      syncChitekoNavigation();
+      if (currentView==='news'&&chitekoHub?.articleId()!=null&&!archiveMode) {
+        chitekoHub.setArticleOnly(!chitekoDesktop()||!readChitekoFeed(true));
+      } else if ((currentView==='news'||chitekoReportActive) && !chitekoDesktop() && !archiveMode) showView('report');
+    });
+
     const squadFormerDetailsEl = document.getElementById('squadFormerDetails');
     if (squadFormerDetailsEl) {
       squadFormerDetailsEl.addEventListener('toggle', () => {
@@ -25125,7 +25389,7 @@
       // Keep the first acknowledgement immediate, then wait until its closing animation ends.
       showDisclaimerIfNeeded();
       enqueueAutomaticNotice('news', 20, 0, showNewsPopupIfNeeded);
-      enqueueAutomaticNotice('matchday', 30, 0, showMatchdayPopupIfNeeded);
+      enqueueAutomaticNotice('matchday', 30, 0, showMatchdayOrChitekoNotice);
     }
     startAutomaticNotices();
     initScrollFadeHints();
@@ -25293,7 +25557,7 @@
 
     const VIEW_PATH = {
       rank: '', leagueRank: 'league', rounds: 'rounds', stats: 'stats', scorers: 'scorers',
-      predict: 'predict', teamCompare: 'compare', squad: 'club', venues: 'venues', report: 'report', cup: 'cup'
+      predict: 'predict', teamCompare: 'compare', squad: 'club', venues: 'venues', report: 'report', news: 'news', cup: 'cup'
     };
     const PATH_VIEW = {};
     Object.keys(VIEW_PATH).forEach(v => { if (VIEW_PATH[v]) PATH_VIEW[VIEW_PATH[v]] = v; });
@@ -25310,7 +25574,8 @@
       if (!analyticsReady) return;
       try {
         const language = new URLSearchParams(location.search).get('lang') === 'ny' ? 'ny' : (isKorean ? 'ko' : 'en');
-        window.UTDAnalytics?.screen({ route: buildHash(), cupId: currentView === 'cup' ? getSelectedCup()?.id : undefined, cupTab, language });
+        const route=buildHash();
+        window.UTDAnalytics?.screen({ route: route==='news/report'?'report':route.startsWith('news/article')?'news':route, cupId: currentView === 'cup' ? getSelectedCup()?.id : undefined, cupTab, language });
       } catch (_) { /* analytics is never required for navigation */ }
     }
 
@@ -25319,6 +25584,11 @@
       if (activeMatchPath) return activeMatchPath;
       if (archiveMode) {
         return 'archive' + (archiveTab === 'weekly' || archiveTab === 'clubs' ? '/' + archiveTab : '');
+      }
+      if (currentView==='report'&&chitekoReportActive) return 'news/report';
+      if (currentView==='news'&&chitekoHub?.articleId()!=null) {
+        const id=chitekoHub.articleId();
+        return 'news/article'+(id?'/'+encodeURIComponent(id):'');
       }
       const head = VIEW_PATH[currentView];
       if (head === undefined || head === '') return '';
@@ -25375,6 +25645,7 @@
       Promise.resolve().then(sync);
     }
 
+    syncChitekoArticlePath=()=>sync();
     let roundOverlayOrigin;
     syncMatchPath = closing => {
       if (applying) return;
@@ -25472,6 +25743,27 @@
           if (team && isMyTeamName(team.nameEn, team.nameKo) && currentTeamInfoTab === 'analysis' && parts[3] === 'player-comparison') {
             scrollToPlayerComparison(team.nameEn);
           }
+        } else if (head === 'news') {
+          const articleRoute=parts[1]==='article';
+          const rawArticle=articleRoute&&path.split('/').length===3?path.split('/')[2]:'';
+          let articleId=articleRoute?'':parts.length===1?null:undefined;
+          if(rawArticle){try{const id=decodeURIComponent(rawArticle);if(/^[\w:.-][\w: .’'-]{0,299}$/.test(id))articleId=id;}catch{}}
+          const tab=articleRoute||parts.length===1?'news':parts.length===2&&parts[1]==='report'?'report':null;
+          if (tab && (articleRoute||readChitekoFeed()||(publicChitekoEnabled()&&chitekoDesktop()))) {
+            const target=normHash(location.hash);
+            const pending=prepareChitekoHub({tab,articleId,preserve:currentView==='news'||chitekoReportActive});
+            const request=chitekoNavigation;
+            lastHash=target;
+            pending.then(handoff=>{
+              if (request!==chitekoNavigation || normHash(location.hash)!==target) return;
+              if (!handoff?.()) {
+                writeUrl('report',true);
+                showView('report');
+              } else if (buildHash()!==target) writeUrl(buildHash(),true);
+            });
+            return;
+          }
+          showView('report');
         } else if (head === 'cup') {
           showCupView();
         } else {

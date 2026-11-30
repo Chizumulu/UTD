@@ -1,0 +1,64 @@
+// 4-D orchestration. Disabled by default; only an explicit isolated rehearsal is supported.
+// No scheduler, production credentials, remote creation or deployment in this module.
+import {prepare,reservePublication,pendingPublication,validateCheckpoint} from './publication.mjs';
+import {CheckpointConflict} from './git-checkpoint.mjs';
+const owned=(s,mode)=>s.stage?.automation?.mode===mode+'-v1'&&s.stage.automation.digest===s.stage.digest;
+const expected=old=>({expectedHead:old.head,expectedSequence:old.state.sequence});
+const outcome=(status,state,pending)=>({status,sequence:state.sequence,digest:pending?.digest??null});
+async function recover(store,verify,pending){
+ try{
+  const observed=await verify(store);
+  validateCheckpoint(observed.state);
+  if(observed.state.publicationReceipt?.digest===pending.digest)return observed;
+ }catch{/* Evidence unavailable or changed; preserve reservation. */}
+ return null;
+}
+export async function runPublicationCycle({mode='disabled',store,collect,publish,verify}={}){
+ if(mode==='disabled')return {status:'disabled'};
+ if(!['rehearsal','production'].includes(mode)||typeof store?.read!=='function'||typeof store?.commit!=='function'||
+  typeof collect!=='function'||typeof publish!=='function'||typeof verify!=='function')throw Error('Explicit rehearsal or production adapters required');
+ for(let attempt=0;attempt<3;attempt++){
+  try{
+   let old=await store.read();
+   validateCheckpoint(old.state);
+   let pending=pendingPublication(old.state);
+   if(!pending){
+    // A crash between prepare and reserve is resumable only for this engine's own stage.
+    if(!old.state.stage?.publication&&old.state.stage&&old.state.receipt?.digest!==old.state.stage.digest){
+     if(!owned(old.state,mode))throw Error('Unowned offline stage; explicit operator review required');
+    }else{
+     const input=await collect({checkpoint:old.state});
+     if(input.verifiedPreviousCommit!==(old.state.sourceCommit??null))throw Error('Collected predecessor mismatch');
+     const next=prepare(old.state,{...input,verifyAncestry:(a,b)=>a===input.verifiedPreviousCommit&&b===input.sourceCommit});
+     next.stage.automation={mode:mode+'-v1',digest:next.stage.digest};
+     old=await store.commit(next,expected(old));
+    }
+    if(!owned(old.state,mode))throw Error('Unowned stage');
+    const reserved=reservePublication(old.state);
+    old=await store.commit(reserved,expected(old));
+    pending=pendingPublication(old.state);
+    if(!pending)return outcome('unchanged',old.state);
+   }
+   if(!owned(old.state,mode))throw Error('Unowned publication reservation; explicit operator review required');
+   // Try authoritative observation before any repeat write.
+   const recovered=await recover(store,verify,pending);
+   if(recovered)return outcome('confirmed',recovered.state,pending);
+   const latest=await store.read();
+   if(pendingPublication(latest.state)?.digest!==pending.digest){
+    if(latest.state.publicationReceipt?.digest===pending.digest)return outcome('confirmed',latest.state,pending);
+    return outcome('superseded',latest.state,pending);
+   }
+   // Publisher MUST implement exact-byte idempotency and reject old publication IDs.
+   // Never use a transport that cannot guarantee these properties.
+   try{await publish(Object.freeze({...pending}));}catch{
+    const observed=await recover(store,verify,pending);
+    return observed?outcome('confirmed',observed.state,pending):outcome('waiting-receipt',latest.state,pending);
+   }
+   const observed=await recover(store,verify,pending);
+   return observed?outcome('confirmed',observed.state,pending):outcome('waiting-receipt',latest.state,pending);
+  }catch(error){
+   if(!(error instanceof CheckpointConflict)||attempt===2)throw error;
+   // Re-read the authoritative state; do not replay stale writes.
+  }
+ }
+}

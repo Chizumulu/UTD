@@ -172,7 +172,10 @@ const updatedBlock = block[0].replace(/\b(\w+):\s*'[^']*'/g, (_, key) => {
   if (!Object.hasOwn(versionFiles, key)) throw new Error(`Missing asset mapping: ${key}`);
   return `${key}: '${assetVersion(versionFiles[key])}'`;
 });
-const html = source.replace(versionBlock, updatedBlock).replace(
+const newsMarker=publishedFiles.has('chiteko-news-enabled.json')?JSON.parse(readFileSync(join(output,'chiteko-news-enabled.json'),'utf8')):null;
+if(newsMarker&&(newsMarker.version!==1||newsMarker.enabled!==true||Object.keys(newsMarker).length!==2))throw Error('Invalid Chiteko activation marker');
+const enabledSource=newsMarker&&publishedFiles.has('chiteko-news-feed.json')?source.replace('</head>','<script>window.UTD_CHITEKO_PUBLIC_FEED_ENABLED=true;</script></head>'):source;
+const html = enabledSource.replace(versionBlock, updatedBlock).replace(
   /((?:src|href)=["'](?:\.\/)?([\w.-]+\.(?:js|css))\?v=)[\w.-]+/g,
   (_, prefix, file) => prefix + assetVersion(file)
 );
@@ -183,4 +186,4 @@ writeFileSync(join(output,'index.html'),staticStartupScripts(preloadInitialAsset
 writeSeo(output, readFileSync('data.js', 'utf8'), {analyticsVersion:assetVersion('utd-analytics.js')});
 
 // Public deployment receipt contains only repository revision and public asset digest.
-writeFileSync(join(output,'publication.json'),JSON.stringify({version:1,commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),dataSha256:createHash('sha256').update(readFileSync(join(output,'data.js'))).digest('hex'),sourceDataSha256:createHash('sha256').update(readFileSync('data.js')).digest('hex')})+'\n');
+writeFileSync(join(output,'publication.json'),JSON.stringify({version:1,commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),dataSha256:createHash('sha256').update(readFileSync(join(output,'data.js'))).digest('hex'),sourceDataSha256:createHash('sha256').update(readFileSync('data.js')).digest('hex'),...(publishedFiles.has('chiteko-news-feed.json')?{chitekoNewsSha256:createHash('sha256').update(readFileSync(join(output,'chiteko-news-feed.json'))).digest('hex')}:{})})+'\n');

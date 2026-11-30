@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {GitCheckpoint,CheckpointConflict} from './git-checkpoint.mjs';
+import {prepare,reservePublication,pendingPublication,bytesHash} from './publication.mjs';
+import {readSiteFile} from './site-source.mjs';
+import {runPublicationCycle} from './publication-cycle.mjs';
+import {createRehearsalPublisher,REHEARSAL_REF} from './rehearsal-publisher.mjs';
+import {reconcilePagesPublication} from './pages-receipt.mjs';
+const source=readSiteFile(),A='2026-11-30T08:00:00.000Z',B='2026-11-30T09:00:00.000Z';
+async function fixture(fn){
+ const root=mkdtempSync(join(tmpdir(),'ctn-cycle-'));
+ try{
+  const make=name=>{const p=join(root,name);execFileSync('git',['init','-q','--bare',p]);return new GitCheckpoint(p);};
+  const state=make('state'),site=make('site');
+  const blob=site.git(['hash-object','-w','--stdin'],readFileSync('data.js','utf8'));
+  const tree=site.git(['mktree'],'100644 blob '+blob+'\tdata.js\n');
+  const sourceCommit=site.git(['commit-tree',tree,'-m','source']);
+  site.git(['update-ref',REHEARSAL_REF,sourceCommit]);site.git(['update-ref','refs/heads/main',sourceCommit]);
+  const pub=createRehearsalPublisher(site.repo);
+  let collected=0,publications=0,observe=true;
+  const collect=async({checkpoint})=>{collected++;return {source,sourceCommit,observedAt:collected===1?A:B,sourceComplete:true,rss:{ok:false},verifiedPreviousCommit:checkpoint.sourceCommit};};
+  const publish=async pending=>{publications++;return pub(pending);};
+  // Test-only receipt adapter: actual Git bytes and head, deterministic simulated Pages evidence.
+  const verify=async store=>{
+   if(!observe)throw Error('Mock deployment unavailable');
+   const old=await store.read(),pending=pendingPublication(old.state);
+   if(!pending)return old;
+   const head=site.git(['rev-parse',REHEARSAL_REF]);
+   const body=site.git(['show',head+':chiteko-news-feed.json'])+'\n';
+   if(body!==pending.body)throw Error('Not deployed');
+   const next=structuredClone(old.state);next.sequence++;
+   next.publicationReceipt={digest:pending.digest,revision:pending.revision,sourceCommit:pending.sourceCommit,pagesCommit:head,availableAt:B,deployedAt:B,runId:1,jobId:1,deploymentId:1,statusId:1};
+   return await store.commit(next,{expectedHead:old.head,expectedSequence:old.state.sequence});
+  };
+  const options={mode:'rehearsal',store:state,collect,publish,verify};
+  await fn({options,state,site,sourceCommit,pub,counts:()=>({collected,publications}),setObserve:v=>{observe=v;}});
+ }finally{rmSync(root,{recursive:true,force:true});}
+}
+test('default disabled does not read or write, production mode not supported',async()=>{
+ const fail=()=>{throw Error('unexpected');};
+ assert.deepEqual(await runPublicationCycle({store:{read:fail,commit:fail},collect:fail,publish:fail,verify:fail}),{status:'disabled'});
+ await assert.rejects(runPublicationCycle({mode:'production'}),/rehearsal/);
+});
+test('real isolated Git publication and repeated scan suppress duplicate commits',async()=>fixture(async({options,state,site,sourceCommit,counts})=>{
+ const first=await runPublicationCycle(options);assert.equal(first.status,'confirmed');
+ const published=site.git(['rev-parse',REHEARSAL_REF]);
+ assert.notEqual(published,sourceCommit);assert.equal(site.git(['rev-parse','refs/heads/main']),sourceCommit);
+ assert.equal(site.git(['show',published+':data.js']),site.git(['show',sourceCommit+':data.js']));
+ assert.equal((await runPublicationCycle(options)).status,'unchanged');
+ assert.equal(site.git(['rev-parse',REHEARSAL_REF]),published);assert.equal(counts().publications,1);
+ assert.equal(pendingPublication(state.read().state),null);
+}));
+test('pending publication survives deployment outage, restart and lost reply',async()=>fixture(async({options,state,site,counts,setObserve})=>{
+ setObserve(false);const first=await runPublicationCycle({...options,publish:async p=>{await options.publish(p);throw Error('lost reply');}});
+ assert.equal(first.status,'waiting-receipt');
+ const pending=pendingPublication(state.read().state),head=site.git(['rev-parse',REHEARSAL_REF]);assert.equal(first.digest,pending.digest);
+ const restarted=new GitCheckpoint(state.repo);
+ setObserve(true);const second=await runPublicationCycle({...options,store:restarted});assert.equal(second.status,'confirmed');
+ assert.equal(first.digest,second.digest);assert.equal(counts().collected,1);assert.equal(counts().publications,1);assert.equal(site.git(['rev-parse',REHEARSAL_REF]),head);
+}));
+test('crash after staging before reserve resumes only owned stage',async()=>fixture(async({options,state,counts})=>{
+ let writes=0;const interrupted={read:()=>state.read(),commit:(s,e)=>{if(++writes===2)throw Error('crash');return state.commit(s,e);}};
+ await assert.rejects(runPublicationCycle({...options,store:interrupted}),/crash/);
+ assert.equal(state.read().state.sequence,1);
+ assert.equal((await runPublicationCycle(options)).status,'confirmed');assert.equal(counts().collected,1);
+}));
+test('unowned offline preview cannot be promoted automatically',async()=>fixture(async({options,state})=>{
+ const old=state.read(),input=await options.collect({checkpoint:old.state});
+ state.commit(prepare(old.state,input),{expectedHead:null,expectedSequence:0});
+ await assert.rejects(runPublicationCycle(options),/Unowned/);assert.equal(state.read().state.sequence,1);
+}));
+test('concurrent CAS collision re-reads and does not duplicate publication',async()=>fixture(async({options,state,site})=>{
+ const results=await Promise.all([runPublicationCycle(options),runPublicationCycle(options)]);
+ assert.ok(results.every(x=>['confirmed','unchanged','superseded','waiting-receipt'].includes(x.status)));
+ assert.equal(Number(site.git(['rev-list','--count',REHEARSAL_REF])),2);
+ assert.equal(pendingPublication(state.read().state),null);
+}));
+test('exact bytes idempotent and stale or conflicting publication IDs rejected',async()=>fixture(async({options,state,site,pub,setObserve})=>{
+ setObserve(false);await runPublicationCycle(options);
+ const pending=pendingPublication(state.read().state),head=site.git(['rev-parse',REHEARSAL_REF]);
+ assert.equal((await pub(pending)).reused,true);
+ const altered=JSON.parse(pending.body);altered.articles=[{id:'fake'}];const body=JSON.stringify(altered)+'\n';
+ await assert.rejects(pub({...pending,body,digest:bytesHash(body)}),/conflicting/);
+ await assert.rejects(pub({...pending,body}),/checksum/);
+ assert.equal(site.git(['rev-parse',REHEARSAL_REF]),head);
+}));
+test('async Pages receipt store accepts empty pending without synchronous assumptions',async()=>fixture(async({state})=>{
+ const store={read:async()=>state.read(),commit:async()=>{throw Error('unexpected write');}};
+ assert.equal((await reconcilePagesPublication(store)).state.sequence,0);
+}));

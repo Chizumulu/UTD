@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'app.js'
+      - 'chiteko-news-hub.js'
+      - 'chiteko-news-popup.*'
       - 'index.html'
       - 'style.css'
       - 'scripts/build-pages.mjs'
@@ -34,7 +36,7 @@ permissions:
   contents: read
 jobs:
   build:
-    if: github.head_ref == 'ci/parallel-performance' || startsWith(github.head_ref, 'perf/') || github.head_ref == 'design/crest-optical-normalization' || github.event_name == 'workflow_dispatch'
+    if: github.head_ref == 'ci/parallel-performance' || startsWith(github.head_ref, 'perf/') || github.head_ref == 'design/crest-optical-normalization' || github.head_ref == 'feature/chiteko-news-3a' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -58,7 +60,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/cls-results"
           echo "RESULTS=$RUNNER_TEMP/cls-results" >> "$GITHUB_ENV"
           git rev-parse HEAD > "$RUNNER_TEMP/cls-results/candidate.txt"
-          git worktree add --detach "$RUNNER_TEMP/cls-base" "${{ github.event.pull_request.base.sha || '1ac062a5cbfad401321ebd773a44955c015e1609' }}"
+          baseline="${{ github.event.pull_request.base.sha || '1ac062a5cbfad401321ebd773a44955c015e1609' }}"
+          if [[ "${GITHUB_HEAD_REF:-}" == "feature/chiteko-news-3a" ]]; then baseline=05fed8bb7ad32fc8a53ed0622dd2de3c724908b2; fi
+          git rev-parse "$baseline^{commit}" > "$RUNNER_TEMP/cls-results/baseline.txt"
+          git worktree add --detach "$RUNNER_TEMP/cls-base" "$baseline"
           python3 -m pip install Pillow==11.3.0
           npm install --no-save --package-lock=false terser@5.44.1 postcss@8.5.6 cssnano@7.1.2 lighthouse@12.8.2 playwright@1.56.1 pngjs@7.0.0 pixelmatch@7.1.0
           (cd "$RUNNER_TEMP/cls-base"; npm install --no-save --package-lock=false terser@5.44.1 postcss@8.5.6 cssnano@7.1.2; node scripts/build-pages.mjs "$RUNNER_TEMP/cls-before/UTD")
@@ -106,7 +111,7 @@ jobs:
       - name: Archive exact build bytes
         run: |
           cd "$RUNNER_TEMP"
-          tar -cf cls-build.tar cls-before cls-after cls-results/candidate.txt
+          tar -cf cls-build.tar cls-before cls-after cls-results/candidate.txt cls-results/baseline.txt
           sha256sum cls-build.tar > cls-build.sha256
       - uses: actions/upload-artifact@v4
         with:
