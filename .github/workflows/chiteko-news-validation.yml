@@ -17,4 +17,5 @@ jobs:
         with:
           node-version: '22'
       - run: node --test automation/chiteko-news/engine.test.mjs
+      - run: npm install --no-save acorn@8
       - run: node --test automation/youtube-highlights/highlights.test.mjs
