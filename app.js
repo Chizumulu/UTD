@@ -1241,7 +1241,7 @@
   function cupAnnouncedLineupHtml(m) {
     if (typeof announcedMatchLineups === 'undefined') return '';
     if (!m.date || m.postponed || m.forfeit) return '';
-    if (m.homeScore != null && m.awayScore != null) return '';
+    if ((m.homeScore != null && m.awayScore != null) || cupWinnerSide(m)) return '';
 
     const candidates = Object.values(announcedMatchLineups).filter(a =>
       a.competition === 'faCup2627' &&
@@ -4408,7 +4408,7 @@
     (Array.isArray(cup.rounds) ? cup.rounds : []).forEach(function (r) {
       ((r && r.matches) || []).forEach(function (m) {
         if (!m || !m.home || !m.away || !m.date) return;
-        if (m.homeScore != null && m.awayScore != null) return; // 이미 끝난 경기
+        if ((m.homeScore != null && m.awayScore != null) || cupWinnerSide(m)) return; // 이미 끝난 경기
         const iAmHome = isMyTeamName(m.home, m.homeKo);
         if (!iAmHome && !isMyTeamName(m.away, m.awayKo)) return;
         const oppEn = iAmHome ? m.away : m.home;
@@ -6725,7 +6725,9 @@
       const si = nmcStageIdx((last.r.labelKo || '') + ' ' + (last.r.labelEn || ''));
       if (si >= 0) stage = si;
       const m = last.m;
-      if (m.homeScore != null && m.awayScore != null) {
+      if (cupWinnerSide(m)) {
+        eliminated = cupWinnerSide(m) !== (isMyTeamName(m.home, m.homeKo) ? 'home' : 'away');
+      } else if (m.homeScore != null && m.awayScore != null) {
         const iAmHome = isMyTeamName(m.home, m.homeKo);
         let myW = iAmHome ? m.homeScore > m.awayScore : m.awayScore > m.homeScore;
         const draw = m.homeScore === m.awayScore;
