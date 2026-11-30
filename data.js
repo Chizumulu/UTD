@@ -6653,13 +6653,14 @@ const cupTournaments = [
         {"id":"mmbelwa-r1-17","home":"M'mbelwa Warriors FC","homeKo":"음벨와 워리어스 FC","away":"Danger Boys FC","awayKo":"데인저 보이즈 FC","date":"2026-12-06","venueEn":"Kavitowo Ground"},
         {"id":"mmbelwa-r1-18","home":"Luviri Sundowns FC","homeKo":"루비리 선다운스 FC","away":"Esigohleni FC","awayKo":"에시고흘레니 FC","date":"2026-12-06","venueEn":"Jenda Ground"},
         {"id":"mmbelwa-r1-19","home":"Raiply FC","homeKo":"라이플리 FC","away":"Solola FC","awayKo":"솔롤라 FC","date":"2026-12-06","venueEn":"Kazomba Ground"},
-        {"id":"mmbelwa-r1-10","home":"Mzuzu Town Rangers FC","homeKo":"음주주 타운 레인저스 FC","away":"Masamba Asiyana FC","awayKo":"마삼바 아시야나 FC","date":"2026-12-06","venueEn":"Botanic Ground"}
+        {"id":"mmbelwa-r1-10","home":"Mzuzu Town Rangers FC","homeKo":"음주주 타운 레인저스 FC","away":"Masamba Asiyana FC","awayKo":"마삼바 아시야나 FC","date":"2026-12-06","venueEn":"Botanic Ground"},
+        {"id":"mmbelwa-r1-6","home":"Blue Spot FC","homeKo":"블루 스팟 FC","away":"Malidade FC","awayKo":"말리다데 FC"}
       ] },
       { labelKo: "2라운드", labelEn: "Round 2", matches: [
         {"id":"mmbelwa-r2-1","home":"Chipolopolo Boys FC / NAD FC winner","homeKo":"치폴로폴로 보이즈 FC / 나드 FC 승자","away":"Hapotolora FC / Chilumba Barracks FC winner","awayKo":"하포톨로라 FC / 칠룸바 배럭스 FC 승자","homeWinnerOf":"mmbelwa-r1-1","awayWinnerOf":"mmbelwa-r1-3"},
         {"id":"mmbelwa-r2-2","home":"Mzwawa FC / Air Sport FC winner","homeKo":"음즈와와 FC / 에어 스포츠 FC 승자","away":"Wovwe Vision FC / Thumbi United winner","awayKo":"워브웨 비전 FC / 툼비 유나이티드 승자","homeWinnerOf":"mmbelwa-r1-4","awayWinnerOf":"mmbelwa-r1-2"},
         {"id":"mmbelwa-r2-3","home":"Chamaliwa FC / Chipohlambo United FC winner","homeKo":"차말리와 FC / 치폴람보 유나이티드 FC 승자","away":"Bwabwa United / Madede FC winner","awayKo":"브와브와 유나이티드 / 마데데 FC 승자","homeWinnerOf":"mmbelwa-r1-8","awayWinnerOf":"mmbelwa-r1-5"},
-        {"id":"mmbelwa-r2-4","home":"TBD","homeKo":"미정","away":"Euthini Arrows FC / Euthini Veterans FC winner","awayKo":"에우티니 애로우즈 FC / 에우티니 베테랑스 FC 승자","awayWinnerOf":"mmbelwa-r1-7"},
+        {"id":"mmbelwa-r2-4","home":"Blue Spot FC / Malidade FC winner","homeKo":"블루 스팟 FC / 말리다데 FC 승자","away":"Euthini Arrows FC / Euthini Veterans FC winner","awayKo":"에우티니 애로우즈 FC / 에우티니 베테랑스 FC 승자","homeWinnerOf":"mmbelwa-r1-6","awayWinnerOf":"mmbelwa-r1-7"},
         {"id":"mmbelwa-r2-5","home":"Sonda United FC / Mafu Stars FC winner","homeKo":"손다 유나이티드 FC / 마푸 스타즈 FC 승자","away":"Chipelembe FC / Lube Masters FC winner","awayKo":"치펠렘베 FC / 루베 마스터즈 FC 승자","homeWinnerOf":"mmbelwa-r1-9","awayWinnerOf":"mmbelwa-r1-12"},
         {"id":"mmbelwa-r2-6","home":"Mzuzu Town Rangers FC / Masamba Asiyana FC winner","homeKo":"음주주 타운 레인저스 FC / 마삼바 아시야나 FC 승자","away":"Chintheche United FC / Chizumulu United FC winner","awayKo":"친테체 유나이티드 FC / 치주물루 유나이티드 FC 승자","homeWinnerOf":"mmbelwa-r1-10","awayWinnerOf":"mmbelwa-r1-14"},
         {"id":"mmbelwa-r2-8","home":"Hazomba Hardknockers / Mzimba United FC winner","homeKo":"하좀바 하드노커스 / 음주바 유나이티드 FC 승자","away":"Chikaya FC / Jenda United FC winner","awayKo":"치카야 FC / 젠다 유나이티드 FC 승자","homeWinnerOf":"mmbelwa-r1-15","awayWinnerOf":"mmbelwa-r1-16"},
