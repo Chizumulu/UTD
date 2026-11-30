@@ -41,3 +41,21 @@ for (const [i,date,venue] of [[0,'2026-12-07','Rumphi'],[1,'2026-12-06','Masamba
 assert.equal(po2[2].away,'Chandamale FC');
 assert.equal(getCups().find(c=>c.id==='mmbelwaCup').id,'mmbelwaCup');
 console.log('Cup winner-only and official playoff fixture tests passed');
+
+const {planResults}=await import('../automation/cup-sync/plan-results.mjs');
+const {planSchedule}=await import('../automation/cup-sync/plan-schedule.mjs');
+const fixtureItem=(extra={})=>({rawUpdateId:'synthetic-fa',latestObservation:{text:'Presidential FA Cup Northern Region'},structured:{competition:{code:'presidential_fa_cup'},matches:[{homeTeam:po1.home,awayTeam:po1.away,roundText:'Play-off 1',dateText:po1.date,status:'finished',homeScore:0,awayScore:2,...extra}]}});
+const scoreEnrich=planResults([fixtureItem()],fa);
+assert.equal(scoreEnrich.proposals.length,1);
+assert.equal(scoreEnrich.proposals[0].changes.awayScore,2);
+assert.equal(scoreEnrich.proposals[0].winner,po1.away);
+const conflict=planResults([fixtureItem({homeScore:2,awayScore:0})],fa);
+assert.equal(conflict.proposals.length,0);
+assert.ok(conflict.held.some(x=>x.reason==='stored_winner_conflict'));
+const missing=planResults([fixtureItem({homeScore:null,awayScore:null,winnerSide:'away'})],fa);
+assert.equal(missing.proposals.length,0);
+assert.ok(missing.held.some(x=>x.reason==='invalid_score'));
+const reschedule=planSchedule([fixtureItem({status:'scheduled',dateText:'2026-12-07',homeScore:null,awayScore:null})],fa);
+assert.equal(reschedule.proposals.length,0);
+assert.ok(reschedule.held.some(x=>x.reason==='fixture_already_completed'));
+console.log('FA Cup stored winner protection and later score enrichment tests passed');
