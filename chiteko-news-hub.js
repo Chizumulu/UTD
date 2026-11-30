@@ -5,12 +5,12 @@ import {
 
 const categories=['all','club','league','faCup2627','mmbelwaCup','video'];
 const HUB={
- ko:{all:'전체',video:'영상',filters:'뉴스 분류',news:'뉴스',report:'주차별 리포트',missing:'이 분류에 새로 등록된 뉴스가 없어요.'},
- en:{all:'All',video:'Video',filters:'News categories',news:'News',report:'Weekly Report',missing:'There are no new stories in this category.'}
+ ko:{all:'전체',video:'영상',filters:'뉴스 분류',news:'뉴스',report:'주차별 리포트',missing:'이 분류에 새로 등록된 뉴스가 없어요.',unavailable:'이용할 수 없는 기사입니다.',home:'홈으로'},
+ en:{all:'All',video:'Video',filters:'News categories',news:'News',report:'Weekly Report',missing:'There are no new stories in this category.',unavailable:'This article is unavailable.',home:'Home'}
 };
 
-export function createChitekoNewsHub(root,{onTab}){
- let feed,language='ko',matchday,category='all',selection=null,activeTab='news',newsDirty=true;
+export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
+ let feed,language='ko',matchday,category='all',selection=null,activeTab='news',newsDirty=true,articleOnly=false;
  let listHeading,articleHeading,selectedButton,returnId=null;
  let stories=[],byId=new Map();
 
@@ -98,18 +98,35 @@ export function createChitekoNewsHub(root,{onTab}){
   content.replaceChildren();
   listHeading=articleHeading=selectedButton=null;
   newsDirty=false;
-  if(selection){
-   const back=newsButton('ctn-back','‹ '+t.back,()=>{
-    const returning=selection;
-    selection=null;
-    renderNews();
-    if(selectedButton?.id===returning)selectedButton.button.focus();
-    else listHeading.focus();
-    returnId=null;
-   });
-   const article=detail(byId.get(selection));
-   content.append(back,article);
-   articleHeading=article.querySelector('.ctn-detail-title');
+  if(selection!==null){
+   if(!articleOnly){
+    const back=newsButton('ctn-back','‹ '+t.back,()=>{
+     const returning=selection;
+     selection=null;
+     renderNews();
+     if(selectedButton?.id===returning)selectedButton.button.focus();
+     else listHeading.focus();
+     returnId=null;
+     onArticleChange();
+    });
+    content.append(back);
+   }
+   const story=byId.get(selection);
+   if(story){
+    const article=detail(story);
+    content.append(article);
+    articleHeading=article.querySelector('.ctn-detail-title');
+   }else{
+    articleHeading=newsText('h2','ctn-detail-title ctn-empty',labels.unavailable);
+    articleHeading.tabIndex=-1;
+    articleHeading.setAttribute('role','status');
+    content.append(articleHeading);
+   }
+   if(articleOnly){
+    const home=newsText('a','ctn-back',labels.home);
+    home.href='#/';
+    content.append(home);
+   }
    return;
   }
 
@@ -146,6 +163,7 @@ export function createChitekoNewsHub(root,{onTab}){
    selection=returnId=id;
    renderNews();
    articleHeading.focus();
+   onArticleChange();
   };
   function card(a,hero){
    const node=row(a,hero,open);
@@ -161,24 +179,33 @@ export function createChitekoNewsHub(root,{onTab}){
   if(grid.childElementCount)content.append(grid);
  }
 
- function enter({feed:nextFeed,language:nextLanguage,matchday:nextDay,articleId,preserve=false}){
+ function enter({feed:nextFeed,language:nextLanguage,matchday:nextDay,articleId,preserve=false,articleOnly:nextOnly=false}){
   const reset=!preserve||feed!==nextFeed;
+  const previous=selection;
   if(reset){
    category='all';
-   stories=chitekoStories(nextFeed.articles).filter(a=>a.status!=='archived');
-   byId=new Map(chitekoStories([...stories,...nextFeed.archive]).map(a=>[a.id,a]));
-   selection=byId.has(articleId)?articleId:null;
-   returnId=selection;
+   const rows=[...nextFeed.articles,...nextFeed.archive];
+   const blocked=new Set(rows.filter(a=>a?.status&&!['active','archived'].includes(a.status)).map(a=>a.id));
+   stories=chitekoStories(nextFeed.articles).filter(a=>a.status!=='archived'&&!blocked.has(a.id));
+   byId=new Map(chitekoStories([...stories,...nextFeed.archive]).filter(a=>!blocked.has(a.id)).map(a=>[a.id,a]));
+   selection=null;
+   returnId=null;
   }
-  if(reset||language!==nextLanguage||matchday?.date!==nextDay?.date)newsDirty=true;
+  if(articleId!==undefined){
+   selection=typeof articleId==='string'?articleId:null;
+   returnId=selection??(!reset?previous:null);
+  }
+  if(reset||previous!==selection||articleOnly!==nextOnly||language!==nextLanguage||matchday?.date!==nextDay?.date)newsDirty=true;
+  articleOnly=nextOnly;
+  tablist.hidden=articleOnly;
   feed=nextFeed;
   language=nextLanguage;
   matchday=nextDay;
   localize();
  }
  return {
-  enter,showTab,focusTab,
-  focus(){if(activeTab==='report')focusTab();else (articleHeading??listHeading)?.focus();},
+  enter,showTab,focusTab,articleId:()=>selection,
+  focus(){if(activeTab==='report')focusTab();else (articleHeading??selectedButton?.button??listHeading)?.focus();},
   setLanguage(value,reportLanguage){
    reportPanel.lang=reportLanguage;
    if(language===value)return;

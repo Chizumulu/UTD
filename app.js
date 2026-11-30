@@ -8,6 +8,8 @@
 
   const optionalAssetLoads = new Map();
   let chitekoHub, chitekoModule, chitekoNavigation = 0, chitekoLoadAttempt = 0, chitekoReportActive = false;
+  let syncChitekoArticlePath = () => {};
+  const emptyChitekoFeed = {revision:'unavailable',articles:[],archive:[]};
 
   function loadOptionalAsset(url, ready, stylesheet = false, timeoutMs = 0) {
     if (optionalAssetLoads.has(url)) return optionalAssetLoads.get(url);
@@ -25057,9 +25059,9 @@
   }
 
   // The provider owns verification and publication. Only local preview fixtures supply it in this PR.
-  function readChitekoFeed() {
+  function readChitekoFeed(allowMobile=false) {
     const feed = window.UTD_CHITEKO_NEWS_FEED;
-    return chitekoDesktop() && typeof feed?.revision === 'string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(feed.revision) &&
+    return (allowMobile || chitekoDesktop()) && typeof feed?.revision === 'string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(feed.revision) &&
       Array.isArray(feed.articles) && Array.isArray(feed.archive) ? feed : null;
   }
 
@@ -25106,13 +25108,15 @@
   }
 
   async function prepareChitekoHub({articleId,tab='news',preserve=false}={}) {
-    const feed = readChitekoFeed();
+    const articleRoute=typeof articleId==='string';
+    const getFeed=()=>readChitekoFeed(articleRoute)||(articleRoute?emptyChitekoFeed:null);
+    const feed=getFeed();
     if (!feed) return null;
     const request = ++chitekoNavigation;
     const origin = location.hash;
     const fromArchive = archiveMode;
     const isCurrent = () => request===chitekoNavigation && origin===location.hash &&
-      archiveMode===fromArchive && feed===readChitekoFeed();
+      archiveMode===fromArchive && feed===getFeed();
     let timer;
     try {
       const timeout = new Promise((_,reject)=>{
@@ -25125,13 +25129,13 @@
         if(!readChitekoFeed()){showView('report');return;}
         showView(key==='report'?'newsReport':'news');
         chitekoHub.focusTab();
-      }});
+      },onArticleChange:()=>syncChitekoArticlePath()});
       return () => {
         if (!isCurrent()) return false;
         const today=kstDateKey(Date.now());
         let matches=[];
         try { matches=chitekoMatchdayRows(collectTodayMatches()); } catch {}
-        chitekoHub.enter({feed,language:isKorean?'ko':'en',articleId,preserve,matchday:{date:today,matches}});
+        chitekoHub.enter({feed,language:isKorean?'ko':'en',articleId,preserve,articleOnly:articleRoute&&(!chitekoDesktop()||feed===emptyChitekoFeed),matchday:{date:today,matches}});
         showView(tab==='report'?'newsReport':'news');
         chitekoHub.focus();
         return true;
@@ -25172,6 +25176,8 @@
   }
 
   function showMatchdayOrChitekoNotice() {
+    // Do not obscure a directly linked article with the news/matchday popup.
+    if (/^#\/news\/article(?:\/|$)/.test(location.hash)) return false;
     const feed = readChitekoFeed();
     if (!feed) return showMatchdayPopupIfNeeded();
     syncChitekoNavigation();
@@ -25535,7 +25541,7 @@
       try {
         const language = new URLSearchParams(location.search).get('lang') === 'ny' ? 'ny' : (isKorean ? 'ko' : 'en');
         const route=buildHash();
-        window.UTDAnalytics?.screen({ route: route==='news/report'?'report':route, cupId: currentView === 'cup' ? getSelectedCup()?.id : undefined, cupTab, language });
+        window.UTDAnalytics?.screen({ route: route==='news/report'?'report':route.startsWith('news/article')?'news':route, cupId: currentView === 'cup' ? getSelectedCup()?.id : undefined, cupTab, language });
       } catch (_) { /* analytics is never required for navigation */ }
     }
 
@@ -25546,6 +25552,10 @@
         return 'archive' + (archiveTab === 'weekly' || archiveTab === 'clubs' ? '/' + archiveTab : '');
       }
       if (currentView==='report'&&chitekoReportActive) return 'news/report';
+      if (currentView==='news'&&chitekoHub?.articleId()!=null) {
+        const id=chitekoHub.articleId();
+        return 'news/article'+(id?'/'+encodeURIComponent(id):'');
+      }
       const head = VIEW_PATH[currentView];
       if (head === undefined || head === '') return '';
       if (head === 'rounds') return scheduleViewHash();
@@ -25601,6 +25611,7 @@
       Promise.resolve().then(sync);
     }
 
+    syncChitekoArticlePath=()=>sync();
     let roundOverlayOrigin;
     syncMatchPath = closing => {
       if (applying) return;
@@ -25699,10 +25710,14 @@
             scrollToPlayerComparison(team.nameEn);
           }
         } else if (head === 'news') {
-          const tab=parts.length===1?'news':parts.length===2&&parts[1]==='report'?'report':null;
-          if (tab && readChitekoFeed()) {
+          const articleRoute=parts[1]==='article';
+          const rawArticle=articleRoute&&path.split('/').length===3?path.split('/')[2]:'';
+          let articleId=articleRoute?'':parts.length===1?null:undefined;
+          if(rawArticle){try{const id=decodeURIComponent(rawArticle);if(/^[\w:.-][\w: .’'-]{0,299}$/.test(id))articleId=id;}catch{}}
+          const tab=articleRoute||parts.length===1?'news':parts.length===2&&parts[1]==='report'?'report':null;
+          if (tab && (articleRoute||readChitekoFeed())) {
             const target=normHash(location.hash);
-            const pending=prepareChitekoHub({tab,preserve:currentView==='news'||chitekoReportActive});
+            const pending=prepareChitekoHub({tab,articleId,preserve:currentView==='news'||chitekoReportActive});
             const request=chitekoNavigation;
             lastHash=target;
             pending.then(handoff=>{
@@ -25710,7 +25725,7 @@
               if (!handoff?.()) {
                 writeUrl('report',true);
                 showView('report');
-              }
+              } else if (buildHash()!==target) writeUrl(buildHash(),true);
             });
             return;
           }

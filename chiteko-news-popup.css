@@ -79,3 +79,7 @@
 .ctn-hub .ctn-detail{max-width:850px}
 .ctn-hub .ctn-detail-title:focus,.ctn-hub .ctn-content-title:focus{outline:none}
 @media(max-width:600px){.ctn-hub .ctn-hero .ctn-visual{max-height:200px}}
+
+/* 3-L: direct article reading without a mobile hub menu. */
+.ctn-hub-tabs[hidden]{display:none}
+.ctn-hub-content > a.ctn-back{display:inline-block;margin-top:16px;color:var(--ctn-blue)}

@@ -161,6 +161,14 @@ try{
   const opener=hub.locator('.ctn-read').first();
   await opener.click();
   await focusClass(page,'ctn-detail-title');
+  const articlePath='#/news/article/'+encodeURIComponent(projection.articles.find(a=>a.competition==='video').id);
+  assert.equal(new URL(page.url()).hash,articlePath);
+  await page.goBack();
+  await hub.locator('.ctn-read').first().waitFor();
+  assert.equal(await video.getAttribute('aria-pressed'),'true');
+  await page.goForward();
+  await hub.locator('.ctn-detail-title').waitFor();
+  assert.equal(new URL(page.url()).hash,articlePath);
   assert.match(await hub.locator('.ctn-watch').getAttribute('href'),/^https:\/\/www.youtube.com\/watch\?v=/);
   await hub.locator('.ctn-back').click();
   await focusClass(page,'ctn-read');
@@ -199,7 +207,7 @@ try{
   }else{
    await s.hub.waitFor();
    await popup.waitFor({state:'hidden'});
-   assert.equal(new URL(s.page.url()).hash,'#/news');
+   assert.equal(new URL(s.page.url()).hash,operation==='article'?'#/news/article/'+encodeURIComponent(projection.articles[0].id):'#/news');
    if(operation==='article'){
     assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),title);
     await focusClass(s.page,'ctn-detail-title');
@@ -404,6 +412,42 @@ try{
   await s.hub.locator('#chitekoReportTab').click();
   await reportVisible(s.page,true);
   await finish(s,'report load failure preserves the news tab and can be retried');
+ }
+ {
+   const first={...projection.articles[0],id:'story:encoded id.1'};
+   const feed={...appPreview,articles:[first],archive:[]};
+   const hash='#/news/article/'+encodeURIComponent(first.id);
+   for(const width of [320,390,1440]){
+    const s=await appPage({feed,width,hash});
+    await s.hub.locator('.ctn-detail-title').waitFor();
+    assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),first.ko.title);
+    assert.equal(new URL(s.page.url()).hash,hash);
+    assert.equal(await s.hub.locator('.ctn-hub-tabs').isVisible(),width>=1024);
+    assert.equal(await s.hub.locator('.ctn-story').count(),0);
+    if(width<1024)assert.equal(await reportLabel(s.page),'Weekly Report');
+    await s.page.reload();
+    await s.hub.locator('.ctn-detail-title').waitFor();
+    assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),first.ko.title);
+    assert.equal(await s.page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),true);
+    await finish(s,'encoded article direct link and reload '+width);
+   }
+   for(const [name,source,path] of [
+    ['missing',feed,'#/news/article/missing'],
+    ['malformed',feed,'#/news/article/%ZZ'],
+    ['held',{...feed,articles:[{...first,status:'held'}]},hash],
+    ['withdrawn',{...feed,archive:[{...first,status:'withdrawn'}]},hash],
+    ['no feed',null,hash]
+   ]){
+    const s=await appPage({feed:source,width:390,hash:path});
+    await s.hub.locator('.ctn-detail-title[role="status"]').waitFor();
+    assert.equal(await s.hub.locator('.ctn-paragraph').count(),0);
+    assert.equal(await s.hub.locator('.ctn-hub-tabs').isVisible(),false);
+    await finish(s,'unavailable article '+name);
+   }
+   const s=await appPage({feed:{...feed,articles:[],archive:[{...first,status:'archived'}]},hash});
+   await s.hub.locator('.ctn-detail-title').waitFor();
+   assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),first.ko.title);
+   await finish(s,'archived article permalink');
  }
 }finally{writeFileSync(out+'/report.json',JSON.stringify({results,actualPreviewCount:projection.articles.length},null,2));await browser.close();await new Promise(r=>server.close(r));}
 console.log('Chiteko popup and hub browser checks: '+results.length);
