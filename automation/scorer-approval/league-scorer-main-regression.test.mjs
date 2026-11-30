@@ -685,3 +685,52 @@ test('rejection survives an API outage and sends one status without resending a 
   assert.match(msgs[0].body.text.body,/자료를 가져오지 못했습니다/);
  });
 });
+
+
+test('D-1 Chilumba source 670 replay: signed first and concurrent second approval, one dispatch, actual writer and explicit alias variants',async()=>{
+ const {env,kv}=envFactory();
+ // The source ID, score and names are grounded in the read-only API audit.
+ // Replay its shape with a relative clock so the 48-hour gate remains testable.
+ const row=chilumbaFinal();row.item.rawUpdateId=670;
+ const fixtureId='utd-2026.chilumba-barracks-fc.chipolopolo-boys-fc';
+ const source=saturdayStored.replace('chilumba-chipolopolo',fixtureId).replace('round19','round20')+
+ '\nconst matchDetails = {};\nconst playerDirectory = {\n "TONNY MSUKWA": {nameEn:"Tonny Msukwa",nameKo:"토니 음수콰"}\n};\nconst nameAliases = {\n};\nfunction toTitleCase(v){return v;}\n';
+ const tmp=await mkdtemp(join(tmpdir(),'utd-chilumba-e2e-'));
+ const dataPath=join(tmp,'data.js'),proposalPath=join(tmp,'proposal.json');
+ try{
+  let approved;
+  await mockFetch([row],async calls=>{
+   await scanForCompletedMatches(env);await scanForCompletedMatches(env);
+   const corrections=correctionProposals(kv);assert.equal(corrections.length,1);
+   const proposal=corrections[0];assert.equal(proposal.sourceId,'670');assert.equal(proposal.recordedResult.fixtureId,fixtureId);
+   assert.equal(approvalAllowed(proposal),true);
+   const approve=await signedPayload(proposal.id,'approve',env),confirm=await signedPayload(proposal.id,'confirm',env);
+   await handleAction(confirm,env);
+   await handleAction(approve,env);await handleAction(approve,env);
+   assert.equal(JSON.parse(kv.get('proposal:'+proposal.id)).state,'awaiting_confirmation');
+   assert.equal(calls.filter(x=>x.url.endsWith('/dispatches')).length,0);
+   await Promise.all(Array.from({length:20},()=>handleAction(confirm,env)));
+   await handleAction(confirm,env);
+   const dispatches=calls.filter(x=>x.url.endsWith('/dispatches'));
+   assert.equal(dispatches.length,1);
+   approved=dispatches[0].body.client_payload.proposal;
+   assert.ok(approved.confirmedCorrectionAt);
+   assert.equal(approved.id,proposal.id);
+   assert.equal(approved.state,'approved');
+   assert.deepEqual(approved.goals.map(g=>[g.name,g.count]),[['Tony Msukwa',2],['Waliko Mhango',1]]);
+  },source);
+  const script=fileURLToPath(new URL('./apply-approved-proposal.mjs',import.meta.url));
+  await writeFile(proposalPath,JSON.stringify(approved));
+  const run=()=>spawnSync(process.execPath,[script],{encoding:'utf8',env:{...process.env,DATA_PATH:dataPath,PROPOSAL_PATH:proposalPath}});
+  // Test the real unlinked spelling and a deliberately synthetic, explicitly verified alias.
+  for(const [input,expected] of [[source,'TONY MSUKWA (2골), WALIKO MHANGO'],[source.replace('const nameAliases = {\n};','const nameAliases = {\n "TONY MSUKWA": "TONNY MSUKWA"\n};'),'TONNY MSUKWA (2골), WALIKO MHANGO']]){
+   await writeFile(dataPath,input);const result=run();assert.equal(result.status,0,result.stderr);
+   const after=await readFile(dataPath,'utf8'),records=recordedLeagueResults(after);
+   const match=records.find(f=>f.fixtureId===fixtureId);
+   assert.equal(match.scorersHome,expected);assert.equal(match.scorersAway,'없음');
+   assert.equal(match.homeScore,3);assert.equal(match.awayScore,0);
+   assert.deepEqual(records.find(f=>f.fixtureId==='vision-euthini'),recordedLeagueResults(input).find(f=>f.fixtureId==='vision-euthini'));
+   assert.equal(run().status,0);assert.equal(await readFile(dataPath,'utf8'),after);
+  }
+ }finally{await unlink(dataPath).catch(()=>{});await unlink(proposalPath).catch(()=>{});await rmdir(tmp)}
+});

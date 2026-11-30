@@ -121,6 +121,10 @@ export class LeagueApprovalCoordinator {
    if(action==='reject'){next.rejectionReason='admin_rejected';this.rejectFingerprint(p);this.cancelQueued(id)}
    this.write(next,x.expires);this.audit(action,id);return {status:next.state,id};
   }
+  // A recorded correction requires signed second confirmation and a fresh,
+  // independently verified baseline. This isolated coordinator has neither yet.
+  // Fail closed instead of treating it as an ordinary one-click approval.
+  if(p.recordedResult&&['approve','confirm'].includes(action))return {status:'correction_revalidation_not_supported'};
   if(action!=='approve'||!approvalAllowed(p)||!['pending','held'].includes(state(p)))return {status:'approval_blocked'};
   if(this.blocked(id))return {status:'effect_in_flight'};
   const next={...p,state:'dispatching',lastActionAt:now()};

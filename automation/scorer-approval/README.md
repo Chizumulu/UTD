@@ -153,3 +153,12 @@ Phase 5 policy adjustment (user instruction): restore 3:0/0:3 with no named or o
 
 
 The focused lifecycle now routes through canonical KV safety checks. Old pointer/button assumptions are exercised by the retained main regression suite and may require adaptation. The earlier statement that recorded corrections are deferred is historical and superseded by C-series changes. No operational rollout is authorized.
+
+
+## D-series isolated publication and correction verification
+
+D-1 replays the API-audited Chilumba source 670 shape, including the original fixture UUID, 3:0 score and Tony Msukwa (2), Waliko Mhango (1). The timestamp is rebased only for the 48-hour test clock. Actual signed Worker callbacks, 20 concurrent confirmations, exactly one mocked dispatch and the real writer on temporary data.js are checked, with unrelated fixture preservation and repeat idempotence. Real spelling and explicitly registered synthetic alias cases are distinct; no production alias is established by this test.
+
+D-2 includes a minimal scorer-run correlation artifact for successful/failed runs and a draft-only notice planner/transport contract. A trusted future caller must verify the run, attempt, proposal and receipt via authenticated GitHub reads, and remote main ancestry or the actual open recovery PR. Main commit is not Pages deployment. Failures do not prove that data was unchanged. The module has no configured transport, no production route, no KV adapter, and no credential access; it only calls explicitly supplied mock/test adapters. The future adapter must enforce a verified inbound WhatsApp conversation window or approved template, authenticated evidence and atomic durable reservation. Any ambiguous delivery remains held. Production notification activation is blocked pending separate review.
+
+D-3 prevents the isolated SQLite coordinator from approving a recorded correction before it supports the independently revalidated two-step protocol; 100 concurrent mixed clicks must not dispatch. This is a fail-closed guard, not a production coordinator migration or completed two-step DO implementation. The legacy production Worker is not fenced by this local code. D-4 retains the exact source spelling absent verified alias evidence. D-5 runs existing parallel suites including the new local tests. No operational rollout, production KV access, settings change, site data change or Worker deploy.

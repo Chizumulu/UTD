@@ -177,3 +177,16 @@ test('DO-9 measured SQLite row counters and explicit free-tier scenario, not pro
  if(process.env.DO_PILOT_REPORT)await writeFile(process.env.DO_PILOT_REPORT,JSON.stringify(report,null,2)+'\n');
 });
 test.after(async()=>{await rm(root,{recursive:true,force:true})});
+
+
+test('D-3 recorded correction never bypasses confirmation in isolated atomic coordinator under 100 concurrent callbacks',()=>use(async mf=>{
+ await init(mf);
+ const p={...candidate(),sourceId:'670',finalResultSourceId:'670',finalResultAuthority:true,finalResultSelfConsistent:true,recordedResult:{fixtureId:'local-fixture',homeScore:1,awayScore:0,forfeit:false,scorersHome:'OLD',scorersAway:'없음'}};
+ p.matchKey=p.matchKey.replace(/^league:/,'correction:');
+ assert.equal(approvalAllowed(p),true);
+ const a=await command(mf,{op:'submit',proposal:p});assert.equal(a.status,'reserved');await settle(mf,a.effect);
+ const replies=await Promise.all(Array.from({length:100},(_,i)=>button(mf,a.id,i%2?'approve':'confirm')));
+ assert.ok(replies.every(r=>r.status==='correction_revalidation_not_supported'));
+ const state=await command(mf,{op:'inspect',id:a.id});
+ assert.equal(state.proposal.state,'pending');assert.equal(state.effects.filter(e=>e.kind==='github').length,0);
+}));
