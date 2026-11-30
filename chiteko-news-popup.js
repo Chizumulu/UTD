@@ -41,7 +41,7 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
   return wrap;
  }
  function meta(a){const t=UI[lang],el=text('div','ctn-meta');const pub=text('time','',t.input+' '+stamp(a.publishedAt,lang));pub.dateTime=a.publishedAt;el.append(pub);if(a.updatedAt!==a.publishedAt){const up=text('time','',t.edit+' '+stamp(a.updatedAt,lang));up.dateTime=a.updatedAt;el.append(up);}return el;}
- function tags(a){const el=text('div','ctn-tags');el.append(text('span','ctn-category',label(a)));if(a.club)el.append(text('span','ctn-club',UI[lang].club));return el;}
+ function tags(a){const el=text('div','ctn-tags');el.append(text('span','ctn-category',label(a)),text('span','ctn-priority',UI[lang][a.importance]));if(a.club)el.append(text('span','ctn-club',UI[lang].club));return el;}
  function navigate(type,id){
   if(typeof onNavigate==='function'){const handled=onNavigate({type,id});if(handled===true){dialog.close();return;}}
   mode=type==='article'?'detail':'all';selected=id||null;render();root.querySelector('.ctn-content-title')?.focus();

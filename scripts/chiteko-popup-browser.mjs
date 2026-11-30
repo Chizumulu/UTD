@@ -34,7 +34,7 @@ try{
   const b=await d.boundingBox();assert.ok(b.width<=width*.9+1);assert.ok(b.height<=page.viewportSize().height*.9+1);
   assert.equal(await d.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
   assert.equal(await d.locator('.ctn-content').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
-  assert.equal(await d.getAttribute('lang'),lang);assert.equal(await d.locator('.ctn-story').count(),projection.articles.length);
+  assert.equal(await d.getAttribute('lang'),lang);assert.equal(await d.locator('.ctn-priority').count(),projection.articles.length);assert.equal(await d.locator('.ctn-story').count(),projection.articles.length);
   assert.ok(await d.locator('.ctn-crest').count()>0);
   await page.waitForFunction(()=>[...document.querySelectorAll('.ctn-crest')].some(i=>i.complete&&i.naturalWidth>0));
   assert.equal(await d.locator('time').first().evaluate(e=>getComputedStyle(e.parentElement).fontSize),'11px');
