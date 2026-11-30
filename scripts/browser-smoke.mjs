@@ -34,7 +34,7 @@ async function filled(page,selector){
 }
 async function dismiss(page){
  for(let i=0;i<4;i++){
-  for(const [modal,button] of [['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close']]){
+  for(const [modal,button] of [['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close']]){
    if(await page.locator(modal).isVisible())await page.locator(modal+' '+button).click({timeout:5000});
   }
   await page.waitForTimeout(250);
