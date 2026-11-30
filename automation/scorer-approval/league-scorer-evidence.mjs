@@ -450,7 +450,7 @@ export async function fetchLeagueSupplement(first,{fetcher=fetch,url='https://ap
   seen.add(cursor);
   const target=new URL(url);target.searchParams.set('cursor',cursor);
   try{
-   const r=await fetcher(target.toString(),{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
+   const r=await fetcher(target.toString(),{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(8000)});
    if(!r.ok||!r.body)return {items:[],pages:pages.length,stop:'http_error'};
    const chunks=[],reader=r.body.getReader();let size=0;
    try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;bytes+=value.byteLength;if(size>2*1024*1024||bytes>6*1024*1024){await reader.cancel();return {items:[],pages:pages.length,stop:'body_limit'}}chunks.push(value)}}finally{reader.releaseLock()}
