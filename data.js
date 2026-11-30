@@ -6649,7 +6649,7 @@ const cupTournaments = [
         {"id":"mmbelwa-r1-7","home":"Euthini Arrows FC","homeKo":"에우티니 애로우즈 FC","away":"Euthini Veterans FC","awayKo":"에우티니 베테랑스 FC","date":"2026-12-06","venueEn":"Euthini CDSS"},
         {"id":"mmbelwa-r1-8","home":"Chamaliwa FC","homeKo":"차말리와 FC","away":"Chipohlambo/Mpherembe","awayKo":"치폴람보/음페렘베","date":"2026-12-06","venueEn":"Kapando Ground"},
         {"id":"mmbelwa-r1-4","home":"Mzwawa FC","homeKo":"음즈와와 FC","away":"Air Sport FC","awayKo":"에어 스포츠 FC","date":"2026-12-06"},
-        {"id":"mmbelwa-r1-14","home":"Chintheche United FC","homeKo":"친테체 유나이티드 FC","away":"Chizumulu United FC","awayKo":"치주물루 유나이티드 FC","date":"2026-12-06","venueEn":"Maganga Ground"},
+        {"id":"mmbelwa-r1-14","home":"Chintheche United FC","homeKo":"친테체 유나이티드 FC","away":"Chizumulu United FC","awayKo":"치주물루 유나이티드 FC","date":"2026-12-06","venueEn":"Maganga Ground","venueType":"neutral"},
         {"id":"mmbelwa-r1-17","home":"M'mbelwa Warriors FC","homeKo":"음벨와 워리어스 FC","away":"Danger Boys FC","awayKo":"데인저 보이즈 FC","date":"2026-12-06","venueEn":"Kavitowo Ground"},
         {"id":"mmbelwa-r1-18","home":"Luviri FC","homeKo":"루비리 FC","away":"Esigohleni FC","awayKo":"에시고흘레니 FC","date":"2026-12-06","venueEn":"Jenda Ground"},
         {"id":"mmbelwa-r1-19","home":"Raiply FC","homeKo":"라이플리 FC","away":"Solola FC","awayKo":"솔롤라 FC","date":"2026-12-06","venueEn":"Kazomba Ground"},

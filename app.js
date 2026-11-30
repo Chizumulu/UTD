@@ -880,8 +880,13 @@
   //  - data.js 경기에 venueType: 'neutral' 을 적으면 어느 컵이든 중립 경기로 봅니다.
   //  - FA컵은 venueType('home'/'away')이 있어야 홈/원정으로 보고, 없으면 미정입니다.
   //  - 그 밖의 컵은 home/away 순서와 haConfirmed(또는 경기장 등록 여부)로 판단합니다.
-  function cupMyVenueType(isFaCup, m, iAmHome) {
+  function cupMyVenueType(isFaCup, m, iAmHome, cupId) {
     const isMine = iAmHome || isMyTeamName(m.away, m.awayKo);
+    if (isMine && (cupId === 'mmbelwaCup' || String(m.id || '').startsWith('mmbelwa-'))) {
+      const venue = [m.venueEn, m.venueKo].filter(Boolean).join(' ').trim();
+      if (!venue || /^(?:TBD|TBC|미정)(?:\s+(?:TBD|TBC|미정))*$/i.test(venue)) return 'unknown';
+      return /\bchiteko\b|치테코/i.test(venue) ? 'home' : 'neutral';
+    }
     if (isMine && m.venueType === 'neutral') return 'neutral';
     if (isFaCup) return isMine && ['home', 'away'].includes(m.venueType) ? m.venueType : 'unknown';
     return cupHomeAwayKnown(m) ? (iAmHome ? 'home' : 'away') : 'unknown';
@@ -1345,7 +1350,7 @@
     // 포스터에서 가져온 팀 순서는 홈·원정이 확정되기 전까지 사용하지 않습니다.
     const isFaCup = getSelectedCup()?.id === 'faCup2627';
     const isMine = iAmHome || isMyTeamName(m.away, m.awayKo);
-    const cupVenue = cupMyVenueType(isFaCup, m, iAmHome);
+    const cupVenue = cupMyVenueType(isFaCup, m, iAmHome, getSelectedCup()?.id);
     const haKnown = cupVenue === 'home' || cupVenue === 'away';
     const physicalHome = cupVenue === 'home' ? iAmHome : !iAmHome;
     const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
@@ -2008,15 +2013,15 @@
           rhtml += '<div class="cup-match">' + drawTeamHtml(m, 'home') + '<div class="cup-match-mid">' + mid + '</div>' +
             drawTeamHtml(m, 'away') +
             (venue ? '<div class="cup-venue">' + cupEsc(venue) +
-              ((c.id === 'faCup2627' || m.venueType === 'neutral') &&
+              ((c.id === 'faCup2627' || c.id === 'mmbelwaCup' || m.venueType === 'neutral') &&
                (isMyTeamName(m.home, m.homeKo) ||
                 isMyTeamName(m.away, m.awayKo)) &&
-               ['home', 'away', 'neutral'].includes(m.venueType)
+               ['home', 'away', 'neutral'].includes(cupMyVenueType(c.id === 'faCup2627', m, isMyTeamName(m.home, m.homeKo), c.id))
                 ? ' · ' + ({
                     home: ko ? '홈' : 'Home',
                     away: ko ? '원정' : 'Away',
                     neutral: ko ? '중립' : 'Neutral'
-                  })[m.venueType]
+                  })[cupMyVenueType(c.id === 'faCup2627', m, isMyTeamName(m.home, m.homeKo), c.id)]
                 : '') + '</div>' : '') +
             (c.id === 'faCup2627' && played &&
              !m.forfeit && !m.postponed &&
@@ -4455,7 +4460,7 @@
         const oppTeam = leagueData.find(function (x) { return x.nameEn === oppEn; });
         out.push({
           isBye: false, comp: 'cup', homeAway: iAmHome ? 'H' : 'A',
-          venueType: cupMyVenueType(cup.id === 'faCup2627', m, iAmHome),
+          venueType: cupMyVenueType(cup.id === 'faCup2627', m, iAmHome, cup.id),
           oppEn: oppEn, oppKo: (iAmHome ? m.awayKo : m.homeKo) || (oppTeam && oppTeam.nameKo) || oppEn,
           oppLogo: oppTeam ? oppTeam.logoSrc : undefined,
           kickoffDate: m.date, kickoffTime: m.time,
@@ -7744,9 +7749,11 @@
         homeEn: m.home, homeKo: m.homeKo || m.home, awayEn: m.away, awayKo: m.awayKo || m.away,
         homeScore: m.homeScore, awayScore: m.awayScore, pso: m.pso, forfeit: m.forfeit, postponed: m.postponed,
         kickoffDate: m.date, kickoffTime: m.time,
-        venueType: cup.id === 'faCup2627'
+        venueType: cup.id === 'mmbelwaCup' && (isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo))
+          ? cupMyVenueType(false, m, isMyTeamName(m.home, m.homeKo), cup.id) : cup.id === 'faCup2627'
           ? (m.venueType || 'unknown') : (m.venueType === 'neutral' ? 'neutral' : null),
-        haKnown: cup.id === 'faCup2627'
+        haKnown: cup.id === 'mmbelwaCup' && (isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo))
+          ? cupMyVenueType(false, m, isMyTeamName(m.home, m.homeKo), cup.id) === 'home' : cup.id === 'faCup2627'
           ? ['home', 'away'].includes(m.venueType)
           : cupHomeAwayKnown(m)
       };
@@ -22458,7 +22465,7 @@
       winnerSide: cupWinnerSide(m), postponed: m.postponed,
       scorersHome: m.scorersHome || (iAmHome ? autoScorers : ''),
       scorersAway: m.scorersAway || (isMyTeamName(m.away, m.awayKo) ? autoScorers : ''),
-      cupVenue: cupMyVenueType(cup.id === 'faCup2627', m, iAmHome)
+      cupVenue: cupMyVenueType(cup.id === 'faCup2627', m, iAmHome, cup.id)
     };
     // Cup fixtures do not have league deep links. Never create a false league URL.
     setActiveMatchPath(null);
