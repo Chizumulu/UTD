@@ -1,3 +1,4 @@
+import { planKoreanNames } from "./scorer-korean-names.mjs";
 import { approvalAllowed, recordedResultFields, sameRecordedResult, teamKey } from "./league-scorer-evidence.mjs";
 
 import fs from "node:fs";
@@ -683,23 +684,17 @@ function resolveDirectoryPlayer(name, aliases, directory) {
 }
 
 function playerDirectoryEdits(source, directoryNode, directory, aliases, goals) {
-  const updates = new Map();
-  for (const goal of goals) {
-    const player = resolveDirectoryPlayer(goal.name, aliases, directory);
-    if (player.nameKo) continue; // Keep the existing vetted Korean spelling.
-    const nameKo = String(goal.nameKo || "").trim();
-    if (!nameKo) continue; // No reliable Korean source was supplied; preserve the English scorer.
-    const key = player.key.toUpperCase();
-    if (!directory[key] && !updates.has(key)) {
-      updates.set(key, {
-        nameKo,
-        nameEn: String(goal.name || "").trim()
-      });
-    }
-  }
-  return Array.from(updates, ([key, value]) =>
-    propertyEdit(source, directoryNode, key, value)
+  const { updates, unresolved } = planKoreanNames(
+    goals, directory, name => resolveDirectoryPlayer(name, aliases, directory)
   );
+  if (unresolved.length) console.warn(JSON.stringify({event:"scorer_korean_name_unresolved", names:unresolved}));
+  if (!updates.size) return [];
+  // Append as one edit: repeated inserts at the same offset can omit commas.
+  const close = directoryNode.end - 1;
+  const before = source.slice(directoryNode.start, close).trimEnd();
+  const comma = directoryNode.properties.length && !before.endsWith(",") ? "," : "";
+  const entries = [...updates].map(([key, value]) => "  " + JSON.stringify(key) + ": " + JSON.stringify(value));
+  return [{start:close, end:close, text:comma + "\n" + entries.join(",\n") + "\n"}];
 }
 
 function formatScorers(goals, aliases, directory) {
