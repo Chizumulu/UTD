@@ -722,8 +722,8 @@ test('D-1 Chilumba source 670 replay: signed first and concurrent second approva
   const script=fileURLToPath(new URL('./apply-approved-proposal.mjs',import.meta.url));
   await writeFile(proposalPath,JSON.stringify(approved));
   const run=()=>spawnSync(process.execPath,[script],{encoding:'utf8',env:{...process.env,DATA_PATH:dataPath,PROPOSAL_PATH:proposalPath}});
-  // Test the real unlinked spelling and a deliberately synthetic, explicitly verified alias.
-  for(const [input,expected] of [[source,'TONY MSUKWA (2골), WALIKO MHANGO'],[source.replace('const nameAliases = {\n};','const nameAliases = {\n "TONY MSUKWA": "TONNY MSUKWA"\n};'),'TONNY MSUKWA (2골), WALIKO MHANGO']]){
+  // The operator-approved club-scoped spelling and a synthetic explicit alias both preserve the existing player.
+  for(const [input,expected] of [[source,'TONNY MSUKWA (2골), WALIKO MHANGO'],[source.replace('const nameAliases = {\n};','const nameAliases = {\n "TONY MSUKWA": "TONNY MSUKWA"\n};'),'TONNY MSUKWA (2골), WALIKO MHANGO']]){
    await writeFile(dataPath,input);const result=run();assert.equal(result.status,0,result.stderr);
    const after=await readFile(dataPath,'utf8'),records=recordedLeagueResults(after);
    const match=records.find(f=>f.fixtureId===fixtureId);

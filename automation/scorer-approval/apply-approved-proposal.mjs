@@ -1,4 +1,4 @@
-import { approvalAllowed, recordedResultFields, sameRecordedResult, teamKey } from "./league-scorer-evidence.mjs";
+import { approvalAllowed, recordedResultFields, sameRecordedResult, teamKey, historicalScorerIndex, contextualScorerNames } from "./league-scorer-evidence.mjs";
 
 import { isLeague } from "./league-kv-safety.mjs";
 import fs from "node:fs";
@@ -39,14 +39,22 @@ if (!location) {
   );
 }
 
+// Use contextual spelling only for independently verified league proposals.
+let outputGoals = proposal.goals;
+if (isLeague(proposal) && proposal.scorerEvidenceVersion === 2 && approvalAllowed(proposal)) {
+  let history;
+  try { history = historicalScorerIndex(source); } catch { history = historicalScorerIndex(source, []); }
+  history.directoryNames = Object.keys(playerDirectory);
+  outputGoals = contextualScorerNames(proposal, history, proposal.recordedResult);
+}
 const goalsHome = formatScorers(
-  proposal.goals.filter(g => g.side === "home"),
+  outputGoals.filter(g => g.side === "home"),
   nameAliases,
   playerDirectory
 );
 
 const goalsAway = formatScorers(
-  proposal.goals.filter(g => g.side === "away"),
+  outputGoals.filter(g => g.side === "away"),
   nameAliases,
   playerDirectory
 );
@@ -61,7 +69,7 @@ edits.push(...playerDirectoryEdits(
   declarations.playerDirectory,
   playerDirectory,
   nameAliases,
-  proposal.goals
+  outputGoals
 ));
 
 if (location.kind === "completed") {

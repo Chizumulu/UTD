@@ -136,3 +136,21 @@ test('C-8 close spellings remain distinct without a verified repository alias',a
  const linked=historicalScorerIndex('const nameAliases = {\n  "TONY MSUKWA": "TONNY MSUKWA"\n};',[]);
  assert.equal(linked.canonical('TONNY MSUKWA'),linked.canonical('TONY MSUKWA'));
 });
+
+
+test('D-4 operator-approved Chilumba spelling and conservative contextual identity, no cross-club or ambiguous merge',async()=>{
+ const {contextualScorerNames}=await import('./league-scorer-evidence.mjs');
+ const make=(name,home='Chilumba Barracks FC',other=[])=>({home,away:'Chipolopolo Boys FC',matchDate:'2026-11-28',goals:[{name,side:'home',count:2},...other]});
+ const history={records:[],directoryNames:['TONNY MSUKWA']};
+ assert.equal(contextualScorerNames(make('Tony Msukwa'),history)[0].name,'TONNY MSUKWA');
+ assert.equal(contextualScorerNames(make('Tony Msukwa','Other FC'),history)[0].name,'Tony Msukwa');
+ assert.equal(contextualScorerNames(make('Tony Msukwa'),{...history,directoryNames:['TONY MSUKWA','TONNY MSUKWA']})[0].name,'Tony Msukwa');
+ assert.equal(contextualScorerNames(make('Tony Msukwa','Chilumba Barracks FC',[{name:'Tonny Msukwa',side:'home',count:1}]),history)[0].name,'Tony Msukwa');
+ const base={records:[{name:'Daniel Banda',team:'other',date:'2026-11-01'}],directoryNames:['Daniel Banda']};
+ assert.equal(contextualScorerNames(make('Danil Banda','Other FC'),base)[0].name,'Daniel Banda');
+ assert.equal(contextualScorerNames(make('Banda Daniel','Other FC'),base)[0].name,'Daniel Banda');
+ assert.equal(contextualScorerNames(make('Danil Banda','Other FC'),{...base,records:[...base.records,{name:'Danilo Banda',team:'other',date:'2026-11-02'}]})[0].name,'Danil Banda');
+ assert.equal(contextualScorerNames(make('Danil Banda','Wrong FC'),base)[0].name,'Danil Banda');
+ assert.equal(contextualScorerNames(make('Danil Banda','Other FC'),{...base,records:[...base.records,{name:'Daniel Banda',team:'wrong',date:'2026-11-02'}]})[0].name,'Danil Banda');
+ assert.deepEqual(contextualScorerNames(make('Tony Msukwa'),history).map(g=>g.count),[2]);
+});
