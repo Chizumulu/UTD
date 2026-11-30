@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawn} from 'node:child_process';
+import {snapshot,CLUB,channelId} from './engine.mjs';
+import {emptyLedger,reconcile,getFeed,getArchive,readArticle,TTL_MS} from './ledger.mjs';
+import {LedgerStore,RevisionConflict} from './ledger-store.mjs';
+const A='2026-11-30T08:00:00.000Z',B='2026-11-30T09:00:00.000Z',C='2026-11-30T10:00:00.000Z',D='2026-11-30T11:00:00.000Z';
+const teams=[{nameEn:CLUB,nameKo:'치주물루 FC'},{nameEn:'Other FC',nameKo:'상대 FC'},{nameEn:'Third FC',nameKo:'제3 FC'}];
+const fixture={fixtureId:'utd-2026.club.other',homeEn:CLUB,homeKo:'치주물루 FC',awayEn:'Other FC',awayKo:'상대 FC',kickoffDate:'2026-11-30',kickoffTime:'15:00'};
+const input=(m=fixture,extra={})=>({leagueData:teams,roundsData:{round1:m?[m]:[]},scheduledRounds:{},...extra});
+const ss=(i,t,p=null)=>snapshot(i,{observedAt:t,previous:p});
+const options=t=>({acceptedAt:t,sourceComplete:true,teams});
+const apply=(s,i,t,extra={})=>reconcile(s,ss(i,t,s.snapshot),{...options(t),...extra});
+const baseline=(i=input())=>apply(emptyLedger(),i,A);
+const result={...fixture,homeScore:3,awayScore:0};
+const mid='league:'+fixture.fixtureId;
+const active=()=>apply(baseline(),input(result),B);
+const video={id:'AbCdEf12345',channel:channelId,title:'New video',published:'2026-11-30T08:30:00.000Z'};
+const vid='video:'+video.id;
+const cup=(m)=>[{id:'faCup2627',rounds:[{labelEn:'First Round – Regional',matches:[m]}]}];
+const cm={home:CLUB,homeKo:'치주물루',away:'Other FC',awayKo:'상대'};
+test('baseline is silent, first result fixed permanent ID and timestamp',()=>{const b=baseline(input(result));assert.equal(b.articles.length,0);const s=active();const a=readArticle(s,mid);assert.equal(a.id,mid);assert.equal(a.publishedAt,B);assert.equal(a.updatedAt,B);assert.equal(a.visibleSince,B);});
+test('no-op replay and JSON restart do not change article times or revision on identical snapshot',()=>{const s=active();assert.deepEqual(reconcile(JSON.parse(JSON.stringify(s)),s.snapshot,options(C)),s);const n=apply(s,input(result),C);assert.equal(readArticle(n,mid).publishedAt,B);assert.equal(readArticle(n,mid).updatedAt,B);assert.equal(n.articles.length,1);});
+test('scorer enrichment uses same ID and first time, no exposure reset',()=>{const s=apply(active(),input({...result,scorersHome:'Player'}),C);const a=readArticle(s,mid);assert.equal(a.publishedAt,B);assert.equal(a.updatedAt,C);assert.equal(a.visibleSince,B);assert.equal(s.articles.length,1);assert.match(a.ko.title,/득점자/);});
+test('score correction revises same article and saves internal history',()=>{const s=apply(active(),input({...result,homeScore:2}),C);const a=readArticle(s,mid);assert.match(a.ko.title,/정정/);assert.equal(a.publishedAt,B);assert.equal(a.updatedAt,C);assert.equal(s.articles[0].history.length,1);assert.equal(getFeed(s,{now:C}).length,1);});
+test('withdrawal candidate held, no leaked old text in feed or archive or detail',()=>{const s=apply(active(),input(fixture),C);assert.equal(readArticle(s,mid).status,'held');assert.equal(readArticle(s,mid).ko,undefined);assert.equal(getArchive(s).length,0);assert.equal(getFeed(s,{now:C}).length,0);});
+test('later explicit confirmation survives unchanged replay',()=>{const held=apply(active(),input(fixture),C);const s=apply(held,input(fixture),D,{confirmedWithdrawals:[mid]});assert.equal(readArticle(s,mid).status,'withdrawn');assert.equal(readArticle(s,mid).publishedAt,B);});
+test('partial source cannot alter ledger; invalid withdrawal rejected',()=>{const s=active(),n=ss(input(null),C,s.snapshot);assert.throws(()=>reconcile(s,n,{acceptedAt:C,teams}),/Complete source/);assert.throws(()=>apply(s,input(result),C,{confirmedWithdrawals:[mid]}),/Invalid withdrawal/);});
+test('stale observation and same-time conflicting input rejected',()=>{const s=active();assert.throws(()=>apply(s,input(fixture),A));assert.throws(()=>apply(s,input(fixture),B),/Conflicting observation/);});
+test('RSS first and highlight registration second retain one article ID',()=>{const s=apply(baseline(),input(fixture,{videos:[video]}),B);const n=apply(s,input(fixture,{videos:[video],matchHighlights:{round1:'https://youtu.be/'+video.id+'?t=4'}}),C);const a=readArticle(n,vid);assert.equal(n.articles.length,1);assert.equal(a.publishedAt,B);assert.equal(a.updatedAt,C);assert.equal(a.visibleSince,C);assert.match(a.ko.title,/하이라이트/);});
+test('highlight first then RSS does not refresh highlight exposure',()=>{const links={matchHighlights:{round1:'https://youtu.be/'+video.id}};const s=apply(baseline(),input(fixture,links),B);const n=apply(s,input(fixture,{...links,videos:[video]}),C);assert.equal(n.articles.length,1);assert.equal(readArticle(n,vid).publishedAt,B);assert.equal(readArticle(n,vid).visibleSince,B);});
+test('RSS outage does not remove or redate a video',()=>{const s=apply(baseline(),input(fixture,{videos:[video]}),B);const n=apply(s,input(),C);assert.equal(readArticle(n,vid).updatedAt,B);assert.equal(readArticle(n,vid).status,'active');});
+test('video title changes update metadata but not freshness',()=>{const s=apply(baseline(),input(fixture,{videos:[video]}),B);const n=apply(s,input(fixture,{videos:[{...video,title:'Edited title'}]}),C);assert.equal(readArticle(n,vid).updatedAt,C);assert.equal(readArticle(n,vid).visibleSince,B);});
+test('TTL exact boundary, archive still retained, future times not shown',()=>{const s=active(),end=Date.parse(B)+TTL_MS.high;assert.equal(getFeed(s,{now:new Date(end-1).toISOString()}).length,1);assert.equal(getFeed(s,{now:new Date(end).toISOString()}).length,0);assert.equal(getArchive(s).length,1);assert.equal(getFeed(s,{now:A}).length,0);});
+test('decay and pagination deterministic; search and category filters',()=>{const s=active();assert.ok(getFeed(s,{now:C})[0].effectivePriority<getFeed(s,{now:B})[0].effectivePriority);assert.equal(getArchive(s,{category:'video'}).length,0);assert.equal(getArchive(s,{query:'치주물루'}).length,1);assert.equal(getArchive(s,{offset:1}).length,0);});
+test('a later match result can refresh previous fixture notice only once',()=>{const s=apply(baseline(input(null)),input(fixture),B);const n=apply(s,input(result),C);assert.equal(readArticle(n,mid).publishedAt,B);assert.equal(readArticle(n,mid).visibleSince,C);const p=apply(n,input({...result,homeScore:2}),D);assert.equal(readArticle(p,mid).visibleSince,C);});
+test('legacy FA ambiguous replacement held across replay',()=>{const start=baseline(input(fixture,{cups:cup(cm)}));const s=apply(start,input(fixture,{cups:cup({...cm,winnerSide:'home'})}),B);const id=s.articles[0].id;assert.match(id,/faCup2627:pair-/);const next=input(fixture,{cups:cup({...cm,id:'official-1',winnerSide:'home'})});const n=apply(s,next,C);assert.equal(readArticle(n,id).status,'held');assert.equal(readArticle(n,'faCup2627:official-1'),null);const r=apply(n,next,D);assert.equal(r.articles.length,1);assert.equal(getArchive(r).length,0);});
+test('reviewed legacy mapping preserves old URL, timestamp, and one article',()=>{const start=baseline(input(fixture,{cups:cup(cm)}));const s=apply(start,input(fixture,{cups:cup({...cm,winnerSide:'home'})}),B);const id=s.articles[0].id;const next=input(fixture,{cups:cup({...cm,id:'official-1',winnerSide:'home'})});const n=apply(s,next,C,{approvedAliases:[{from:id,to:'faCup2627:official-1',reason:'Verified official match ID'}]});assert.equal(n.articles.length,1);assert.equal(readArticle(n,id).publishedAt,B);assert.equal(readArticle(n,'faCup2627:official-1').id,id);assert.equal(readArticle(n,id).status,'active');});
+test('delayed approved alias after ambiguous scan',()=>{const start=baseline(input(fixture,{cups:cup(cm)}));const s=apply(start,input(fixture,{cups:cup({...cm,winnerSide:'home'})}),B);const id=s.articles[0].id;const next=input(fixture,{cups:cup({...cm,id:'official-1',winnerSide:'home'})});const held=apply(s,next,C);const n=apply(held,next,D,{approvedAliases:[{from:id,to:'faCup2627:official-1',reason:'Verified official match ID'}]});assert.equal(readArticle(n,id).status,'active');assert.equal(readArticle(n,id).publishedAt,B);assert.equal(n.articles.length,1);});
+test('invalid alias cannot cross competition or map two live fixtures',()=>{const s=active();assert.throws(()=>apply(s,input(result),C,{approvedAliases:[{from:mid,to:mid,reason:'test'}]}),/Unapproved/);});
+test('unclassified scorer removal is held rather than stale',()=>{const s=apply(baseline(),input({...result,scorersHome:'Player'}),B);const n=apply(s,input(result),C);assert.equal(readArticle(n,mid).status,'held');});
+test('analysis invalidation on correction hides former claims',()=>{const r=(id,op,date)=>({...fixture,fixtureId:id,awayEn:op,awayKo:op,kickoffDate:date,homeScore:1,awayScore:0});const a=r('one','Other FC','2026-11-01'),b=r('two','Third FC','2026-11-02'),c=r('three','Other FC','2026-11-03');const inp=rows=>input(null,{roundsData:{round1:rows}});const s=apply(baseline(inp([a,b])),inp([a,b,c]),B);const f=s.articles.find(x=>x.id.startsWith('analysis:')&&x.article.type==='winning-streak');assert.ok(f);const n=apply(s,inp([a,b,{...c,homeScore:0,awayScore:1}]),C);assert.equal(readArticle(n,f.id).status,'held');assert.ok(!getArchive(n).some(x=>x.id===f.id));});
+const temp=fn=>{const dir=mkdtempSync(join(tmpdir(),'chiteko-ledger-'));return Promise.resolve().then(()=>fn(join(dir,'ledger.db'))).finally(()=>rmSync(dir,{recursive:true,force:true}));};
+test('SQLite restart, independent handles, CAS and rollback after invalid input',()=>temp(path=>{
+ let a=new LedgerStore(path);const base=ss(input(),A);const s=a.apply(base,{expectedRevision:0,...options(A)});a.close();a=new LedgerStore(path);const b=new LedgerStore(path);try{
+ assert.deepEqual(a.read(),s);const n=ss(input(result),B,s.snapshot);a.apply(n,{expectedRevision:1,...options(B)});assert.throws(()=>b.apply(n,{expectedRevision:1,...options(B)}),RevisionConflict);assert.equal(b.read().revision,2);
+ assert.throws(()=>b.apply(ss(input(),C,n),{expectedRevision:2,acceptedAt:C,teams}),/Complete source/);assert.equal(a.read().revision,2);assert.equal(readArticle(b.read(),mid).publishedAt,B);
+ }finally{a.close();b.close();}
+}));
+test('independent OS processes race: one writer wins, loser reloads; no duplicate or reset',()=>temp(async path=>{
+ const a=new LedgerStore(path);const s=a.apply(ss(input(),A),{expectedRevision:0,...options(A)});a.close();
+ const n=ss(input(result),B,s.snapshot);
+ const module=new URL('./ledger-store.mjs',import.meta.url).href;
+ const code='import {LedgerStore} from '+JSON.stringify(module)+';const s=new LedgerStore(process.argv[1]);try{s.apply(JSON.parse(process.argv[2]),JSON.parse(process.argv[3]));console.log("won")}catch(e){if(e.name!=="RevisionConflict")throw e;console.log("conflict")}finally{s.close()}';
+ const run=()=>new Promise((resolve,reject)=>{const p=spawn(process.execPath,['--input-type=module','-e',code,path,JSON.stringify(n),JSON.stringify({expectedRevision:1,...options(B)})]);let o='',err='';p.stdout.on('data',d=>o+=d);p.stderr.on('data',d=>err+=d);p.on('error',reject);p.on('exit',c=>c===0?resolve(o.trim()):reject(Error(err)));});
+ const outcomes=await Promise.all(Array.from({length:6},run));assert.equal(outcomes.filter(x=>x==='won').length,1);assert.equal(outcomes.filter(x=>x==='conflict').length,5);
+ const b=new LedgerStore(path);try{const p=b.read();assert.equal(p.revision,2);assert.equal(p.articles.length,1);assert.equal(readArticle(p,mid).publishedAt,B);assert.deepEqual(b.apply(n,{expectedRevision:2,...options(C)}),p);}finally{b.close();}
+}));

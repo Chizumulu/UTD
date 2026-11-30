@@ -16,6 +16,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test automation/chiteko-news/engine.test.mjs automation/chiteko-news/article.test.mjs automation/chiteko-news/analysis.test.mjs
+      - run: node --test automation/chiteko-news/engine.test.mjs automation/chiteko-news/article.test.mjs automation/chiteko-news/analysis.test.mjs automation/chiteko-news/ledger.test.mjs
       - run: npm install --no-save acorn@8
       - run: node --test automation/youtube-highlights/highlights.test.mjs
