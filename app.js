@@ -25288,12 +25288,13 @@
     renderPromoRaceStrip();
     renderNextMatchPreviewCard();
     initSpotlightCards();
+    startLeagueLiveTicker();
+
     syncChitekoNavigation();
     window.matchMedia('(min-width: 1024px)').addEventListener?.('change',()=>{
       syncChitekoNavigation();
       if (currentView==='news' && !chitekoDesktop() && !archiveMode) showView('report');
     });
-    startLeagueLiveTicker();
 
     const squadFormerDetailsEl = document.getElementById('squadFormerDetails');
     if (squadFormerDetailsEl) {
