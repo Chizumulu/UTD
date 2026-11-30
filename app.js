@@ -25321,7 +25321,9 @@
     syncChitekoNavigation();
     window.matchMedia('(min-width: 1024px)').addEventListener?.('change',()=>{
       syncChitekoNavigation();
-      if ((currentView==='news'||chitekoReportActive) && !chitekoDesktop() && !archiveMode) showView('report');
+      if (currentView==='news'&&chitekoHub?.articleId()!=null&&!archiveMode) {
+        chitekoHub.setArticleOnly(!chitekoDesktop()||!readChitekoFeed(true));
+      } else if ((currentView==='news'||chitekoReportActive) && !chitekoDesktop() && !archiveMode) showView('report');
     });
 
     const squadFormerDetailsEl = document.getElementById('squadFormerDetails');

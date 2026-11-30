@@ -429,6 +429,15 @@ try{
     await s.hub.locator('.ctn-detail-title').waitFor();
     assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),first.ko.title);
     assert.equal(await s.page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),true);
+    if(width===1440){
+     await s.page.setViewportSize({width:390,height:900});
+     await s.hub.locator('.ctn-hub-tabs').waitFor({state:'hidden'});
+     assert.equal(new URL(s.page.url()).hash,hash);
+     assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),first.ko.title);
+     await s.page.setViewportSize({width:1440,height:900});
+     await s.hub.locator('.ctn-hub-tabs').waitFor();
+     assert.equal(new URL(s.page.url()).hash,hash);
+    }
     await finish(s,'encoded article direct link and reload '+width);
    }
    for(const [name,source,path] of [

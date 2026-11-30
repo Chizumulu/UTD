@@ -205,6 +205,13 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
  }
  return {
   enter,showTab,focusTab,articleId:()=>selection,
+  setArticleOnly(value){
+   if(articleOnly===value)return;
+   articleOnly=value;
+   tablist.hidden=value;
+   newsDirty=true;
+   if(activeTab==='news')renderNews();
+  },
   focus(){if(activeTab==='report')focusTab();else (articleHeading??selectedButton?.button??listHeading)?.focus();},
   setLanguage(value,reportLanguage){
    reportPanel.lang=reportLanguage;
