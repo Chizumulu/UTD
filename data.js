@@ -6492,7 +6492,7 @@ const cupTournaments = [
     // awayWinnerOf는 원정 칸에 들어갈 이전 경기의 id입니다. 홈·원정 순서는 포스터의 좌우를 따르며 실제 홈·원정 확인은 별도로 표시합니다.
     rounds: [
       { labelKo: '플레이오프 1라운드', labelEn: 'Play-off 1', matches: [
-        { id: 'north-playoff-1', home: 'Emazwini FC', homeKo: '에마즈위니 FC', away: 'Chandamale FC', awayKo: '찬다말레 FC', date: "2026-11-29", time: "15:00", venueEn: "Lupaso Ground", winnerSide: "away", winnerSource: "FAM Northern Region 2nd play-offs fixture notice (Chandamale listed as qualifier)" }
+        { id: 'north-playoff-1', home: 'Emazwini FC', homeKo: '에마즈위니 FC', away: 'Chandamale FC', awayKo: '찬다말레 FC', date: "2026-11-29", time: "15:00", venueEn: "Lupaso Ground", homeScore: 0, awayScore: 3, winnerSide: "away", winnerSource: "FAM Northern Region 2nd play-offs fixture notice (Chandamale listed as qualifier)" }
       ] },
       { labelKo: '플레이오프 2라운드', labelEn: 'Play-off Second Round', matches: [
         { id: 'north-playoff-2-santos', home: 'Santos FC', homeKo: '산투스 FC', away: 'Likoma Stars FC', awayKo: '리코마 스타스 FC', date: '2026-12-07', time: '15:00', venueEn: 'Rumphi', venueKo: '룸피' },
