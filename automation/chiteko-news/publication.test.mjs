@@ -18,7 +18,16 @@ const xml=v=>'<feed><yt:channelId>'+CHANNEL+'</yt:channelId><entry><yt:videoId>'
 const p=(state=emptyCheckpoint(),at=A,rss={ok:false},extra={})=>prepare(state,{source:site,sourceCommit:commit,observedAt:at,rss,sourceComplete:true,...extra});
 const ack=(s,at=s.stage.generatedAt)=>acknowledge(s,{sourceCommit:s.sourceCommit,pagesCommit:pages,availableAt:at,body:s.stage.body});
 test('real baseline silent, preview flag and no private ledger fields',()=>{const s=p();const f=JSON.parse(s.stage.body);assert.equal(f.preview,true);assert.deepEqual(f.articles,[]);assert.equal(f.history,undefined);assert.equal(s.ledger.snapshot.facts.length,255);});
-test('RSS parser channel, invalid partial and XML declarations',()=>{assert.equal(readRss(xml(v))[0].id,v.id);assert.throws(()=>readRss(xml({...v,channel:'bad'})));assert.throws(()=>readRss('<!DOCTYPE feed>'+xml(v)));assert.throws(()=>readRss(xml(v).replace('</feed>','')));assert.throws(()=>readRss(xml(v).replace('</entry>','')),/Partial or invalid feed entries/);});
+test('RSS parser checks the YouTube header channel, each entry, malformed XML and DTDs',()=>{
+ assert.equal(readRss(xml(v))[0].id,v.id);
+ const actualHeader=xml(v).replace('<yt:channelId>'+CHANNEL,'<yt:channelId>'+CHANNEL.slice(2));
+ assert.deepEqual(readRss(actualHeader),readRss(xml(v)));
+ assert.throws(()=>readRss(actualHeader.replace(CHANNEL.slice(2),'different')),/Unexpected feed channel/);
+ assert.throws(()=>readRss(xml({...v,channel:'bad'})));
+ assert.throws(()=>readRss('<!DOCTYPE feed>'+xml(v)));
+ assert.throws(()=>readRss(xml(v).replace('</feed>','')));
+ assert.throws(()=>readRss(xml(v).replace('</entry>','')),/Partial or invalid feed entries/);
+});
 test('RSS retries HTTP failure and retains valid upload',async()=>{let i=0;const r=await collectRss({fetcher:async()=>++i===1?new Response('',{status:503}):new Response(xml(v))});assert.equal(r.ok,true);assert.equal(r.attempts,2);assert.equal(r.videos[0].id,v.id);});
 test('RSS timeout and outage bounded; not an empty authoritative deletion',async()=>{const r=await collectRss({fetcher:()=>new Promise(()=>{}),timeoutMs:5});assert.equal(r.ok,false);assert.equal(r.videos,undefined);assert.equal(r.attempts,2);});
 test('first RSS success after outage silently baselines history',()=>{const a=ack(p());const b=p(a,B,{ok:true,videos:[{...v,published:A}]});assert.equal(b.rssCutoff,B);assert.equal(JSON.parse(b.stage.body).articles.length,0);});

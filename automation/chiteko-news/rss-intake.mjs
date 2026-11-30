@@ -7,7 +7,8 @@ export function readRss(xml){
  const metadata=xml.replace(/<entry\b[^>]*>[\s\S]*?<\/entry>/g,'');
  if(/<\/?entry\b/.test(metadata)||entries.some(([entry])=>/<entry\b/.test(entry.slice(6))))throw Error('Partial or invalid feed entries');
  const channel=metadata.match(/<yt:channelId>([^<]+)<\/yt:channelId>/)?.[1];
- if(channel!==CHANNEL)throw Error('Unexpected feed channel');
+ // YouTube omits the UC prefix in the feed header but retains it in entry metadata.
+ if(channel!==CHANNEL&&channel!==CHANNEL.slice(2))throw Error('Unexpected feed channel');
  const parsed=parseFeed(xml);
  if(entries.length!==parsed.length)throw Error('Partial or invalid feed entries');
  const map=new Map();
