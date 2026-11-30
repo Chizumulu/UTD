@@ -82,6 +82,8 @@ jobs:
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "Update scorers: $MATCH_LABEL" --body "This scorer update was approved in WhatsApp. Direct push to main failed after retries, so this PR is available for recovery."
       - name: Record publication receipt
         if: success()
+        env:
+          SCORER_RECEIPT_PROPOSAL_PATH: work/scorer-proposal.json
         run: |
           node scripts/publication-receipt.mjs "$RUNNER_TEMP/publication-receipt.json"
       - uses: actions/upload-artifact@v4
@@ -89,6 +91,21 @@ jobs:
         with:
           name: publication-receipt
           path: ${{ runner.temp }}/publication-receipt.json
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: error
+
+      - name: Record scorer run correlation (including failures)
+        if: always()
+        env:
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+        run: |
+          node -e 'const fs=require("node:fs"); const p=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,"utf8")).client_payload?.proposal; if(typeof p?.id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.id))throw Error("Invalid proposal ID"); fs.writeFileSync(process.env.RUNNER_TEMP+"/scorer-run-correlation.json",JSON.stringify({version:1,proposalId:p.id,runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT})+"\n");'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scorer-run-correlation
+          path: ${{ runner.temp }}/scorer-run-correlation.json
           retention-days: 14
           overwrite: true
           if-no-files-found: error
