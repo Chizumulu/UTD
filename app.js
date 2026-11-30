@@ -22378,7 +22378,14 @@
   function linkedFixtureHeading(match, ko = isKorean) {
     if (match.comp === 'cup') {
       const name = ko ? (match.notchNameKo || match.notchNameEn || '컵대회') : (match.notchNameEn || match.notchNameKo || 'Cup');
-      const round = ko ? (match.roundLabelKo || match.roundLabelEn) : (match.roundLabelEn || match.roundLabelKo);
+      let round = ko ? (match.roundLabelKo || match.roundLabelEn) : (match.roundLabelEn || match.roundLabelKo);
+      // The FA Cup data explicitly distinguishes regional qualifiers and the national knockout stage.
+      if (match.cupId === 'faCup2627' && round) {
+        if (ko && /^지역\s*\d+\s*(?:라운드|R)$/.test(round)) round = round.replace(/^지역/, '지역 예선');
+        else if (ko && /^(?:\d+강|준결승|결승)$/.test(round)) round = '본선 ' + round;
+        else if (!ko && /Regional/i.test(round) && !/qualif/i.test(round)) round = round.replace(/Regional/i, 'Regional Qualifier');
+        else if (!ko && /^(?:Round of \d+|Quarter[- ]finals|Semi[- ]finals|Final)$/i.test(round)) round = 'Main Draw · ' + round;
+      }
       return [name, round].filter(Boolean).join(' · ');
     }
     const week = roundKeyPos(match.roundKey);
@@ -22394,7 +22401,7 @@
     returnToPlayerAfterMatch = null;
     currentMatchDetailLineup = null;
     activeLinkedFixture = {
-      comp: 'cup', notchNameKo: cup.notchNameKo || cup.chipKo || cup.nameKo,
+      comp: 'cup', cupId: cup.id, notchNameKo: cup.notchNameKo || cup.chipKo || cup.nameKo,
       notchNameEn: cup.notchNameEn || cup.chipEn || cup.nameEn,
       roundLabelKo: r.labelKo, roundLabelEn: r.labelEn,
       homeEn: m.home, homeKo: m.homeKo || home?.nameKo || m.home,
