@@ -455,6 +455,27 @@ async function runAuthorizedResend(request, env) {
         result.results.push({ home: requested?.home || "", away: requested?.away || "", status: "invalid_match" });
         continue;
       }
+      const resultItem = { home: requested.home, away: requested.away, date: requestedDate };
+      if (requested.recoverCorrection === true) {
+        const fixture = uniqueRecordedFixture(recordedFixtures, { ...resultItem, matchDate: requestedDate });
+        let outcome = "recorded_fixture_not_unique";
+        if (fixture) {
+          try {
+            const rows = await latestLeagueRows({ home: fixture.home, away: fixture.away, matchDate: fixture.date });
+            const evidence = buildLeagueProposal(rows, recordedFixtures.scorerHistory);
+            const correction = recordedLeagueCorrection(evidence, fixture, recordedFixtures.scorerHistory);
+            outcome = approvalAllowed(correction)
+              ? await publishLeagueRevision(correction, env, null, false, true)
+              : "correction_not_verified";
+          } catch {
+            outcome = "correction_recovery_unavailable";
+          }
+        }
+        if (outcome === "revised") result.resentCount += 1;
+        else result.skippedCount += 1;
+        result.results.push({ ...resultItem, status: outcome });
+        continue;
+      }
       let proposal = null;
       let proposalId = "";
       for (const entry of keys) {
@@ -471,7 +492,6 @@ async function runAuthorizedResend(request, env) {
           break;
         }
       }
-      const resultItem = { home: requested.home, away: requested.away, date: requestedDate };
       if (!proposal) {
         result.skippedCount += 1;
         result.results.push({ ...resultItem, status: "not_found" });
@@ -1213,7 +1233,7 @@ function formatScorersForMessage(goals, side) {
 // KV is eventually consistent; these are conservative read-back guards, not
 // an atomic distributed transaction or exactly-once delivery guarantee.
 const leagueLocks=new Set();
-async function publishLeagueRevision(proposal,env,providedInventory=null,internalReanalysis=false){
+async function publishLeagueRevision(proposal,env,providedInventory=null,internalReanalysis=false,recoverLegacyCorrection=false){
  const fixture=identity(proposal);
  if(!fixture||proposal.matchKey!==fixture)return "invalid_fixture_identity";
  const key="match:"+fixture,kv=env.APPROVALS;
@@ -1233,9 +1253,16 @@ async function publishLeagueRevision(proposal,env,providedInventory=null,interna
    if(external==='rejected'&&existing.state!=='rejected')return "rejection_write_uncertain";
    if(existing.scorerEvidenceVersion===2&& !await deliveryReady(kv,existing)&&!(existing.deliveryRequired!==true&&(existing.state==="rejected"||existing.recordedResult&&existing.matchKey===fixture&&["pending","held","awaiting_confirmation"].includes(existing.state??"pending"))))return "delivery_unknown";
   }
-  const decision=internalReanalysis
-   ? existing?.state==="rejected"&&proposal.previousRejectedId===existing.id&&proposal.reanalysisMethod&&scorerFingerprint(existing)!==scorerFingerprint(proposal)?"replace":"reanalysis_stale"
-   : revisionDecision(existing,proposal);
+  let decision;
+  if(recoverLegacyCorrection){
+   const recoverable=existing?.scorerEvidenceVersion===2&&existing.deliveryRequired!==true&&existing.state==='awaiting_confirmation'&&
+    existing.matchKey===fixture&&existing.recordedResult&&approvalAllowed(existing)&&approvalAllowed(proposal)&&
+    sameRecordedResult(existing.recordedResult,proposal.recordedResult)&&scorerFingerprint(existing)===scorerFingerprint(proposal);
+   if(!recoverable)return 'no_matching_legacy_confirmation';
+   decision='replace';
+  }else if(internalReanalysis){
+   decision=existing?.state==="rejected"&&proposal.previousRejectedId===existing.id&&proposal.reanalysisMethod&&scorerFingerprint(existing)!==scorerFingerprint(proposal)?"replace":"reanalysis_stale";
+  }else{decision=revisionDecision(existing,proposal);}
   if(!["new","replace"].includes(decision)){
    // Capture the old checkpoint before its 14-day keys can expire. No TTL on
    // this compact season-scoped safety marker. No automatic pruning.

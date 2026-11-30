@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildLeagueProposal,fixtureGroupKey,approvalAllowed,scorerFingerprint,revisionDecision,fetchLeagueSupplement,personKey,groupLeagueSnapshots} from './league-scorer-evidence.mjs';
-import {handleAction,signedPayload,publishFocusedProposal,scanForCompletedMatches} from './worker.js';
+import worker,{handleAction,signedPayload,publishFocusedProposal,scanForCompletedMatches} from './worker.js';
 import {alternateAnalysis,fixtureIdentity,evidenceVersion,historicalScorerIndex,finalResultAuthority,explicitLeagueForfeit,recordedLeagueResults,recordedLeagueCorrection} from './league-scorer-evidence.mjs';
 const date='2026-11-29',home='Chihame All Stars',away='Raiply FC';
 const when=n=>new Date(Date.parse(date+'T14:00:00Z')+n*60000).toISOString();
@@ -657,6 +657,41 @@ test('new score-only final for an already recorded ordinary match alerts but can
   assert.equal(correction.homeScore,4);
   assert.equal(approvalAllowed(correction),false);
   await handleAction(await signedPayload(correction.id,'approve',env),env);
+  assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
+ },saturdayStored);
+});
+
+test('authorized recovery reissues a matching recorded correction once with a new approval ID',async()=>{
+ const {env,kv}=envFactory(),row=chilumbaFinal();
+ env.DIAGNOSTIC_TOKEN='diagnostic-test-only';
+ const fixture=recordedLeagueResults(saturdayStored).find(f=>f.fixtureId==='chilumba-chipolopolo');
+ const current=recordedLeagueCorrection(buildLeagueProposal([row]),fixture);
+ assert.equal(approvalAllowed(current),true);
+ const legacy={...current,id:'11111111-1111-4111-8111-111111111111',state:'awaiting_confirmation',createdAt:new Date().toISOString()};
+ store(kv,legacy);
+ const resend=()=>worker.fetch(new Request('https://local.invalid/admin/resend',{method:'POST',
+  headers:{authorization:'Bearer diagnostic-test-only','content-type':'application/json'},
+  body:JSON.stringify({matches:[{home:fixture.home,away:fixture.away,date:fixture.date,recoverCorrection:true}]})}),env).then(r=>r.json());
+ const different={...legacy,goals:legacy.goals.map((g,i)=>i===0?{...g,name:'Different Player'}:g)};
+ store(kv,different);
+ await mockFetch([row],async calls=>{
+  assert.equal((await resend()).results[0].status,'no_matching_legacy_confirmation');
+  assert.equal(calls.filter(c=>c.method==='POST').length,0);
+  assert.equal(JSON.parse(kv.get('proposal:'+legacy.id)).state,'awaiting_confirmation');
+ },saturdayStored);
+ store(kv,legacy);
+ await mockFetch([row],async calls=>{
+  const outcome=await resend();
+  assert.equal(outcome.results[0].status,'revised');
+  assert.equal(outcome.resentCount,1);
+  const id=kv.get('match:'+legacy.matchKey),next=JSON.parse(kv.get('proposal:'+id));
+  assert.notEqual(id,legacy.id);
+  assert.equal(next.deliveryRequired,true);
+  assert.equal(next.confirmedCorrectionAt,undefined);
+  assert.equal(JSON.parse(kv.get('proposal:'+legacy.id)).state,'superseded');
+  await handleAction(await signedPayload(legacy.id,'confirm',env),env);
+  assert.equal((await resend()).results[0].status,'no_matching_legacy_confirmation');
+  assert.equal(calls.filter(c=>c.url.includes('meta.invalid')&&c.method==='POST').length,1);
   assert.equal(calls.filter(c=>c.url.endsWith('/dispatches')).length,0);
  },saturdayStored);
 });
