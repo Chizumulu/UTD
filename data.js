@@ -3435,6 +3435,7 @@ const nameAliases = {
   "RODRICK MLAUZI": "RODERICK MALUZI",
   "SIMONE PHIRI": "SEMEON PHIRI",
   "WAYTON NYIRENDA": "WYSON NYIRENDA",
+  "TONY MSUKWA": "TONNY MSUKWA", // API spelling variant for the same fixture scorer
   "JASAN ZIMBA": "JASON ZIMBA", // API 철자 변형; 기존 선수 사전의 제이슨 짐바와 연결
 };
 
@@ -3454,6 +3455,7 @@ squadData.forEach(p => {
 // 나오면 이 사전에 한 줄만 추가하면 나머지는 자동으로 계산됩니다.
 const playerDirectory = {
   "TONNY MSUKWA": { nameKo: "토니 음수콰", nameEn: "Tonny Msukwa" },
+  "SUZGO NYONDO": { nameKo: "수즈고 뇬도", nameEn: "Suzgo Nyondo" },
   "WALIKO MHANGO": { nameKo: "왈리코 음항고", nameEn: "Waliko Mhango" },
   "OVERTON NGULUBE MHONE": { nameKo: "오버턴 은굴루베", nameEn: "Overton Ngulube Mhone" },
   "RICHARD SAKALA": { nameKo: "리처드 사칼라", nameEn: "Richard Sakala" },
