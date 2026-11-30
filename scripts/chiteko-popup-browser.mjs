@@ -571,6 +571,7 @@ try{
   await desktop.hub.locator('.ctn-story-title').waitFor();
   assert.equal(await desktop.hub.locator('.ctn-story-title').first().innerText(),article.ko.title);
   await desktop.hub.locator('.ctn-read').first().click();
+   assert.equal(await desktop.page.locator('.ctn-dialog').isVisible(),false);
   await desktop.hub.locator('.ctn-detail-title').waitFor();
   assert.equal(desktop.requests.filter(u=>u.includes('chiteko-news-feed.json')).length,1);
   await finish(desktop,'verified public feed desktop and memory cache');

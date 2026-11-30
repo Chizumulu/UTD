@@ -25195,15 +25195,19 @@
     });
   }
 
+  function chitekoNoticeSuppressed() {
+    return /^#\/news\/article(?:\/|$)/.test(location.hash) ||
+      (publicChitekoEnabled() && (/^#\/news(?:\/|$)/.test(location.hash) || currentView==='news' || chitekoReportActive));
+  }
   function showMatchdayOrChitekoNotice() {
-    // Do not obscure a directly linked article with the news/matchday popup.
-    if (/^#\/news\/article(?:\/|$)/.test(location.hash)) return false;
+    if (chitekoNoticeSuppressed()) return false;
     if (publicChitekoEnabled()&&chitekoDesktop()&&!window.UTD_CHITEKO_NEWS_FEED) {
-      return ensurePublicChitekoFeed().then(()=> /^#\/news\/article(?:\/|$)/.test(location.hash)?false:showReadyChitekoNotice());
+      return ensurePublicChitekoFeed().then(()=> chitekoNoticeSuppressed()?false:showReadyChitekoNotice());
     }
     return showReadyChitekoNotice();
   }
   function showReadyChitekoNotice() {
+    if (chitekoNoticeSuppressed()) return false;
     const feed = readChitekoFeed();
     if (!feed) return showMatchdayPopupIfNeeded();
     syncChitekoNavigation();
@@ -25216,11 +25220,12 @@
     const showNews = getHidden(newsKey) !== revision;
     if (!showNews && !matches.length) return false;
     const retry = () => {
+      if (chitekoNoticeSuppressed()) return false;
       completedAutomaticNotices.delete('matchday');
       enqueueAutomaticNotice('matchday',30,250,showMatchdayOrChitekoNotice);
       return false;
     };
-    const fallback = () => automaticModalBusy() || document.hidden ? retry() : showMatchdayPopupIfNeeded();
+    const fallback = () => chitekoNoticeSuppressed() ? false : (automaticModalBusy() || document.hidden ? retry() : showMatchdayPopupIfNeeded());
     return (async () => {
       let popup=null, timer;
       try {
@@ -25228,6 +25233,7 @@
         const url='./chiteko-news-popup.js'+(version?'?v='+encodeURIComponent(version):'');
         const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Chiteko notice load timed out')),4000);});
         const mod=await Promise.race([import(url),timeout]);
+        if (chitekoNoticeSuppressed()) return false;
         if (automaticModalBusy() || document.hidden) return retry();
         if (kstDateKey(Date.now())!==today) return retry();
         if (!window.matchMedia('(min-width: 1024px)').matches) return fallback();
@@ -25236,7 +25242,7 @@
           crestByTeam:feed.crestByTeam||{},preview:feed.preview===true,
           matchday:{date:today,matches},
           onNavigate:({id})=>prepareChitekoHub({articleId:id}),
-          canOpen:()=>!automaticModalBusy()&&!document.hidden&&kstDateKey(Date.now())===today&&window.matchMedia('(min-width: 1024px)').matches,
+          canOpen:()=>!chitekoNoticeSuppressed()&&!automaticModalBusy()&&!document.hidden&&kstDateKey(Date.now())===today&&window.matchMedia('(min-width: 1024px)').matches,
           onClose:({news,matchday})=>{
             // Preview must not consume real dismissal keys.
             if (feed.preview!==true) {
