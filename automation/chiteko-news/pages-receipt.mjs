@@ -120,7 +120,7 @@ async function verifyPages(pending,options={}){
 // Read-only with respect to GitHub and Pages. A failed read leaves the same
 // reservation available for another attempt, including after process restart.
 export async function reconcilePagesPublication(store,options){
- const old=store.read();
+ const old=await store.read();
  const pending=pendingPublication(old.state);
  if(!pending)return old;
  const receipt=await verifyPages(pending,options);
@@ -131,10 +131,10 @@ export async function reconcilePagesPublication(store,options){
  for(const {id} of [...articles,...archive])next.firstPublished[id]??=receipt.availableAt;
  next.sequence++;
  validateCheckpoint(next);
- try{return store.commit(next,{expectedHead:old.head,expectedSequence:old.state.sequence});}
+ try{return await store.commit(next,{expectedHead:old.head,expectedSequence:old.state.sequence});}
  catch(error){
   if(!(error instanceof CheckpointConflict))throw error;
-  const current=store.read();
+  const current=await store.read();
   if(current.state.publicationReceipt?.digest===pending.digest)return current;
   throw error;
  }
