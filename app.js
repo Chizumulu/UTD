@@ -755,6 +755,7 @@
   const automaticNotices = new Map();
   const completedAutomaticNotices = new Set();
   let automaticNoticeTimer = null;
+  let automaticNoticePending = false;
   let automaticNoticeReady = false;
   let pwaBannerActive = false;
   let nativeInstallPending = false;
@@ -777,7 +778,7 @@
   }
 
   function scheduleAutomaticNotices(delay = 250) {
-    if (!automaticNoticeReady || automaticNoticeTimer !== null || !automaticNotices.size) return;
+    if (!automaticNoticeReady || automaticNoticePending || automaticNoticeTimer !== null || !automaticNotices.size) return;
     automaticNoticeTimer = setTimeout(() => {
       automaticNoticeTimer = null;
       const installBanner = document.getElementById('pwaInstallBanner');
@@ -791,7 +792,17 @@
       if (Date.now() < next.due) { scheduleAutomaticNotices(Math.min(1000, next.due-Date.now())); return; }
       automaticNotices.delete(next.key);
       completedAutomaticNotices.add(next.key);
-      try { next.show(); } catch (error) { console.warn('Automatic notice failed:', next.key, error); }
+      try {
+        const pending = next.show();
+        if (pending && typeof pending.then === 'function') {
+          automaticNoticePending = true;
+          Promise.resolve(pending).catch(error => console.warn('Automatic notice failed:', next.key, error)).finally(() => {
+            automaticNoticePending = false;
+            scheduleAutomaticNotices();
+          });
+          return;
+        }
+      } catch (error) { console.warn('Automatic notice failed:', next.key, error); }
       scheduleAutomaticNotices();
     }, delay);
   }
@@ -24977,7 +24988,8 @@
                 homeEn: cm.home, homeKo: koOf(cm.home, cm.homeKo),
                 awayEn: cm.away, awayKo: koOf(cm.away, cm.awayKo),
                 kickoffDate: cm.date, kickoffTime: cm.time,
-                homeScore: cm.homeScore, awayScore: cm.awayScore
+                homeScore: cm.homeScore, awayScore: cm.awayScore,
+                winnerSide: cm.winnerSide, forfeit: cm.forfeit, pso: cm.pso
               },
               ms: ms || 0,
               pos: 0,
@@ -25008,6 +25020,78 @@
     const img = logo ? `<img src="${escapeHtml(logo)}" alt="" loading="lazy" onerror="this.style.display='none'">` : '';
     const label = `<span class="lbl" data-en="${escapeHtml(nameEn)}" data-ko="${escapeHtml(nameKo)}">${escapeHtml(isKorean ? nameKo : nameEn)}</span>`;
     return `<div class="matchday-popup-team is-${side}">${side === 'home' ? label + img : img + label}</div>`;
+  }
+
+  // 3-G: the real publication provider is intentionally absent until 3-H.
+  // Only an explicitly supplied, verified feed may activate the desktop combined dialog.
+  // No polling, storage writes to the publication ledger or initial asset request here.
+  function showMatchdayOrChitekoNotice() {
+    const feed = window.UTD_CHITEKO_NEWS_FEED;
+    if (!feed || !window.matchMedia('(min-width: 1024px)').matches) return showMatchdayPopupIfNeeded();
+    const today = kstDateKey(Date.now());
+    const getHidden = key => { try { return localStorage.getItem(key); } catch { return null; } };
+    const list = getHidden(MATCHDAY_POPUP_KEY) === today ? [] : collectTodayMatches();
+    const leagueLabel = it => [wkKo(it.pos), wkEn(it.pos, 'Week', ' ')];
+    const matches = list.map(it => {
+      const m = it.m, label = it.cup ? [[it.cup.compKo,it.cup.roundKo].filter(Boolean).join(' · '),[it.cup.compEn,it.cup.roundEn].filter(Boolean).join(' · ')] : leagueLabel(it);
+      const hasScore = [m.homeScore,m.awayScore].every(x=>Number.isInteger(x)&&x>=0);
+      const kst = it.ms ? new Date(it.ms + KST_OFFSET_MS) : null;
+      const kt = kst ? String(kst.getUTCHours()).padStart(2,'0')+':'+String(kst.getUTCMinutes()).padStart(2,'0') : '';
+      const cat = m.kickoffTime || '';
+      return {homeEn:m.homeEn,homeKo:m.homeKo,awayEn:m.awayEn,awayKo:m.awayKo,
+        homeCrest:getTeamLogo(m.homeEn),awayCrest:getTeamLogo(m.awayEn),
+        club:isMyTeamName(m.homeEn,m.homeKo)||isMyTeamName(m.awayEn,m.awayKo),
+        labelKo:label[0],labelEn:label[1],timeKo:cat&&kt?kt+' KST ('+cat+' CAT)':'시간 미정',
+        timeEn:cat?cat+' CAT':'Time TBD',score:hasScore?[m.homeScore,m.awayScore]:null,
+        winnerSide:m.winnerSide||null,forfeit:!!m.forfeit,pso:m.pso||null};
+    });
+    const newsKey = 'nrfa-chiteko-news-seen-v1';
+    const revision = typeof feed.revision === 'string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(feed.revision) ? feed.revision : null;
+    if (!revision || !Array.isArray(feed.articles) || !Array.isArray(feed.archive)) return showMatchdayPopupIfNeeded();
+    const showNews = getHidden(newsKey) !== revision;
+    if (!showNews && !matches.length) return false;
+    const retry = () => {
+      completedAutomaticNotices.delete('matchday');
+      enqueueAutomaticNotice('matchday',30,250,showMatchdayOrChitekoNotice);
+      return false;
+    };
+    const fallback = () => automaticModalBusy() || document.hidden ? retry() : showMatchdayPopupIfNeeded();
+    return (async () => {
+      let popup=null, timer;
+      try {
+        const version=ASSET_VERSIONS.app;
+        const url='./chiteko-news-popup.js'+(version?'?v='+encodeURIComponent(version):'');
+        const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Chiteko notice load timed out')),4000);});
+        const mod=await Promise.race([import(url),timeout]);
+        if (automaticModalBusy() || document.hidden) return retry();
+        if (kstDateKey(Date.now())!==today) return retry();
+        if (!window.matchMedia('(min-width: 1024px)').matches) return fallback();
+        popup=mod.createChitekoNewsPopup({
+          articles:showNews?feed.articles:[],archive:feed.archive,language:isKorean?'ko':'en',
+          crestByTeam:feed.crestByTeam||{},preview:feed.preview===true,
+          matchday:{date:today,matches},
+          canOpen:()=>!automaticModalBusy()&&!document.hidden&&kstDateKey(Date.now())===today&&window.matchMedia('(min-width: 1024px)').matches,
+          onClose:({news,matchday})=>{
+            // Preview must not consume real dismissal keys.
+            if (feed.preview!==true) {
+              try {
+                if(news)localStorage.setItem(newsKey,revision);
+                if(matchday)localStorage.setItem(MATCHDAY_POPUP_KEY,today);
+              } catch {}
+            }
+            popup.destroy();
+            scheduleAutomaticNotices(0);
+          }
+        });
+        const opened=await Promise.race([popup.open(),timeout]);
+        if (!opened) {popup.destroy();return fallback();}
+        return true;
+      } catch(error) {
+        if(popup)popup.destroy();
+        console.warn('Chiteko notice fallback:',error);
+        return fallback();
+      } finally {clearTimeout(timer);}
+    })();
   }
 
   function showMatchdayPopupIfNeeded() {
@@ -25125,7 +25209,7 @@
       // Keep the first acknowledgement immediate, then wait until its closing animation ends.
       showDisclaimerIfNeeded();
       enqueueAutomaticNotice('news', 20, 0, showNewsPopupIfNeeded);
-      enqueueAutomaticNotice('matchday', 30, 0, showMatchdayPopupIfNeeded);
+      enqueueAutomaticNotice('matchday', 30, 0, showMatchdayOrChitekoNotice);
     }
     startAutomaticNotices();
     initScrollFadeHints();
