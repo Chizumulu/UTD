@@ -1,7 +1,7 @@
 {
   "id": "faCup2627",
   "year": 2026,
-  "updatedAt": "2026-11-26",
+  "updatedAt": "2026-11-30",
   "nameKo": "26/27 대통령배 FA컵",
   "nameEn": "26/27 Presidential FA Cup",
   "organizerKo": "FAM",
@@ -882,7 +882,9 @@
           "awayKo": "찬다말레 FC",
           "date": "2026-11-29",
           "time": "15:00",
-          "venueEn": "Lupaso Ground"
+          "venueEn": "Lupaso Ground",
+          "winnerSide": "away",
+          "winnerSource": "FAM Northern Region 2nd play-offs fixture notice (Chandamale listed as qualifier)"
         }
       ]
     },
@@ -895,14 +897,22 @@
           "home": "Santos FC",
           "homeKo": "산투스 FC",
           "away": "Likoma Stars FC",
-          "awayKo": "리코마 스타스 FC"
+          "awayKo": "리코마 스타스 FC",
+          "date": "2026-12-07",
+          "time": "15:00",
+          "venueEn": "Rumphi",
+          "venueKo": "룸피"
         },
         {
           "id": "north-playoff-2-brazil",
           "home": "Brazil Vuwa FC",
           "homeKo": "브라질 부와 FC",
           "away": "Blue Spot FC",
-          "awayKo": "블루 스팟 FC"
+          "awayKo": "블루 스팟 FC",
+          "date": "2026-12-06",
+          "time": "15:00",
+          "venueEn": "Masamba Asiyana",
+          "venueKo": "마삼바 아시야나"
         },
         {
           "id": "north-playoff-2-karonga",
@@ -910,7 +920,11 @@
           "homeKo": "카롱가 파이리츠 FC",
           "away": "Emazwini / Chandamale winner",
           "awayKo": "에마즈위니 / 찬다말레 승자",
-          "awayWinnerOf": "north-playoff-1"
+          "awayWinnerOf": "north-playoff-1",
+          "date": "2026-12-06",
+          "time": "15:00",
+          "venueEn": "Chisumbu",
+          "venueKo": "치숨부"
         }
       ]
     },
