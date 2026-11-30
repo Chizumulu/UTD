@@ -33,3 +33,16 @@ test('ranking keeps club priority and nonclub representation',()=>{const f={club
 test('canonical order and stale predecessor',()=>{assert.equal(fingerprint({a:1,b:2}),fingerprint({b:2,a:1}));const p=s(input());assert.throws(()=>s(input(),p,A));});
 test('nonclub scorer and lineup never emitted',()=>{const f=s(input({...fixture,homeEn:'Third FC',homeScore:1,awayScore:0,scorersHome:'Player'})).facts[0];assert.equal(f.club,false);assert.equal(f.scorers,null);assert.equal(f.lineup,null);});
 test('actual repository snapshot: valid fixtures and historical video links; deterministic replay',()=>{const x=readSiteFile();const p=baseline(x);assert.ok(p.facts.filter(f=>f.competition==='league').length>=200);assert.ok(p.facts.filter(f=>f.competition==='mmbelwaCup').length>=29);const fa=p.facts.find(f=>f.id==='faCup2627:north-playoff-1');assert.equal(fa.result.kind,'winner-only');assert.equal(fa.result.score,null);assert.ok(p.facts.filter(f=>f.kind==='video').length>=7);assert.equal(new Set(p.facts.map(f=>f.id)).size,p.facts.length);assert.deepEqual(diff(p,s(x,p)),[]);console.log(JSON.stringify({facts:p.facts.length,league:p.facts.filter(f=>f.competition==='league').length,fa:p.facts.filter(f=>f.competition==='faCup2627').length,mmbelwa:p.facts.filter(f=>f.competition==='mmbelwaCup').length,videos:p.facts.filter(f=>f.kind==='video').length,issues:p.issues}));});
+
+test('ambiguous makeup round preserves registered video without inventing match',()=>{
+ const other={...fixture,fixtureId:'utd-2026.club.third',awayEn:'Third FC',homeScore:3,awayScore:0,forfeit:true};
+ const p=baseline(input());
+ const n=s(input(fixture,{roundsData:{round1:[fixture,other]},matchHighlights:{round1:'https://youtu.be/'+video.id}}),p);
+ const f=n.facts.find(x=>x.kind==='video');assert.ok(f);assert.equal(f.registered,true);assert.deepEqual(f.fixtureIds,[]);assert.ok(n.issues.some(x=>x.code==='ambiguous-highlight-round'));
+});
+test('actual registered highlight IDs are all preserved',()=>{
+ const x=readSiteFile(),p=baseline(x);
+ const ids=new Set(p.facts.filter(f=>f.kind==='video').map(f=>f.videoId));
+ for(const url of Object.values(x.matchHighlights))assert.ok(ids.has(youtubeId(url)),url);
+ const f=p.facts.find(f=>f.videoId==='zA_9akefq5M');assert.equal(f.registered,true);assert.deepEqual(f.fixtureIds,[]);
+});

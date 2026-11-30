@@ -77,6 +77,7 @@ function matchFact(m,{id,competition,round,cup,knownTeams,lineup}){
   const scorer=club && result?.kind==='score' && result.score[clubSide==='home'?0:1]>0
     ? {text:scorerText(m[clubSide==='home'?'scorersHome':'scorersAway']),records:cup?scorerList(m.chizumuluScorers):null} : null;
   return {id,kind:'match',competition,round,home:resolved?home:null,away:resolved?away:null,
+    homeKo:resolved?clean(m.homeKo)||null:null,awayKo:resolved?clean(m.awayKo)||null:null,
     club:!!club,resolved,date:date(cup?m.date:m.kickoffDate),time:time(cup?m.time:m.kickoffTime),
     venue:cup?clean(m.venueEn)||null:null,postponed:!!m.postponed,result,
     scorers:scorer&&(scorer.text||scorer.records)?scorer:null,
@@ -96,10 +97,10 @@ function uniqueFacts(rows,issues){
 // A successful read may have an empty feed; a failed read must be passed as undefined.
 // Never infer disappearance/deletion from the bounded RSS window.
 export function normalizeVideoFeed(xml) {return parseFeed(xml);}
-function videoRecord(id,meta,links){
+function videoRecord(id,meta,links,registered){
   return {id:'video:'+id,kind:'video',competition:'video',club:true,videoId:id,
     title:meta?.title||null,uploadedAt:meta?.uploadedAt||null,
-    registered:links.length>0,fixtureIds:links.sort(cmp),
+    registered,fixtureIds:links.sort(cmp),
     url:'https://www.youtube.com/watch?v='+id};
 }
 export function snapshot(input,{previous=null,observedAt}={}){
@@ -142,7 +143,7 @@ export function snapshot(input,{previous=null,observedAt}={}){
   for(const [round,url] of Object.entries(input.matchHighlights||{})){
     const ids=[...new Set(roundClub.get(round)||[])].filter(id=>validIds.has(id));
     if(ids.length===1)link(url,ids[0]);
-    else issues.push({code:'ambiguous-highlight-round',round});
+    else { link(url,null); issues.push({code:'ambiguous-highlight-round',round}); }
   }
   const prior=new Map((previous?.facts||[]).filter(f=>f.kind==='video').map(f=>[f.videoId,f]));
   const meta=new Map();
@@ -162,8 +163,8 @@ export function snapshot(input,{previous=null,observedAt}={}){
     const validLinks=[...(links.get(id)||[])].filter(k=>validIds.has(k));
     // Multiple fixtures are ambiguous, retain the video but no inferred match association.
     if(validLinks.length>1)issues.push({code:'ambiguous-video-fixture',id});
-    if(!observed&&!validLinks.length)continue;
-    const rec=videoRecord(id,observed,validLinks.length===1?validLinks:[]);
+    if(!observed&&!links.has(id))continue;
+    const rec=videoRecord(id,observed,validLinks.length===1&&!links.get(id)?.has(null)?validLinks:[],links.has(id));
     videos.push(rec);
   }
   return {version:1,cutoff,observedAt:at,facts:[...matches,...videos].sort(byKey),issues};
