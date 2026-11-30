@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Validate and deploy GitHub Pages']
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
   actions: read
@@ -12,13 +16,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.repository == 'Chizumulu/UTD' && github.ref == 'refs/heads/main' && vars.CHITEKO_NEWS_ENABLED == 'true'
+    if: github.repository == 'Chizumulu/UTD' && github.ref == 'refs/heads/main' && vars.CHITEKO_NEWS_ENABLED == 'true' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == 'Chizumulu/UTD'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: chiteko-news-production
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/heads/main
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
