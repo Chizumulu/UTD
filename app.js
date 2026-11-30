@@ -1241,7 +1241,7 @@
   function cupAnnouncedLineupHtml(m) {
     if (typeof announcedMatchLineups === 'undefined') return '';
     if (!m.date || m.postponed || m.forfeit) return '';
-    if (m.homeScore != null && m.awayScore != null) return '';
+    if (cupCompleted(m)) return '';
 
     const candidates = Object.values(announcedMatchLineups).filter(a =>
       a.competition === 'faCup2627' &&
@@ -1314,11 +1314,12 @@
       return '<span class="rmd-logo cup-logo-fb" aria-hidden="true">' + cupEsc(String(full || en || '?').trim().charAt(0).toUpperCase()) + '</span>';
     };
     const iAmHome = isMyTeamName(m.home, m.homeKo);
-    const played = m.homeScore != null && m.awayScore != null;
+    const played = cupCompleted(m);
+    const scored = cupHasScore(m);
     const roundLbl = ko ? (r.labelKo || r.labelEn) : (r.labelEn || r.labelKo);
     const homeName = noFc(ko ? (m.homeKo || m.home) : m.home), awayName = noFc(ko ? (m.awayKo || m.away) : m.away);
-    const homeWin = played && (m.homeScore > m.awayScore || (m.homeScore === m.awayScore && /^\d+\s*:\s*\d+$/.test(m.pso || '') && +m.pso.split(':')[0] > +m.pso.split(':')[1]));
-    const awayWin = played && !homeWin && (m.awayScore > m.homeScore || (m.homeScore === m.awayScore && /^\d+\s*:\s*\d+$/.test(m.pso || '') && +m.pso.split(':')[1] > +m.pso.split(':')[0]));
+    const homeWin = cupWinnerSide(m) === 'home';
+    const awayWin = cupWinnerSide(m) === 'away';
     // 포스터에서 가져온 팀 순서는 홈·원정이 확정되기 전까지 사용하지 않습니다.
     const isFaCup = getSelectedCup()?.id === 'faCup2627';
     const isMine = iAmHome || isMyTeamName(m.away, m.awayKo);
@@ -1341,7 +1342,9 @@
 
     // 가운데: 종료는 "스코어 · 종료 · 스코어", 일정이 없으면 "일정 미정", 있으면 "예정"
     let mid;
-    if (played) {
+    if (cupWinnerOnly(m)) {
+      mid = '<span class="rmd-num rmd-num-home' + (homeWin ? ' is-win' : ' is-lose') + '">' + cupSideResult(m, 'home', ko) + '</span>' + matchStatusBadge('finished', 'rmd-status', ko) + '<span class="rmd-num rmd-num-away' + (awayWin ? ' is-win' : ' is-lose') + '">' + cupSideResult(m, 'away', ko) + '</span>';
+    } else if (scored) {
       mid = '<span class="rmd-num rmd-num-home' + (homeWin ? ' is-win' : (awayWin ? ' is-lose' : '')) + '">' + m.homeScore + '</span>' +
         matchStatusBadge('finished', 'rmd-status', ko) +
         '<span class="rmd-num rmd-num-away' + (awayWin ? ' is-win' : (homeWin ? ' is-lose' : '')) + '">' + m.awayScore + '</span>' +
@@ -1365,9 +1368,9 @@
         autoGoals.map(g => cupEsc(g.name) +
           (g.count > 1 ? ' (' + g.count + ')' : '')).join(', ')
       : '';
-    const homeSc = played
+    const homeSc = scored
       ? (scorerHtml(m.scorersHome) || (iAmHome ? autoSc : '')) : '';
-    const awaySc = played
+    const awaySc = scored
       ? (scorerHtml(m.scorersAway) ||
          (isMyTeamName(m.away, m.awayKo) ? autoSc : '')) : '';
     const hasSc = !!(homeSc || awaySc);
@@ -1426,11 +1429,12 @@
       const name = home ? m.away : m.home;
       const team = leagueData.find(t => t.nameEn === name);
       const opponent = ko ? (home ? m.awayKo : m.homeKo) || team?.nameKo || name : name;
-      const played = Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore);
+      const played = cupCompleted(m);
       const [homePens, awayPens] = /^\d+\s*:\s*\d+$/.test(m.pso || '') ? m.pso.split(':').map(Number) : [0, 0];
-      const difference = played ? (m.homeScore - m.awayScore || homePens - awayPens) * (home ? 1 : -1) : 0;
+      const winner = cupWinnerSide(m);
+      const difference = winner ? (winner === (home ? 'home' : 'away') ? 1 : -1) : 0;
       const state = !played ? 'next' : difference > 0 ? 'won' : difference < 0 ? 'lost' : 'played';
-      const score = played ? (home ? `${m.homeScore}–${m.awayScore}` : `${m.awayScore}–${m.homeScore}`) : '';
+      const score = cupHasScore(m) ? (home ? `${m.homeScore}–${m.awayScore}` : `${m.awayScore}–${m.homeScore}`) : '';
       const round = planned.find(item => item.labelKo && item.labelKo === r.labelKo || item.labelEn && item.labelEn === r.labelEn) || r;
       Object.assign(steps.get(roundKey(round)), { opponent, state, score, penalties: difference && homePens !== awayPens && m.homeScore === m.awayScore });
     }
@@ -1505,7 +1509,7 @@
     }
     const homeScore = row.querySelector('.rmd-num-home')?.textContent;
     const awayScore = row.querySelector('.rmd-num-away')?.textContent;
-    const result = homeScore != null && awayScore != null ? { homeScore: Number(homeScore), awayScore: Number(awayScore) } : undefined;
+    const result = homeScore != null && awayScore != null && /^\d+$/.test(homeScore) && /^\d+$/.test(awayScore) ? { homeScore: Number(homeScore), awayScore: Number(awayScore) } : undefined;
     openMatchCompareModal(home.nameEn, home.nameKo, away.nameEn, away.nameKo, null, result, options);
   });
   // 말라위(CAT, UTC+2) 현지 시간 → KST(UTC+9): +7시간. 자정을 넘기면 '다음날'/'+1d'를 붙입니다. 날짜·시간이 없으면 ''.
@@ -1516,6 +1520,16 @@
     const hhmm = String(k.getUTCHours()).padStart(2, '0') + ':' + String(k.getUTCMinutes()).padStart(2, '0');
     return (k.getUTCDate() !== +d[3] ? (ko ? '다음날 ' : '+1d ') : '') + hhmm + ' KST';
   }
+  function cupHasScore(m) {
+    return Number.isSafeInteger(m?.homeScore) && Number.isSafeInteger(m?.awayScore) && m.homeScore >= 0 && m.awayScore >= 0;
+  }
+  function cupWinnerOnly(m) { return !cupHasScore(m) && Boolean(cupWinnerSide(m)); }
+  function cupCompleted(m) { return !m?.postponed && (cupHasScore(m) || cupWinnerOnly(m)); }
+  function cupSideResult(m, side, ko = isKorean) {
+    return cupWinnerSide(m) === side ? (ko ? '승' : 'W') : (ko ? '패' : 'L');
+  }
+  function cupDisplayScore(m, side) { return cupWinnerOnly(m) ? cupSideResult(m, side) : m?.[side + 'Score']; }
+
   function cupBracketTeamHtml(tiers, nameEn, nameKo, score, isWin, rankHtml = '') {
     const ko = isKorean;
     if (!nameEn) return '<div class="cup-br-team is-tbd"><span class="cup-br-name">' + (ko ? '미정' : 'TBD') + '</span></div>';
@@ -1560,7 +1574,7 @@
       if (typeof name==='string' && name.includes(' / ')) {
         return '<div class="cup-br-team is-tbd"><i class="cup-br-dot"></i><span class="cup-br-name" title="'+cupEsc(localized)+'">'+cupEsc(localized)+'</span></div>';
       }
-      return cupBracketTeamHtml(tiers,name,m[side+'Ko'],m[side+'Score'],cupWinnerSide(m)===side,mmbelwaRankHtml(name,ranks,ko,!tiers.has(name)));
+      return cupBracketTeamHtml(tiers,name,m[side+'Ko'],cupDisplayScore(m,side),cupWinnerSide(m)===side,mmbelwaRankHtml(name,ranks,ko,!tiers.has(name)));
     };
     const box=(m,x,cy,playoffLabel='')=>{
       const venue=ko?(m.venueKo||m.venueEn):(m.venueEn||m.venueKo);
@@ -1652,7 +1666,7 @@
     const box = function (m, x, yc) {
       const w = cupWinnerSide(m);
       return '<div class="cup-br-match cup-rd-box" style="left:' + x + '%;top:' + (yc - MH / 2) + 'px;width:' + PW + '%">' +
-        row(m.home, m.homeKo, m.homeScore, w === 'home') + row(m.away, m.awayKo, m.awayScore, w === 'away') + metaHtml(m) + '</div>';
+        row(m.home, m.homeKo, cupDisplayScore(m, 'home'), w === 'home') + row(m.away, m.awayKo, cupDisplayScore(m, 'away'), w === 'away') + metaHtml(m) + '</div>';
     };
     const hl = function (x1, x2, y) { return '<i class="cup-rd-l" style="left:' + x1 + '%;top:' + (y - 1) + 'px;width:' + (x2 - x1) + '%;height:2px"></i>'; };
     const x1 = 0, x2 = PW + PG, x3 = 2 * (PW + PG), x4 = 3 * (PW + PG);
@@ -1707,12 +1721,7 @@
     const found = function (def) {
       return (c.rounds || []).find(function (r) { return r && (r.labelKo === def.labelKo || r.labelEn === def.labelEn); });
     };
-    const winnerSide = function (m) {
-      if (!m || m.homeScore == null || m.awayScore == null) return '';
-      if (m.homeScore !== m.awayScore) return m.homeScore > m.awayScore ? 'h' : 'a';
-      if (m.pso && /^\d+\s*:\s*\d+$/.test(m.pso)) { const p = m.pso.split(':').map(Number); return p[0] > p[1] ? 'h' : (p[1] > p[0] ? 'a' : ''); }
-      return '';
-    };
+    const winnerSide = m => ({home:'h', away:'a'})[cupWinnerSide(m)] || '';
     const row = (nameEn, nameKo, score, isWin) => cupBracketTeamHtml(tiers, nameEn, nameKo, score, isWin);
     let cols = '';
     defs.forEach(function (def, di) {
@@ -1722,8 +1731,8 @@
         const m = ms[i], w = winnerSide(m);
         const ent = !m && def.entrants && def.entrants[i];
         cells += '<div class="cup-br-cell"><div class="cup-br-match' + (def.count === 1 ? ' is-final' : '') + '">' +
-          (ent ? row(ent.en, ent.ko, null, false) : row(m && m.home, m && m.homeKo, m && m.homeScore, w === 'h')) +
-          row(m && m.away, m && m.awayKo, m && m.awayScore, w === 'a') + '</div></div>';
+          (ent ? row(ent.en, ent.ko, null, false) : row(m && m.home, m && m.homeKo, cupDisplayScore(m, 'home'), w === 'h')) +
+          row(m && m.away, m && m.awayKo, cupDisplayScore(m, 'away'), w === 'a') + '</div></div>';
       }
       cols += '<div class="cup-br-col' + (di === defs.length - 1 ? ' is-last' : '') + '"><div class="cup-br-head"><b>' + cupEsc(ko ? def.labelKo : def.labelEn) +
         '</b><small>' + cupEsc(ko ? def.dateKo : def.dateEn) + '</small></div><div class="cup-br-cells">' + cells + '</div></div>';
@@ -1972,8 +1981,8 @@
       rounds.forEach(function (r) {
         rhtml += '<section class="cup-round' + (isMmbelwaDraw ? ' cup-mmbelwa-round' : '') + '"><h3 class="cup-round-title">' + cupEsc(ko ? (r.labelKo || r.labelEn) : (r.labelEn || r.labelKo)) + '</h3><div class="cup-match-list">';
         r.matches.forEach(function (m) {
-          const played = m.homeScore != null && m.awayScore != null;
-          const mid = played
+          const played = cupHasScore(m);
+          const mid = cupWinnerOnly(m) ? '<div class="cup-score">' + cupSideResult(m, 'home', ko) + ' : ' + cupSideResult(m, 'away', ko) + '</div>' : played
             ? '<div class="cup-score">' + m.homeScore + ' : ' + m.awayScore + (m.pso ? '<small>PSO ' + cupEsc(m.pso) + '</small>' : '') + '</div>'
             : '<div class="cup-when">' + cupEsc(m.date || 'TBD') + (m.time ? '<br>' + cupEsc(m.time) + (cupKstLabel(m, ko) ? ' <span class="cup-when-sep">|</span> <span class="cup-when-kst">' + cupEsc(cupKstLabel(m, ko)) + '</span>' : '') : '') + '</div>';
           const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
@@ -4403,7 +4412,7 @@
     (Array.isArray(cup.rounds) ? cup.rounds : []).forEach(function (r) {
       ((r && r.matches) || []).forEach(function (m) {
         if (!m || !m.home || !m.away || !m.date) return;
-        if (m.homeScore != null && m.awayScore != null) return; // 이미 끝난 경기
+        if (cupCompleted(m)) return; // 이미 끝난 경기
         const iAmHome = isMyTeamName(m.home, m.homeKo);
         if (!iAmHome && !isMyTeamName(m.away, m.awayKo)) return;
         const oppEn = iAmHome ? m.away : m.home;
@@ -6592,7 +6601,7 @@
     };
     if (elim) { info.stage = ko ? '탈락' : 'Eliminated'; return info; }
     const next = listMyCupFixtures(cup)[0] || null;
-    const undated = nmcMyMatches(cup).find(({ m }) => m.home && m.away && m.homeScore == null && m.awayScore == null && !m.date);
+    const undated = nmcMyMatches(cup).find(({ m }) => m.home && m.away && !cupCompleted(m) && !m.date);
     if (next) {
       info.stage = stageText({ ko: next.roundLabelKo, en: next.roundLabelEn }) || info.stage;
       info.opp = ko ? next.oppKo : next.oppEn;
@@ -6703,7 +6712,7 @@
     const fixtures = listMyCupFixtures(cup);
     const next = fixtures[0] || null;
     const mine = nmcMyMatches(cup);
-    const undatedNext = mine.find(({ m }) => m.home && m.away && m.homeScore == null && m.awayScore == null && !m.date);
+    const undatedNext = mine.find(({ m }) => m.home && m.away && !cupCompleted(m) && !m.date);
     let stage = 0, eliminated = false, stageTitle = '', stageSub = '';
     const region = nmcMyRegion(cup);
     if (next) {
@@ -6720,7 +6729,9 @@
       const si = nmcStageIdx((last.r.labelKo || '') + ' ' + (last.r.labelEn || ''));
       if (si >= 0) stage = si;
       const m = last.m;
-      if (m.homeScore != null && m.awayScore != null) {
+      if (cupWinnerOnly(m)) {
+        eliminated = cupWinnerSide(m) !== (isMyTeamName(m.home, m.homeKo) ? 'home' : 'away');
+      } else if (cupHasScore(m)) {
         const iAmHome = isMyTeamName(m.home, m.homeKo);
         let myW = iAmHome ? m.homeScore > m.awayScore : m.awayScore > m.homeScore;
         const draw = m.homeScore === m.awayScore;
@@ -22407,7 +22418,7 @@
       homeEn: m.home, homeKo: m.homeKo || home?.nameKo || m.home,
       awayEn: m.away, awayKo: m.awayKo || away?.nameKo || m.away,
       kickoffDate: m.date, kickoffTime: m.time, venueKo: m.venueKo, venueEn: m.venueEn,
-      homeScore: m.homeScore, awayScore: m.awayScore, forfeit: m.forfeit, pso: m.pso,
+      homeScore: m.homeScore, awayScore: m.awayScore, winnerSide: m.winnerSide, forfeit: m.forfeit, pso: m.pso,
       scorersHome: m.scorersHome || (iAmHome ? autoScorers : ''),
       scorersAway: m.scorersAway || (isMyTeamName(m.away, m.awayKo) ? autoScorers : ''),
       cupVenue: cupMyVenueType(cup.id === 'faCup2627', m, iAmHome)
@@ -22425,6 +22436,7 @@
     const home = isKorean ? match.homeKo : match.homeEn;
     const away = isKorean ? match.awayKo : match.awayEn;
     const cup = match.comp === 'cup';
+    const winnerOnly = cup && cupWinnerOnly(match);
     document.getElementById('matchDetailTitle').textContent = linkedFixtureHeading(match);
     const played = Number.isInteger(match.homeScore) && Number.isInteger(match.awayScore);
     const pending = cup || played ? null : pendingLeagueResultForFixture(match);
@@ -22437,7 +22449,7 @@
     let status;
     if (match.forfeit) {
       status = isKorean ? '몰수 경기' : 'Forfeit';
-    } else if (played || pending) {
+    } else if (played || pending || winnerOnly) {
       status = matchStatusBadge('finished', '');
     } else if (live) {
       status = escapeHtml(leagueLiveRefreshFailed && !live.ended
@@ -22453,10 +22465,10 @@
     const knownLineup = !cup && played && (mineHome || isMyTeamName(match.awayEn, match.awayKo))
       && isMatchDetailAvailable(match.roundKey, mineHome ? match.awayKo : match.homeKo, match.forfeit);
     const preview = !cup && !played && !pending && !live && !inLiveWindow && fixtureHasPreview(match) ? matchPreviewHtml(match) : '';
-    const scoreText = score ? `${score.home ?? '–'} : ${score.away ?? '–'}` : '';
-    const note = cup ? (match.pso ? 'PSO ' + match.pso : '') : played ? recordedLeagueResultText() : pending ? pendingLeagueResultText() : live ? leagueLiveRefreshText() : '';
+    const scoreText = winnerOnly ? cupSideResult(match, 'home') + ' : ' + cupSideResult(match, 'away') : score ? `${score.home ?? '–'} : ${score.away ?? '–'}` : '';
+    const note = cup ? (winnerOnly ? (isKorean ? '스코어 미확인' : 'Score unconfirmed') : match.pso ? 'PSO ' + match.pso : '') : played ? recordedLeagueResultText() : pending ? pendingLeagueResultText() : live ? leagueLiveRefreshText() : '';
     const info = [[isKorean ? '일시' : 'Kickoff', kickoff], [isKorean ? '구장' : 'Venue', venue && escapeHtml((isKorean ? venue.nameKo : venue.nameEn) || '')]].filter(([, value]) => value);
-    const goals = teams.filter(([, , scorers]) => scorers && scorers !== '없음');
+    const goals = winnerOnly ? [] : teams.filter(([, , scorers]) => scorers && scorers !== '없음');
     const crest = (nameEn, name) => {
       const logo = cup ? cupLogoSrc(nameEn) : getTeamLogo(nameEn);
       return logo ? `<img class="team-logo fixture-info-crest" src="${escapeHtml(logo)}" data-en-name="${escapeHtml(nameEn)}" alt="" decoding="async">`
