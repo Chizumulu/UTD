@@ -684,3 +684,27 @@ test('rejection survives an API outage and sends one status without resending a 
   assert.match(msgs[0].body.text.body,/자료를 가져오지 못했습니다/);
  });
 });
+
+test('approved correction inserts multiple Korean names safely without changing goal counts',async t=>{
+ const tmp=await mkdtemp(join(tmpdir(),'utd-korean-enrichment-'));
+ const dataPath=join(tmp,'data.js'),proposalPath=join(tmp,'proposal.json');
+ t.after(async()=>{await unlink(dataPath);await unlink(proposalPath);await rmdir(tmp)});
+ const script=fileURLToPath(new URL('./apply-approved-proposal.mjs',import.meta.url));
+ const source=saturdayStored+'\nconst playerDirectory = {"ALAN PHIRI":{nameKo:"알란 피리",nameEn:"Alan Phiri"},"OTHER SAKA":{nameKo:"아더 사카",nameEn:"Other Saka"},"CHIKONDI OTHER":{nameKo:"치콘디 아더",nameEn:"Chikondi Other"},"JOMOLE OTHER":{nameKo:"조몰레 아더",nameEn:"Jomole Other"}};\nconst nameAliases = {};\nfunction toTitleCase(v) {return v;}\n';
+ const fixture=recordedLeagueResults(source).find(x=>x.fixtureId==='vision-euthini');
+ const p=recordedLeagueCorrection(buildLeagueProposal([visionFinal()]),fixture);
+ assert.ok(p);
+ await writeFile(dataPath,source);
+ await writeFile(proposalPath,JSON.stringify({...p,id:'mock-uuid',state:'approved',confirmedCorrectionAt:new Date().toISOString()}));
+ const run=()=>spawnSync(process.execPath,[script],{encoding:'utf8',env:{...process.env,DATA_PATH:dataPath,PROPOSAL_PATH:proposalPath}});
+ const applied=run();assert.equal(applied.status,0,applied.stderr);
+ const after=await readFile(dataPath,'utf8');
+ assert.match(after,/"JOMOLE PHIRI":\s*\{"nameKo":"조몰레 피리"/);
+ assert.match(after,/"CHIKONDI SAKA":\s*\{"nameKo":"치콘디 사카"/);
+ assert.doesNotMatch(after,/"SUZGO NYONDO":/);
+ const corrected=recordedLeagueResults(after).find(x=>x.fixtureId==='vision-euthini');
+ assert.equal(corrected.homeScore,3);
+ assert.match(corrected.scorersHome,/SUZGO NYONDO/);
+ const second=run();assert.equal(second.status,0,second.stderr);
+ assert.equal(await readFile(dataPath,'utf8'),after);
+});
