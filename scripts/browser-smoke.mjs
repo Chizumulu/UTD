@@ -733,6 +733,154 @@ try{
    }finally{await ctx.close();}
   });
  }
+ // Linked fixture summary: actual saved fixtures, real crest assets, theme and locale.
+ if(base.hostname==='127.0.0.1')for(const width of [320,390,1440])for(const lang of ['ko','en']){
+  await run('Linked fixture summary '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<881,hasTouch:width<881,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage();
+   const faults=[];
+   p.on('pageerror',e=>faults.push(e.message));
+   try{
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await filled(p,'#mainMiniTableBody');
+    const cases=[
+     {id:'forfeit',key:'utd-2026.chizumulu-united-fc.mafu-stars-fc',score:'3 : 0',status:lang==='ko'?'몰수 경기':'Forfeit',goals:0},
+     {id:'league',key:'utd-2026.m-mbelwa-warriors-fc.luviri-fc',score:'6 : 1',status:lang==='ko'?'종료':'FT',goals:2},
+     {id:'scorers',key:'utd-2026.chihame-all-stars-fc.raiply-fc',score:'1 : 5',status:lang==='ko'?'종료':'FT',goals:2}
+    ];
+    for(const theme of ['light','dark']){
+     await p.evaluate(theme=>applyTheme(theme),theme);
+     for(const item of cases){
+      await p.evaluate(key=>{
+       const f=scheduledRounds.round20.find(x=>x.fixtureId===key);
+       if(!f)throw Error('Missing saved fixture '+key);
+       openLinkedFixture({...f,roundKey:'round20'},true);
+      },item.key);
+      const root=p.locator('#matchDetailBody > .linked-fixture-info');
+      await root.waitFor({state:'visible'});
+      assert.equal((await p.locator('#matchDetailTitle').textContent()).trim(),lang==='ko'?'리그 · 19주차':'League · WK 19');
+      assert.equal((await root.locator('.fixture-info-score strong').textContent()).trim(),item.score);
+      assert.equal((await root.locator('.fixture-info-status').textContent()).trim(),item.status);
+      assert.equal(await root.locator('.fixture-info-hero .fixture-info-side').count(),2);
+      assert.equal(await root.locator('.fixture-info-hero img.fixture-info-crest').count(),2);
+      await p.waitForFunction(()=>[...document.querySelectorAll('.linked-fixture-info .fixture-info-hero img')].every(img=>img.complete&&img.naturalWidth>0));
+      assert.equal(await root.locator('.fixture-info-goal-row').count(),item.goals);
+      assert.equal(await root.locator('[data-fixture-team]').count(),2);
+      if(item.id==='league'){
+       const names=await root.locator('.fixture-info-goals').textContent();
+       assert.ok(names.includes(lang==='ko'?'루크 제레':'Luke Jere'));
+       assert.ok(names.includes(lang==='ko'?'켈턴 모네':'Kelton Mhone'));
+      }
+      const geometry=await root.evaluate(el=>{
+       const hero=el.querySelector('.fixture-info-hero');
+       const nodes=[...hero.querySelectorAll('.fixture-info-side,.fixture-info-score')];
+       const rects=nodes.map(n=>n.getBoundingClientRect());
+       const h=hero.getBoundingClientRect();
+       return {overflow:el.scrollWidth>el.clientWidth+1,within:rects.every(r=>r.left>=h.left-1&&r.right<=h.right+1),overlap:rects[0].right>rects[1].left+1||rects[1].right>rects[2].left+1};
+      });
+      assert.ok(!geometry.overflow&&geometry.within&&!geometry.overlap,JSON.stringify(geometry));
+      await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,'linked-fixture-'+width+'-'+lang+'-'+theme+'-'+item.id+'.png'),animations:'disabled'});
+      if(theme==='light'&&item.id==='forfeit'){
+       await root.locator('[data-fixture-action="compare"]').click();
+       await visible(p,'#matchCompareModal');
+       await p.evaluate(()=>closeMatchCompareModal());
+      }
+      await p.evaluate(()=>closeMatchDetail());
+     }
+    }
+    assert.deepEqual(faults,[]);
+   }finally{await ctx.close();}
+  });
+ }
+ // Cup summaries: real published fixtures plus isolated, explicitly synthetic FA main-draw cases.
+ if(base.hostname==='127.0.0.1')for(const width of [320,390,1440])for(const lang of ['ko','en']){
+  await run('Cup fixture summary '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<881,hasTouch:width<881,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage(),faults=[];
+   p.on('pageerror',e=>faults.push(e.message));
+   try{
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await filled(p,'#mainMiniTableBody');
+    await p.evaluate(()=>{location.hash='#/cup'});
+    await visible(p,'#cupTabsWrap');
+    const root=p.locator('#matchDetailBody > .linked-fixture-info');
+    const verify=async(expected,theme,id,knownLogos,synthetic=false)=>{
+     await root.waitFor({state:'visible'});
+     assert.equal((await p.locator('#matchDetailTitle').textContent()).trim(),expected);
+     assert.equal(await root.locator('.fixture-info-hero .fixture-info-side').count(),2);
+     assert.equal(await root.locator('.fixture-info-hero .fixture-info-crest').count(),2);
+     if(knownLogos!==null)assert.equal(await root.locator('.fixture-info-hero img.fixture-info-crest').count(),knownLogos);
+     await p.waitForFunction(()=>[...document.querySelectorAll('.linked-fixture-info .fixture-info-hero img')].every(img=>img.complete&&img.naturalWidth>0));
+     assert.ok(!await p.locator('#matchDetailShareBtn').isVisible(),'cup must not share a league fixture URL');
+     const geometry=await root.evaluate(el=>{
+      const hero=el.querySelector('.fixture-info-hero'),h=hero.getBoundingClientRect();
+      const rects=[...hero.querySelectorAll('.fixture-info-side,.fixture-info-score')].map(n=>n.getBoundingClientRect());
+      const title=document.getElementById('matchDetailTitle');
+      const tr=title.getBoundingClientRect(),close=document.querySelector('#matchDetailModal .close-btn').getBoundingClientRect();
+      return {overflow:el.scrollWidth>el.clientWidth+1,within:rects.every(r=>r.left>=h.left-1&&r.right<=h.right+1),overlap:rects[0].right>rects[1].left+1||rects[1].right>rects[2].left+1,titleClipped:title.scrollWidth>title.clientWidth+1||tr.right>close.left+1};
+     });
+     assert.ok(!geometry.overflow&&geometry.within&&!geometry.overlap&&!geometry.titleClipped,JSON.stringify(geometry));
+     const name='linked-fixture-cup-'+width+'-'+lang+'-'+theme+'-'+id+(synthetic?'-synthetic':'');
+     await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,name+'.png'),animations:'disabled'});
+     writeFileSync(join(out,name+'.json'),JSON.stringify({expected,geometry,synthetic,knownLogos},null,2));
+     await p.evaluate(()=>closeMatchDetail());
+     await p.locator('#matchDetailModal').waitFor({state:'hidden'});
+    };
+    const real=[
+     {cup:'faCup2627',id:'fa-regional',ko:'FA컵 · 지역 예선 1라운드',en:'FA Cup · First Round – Regional Qualifier'},
+     {cup:'mmbelwaCup',id:'mmbelwa-r1',ko:'음벨와컵 · 1라운드',en:"M'mbelwa Cup · Round 1"}
+    ];
+    for(const theme of ['light','dark']){
+     await p.evaluate(theme=>applyTheme(theme),theme);
+     for(const item of real){
+      await p.locator('#cupViewContent .cup-chip[onclick*="'+item.cup+'"]').click();
+      await p.locator('#cupTabsWrap [data-cup-tab="about"]').click();
+      const btn=p.locator('#cupViewContent .cup-mymatch [data-cup-league-action="info"][data-cup-id="'+item.cup+'"]').first();
+      await btn.waitFor({state:'visible'});
+      await btn.click();
+      await verify(item[lang],theme,item.id,2);
+     }
+     // Render actual saved Mmbelwa rounds, including unresolved winner slots.
+     for(const item of [
+      {id:'mmbelwa-playoff-1',match:'mmbelwa-playoff-r1',ko:'음벨와컵 · 플레이오프 1R',en:"M'mbelwa Cup · Play-off Round 1"},
+      {id:'mmbelwa-playoff-2',match:'mmbelwa-playoff-1',ko:'음벨와컵 · 플레이오프 2R',en:"M'mbelwa Cup · Play-off Round 2"},
+      {id:'mmbelwa-r2',match:'mmbelwa-r2-6',ko:'음벨와컵 · 2라운드',en:"M'mbelwa Cup · Round 2"}
+     ]){
+      await p.evaluate(id=>{
+       const c=getCups().find(x=>x.id==='mmbelwaCup');
+       const r=c.rounds.find(x=>x.matches.some(m=>m.id===id));
+       const m=r.matches.find(x=>x.id===id);
+       openCupLinkedFixture(c,r,m);
+      },item.match);
+      await verify(item[lang],theme,item.id,null);
+     }
+     // The national draw is not yet confirmed. Use published bracket labels and
+     // two known entrants solely inside this isolated browser, never in data.js.
+     for(const item of [
+      {stage:'32강',id:'fa-r32',ko:'FA컵 · 본선 32강',en:'FA Cup · Main Draw · Round of 32'},
+      {stage:'16강',id:'fa-r16',ko:'FA컵 · 본선 16강',en:'FA Cup · Main Draw · Round of 16'},
+      {stage:'8강',id:'fa-qf',ko:'FA컵 · 본선 8강',en:'FA Cup · Main Draw · Quarter-finals'},
+      {stage:'4강',id:'fa-sf',ko:'FA컵 · 본선 4강',en:'FA Cup · Main Draw · Semi-finals'},
+      {stage:'결승',id:'fa-final',ko:'FA컵 · 본선 결승',en:'FA Cup · Main Draw · Final'}
+     ]){
+      await p.evaluate(stage=>{
+       const c=getCups().find(x=>x.id==='faCup2627');
+       const r=c.bracket.find(x=>x.labelKo===stage);
+       const [h,a]=c.bracket.find(x=>x.labelKo==='32강').entrants;
+       if(!r||!h||!a)throw Error('Missing declared FA Cup bracket data');
+       openCupLinkedFixture(c,r,{home:h.en,homeKo:h.ko,away:a.en,awayKo:a.ko});
+      },item.stage);
+      await verify(item[lang],theme,item.id,null,true);
+     }
+    }
+    assert.deepEqual(faults,[]);
+   }finally{await ctx.close();}
+  });
+ }
  // Both locales and widths: real rank text, refresh, and isolation from FA Cup.
  if(base.hostname==='127.0.0.1')for(const width of [390,1440])for(const lang of ['ko','en']){
   await run('Mmbelwa rank labels '+width+' '+lang,async()=>{
