@@ -100,6 +100,6 @@ test('async Pages receipt store accepts empty pending without synchronous assump
  assert.equal(pendingPublication(state.read().state).digest,result.digest);
  assert.equal(counts().collected,1);
  assert.ok(events.length>=2);
- assert.ok(events.every(e=>e.code==='unclassified'));
+ assert.ok(events.filter(e=>e.event==='chiteko-publication-diagnostic').every(e=>e.code==='unclassified'));
  assert.ok(!JSON.stringify(events).includes('secret-token'));
  }));

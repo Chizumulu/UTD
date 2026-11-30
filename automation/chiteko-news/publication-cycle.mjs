@@ -1,6 +1,7 @@
 // 4-D orchestration. Disabled by default; only an explicit isolated rehearsal is supported.
 // No scheduler, production credentials, remote creation or deployment in this module.
 import {prepare,reservePublication,pendingPublication,validateCheckpoint} from './publication.mjs';
+import {publicationHealth} from './recovery-health.mjs';
 import {receiptDiagnostic} from './recovery-diagnostics.mjs';
 import {CheckpointConflict} from './git-checkpoint.mjs';
 const owned=(s,mode)=>s.stage?.automation?.mode===mode+'-v1'&&s.stage.automation.digest===s.stage.digest;
@@ -41,6 +42,7 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
     if(!pending)return outcome('unchanged',old.state);
    }
    if(!owned(old.state,mode))throw Error('Unowned publication reservation; explicit operator review required');
+   report({event:'chiteko-pending-health',...publicationHealth(pending)});
    // Try authoritative observation before any repeat write.
    const recovered=await recover(store,verify,pending,report,'before-publish');
    if(recovered)return outcome('confirmed',recovered.state,pending);

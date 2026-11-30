@@ -267,3 +267,21 @@ test('Pages rejects failed and forged evidence and recovers the same bytes and f
   assert.equal(confirmed.state.firstPublished['video:'+recoveredVideo.id],F);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+import {publicationHealth,scheduleHealth} from './recovery-health.mjs';
+import {reviewedMatchEvents} from './match-backfill.mjs';
+import {fingerprint} from './engine.mjs';
+test('schedule and pending health distinguish delay from no evidence',()=>{
+ const now=Date.parse(B);assert.equal(publicationHealth({generatedAt:A},now).status,'stalled');
+ assert.equal(scheduleHealth([],now).status,'no-evidence');
+ assert.equal(scheduleHealth([{event:'schedule',head_branch:'main',created_at:A}],now).status,'delayed');
+ assert.equal(scheduleHealth([{event:'workflow_dispatch',head_branch:'main',created_at:B}],now).status,'no-evidence');
+});
+test('reviewed match backfill requires exact recent evidence and rejects duplicates',()=>{
+ const fact={id:'faCup2627:example',kind:'match',competition:'faCup2627',resolved:true,postponed:false,date:'2026-11-30',result:{kind:'score',score:[0,3],winner:'away',pso:null},club:false};
+ const request={id:fact.id,evidenceHash:fingerprint(fact),reason:'reviewed source'};
+ const snap={facts:[fact]};assert.equal(reviewedMatchEvents(snap,[request],{now:B})[0].type,'qualifier');
+ assert.throws(()=>reviewedMatchEvents(snap,[request,request],{now:B}));
+ assert.throws(()=>reviewedMatchEvents(snap,[{...request,evidenceHash:'bad'}],{now:B}));
+ assert.throws(()=>reviewedMatchEvents(snap,[request],{now:'2026-12-10T09:00:00Z'}));
+});

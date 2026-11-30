@@ -1,5 +1,6 @@
 // 3-E: deterministic preview ledger. This module never publishes to Pages or a Worker.
 import {fingerprint,diff,youtubeId,fixtureKickoff} from './engine.mjs';
+import {reviewedMatchEvents} from './match-backfill.mjs';
 import {renderArticle} from './article.mjs';
 import {analysisCandidates,renderAnalysis,nextClubFixture,revisedFormTeams} from './analysis.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
@@ -85,14 +86,14 @@ function migrations(s,oldMap,newMap,approved,now){
 }
 // acceptedAt is the local preview-ledger commit time, NOT evidence of public Pages availability.
 // The caller must assert a complete accepted source; a failed/partial read cannot withdraw anything.
-export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,approvedAliases=[],confirmedWithdrawals=[]}={}){
+export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,approvedAliases=[],confirmedWithdrawals=[],reviewedMatches=[]}={}){
  assertLedger(state);validateSnapshot(next);
  if(sourceComplete!==true)throw Error('Complete source confirmation required');
  if(!utc(acceptedAt)||acceptedAt<next.observedAt||(state.updatedAt&&acceptedAt<state.updatedAt))throw Error('Invalid or stale acceptedAt');
  if(state.snapshot&&(next.cutoff!==state.snapshot.cutoff||next.observedAt<state.snapshot.observedAt))throw Error('Stale snapshot');
  if(state.snapshot&&next.observedAt===state.snapshot.observedAt&&!eq(next,state.snapshot))throw Error('Conflicting observation at same time');
  const s=clone(state),prior=state.snapshot;
- if(!prior){if(approvedAliases.length||confirmedWithdrawals.length)throw Error('Baseline cannot migrate or withdraw');s.snapshot=clone(next);s.revision++;s.updatedAt=acceptedAt;return assertLedger(s);}
+ if(!prior){if(reviewedMatches.length||approvedAliases.length||confirmedWithdrawals.length)throw Error('Baseline cannot migrate or withdraw');s.snapshot=clone(next);s.revision++;s.updatedAt=acceptedAt;return assertLedger(s);}
  const oldMap=factMap(prior),newMap=factMap(next);
  const confirmed=new Set(confirmedWithdrawals);
  // Explicit confirmation is only valid for a missing or no-longer-completed fact.
@@ -120,6 +121,9 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  // Keep unresolved legacy review blocks across later observations/restarts.
  for(const e of s.articles)if(legacy(e.sourceFactId)&&!newMap.has(e.sourceFactId)&&e.sourceFact&&!disappearedLegacy.some(f=>f.id===e.sourceFactId))disappearedLegacy.push(e.sourceFact);
  const events=diff(prior,next);
+ for(const event of reviewedMatchEvents(next,reviewedMatches,{now:acceptedAt})){
+  if(!findEntry(s,event.id)&&!events.some(e=>e.id===event.id))events.push(event);
+ }
  for(const event of events){
   const f=event.fact;let e=findEntry(s,f.id);
   if(event.type==='withdrawal'){
