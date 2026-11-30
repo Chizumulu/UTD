@@ -1,0 +1,20 @@
+name: Chiteko News 3-B validation
+on:
+  pull_request:
+    paths:
+      - 'automation/chiteko-news/**'
+      - 'automation/youtube-highlights/rss.mjs'
+      - 'data.js'
+      - '.github/workflows/chiteko-news-validation.yml'
+permissions:
+  contents: read
+jobs:
+  news-facts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test automation/chiteko-news/engine.test.mjs
+      - run: node --test automation/youtube-highlights/highlights.test.mjs
