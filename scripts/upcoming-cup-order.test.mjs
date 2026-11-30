@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const src=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const start=src.indexOf('function cupKickoffKey('), end=src.indexOf('  function listMyCupFixtures(',start);
+const cmp=vm.runInNewContext(src.slice(start,end)+'\ncompareUpcomingKickoff');
+const league={comp:'league',kickoffDate:'2026-12-06',kickoffTime:'15:00'};
+const cup={comp:'cup',kickoffDate:'2026-12-06'};
+test('same-day cup with unknown time is prioritized',()=>{assert.equal(cmp(cup,league),-1);assert.equal(cmp(league,cup),1);});
+test('earlier league and confirmed kickoff ordering preserved',()=>{assert.ok(cmp({...league,kickoffDate:'2026-12-05'},cup)<0);assert.ok(cmp({...cup,kickoffTime:'16:00'},league)>0);assert.ok(cmp({...cup,kickoffTime:'14:00'},league)<0);});

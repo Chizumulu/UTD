@@ -4447,6 +4447,15 @@
   // 킥오프가 가장 빠른 경기를 리그 nextMatch와 같은 모양으로 돌려줍니다. 컵 데이터가 비어 있으면 null.
   function cupKickoffKey(x) { return (x.kickoffDate || '9999-12-31') + ' ' + (x.kickoffTime || '99:99'); }
 
+  // Same-day cup fixtures with unknown kickoff are displayed first, without inventing a kickoff time.
+  function compareUpcomingKickoff(a, b) {
+    if (a.kickoffDate && a.kickoffDate === b.kickoffDate && a.comp !== b.comp) {
+      if (a.comp === 'cup' && !a.kickoffTime) return -1;
+      if (b.comp === 'cup' && !b.kickoffTime) return 1;
+    }
+    return cupKickoffKey(a).localeCompare(cupKickoffKey(b));
+  }
+
   function listMyCupFixtures(onlyCup) {
     const out = [];
     (onlyCup ? [onlyCup] : getCups()).forEach(function (cup) {
@@ -4483,7 +4492,7 @@
   function pickNextMatchesForStrip(team) {
     const lg = (team && team.nextMatch && !team.nextMatch.isBye) ? Object.assign({ comp: 'league' }, team.nextMatch) : null;
     const cup = listMyCupFixtures()[0] || null;
-    if (lg && cup) return cupKickoffKey(cup) < cupKickoffKey(lg) ? { primary: cup, secondary: lg } : { primary: lg, secondary: cup };
+    if (lg && cup) return compareUpcomingKickoff(cup, lg) < 0 ? { primary: cup, secondary: lg } : { primary: lg, secondary: cup };
     return { primary: lg || cup, secondary: null };
   }
 
@@ -5571,7 +5580,7 @@
       kickoffDate: c.kickoffDate, kickoffTime: c.kickoffTime, roundKey: null,
       cupRoundKo: c.roundLabelKo, cupRoundEn: c.roundLabelEn, cupFixture: c
     }));
-    return out.sort((x, y) => cupKickoffKey(x) < cupKickoffKey(y) ? -1 : cupKickoffKey(x) > cupKickoffKey(y) ? 1 : 0).slice(0, n);
+    return out.sort(compareUpcomingKickoff).slice(0, n);
   }
 
   // ===== 메인: 승격 레이스 슬림 스트립 (PC 전용 · 한 줄) =====
