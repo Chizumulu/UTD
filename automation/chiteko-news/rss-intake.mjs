@@ -3,9 +3,11 @@ import {CHANNEL,parseFeed} from '../youtube-highlights/rss.mjs';
 export const RSS_URL='https://www.youtube.com/feeds/videos.xml?channel_id='+CHANNEL;
 export function readRss(xml){
  if(typeof xml!=='string'||xml.length>2_000_000||!/<feed\b[^>]*>[\s\S]*<\/feed>\s*$/.test(xml)||/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('Invalid or oversized Atom feed');
- const channel=xml.match(/<yt:channelId>([^<]+)<\/yt:channelId>/)?.[1];
- if(channel!==CHANNEL)throw Error('Unexpected feed channel');
  const entries=[...xml.matchAll(/<entry\b[^>]*>[\s\S]*?<\/entry>/g)];
+ const metadata=xml.replace(/<entry\b[^>]*>[\s\S]*?<\/entry>/g,'');
+ if(/<\/?entry\b/.test(metadata)||entries.some(([entry])=>/<entry\b/.test(entry.slice(6))))throw Error('Partial or invalid feed entries');
+ const channel=metadata.match(/<yt:channelId>([^<]+)<\/yt:channelId>/)?.[1];
+ if(channel!==CHANNEL)throw Error('Unexpected feed channel');
  const parsed=parseFeed(xml);
  if(entries.length!==parsed.length)throw Error('Partial or invalid feed entries');
  const map=new Map();

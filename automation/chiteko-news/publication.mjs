@@ -1,8 +1,9 @@
 // 3-H durable checkpoint and staged feed; never enables a production publisher.
 import {createHash} from 'node:crypto';
 import {fingerprint,snapshot} from './engine.mjs';
-import {assertLedger,emptyLedger,reconcile,getArchive} from './ledger.mjs';
+import {assertLedger,emptyLedger,reconcile} from './ledger.mjs';
 import {projectNews} from './popup-projection.mjs';
+import {reconcileRss,validateRssHealth} from './rss-recovery.mjs';
 const utc=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -12,32 +13,48 @@ export const emptyCheckpoint=()=>({version:1,sequence:0,sourceCommit:null,ledger
 export function validateCheckpoint(s){
  if(s?.version!==1||!Number.isSafeInteger(s.sequence)||s.sequence<0||(s.sequence>0&&!sha(s.sourceCommit))||typeof s.rssInitialized!=='boolean'||(s.rssInitialized&&(!utc(s.rssCutoff)||!utc(s.rssLastSuccess)||s.rssCutoff>s.rssLastSuccess)))throw Error('Invalid checkpoint');
  assertLedger(s.ledger);
+ if(s.rssHealth!==undefined)validateRssHealth(s.rssHealth,s.rssLastSuccess,s.ledger.snapshot?.observedAt);
+ if(s.firstPublished!==undefined){
+  if(!s.firstPublished||typeof s.firstPublished!=='object'||Array.isArray(s.firstPublished))throw Error('Invalid first-publication history');
+  const accepted=new Map(s.ledger.articles.map(article=>[article.id,article.publishedAt]));
+  for(const [id,at] of Object.entries(s.firstPublished)){
+   if(!utc(at)||!accepted.has(id)||accepted.get(id)>at)throw Error('Invalid first-publication history');
+  }
+ }
+ if(s.publicationReceipt&&(!hash(s.publicationReceipt.digest)||!hash(s.publicationReceipt.revision)||
+  !sha(s.publicationReceipt.sourceCommit)||!sha(s.publicationReceipt.pagesCommit)||
+  !utc(s.publicationReceipt.availableAt)))throw Error('Invalid Pages receipt');
  if(s.stage&&(!hash(s.stage.digest)||!sha(s.stage.sourceCommit)||!utc(s.stage.generatedAt)||s.stage.digest!==bytesHash(s.stage.body)||s.stage.sourceCommit!==s.sourceCommit))throw Error('Invalid staged feed');
  if(s.receipt&&(!hash(s.receipt.digest)||!sha(s.receipt.sourceCommit)||!sha(s.receipt.pagesCommit)||!utc(s.receipt.availableAt)))throw Error('Invalid receipt');
+ if(s.stage?.publication){
+  const {body,digest,revision}=s.stage.publication;
+  if(typeof body!=='string'||!hash(digest)||bytesHash(body)!==digest||!hash(revision))throw Error('Invalid reserved publication');
+  const feed=JSON.parse(body);
+  if(feed.preview!==false||feed.sourceCommit!==s.sourceCommit||feed.generatedAt!==s.stage.generatedAt||
+   !Number.isSafeInteger(feed.publicationId)||feed.publicationId<=0||feed.publicationId>s.sequence)throw Error('Invalid reserved publication metadata');
+ }
  return s;
 }
+function pendingStage(state){
+ const {stage,receipt,publicationReceipt}=state;
+ if(!stage)return false;
+ if(stage.publication)return publicationReceipt?.digest!==stage.publication.digest;
+ return receipt?.digest!==stage.digest||receipt?.sourceCommit!==stage.sourceCommit||receipt?.availableAt<stage.generatedAt;
+}
+
 function stripArticle(a){
  // Explicit public allowlist; never serialize history, review records, aliases, or evidence payloads.
  return {id:a.id,status:a.status,type:a.type,competition:a.competition,club:!!a.club,importance:a.importance,points:a.points,
   publishedAt:a.publishedAt,updatedAt:a.updatedAt,visibleSince:a.visibleSince,ko:a.ko,en:a.en,links:a.links||[],teams:a.teams||[],eventDate:a.eventDate||null,videoUploadedAt:a.videoUploadedAt||null};
 }
-export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observedAt,rss,sourceComplete=false,verifyAncestry}={}){
+export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observedAt,rss,reviewedBackfill,sourceComplete=false,verifyAncestry}={}){
  validateCheckpoint(state);
  if(!sha(sourceCommit)||!utc(observedAt)||!utc(acceptedAt)||sourceComplete!==true||!source||!Array.isArray(source.leagueData)||source.leagueData.length!==15||!Array.isArray(source.cups)||!source.roundsData||!source.scheduledRounds)throw Error('Verified complete source required');
  if(state.sourceCommit&&sourceCommit!==state.sourceCommit&&verifyAncestry?.(state.sourceCommit,sourceCommit)!==true)throw Error('Stale or unrelated source commit');
  if(state.ledger.snapshot&&observedAt<state.ledger.snapshot.observedAt)throw Error('Stale observation');
- if(state.stage&&state.receipt?.digest!==state.stage.digest)throw Error('Unconfirmed stage; retry receipt or explicitly abandon');
+ if(pendingStage(state))throw Error('Unconfirmed stage; recover the reserved feed or abandon an offline preview');
  const next=clone(state);
- // First successful RSS read sets an independent baseline, even after initial RSS outage.
- // Existing registered match links survive, but old feed videos do not become new uploads.
- let videos;
- if(rss?.ok===true){
-  if(!Array.isArray(rss.videos))throw Error('Invalid RSS result');
-  if(!next.rssInitialized){next.rssInitialized=true;next.rssCutoff=observedAt;}
-  next.rssLastSuccess=observedAt;
-  const oldIds=new Set((state.ledger.snapshot?.facts||[]).filter(f=>f.kind==='video').map(f=>f.videoId));
-  videos=rss.videos.filter(v=>oldIds.has(v.id)||Date.parse(v.published)>Date.parse(next.rssCutoff));
- }
+ const videos=reconcileRss(next,{rss,reviewedBackfill,observedAt});
  const snap=snapshot({...source,videos},{previous:state.ledger.snapshot,observedAt});
  // Guard against accidental partial data reads / destructive changes. Legacy unresolved slots and
  // ambiguous video mappings are known review cases, not automatic evidence of source incompleteness.
@@ -65,13 +82,44 @@ export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observe
 export function acknowledge(state,{sourceCommit,pagesCommit,availableAt,body}={}){
  validateCheckpoint(state);
  const stage=state.stage;
- if(!stage||sourceCommit!==stage.sourceCommit||!sha(pagesCommit)||!utc(availableAt)||availableAt<stage.generatedAt||typeof body!=='string'||bytesHash(body)!==stage.digest||body!==stage.body)throw Error('Publication receipt mismatch');
- if(state.receipt?.digest===stage.digest&&state.receipt?.sourceCommit===sourceCommit&&state.receipt?.pagesCommit===pagesCommit)return clone(state);
+ if(!stage||stage.publication||sourceCommit!==stage.sourceCommit||!sha(pagesCommit)||!utc(availableAt)||availableAt<stage.generatedAt||typeof body!=='string'||bytesHash(body)!==stage.digest||body!==stage.body)throw Error('Publication receipt mismatch');
+ if(!pendingStage(state)&&state.receipt.pagesCommit===pagesCommit)return clone(state);
  const next=clone(state);next.receipt={digest:stage.digest,sourceCommit,pagesCommit,availableAt};next.sequence++;return validateCheckpoint(next);
 }
 export function abandonStage(state,{expectedDigest,reason}={}){
  validateCheckpoint(state);
- if(!state.stage||state.stage.digest!==expectedDigest||typeof reason!=='string'||!reason.trim()||state.receipt?.digest===expectedDigest)throw Error('Invalid stage abandonment');
+ if(!state.stage||state.stage.digest!==expectedDigest||typeof reason!=='string'||!reason.trim()||state.stage.publication||!pendingStage(state))throw Error('Invalid stage abandonment');
  // Preserve ledger and history for replay; never silently roll back accepted data.
  const next=clone(state);next.stage=null;next.sequence++;return validateCheckpoint(next);
+}
+
+// Explicit opt-in only. Persist the reservation before handing its bytes to a publisher.
+export function reservePublication(state){
+ validateCheckpoint(state);
+ const stage=state.stage;
+ if(!stage)throw Error('No feed to reserve');
+ if(stage.publication)return clone(state);
+ const preview=JSON.parse(stage.body);
+ if(preview.preview!==true)throw Error('Invalid preview feed');
+ const revision=fingerprint(preview);
+ const next=clone(state);
+ next.sequence++;
+ if(state.publicationReceipt?.revision===revision){
+  next.stage=null;
+  return validateCheckpoint(next);
+ }
+ const publicArticle=({publishedAt,...article})=>({
+  ...article,acceptedAt:publishedAt,firstPublishedAt:state.firstPublished?.[article.id]??null
+ });
+ const feed={...preview,preview:false,sourceCommit:stage.sourceCommit,generatedAt:stage.generatedAt,
+  publicationId:next.sequence,articles:preview.articles.map(publicArticle),archive:preview.archive.map(publicArticle)};
+ const body=JSON.stringify(feed)+'\n';
+ next.stage.publication={body,digest:bytesHash(body),revision};
+ return validateCheckpoint(next);
+}
+
+export function pendingPublication(state){
+ validateCheckpoint(state);
+ if(!state.stage?.publication||!pendingStage(state))return null;
+ return {...state.stage.publication,sourceCommit:state.stage.sourceCommit,generatedAt:state.stage.generatedAt};
 }

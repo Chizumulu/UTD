@@ -7,8 +7,9 @@ import {execFileSync} from 'node:child_process';
 import {readSiteFile} from './site-source.mjs';
 import {CHANNEL} from '../youtube-highlights/rss.mjs';
 import {readRss,collectRss} from './rss-intake.mjs';
-import {emptyCheckpoint,prepare,acknowledge,abandonStage,validateCheckpoint} from './publication.mjs';
-import {GitCheckpoint,CheckpointConflict} from './git-checkpoint.mjs';
+import {emptyCheckpoint,prepare,acknowledge,abandonStage,validateCheckpoint,reservePublication,pendingPublication} from './publication.mjs';
+import {GitCheckpoint,RemoteGitCheckpoint,CheckpointConflict} from './git-checkpoint.mjs';
+import {PUBLICATION_PATH,reconcilePagesPublication} from './pages-receipt.mjs';
 const A='2026-11-30T08:00:00.000Z',B='2026-11-30T09:00:00.000Z',C='2026-11-30T10:00:00.000Z',D='2026-11-30T11:00:00.000Z';
 const commit='a'.repeat(40),other='b'.repeat(40),pages='c'.repeat(40);
 const site=readSiteFile();
@@ -17,14 +18,28 @@ const xml=v=>'<feed><yt:channelId>'+CHANNEL+'</yt:channelId><entry><yt:videoId>'
 const p=(state=emptyCheckpoint(),at=A,rss={ok:false},extra={})=>prepare(state,{source:site,sourceCommit:commit,observedAt:at,rss,sourceComplete:true,...extra});
 const ack=(s,at=s.stage.generatedAt)=>acknowledge(s,{sourceCommit:s.sourceCommit,pagesCommit:pages,availableAt:at,body:s.stage.body});
 test('real baseline silent, preview flag and no private ledger fields',()=>{const s=p();const f=JSON.parse(s.stage.body);assert.equal(f.preview,true);assert.deepEqual(f.articles,[]);assert.equal(f.history,undefined);assert.equal(s.ledger.snapshot.facts.length,255);});
-test('RSS parser channel, invalid partial and XML declarations',()=>{assert.equal(readRss(xml(v))[0].id,v.id);assert.throws(()=>readRss(xml({...v,channel:'bad'})));assert.throws(()=>readRss('<!DOCTYPE feed>'+xml(v)));assert.throws(()=>readRss(xml(v).replace('</feed>','')));});
+test('RSS parser channel, invalid partial and XML declarations',()=>{assert.equal(readRss(xml(v))[0].id,v.id);assert.throws(()=>readRss(xml({...v,channel:'bad'})));assert.throws(()=>readRss('<!DOCTYPE feed>'+xml(v)));assert.throws(()=>readRss(xml(v).replace('</feed>','')));assert.throws(()=>readRss(xml(v).replace('</entry>','')),/Partial or invalid feed entries/);});
 test('RSS retries HTTP failure and retains valid upload',async()=>{let i=0;const r=await collectRss({fetcher:async()=>++i===1?new Response('',{status:503}):new Response(xml(v))});assert.equal(r.ok,true);assert.equal(r.attempts,2);assert.equal(r.videos[0].id,v.id);});
 test('RSS timeout and outage bounded; not an empty authoritative deletion',async()=>{const r=await collectRss({fetcher:()=>new Promise(()=>{}),timeoutMs:5});assert.equal(r.ok,false);assert.equal(r.videos,undefined);assert.equal(r.attempts,2);});
 test('first RSS success after outage silently baselines history',()=>{const a=ack(p());const b=p(a,B,{ok:true,videos:[{...v,published:A}]});assert.equal(b.rssCutoff,B);assert.equal(JSON.parse(b.stage.body).articles.length,0);});
 test('new upload, retry outage, no duplicate or timestamp reset',()=>{const a=ack(p(emptyCheckpoint(),A,{ok:true,videos:[]}));const b=ack(p(a,C,{ok:true,videos:[v]}));const c=p(b,D);assert.equal(c.ledger.articles.length,1);assert.equal(c.ledger.articles[0].publishedAt,b.ledger.articles[0].publishedAt);assert.equal(JSON.parse(c.stage.body).revision,JSON.parse(b.stage.body).revision);});
 test('pending stage blocks next scan; exact receipt is idempotent',()=>{const a=p();assert.throws(()=>p(a,B));assert.deepEqual(ack(ack(a)),ack(a));assert.throws(()=>acknowledge(a,{sourceCommit:commit,pagesCommit:pages,availableAt:B,body:a.stage.body+' '}));});
 test('stale source and stale time rejected',()=>{const a=ack(p());assert.throws(()=>p(a,B,{ok:false},{sourceCommit:other}));assert.throws(()=>p(a,'2026-11-29T08:00:00.000Z'));assert.equal(p(a,B,{ok:false},{sourceCommit:other,verifyAncestry:()=>true}).sourceCommit,other);});
-test('partial source and missing official fixture blocked',()=>{const a=ack(p());assert.throws(()=>p(a,B,{ok:false},{sourceComplete:false}));const source=structuredClone(site);source.roundsData.round1.pop();assert.throws(()=>p(a,B,{ok:false},{source}));});
+test('partial source and missing official fixture blocked',()=>{
+ const a=ack(p());
+ assert.throws(()=>p(a,B,{ok:false},{sourceComplete:false}),/Verified complete source/);
+ const source=structuredClone(site);
+ const round=source.roundsData.round1;
+ const fixture=round.findIndex(m=>m.fixtureId&&!m.movedToWeek);
+ assert.notEqual(fixture,-1);
+ round.splice(fixture,1);
+ assert.throws(()=>p(a,B,{ok:false},{source}),/Incomplete season source/);
+ const cupSource=structuredClone(site);
+ const firstCup=cupSource.cups.find(cup=>cup.id==='faCup2627');
+ const roundWithResult=firstCup.rounds.find(row=>row.matches.some(m=>m.home&&m.away));
+ roundWithResult.matches.shift();
+ assert.throws(()=>p(a,B,{ok:false},{source:cupSource}),/Missing previously accepted fixture/);
+});
 test('explicit abandonment preserves ledger and permits recovery',()=>{const a=p();assert.throws(()=>abandonStage(a,{expectedDigest:'bad',reason:'retry'}));const b=abandonStage(a,{expectedDigest:a.stage.digest,reason:'preview output lost'});assert.deepEqual(b.ledger,a.ledger);assert.ok(p(b,B).stage);});
 test('checkpoint corruption detected',()=>{const a=p();a.stage.body+=' ';assert.throws(()=>validateCheckpoint(a));});
 test('Git checkpoint survives separate process and clone; CAS conflict and main untouched',()=>{const dir=mkdtempSync(join(tmpdir(),'ctn-git-'));try{
@@ -35,3 +50,187 @@ test('Git checkpoint survives separate process and clone; CAS conflict and main 
  const refs=execFileSync('git',['-C',repo,'for-each-ref','--format=%(refname)'],{encoding:'utf8'}).trim();assert.equal(refs,'refs/heads/chiteko-news-state');
  }finally{rmSync(dir,{recursive:true,force:true});}});
 test('failed output can recover exact staged body from durable checkpoint',()=>{const a=p();const dir=mkdtempSync(join(tmpdir(),'ctn-recover-'));try{execFileSync('git',['init','-q','--bare',dir]);const store=new GitCheckpoint(dir);store.commit(a,{expectedHead:null,expectedSequence:0});assert.equal(new GitCheckpoint(dir).read().state.stage.body,a.stage.body);}finally{rmSync(dir,{recursive:true,force:true});}});
+
+
+const E='2026-12-03T10:00:00.000Z',F='2026-12-04T10:00:00.000Z';
+const rss= (...videos)=>({ok:true,videos});
+const baselineVideo={...v,id:'aBcDeF01234',published:'2026-11-29T08:00:00Z'};
+const missedVideo={...v,id:'cDeFgH23456',published:'2026-12-01T11:00:00Z'};
+const recoveredVideo={...v,id:'dEfGhI34567',published:'2026-12-03T09:30:00Z'};
+
+test('long RSS outage survives restart, flags disjoint window, and deduplicates reviewed backfill',()=>{
+ const baseline=ack(p(emptyCheckpoint(),A,rss(baselineVideo)));
+ const lastSuccess=ack(p(baseline,C,rss(baselineVideo,v)));
+ const failure=ack(p(lastSuccess,D));
+ assert.equal(failure.rssHealth.outageSince,D);
+ assert.equal(failure.rssLastSuccess,C);
+ const recovered=p(JSON.parse(JSON.stringify(failure)),E,rss(recoveredVideo),{reviewedBackfill:[missedVideo,missedVideo]});
+ assert.deepEqual(recovered.rssHealth.gap,{from:C,through:E});
+ assert.equal(recovered.rssHealth.outageSince,null);
+ assert.deepEqual(recovered.ledger.articles.map(a=>a.id).sort(),[v,missedVideo,recoveredVideo].map(row=>'video:'+row.id).sort());
+
+ const replay=p(ack(recovered),F,rss(recoveredVideo,{...v,published:E}),{reviewedBackfill:[missedVideo]});
+ assert.deepEqual(replay.rssHealth.gap,recovered.rssHealth.gap);
+ assert.deepEqual(replay.ledger.articles,recovered.ledger.articles);
+ assert.throws(()=>p(ack(recovered),F,rss(recoveredVideo),{reviewedBackfill:[baselineVideo]}),/outside recorded RSS gap/);
+});
+
+test('long RSS outage with a continuous window preserves the upload and leaves no gap',()=>{
+ const baseline=ack(p(emptyCheckpoint(),A,rss(baselineVideo)));
+ const failure=ack(p(baseline,D));
+ const recovered=p(failure,E,rss(baselineVideo,recoveredVideo));
+ assert.equal(recovered.rssHealth.gap,null);
+ assert.equal(recovered.ledger.articles.length,1);
+ assert.equal(recovered.ledger.articles[0].id,'video:'+recoveredVideo.id);
+});
+
+test('RSS baseline IDs and published time stay fixed when the feed repeats them with changed times',()=>{
+ const initial=ack(p(emptyCheckpoint(),A,rss(baselineVideo)));
+ const next=ack(p(initial,C,rss(v)));
+ const repeat=p(next,D,rss({...baselineVideo,published:C},{...v,published:C}));
+ assert.equal(repeat.ledger.articles.length,1);
+ assert.equal(repeat.ledger.articles[0].article.videoUploadedAt,'2026-11-30T09:30:00.000Z');
+});
+
+const persist=(store,state)=>{
+ const old=store.read();
+ return store.commit(state,{expectedHead:old.head,expectedSequence:old.state.sequence});
+};
+
+function initBare(path){execFileSync('git',['init','-q','--bare',path]);return path;}
+
+test('remote Git CAS rejects a race at push, recovers a lost reply, and leaves main untouched',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'ctn-remote-'));
+ try{
+  const remote=initBare(join(dir,'server'));
+  const one=initBare(join(dir,'one')),two=initBare(join(dir,'two'));
+  const remoteRepo=new GitCheckpoint(remote);
+  const tree=remoteRepo.git(['mktree'],'');
+  const main=remoteRepo.git(['commit-tree',tree,'-m','unrelated main']);
+  remoteRepo.git(['update-ref','refs/heads/main',main]);
+  const reader=new RemoteGitCheckpoint(two,{remote});
+  assert.equal(reader.read().head,null);
+  assert.throws(()=>new RemoteGitCheckpoint(two,{remote:join(dir,'missing')}).read(),/ls-remote/);
+  assert.throws(()=>new RemoteGitCheckpoint(two),/Explicit checkpoint remote/);
+
+  let race;
+  class RacingWriter extends RemoteGitCheckpoint{
+   git(args,input){
+    if(args.includes('push')&&race){const other= race;race=null;other();}
+    return super.git(args,input);
+   }
+  }
+  const writer=new RacingWriter(one,{remote});
+  const candidate=p();
+  const winning=p(emptyCheckpoint(),B);
+  race=()=>reader.commit(winning,{expectedHead:null,expectedSequence:0});
+  assert.throws(()=>writer.commit(candidate,{expectedHead:null,expectedSequence:0}),CheckpointConflict);
+  const first=writer.read();
+  assert.deepEqual(first.state,winning);
+
+  class LostReply extends RemoteGitCheckpoint{
+   git(args,input){
+    const result=super.git(args,input);
+    if(args.includes('push'))throw Error('connection closed after receiving the push');
+    return result;
+   }
+  }
+  const next=ack(first.state);
+  const second=new LostReply(one,{remote}).commit(next,{expectedHead:first.head,expectedSequence:1});
+  const reopened=new RemoteGitCheckpoint(initBare(join(dir,'restart')),{remote});
+  assert.deepEqual(reopened.read(),second);
+  assert.throws(()=>writer.commit(next,{expectedHead:first.head,expectedSequence:1}),CheckpointConflict);
+  assert.equal(remoteRepo.git(['rev-parse','refs/heads/main']),main);
+  assert.equal(remoteRepo.git(['for-each-ref','--format=%(refname)']), 'refs/heads/chiteko-news-state\nrefs/heads/main');
+  assert.equal(new GitCheckpoint(one).head(),null);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+function pagesFixture(pending,overrides={}){
+ const source=pending.sourceCommit,main=other;
+ let manifests=0;
+ return async (url,init)=>{
+  const target=new URL(url);
+  const isApi=target.hostname==='api.github.com';
+  assert.equal(init.redirect,'error');
+  assert.equal(init.cache,'no-store');
+  assert.equal(init.headers.authorization,isApi?'Bearer read-token':undefined);
+  if(!isApi)assert.ok(target.searchParams.has('chiteko-check'));
+  if(target.pathname.endsWith('/publication.json')){
+   const observed=++manifests===1?pages:overrides.latest??pages;
+   return Response.json({version:1,commit:observed});
+  }
+  if(target.pathname.endsWith('/git/ref/heads/main'))return Response.json({ref:'refs/heads/main',object:{sha:main}});
+  if(target.pathname.endsWith('/pages/deployments/'+pages))return Response.json({status:overrides.status??'succeed'});
+  if(target.pathname.endsWith('/compare/'+source+'...'+pages))return Response.json({status:'ahead',merge_base_commit:{sha:overrides.base??source}});
+  if(target.pathname.endsWith('/compare/'+pages+'...'+main))return Response.json({status:'ahead',merge_base_commit:{sha:pages}});
+  if(target.pathname.endsWith('/contents/'+PUBLICATION_PATH)){
+   assert.equal(target.searchParams.get('ref'),pages);
+   return new Response(overrides.committed??pending.body);
+  }
+  if(target.pathname.endsWith('/'+PUBLICATION_PATH))return new Response(overrides.published??pending.body,{status:overrides.http??200});
+  throw Error('Unexpected verification URL '+url);
+ };
+}
+
+test('Pages rejects failed and forged evidence and recovers the same bytes and first-publication time',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'ctn-pages-'));
+ try{
+  const local=initBare(join(dir,'git'));
+  const store=new GitCheckpoint(local);
+  const initial=p(emptyCheckpoint(),A,rss());
+  const baseline=ack(initial);
+  const preview=p(baseline,C,rss(v));
+  persist(store,initial);
+  persist(store,baseline);
+  persist(store,preview);
+  const reserved=reservePublication(preview);
+  persist(store,reserved);
+  const restarted=new GitCheckpoint(local);
+  const pending=pendingPublication(restarted.read().state);
+  const article=JSON.parse(pending.body).articles[0];
+  assert.equal(article.acceptedAt,C);
+  assert.equal(article.firstPublishedAt,null);
+  assert.equal(article.publishedAt,undefined);
+  assert.deepEqual(reservePublication(reserved),reserved);
+  assert.throws(()=>ack(reserved),/receipt mismatch/i);
+  assert.throws(()=>abandonStage(reserved,{expectedDigest:reserved.stage.digest,reason:'failed deploy'}),/Invalid stage abandonment/);
+  assert.throws(()=>p(reserved,D,rss(v)),/Unconfirmed stage/);
+
+  for(const [overrides,error] of [
+   [{status:'deployment_failed'},/deployment could not be verified/],
+   [{http:404},/HTTP 404/],
+   [{base:other},/ancestry mismatch/],
+   [{committed:pending.body.replace('New','Old')},/differs from reserved bytes/],
+   [{published:pending.body.replace('New','Old')},/differs from reserved bytes/],
+   [{latest:other},/changed during verification/]
+  ]){
+   await assert.rejects(reconcilePagesPublication(restarted,{token:'read-token',fetcher:pagesFixture(pending,overrides),clock:()=>new Date(D)}),error);
+   assert.deepEqual(pendingPublication(restarted.read().state),pending);
+  }
+
+  const verify={token:'read-token',fetcher:pagesFixture(pending),clock:()=>new Date(D)};
+  const [first,retry]=await Promise.all([reconcilePagesPublication(store,verify),reconcilePagesPublication(restarted,{
+   ...verify,fetcher:pagesFixture(pending)
+  })]);
+  assert.deepEqual(first,retry);
+  assert.equal(retry.state.publicationReceipt.availableAt,D);
+  assert.equal(retry.state.firstPublished[article.id],D);
+  assert.equal(pendingPublication(retry.state),null);
+  assert.deepEqual(await reconcilePagesPublication(restarted,{fetcher:()=>assert.fail('already recorded')}),retry);
+
+  const unchanged=reservePublication(p(retry.state,D,rss(v)));
+  assert.equal(unchanged.stage,null);
+  persist(store,p(retry.state,D,rss(v)));
+  persist(store,unchanged);
+  const changed=p(unchanged,E,rss({...v,title:'Updated title'},recoveredVideo));
+  const latest=reservePublication(changed);
+  persist(store,changed);
+  persist(store,latest);
+  const later=pendingPublication(latest);
+  assert.equal(JSON.parse(later.body).archive.find(a=>a.id===article.id).firstPublishedAt,D);
+  const confirmed=await reconcilePagesPublication(restarted,{token:'read-token',fetcher:pagesFixture(later),clock:()=>new Date(F)});
+  assert.equal(confirmed.state.firstPublished[article.id],D);
+  assert.equal(confirmed.state.firstPublished['video:'+recoveredVideo.id],F);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
