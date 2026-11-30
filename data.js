@@ -6231,7 +6231,9 @@ function _computeAiPredictionTrackRecordUncached(matches = collectPredictionMatc
 //   - 날짜가 아직 안 나온 부분은 '추후 발표'로 두고, 확정되면 고쳐 주세요.
 // ----------------------------------------------------------------------------
 function cupWinnerSide(match) {
-  if (!match || match.postponed || !Number.isInteger(match.homeScore) || !Number.isInteger(match.awayScore)) return '';
+  if (!match || match.postponed) return '';
+  if (match.homeScore == null && match.awayScore == null) return ['home', 'away'].includes(match.winnerSide) ? match.winnerSide : '';
+  if (!Number.isSafeInteger(match.homeScore) || !Number.isSafeInteger(match.awayScore) || match.homeScore < 0 || match.awayScore < 0) return '';
   const [homePenalties, awayPenalties] = /^\d+\s*:\s*\d+$/.test(match.pso || '') ? match.pso.split(':').map(Number) : [0, 0];
   const difference = match.homeScore - match.awayScore || homePenalties - awayPenalties;
   return difference > 0 ? 'home' : difference < 0 ? 'away' : '';
@@ -6271,7 +6273,7 @@ const cupTournaments = [
   {
     id: 'faCup2627',
     year: 2026,
-    updatedAt: '2026-11-26', // 마지막으로 내용을 고친 날(YYYY-MM-DD). 이 날부터 7일이 안 지났으면 컵 탭에 반짝이는 NEW 뱃지가 떠요. 컵을 업데이트할 때 이 날짜만 새로 고치세요.
+    updatedAt: '2026-11-30', // 마지막으로 내용을 고친 날(YYYY-MM-DD). 이 날부터 7일이 안 지났으면 컵 탭에 반짝이는 NEW 뱃지가 떠요. 컵을 업데이트할 때 이 날짜만 새로 고치세요.
     nameKo: '26/27 대통령배 FA컵',
     nameEn: '26/27 Presidential FA Cup',
     organizerKo: 'FAM', organizerEn: 'FAM',
@@ -6486,12 +6488,12 @@ const cupTournaments = [
     // awayWinnerOf는 원정 칸에 들어갈 이전 경기의 id입니다. 홈·원정 순서는 포스터의 좌우를 따르며 실제 홈·원정 확인은 별도로 표시합니다.
     rounds: [
       { labelKo: '플레이오프 1라운드', labelEn: 'Play-off 1', matches: [
-        { id: 'north-playoff-1', home: 'Emazwini FC', homeKo: '에마즈위니 FC', away: 'Chandamale FC', awayKo: '찬다말레 FC', date: "2026-11-29", time: "15:00", venueEn: "Lupaso Ground" }
+        { id: 'north-playoff-1', home: 'Emazwini FC', homeKo: '에마즈위니 FC', away: 'Chandamale FC', awayKo: '찬다말레 FC', date: "2026-11-29", time: "15:00", venueEn: "Lupaso Ground", winnerSide: 'away' }
       ] },
       { labelKo: '플레이오프 2라운드', labelEn: 'Play-off Second Round', matches: [
-        { id: 'north-playoff-2-santos', home: 'Santos FC', homeKo: '산투스 FC', away: 'Likoma Stars FC', awayKo: '리코마 스타스 FC' },
-        { id: 'north-playoff-2-brazil', home: 'Brazil Vuwa FC', homeKo: '브라질 부와 FC', away: 'Blue Spot FC', awayKo: '블루 스팟 FC' },
-        { id: 'north-playoff-2-karonga', home: 'Karonga Pirates FC', homeKo: '카롱가 파이리츠 FC', away: 'Emazwini / Chandamale winner', awayKo: '에마즈위니 / 찬다말레 승자', awayWinnerOf: 'north-playoff-1' }
+        { id: 'north-playoff-2-santos', home: 'Santos FC', homeKo: '산투스 FC', away: 'Likoma Stars FC', awayKo: '리코마 스타스 FC', date: '2026-12-07', time: '15:00', venueEn: 'Rumphi', venueKo: '룸피', haConfirmed: false },
+        { id: 'north-playoff-2-brazil', home: 'Brazil Vuwa FC', homeKo: '브라질 부와 FC', away: 'Blue Spot FC', awayKo: '블루 스팟 FC', date: '2026-12-06', time: '15:00', venueEn: 'Masamba Asiyana', venueKo: '마삼바 아시야나', haConfirmed: false },
+        { id: 'north-playoff-2-karonga', home: 'Karonga Pirates FC', homeKo: '카롱가 파이리츠 FC', away: 'Emazwini / Chandamale winner', awayKo: '에마즈위니 / 찬다말레 승자', awayWinnerOf: 'north-playoff-1', date: '2026-12-06', time: '15:00', venueEn: 'Chisumbu', venueKo: '치숨부', haConfirmed: false }
       ] },
       { labelKo: '지역 1라운드', labelEn: 'First Round – Regional', matches: [
         { home: 'Mzwawa FC', homeKo: '음즈와와 FC', away: 'Embangweni United FC', awayKo: '엠방웨니 유나이티드 FC' },
