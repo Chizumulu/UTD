@@ -4666,16 +4666,7 @@
         </div>
         ${rightTeamHtml}
       </div>
-      ${sel.secondary ? (() => {
-        const o = sel.secondary;
-        const oc = o.comp === 'cup';
-        const oOpp = isKorean ? o.oppKo : o.oppEn;
-        const oLbl = oc
-          ? (isKorean ? `컵대회${o.roundLabelKo ? ' · ' + o.roundLabelKo : ''}` : `Cup${o.roundLabelEn ? ' · ' + o.roundLabelEn : ''}`)
-          : (isKorean ? '리그' : 'League');
-        const oWhen = formatKickoff(o).replace(/<br>\s*/g, ' · ');
-        return `<div class="nmh-also"><span class="nmh-also-tag">${isKorean ? '이어서' : 'Then'} · ${oLbl}</span><span class="nmh-also-text">vs ${oOpp}${oWhen ? ' · ' + oWhen : ''}</span></div>`;
-      })() : ''}
+      
       <div class="nmh-bottom">
         <span class="ha-badge ${haClass} nms-ha">${haLabel}</span>
         ${weatherHtml}
