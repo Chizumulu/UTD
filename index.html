@@ -369,7 +369,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><path d="M12 21s-6.5-5.6-8.6-9.4C1.6 8.2 3.4 4.7 6.9 4.7c2 0 3.4 1.1 5.1 3 1.7-1.9 3.1-3 5.1-3 3.5 0 5.3 3.5 3.5 6.9C18.5 15.4 12 21 12 21z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
       <span class="lbl" data-en="Club Venues" data-ko="구단 위치">구단 위치</span>
     </button>
-    <button class="view-toggle-btn" id="viewReportBtn" data-en="Weekly Report" data-ko="주차별 리포트" onclick="showView('report')">
+    <button class="view-toggle-btn" id="viewReportBtn" data-en="Weekly Report" data-ko="주차별 리포트" onclick="openReportOrChitekoNews()">
       <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><path d="M4 5h16M4 12h10M4 19h13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       <span class="lbl view-toggle-label-full" data-en="Weekly Report" data-ko="주차별 리포트">주차별 리포트</span>
       <span class="lbl view-toggle-label-short" data-en="Report" data-ko="리포트">리포트</span>
@@ -983,6 +983,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
   <div class="round-match-list" id="roundMatchList"></div>
 </div>
+<section id="chitekoNewsView" class="ctn-hub" style="display:none;"></section>
 <div id="reportView" style="display:none;">
   <div id="reportViewContent"></div>
 </div>
