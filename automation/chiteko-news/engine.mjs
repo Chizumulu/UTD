@@ -10,7 +10,7 @@ const team = v => {
   return n && !/\/|(?:^|\s)(?:winner|loser|TBD|TBC|bye)(?:\s|$)|승자|미정|부전승/i.test(n) ? n : null;
 };
 const mine = v => /^chizumulu united(?: fc)?$/i.test(v || '');
-const score = v => Number.isInteger(v) && v >= 0;
+const score = v => Number.isSafeInteger(v) && v >= 0;
 const idOK = v => typeof v === 'string' && /^[a-z0-9][a-z0-9.-]{0,127}$/i.test(v);
 const date = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && Number.isFinite(Date.parse(v+'T00:00:00Z')) && new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v ? v : null;
 const time = v => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : null;
@@ -35,19 +35,31 @@ export function youtubeId(value) {
   }catch{return null;}
 }
 
+export function fixtureKickoff(f) {
+  return date(f?.date)&&time(f?.time) ? Date.parse(f.date+'T'+f.time+':00+02:00') : null;
+}
+
 function resultOf(m, cup, resolved) {
   if(m.postponed || !resolved) return null;
   const h=m.homeScore,a=m.awayScore;
-  const winner=['home','away'].includes(m.winnerSide)?m.winnerSide:null;
+  const winner=m.winnerSide??null;
+  if(winner!==null&&!['home','away'].includes(winner))return null;
+  const hasShootout=m.pso!=null&&m.pso!=='';
   if(!score(h)||!score(a)){
-    if(cup && h==null && a==null && winner && !m.forfeit) return {kind:'winner-only',winner,score:null,pso:null};
+    if(cup && h==null && a==null && winner && !m.forfeit && !hasShootout) return {kind:'winner-only',winner,score:null,pso:null};
     return null;
   }
-  const raw=clean(m.pso).match(/^(\d+)\s*:\s*(\d+)$/);
-  const pso=cup && h===a && raw && Number(raw[1])!==Number(raw[2]) ? [Number(raw[1]),Number(raw[2])] : null;
+  let pso=null;
+  if(hasShootout){
+    const raw=clean(m.pso).match(/^(\d+)\s*:\s*(\d+)$/);
+    if(!cup||m.forfeit||h!==a||!raw)return null;
+    pso=raw.slice(1).map(Number);
+    if(!pso.every(score)||pso[0]===pso[1])return null;
+  }
+  if(m.forfeit&&h===a)return null;
   const diff=h-a || (pso?pso[0]-pso[1]:0);
   const side=diff>0?'home':diff<0?'away':null;
-  if(cup && winner && winner!==side) return null;
+  if(winner && winner!==side) return null;
   return {kind:m.forfeit?'forfeit':'score',winner:side,score:[h,a],pso};
 }
 function scorerText(v){
@@ -68,17 +80,29 @@ function lineupFact(v, opponentKo, opponentEn){
   if(players.some(p=>p.number===null || !(p.nameKo||p.nameEn)) || new Set(players.map(p=>p.number)).size!==11)return null;
   return {formation:clean(v.formation),players:players.sort((a,b)=>a.number-b.number)};
 }
-function matchFact(m,{id,competition,round,cup,knownTeams,lineup}){
+function matchFact(m,{id,competition,round,cup,knownTeams,lineup,observedAt,issues,previousFuture}){
   const home=team(cup?m.home:m.homeEn),away=team(cup?m.away:m.awayEn);
   const resolved=!!home&&!!away&&home!==away&&(!knownTeams||(knownTeams.has(home)&&knownTeams.has(away)));
   const club=resolved&&(mine(home)||mine(away));
-  const result=resultOf(m,cup,resolved);
+  const kickoff={date:date(cup?m.date:m.kickoffDate),time:time(cup?m.time:m.kickoffTime)};
+  let result=resultOf(m,cup,resolved);
+  // Kickoffs are registered in CAT. An independently confirmed administrative result can precede kickoff.
+  if(result?.kind==='score'&&kickoff.date){
+    const observed=Date.parse(observedAt),start=fixtureKickoff(kickoff);
+    const localDate=new Date(observed+2*60*60*1000).toISOString().slice(0,10);
+    const evidenceHash=fingerprint([kickoff,result]);
+    if((start===null?kickoff.date>localDate:start>=observed)||previousFuture.get(id)===evidenceHash){
+      // A clock change alone cannot turn a previously invalid result into an accepted result.
+      issues.push({code:'future-match-score',id,evidenceHash});
+      result=null;
+    }
+  }
   const clubSide=mine(home)?'home':'away';
   const scorer=club && result?.kind==='score' && result.score[clubSide==='home'?0:1]>0
     ? {text:scorerText(m[clubSide==='home'?'scorersHome':'scorersAway']),records:cup?scorerList(m.chizumuluScorers):null} : null;
   return {id,kind:'match',competition,round,home:resolved?home:null,away:resolved?away:null,
     homeKo:resolved?clean(m.homeKo)||null:null,awayKo:resolved?clean(m.awayKo)||null:null,
-    club:!!club,resolved,date:date(cup?m.date:m.kickoffDate),time:time(cup?m.time:m.kickoffTime),
+    club:!!club,resolved,...kickoff,
     venue:cup?clean(m.venueEn)||null:null,postponed:!!m.postponed,result,
     scorers:scorer&&(scorer.text||scorer.records)?scorer:null,
     lineup:club?lineupFact(lineup,mine(home)?m.awayKo:m.homeKo,mine(home)?away:home):null};
@@ -108,6 +132,7 @@ export function snapshot(input,{previous=null,observedAt}={}){
   if(previous && (previous.version!==1 || !Array.isArray(previous.facts) || !iso(previous.cutoff) || at<previous.observedAt))throw Error('Invalid or stale predecessor');
   const cutoff=previous?.cutoff||at;
   const issues=[],rows=[],links=new Map(),roundClub=new Map();
+  const previousFuture=new Map((previous?.issues||[]).filter(x=>x.code==='future-match-score').map(x=>[x.id,x.evidenceHash]));
   const knownTeams=new Set((input.leagueData||[]).map(t=>t.nameEn));
   const link=(url,id)=>{const v=youtubeId(url);if(!v)return;const set=links.get(v)||new Set();set.add(id);links.set(v,set);};
   // Same round in roundsData wins over scheduledRounds, like the existing validator.
@@ -117,7 +142,7 @@ export function snapshot(input,{previous=null,observedAt}={}){
       if(m.byeKo||m.byeEn||m.movedToWeek!=null)continue;
       if(!idOK(m.fixtureId)){issues.push({code:'missing-league-id',round});continue;}
       const id='league:'+m.fixtureId;
-      const row=matchFact(m,{id,competition:'league',round,cup:false,knownTeams,lineup:input.matchLineups?.[round]||input.upcomingMatchLineups?.[round]});
+      const row=matchFact(m,{id,competition:'league',round,cup:false,knownTeams,observedAt:at,issues,previousFuture,lineup:input.matchLineups?.[round]||input.upcomingMatchLineups?.[round]});
       rows.push(row);
       if(row.club){const ids=roundClub.get(round)||[];ids.push(id);roundClub.set(round,ids);}
     }
@@ -132,7 +157,7 @@ export function snapshot(input,{previous=null,observedAt}={}){
         if(!idOK(m.id)&&(!round||!h||!a||h===a)){issues.push({code:'unresolved-legacy-cup-id',competition:cup.id,round});continue;}
         const key=idOK(m.id)?m.id:'pair-'+fingerprint([round,h,a]).slice(0,24);
         const id=cup.id+':'+key;
-        const row=matchFact(m,{id,competition:cup.id,round,cup:true});
+        const row=matchFact(m,{id,competition:cup.id,round,cup:true,observedAt:at,issues,previousFuture});
         rows.push(row);
         if(row.club)link(m.highlight,id);
       }

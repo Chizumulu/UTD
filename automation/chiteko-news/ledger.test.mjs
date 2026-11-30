@@ -9,7 +9,7 @@ import {emptyLedger,reconcile,getFeed,getArchive,readArticle,TTL_MS} from './led
 import {LedgerStore,RevisionConflict} from './ledger-store.mjs';
 const A='2026-11-30T08:00:00.000Z',B='2026-11-30T09:00:00.000Z',C='2026-11-30T10:00:00.000Z',D='2026-11-30T11:00:00.000Z';
 const teams=[{nameEn:CLUB,nameKo:'치주물루 FC'},{nameEn:'Other FC',nameKo:'상대 FC'},{nameEn:'Third FC',nameKo:'제3 FC'}];
-const fixture={fixtureId:'utd-2026.club.other',homeEn:CLUB,homeKo:'치주물루 FC',awayEn:'Other FC',awayKo:'상대 FC',kickoffDate:'2026-11-30',kickoffTime:'15:00'};
+const fixture={fixtureId:'utd-2026.club.other',homeEn:CLUB,homeKo:'치주물루 FC',awayEn:'Other FC',awayKo:'상대 FC',kickoffDate:'2026-11-29',kickoffTime:'15:00'};
 const input=(m=fixture,extra={})=>({leagueData:teams,roundsData:{round1:m?[m]:[]},scheduledRounds:{},...extra});
 const ss=(i,t,p=null)=>snapshot(i,{observedAt:t,previous:p});
 const options=t=>({acceptedAt:t,sourceComplete:true,teams});

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {snapshot,diff,importance,selectStories,youtubeId,normalizeVideoFeed,channelId,CLUB,fingerprint} from './engine.mjs';
 import {readSiteFile} from './site-source.mjs';
 const A='2026-11-30T08:00:00Z',B='2026-11-30T09:00:00Z',C='2026-11-30T10:00:00Z';
-const fixture={fixtureId:'utd-2026.club.other',homeEn:CLUB,homeKo:'치주물루',awayEn:'Other FC',awayKo:'상대',kickoffDate:'2026-11-30',kickoffTime:'15:00'};
+const fixture={fixtureId:'utd-2026.club.other',homeEn:CLUB,homeKo:'치주물루',awayEn:'Other FC',awayKo:'상대',kickoffDate:'2026-11-29',kickoffTime:'15:00'};
 const video={id:'AbCdEf12345',channel:channelId,title:'구단 새 영상',published:'2026-11-30T08:30:00Z'};
 const input=(m=fixture,extra={})=>({leagueData:[{nameEn:CLUB},{nameEn:'Other FC'},{nameEn:'Third FC'}],roundsData:{round1:[m]},scheduledRounds:{},...extra});
 const s=(i,p=null,t=B)=>snapshot(i,{previous:p,observedAt:t});

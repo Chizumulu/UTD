@@ -1,5 +1,5 @@
 // 3-D: pure league analysis and bilingual feature candidates. Never publishes.
-import {CLUB,fingerprint} from './engine.mjs';
+import {CLUB,fingerprint,fixtureKickoff} from './engine.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const int=n=>Number.isSafeInteger(n)&&n>=0;
 const official=f=>f?.kind==='match'&&f.competition==='league'&&f.resolved&&!f.postponed&&['score','forfeit'].includes(f.result?.kind)&&Array.isArray(f.result.score)&&f.result.score.length===2&&f.result.score.every(int);
@@ -66,6 +66,29 @@ function candidate(key,type,rows,evidence,score){
  const mine=rows.some(club),points=Math.min(100,score+(mine?20:0));
  return {id:'analysis:league:'+key,type,competition:'league',club:mine,points,level:points>=70?'high':points>=40?'medium':'low',evidence};
 }
+export function revisedFormTeams(before,after){
+ const played=new Map(after.facts.filter(f=>official(f)&&f.result.kind==='score').map(f=>[f.id,f]));
+ const teams=new Set();
+ for(const f of before.facts){
+  const next=played.get(f.id);
+  if(official(f)&&f.result.kind==='score'&&next&&(next.date!==f.date||next.time!==f.time)){
+   teams.add(f.home);teams.add(f.away);
+  }
+ }
+ return teams;
+}
+
+export function nextClubFixture(snapshot,now=snapshot.observedAt){
+ const cutoff=Date.parse(now);
+ const matches=snapshot.facts.filter(f=>f.kind==='match'&&f.competition==='league'&&f.resolved&&
+  !f.postponed&&!f.result&&(f.home===CLUB||f.away===CLUB))
+  .map(f=>({fixture:f,at:fixtureKickoff(f)}))
+  .filter(f=>f.at!==null&&f.at>cutoff).sort((a,b)=>a.at-b.at||cmp(a.fixture.id,b.fixture.id));
+ if(!matches.length||matches[0].at===matches[1]?.at)return null;
+ const {id,home,away,homeKo,awayKo,date,time}=matches[0].fixture;
+ return {id,home,away,homeKo,awayKo,date,time};
+}
+
 // All ranking movement is between accepted data snapshots, not necessarily matchdays.
 export function analysisCandidates(before,after,teams){
  if(!before||!after)return [];
@@ -80,7 +103,7 @@ export function analysisCandidates(before,after,teams){
  const additions=b.matches.filter(f=>!oldFacts.has(f.id));
  if(!meaningful(additions))return [];
  const changedTeams=new Set(additions.flatMap(f=>[f.home,f.away]));
- const prev=rankMap(a),out=[];
+ const prev=rankMap(a),out=[],revisedTeams=revisedFormTeams(before,after);
  const top=b.table[0],second=b.table[1],pTop=a.table[0],pSecond=a.table[1];
  const gap=top.pts-second.pts,oldGap=pTop.pts-pSecond.pts;
  if(top.played>=3&&second.played>=3&&(top.id!==pTop.id||(gap!==oldGap&&(gap<=3||oldGap<=3)))){
@@ -93,7 +116,7 @@ export function analysisCandidates(before,after,teams){
    out.push(candidate('rank:'+r.id,'rank-change',[r],{team:rowEvidence(r),previous:rowEvidence(p),move,matchIds:additions.filter(f=>f.home===r.id||f.away===r.id).map(f=>f.id).sort(cmp)},Math.abs(move)>=3?68:52));
   }
   const f=r.form,old=p.form;
-  if(!f.available||!old.available||!changedTeams.has(r.id)||!additions.some(x=>x.id===f.latest&&x.result.kind==='score'))continue;
+  if(!f.available||!old.available||revisedTeams.has(r.id)||!changedTeams.has(r.id)||!additions.some(x=>x.id===f.latest&&x.result.kind==='score'))continue;
   // Late results can change a window but must not be reported as a new latest-match run.
   const newest=f.recent.at(-1),oldNewest=old.recent.at(-1);
   if(oldNewest&&newest.date<oldNewest.date)continue;
@@ -110,9 +133,9 @@ export function analysisCandidates(before,after,teams){
   const above=b.table[me.rank-2],oldAbove=a.table[oldMe.rank-2];
   const gapAbove=above.pts-me.pts;
   // Only a future, dated, unplayed fixture; no inferred odds, final position or intent.
-  const next=after.facts.filter(f=>f.kind==='match'&&f.competition==='league'&&f.resolved&&!f.postponed&&!f.result&&(f.home===CLUB||f.away===CLUB)&&dateOK(f.date)&&timeOK(f.time)&&Date.parse(f.date+'T'+f.time+':00+02:00')>Date.parse(after.observedAt)).sort((a,b)=>cmp(a.date,b.date)||cmp(a.time,b.time)||cmp(a.id,b.id))[0];
+  const next=nextClubFixture(after);
   if(next&&gapAbove>=0&&gapAbove<=3&&(changedTeams.has(me.id)||changedTeams.has(above.id))&&(!oldAbove||oldAbove.id!==above.id||oldAbove.pts-oldMe.pts!==gapAbove||me.pts!==oldMe.pts)){
-   out.push(candidate('club-chase','club-chase',[me,above],{team:rowEvidence(me),target:rowEvidence(above),gap:gapAbove,next:{id:next.id,home:next.home,away:next.away,homeKo:next.homeKo,awayKo:next.awayKo,date:next.date,time:next.time},conditionalPoints:me.pts+3},58));
+   out.push(candidate('club-chase','club-chase',[me,above],{team:rowEvidence(me),target:rowEvidence(above),gap:gapAbove,next,conditionalPoints:me.pts+3},58));
   }
  }
  return out.sort((a,b)=>b.points-a.points||cmp(a.id,b.id));

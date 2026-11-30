@@ -67,19 +67,39 @@ function scorers(f,ko){
  const goals=f.result.score[isClub(f.home)?0:1];if(!goals)return null;
  // Do not merge text and structured counts; prefer valid complete structured evidence.
  const rec=f.scorers?.records;
- if(Array.isArray(rec)&&rec.length&&rec.every(g=>words(g.name)&&num(g.count)&&g.count>0)
- &&new Set(rec.map(g=>words(g.name).toLowerCase())).size===rec.length&&rec.reduce((n,g)=>n+g.count,0)===goals){
+ if(Array.isArray(rec)&&rec.length){
+  if(!rec.every(g=>words(g?.name)&&num(g.count)&&g.count>0)||
+   new Set(rec.map(g=>words(g.name).toLowerCase())).size!==rec.length||
+   rec.reduce((n,g)=>n+g.count,0)!==goals)return null;
   return rec.map(g=>words(g.name)+(g.count>1?' ('+g.count+(ko?'골':' goals')+')':'')).join(', ');
  }
  const t=words(f.scorers?.text);
- // Keep original text as a source quotation; don't infer counts or completeness.
- return t&&!/^(없음|미상|미확인|미정|unknown|none|n\/a|[-–—])$/i.test(t)?t:null;
+ if(!t||/^(없음|미상|미확인|미정|unknown|none|n\/a|[-–—])$/i.test(t))return null;
+ // The site's scorer text uses comma-separated names and optional '(2골)' / '(PK)' notes.
+ // A partial list can be quoted, provided it cannot claim more goals than the verified result.
+ let listedGoals=0;
+ const names=new Set();
+ for(const segment of t.split(',')){
+  const match=segment.trim().match(/^([^()]+?)(?:\s*\(([^()]+)\))?$/);
+  if(!match)return null;
+  const name=match[1].trim().toLowerCase(),note=match[2]||'';
+  const count=Number(note.match(/(\d+)\s*(?:골|goals?\b)/i)?.[1]??1);
+  if(!name||names.has(name)||!num(count)||count===0)return null;
+  names.add(name);
+  listedGoals+=count;
+ }
+ return listedGoals<=goals?t:null;
+}
+export function verifiedVideoFixture(f,context){
+ if(!f?.registered||f.fixtureIds?.length!==1)return null;
+ return (context?.facts||[]).find(x=>x.id===f.fixtureIds[0]&&x.kind==='match'&&x.club&&x.resolved&&
+  !x.postponed&&validName(x.home)&&validName(x.away)&&validateResult(x)&&x.result.kind!=='forfeit')??null;
 }
 function videoCopy(f,ko,context){
  const valid=/^[\w-]{11}$/.test(f.videoId||'')&&youtubeId(f.url)===f.videoId;
  if(!valid)return null;
  const name=words(f.title);
- const match=f.fixtureIds?.length===1?(context?.facts||[]).find(x=>x.id===f.fixtureIds[0]&&x.kind==='match'&&x.club&&x.resolved&&validName(x.home)&&validName(x.away)&&validateResult(x)&&x.result.kind!=='forfeit'):null;
+ const match=verifiedVideoFixture(f,context);
  const opp=match?factNames(match,ko)[isClub(match.home)?1:0]:null;
  const headline=f.registered?(opp?(ko?'치주물루·'+opp+'전 하이라이트 공개':'Chizumulu vs '+opp+' highlights available'):(ko?'치주물루 경기 하이라이트 등록':'Chizumulu match highlights registered')):(ko?'치주물루 구단 채널, 새로운 영상 공개':'New video on the Chizumulu club channel');
  return {title:headline,subtitle:name|| (ko?'구단 유튜브 영상':'Club YouTube video'),

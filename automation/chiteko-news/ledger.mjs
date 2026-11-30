@@ -1,7 +1,7 @@
 // 3-E: deterministic preview ledger. This module never publishes to Pages or a Worker.
-import {fingerprint,diff,youtubeId} from './engine.mjs';
+import {fingerprint,diff,youtubeId,fixtureKickoff} from './engine.mjs';
 import {renderArticle} from './article.mjs';
-import {analysisCandidates,renderAnalysis} from './analysis.mjs';
+import {analysisCandidates,renderAnalysis,nextClubFixture,revisedFormTeams} from './analysis.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const clone=v=>JSON.parse(JSON.stringify(v));
 const eq=(a,b)=>fingerprint(a)===fingerprint(b);
@@ -105,6 +105,17 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  if(changedLeague||addedLeague)for(const e of s.articles.filter(e=>analysisId(e.id)&&(e.status==='active'||(changedLeague&&e.status==='archived')))){
   hold(s,e,changedLeague?'league-evidence-corrected':'superseded-snapshot',acceptedAt,changedLeague?'held':'archived');
  }
+ const revisedTeams=revisedFormTeams(prior,next);
+ const nextFixture=nextClubFixture(next,acceptedAt);
+ for(const entry of s.articles){
+  if(!['active','archived'].includes(entry.status)||!analysisId(entry.id))continue;
+  const {type,evidence}=entry.article;
+  if(['winning-streak','unbeaten-streak','recent-form'].includes(type)&&revisedTeams.has(evidence?.team?.id)){
+   hold(s,entry,'league-kickoff-corrected',acceptedAt);
+  }else if(type==='club-chase'&&!eq(evidence?.next??null,nextFixture)){
+   hold(s,entry,'next-fixture-no-longer-confirmed',acceptedAt);
+  }
+ }
  const disappearedLegacy=[...oldMap.values()].filter(f=>legacy(f.id)&&!newMap.has(f.id));
  // Keep unresolved legacy review blocks across later observations/restarts.
  for(const e of s.articles)if(legacy(e.sourceFactId)&&!newMap.has(e.sourceFactId)&&e.sourceFact&&!disappearedLegacy.some(f=>f.id===e.sourceFactId))disappearedLegacy.push(e.sourceFact);
@@ -120,7 +131,11 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
    review(s,f.id,'legacy-identity-ambiguous');continue;
   }
   if(e?.status==='withdrawn'&&!migrated.has(f.id)){review(s,f.id,'withdrawn-source-reappeared');continue;}
-  let rendered=renderArticle(event,{context:next});
+  // A corrected fixture date can update an existing result without presenting it as new.
+  if(event.type==='schedule'&&f.result&&!e)continue;
+  const renderExistingResult=event.type==='schedule'&&f.result;
+  const renderEvent=renderExistingResult?{...event,type:f.competition==='league'?'result':'qualifier'}:event;
+  let rendered=renderArticle(renderEvent,{context:next});
   // A newly mapped stable ID is the same historical article. Regenerate from
   // the current verified fact rather than treating it as an unrelated new story.
   if(rendered.status!=='ready'&&migrated.has(f.id)&&f.result)rendered=renderArticle({...event,type:f.competition==='league'?'result':'qualifier'},{context:next});
@@ -158,6 +173,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   }
  }
  for(const c of analysisCandidates(prior,next,teams)){
+  if(c.type==='club-chase'&&!eq(c.evidence.next,nextFixture))continue;
   const r=renderAnalysis(c);
   if(r.status==='ready')put(s,findEntry(s,c.id),r.article,acceptedAt,c.type,{milestone:true});
  }
@@ -182,7 +198,8 @@ export function getArchive(s,{category=null,query='',limit=100,offset=0}={}){
 }
 export function getFeed(s,{now,limit=8}={}){
  assertLedger(s);if(!utc(now)||!Number.isSafeInteger(limit)||limit<0||limit>100)throw Error('Invalid feed options');
- const ranked=s.articles.filter(e=>e.status==='active').map(e=>({e,age:Date.parse(now)-Date.parse(e.visibleSince),ttl:TTL_MS[e.article.importance]})).filter(x=>x.age>=0&&x.age<x.ttl).map(x=>({...x,score:x.e.article.points*(1-x.age/x.ttl)})).sort((a,b)=>b.score-a.score||cmp(b.e.visibleSince,a.e.visibleSince)||byId(a.e,b.e));
+ const ranked=s.articles.filter(e=>e.status==='active'&&
+  (e.article.type!=='club-chase'||fixtureKickoff(e.article.evidence?.next)>Date.parse(now))).map(e=>({e,age:Date.parse(now)-Date.parse(e.visibleSince),ttl:TTL_MS[e.article.importance]})).filter(x=>x.age>=0&&x.age<x.ttl).map(x=>({...x,score:x.e.article.points*(1-x.age/x.ttl)})).sort((a,b)=>b.score-a.score||cmp(b.e.visibleSince,a.e.visibleSince)||byId(a.e,b.e));
  const chosen=ranked.slice(0,limit),target=Math.min(2,Math.floor(limit/3),ranked.filter(x=>!x.e.article.club).length);
  for(const x of ranked.filter(x=>!x.e.article.club&&!chosen.includes(x))){if(chosen.filter(y=>!y.e.article.club).length>=target)break;const i=chosen.findLastIndex((y,j)=>j>0&&y.e.article.club);if(i<0)break;chosen[i]=x;}
  return chosen.sort((a,b)=>b.score-a.score||cmp(b.e.visibleSince,a.e.visibleSince)||byId(a.e,b.e)).map(x=>({...safeView(x.e),effectivePriority:Math.round(x.score*100)/100}));
