@@ -26,5 +26,16 @@ test('generic upload plain text, no fabricated video contents; canonical link',(
 test('registered highlight unknown opponent not guessed',()=>{const a=ready({...video,registered:true,title:null},'highlight');assert.match(a.ko.title,/하이라이트/);assert.doesNotMatch(text(a),/상대|3-0/);});
 test('exact verified match context enriches same video article, never forfeit',()=>{const v={...video,registered:true,fixtureIds:[f.id]};const a=ready(v,'highlight',null,{facts:[f]});assert.match(a.ko.title,/상대/);assert.equal(a.id,ready(video,'video').id);const b=ready(v,'highlight',null,{facts:[{...f,result:{...f.result,kind:'forfeit'}}]});assert.doesNotMatch(b.ko.title,/상대/);});
 test('unsafe or mismatched video URL held',()=>{assert.equal(render({...video,url:'https://evil.test/watch?v='+video.videoId},'video').status,'held');assert.equal(render({...video,url:'https://youtu.be/abcdefghijk'},'video').status,'held');});
-test('actual FA winner-only and source fixture result articles',()=>{const s=snapshot(readSiteFile(),{observedAt:'2026-11-30T09:00:00Z'});const fa=s.facts.find(x=>x.id==='faCup2627:north-playoff-1');const a=ready(fa,'qualifier');assert.match(text(a),/찬다말레/);assert.doesNotMatch(text(a),/0-0|3-0/);const league=s.facts.find(x=>x.competition==='league'&&x.result?.kind==='score'&&x.club);assert.ok(ready(league).ko.title);});
+test('actual confirmed FA score and historical winner-only article',()=>{
+ const s=snapshot(readSiteFile(),{observedAt:'2026-11-30T09:00:00Z'});
+ const fa=s.facts.find(x=>x.id==='faCup2627:north-playoff-1');
+ const a=ready(fa,'qualifier');
+ assert.match(a.ko.title,/찬다말레.*3-0/);assert.match(a.ko.subtitle,/에마즈위니 0-3 찬다말레/);
+ assert.match(a.en.title,/Chandamale.*3-0/);assert.match(a.en.subtitle,/Emazwini 0-3 Chandamale/);
+ const historical={...fa,result:{kind:'winner-only',score:null,winner:'away',pso:null}};
+ const old=ready(historical,'qualifier');
+ assert.match(text(old),/찬다말레/);assert.doesNotMatch(text(old),/0-0|3-0|0-3/);
+ const correction=ready(fa,'correction',historical);assert.match(correction.ko.title,/정정/);assert.match(text(correction),/0-3|3-0/);
+ const league=s.facts.find(x=>x.competition==='league'&&x.result?.kind==='score'&&x.club);assert.ok(ready(league).ko.title);
+});
 test('end-to-end diff to article, unchanged replay stays silent',()=>{const d=readSiteFile();const a=snapshot(d,{observedAt:'2026-11-30T08:00:00Z'});const v={id:video.videoId,channel:channelId,title:'New club upload',published:'2026-11-30T08:30:00Z'};const b=snapshot({...d,videos:[v]},{previous:a,observedAt:'2026-11-30T09:00:00Z'});const e=diff(a,b);assert.equal(e.length,1);assert.equal(renderArticle(e[0],{context:b}).status,'ready');assert.deepEqual(diff(b,snapshot(d,{previous:b,observedAt:'2026-11-30T10:00:00Z'})),[]);});

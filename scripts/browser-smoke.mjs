@@ -68,6 +68,27 @@ async function navigate(page,view,mobile){
   await visible(page,'#moreSheetModal');
   await page.locator('#moreSheetModal [data-view="'+view+'"]').click({timeout:10000});
  }
+ if(view==='report'&&!mobile){
+  const enabled=await page.evaluate(()=>window.UTD_CHITEKO_PUBLIC_FEED_ENABLED===true||!!window.UTD_CHITEKO_NEWS_FEED);
+  if(enabled){
+   await visible(page,'#chitekoNewsView');
+   await page.waitForFunction(()=>document.getElementById('chitekoNewsTab')?.getAttribute('aria-selected')==='true');
+   await page.waitForFunction(()=>location.hash==='#/news');
+   // The existing privacy allowlist in utd-analytics.js maps the news route to home.
+   // Assert that contract, not a new analytics category; the report event is checked below.
+   await analyticsScreen(page,'home');
+   await page.locator('#chitekoReportTab').click({timeout:10000});
+   await visible(page,'#chitekoReportPanel #reportView');
+   assert.equal(await page.locator('#chitekoReportTab').getAttribute('aria-selected'),'true');
+   assert.equal(new URL(page.url()).hash,'#/news/report');
+   console.log('Desktop report path: active news hub → weekly report');
+  }else{
+   await visible(page,'#reportView');
+   assert.equal(await page.locator('#reportView').evaluate(e=>e.parentElement.id),'mainContent');
+   assert.equal(await page.locator('#chitekoNewsView').isVisible(),false);
+   assert.equal(new URL(page.url()).hash,'#/report');
+  }
+ }
  await visible(page,'#'+view+'View');
 }
 try{
@@ -205,6 +226,16 @@ try{
      await navigate(page,view,mobile);
      await filled(page,selector);
      await analyticsScreen(page,({leagueRank:'league',squad:'club'})[view]||view);
+     if(view==='report'){
+      await visible(page,'#reportView .report-grid');
+      await filled(page,'#reportView .report-card-result');
+      await filled(page,'#reportView .report-card-prediction');
+      assert.equal(await page.locator('#reportView').count(),1);
+      if(mobile){
+       assert.equal(await page.locator('#reportView').evaluate(e=>e.parentElement.id),'mainContent');
+       assert.equal(new URL(page.url()).hash,'#/report');
+      }
+     }
      if(view==='leagueRank'){
       if(base.hostname==='127.0.0.1'){
        const result=await page.evaluate(async()=>{
@@ -844,7 +875,7 @@ try{
       await btn.click();
       await verify(item[lang],theme,item.id,2);
      }
-     // Real FA play-off winner and schedule; no fabricated score.
+     // Real FA play-off verified 0:3 score and unchanged advancing team.
      await p.locator('#cupViewContent .cup-chip[onclick*="faCup2627"]').click();
      await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
      const cupRoot=p.locator('#cupViewContent');
@@ -856,23 +887,23 @@ try{
       const first=boxes.filter({hasText:lang==='ko'?'에마즈위니':'Emazwini'}).filter({hasText:lang==='ko'?'찬다말레':'Chandamale'}).first();
       await first.waitFor({state:'visible'});
       const labels=await first.locator(view==='bracket'?'.cup-br-score':'.cup-score').allTextContents();
-      assert.ok(labels.join(' ').includes(lang==='ko'?'패':'L'));
-      assert.ok(labels.join(' ').includes(lang==='ko'?'승':'W'));
+      assert.match(labels.join(' '),/\b0\b/);
+      assert.match(labels.join(' '),/\b3\b/);
       if(view==='bracket')assert.equal(await first.locator('.cup-br-team.is-win').count(),1);
       const next=boxes.filter({hasText:lang==='ko'?'카롱가 파이리츠':'Karonga Pirates'}).filter({hasText:lang==='ko'?'찬다말레':'Chandamale'}).first();
       await next.waitFor({state:'visible'});
       assert.ok((await next.textContent()).includes(lang==='ko'?'치숨부':'Chisumbu'));
-      await active.screenshot({path:join(out,'fa-winner-only-'+width+'-'+lang+'-'+theme+'-'+view+'.png'),animations:'disabled'});
+      await active.screenshot({path:join(out,'fa-scored-'+width+'-'+lang+'-'+theme+'-'+view+'.png'),animations:'disabled'});
      }
      await p.evaluate(()=>{
       const c=getCups().find(x=>x.id==='faCup2627'), r=c.rounds.find(x=>x.matches.some(m=>m.id==='north-playoff-1'));
       openCupLinkedFixture(c,r,r.matches.find(m=>m.id==='north-playoff-1'));
      });
      await root.waitFor({state:'visible'});
-     assert.equal((await root.locator('.fixture-info-score strong').textContent()).trim(),lang==='ko'?'패 : 승':'L : W');
+     assert.equal((await root.locator('.fixture-info-score strong').textContent()).trim(),'0 : 3');
      assert.equal((await root.locator('.fixture-info-status').textContent()).trim(),lang==='ko'?'종료':'FT');
      assert.equal(await root.locator('.fixture-info-goal-row').count(),0);
-     await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,'fa-winner-only-'+width+'-'+lang+'-'+theme+'-modal.png'),animations:'disabled'});
+     await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,'fa-scored-'+width+'-'+lang+'-'+theme+'-modal.png'),animations:'disabled'});
      await p.evaluate(()=>closeMatchDetail());
      await p.locator('#matchDetailModal').waitFor({state:'hidden'});
      // Isolated synthetic Mmbelwa result; never change repository fixture data.
@@ -1861,6 +1892,27 @@ try{
    assert.ok(!await p.locator('#pwaInstallBanner').isVisible());
    assert.deepEqual(faults,[]);
   }finally{await ctx.close()}
+ });
+ // Exercise the disabled desktop path in an isolated browser, including when the real Pages artifact is active.
+ await run('desktop report standalone with public news disabled',async()=>{
+  const ctx=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+  await blockAnalytics(ctx);
+  try{
+   const p=await ctx.newPage();
+   await p.route(url=>url.origin===base.origin&&(url.pathname===base.pathname||url.pathname===new URL('index.html',base).pathname),async route=>{
+    if(route.request().resourceType()!=='document')return route.continue();
+    const res=await route.fetch();
+    const html=(await res.text()).replace('<script>window.UTD_CHITEKO_PUBLIC_FEED_ENABLED=true;</script>','');
+    await route.fulfill({response:res,body:html});
+   });
+   await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
+   await filled(p,'#mainMiniTableBody');await dismiss(p);
+   assert.notEqual(await p.evaluate(()=>window.UTD_CHITEKO_PUBLIC_FEED_ENABLED),true);
+   await navigate(p,'report',false);
+   await filled(p,'#reportViewContent');await visible(p,'#reportView .report-grid');
+   await filled(p,'#reportView .report-card-result');await filled(p,'#reportView .report-card-prediction');
+   await analyticsScreen(p,'report');
+  }finally{await ctx.close();}
  });
  const seoContext=await browser.newContext({serviceWorkers:'block'});
  await blockAnalytics(seoContext);

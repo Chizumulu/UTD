@@ -74,7 +74,18 @@ try{
   const {feed=appPreview,notice=false,width=1440,language='ko',theme='light',setup}=options;
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',
    reducedMotion:'reduce',acceptDownloads:true,isMobile:width<600,hasTouch:width<600});
-  await context.route('**/*',route=>new URL(route.request().url()).origin===appOrigin?route.continue():route.abort());
+  await context.route('**/*',async route=>{
+   const request=route.request(),target=new URL(request.url());
+   if(target.origin!==appOrigin)return route.abort();
+   // Deterministic preview/disabled and opt-in tests must not inherit the deployed HTML flag.
+   // Only the document's activation literal is removed; real JS/CSS assets are unchanged.
+   if(request.resourceType()==='document'&&target.pathname===new URL(appURL).pathname){
+    const response=await route.fetch();
+    const body=(await response.text()).replace('<script>window.UTD_CHITEKO_PUBLIC_FEED_ENABLED=true;</script>','');
+    return route.fulfill({response,body});
+   }
+   return route.continue();
+  });
   await context.addInitScript(({feed,notice,newsKey,date,theme})=>{
    if(feed)window.UTD_CHITEKO_NEWS_FEED=feed;
    localStorage.setItem('nrfa-disclaimer-hide-until',String(Number.MAX_SAFE_INTEGER));

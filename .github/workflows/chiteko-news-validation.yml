@@ -5,6 +5,8 @@ on:
       - 'automation/chiteko-news/**'
       - 'automation/youtube-highlights/rss.mjs'
       - 'data.js'
+      - 'scripts/browser-smoke.mjs'
+      - 'scripts/chiteko-popup-browser.mjs'
       - '.github/workflows/chiteko-news-validation.yml'
 permissions:
   contents: read
