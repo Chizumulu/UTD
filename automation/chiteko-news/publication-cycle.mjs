@@ -2,7 +2,7 @@
 // No scheduler, production credentials, remote creation or deployment in this module.
 import {prepare,reservePublication,pendingPublication,validateCheckpoint} from './publication.mjs';
 import {CheckpointConflict} from './git-checkpoint.mjs';
-const owned=s=>s.stage?.automation?.mode==='rehearsal-v1'&&s.stage.automation.digest===s.stage.digest;
+const owned=(s,mode)=>s.stage?.automation?.mode===mode+'-v1'&&s.stage.automation.digest===s.stage.digest;
 const expected=old=>({expectedHead:old.head,expectedSequence:old.state.sequence});
 const outcome=(status,state,pending)=>({status,sequence:state.sequence,digest:pending?.digest??null});
 async function recover(store,verify,pending){
@@ -15,8 +15,8 @@ async function recover(store,verify,pending){
 }
 export async function runPublicationCycle({mode='disabled',store,collect,publish,verify}={}){
  if(mode==='disabled')return {status:'disabled'};
- if(mode!=='rehearsal'||typeof store?.read!=='function'||typeof store?.commit!=='function'||
-  typeof collect!=='function'||typeof publish!=='function'||typeof verify!=='function')throw Error('Explicit isolated rehearsal adapters required');
+ if(!['rehearsal','production'].includes(mode)||typeof store?.read!=='function'||typeof store?.commit!=='function'||
+  typeof collect!=='function'||typeof publish!=='function'||typeof verify!=='function')throw Error('Explicit rehearsal or production adapters required');
  for(let attempt=0;attempt<3;attempt++){
   try{
    let old=await store.read();
@@ -25,21 +25,21 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
    if(!pending){
     // A crash between prepare and reserve is resumable only for this engine's own stage.
     if(!old.state.stage?.publication&&old.state.stage&&old.state.receipt?.digest!==old.state.stage.digest){
-     if(!owned(old.state))throw Error('Unowned offline stage; explicit operator review required');
+     if(!owned(old.state,mode))throw Error('Unowned offline stage; explicit operator review required');
     }else{
      const input=await collect({checkpoint:old.state});
      if(input.verifiedPreviousCommit!==(old.state.sourceCommit??null))throw Error('Collected predecessor mismatch');
      const next=prepare(old.state,{...input,verifyAncestry:(a,b)=>a===input.verifiedPreviousCommit&&b===input.sourceCommit});
-     next.stage.automation={mode:'rehearsal-v1',digest:next.stage.digest};
+     next.stage.automation={mode:mode+'-v1',digest:next.stage.digest};
      old=await store.commit(next,expected(old));
     }
-    if(!owned(old.state))throw Error('Unowned stage');
+    if(!owned(old.state,mode))throw Error('Unowned stage');
     const reserved=reservePublication(old.state);
     old=await store.commit(reserved,expected(old));
     pending=pendingPublication(old.state);
     if(!pending)return outcome('unchanged',old.state);
    }
-   if(!owned(old.state))throw Error('Unowned publication reservation; explicit operator review required');
+   if(!owned(old.state,mode))throw Error('Unowned publication reservation; explicit operator review required');
    // Try authoritative observation before any repeat write.
    const recovered=await recover(store,verify,pending);
    if(recovered)return outcome('confirmed',recovered.state,pending);

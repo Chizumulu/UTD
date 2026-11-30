@@ -1,0 +1,41 @@
+// Trusted main only. No operation unless separately enabled in GitHub configuration.
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {openPrivateCheckpoint} from './private-checkpoint.mjs';
+import {collectNewsInputs} from './collect-inputs.mjs';
+import {createProductionPublisher} from './production-publisher.mjs';
+import {runPublicationCycle} from './publication-cycle.mjs';
+import {reconcilePagesPublication} from './pages-receipt.mjs';
+export function productionConfig(env){
+ if(env.CHITEKO_NEWS_ENABLED!=='true')return null;
+ if(env.GITHUB_ACTIONS!=='true'||env.GITHUB_REPOSITORY!=='Chizumulu/UTD'||env.GITHUB_REF!=='refs/heads/main')throw Error('Trusted main runner required');
+ const repository=env.CHITEKO_STATE_REPO,repositoryId=Number(env.CHITEKO_STATE_REPO_ID);
+ const stateToken=env.CHITEKO_STATE_TOKEN,publishToken=env.CHITEKO_PUBLISH_TOKEN,readToken=env.GITHUB_TOKEN;
+ if(typeof repository!=='string'||!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/.test(repository)||repository.toLowerCase()==='chizumulu/utd'||!Number.isSafeInteger(repositoryId)||repositoryId<=0||
+ [stateToken,publishToken,readToken].some(t=>typeof t!=='string'||!t||/\s/.test(t))||new Set([stateToken,publishToken,readToken]).size!==3)throw Error('Separate scoped credentials and private repository ID required');
+ return {repository,repositoryId,stateToken,publishToken,readToken};
+}
+export async function runProduction(env=process.env){
+ const cfg=productionConfig(env);if(!cfg)return {status:'disabled'};
+ // No global credential helper; scratch Git config uses only the exact private HTTPS remote.
+ const dir=mkdtempSync(join(tmpdir(),'ctn-production-'));
+ const keys=['GIT_CONFIG_COUNT','GIT_CONFIG_KEY_0','GIT_CONFIG_VALUE_0'];
+ const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+ try{
+  if(keys.some(k=>process.env[k]!==undefined))throw Error('Unexpected inherited Git configuration');
+  process.env.GIT_CONFIG_COUNT='1';
+  process.env.GIT_CONFIG_KEY_0='http.https://github.com/'+cfg.repository+'.git.extraheader';
+  process.env.GIT_CONFIG_VALUE_0='AUTHORIZATION: basic '+Buffer.from('x-access-token:'+cfg.stateToken).toString('base64');
+  execFileSync('git',['init','-q','--bare',dir],{stdio:'ignore'});
+  const store=await openPrivateCheckpoint(dir,{repository:cfg.repository,repositoryId:cfg.repositoryId,token:cfg.stateToken});
+  return await runPublicationCycle({mode:'production',store,
+   collect:({checkpoint})=>collectNewsInputs({checkpoint,token:cfg.readToken}),
+   publish:createProductionPublisher({enabled:true,token:cfg.publishToken}),
+   verify:s=>reconcilePagesPublication(s,{token:cfg.readToken})});
+ }finally{
+  for(const k of keys){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
+  rmSync(dir,{recursive:true,force:true});
+ }
+}
