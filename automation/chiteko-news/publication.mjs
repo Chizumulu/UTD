@@ -23,7 +23,9 @@ export function validateCheckpoint(s){
  }
  if(s.publicationReceipt&&(!hash(s.publicationReceipt.digest)||!hash(s.publicationReceipt.revision)||
   !sha(s.publicationReceipt.sourceCommit)||!sha(s.publicationReceipt.pagesCommit)||
-  !utc(s.publicationReceipt.availableAt)))throw Error('Invalid Pages receipt');
+  !utc(s.publicationReceipt.availableAt)||!utc(s.publicationReceipt.deployedAt)||
+  s.publicationReceipt.deployedAt>s.publicationReceipt.availableAt||
+  !['runId','jobId','deploymentId','statusId'].every(key=>Number.isSafeInteger(s.publicationReceipt[key])&&s.publicationReceipt[key]>0)))throw Error('Invalid Pages receipt');
  if(s.stage&&(!hash(s.stage.digest)||!sha(s.stage.sourceCommit)||!utc(s.stage.generatedAt)||s.stage.digest!==bytesHash(s.stage.body)||s.stage.sourceCommit!==s.sourceCommit))throw Error('Invalid staged feed');
  if(s.receipt&&(!hash(s.receipt.digest)||!sha(s.receipt.sourceCommit)||!sha(s.receipt.pagesCommit)||!utc(s.receipt.availableAt)))throw Error('Invalid receipt');
  if(s.stage?.publication){

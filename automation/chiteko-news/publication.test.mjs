@@ -161,7 +161,23 @@ function pagesFixture(pending,overrides={}){
    return Response.json({version:1,commit:observed});
   }
   if(target.pathname.endsWith('/git/ref/heads/main'))return Response.json({ref:'refs/heads/main',object:{sha:main}});
-  if(target.pathname.endsWith('/pages/deployments/'+pages))return Response.json({status:overrides.status??'succeed'});
+  if(target.pathname.endsWith('/deployments'))return Response.json([
+   {id:101,sha:pages,ref:'main',environment:'github-pages',task:'deploy'}
+  ]);
+  if(target.pathname.endsWith('/actions/workflows/deploy-pages.yml/runs'))return Response.json({workflow_runs:[{
+   id:102,path:'.github/workflows/deploy-pages.yml',head_repository:{full_name:'Chizumulu/UTD'},
+   head_branch:overrides.branch??'main',head_sha:pages,event:'push',status:'completed',conclusion:'success'
+  }]});
+  if(target.pathname.endsWith('/deployments/101/statuses'))return Response.json([{
+   id:103,environment:'github-pages',state:overrides.status??'success',
+   environment_url:overrides.environmentUrl??'https://chizumulu.github.io/UTD/',
+   log_url:'https://github.com/Chizumulu/UTD/actions/runs/'+(overrides.runId??102)+'/job/104',
+   created_at:overrides.deployedAt??new Date(Date.parse(pending.generatedAt)+1000).toISOString()
+  }]);
+  if(target.pathname.endsWith('/actions/jobs/104'))return Response.json({
+   id:104,run_id:102,head_sha:pages,name:'deploy',status:'completed',conclusion:'success',
+   steps:[{name:'Deploy validated site',conclusion:overrides.step??'success'}]
+  });
   if(target.pathname.endsWith('/compare/'+source+'...'+pages))return Response.json({status:'ahead',merge_base_commit:{sha:overrides.base??source}});
   if(target.pathname.endsWith('/compare/'+pages+'...'+main))return Response.json({status:'ahead',merge_base_commit:{sha:pages}});
   if(target.pathname.endsWith('/contents/'+PUBLICATION_PATH)){
@@ -198,7 +214,12 @@ test('Pages rejects failed and forged evidence and recovers the same bytes and f
   assert.throws(()=>p(reserved,D,rss(v)),/Unconfirmed stage/);
 
   for(const [overrides,error] of [
-   [{status:'deployment_failed'},/deployment could not be verified/],
+   [{status:'failure'},/deployment could not be verified/],
+   [{branch:'feature/preview'},/deployment could not be verified/],
+   [{environmentUrl:'https://another.github.io/UTD/'},/deployment could not be verified/],
+   [{runId:105},/deployment could not be verified/],
+   [{step:'skipped'},/deployment could not be verified/],
+   [{deployedAt:A},/timestamps are inconsistent/],
    [{http:404},/HTTP 404/],
    [{base:other},/ancestry mismatch/],
    [{committed:pending.body.replace('New','Old')},/differs from reserved bytes/],
@@ -215,6 +236,9 @@ test('Pages rejects failed and forged evidence and recovers the same bytes and f
   })]);
   assert.deepEqual(first,retry);
   assert.equal(retry.state.publicationReceipt.availableAt,D);
+  assert.equal(retry.state.publicationReceipt.deployedAt,'2026-11-30T10:00:01.000Z');
+  assert.equal(retry.state.publicationReceipt.statusId,103);
+  assert.equal(retry.state.publicationReceipt.jobId,104);
   assert.equal(retry.state.firstPublished[article.id],D);
   assert.equal(pendingPublication(retry.state),null);
   assert.deepEqual(await reconcilePagesPublication(restarted,{fetcher:()=>assert.fail('already recorded')}),retry);
