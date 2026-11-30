@@ -6638,7 +6638,7 @@
       info.stage = stageText({ ko: next.roundLabelKo, en: next.roundLabelEn }) || info.stage;
       info.opp = ko ? next.oppKo : next.oppEn;
       const ms = kickoffUTCMillis(next.kickoffDate, next.kickoffTime);
-      if (ms != null) info.dday = nmcDdayLabel(nmcDayNum(nmcKst(ms)) - todayNum);
+      info.dday = nmcMobileStateLabel(cup, 'upcoming', '');
       if (!info.dday) info.tbd = ms == null;
     } else if (undated) {
       const pm = undated.m, iAmHome = isMyTeamName(pm.home, pm.homeKo);
