@@ -1661,3 +1661,6 @@ async function runLineupDiagnostics(request, env) {
 
 // Named exports are used by isolated Node regression tests; Worker default handler unchanged.
 export { scanForCompletedMatches, handleAction, signedPayload, publishLeagueRevision, publishFocusedProposal };
+
+// Draft integration export only; no route, cron task, environment activation or external call.
+export { productionCorrectionBridge } from './draft-worker-bridge.mjs';

@@ -7,7 +7,7 @@ const positive=v=>/^\d+$/.test(String(v))&&Number.isSafeInteger(Number(v))&&Numb
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const matches=(a,b)=>String(a)===String(b);
-export function planScorerPublicationNotice({run,correlation,receipt=null,pr=null,mainAncestryVerified=false,proposal,lastInboundAt,now=Date.now()}={}){
+export function planScorerPublicationNotice({run,correlation,receipt=null,pr=null,mainAncestryVerified=false,pagesVerified=false,proposal,lastInboundAt,now=Date.now()}={}){
  if(!uuid(proposal?.id)||proposal.state!=='approved'||!positive(run?.id)||!positive(run?.run_attempt)||run.event!=='repository_dispatch'||run.path!=='.github/workflows/scorer-approval.yml'||run.repository?.full_name!=='Chizumulu/UTD')return {status:'untrusted_context'};
  if(correlation?.version!==1||correlation.proposalId!==proposal.id||!matches(correlation.runId,run.id)||!matches(correlation.runAttempt,run.run_attempt))return {status:'correlation_mismatch'};
  if(run.status!=='completed')return {status:'pending'};
@@ -19,7 +19,7 @@ export function planScorerPublicationNotice({run,correlation,receipt=null,pr=nul
  }else if(run.conclusion==='success'){
   if(receipt?.version!==1||receipt.proposalId!==proposal.id||!matches(receipt.runId,run.id)||!matches(receipt.runAttempt,run.run_attempt)||!sha(receipt.commit)||!digest(receipt.dataSha256)||receipt.receiptScope!=='git_commit_not_pages_deployment')return {status:'receipt_unverified'};
   if(receipt.branch==='main'&&receipt.publicationStatus==='committed_to_main'&&mainAncestryVerified===true){
-   status='committed_to_main';text='득점자 정정 데이터가 GitHub main에 반영된 커밋을 확인했습니다. 공개 사이트 배포 여부는 별도 확인이 필요합니다.';
+   status=pagesVerified===true?'pages_verified':'committed_to_main';text=pagesVerified===true?'득점자 정정 커밋과 해당 공개 사이트 배포 데이터의 체크섬을 확인했습니다.':'득점자 정정 데이터가 GitHub main에 반영된 커밋을 확인했습니다. 공개 사이트 배포 여부는 별도 확인이 필요합니다.';
   }else if(/^automation\/scorer-[a-zA-Z0-9-]+$/.test(receipt.branch)&&receipt.publicationStatus==='recovery_pr_pending'&&pr?.base?.ref==='main'&&pr?.head?.ref===receipt.branch&&pr.head.sha===receipt.commit&&pr.state==='open'&&!pr.merged_at&&positive(pr.number)){
    status='recovery_pr_pending';text='직접 반영되지 않아 복구 PR이 열려 있습니다. 병합 전까지 완료된 것으로 판단하지 않습니다. https://github.com/Chizumulu/UTD/pull/'+pr.number;
   }else return {status:'receipt_unverified'};
@@ -53,7 +53,7 @@ export async function trackScorerPublication({runId,proposal,lastInboundAt,now=D
   if(!matches(run?.id,runId)||run?.repository?.full_name!=='Chizumulu/UTD'||run.path!=='.github/workflows/scorer-approval.yml'||run.event!=='repository_dispatch')return {status:'untrusted_context'};
   if(run.status!=='completed')return {status:'pending'};
   const correlation=await provider.getArtifact(run.id,run.run_attempt,'scorer-run-correlation');
-  let receipt=null,pr=null,mainAncestryVerified=false;
+  let receipt=null,pr=null,mainAncestryVerified=false,pagesVerified=false;
   if(run.conclusion==='success'){
    receipt=await provider.getArtifact(run.id,run.run_attempt,'publication-receipt');
    if(!sha(receipt?.commit)||!digest(receipt?.dataSha256))return {status:'receipt_unverified'};
@@ -61,9 +61,14 @@ export async function trackScorerPublication({runId,proposal,lastInboundAt,now=D
    if(!(bytes instanceof Uint8Array))return {status:'receipt_unverified'};
    const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
    if(hash!==receipt.dataSha256)return {status:'receipt_unverified'};
-   if(receipt.branch==='main')mainAncestryVerified=await provider.isMainAncestor(receipt.commit)===true;
+   if(receipt.branch==='main'){
+    mainAncestryVerified=await provider.isMainAncestor(receipt.commit)===true;
+    if(mainAncestryVerified&&typeof provider.verifyExactPages==='function'){
+     try{pagesVerified=await provider.verifyExactPages(receipt)===true}catch{/* main evidence remains valid; no Pages success claim */}
+    }
+   }
    else if(/^automation\/scorer-[a-zA-Z0-9-]+$/.test(receipt.branch))pr=await provider.getRecoveryPR(receipt.branch,receipt.commit);
   }
-  return await deliverScorerPublicationNotice({run,correlation,receipt,pr,mainAncestryVerified,proposal,lastInboundAt,now},transport);
+  return await deliverScorerPublicationNotice({run,correlation,receipt,pr,mainAncestryVerified,pagesVerified,proposal,lastInboundAt,now},transport);
  }catch{return {status:'tracking_unavailable'}}
 }
