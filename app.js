@@ -6231,7 +6231,7 @@
         const compClass = isCup ? 'cup' : 'league';
         const compLabel = isCup ? (isKorean ? '컵' : 'Cup') : (isKorean ? '리그' : 'League');
         // 누르면 두 팀의 '전적 비교' 상세 창이 열립니다. (홈/원정 순서는 실제 경기 기준)
-        // 컵 경기는 라운드 키가 없어서 상세 창 대신 클릭 없이 보여줍니다.
+        // 컵 경기는 실제 컵 경기 정보를 공통 비교 창에 전달합니다.
         let openAttrs = '';
         if (isCup) {
           const call = 'openUpcomingCupCompare(' + index + ')';

@@ -22,7 +22,7 @@ export async function splitTeamMatchCompare(app) {
   const team=take('  function tcSnapshot(ranked, nameEn) {','  // ===== 날짜 / 시즌 정보 유틸');
   const teamAsset=await asset('team-compare.js',team.replace('function renderTeamCompareView()','function renderTeamCompareLoaded()'),'__utdTeamCompare','renderTeamCompareLoaded');
   const related=take('  function relIsPlayed(m) {','  // 관련 블록 칩 클릭:');
-  const modal=take('  function openMatchCompareModal(homeEn, homeKo, awayEn, awayKo, roundKey, played, { cupVenue } = {}) {','  // ===== 전적 비교: 경기 결과');
+  const modal=take('  function openMatchCompareModal(homeEn, homeKo, awayEn, awayKo, roundKey, played, { cupVenue, cupFixture } = {}) {','  // ===== 전적 비교: 경기 결과');
   const matchAsset=await asset('match-compare.js',related+modal.replace('function openMatchCompareModal(','function renderMatchCompareLoaded('),'__utdMatchCompare','renderMatchCompareLoaded');
   replace('  // ===== 날짜 / 시즌 정보 유틸',`  function renderTeamCompareView() {
     const body = document.getElementById('teamCompareBody');
