@@ -83,3 +83,17 @@
 /* 3-L: direct article reading without a mobile hub menu. */
 .ctn-hub-tabs[hidden]{display:none}
 .ctn-hub-content > a.ctn-back{display:inline-block;margin-top:16px;color:var(--ctn-blue)}
+
+/* 3-M: search controls are scoped to the PC news list; existing article cards stay unchanged. */
+.ctn-hub-search{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin-bottom:24px}
+.ctn-search-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ctn-search-field:first-child{flex:1 1 240px}
+.ctn-search-label,.ctn-search-archive{font-size:13px;font-weight:700;color:var(--ctn-muted)}
+.ctn-hub-search :is(input[type=search],select){font:inherit;box-sizing:border-box;width:100%;min-height:40px;padding:8px 12px;background:var(--ctn-card);color:var(--ctn-text);border:1px solid var(--ctn-line);border-radius:12px}
+.ctn-search-archive{display:flex;align-items:center;gap:6px;min-height:40px;cursor:pointer}
+.ctn-search-archive input{accent-color:var(--ctn-blue)}
+.ctn-hub-search :is(input,select):focus-visible{outline:3px solid var(--ctn-blue);outline-offset:2px}
+.ctn-search-count{margin:0 0 12px;color:var(--ctn-muted);font-size:13px}
+.ctn-search-count[hidden]{display:none}
+.ctn-search-more{display:block;margin:16px auto 0}
+.ctn-archive-tag{color:var(--ctn-muted);font-size:11px}
