@@ -1757,7 +1757,7 @@ const scheduledRounds = {
     { fixtureId: "utd-2026.chizumulu-united-fc.mafu-stars-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2026-11-27", kickoffTime: "15:00", movedFromWeek: 18, homeScore: 3, awayScore: 0, forfeit: true, scorersHome: "없음", scorersAway: "없음" }, // 17주차(round18)에서 연기된 경기 (킥오프 시간은 기존 값 유지, 확정 시 수정)
     { fixtureId: "utd-2026.chilumba-barracks-fc.chipolopolo-boys-fc", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2026-11-28", kickoffTime: "15:00", homeScore: 3, awayScore: 0, scorersHome: "TONY MSUKWA (2골), WALIKO MHANGO", scorersAway: "없음" },
     { fixtureId: "utd-2026.vision-s-academy.euthini-veterans-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2026-11-28", kickoffTime: "15:00", homeScore: 3, awayScore: 0, forfeit: false, scorersHome: "CHIKONDI SAKA, JOMOLE PHIRI, SUZGO NYONDO", scorersAway: "없음" },
-    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.luviri-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.luviri-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-11-29", kickoffTime: "15:00", homeScore: 6, awayScore: 1, scorersHome: "LUKE JERE (4골), KELTON MHONE (2골)", scorersAway: "MAKWINI PHIRI" },
     { fixtureId: "utd-2026.chibavi-real-stars-fc.jenda-united-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" ,
       "scorersAway": "없음"
     ,
@@ -1776,7 +1776,7 @@ const scheduledRounds = {
     ,
       "homeScore": 4
     },
-    { fixtureId: "utd-2026.chihame-all-stars-fc.raiply-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2026-11-29", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.chihame-all-stars-fc.raiply-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2026-11-29", kickoffTime: "15:00", homeScore: 1, awayScore: 5, scorersHome: "PILIRANI MATUPI", scorersAway: "DAVIE NGOMA (2골), GRACIOUS YASIN, JASON ZIMBA, ZAKARIA MPHAMBA" },
     { fixtureId: "utd-2026.chizumulu-united-fc.lube-masters-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-01", kickoffTime: "15:00" }
   ],
   // ── 정규 20주차 (엑셀 "Week 20") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
@@ -3516,6 +3516,9 @@ const playerDirectory = {
   "MASAUTSO PELEKANI": { nameKo: "마사 페레카니", nameEn: "Masautso Pelekani" },
   "MASSA YOLLAM": { nameKo: "마사 욜람", nameEn: "Massa Yollam" },
   "LUKE JERE": { nameKo: "루크 제레", nameEn: "Luke Jere" },
+  "KELTON MHONE": { nameKo: "켈턴 모네", nameEn: "Kelton Mhone" },
+  "MAKWINI PHIRI": { nameKo: "마퀴니 피리", nameEn: "Makwini Phiri" },
+  "PILIRANI MATUPI": { nameKo: "필리라니 마투피", nameEn: "Pilirani Matupi" },
   "JASTON MOYO": { nameKo: "재스톤 모요", nameEn: "Jaston Moyo" },
   "JONATHAN PHIRI": { nameKo: "조나단 피리", nameEn: "Jonathan Phiri" },
   "LEMA MAKATO": { nameKo: "레마 마카토", nameEn: "Lema Makato" },
