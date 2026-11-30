@@ -881,6 +881,46 @@ try{
    }finally{await ctx.close();}
   });
  }
+ // Winner-only results: real Northern FA playoff plus isolated Mmbelwa winner.
+ if(base.hostname==='127.0.0.1')for(const lang of ['ko','en']){
+  await run('Cup winner-only result '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width:390,height:900},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage();
+   try{
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await filled(p,'#mainMiniTableBody');
+    const result=await p.evaluate(()=>{
+     const c=getCups().find(x=>x.id==='faCup2627'),r=c.rounds[0],m=r.matches[0];
+     const next=c.rounds[1].matches.find(x=>x.id==='north-playoff-2-karonga');
+     openCupLinkedFixture(c,r,m);
+     return {winner:cupWinnerSide(m),scoreAbsent:m.homeScore==null&&m.awayScore==null,advance:next.away,date:next.date,time:next.time,venue:next.venueEn};
+    });
+    assert.deepEqual(result,{winner:'away',scoreAbsent:true,advance:'Chandamale FC',date:'2026-12-06',time:'15:00',venue:'Chisumbu'});
+    await visible(p,'#matchDetailBody .fixture-info-hero');
+    assert.equal((await p.locator('#matchDetailBody .fixture-info-score strong').textContent()).trim(),lang==='ko'?'패 : 승':'L : W');
+    assert.equal((await p.locator('#matchDetailBody .fixture-info-status').textContent()).trim(),lang==='ko'?'종료':'FT');
+    await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,'cup-winner-only-fa-'+lang+'.png'),animations:'disabled'});
+    await p.evaluate(()=>closeMatchDetail());
+    await p.locator('#matchDetailModal').waitFor({state:'hidden'});
+    const mmb=await p.evaluate(()=>{
+     const original=cupTournaments.find(x=>x.id==='mmbelwaCup');
+     const c=JSON.parse(JSON.stringify(original));
+     const m=c.rounds[0].matches[0];m.winnerSide='home';
+     const resolved=resolveCupPlayoffWinners(c);
+     const r=resolved.rounds[0],f=r.matches[0];
+     openCupLinkedFixture(resolved,r,f);
+     return {winner:cupWinnerSide(f),advance:resolved.rounds[1].matches[0].away,originalUnchanged:original.rounds[0].matches[0].winnerSide==null};
+    });
+    assert.deepEqual(mmb,{winner:'home',advance:'Likoma United FC',originalUnchanged:true});
+    await visible(p,'#matchDetailBody .fixture-info-hero');
+    assert.equal((await p.locator('#matchDetailBody .fixture-info-score strong').textContent()).trim(),lang==='ko'?'승 : 패':'W : L');
+    await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,'cup-winner-only-mmbelwa-synthetic-'+lang+'.png'),animations:'disabled'});
+    await p.evaluate(()=>closeMatchDetail());
+   }finally{await ctx.close();}
+  });
+ }
  // Both locales and widths: real rank text, refresh, and isolation from FA Cup.
  if(base.hostname==='127.0.0.1')for(const width of [390,1440])for(const lang of ['ko','en']){
   await run('Mmbelwa rank labels '+width+' '+lang,async()=>{
