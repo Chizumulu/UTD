@@ -59,3 +59,16 @@ test('independent OS processes race: one writer wins, loser reloads; no duplicat
  const outcomes=await Promise.all(Array.from({length:6},run));assert.equal(outcomes.filter(x=>x==='won').length,1);assert.equal(outcomes.filter(x=>x==='conflict').length,5);
  const b=new LedgerStore(path);try{const p=b.read();assert.equal(p.revision,2);assert.equal(p.articles.length,1);assert.equal(readArticle(p,mid).publishedAt,B);assert.deepEqual(b.apply(n,{expectedRevision:2,...options(C)}),p);}finally{b.close();}
 }));
+
+test('archived analysis is also held on later correction, no stale archive text',()=>{
+ const r=(id,op,date)=>({...fixture,fixtureId:id,awayEn:op,awayKo:op,kickoffDate:date,homeScore:1,awayScore:0});
+ const a=r('one','Other FC','2026-11-01'),b=r('two','Third FC','2026-11-02'),c=r('three','Other FC','2026-11-03');
+ const other={...r('other','Third FC','2026-11-04'),homeEn:'Other FC',homeKo:'상대 FC'};
+ const inp=rows=>input(null,{roundsData:{round1:rows}});
+ const s=apply(baseline(inp([a,b])),inp([a,b,c]),B);
+ const f=s.articles.find(x=>x.id.startsWith('analysis:')&&x.article.type==='winning-streak');assert.ok(f);
+ const archived=apply(s,inp([a,b,c,other]),C);
+ assert.equal(readArticle(archived,f.id).status,'archived');assert.ok(getArchive(archived).some(x=>x.id===f.id));
+ const fixed=apply(archived,inp([a,b,{...c,homeScore:0,awayScore:1},other]),D);
+ assert.equal(readArticle(fixed,f.id).status,'held');assert.equal(readArticle(fixed,f.id).ko,undefined);assert.ok(!getArchive(fixed).some(x=>x.id===f.id));
+});

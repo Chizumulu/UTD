@@ -102,7 +102,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  const addedLeague=next.facts.some(f=>f.competition==='league'&&f.kind==='match'&&f.result&&!oldMap.get(f.id)?.result);
  // Archive no-longer-current analyses on new results; hold all on corrections
  // because even a remote table change can invalidate the evidence.
- if(changedLeague||addedLeague)for(const e of s.articles.filter(e=>analysisId(e.id)&&e.status==='active')){
+ if(changedLeague||addedLeague)for(const e of s.articles.filter(e=>analysisId(e.id)&&(e.status==='active'||(changedLeague&&e.status==='archived')))){
   hold(s,e,changedLeague?'league-evidence-corrected':'superseded-snapshot',acceptedAt,changedLeague?'held':'archived');
  }
  const disappearedLegacy=[...oldMap.values()].filter(f=>legacy(f.id)&&!newMap.has(f.id));
