@@ -15,7 +15,7 @@ async function recover(store,verify,pending,report,phase){
  }catch(error){report(receiptDiagnostic(error,phase));}
  return null;
 }
-export async function runPublicationCycle({mode='disabled',store,collect,publish,verify,report=()=>{}}={}){
+export async function runPublicationCycle({mode='disabled',store,collect,publish,verify,report=()=>{},receiptOnly=false}={}){
  if(mode==='disabled')return {status:'disabled'};
  if(!['rehearsal','production'].includes(mode)||typeof store?.read!=='function'||typeof store?.commit!=='function'||
   typeof collect!=='function'||typeof publish!=='function'||typeof verify!=='function')throw Error('Explicit rehearsal or production adapters required');
@@ -24,6 +24,13 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
    let old=await store.read();
    validateCheckpoint(old.state);
    let pending=pendingPublication(old.state);
+   if(receiptOnly){
+    if(!pending)return outcome('unchanged',old.state);
+    if(!owned(old.state,mode))throw Error('Unowned publication reservation; explicit operator review required');
+    report({event:'chiteko-pending-health',...publicationHealth(pending)});
+    const observed=await recover(store,verify,pending,report,'before-publish');
+    return observed?outcome('confirmed',observed.state,pending):outcome('waiting-receipt',old.state,pending);
+   }
    if(!pending){
     // A crash between prepare and reserve is resumable only for this engine's own stage.
     if(!old.state.stage?.publication&&old.state.stage&&old.state.receipt?.digest!==old.state.stage.digest){

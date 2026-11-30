@@ -103,3 +103,40 @@ test('async Pages receipt store accepts empty pending without synchronous assump
  assert.ok(events.filter(e=>e.event==='chiteko-publication-diagnostic').every(e=>e.code==='unclassified'));
  assert.ok(!JSON.stringify(events).includes('secret-token'));
  }));
+
+import {publicationTrigger} from './publication-trigger.mjs';
+const deploySha='a'.repeat(40),deployRepo='Chizumulu/UTD';
+function triggerFixture({files=[{filename:'data.js'}],head=deploySha,patch={},link='',http=200}={}){
+ const payload={action:'completed',repository:{full_name:deployRepo},workflow_run:{id:123,path:'.github/workflows/deploy-pages.yml',head_repository:{full_name:deployRepo},head_branch:'main',status:'completed',conclusion:'success',event:'push',head_sha:deploySha,...patch}};
+ let calls=0;
+ const run=()=>publicationTrigger({GITHUB_EVENT_NAME:'workflow_run',GITHUB_TOKEN:'test-token',GITHUB_EVENT_PATH:'fixture'},{readEvent:()=>payload,fetcher:async(url,opts)=>{
+  calls++;assert.equal(opts.redirect,'error');assert.equal(opts.method,undefined);
+  if(http!==200)return new Response('',{status:http});
+  if(url.endsWith('git/ref/heads/main'))return Response.json({ref:'refs/heads/main',object:{type:'commit',sha:head}});
+  assert.ok(url.endsWith('commits/'+deploySha+'?per_page=100'));
+  return Response.json({sha:deploySha,files},{headers:{link}});
+ }});
+ return {run,calls:()=>calls};
+}
+test('trusted deployment trigger preserves cron/manual and classifies feed changes as receipt-only',async()=>{
+ for(const event of ['schedule','workflow_dispatch'])assert.equal((await publicationTrigger({GITHUB_EVENT_NAME:event},{fetcher:()=>assert.fail('unexpected')})).mode,'full');
+ assert.equal((await triggerFixture().run()).mode,'full');
+ for(const files of [[{filename:'chiteko-news-feed.json'}],[{filename:'data.js'},{filename:'chiteko-news-feed.json'}],[{filename:'renamed.json',previous_filename:'chiteko-news-feed.json'}]])assert.equal((await triggerFixture({files}).run()).mode,'receipt-only');
+});
+test('untrusted failed fork stale incomplete or unavailable deployment evidence cannot trigger production',async()=>{
+ for(const patch of [{head_repository:{full_name:'fork/UTD'}},{head_branch:'feature'},{conclusion:'failure'},{path:'.github/workflows/other.yml'},{event:'pull_request'}]){
+  const t=triggerFixture({patch});assert.equal((await t.run()).mode,'skip');assert.equal(t.calls(),0);
+ }
+ for(const options of [{head:'b'.repeat(40)},{files:[]},{link:'<next>; rel="next"'},{http:403}])assert.equal((await triggerFixture(options).run()).mode,'skip');
+});
+test('receipt-only deployment cannot collect or publish even after restart or failed verification',async()=>fixture(async({options,state,site,counts,setObserve})=>{
+ setObserve(false);await runPublicationCycle(options);
+ const pending=pendingPublication(state.read().state),head=site.git(['rev-parse',REHEARSAL_REF]);
+ const guarded={...options,receiptOnly:true,collect:()=>assert.fail('no collection'),publish:()=>assert.fail('no publication')};
+ assert.equal((await runPublicationCycle(guarded)).status,'waiting-receipt');
+ assert.equal(pendingPublication(state.read().state).digest,pending.digest);
+ setObserve(true);assert.equal((await runPublicationCycle(guarded)).status,'confirmed');
+ assert.equal((await runPublicationCycle(guarded)).status,'unchanged');
+ assert.equal(site.git(['rev-parse',REHEARSAL_REF]),head);
+ assert.equal(counts().publications,1);
+}));
