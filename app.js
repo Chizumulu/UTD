@@ -22400,25 +22400,37 @@
     const preview = !played && !pending && !live && !inLiveWindow && fixtureHasPreview(match) ? matchPreviewHtml(match) : '';
     const scoreText = score ? `${score.home ?? '–'} : ${score.away ?? '–'}` : '';
     const note = played ? recordedLeagueResultText() : pending ? pendingLeagueResultText() : live ? leagueLiveRefreshText() : '';
-    const info = [kickoff, venue && escapeHtml(isKorean ? venue.nameKo : venue.nameEn)].filter(Boolean);
+    const info = [[isKorean ? '일시' : 'Kickoff', kickoff], [isKorean ? '구장' : 'Venue', venue && escapeHtml(isKorean ? venue.nameKo : venue.nameEn)]].filter(([, value]) => value);
     const goals = teams.filter(([, , scorers]) => scorers && scorers !== '없음');
+    const crest = (nameEn, name) => {
+      const logo = getTeamLogo(nameEn);
+      return logo ? `<img class="team-logo fixture-info-crest" src="${escapeHtml(logo)}" data-en-name="${escapeHtml(nameEn)}" alt="" decoding="async">`
+        : `<span class="fixture-info-crest fixture-info-crest-fallback" aria-hidden="true">${escapeHtml(String(name || '?').trim().charAt(0) || '?')}</span>`;
+    };
+    const teamPanel = ([nameEn, name], side) => `<div class="fixture-info-side fixture-info-${side}">
+      ${crest(nameEn, name)}<span class="fixture-info-side-name">${escapeHtml(name)}</span>
+    </div>`;
     const body = document.getElementById('matchDetailBody');
     body.innerHTML = `
       <section class="linked-fixture-info">
-        <div class="fixture-info-score">
-          ${scoreText ? `<strong>${scoreText}</strong>` : ''}
-          <span>${status}</span>
+        <div class="fixture-info-hero${match.forfeit ? ' is-forfeit' : ''}">
+          ${teamPanel(teams[0], 'home')}
+          <div class="fixture-info-score">
+            <strong>${escapeHtml(scoreText || 'vs')}</strong>
+            <div class="fixture-info-status">${status}</div>
+            ${note ? `<p class="fixture-info-note">${escapeHtml(note)}</p>` : ''}
+          </div>
+          ${teamPanel(teams[1], 'away')}
         </div>
-        ${note ? `<p class="fixture-info-note">${escapeHtml(note)}</p>` : ''}
-        ${info.length ? `<div class="fixture-info-meta">${info.map(text => `<p>${text}</p>`).join('')}</div>` : ''}
-        ${goals.length ? `<div class="fixture-info-meta">${goals.map(([, name, scorers]) => `<p><b>${escapeHtml(name)}</b> · ${renderScorerNamesHtml(scorers, isKorean)}</p>`).join('')}</div>` : ''}
+        ${info.length ? `<dl class="fixture-info-meta">${info.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>` : ''}
+        ${goals.length ? `<div class="fixture-info-goals"><h3>${isKorean ? '득점자' : 'Scorers'}</h3>${goals.map(([nameEn, name, scorers]) => `<div class="fixture-info-goal-row">${crest(nameEn, name)}<div><b>${escapeHtml(name)}</b><p>${renderScorerNamesHtml(scorers, isKorean)}</p></div></div>`).join('')}</div>` : ''}
         ${preview}
         ${teamLinks.length === 2 || knownLineup ? `<div class="fixture-info-actions">
           ${teamLinks.length === 2 ? `<button type="button" class="rmd-act-btn fixture-info-compare" data-fixture-action="compare" aria-haspopup="dialog">${isKorean ? '전적 비교' : 'Compare teams'}</button>` : ''}
           ${knownLineup ? `<button type="button" class="rmd-act-btn" data-fixture-action="lineup">${isKorean ? '라인업·상세 기록' : 'Lineup and match report'}</button>` : ''}
         </div>` : ''}
         ${teamLinks.length ? `<div class="fixture-info-teams" role="group" aria-label="${isKorean ? '구단 정보' : 'Club information'}">${teamLinks.map(([nameEn, name]) =>
-          `<button type="button" class="rmd-act-btn" data-fixture-team="${escapeHtml(nameEn)}" aria-label="${escapeHtml(isKorean ? name + ' 구단 정보' : name + ' club information')}">${escapeHtml(name)} <span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}
+          `<button type="button" class="rmd-act-btn" data-fixture-team="${escapeHtml(nameEn)}" aria-label="${escapeHtml(isKorean ? name + ' 구단 정보' : name + ' club information')}"><span>${escapeHtml(name)}</span><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}
       </section>`;
     body.querySelector('[data-fixture-action="compare"]')?.addEventListener('click', () => {
       matchCompareFromFixture = true;
