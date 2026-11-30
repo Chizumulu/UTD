@@ -45,6 +45,14 @@ testWinner('Penalty shootout',
 testWinner('Forfeit without score',
     {forfeit:true}, pending);
 
+testWinner('Confirmed winner without score',
+    {winnerSide:'away'}, 'Chandamale FC');
+testWinner('Confirmed home winner without score',
+    {winnerSide:'home'}, 'Emazwini FC');
+testWinner('Partial score must not advance',
+    {winnerSide:'away',homeScore:1}, pending);
+testWinner('Postponed winner-only fixture',
+    {winnerSide:'away',postponed:true}, pending);
 testWinner('Unfinished fixture without score',
     {}, pending);
 
@@ -82,4 +90,4 @@ assert.throws(() => applyApprovedScorers(source, {
 }), /Administrative result/);
 
 console.log('PASS: Forfeit scorer approval rejected');
-console.log('ALL 11 TESTS PASSED');
+console.log('ALL 15 TESTS PASSED');
