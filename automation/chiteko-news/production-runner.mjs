@@ -7,6 +7,8 @@ import {openPrivateCheckpoint} from './private-checkpoint.mjs';
 import {collectNewsInputs} from './collect-inputs.mjs';
 import {createProductionPublisher} from './production-publisher.mjs';
 import {runPublicationCycle} from './publication-cycle.mjs';
+import {snapshot} from './engine.mjs';
+import {reviewedRecoveryRequests} from './match-backfill.mjs';
 import {inspectPublicationSchedule} from './schedule-monitor.mjs';
 import {reconcilePagesPublication} from './pages-receipt.mjs';
 export function productionConfig(env){
@@ -33,9 +35,13 @@ export async function runProduction(env=process.env){
   const store=await openPrivateCheckpoint(dir,{repository:cfg.repository,repositoryId:cfg.repositoryId,token:cfg.stateToken});
   const schedule=await inspectPublicationSchedule({token:cfg.readToken});
   console.log(JSON.stringify({event:'chiteko-schedule-health',...schedule}));
-  if(['delayed','no-evidence','unavailable'].includes(schedule.status))console.log('::warning::Chiteko scheduled execution evidence '+schedule.status);
+  if(['delayed','no-evidence','unavailable','failed'].includes(schedule.status))console.log('::warning::Chiteko scheduled execution evidence '+schedule.status);
   return await runPublicationCycle({mode:'production',store,
-   collect:({checkpoint})=>collectNewsInputs({checkpoint,token:cfg.readToken}),
+   collect:async({checkpoint})=>{
+    const input=await collectNewsInputs({checkpoint,token:cfg.readToken});
+    const facts=snapshot(input.source,{observedAt:input.observedAt,previous:checkpoint.ledger.snapshot});
+    return {...input,reviewedMatches:reviewedRecoveryRequests(facts,checkpoint.ledger,input.observedAt)};
+   },
    publish:createProductionPublisher({enabled:true,token:cfg.publishToken}),
    verify:s=>reconcilePagesPublication(s,{token:cfg.readToken}),
    report:event=>console.log(JSON.stringify(event))});

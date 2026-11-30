@@ -10,6 +10,14 @@ const workflowPath='.github/workflows/deploy-pages.yml';
 const sha=value=>typeof value==='string'&&/^[a-f0-9]{40}$/.test(value);
 const validId=value=>Number.isSafeInteger(value)&&value>0;
 
+async function evidenceStep(stage,fn){
+ try{return await fn();}catch(error){
+  const wrapped=Error(error instanceof Error?error.message:'Publication evidence unavailable',{cause:error});
+  wrapped.evidenceStage=stage;
+  if(error?.name==='TimeoutError')wrapped.name='TimeoutError';
+  throw wrapped;
+ }
+}
 async function readBytes(fetcher,url,headers,limit){
  const response=await fetcher(url,{
   headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15_000)
@@ -78,10 +86,10 @@ function pagesReader({token,fetcher=fetch}={}){
 }
 
 async function readPagesDeployment({api,manifest}){
- const baseline=await manifest();
+ const baseline=await evidenceStep('manifest',manifest);
  const pagesCommit=baseline?.commit;
  if(baseline?.version!==1||!sha(pagesCommit))throw Error('Invalid Pages manifest');
- const [main,deployment]=await Promise.all([api('git/ref/heads/main'),deploymentEvidence(api,pagesCommit)]);
+ const [main,deployment]=await Promise.all([evidenceStep('main-ref',()=>api('git/ref/heads/main')),evidenceStep('deployment',()=>deploymentEvidence(api,pagesCommit))]);
  if(main?.ref!=='refs/heads/main'||!sha(main.object?.sha))throw Error('Invalid main branch');
  return {pagesCommit,mainCommit:main.object.sha,...deployment};
 }
@@ -105,11 +113,11 @@ async function verifyPages(pending,options={}){
  const {pagesCommit,mainCommit,...deployment}=await readPagesDeployment({api,manifest});
  const expected=Buffer.from(pending.body);
  const [committed,published]=await Promise.all([
-  committedBytes(pagesCommit,expected.length),publicBytes(PUBLICATION_PATH,expected.length),
-  verifyAncestry(api,pending.sourceCommit,pagesCommit),verifyAncestry(api,pagesCommit,mainCommit)
+  evidenceStep('committed-feed',()=>committedBytes(pagesCommit,expected.length)),evidenceStep('public-feed',()=>publicBytes(PUBLICATION_PATH,expected.length)),
+  evidenceStep('source-ancestry',()=>verifyAncestry(api,pending.sourceCommit,pagesCommit)),evidenceStep('main-ancestry',()=>verifyAncestry(api,pagesCommit,mainCommit))
  ]);
  if(!expected.equals(committed)||!expected.equals(published))throw Error('Published feed differs from reserved bytes');
- const latest=await manifest();
+ const latest=await evidenceStep('manifest-recheck',manifest);
  if(latest.version!==1||latest.commit!==pagesCommit)throw Error('Pages deployment changed during verification');
  const availableAt=(options.clock??(()=>new Date()))().toISOString();
  if(deployment.deployedAt<pending.generatedAt||availableAt<deployment.deployedAt)

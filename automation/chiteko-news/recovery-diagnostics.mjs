@@ -16,6 +16,7 @@ export function receiptDiagnostic(error,phase){
  const match=reasons.find(([pattern])=>pattern.test(message));
  const code=match?.[1]??(error?.name==='TimeoutError'?'timeout':'unclassified');
  const event={event:'chiteko-publication-diagnostic',phase:['before-publish','after-publish','after-publish-error','publish'].includes(phase)?phase:'unknown',code};
+ if(['manifest','main-ref','deployment','committed-feed','public-feed','source-ancestry','main-ancestry','manifest-recheck'].includes(error?.evidenceStage))event.stage=error.evidenceStage;
  if(code==='evidence-http'||code==='publish-http')event.status=Number(message.slice(-3));
  return event;
 }

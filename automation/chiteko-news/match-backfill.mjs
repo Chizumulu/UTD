@@ -16,3 +16,18 @@ export function reviewedMatchEvents(snapshot,requests=[],{now,maxAgeDays=7}={}){
  }
  return out;
 }
+
+// One explicitly reviewed result, not a general historical replay.
+// The source is still independently checksum-verified by collectNewsInputs.
+export function reviewedRecoveryRequests(snapshot,ledger,now){
+ if(!ledger?.snapshot)return [];
+ const id='faCup2627:north-playoff-1';
+ if(ledger.articles.some(a=>a.id===id||a.sourceFactId===id)||ledger.aliases.some(a=>a.source===id))return [];
+ const f=snapshot.facts.find(row=>row.id===id);
+ if(!f||f.kind!=='match'||f.competition!=='faCup2627'||!f.resolved||f.postponed||
+  f.home!=='Emazwini FC'||f.away!=='Chandamale FC'||f.date!=='2026-11-29'||
+  f.result?.kind!=='score'||f.result.winner!=='away'||f.result.pso!==null||
+  f.result.score?.length!==2||f.result.score[0]!==0||f.result.score[1]!==3)return [];
+ const request={id,evidenceHash:fingerprint(f),reason:'Reviewed FA Cup 2026-11-29 registered result'};
+ try{reviewedMatchEvents(snapshot,[request],{now});return [request];}catch{return [];}
+}

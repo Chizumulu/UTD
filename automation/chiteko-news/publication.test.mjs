@@ -319,3 +319,26 @@ test('reviewed baseline match backfill is integrated, idempotent and does not al
  const again=p(ack(recovered),C,{ok:false},{reviewedMatches:[request]});
  assert.deepEqual(again.ledger.articles,recovered.ledger.articles);
 });
+
+import {reviewedRecoveryRequests} from './match-backfill.mjs';
+import {receiptDiagnostic} from './recovery-diagnostics.mjs';
+test('reviewed production recovery is limited to the exact real fixture, excludes expired and already stored results',()=>{
+ const initial=ack(p());const snap=initial.ledger.snapshot;
+ const requests=reviewedRecoveryRequests(snap,initial.ledger,B);assert.equal(requests.length,1);
+ const recovered=p(initial,B,{ok:false},{reviewedMatches:requests});
+ assert.equal(recovered.ledger.articles.filter(a=>a.id===requests[0].id).length,1);
+ assert.deepEqual(reviewedRecoveryRequests(snap,recovered.ledger,B),[]);
+ assert.deepEqual(reviewedRecoveryRequests(snap,initial.ledger,'2026-12-10T09:00:00Z'),[]);
+ const changed=structuredClone(snap);changed.facts.find(f=>f.id===requests[0].id).result.score=[0,2];
+ assert.deepEqual(reviewedRecoveryRequests(changed,initial.ledger,B),[]);
+});
+test('receipt diagnostics identify evidence stage without leaking causes',async()=>{
+ const reserved=reservePublication(p());const pending=pendingPublication(reserved);
+ const store={read:async()=>({state:reserved,head:null}),commit:async()=>assert.fail('unexpected write')};
+ await assert.rejects(reconcilePagesPublication(store,{token:'read-token',fetcher:pagesFixture(pending,{http:404}),clock:()=>new Date(D)}),error=>{
+  assert.deepEqual(receiptDiagnostic(error,'before-publish'),{event:'chiteko-publication-diagnostic',phase:'before-publish',code:'evidence-http',stage:'public-feed',status:404});return true;
+ });
+});
+test('recent failed scheduled run is not healthy',()=>{
+ assert.equal(scheduleHealth([{event:'schedule',head_branch:'main',created_at:B,status:'completed',conclusion:'failure'}],Date.parse(B)).status,'failed');
+});
