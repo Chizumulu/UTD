@@ -3,15 +3,15 @@
 .ctn-dialog{box-sizing:border-box;width:min(90vw,1280px);max-width:90vw;max-height:90dvh;height:min(90dvh,940px);padding:0;border:1px solid var(--ctn-line);border-radius:26px;background:var(--ctn-bg);color:var(--ctn-text);font-family:inherit;box-shadow:0 24px 100px #11182745;overflow:hidden;margin:auto}
 :root[data-theme="dark"] :is(.ctn-dialog,.ctn-hub){--ctn-bg:#141821;--ctn-card:#202631;--ctn-text:#f2f5fa;--ctn-muted:#b6c0cf;--ctn-line:#36404e;--ctn-blue:#8cbbff;--ctn-soft:#263f61;--ctn-visual:#2b3545;color-scheme:dark}
 .ctn-dialog::backdrop{background:rgba(13,21,35,.59)}
-:is(.ctn-dialog,.ctn-hub) *{box-sizing:border-box}
+:is(.ctn-dialog,.ctn-hub-chrome,.ctn-hub-content) *{box-sizing:border-box}
 .ctn-shell{height:100%;display:flex;flex-direction:column;min-height:0}
 .ctn-header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px 32px 18px;background:var(--ctn-card);border-bottom:1px solid var(--ctn-line)}
 .ctn-kicker{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--ctn-blue)}
 .ctn-brand-title{margin:4px 0;font-size:32px;line-height:1.15;font-weight:800;color:var(--ctn-text);letter-spacing:-.045em}
 .ctn-intro,.ctn-subtitle,.ctn-excerpt,.ctn-paragraph{margin:0;color:var(--ctn-muted);overflow-wrap:anywhere}
 .ctn-intro{font-size:14px}
-:is(.ctn-dialog,.ctn-hub) button,.ctn-watch{font:inherit;cursor:pointer;border:0;border-radius:12px;font-weight:700;min-height:40px;padding:9px 15px;color:var(--ctn-blue);background:var(--ctn-soft)}
-:is(.ctn-dialog,.ctn-hub) button:focus-visible,.ctn-watch:focus-visible{outline:3px solid var(--ctn-blue);outline-offset:3px}
+:is(.ctn-dialog,.ctn-hub-chrome,.ctn-hub-content) button,.ctn-watch{font:inherit;cursor:pointer;border:0;border-radius:12px;font-weight:700;min-height:40px;padding:9px 15px;color:var(--ctn-blue);background:var(--ctn-soft)}
+:is(.ctn-dialog,.ctn-hub-chrome,.ctn-hub-content) button:focus-visible,.ctn-watch:focus-visible{outline:3px solid var(--ctn-blue);outline-offset:3px}
 .ctn-close{flex:none}
 .ctn-preview{font-size:12px;color:var(--ctn-muted);padding:8px 32px;margin:0;border-bottom:1px solid var(--ctn-line)}
 .ctn-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:24px 32px 30px}
@@ -59,11 +59,15 @@
 @media(max-width:960px){.ctn-matchday-grid{grid-template-columns:1fr}}
 
 /* 3-J hub. Existing pages do not mount this surface. */
-.ctn-hub{box-sizing:border-box;width:100%;max-width:1160px;margin:0 auto;color:var(--ctn-text);padding:24px clamp(16px,3vw,38px) 40px}
-.ctn-hub-header{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--ctn-line);padding:8px 0 20px}
+.ctn-hub{--ctn-hub-gutter:clamp(16px,3vw,38px);box-sizing:border-box;width:100%;margin:0 auto;padding:24px var(--ctn-hub-gutter) 40px}
+.ctn-hub-chrome,.ctn-hub-content{color:var(--ctn-text)}
+.ctn-hub-report-panel{margin-inline:calc(-1 * var(--ctn-hub-gutter));padding-top:24px;min-width:0}
+.ctn-hub-header{padding:8px 0 20px}
 .ctn-hub-header .ctn-brand-title{margin:0}
 .ctn-hub-preview{margin:8px 0 0;color:var(--ctn-muted);font-size:12px}
-.ctn-hub-report{flex-shrink:0}
+.ctn-hub-tabs{display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--ctn-line)}
+.ctn-hub-tabs .ctn-hub-tab{background:none;color:var(--ctn-muted);border-radius:0;border-bottom:3px solid transparent;padding-inline:10px}
+.ctn-hub-tabs .ctn-hub-tab[aria-selected="true"]{border-bottom-color:var(--ctn-blue);color:var(--ctn-blue)}
 .ctn-hub-content{padding-top:24px;min-width:0}
 .ctn-hub-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
 .ctn-hub .ctn-hub-filter{background:var(--ctn-card);color:var(--ctn-muted);border:1px solid var(--ctn-line);border-radius:999px}
@@ -74,4 +78,4 @@
 .ctn-hub .ctn-hero .ctn-visual{aspect-ratio:16/10}
 .ctn-hub .ctn-detail{max-width:850px}
 .ctn-hub .ctn-detail-title:focus,.ctn-hub .ctn-content-title:focus{outline:none}
-@media(max-width:600px){.ctn-hub-header{align-items:flex-start}.ctn-hub .ctn-hero .ctn-visual{max-height:200px}}
+@media(max-width:600px){.ctn-hub .ctn-hero .ctn-visual{max-height:200px}}
