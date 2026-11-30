@@ -424,6 +424,7 @@ function buildPrimaryLeagueProposal(snapshots){
 }
 export function revisionDecision(existing,next){
  if(!existing)return 'new';
+ if(next.recordedResult&&existing.recordedResult&&existing.deliveryRequired!==true&&['pending','held','awaiting_confirmation'].includes(existing.state??'pending')&&sameRecordedResult(existing.recordedResult,next.recordedResult)&&scorerFingerprint(existing)===scorerFingerprint(next)&&approvalAllowed(next))return 'replace';
  if(['approved','dispatching','superseded','delivery_unknown','staging'].includes(existing.state))return 'terminal';
  const old=scorerFingerprint(existing),fresh=scorerFingerprint(next);
  const previous=Array.isArray(existing.rejectedFingerprints)?existing.rejectedFingerprints:[];
@@ -657,6 +658,56 @@ function recordedGoals(text,side){
  });
  return goals.every(g=>personKey(g.name)&&int(g.count)&&g.count>0)?goals:null;
 }
+// Contextual output spelling only: do not change raw evidence or inflate goals.
+// The operator has explicitly accepted this club-scoped spelling equivalence.
+const operatorAliases=[{club:'chilumba barracks',alias:'tonymsukwa',name:'TONNY MSUKWA'}];
+const nameParts=v=>norm(v).replace(/[^\p{L}\p{N} ]/gu,'').split(' ').filter(Boolean);
+function oneEdit(a,b){
+ if(a===b||Math.abs(a.length-b.length)>1)return false;
+ if(a.length===b.length)return [...a].filter((ch,i)=>ch!==b[i]).length===1;
+ const [short,long]=a.length<b.length?[a,b]:[b,a];
+ return Array.from({length:long.length},(_,i)=>long.slice(0,i)+long.slice(i+1)).includes(short);
+}
+function closeSpelling(a,b){
+ const x=nameParts(a),y=nameParts(b);
+ if(x.length!==2||y.length!==2||x.some(v=>v.length<3)||y.some(v=>v.length<3))return false;
+ return (x[1]===y[1]&&oneEdit(x[0],y[0]))||(x[0]===y[1]&&x[1]===y[0]);
+}
+export function contextualScorerNames(p,history={},fixture=p?.recordedResult){
+ const goals=p?.goals??[],canonical=history?.canonical??personKey;
+ const known=new Set((history?.directoryNames??[]).map(canonical));
+ const existing=[...(recordedGoals(fixture?.scorersHome,'home')??[]),...(recordedGoals(fixture?.scorersAway,'away')??[])].filter(g=>!g.ownGoal);
+ const club=g=>teamKey(p[affiliation(g)]);
+ const recorded=existing.map(g=>({name:g.name,team:club(g),date:p.matchDate}));
+ const rows=[...(history?.records??[]).filter(r=>r.date<p.matchDate),...recorded];
+ return goals.map(g=>{
+  // Keep own goals and explicit registered aliases on their existing strict path.
+  if(g.ownGoal||canonical(g.name)!==personKey(g.name))return g;
+  const k=personKey(g.name),team=club(g);
+  if(!team)return g;
+  const explicit=operatorAliases.find(x=>x.club===team&&x.alias===k);
+  const competing=goals.some(other=>other!==g&&personKey(other.name)!==k&&
+   (canonical(other.name)===canonical(explicit?.name??g.name)||closeSpelling(g.name,other.name)));
+  if(competing)return g;
+  if(explicit){
+   if(known.has(k)||rows.some(r=>personKey(r.name)===k&&r.team!==team))return g;
+   return {...g,name:explicit.name};
+  }
+  // A known exact player or an already observed exact spelling is not a typo.
+  if(known.has(k)||rows.some(r=>canonical(r.name)===k))return g;
+  const candidates=new Map();
+  for(const r of rows){
+   if(r.team!==team||!closeSpelling(g.name,r.name))continue;
+   const id=canonical(r.name);
+   if(rows.some(o=>canonical(o.name)===id&&o.team!==team))continue;
+   candidates.set(id,r.name);
+  }
+  // No arbitrary selection between similarly named players.
+  if(candidates.size!==1)return g;
+  return {...g,name:[...candidates.values()][0]};
+ });
+}
+
 function comparableGoals(goals,canonical){
  const merged=new Map();
  for(const g of goals){
@@ -675,7 +726,8 @@ export function recordedLeagueCorrection(p,fixture,history,now=Date.now()){
   goals:p.goals.map(g=>({...g,side:other(g.side)}))}:{...p,home:fixture.home,away:fixture.away};
  const canonical=history?.canonical??personKey;
  const home=recordedGoals(fixture.scorersHome,'home'),away=recordedGoals(fixture.scorersAway,'away');
- const newHome=result.goals.filter(g=>g.side==='home'),newAway=result.goals.filter(g=>g.side==='away');
+ const outputGoals=contextualScorerNames(result,history,fixture);
+ const newHome=outputGoals.filter(g=>g.side==='home'),newAway=outputGoals.filter(g=>g.side==='away');
  const scoreChanged=fixture.homeScore!==result.homeScore||fixture.awayScore!==result.awayScore;
  const forfeitChanged=fixture.forfeit&&(result.homeScore+result.awayScore>0)&&result.finalResultSelfConsistent&&approvalAllowed(result);
  const scorersChanged=approvalAllowed(result)&&result.finalResultSelfConsistent&&
@@ -699,7 +751,8 @@ export function historicalScorerIndex(source,fixtures){
    for(const g of goals)if(!g.ownGoal)records.push({key:canonical(g.name),name:g.name,team:teamKey(team),date:f.date});
   }
  }
- return {records,canonical};
+ const directoryNames=[...sourceSection(source,'playerDirectory').matchAll(/^\s*"([^"\\]+)"\s*:\s*\{/gm)].map(m=>m[1]);
+ return {records,canonical,directoryNames};
 }
 function rawScorerBlock(text,p){
  const lines=String(text??'').replace(/(\d)\uFE0F?\u20E3/g,'$1').replace(/[➖−–—]/g,'-').replace(/\\?\*/g,'').split(/\r?\n/);

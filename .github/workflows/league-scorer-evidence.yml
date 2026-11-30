@@ -1,0 +1,50 @@
+name: League WhatsApp scorer evidence validation
+on:
+  pull_request:
+    paths:
+      - 'automation/scorer-approval/**'
+      - '.github/workflows/league-scorer-evidence.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [evidence, kv, regression, live-audit]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false acorn@8
+      - name: League scorer and rejection lifecycle tests
+        if: matrix.suite == 'evidence'
+        run: node --test automation/scorer-approval/league-scorer-evidence.test.mjs
+      - name: Legacy KV migration, fault injection and read-only preflight
+        if: matrix.suite == 'kv'
+        run: node --test automation/scorer-approval/league-kv-safety.test.mjs
+      - name: Existing automation and live score regressions
+        if: matrix.suite == 'regression'
+        run: |
+          mapfile -t files < <(find automation -name '*.test.mjs' ! -name league-scorer-evidence.test.mjs ! -name league-kv-safety.test.mjs | sort)
+          node --test "${files[@]}" scripts/live-goal-dedup.test.mjs scripts/data-write-queue.test.mjs scripts/match-alert-onboarding.test.mjs scripts/push-cache-isolation.test.mjs
+      - name: Actual API read-only target audit
+        if: matrix.suite == 'live-audit'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/league-scorer"
+          node automation/scorer-approval/league-scorer-live-audit.mjs | tee "$RUNNER_TEMP/league-scorer/report.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.suite == 'live-audit'
+        with:
+          name: league-scorer-live-audit
+          path: ${{ runner.temp }}/league-scorer/report.json
+          if-no-files-found: warn
+          retention-days: 7

@@ -9,7 +9,8 @@ import { planCupForfeits } from '../forfeit-approval/plan-cup-forfeits.mjs';
 import { scanYoutubeHighlights } from '../youtube-highlights/rss.mjs';
 import { detectForfeit } from '../forfeit-approval/detect-forfeit.mjs';
 import { planCupScorers } from '../cup-sync/plan-scorers.mjs';
-import { buildLeagueProposal, groupLeagueSnapshots, fixtureGroupKey, fetchLeagueSupplement, fixtureIdentity, evidenceVersion, sourceRows, alternateAnalysis, scorerFingerprint, approvalAllowed, teamKey, historicalScorerIndex, explicitLeagueForfeit, leagueHasEarlierGoalEvidence, leagueFinalSnapshot, recordedLeagueResults, recordedLeagueCorrection, sameRecordedResult } from "./league-scorer-evidence.mjs";
+import { buildLeagueProposal, fixtureGroupKey, teamKey, scorerFingerprint, revisionDecision, approvalAllowed, fetchLeagueSupplement, groupLeagueSnapshots, fixtureIdentity, sourceRows, recordedLeagueResults, recordedLeagueCorrection, historicalScorerIndex, sameRecordedResult, evidenceVersion, alternateAnalysis, explicitLeagueForfeit, leagueHasEarlierGoalEvidence, leagueFinalSnapshot } from "./league-scorer-evidence.mjs";
+import { identity, isLeague, loadInventory, resolveHistory, unchanged, checkpoint, legacyCheckpoint, deliveryReady, terminalMarker, makeMarker } from "./league-kv-safety.mjs";
 const API_URL = "https://api.chizumulu.net/v1/structured?limit=40";
 const MAX_PROPOSAL_AGE_SECONDS = 60 * 60 * 24 * 14;
 const FINISHED_STATUS = /^(full[_\s-]?time|ft|finished|final|ended|completed|match[_\s-]?ended)$/i;
@@ -438,6 +439,7 @@ async function runAuthorizedResend(request, env) {
       cursor = page.list_complete ? undefined : page.cursor;
     } while (cursor);
 
+    keys.sort((a,b)=>Number(b.name.startsWith('match:league:'))-Number(a.name.startsWith('match:league:')));
     const result = { ok: true, resentCount: 0, skippedCount: 0, results: [] };
     for (const requested of body.matches) {
       const requestedDate = normalizeMatchDate(requested?.date || "");
@@ -451,6 +453,27 @@ async function runAuthorizedResend(request, env) {
       if (!home || !away) {
         result.skippedCount += 1;
         result.results.push({ home: requested?.home || "", away: requested?.away || "", status: "invalid_match" });
+        continue;
+      }
+      const resultItem = { home: requested.home, away: requested.away, date: requestedDate };
+      if (requested.recoverCorrection === true) {
+        const fixture = uniqueRecordedFixture(recordedFixtures, { ...resultItem, matchDate: requestedDate });
+        let outcome = "recorded_fixture_not_unique";
+        if (fixture) {
+          try {
+            const rows = await latestLeagueRows({ home: fixture.home, away: fixture.away, matchDate: fixture.date });
+            const evidence = buildLeagueProposal(rows, recordedFixtures.scorerHistory);
+            const correction = recordedLeagueCorrection(evidence, fixture, recordedFixtures.scorerHistory);
+            outcome = approvalAllowed(correction)
+              ? await publishLeagueRevision(correction, env, null, false, true)
+              : "correction_not_verified";
+          } catch {
+            outcome = "correction_recovery_unavailable";
+          }
+        }
+        if (outcome === "revised") result.resentCount += 1;
+        else result.skippedCount += 1;
+        result.results.push({ ...resultItem, status: outcome });
         continue;
       }
       let proposal = null;
@@ -469,13 +492,12 @@ async function runAuthorizedResend(request, env) {
           break;
         }
       }
-      const resultItem = { home: requested.home, away: requested.away, date: requestedDate };
       if (!proposal) {
         result.skippedCount += 1;
         result.results.push({ ...resultItem, status: "not_found" });
         continue;
       }
-      if (isRecordedFixture(recordedFixtures, requested.home, requested.away, requestedDate)) {
+      if (!proposal.recordedResult && isRecordedFixture(recordedFixtures, requested.home, requested.away, requestedDate)) {
         result.skippedCount += 1;
         result.results.push({ ...resultItem, status: "already_in_data" });
         continue;
@@ -485,13 +507,13 @@ async function runAuthorizedResend(request, env) {
         result.results.push({ ...resultItem, status: "proposal_date_mismatch_or_missing", proposalId });
         continue;
       }
-      const terminalStates = ["approved", "rejected", "dispatching", "superseded", "delivery_unknown", "staging"];
+      const terminalStates = ["approved", "rejected", "dispatching", "superseded", "staging", "delivery_unknown"];
       if (terminalStates.includes(String(proposal.state || "").toLowerCase())) {
         result.skippedCount += 1;
         result.results.push({ ...resultItem, status: "already_" + proposal.state, proposalId });
         continue;
       }
-      if(leagueProposal(proposal)&&await env.APPROVALS.get("match:"+proposal.matchKey)!==proposalId){result.skippedCount++;result.results.push({...resultItem,status:"stale_proposal",proposalId});continue;}
+      if (isLeague(proposal) && (!await deliveryReady(env.APPROVALS,proposal)||await terminalMarker(env.APPROVALS,proposal))) { result.skippedCount++; result.results.push({...resultItem,status:"stale_or_legacy_proposal",proposalId}); continue; }
       try {
         await sendApprovalMessage(proposal, env, {
           confirmation: proposal.state === "awaiting_confirmation"
@@ -601,13 +623,13 @@ async function scanForCompletedMatches(env) {
       const status = String(mergedMatch.status);
       const oldShape=makeProposal(latestTerminal.item,latestTerminal.match);
       if(!oldShape)continue;
-      proposal={...proposal,matchKey:oldShape.matchKey,scorerFixtureKey:fixtureIdentity(proposal),analysisVersion:evidenceVersion(group.snapshots)};
+      proposal={...proposal,scorerFixtureKey:fixtureIdentity(proposal),analysisVersion:evidenceVersion(group.snapshots)};
       if (isRecordedFixture(recordedFixtures, proposal.home, proposal.away, proposal.matchDate)) {
         summary.alreadyRecordedCount += 1;
         const correction=recordedLeagueCorrection(proposal,uniqueRecordedFixture(recordedFixtures,proposal),recordedFixtures.scorerHistory);
         if(correction){
           summary.correctionCount++;
-          const outcome=await publishFocusedProposal(correction,group.snapshots,env);
+          const outcome=await publishLeagueRevision(correction,env);
           if(outcome==='sent'||outcome==='revised')summary.sentCount++;
           else summary.duplicateCount++;
         }
@@ -657,7 +679,7 @@ async function scanForCompletedMatches(env) {
         try{await sendApprovalMessage(proposal,env);summary.sentCount++}catch(error){await env.APPROVALS.delete("proposal:"+id);await env.APPROVALS.delete(key);throw error}
         continue;
       }
-      const outcome=await publishFocusedProposal(proposal,group.snapshots,env);
+      const outcome=await publishLeagueRevision(proposal,env);
       if(outcome==="sent")summary.sentCount++;
       else if(outcome==="revised"){summary.sentCount++;summary.updatedCount++}
       else{summary.duplicateCount++;console.log(JSON.stringify({event:"league_scorer_revision_held",matchKey:proposal.matchKey,reason:outcome}))}
@@ -1191,11 +1213,11 @@ function formatScorersForMessage(goals, side) {
       name,
       nameKo: String(goal.nameKo || "").trim(),
       count: 0,
-      ownGoal: Boolean(goal.ownGoal), provisional:Boolean(goal.provisional)
+      ownGoal: Boolean(goal.ownGoal), provisional: Boolean(goal.provisional)
     };
     if (!current.nameKo && goal.nameKo) current.nameKo = String(goal.nameKo).trim();
     current.count += Number(goal.count || 1);
-    current.provisional=current.provisional||Boolean(goal.provisional);
+    current.provisional = current.provisional || Boolean(goal.provisional);
     byPlayer.set(key, current);
   }
   return Array.from(byPlayer.values(), player => {
@@ -1207,77 +1229,94 @@ function formatScorersForMessage(goals, side) {
   }).join("\n") || "없음";
 }
 
-// Focused league-only changes. Existing match:/proposal: records, TTL and
-// HMAC button format are retained. No new namespace, storage or binding.
+// Immutable proposal IDs: a previous button never approves changed details.
+// KV is eventually consistent; these are conservative read-back guards, not
+// an atomic distributed transaction or exactly-once delivery guarantee.
 const leagueLocks=new Set();
-const leagueProposal=p=>p&&!p.kind&&(!p.competition||p.competition==='nrfa_league_one');
-const stopped=new Set(['approved','dispatching','superseded','delivery_unknown','staging']);
-const ttl={expirationTtl:MAX_PROPOSAL_AGE_SECONDS};
-const maxReanalysis=2;
-const fingerprints=p=>[...new Set([...(p.rejectedFingerprints??[]),scorerFingerprint(p)])];
-async function lookupFocused(p,rows,env){
- const keys=p.recordedResult?[p.matchKey]:[...new Set([p.matchKey,...rows.map(s=>makeProposal(s.item,s.match)?.matchKey).filter(Boolean)])];
- // Use only observed legacy keys. Do not enumerate or migrate the namespace.
- const matches=[];
- for(const k of keys){const id=await env.APPROVALS.get('match:'+k);if(id)matches.push({k,id})}
- if(new Set(matches.map(x=>x.id)).size>1)return {held:true};
- if(!matches.length)return {key:p.matchKey,id:null,existing:null};
- const {k,id}=matches[0],raw=await env.APPROVALS.get('proposal:'+id);
- if(!raw)return {held:true};
- const existing=JSON.parse(raw);
- if(!leagueProposal(existing)||fixtureIdentity(existing)!==fixtureIdentity(p)||existing.id!==id||existing.matchKey!==k)return {held:true};
- return {key:k,id,existing,raw};
-}
-async function replaceFocused(p,prior,env,{reanalysis=false}={}){
- const kv=env.APPROVALS,key='match:'+prior.key,id=crypto.randomUUID();
- const next={...p,matchKey:prior.key,id,createdAt:new Date().toISOString(),previousProposalId:prior.id??null,
-  rejectedFingerprints:prior.existing?.rejectedFingerprints??[],
-  reanalysisAttempts:prior.existing?.reanalysisAttempts??0};
- if(prior.existing?.state==='held')next.state='held';
- if(reanalysis){next.reanalysisMethod=p.reanalysisMethod??'new_source_crosscheck';next.reanalysisAttempts=prior.existing?.reanalysisAttempts??0;}
- if(await kv.get(key)!==(prior.id??null)||prior.id&&await kv.get('proposal:'+prior.id)!==prior.raw)return 'race_held';
- // Old pending button becomes invalid before the new message is sent.
- if(prior.existing&&!['rejected','approved'].includes(prior.existing.state))await kv.put('proposal:'+prior.id,JSON.stringify({...prior.existing,state:'superseded',supersededBy:id}),ttl);
- await kv.put('proposal:'+id,JSON.stringify(next),ttl);
- await kv.put(key,id,ttl);
- if(await kv.get(key)!==id)return 'race_held';
- try{await sendApprovalMessage(next,env)}
- catch(error){await kv.put('proposal:'+id,JSON.stringify({...next,state:'delivery_unknown'}),ttl);throw error}
- return prior.id?'revised':'sent';
-}
-async function publishFocusedProposal(p,rows,env){
- const f=fixtureIdentity(p);if(!f||leagueLocks.has(f))return 'busy';
- leagueLocks.add(f);
+async function publishLeagueRevision(proposal,env,providedInventory=null,internalReanalysis=false,recoverLegacyCorrection=false){
+ const fixture=identity(proposal);
+ if(!fixture||proposal.matchKey!==fixture)return "invalid_fixture_identity";
+ const key="match:"+fixture,kv=env.APPROVALS;
+ if(!internalReanalysis&&leagueLocks.has(key))return "local_scan_busy";
+ if(internalReanalysis&&!leagueLocks.has(key))return "reanalysis_lock_missing";
+ if(!internalReanalysis)leagueLocks.add(key);
  try{
-  const prior=await lookupFocused(p,rows,env);if(prior.held)return 'existing_key_conflict';
-  const old=prior.existing;
-  if(!old)return replaceFocused(p,prior,env);
-  const sameResult=scorerFingerprint(old)===scorerFingerprint(p);
-  const sameBase=!p.recordedResult||sameRecordedResult(old.recordedResult,p.recordedResult);
-  if(stopped.has(old.state)){
-   if(old.state==='approved'&&p.recordedResult&&(!sameResult||!sameBase)&&approvalAllowed(p)&&Date.parse(p.sourceTimestamp)>Date.parse(old.sourceTimestamp))return replaceFocused(p,prior,env);
-   return 'terminal';
+  const inventory=providedInventory??await loadInventory(kv);
+  const r=resolveHistory(inventory,proposal);
+  if(r.held)return r.held;
+  const {currentId,history}=r;
+  let existing=r.current;
+  if(existing){
+   const external=await terminalMarker(kv,existing);
+   if(external==='marker_conflict'||external==='dispatch_uncertain')return external;
+   if(external==='approved')return "terminal";
+   if(external==='rejected'&&existing.state!=='rejected')return "rejection_write_uncertain";
+   if(existing.scorerEvidenceVersion===2&& !await deliveryReady(kv,existing)&&!(existing.deliveryRequired!==true&&(existing.state==="rejected"||existing.recordedResult&&existing.matchKey===fixture&&["pending","held","awaiting_confirmation"].includes(existing.state??"pending"))))return "delivery_unknown";
   }
-  if(old.state==='rejected'){
-   // No periodic repeat of the same input. Reopen only for a changed,
-   // independently verified result, not a fresh timestamp alone.
-   if(old.lastReanalysisVersion===p.analysisVersion)return 'same_evidence';
-   if(!approvalAllowed(p)||fingerprints(old).includes(scorerFingerprint(p)))return 'rejected_no_verified_correction';
-   const after=Date.parse(p.sourceTimestamp),before=Date.parse(old.lastActionAt??old.createdAt);
-   const editedFinal=p.recordedResult&&after>=Date.parse(old.sourceTimestamp)&&p.analysisVersion!==old.lastReanalysisVersion;
-   if(!Number.isFinite(after)||!Number.isFinite(before)||after<=before&&!editedFinal)return 'not_newer';
-   if((old.rejectedFingerprints??[]).length>=12)return 'revision_limit';
-   p={...p,reanalysisMethod:'new_source_crosscheck'};
-   return replaceFocused(p,prior,env,{reanalysis:true});
+  let decision;
+  if(recoverLegacyCorrection){
+   const recoverable=existing?.scorerEvidenceVersion===2&&existing.deliveryRequired!==true&&existing.state==='awaiting_confirmation'&&
+    existing.matchKey===fixture&&existing.recordedResult&&approvalAllowed(existing)&&approvalAllowed(proposal)&&
+    sameRecordedResult(existing.recordedResult,proposal.recordedResult)&&scorerFingerprint(existing)===scorerFingerprint(proposal);
+   if(!recoverable)return 'no_matching_legacy_confirmation';
+   decision='replace';
+  }else if(internalReanalysis){
+   decision=existing?.state==="rejected"&&proposal.previousRejectedId===existing.id&&proposal.reanalysisMethod&&scorerFingerprint(existing)!==scorerFingerprint(proposal)?"replace":"reanalysis_stale";
+  }else{decision=revisionDecision(existing,proposal);}
+  if(!["new","replace"].includes(decision)){
+   // Capture the old checkpoint before its 14-day keys can expire. No TTL on
+   // this compact season-scoped safety marker. No automatic pruning.
+   if(existing&&existing.scorerEvidenceVersion!==2&&!history&&await unchanged(kv,r.checked)){
+    await kv.put(r.hkey,JSON.stringify(legacyCheckpoint(existing)));
+   }
+   return decision;
   }
-  if(sameResult&&sameBase&&Boolean(old.scorerVerified)===Boolean(p.scorerVerified))return 'unchanged';
-  if(Date.parse(old.createdAt)<Date.now()-48*3600000)return 'old_pending';
-  const editedFinal=p.recordedResult&&p.sourceId===old.sourceId&&p.analysisVersion!==old.analysisVersion;
-  if(old.scorerEvidenceVersion===2&&(Date.parse(p.sourceTimestamp)<Date.parse(old.sourceTimestamp)||sameBase&&!editedFinal&&Date.parse(p.sourceTimestamp)===Date.parse(old.sourceTimestamp)))return 'not_newer';
-  if((old.rejectedFingerprints??[]).includes(scorerFingerprint(p)))return 'rejected_repeat';
-  return replaceFocused(p,prior,env);
- }finally{leagueLocks.delete(f)}
+  const rejected=[...new Set([...(history?.rejectedFingerprints??[]),...(existing?.rejectedFingerprints??[]),...(existing?.state==="rejected"?[scorerFingerprint(existing)]:[])])];
+  const ancestors=[...new Set([...r.ancestors,...(currentId?[currentId]:[])])];
+  if(rejected.length>12||ancestors.length>12)return "revision_limit";
+  if(rejected.includes(scorerFingerprint(proposal)))return "rejected_repeat";
+  const id=crypto.randomUUID(),opts={expirationTtl:MAX_PROPOSAL_AGE_SECONDS};
+  const next={...proposal,id,createdAt:new Date().toISOString(),deliveryRequired:true,ancestorIds:ancestors,rejectedFingerprints:rejected,previousProposalId:currentId};
+  if(existing?.state==='held')next.state='held';
+  next.reanalysisAttempts=existing?.reanalysisAttempts??0;
+  if(existing?.state==="rejected")next.reanalysisMethod=proposal.reanalysisMethod??"new_source_crosscheck";
+  delete next.previousRejectedId;
+  const reserve=JSON.stringify(checkpoint(next,existing,history,ancestors,rejected));
+  if(!await unchanged(kv,r.checked))return "revision_race_held";
+  // Persistent reservation BEFORE any mutable pointer or outbound message.
+  // Do not overwrite it with a second phase in the same invocation: KV has
+  // a per-key write rate limit. Distinct immutable marker keys record outcomes.
+  await kv.put(r.hkey,reserve);
+  if(await kv.get(r.hkey)!==reserve)return "reservation_readback_failed";
+  await kv.put("proposal:"+id,JSON.stringify(next),opts);
+  if(await kv.get("proposal:"+id)!==JSON.stringify(next))return "proposal_readback_failed";
+  const expected=new Map(r.checked);expected.set(r.hkey,reserve);
+  if(!await unchanged(kv,expected))return "revision_race_held";
+  await kv.put(key,id,opts);
+  if(await kv.get(key)!==id||await kv.get(r.hkey)!==reserve)return "pointer_readback_failed";
+  if(existing&&existing.state!=="rejected"){
+   await kv.put("proposal:"+currentId,JSON.stringify({...existing,state:"superseded",supersededFromState:existing.state??"pending",supersededBy:id}),opts);
+  }
+  if(await kv.get(key)!==id||await kv.get(r.hkey)!==reserve)return "pointer_readback_failed";
+  // If any operation after reservation fails, the next scan holds instead
+  // of allocating a new id. Even a crash after Meta accepts is not retried.
+  await sendApprovalMessage(next,env);
+  await kv.put("league-delivery:"+id,makeMarker(id,fixture,"sent"));
+  if(!await deliveryReady(kv,next))return "delivery_readback_failed";
+  console.log(JSON.stringify({event:"whatsapp_approval_sent",matchKey:fixture,proposalId:id,previousProposalId:currentId,scorerVerified:proposal.scorerVerified}));
+  return currentId?"revised":"sent";
+ }finally{if(!internalReanalysis)leagueLocks.delete(key)}
 }
+
+async function latestLeagueRows(p){
+ const first=await fetch(API_URL,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
+ if(!first.ok)throw Error('reanalysis_api_failed');
+ const data=await first.json(),extra=await fetchLeagueSupplement(data);
+ if(!['cursor_end','page_limit'].includes(extra.stop))throw Error('reanalysis_pages_incomplete');
+ return groupLeagueSnapshots(sourceRows([...(data.items??[]),...extra.items])).get(fixtureIdentity(p))??[];
+}
+
+
 async function sendReanalysisStatus(p,env,text){
  // User just clicked a quick-reply, opening a service conversation.
  // No new template or active button is needed for a no-result notice.
@@ -1288,47 +1327,37 @@ async function sendReanalysisStatus(p,env,text){
  });
  if(!r.ok)throw Error('reanalysis_status_send_failed');
 }
-async function latestLeagueRows(p){
- const first=await fetch(API_URL,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
- if(!first.ok)throw Error('reanalysis_api_failed');
- const data=await first.json(),extra=await fetchLeagueSupplement(data);
- if(!['cursor_end','page_limit'].includes(extra.stop))throw Error('reanalysis_pages_incomplete');
- return groupLeagueSnapshots(sourceRows([...(data.items??[]),...extra.items])).get(fixtureIdentity(p))??[];
+// All new proposals use the canonical KV safety path.
+async function publishFocusedProposal(p,rows,env){
+ const canonical=identity(p);if(!canonical)return "invalid_fixture_identity";
+ return publishLeagueRevision({...p,matchKey:canonical},env);
 }
-
 async function reanalyzeRejected(p,env){
- const kv=env.APPROVALS,key='proposal:'+p.id;
  let sending=false;
  try{
   if(p.reanalysisLimitReached){
    sending=true;
-   await sendReanalysisStatus(p,env,'즉시 재분석 2회 완료. 동일 오답은 재전송하지 않고 새로운 정정 근거만 감시합니다.');return;
+   await sendReanalysisStatus(p,env,'즉시 재분석 2회 완료. 동일 오답은 재전송하지 않고 새로운 정정 근거만 감시합니다.');
+   return;
   }
   const [rows,recorded]=await Promise.all([latestLeagueRows(p),loadRecordedFixtures()]);
-  const version=evidenceVersion(rows),fixture=uniqueRecordedFixture(recorded,p);
-  const alternative=rows.length&&(p.recordedResult||!isRecordedFixture(recorded,p.home,p.away,p.matchDate))?alternateAnalysis(rows,p,recorded.scorerHistory):null;
-  const proposal=p.recordedResult?recordedLeagueCorrection(alternative,fixture,recorded.scorerHistory):alternative;
-  const updated={...p,lastReanalysisVersion:version};
-  // Re-read after network: old UUID still owns the fixture and remains rejected.
-  if(await kv.get('match:'+p.matchKey)!==p.id)return;
-  const raw=await kv.get(key);if(!raw||JSON.parse(raw).state!=='rejected')return;
-  const stored=raw;
-  if(proposal){
+  const fixture=uniqueRecordedFixture(recorded,p);
+  const candidate=rows.length&&(p.recordedResult||!isRecordedFixture(recorded,p.home,p.away,p.matchDate))?alternateAnalysis(rows,p,recorded.scorerHistory):null;
+  const next=p.recordedResult?recordedLeagueCorrection(candidate,fixture,recorded.scorerHistory):candidate;
+  const key=identity(p),inv=await loadInventory(env.APPROVALS);
+  const r=resolveHistory(inv,{...p,matchKey:key});
+  if(r.held||r.currentId!==p.id||r.current?.state!=='rejected'||!await unchanged(env.APPROVALS,r.checked))return;
+  if(next&&identity(next)===key){
    sending=true;
-   const result=await replaceFocused({...proposal,analysisVersion:version,scorerFixtureKey:fixtureIdentity(p)}, {key:p.matchKey,id:p.id,existing:updated,raw:stored},env,{reanalysis:true});
-   if(result==='revised')return;
+   const outcome=await publishLeagueRevision({...next,matchKey:key,previousRejectedId:p.id,analysisVersion:evidenceVersion(rows)},env,inv,true);
+   if(outcome==="revised")return;
    sending=false;
   }
-  if(await kv.get(key)!==stored||await kv.get('match:'+p.matchKey)!==p.id)return;
-  await kv.put(key,JSON.stringify(updated),ttl);
   sending=true;
   await sendReanalysisStatus(p,env,'재분석 결과: 더 정확한 득점자 명단을 확정할 근거가 부족합니다. 기존 오답은 다시 보내지 않으며 새 정정 자료를 감시합니다.');
- }catch(error){
-  console.warn(JSON.stringify({event:'league_reanalysis_held',proposalId:p.id,reason:error.message||String(error)}));
-  // Only a failure before any attempted send can produce a fallback reply.
-  if(!sending&&await kv.get('match:'+p.matchKey)===p.id){
-   await sendReanalysisStatus(p,env,'재분석 자료를 가져오지 못했습니다. 거절한 제안은 유지되며 새 결과가 들어오면 다시 확인합니다.').catch(()=>{});
-  }
+ }catch{
+  console.warn(JSON.stringify({event:'league_reanalysis_held',proposalId:p.id,reason:'reanalysis_unavailable_or_effect_uncertain'}));
+  if(!sending)await sendReanalysisStatus(p,env,'재분석 자료를 가져오지 못했습니다. 거절한 제안은 유지됩니다.').catch(()=>{});
  }
 }
 
@@ -1341,14 +1370,42 @@ async function handleAction(payload, env) {
 
   const key = "proposal:" + id;
   const raw = await env.APPROVALS.get(key);
-  if (!raw) return;
+  if (!raw) { console.warn(JSON.stringify({event:"approval_callback_blocked",proposalId:id,action:selected,reason:"proposal_missing"})); return; }
   const proposal = JSON.parse(raw);
-  if (["approved", "rejected", "dispatching", "superseded", "delivery_unknown", "staging"].includes(proposal.state)) return;
-  const league=leagueProposal(proposal),fixture=league?fixtureIdentity(proposal):null;
-  if(league&&(!fixture||leagueLocks.has(fixture)))return;
-  if(league)leagueLocks.add(fixture);
+  const blocked = reason => { if (isLeague(proposal)) console.warn(JSON.stringify({event:"league_scorer_approval_blocked",proposalId:id,action:selected,reason})); };
+  if (["approved", "rejected", "dispatching", "superseded", "staging", "delivery_unknown"].includes(proposal.state)) { blocked("terminal_or_inflight_state"); return; }
+  const league = isLeague(proposal);
+  const fixture=league?identity(proposal):null;
+  if(league&&!fixture){blocked("fixture_identity_missing");return;}
+  const lockKey = league ? "match:"+fixture : null;
+  if (lockKey && leagueLocks.has(lockKey)) { blocked("fixture_locked"); return; }
+  if (lockKey) leagueLocks.add(lockKey);
   try {
-  if(league&&(await env.APPROVALS.get("match:"+proposal.matchKey)!==id||await env.APPROVALS.get(key)!==raw))return;
+  if(league){
+    const r=resolveHistory(await loadInventory(env.APPROVALS),{...proposal,matchKey:fixture});
+    if(r.held){blocked("history_held");return;}
+    if(r.currentId!==id){blocked("proposal_not_current");return;}
+    if(r.raw!==raw||!await unchanged(env.APPROVALS,r.checked)){blocked("kv_snapshot_changed");return;}
+    if(await terminalMarker(env.APPROVALS,proposal)){blocked("terminal_marker");return;}
+    if(proposal.scorerEvidenceVersion===2&&!await deliveryReady(env.APPROVALS,proposal)&&!(proposal.deliveryRequired!==true&&["hold","reject"].includes(selected))){
+      blocked(proposal.recordedResult&&proposal.deliveryRequired!==true?"correction_requires_safe_revision":"delivery_not_ready");
+      if(proposal.deliveryRequired!==true&&!proposal.recordedResult&&selected==="approve"&&approvalAllowed(proposal)){
+        try{
+          const recorded=await loadRecordedFixtures();
+          if(await env.APPROVALS.get(key)===raw&&await unchanged(env.APPROVALS,r.checked)&&isRecordedFixture(recorded,proposal.home,proposal.away,proposal.matchDate))
+            await sendReanalysisStatus(proposal,env,"이미 기록된 경기입니다. 기록 정정 알림에서 다시 확인해 주세요.");
+        }catch{blocked("legacy_recorded_fixture_notice_unavailable");}
+      }
+      return;
+    }
+    // A legacy button may be acted on before the next scheduled scan.
+    // Persist its fixture checkpoint before changing the old TTL-limited record.
+    if(proposal.deliveryRequired!==true&&!r.history&&["reject","hold"].includes(selected)){
+      const archived=JSON.stringify(legacyCheckpoint(proposal));
+      await env.APPROVALS.put(r.hkey,archived);
+      if(await env.APPROVALS.get(r.hkey)!==archived||await env.APPROVALS.get(key)!==raw)return;
+    }
+  }
 
   if (selected === "hold") {
     proposal.state = "held";
@@ -1358,42 +1415,47 @@ async function handleAction(payload, env) {
   }
   if (selected === "reject") {
     proposal.state = "rejected";
+    if (league) {
+      proposal.rejectionReason = "admin_rejected"; proposal.rejectedFingerprints = [...new Set([...(proposal.rejectedFingerprints??[]),scorerFingerprint(proposal)])];
+      proposal.reanalysisLimitReached=(proposal.reanalysisAttempts??0)>=2;
+      if(!proposal.reanalysisLimitReached)proposal.reanalysisAttempts=(proposal.reanalysisAttempts??0)+1;
+      proposal.lastReanalysisVersion=proposal.analysisVersion??null;
+      await env.APPROVALS.put("league-decision:"+id,makeMarker(id,fixture,"rejected"));
+    }
     proposal.lastActionAt = new Date().toISOString();
-    if(league){proposal.rejectedFingerprints=fingerprints(proposal);proposal.reanalysisLimitReached=(proposal.reanalysisAttempts??0)>=maxReanalysis;if(!proposal.reanalysisLimitReached)proposal.reanalysisAttempts=(proposal.reanalysisAttempts??0)+1;proposal.lastReanalysisVersion=proposal.analysisVersion??null;}
     await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
-    if(league)await reanalyzeRejected(proposal,env);
+    if(league&&await env.APPROVALS.get(key)===JSON.stringify(proposal))await reanalyzeRejected(proposal,env);
     return;
   }
 
-  if(league&&!approvalAllowed(proposal))return;
+  if (league && !approvalAllowed(proposal)) {
+    console.log(JSON.stringify({event:"league_scorer_approval_blocked",proposalId:id,reason:"unverified_scorer_evidence"}));
+    return;
+  }
   if(league&&!proposal.recordedResult){
-    const recorded=await loadRecordedFixtures();
-    if(await env.APPROVALS.get(key)!==raw||await env.APPROVALS.get('match:'+proposal.matchKey)!==id)return;
-    if(isRecordedFixture(recorded,proposal.home,proposal.away,proposal.matchDate)){
-      await sendReanalysisStatus(proposal,env,'이미 기록된 경기입니다. 새 API 결과와 차이가 있으면 기록 정정 알림에서 확인할 수 있습니다.');
-      return;
-    }
+    let recorded;
+    try{recorded=await loadRecordedFixtures();}catch{blocked("recorded_fixture_check_unavailable");return;}
+    if(await env.APPROVALS.get(key)!==raw||!await deliveryReady(env.APPROVALS,proposal)){blocked("kv_snapshot_changed");return;}
+    if(isRecordedFixture(recorded,proposal.home,proposal.away,proposal.matchDate)){blocked("already_recorded_requires_correction");await sendReanalysisStatus(proposal,env,"이미 기록된 경기입니다. 기록 정정 알림에서 다시 확인해 주세요.").catch(()=>{});return;}
   }
   if(proposal.kind==="lineup" && (proposal.unresolvedSlots??[]).length){
     await sendLineupApproval(proposal,env,false);
     return;
   }
   if (selected === "confirm") {
-    if ((!proposal.needsReview&&!proposal.recordedResult)||proposal.state !== "awaiting_confirmation") return;
+    if ((!proposal.needsReview&&!proposal.recordedResult) || proposal.state !== "awaiting_confirmation") { blocked("confirmation_not_expected"); return; }
     if(proposal.recordedResult){
-      const [rows,recorded]=await Promise.all([latestLeagueRows(proposal),loadRecordedFixtures()]);
-      const fixture=uniqueRecordedFixture(recorded,proposal);
-      const current=recordedLeagueCorrection(buildLeagueProposal(rows,recorded.scorerHistory),fixture,recorded.scorerHistory);
-      if(!approvalAllowed(current)||!sameRecordedResult(proposal.recordedResult,current.recordedResult)||scorerFingerprint(proposal)!==scorerFingerprint(current)){
-        await sendReanalysisStatus(proposal,env,'저장된 기록 또는 최종 API 결과가 바뀌었습니다. 이 승인 요청은 반영하지 않았습니다.');
-        return;
-      }
-      if(await env.APPROVALS.get(key)!==raw||await env.APPROVALS.get('match:'+proposal.matchKey)!==id)return;
+      let fresh;
+      try{
+        const [rows,recorded]=await Promise.all([latestLeagueRows(proposal),loadRecordedFixtures()]);
+        fresh=recordedLeagueCorrection(buildLeagueProposal(rows,recorded.scorerHistory),uniqueRecordedFixture(recorded,proposal),recorded.scorerHistory);
+      }catch{blocked("correction_revalidation_unavailable");await sendReanalysisStatus(proposal,env,"정정 자료를 다시 확인하지 못했습니다. 기존 승인 상태를 유지했으니 다시 승인해 주세요.").catch(()=>{});return;}
+      if(!approvalAllowed(fresh)||!sameRecordedResult(proposal.recordedResult,fresh.recordedResult)||scorerFingerprint(proposal)!==scorerFingerprint(fresh)){blocked("correction_evidence_or_base_changed");await sendReanalysisStatus(proposal,env,"저장된 기록 또는 최종 API 결과가 바뀌었습니다. 이 승인 요청은 반영하지 않았습니다.").catch(()=>{});return;}
       proposal.confirmedCorrectionAt=new Date().toISOString();
     }
   } else if (selected === "approve") {
     if (proposal.needsReview||proposal.recordedResult) {
-      if (proposal.state === "awaiting_confirmation") return;
+      if (proposal.state === "awaiting_confirmation") { blocked("awaiting_second_confirmation"); return; }
       if (proposal.state && proposal.state !== "held") return;
 
       const priorState = proposal.state;
@@ -1421,9 +1483,16 @@ async function handleAction(payload, env) {
   const [owner, repository] = String(env.GITHUB_REPOSITORY || "").split("/");
   if (!owner || !repository || !env.GITHUB_TOKEN) throw new Error("GitHub dispatch settings are incomplete");
 
+  if (league && (!await deliveryReady(env.APPROVALS,proposal)||await env.APPROVALS.get(key)!==raw||await terminalMarker(env.APPROVALS,proposal))) { blocked("dispatch_precondition_changed"); return; }
   const priorState = proposal.state;
-  proposal.state = "dispatching";
-  await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
+  if(league){
+    const reservation=makeMarker(id,fixture,"reserved");
+    await env.APPROVALS.put("league-dispatch:"+id,reservation);
+    if(await env.APPROVALS.get("league-dispatch:"+id)!==reservation||!await deliveryReady(env.APPROVALS,proposal)||await env.APPROVALS.get(key)!==raw){blocked("dispatch_reservation_changed");return;}
+  }else{
+    proposal.state = "dispatching";
+    await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
+  }
   const approvedProposal = { ...proposal, state: "approved", approvedAt: new Date().toISOString() };
   let response;
   try {
@@ -1442,19 +1511,18 @@ async function handleAction(payload, env) {
       })
     });
   } catch (error) {
-    proposal.state = priorState;
-    await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
+    if(!league){proposal.state = priorState;await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });}
     throw error;
   }
   if (!response.ok) {
-    proposal.state = priorState;
-    await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
+    if(!league){proposal.state = priorState;await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });}
     throw new Error("GitHub dispatch failed: " + response.status + " " + (await response.text()).slice(0, 500));
   }
+  if(league)await env.APPROVALS.put("league-dispatch-result:"+id,makeMarker(id,fixture,"accepted"));
   proposal.state = "approved";
   proposal.lastActionAt = new Date().toISOString();
   await env.APPROVALS.put(key, JSON.stringify(proposal), { expirationTtl: MAX_PROPOSAL_AGE_SECONDS });
-  } finally {if(league)leagueLocks.delete(fixture)}
+  } finally { if (lockKey) leagueLocks.delete(lockKey); }
 }
 
 async function signedPayload(id, action, env) {
@@ -1618,4 +1686,8 @@ async function runLineupDiagnostics(request, env) {
  return Response.json({ok:Boolean(ok),checks,mode:"read-only; no production KV writes, WhatsApp sends or GitHub dispatches"},{status:ok?200:503});
 }
 
-export { scanForCompletedMatches, handleAction, signedPayload, publishFocusedProposal };
+// Named exports are used by isolated Node regression tests; Worker default handler unchanged.
+export { scanForCompletedMatches, handleAction, signedPayload, publishLeagueRevision, publishFocusedProposal };
+
+// Draft integration export only; no route, cron task, environment activation or external call.
+export { productionCorrectionBridge } from './draft-worker-bridge.mjs';
