@@ -907,11 +907,13 @@ try{
     const mmb=await p.evaluate(()=>{
      const original=cupTournaments.find(x=>x.id==='mmbelwaCup');
      const c=JSON.parse(JSON.stringify(original));
-     const m=c.rounds[0].matches[0];m.winnerSide='home';
+     const id='mmbelwa-playoff-r1',nextId='mmbelwa-playoff-1';
+     const find=(cup,id)=>cup.rounds.flatMap(r=>r.matches||[]).find(m=>m.id===id);
+     find(c,id).winnerSide='home';
      const resolved=resolveCupPlayoffWinners(c);
-     const r=resolved.rounds[0],f=r.matches[0];
+     const r=resolved.rounds.find(r=>r.matches.some(m=>m.id===id)),f=find(resolved,id);
      openCupLinkedFixture(resolved,r,f);
-     return {winner:cupWinnerSide(f),advance:resolved.rounds[1].matches[0].away,originalUnchanged:original.rounds[0].matches[0].winnerSide==null};
+     return {winner:cupWinnerSide(f),advance:find(resolved,nextId).away,originalUnchanged:find(original,id).winnerSide==null};
     });
     assert.deepEqual(mmb,{winner:'home',advance:'Likoma United FC',originalUnchanged:true});
     await visible(p,'#matchDetailBody .fixture-info-hero');
