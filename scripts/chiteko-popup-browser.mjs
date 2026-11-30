@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
 import {readFileSync,mkdirSync,writeFileSync,existsSync} from 'node:fs';
@@ -554,6 +555,38 @@ try{
   assert.equal(await page.evaluate(()=>window.ctnProbe.normalize),80);
   assert.ok(await page.evaluate(n=>window.ctnProbe.formatters-n<=2,before));
   await finish(s,'lazy archive index and reusable date formatters');
+ }
+ {
+  // Network-only public feed fixture; no global preview feed or real network.
+  const asPublic=({publishedAt,...a})=>({id:a.id,status:a.status,type:a.type,competition:a.competition,club:!!a.club,importance:a.importance,points:a.points,acceptedAt:publishedAt,firstPublishedAt:null,updatedAt:a.updatedAt,visibleSince:a.visibleSince,ko:a.ko,en:a.en,links:a.links||[],teams:a.teams||[],eventDate:a.eventDate||null,videoUploadedAt:a.videoUploadedAt||null});
+  const article=asPublic(projection.articles[0]);
+  const body=JSON.stringify({version:1,preview:false,revision:'a'.repeat(64),sourceCommit:'b'.repeat(40),generatedAt:B,publicationId:1,articles:[article],archive:[article],crestByTeam:projection.crestByTeam});
+  const hash=createHash('sha256').update(body).digest('hex');
+  const setup=(bad=false)=>async page=>{
+   await page.addInitScript(()=>{window.UTD_CHITEKO_PUBLIC_FEED_ENABLED=true;});
+   await page.route('**/publication.json',r=>r.fulfill({json:{version:1,commit:'c'.repeat(40),chitekoNewsSha256:bad?'d'.repeat(64):hash}}));
+   await page.route('**/chiteko-news-feed.json',r=>r.fulfill({contentType:'application/json',body}));
+  };
+  const desktop=await appPage({feed:null,hash:'#/news',setup:setup()});
+  await desktop.hub.locator('.ctn-story-title').waitFor();
+  assert.equal(await desktop.hub.locator('.ctn-story-title').first().innerText(),article.ko.title);
+  await desktop.hub.locator('.ctn-read').first().click();
+  await desktop.hub.locator('.ctn-detail-title').waitFor();
+  assert.equal(desktop.requests.filter(u=>u.includes('chiteko-news-feed.json')).length,1);
+  await finish(desktop,'verified public feed desktop and memory cache');
+  const mobile=await appPage({feed:null,width:390,hash:'#/news/article/'+encodeURIComponent(article.id),setup:setup()});
+  await mobile.hub.locator('.ctn-detail-title').waitFor();
+  assert.equal(await mobile.hub.locator('.ctn-detail-title').innerText(),article.ko.title);
+  assert.equal(await mobile.hub.locator('.ctn-hub-tabs').isVisible(),false);
+  await finish(mobile,'verified public feed mobile permalink');
+  const invalid=await appPage({feed:null,width:390,hash:'#/news/article/'+encodeURIComponent(article.id),setup:setup(true)});
+  await invalid.hub.locator('.ctn-detail-title[role="status"]').waitFor();
+  assert.equal(await invalid.hub.locator('.ctn-paragraph').count(),0);
+  await finish(invalid,'public feed checksum failure hides body');
+  const disabled=await appPage({feed:null,width:390,hash:'#/news/article/'+encodeURIComponent(article.id)});
+  await disabled.hub.locator('.ctn-detail-title[role="status"]').waitFor();
+  assert.equal(disabled.requests.filter(u=>u.includes('chiteko-news-feed.json')).length,0);
+  await finish(disabled,'production flag absent no feed request');
  }
 }finally{writeFileSync(out+'/report.json',JSON.stringify({results,actualPreviewCount:projection.articles.length},null,2));await browser.close();await new Promise(r=>server.close(r));}
 console.log('Chiteko popup and hub browser checks: '+results.length);

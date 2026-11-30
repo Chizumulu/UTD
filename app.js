@@ -25058,9 +25058,27 @@
     return window.matchMedia('(min-width: 1024px)').matches;
   }
 
-  // The provider owns verification and publication. Only local preview fixtures supply it in this PR.
+  // Explicit opt-in only; no production flag is shipped in this PR.
+  let chitekoPublicFeed=null, chitekoPublicLoader=null, chitekoPublicRequest=null;
+  function publicChitekoEnabled() { return window.UTD_CHITEKO_PUBLIC_FEED_ENABLED===true; }
+  async function ensurePublicChitekoFeed() {
+    if (!publicChitekoEnabled() || window.UTD_CHITEKO_NEWS_FEED) return;
+    if (!chitekoPublicRequest) {
+      chitekoPublicRequest=(async()=>{
+        try {
+          if (!chitekoPublicLoader) {
+            const {createPublicFeedLoader}=await import('./chiteko-public-feed.js?v='+encodeURIComponent(ASSET_VERSIONS.app||'preview'));
+            chitekoPublicLoader=createPublicFeedLoader();
+          }
+          chitekoPublicFeed=await chitekoPublicLoader.get();
+        } catch {chitekoPublicFeed=null;}
+        syncChitekoNavigation();
+      })().finally(()=>{chitekoPublicRequest=null;});
+    }
+    return chitekoPublicRequest;
+  }
   function readChitekoFeed(allowMobile=false) {
-    const feed = window.UTD_CHITEKO_NEWS_FEED;
+    const feed = window.UTD_CHITEKO_NEWS_FEED || (publicChitekoEnabled()?chitekoPublicFeed:null);
     return (allowMobile || chitekoDesktop()) && typeof feed?.revision === 'string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(feed.revision) &&
       Array.isArray(feed.articles) && Array.isArray(feed.archive) ? feed : null;
   }
@@ -25109,12 +25127,14 @@
 
   async function prepareChitekoHub({articleId,tab='news',preserve=false}={}) {
     const articleRoute=typeof articleId==='string';
-    const getFeed=()=>readChitekoFeed(articleRoute)||(articleRoute?emptyChitekoFeed:null);
-    const feed=getFeed();
-    if (!feed) return null;
     const request = ++chitekoNavigation;
     const origin = location.hash;
     const fromArchive = archiveMode;
+    if (publicChitekoEnabled() && (articleRoute||chitekoDesktop())) await ensurePublicChitekoFeed();
+    if (request!==chitekoNavigation || origin!==location.hash || archiveMode!==fromArchive) return null;
+    const getFeed=()=>readChitekoFeed(articleRoute)||(articleRoute?emptyChitekoFeed:null);
+    const feed=getFeed();
+    if (!feed) return null;
     const isCurrent = () => request===chitekoNavigation && origin===location.hash &&
       archiveMode===fromArchive && feed===getFeed();
     let timer;
@@ -25149,7 +25169,7 @@
 
   function openReportOrChitekoNews() {
     syncChitekoNavigation();
-    if (!readChitekoFeed()) return showView('report');
+    if (!readChitekoFeed() && !(publicChitekoEnabled()&&chitekoDesktop())) return showView('report');
     const pending=prepareChitekoHub();
     const request=chitekoNavigation,origin=location.hash;
     pending.then(handoff=>{
@@ -25178,6 +25198,12 @@
   function showMatchdayOrChitekoNotice() {
     // Do not obscure a directly linked article with the news/matchday popup.
     if (/^#\/news\/article(?:\/|$)/.test(location.hash)) return false;
+    if (publicChitekoEnabled()&&chitekoDesktop()&&!window.UTD_CHITEKO_NEWS_FEED) {
+      return ensurePublicChitekoFeed().then(()=> /^#\/news\/article(?:\/|$)/.test(location.hash)?false:showReadyChitekoNotice());
+    }
+    return showReadyChitekoNotice();
+  }
+  function showReadyChitekoNotice() {
     const feed = readChitekoFeed();
     if (!feed) return showMatchdayPopupIfNeeded();
     syncChitekoNavigation();
@@ -25717,7 +25743,7 @@
           let articleId=articleRoute?'':parts.length===1?null:undefined;
           if(rawArticle){try{const id=decodeURIComponent(rawArticle);if(/^[\w:.-][\w: .’'-]{0,299}$/.test(id))articleId=id;}catch{}}
           const tab=articleRoute||parts.length===1?'news':parts.length===2&&parts[1]==='report'?'report':null;
-          if (tab && (articleRoute||readChitekoFeed())) {
+          if (tab && (articleRoute||readChitekoFeed()||(publicChitekoEnabled()&&chitekoDesktop()))) {
             const target=normHash(location.hash);
             const pending=prepareChitekoHub({tab,articleId,preserve:currentView==='news'||chitekoReportActive});
             const request=chitekoNavigation;

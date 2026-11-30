@@ -4,6 +4,8 @@ on:
     paths:
       - 'chiteko-news-popup.*'
       - 'chiteko-news-hub.js'
+      - 'chiteko-public-feed.js'
+      - 'scripts/build-pages.mjs'
       - 'app.js'
       - 'index.html'
       - 'automation/chiteko-news/**'
