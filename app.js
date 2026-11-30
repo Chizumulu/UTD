@@ -6684,6 +6684,16 @@
   // 모바일·태블릿(1199px↓) 컵 바: 대통령배 FA컵 ↔ 음벨와컵을 뉴스 바처럼 번갈아 보여줍니다(4초, 아래에서 올라오고 위로 사라짐).
   let nmcActiveIdx = 0, nmcRotateTimer = null;
   const NMC_ROTATE_MS = 4000;
+  function nmcMobileStateLabel(cup, state, fallback) {
+    if (state !== 'upcoming') return fallback;
+    const next = listMyCupFixtures(cup)[0];
+    const date = next?.kickoffDate;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return fallback;
+    const ms = next.kickoffTime ? kickoffUTCMillis(date, next.kickoffTime) : null;
+    const day = ms != null ? nmcDayNum(nmcKst(ms)) : Math.floor(Date.parse(date + 'T00:00:00Z') / 86400000);
+    const diff = day - nmcDayNum(nmcKst(Date.now()));
+    return Number.isFinite(diff) && diff >= 0 ? (diff === 0 ? 'D-DAY' : 'D-' + diff) : fallback;
+  }
   function nmcMobileCupBlock(cup, info) {
     const ko = isKorean, esc = cupEsc;
     const logo = cup.logoSrc2 || cup.logoSrc;
@@ -6701,7 +6711,7 @@
       <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${ko ? '컵' : 'Cup'}</span></div>
       <div class="nmc-body">
         <p class="nmc-stage">${esc(info.stage)}</p>
-        <span class="nmc-state nmc-state-mobile nmc-state-${esc(tournamentState)}">${esc(labels[tournamentState] || labels.upcoming)}</span>
+        <span class="nmc-state nmc-state-mobile nmc-state-${esc(tournamentState)}">${esc(nmcMobileStateLabel(cup, tournamentState, labels[tournamentState] || labels.upcoming))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}
         <div class="nmc-next nmc-next-fixture"><b>${nextInner}</b></div>
       </div>
@@ -6848,7 +6858,7 @@
       <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${ko ? '컵' : 'Cup'}</span></div>
       <div class="nmc-body">
         <p class="nmc-stage">${stageHtml}</p>
-        <span class="nmc-state nmc-state-mobile nmc-state-${esc(tournamentState)}">${esc(tournamentLabels[tournamentState] || tournamentLabels.upcoming)}</span>
+        <span class="nmc-state nmc-state-mobile nmc-state-${esc(tournamentState)}">${esc(nmcMobileStateLabel(cup, tournamentState, tournamentLabels[tournamentState] || tournamentLabels.upcoming))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}${stageSubLine ? `<p class="nmc-stage-sub">${esc(stageSubLine)}</p>` : ''}
         <div class="nmc-next${opponent ? ' nmc-next-fixture' : ''}"><b>${opponent ? `<span class="nmc-vs">vs</span> <span class="nmc-opp">${opponentHtml}</span>` : esc(nextMain)}</b>${nextSub ? `<small>${esc(nextSub)}</small>` : ''}</div>
       </div>
