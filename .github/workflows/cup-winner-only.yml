@@ -1,0 +1,16 @@
+name: Cup winner-only regression
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node --check data.js && node --check app.js
+      - run: node scripts/test-cup-winner-only.mjs
