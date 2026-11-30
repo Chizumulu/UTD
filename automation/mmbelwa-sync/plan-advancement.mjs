@@ -9,10 +9,11 @@ const present=v=>v!==undefined&&v!==null&&v!=='';
 const score=v=>Number.isSafeInteger(v)&&v>=0;
 const finalStatus=new Set(['finished','full_time','ended','completed','ft']);
 const special=v=>/^(?:forfeit|walk[ _-]?over|awarded|abandoned|cancelled|canceled|postponed)$/i.test(String(v??''));
-const hasResult=f=>present(f.homeScore)||present(f.awayScore)||present(f.pso)||finalStatus.has(f.status);
+const hasResult=f=>['home','away'].includes(f.winnerSide)||present(f.homeScore)||present(f.awayScore)||present(f.pso)||finalStatus.has(f.status);
 const protectedState=f=>f.postponed||f.forfeit||f.cancelled||f.canceled||special(f.status)||special(f.resultType);
 function winnerSide(f){
  if(protectedState(f)||present(f.status)&&!finalStatus.has(f.status))return null;
+ if(!present(f.homeScore)&&!present(f.awayScore)&&!present(f.pso)&&['home','away'].includes(f.winnerSide))return f.winnerSide;
  if(!score(f.homeScore)||!score(f.awayScore))return null;
  if(f.homeScore!==f.awayScore)return !present(f.pso)?(f.homeScore>f.awayScore?'home':'away'):null;
  if(typeof f.pso!=='string'||!/^\d+\s*:\s*\d+$/.test(f.pso))return null;

@@ -139,3 +139,30 @@ test('dry-run source file and input remain byte-for-byte unchanged; no advanceme
  assert.equal(out.resultPlan.proposals.length,1);assert.equal(out.advancement.proposals.length,0);
  assert.equal(JSON.stringify([a]),before);assert.equal(JSON.stringify(cup),c);assert.equal(readFileSync('data.js','utf8'),source);
 });
+
+test('stored winner-only evidence advances all confirmed links, preserves score absence and protects provisional draw',()=>{
+ for(const e of edges)for(const side of ['home','away']){
+  const c=sim(),f=get(c,e.from);f.winnerSide=side;
+  if(e.from===first){
+   assert.equal(planAdvancement(c).proposals.length,0);
+   f.drawConfirmed=true;
+  }
+  const before=JSON.stringify(c),out=planAdvancement(c);
+  assert.equal(get(out.preview,e.to)[e.side],f[side]);
+  assert.equal(indexFixtures(c).find(x=>x.id===e.from).winner,registry.resolve(f[side]).id);
+  assert.equal(f.homeScore,undefined);assert.equal(f.awayScore,undefined);
+  assert.equal(JSON.stringify(c),before);
+ }
+});
+test('later exact score can enrich stored winner, contradictory score and unverified scoreless API are held',()=>{
+ const c=sim(),f=get(c,chi);f.winnerSide='away';
+ const ok=planMmbelwaWithAdvancement([item(f.home,f.away,{homeScore:0,awayScore:2})],c,{now:after});
+ assert.equal(ok.resultPlan.proposals.length,1);
+ assert.equal(get(ok.resultPlan.preview,chi).awayScore,2);
+ const bad=planMmbelwaWithAdvancement([item(f.home,f.away,{homeScore:2,awayScore:0})],c,{now:after});
+ assert.equal(bad.resultPlan.proposals.length,0);
+ assert.ok(bad.resultPlan.held.some(x=>x.reason==='stored_winner_conflict'));
+ const unknown=planMmbelwaWithAdvancement([item(f.home,f.away,{homeScore:null,awayScore:null,winnerSide:'away'})],cup,{now:after});
+ assert.equal(unknown.resultPlan.proposals.length,0);
+ assert.ok(unknown.resultPlan.held.some(x=>x.reason==='invalid_final_score'));
+});

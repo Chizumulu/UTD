@@ -54,10 +54,13 @@ export function indexFixtures(cup,registry=buildTeamRegistry()){
   let winner=null;
   // Only previously stored results may resolve slots. Never trust an incoming
   // batch, a guessed participant, or a drawn score without valid penalties.
-  if(sides.every(Boolean)&&!f.postponed&&!f.forfeit&&!f.cancelled&&!f.canceled&&!special(f.resultType)&&!special(f.status)&&(!present(f.status)||storedFinalStatuses.has(f.status))&&(id!=='mmbelwa-playoff-r1'||f.drawConfirmed===true)&&score(f.homeScore)&&score(f.awayScore)){
+  if(sides.every(Boolean)&&!f.postponed&&!f.forfeit&&!f.cancelled&&!f.canceled&&!special(f.resultType)&&!special(f.status)&&(!present(f.status)||storedFinalStatuses.has(f.status))&&(id!=='mmbelwa-playoff-r1'||f.drawConfirmed===true) ){
+   if(!present(f.homeScore)&&!present(f.awayScore)&&!present(f.pso)&&['home','away'].includes(f.winnerSide)) winner=sides[f.winnerSide==='home'?0:1];
+   else if(score(f.homeScore)&&score(f.awayScore)){
    const p=shootout(f.pso);
    if(f.homeScore!==f.awayScore&&!present(f.pso))winner=sides[f.homeScore>f.awayScore?0:1];
    else if(f.homeScore===f.awayScore&&p)winner=sides[p[0]>p[1]?0:1];
+   }
   }
   const row={id,round,homeId:sides[0],awayId:sides[1],winner,fixture:f,
    provisional:id==='mmbelwa-playoff-r1'};
@@ -109,6 +112,7 @@ export function matchMmbelwa(items,cup){
    if(final&&present(f.fixture.pso)&&(!penalties||shootout(f.fixture.pso)?.join(':')!==penalties.join(':'))){hold('stored_shootout_conflict');continue;}
    const clubMatch=[h.id,a.id].includes('nrfa-chizumulu-united');
    const winner=final?(scores[0]!==scores[1]?(scores[0]>scores[1]?f.homeId:f.awayId):penalties?(penalties[0]>penalties[1]?f.homeId:f.awayId):null):null;
+   if(final&&['home','away'].includes(f.fixture.winnerSide)&&winner!==(f.fixture.winnerSide==='home'?f.homeId:f.awayId)){hold('stored_winner_conflict');continue;}
    const row={fixtureId:f.id,round,homeId:f.homeId,awayId:f.awayId,status:m.status??null,
     date:m.dateText??null,time:m.timeText??null,venue:m.venue??null,
     bracketScores:scores.map(v=>v??null),penalties,winner,

@@ -844,6 +844,55 @@ try{
       await btn.click();
       await verify(item[lang],theme,item.id,2);
      }
+     // Real FA play-off winner and schedule; no fabricated score.
+     await p.locator('#cupViewContent .cup-chip[onclick*="faCup2627"]').click();
+     await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
+     const cupRoot=p.locator('#cupViewContent');
+     for(const view of ['bracket','table']){
+      await cupRoot.locator('.cup-view-toggle [data-v="'+view+'"]').click();
+      const active=cupRoot.locator('[data-rview="'+view+'"]');
+      await active.waitFor({state:'visible'});
+      const boxes=active.locator(view==='bracket'?'.cup-rd-box':'.cup-match');
+      const first=boxes.filter({hasText:lang==='ko'?'에마즈위니':'Emazwini'}).filter({hasText:lang==='ko'?'찬다말레':'Chandamale'}).first();
+      await first.waitFor({state:'visible'});
+      const labels=await first.locator(view==='bracket'?'.cup-br-score':'.cup-score').allTextContents();
+      assert.ok(labels.join(' ').includes(lang==='ko'?'패':'L'));
+      assert.ok(labels.join(' ').includes(lang==='ko'?'승':'W'));
+      if(view==='bracket')assert.equal(await first.locator('.cup-br-team.is-win').count(),1);
+      const next=boxes.filter({hasText:lang==='ko'?'카롱가 파이리츠':'Karonga Pirates'}).filter({hasText:lang==='ko'?'찬다말레':'Chandamale'}).first();
+      await next.waitFor({state:'visible'});
+      assert.ok((await next.textContent()).includes(lang==='ko'?'치숨부':'Chisumbu'));
+      await active.screenshot({path:join(out,'fa-winner-only-'+width+'-'+lang+'-'+theme+'-'+view+'.png'),animations:'disabled'});
+     }
+     await p.evaluate(()=>{
+      const c=getCups().find(x=>x.id==='faCup2627'), r=c.rounds.find(x=>x.matches.some(m=>m.id==='north-playoff-1'));
+      openCupLinkedFixture(c,r,r.matches.find(m=>m.id==='north-playoff-1'));
+     });
+     await root.waitFor({state:'visible'});
+     assert.equal((await root.locator('.fixture-info-score strong').textContent()).trim(),lang==='ko'?'패 : 승':'L : W');
+     assert.equal((await root.locator('.fixture-info-status').textContent()).trim(),lang==='ko'?'종료':'FT');
+     assert.equal(await root.locator('.fixture-info-goal-row').count(),0);
+     await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,'fa-winner-only-'+width+'-'+lang+'-'+theme+'-modal.png'),animations:'disabled'});
+     await p.evaluate(()=>closeMatchDetail());
+     await p.locator('#matchDetailModal').waitFor({state:'hidden'});
+     // Isolated synthetic Mmbelwa result; never change repository fixture data.
+     const synthetic=await p.evaluate(()=>{
+      const c=getCups().find(x=>x.id==='mmbelwaCup'),r=c.rounds.find(x=>x.labelEn==='Round 1'),m={...r.matches.find(x=>x.id==='mmbelwa-r1-14'),winnerSide:'away'};
+      delete m.homeScore;delete m.awayScore;delete m.pso;
+      const before=JSON.stringify(c);
+      const card=cupMatchCardHtml({r,m});
+      openCupLinkedFixture(c,r,m);
+      return {card,unchanged:before===JSON.stringify(c)};
+     });
+     assert.ok(synthetic.unchanged);
+     assert.ok(!synthetic.card.includes('is-scheduled'));
+     assert.ok(synthetic.card.includes(lang==='ko'?'패':'L')&&synthetic.card.includes(lang==='ko'?'승':'W'));
+     await root.waitFor({state:'visible'});
+     assert.equal((await root.locator('.fixture-info-score strong').textContent()).trim(),lang==='ko'?'패 : 승':'L : W');
+     assert.equal((await root.locator('.fixture-info-status').textContent()).trim(),lang==='ko'?'종료':'FT');
+     await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,'mmbelwa-winner-only-'+width+'-'+lang+'-'+theme+'-synthetic.png'),animations:'disabled'});
+     await p.evaluate(()=>closeMatchDetail());
+     await p.locator('#matchDetailModal').waitFor({state:'hidden'});
      // Render actual saved Mmbelwa rounds, including unresolved winner slots.
      for(const item of [
       {id:'mmbelwa-playoff-1',match:'mmbelwa-playoff-r1',ko:'음벨와컵 · 플레이오프 1R',en:"M'mbelwa Cup · Play-off Round 1"},

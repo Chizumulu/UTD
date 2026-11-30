@@ -43,7 +43,7 @@ export function planSchedule(items,cup,registry={},now=Date.now()){
   if(!date|| (m.timeText&&!time)){held.push({source:hit.source,reason:'invalid_schedule'});continue;}
   const fields={date,...(time?{time}:{}),...(venue?{venueEn:venue}:{})};
   const f=cup.rounds[hit.roundIndex].matches[hit.matchIndex];
-  if(f.homeScore!=null||f.awayScore!=null||f.forfeit||/^(finished|full_time|ended|completed|ft|forfeit)$/i.test(f.status??'')){held.push({source:hit.source,reason:'fixture_already_completed'});continue;}
+  if(f.homeScore!=null||f.awayScore!=null||['home','away'].includes(f.winnerSide)||f.forfeit||/^(finished|full_time|ended|completed|ft|forfeit)$/i.test(f.status??'')){held.push({source:hit.source,reason:'fixture_already_completed'});continue;}
   const type=venue?classifyVenue(f,venue,registry):null;
   if(type!==null)fields.venueType=type;
   const group=groups.get(hit.fixtureId)??[];

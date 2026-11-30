@@ -31,6 +31,7 @@ export function planResults(items,cup){
   }else if(m.pso!=null&&m.pso!==''){hold('unexpected_shootout');continue;}
   if(f.postponed||f.forfeit||m.forfeit||/^(forfeit|walk[ _-]?over|awarded)$/i.test(m.resultType??'')){hold('special_result_requires_review');continue;}
   const winnerSide=a>b?'home':a<b?'away':Number(fields.pso.split(':')[0])>Number(fields.pso.split(':')[1])?'home':'away';
+  if(['home','away'].includes(f.winnerSide)&&f.winnerSide!==winnerSide){hold('stored_winner_conflict');continue;}
   const g=groups.get(hit.fixtureId)??[];
   g.push({hit,f,fields,winnerSide});groups.set(hit.fixtureId,g);
  }
