@@ -234,7 +234,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    filter.setAttribute('aria-pressed',String(key===category));
    filters.append(filter);
   }
-  content.append(filters);
+  const toolbar=newsText('div','ctn-hub-toolbar');
   const search=newsText('div','ctn-hub-search');
   const searchLabel=newsText('label','ctn-search-label',labels.search);
   const input=newsText('input','ctn-search-input');
@@ -270,7 +270,11 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    filterToggle.textContent=edition.options+(active?' ('+active+')':'');
   }
   syncOptions();
-  search.append(searchField,filterToggle,options);content.append(search);
+  search.append(searchField,filterToggle,options);
+  search.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&optionsOpen){event.preventDefault();optionsOpen=false;syncOptions();filterToggle.focus();}
+  });
+  toolbar.append(filters,search);content.append(toolbar);
   listHeading=newsText('h2','ctn-content-title');listHeading.tabIndex=-1;
   const count=newsText('p','ctn-search-count');count.setAttribute('role','status');
   const results=newsText('div','ctn-search-results');content.append(listHeading,count,results);
