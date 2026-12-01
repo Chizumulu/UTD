@@ -19454,26 +19454,49 @@ body.season-archive .nmc { display: none !important; }
 /* 'NRFA 페이스북 문자중계보기' 바 숨김 (요소는 사이드바 LIVE 배지용 킥오프 데이터 보관용으로 유지) */
 #nextMatchLiveBar { display: none !important; }
 
+.nmc-feed-head { flex: none; display: flex; align-items: center; gap: 7px; font-size: var(--fs-sm); font-weight: 800; color: var(--color-text-dark); }
+.nmc-feed-row { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 8px; align-items: start; font-size: var(--fs-xs); line-height: 1.45; }
+.nmc-feed-time { color: var(--color-text-faint); font-variant-numeric: tabular-nums; font-weight: 600; }
+.nmc-feed-text { color: var(--color-text-dark); font-weight: 500; word-break: keep-all; overflow-wrap: anywhere; }
+.nmc-feed-icon { display: inline-flex; vertical-align: -2px; margin-right: 4px; }
+.nmc-feed-icon svg { width: 13px; height: 13px; }
+.nmc-feed-empty { font-size: var(--fs-xs); color: var(--color-text-faint); line-height: 1.5; }
+
+@media (max-width: 1199.98px) {
+  .nms-mobile-feed {
+    padding: 10px 12px 12px; text-align: start;
+    border-top: 1px solid var(--color-border-light);
+    background: var(--color-bg-table-alt);
+  }
+  .nms-mobile-feed-latest { margin-top: 7px; }
+  .nms-mobile-feed details { margin-top: 5px; }
+  .nms-mobile-feed summary {
+    cursor: pointer; width: fit-content; max-width: 100%;
+    padding: 6px 2px; color: var(--color-text-dark);
+    font-size: var(--fs-xs); font-weight: 700;
+  }
+  .nms-mobile-feed .nmc-feed-list { max-height: 14rem; overflow-y: auto; }
+  .nms-mobile-feed .nmc-feed-row {
+    grid-template-columns: minmax(3.7em, auto) minmax(0, 1fr);
+    padding: 7px 8px; border-inline-start: 2px solid var(--color-border-light);
+  }
+  .nms-mobile-feed-latest .nmc-feed-row { background: var(--color-surface); border-radius: 6px; }
+}
+
 /* ===== PC(≥1200px): 실황 중 컵대회 카드 자리에 경기 진행 소식(문자중계) 표시 ===== */
 @media (min-width: 1200px) {
   .nmc.nmc-live-feed:not([hidden]) {
     align-items: stretch; justify-content: flex-start; text-align: left;
     gap: 10px; padding: 14px 14px 12px; cursor: default;
   }
-  .nmc-feed-head { flex: none; display: flex; align-items: center; gap: 7px; font-size: var(--fs-sm); font-weight: 800; color: var(--color-text-dark); }
   /* 목록은 절대 배치 + 내부 스크롤: 소식이 쌓여도 카드 높이는 왼쪽 실황 카드에 맞춰 그대로입니다. */
   .nmc-feed { position: relative; flex: 1 1 0; min-height: 96px; width: 100%; }
   .nmc-feed-list {
     position: absolute; inset: 0; overflow-y: auto; padding-right: 4px;
     display: flex; flex-direction: column; gap: 9px; scrollbar-width: thin;
   }
-  .nmc-feed-row { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 8px; align-items: start; font-size: var(--fs-xs); line-height: 1.45; }
-  .nmc-feed-time { color: var(--color-text-faint); font-variant-numeric: tabular-nums; font-weight: 600; }
-  .nmc-feed-text { color: var(--color-text-dark); font-weight: 500; word-break: keep-all; overflow-wrap: anywhere; }
-  .nmc-feed-icon { display: inline-flex; vertical-align: -2px; margin-right: 4px; }
-  .nmc-feed-icon svg { width: 13px; height: 13px; }
-  .nmc-feed-empty { font-size: var(--fs-xs); color: var(--color-text-faint); line-height: 1.5; }
 }
+
 
 /* 실황 중에는 다음경기 카드 : 경기 진행 카드 = 7 : 3 (기본은 8.5 : 1.5) */
 @media (min-width: 1200px) {

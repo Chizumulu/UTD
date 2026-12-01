@@ -38,11 +38,13 @@ try{
   assert.equal(await d.getAttribute('lang'),lang);assert.equal(await d.locator('.ctn-priority').count(),projection.articles.length);assert.equal(await d.locator('.ctn-story').count(),projection.articles.length);
   assert.ok(await d.locator('.ctn-crest').count()>0);
   await page.waitForFunction(()=>[...document.querySelectorAll('.ctn-crest')].some(i=>i.complete&&i.naturalWidth>0));
-  assert.equal(await d.locator('time').first().evaluate(e=>getComputedStyle(e.parentElement).fontSize),'11px');
-  assert.match(await d.locator('time').first().innerText(),lang==='ko'?/KST/:/CAT/);
+  assert.equal(await d.locator('.ctn-visual,.ctn-subtitle,.ctn-meta,.ctn-excerpt').count(),0);
+  assert.ok(await d.locator('.ctn-crest').first().evaluate(e=>e.getBoundingClientRect().width<=22));
   const colors=await d.evaluate(e=>({bg:getComputedStyle(e).backgroundColor,text:getComputedStyle(e).color}));assert.equal(colors.bg,theme==='dark'?'rgb(20, 24, 33)':'rgb(243, 245, 248)');
   if([320,1440,1920].includes(width))await page.screenshot({path:out+'/'+width+'-'+theme+'-'+lang+'.png'});
   await d.locator('.ctn-read').first().click();assert.ok(await d.locator('.ctn-detail').isVisible());assert.ok(await d.locator('.ctn-paragraph').count()>0);
+  assert.equal(await d.locator('time').first().evaluate(e=>getComputedStyle(e.parentElement).fontSize),'11px');
+  assert.match(await d.locator('time').first().innerText(),lang==='ko'?/KST/:/CAT/);
   await d.locator('.ctn-back').click();await d.locator('.ctn-all').click();assert.equal(await d.locator('.ctn-story').count(),Math.min(20,new Set([...projection.articles,...projection.archive].map(a=>a.id)).size));
   await page.keyboard.press('Escape');assert.equal(await d.isVisible(),false);assert.equal(await page.evaluate(()=>document.activeElement.id),'open');
   await page.evaluate(()=>document.querySelector('#existing').style.display='block');assert.equal(await page.evaluate(()=>window.news.open()),false);
@@ -51,7 +53,7 @@ try{
  }
  // Injection, metadata edit, thumbnail success and external callback (no invented hub route).
  const page=await browser.newPage({viewport:{width:1440,height:900}});await page.route('https://i.ytimg.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="blue"/></svg>'}));await page.goto(url);await page.waitForFunction(()=>!!window.news);
- await page.evaluate(()=>{const a=structuredClone(window.props.articles.find(a=>a.competition==='video'));a.ko.title='<img src=x onerror=alert(1)>';a.updatedAt='2026-11-30T09:15:00.000Z';window.news.setArticles([a]);});await page.locator('#open').click();assert.match(await page.locator('.ctn-story-title').innerText(),/<img/);assert.equal(await page.locator('.ctn-story-title img').count(),0);assert.equal(await page.locator('time').count(),2);await page.waitForFunction(()=>!!document.querySelector('.ctn-thumb-ready'));await page.locator('.ctn-read').click();assert.match(await page.locator('.ctn-watch').getAttribute('href'),/^https:\/\/www.youtube.com\/watch\?v=/);await page.close();
+ await page.evaluate(()=>{const a=structuredClone(window.props.articles.find(a=>a.competition==='video'));a.ko.title='<img src=x onerror=alert(1)>';a.updatedAt='2026-11-30T09:15:00.000Z';window.news.setArticles([a]);});await page.locator('#open').click();assert.match(await page.locator('.ctn-story-title').innerText(),/<img/);assert.equal(await page.locator('.ctn-story-title img').count(),0);assert.equal(await page.locator('time').count(),0);await page.locator('.ctn-read').click();assert.equal(await page.locator('time').count(),2);await page.waitForFunction(()=>!!document.querySelector('.ctn-thumb-ready'));assert.match(await page.locator('.ctn-watch').getAttribute('href'),/^https:\/\/www.youtube.com\/watch\?v=/);await page.close();
  results.push({injection:true,thumbnail:true,videoLink:true});
  for(const lang of ['ko','en']){
   const p=await browser.newPage({viewport:{width:1440,height:900}});await p.goto(url);await p.waitForFunction(()=>!!window.news);
@@ -256,7 +258,7 @@ try{
   await popup.waitFor({state:'visible'});
   assert.ok(await popup.locator('.ctn-matchday-card').count()>0,'legacy dismissal must not suppress today in news');
   assert.equal(await popup.locator('.ctn-content').evaluate(el=>el.firstElementChild.classList.contains('ctn-matchday')),true);
-  const title=await popup.locator('.ctn-story-title').first().innerText();
+  const title=projection.articles[0].ko.title;
   await popup.locator(operation==='article'?'.ctn-read':'.ctn-all').first().click();
   if(operation==='unavailable'){
    await popup.locator('.ctn-content-title').filter({hasText:'전체 뉴스'}).waitFor();
@@ -656,7 +658,10 @@ try{
   const {page,hub}=s,dialog=page.locator('.ctn-dialog');
   await dialog.waitFor();
   assert.equal(await dialog.locator('.ctn-content').evaluate(el=>el.firstElementChild.classList.contains('ctn-matchday')),true);
-  assert.ok(await dialog.locator('.ctn-matchday').innerText().then(s=>/루베|Lube/i.test(s)));
+  const teamNames=await dialog.locator('.ctn-matchday-team span').allTextContents();
+  assert.ok(teamNames.includes(language==='ko'?'루베':'Lube'));
+  assert.ok(teamNames.includes(language==='ko'?'치주물루':'Chizumulu'));
+  assert.equal(await dialog.locator('.ctn-story .ctn-visual').count(),0);
   const actions=dialog.locator('.ctn-header .ctn-header-actions');
   assert.equal(await actions.locator('.ctn-snooze').count(),2);
   assert.equal(await dialog.locator('.ctn-footer .ctn-snooze').count(),0);
@@ -687,6 +692,21 @@ try{
   await page.reload();
   await dialog.waitFor();
   await finish(s,'ordinary dismissals, reload, KST/7-day boundary and manual navigation '+width);
+ }
+ for(const language of ['ko','en']){
+  const team=['Chizumulu United FC','Lube Masters FC'];
+  const article={...projection.articles[0],teams:team,
+   ko:{...projection.articles[0].ko,title:'치주물루 유나이티드, 루베 마스터즈전 3-0'},
+   en:{...projection.articles[0].en,title:'Chizumulu United FC beat Lube Masters 3-0'}};
+  const s=await appPage({feed:{...appPreview,articles:[article],archive:[]},notice:true,width:320,language});
+  const popup=s.page.locator('.ctn-dialog');
+  await popup.waitFor();
+  assert.equal(await popup.locator('.ctn-story-title').innerText(),
+   language==='ko'?'치주물루, 루베전 3-0':'Chizumulu beat Lube 3-0');
+  await popup.locator('.ctn-read').click();
+  await s.hub.locator('.ctn-detail-title').waitFor();
+  assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),article[language].title);
+  await finish(s,'popup-only club names '+language);
  }
  for(const length of [8,23,100,1000]){
   const sample=projection.articles[0];
