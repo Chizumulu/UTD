@@ -196,7 +196,8 @@ try{
   if(width===1440){
    await page.locator('#langBtn').click();
    assert.equal(await hub.getAttribute('lang'),'ko');
-   assert.equal(await hub.locator('h1').innerText(),'치테코 뉴스');
+   assert.equal(await hub.locator('h1').innerText(),'CHITEKO NEWS');
+   assert.equal(await hub.locator('.ctn-edition-name').innerText(),'치테코 뉴스');
   }
   assert.deepEqual(s.reportRequests,[]);
   await hub.locator('#chitekoReportTab').click();

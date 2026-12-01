@@ -9,10 +9,15 @@ const HUB={
  en:{all:'All',video:'Video',filters:'News categories',news:'News',report:'Weekly Report',missing:'There are no new stories in this category.',unavailable:'This article is unavailable.',home:'Home',search:'Search articles',searchHint:'Title, club or competition',month:'Article date',allDates:'All dates',archive:'Include past news',results:'Search results',archiveTitle:'All articles',noResults:'No articles match these filters.',clear:'Reset',more:'Show more',archived:'Past news',count:n=>n+' articles'}
 };
 const EDITION={
- ko:{options:'필터',related:'관련 뉴스',result:'경기 결과',fixture:'경기 일정',qualifier:'컵 진출',video:'하이라이트',edition:'ko-KR',zone:'Asia/Seoul'},
- en:{options:'Filters',related:'Related news',result:'Match result',fixture:'Fixtures',qualifier:'Cup qualification',video:'Highlights',edition:'en-GB',zone:'Africa/Blantyre'}
+ ko:{options:'필터',related:'관련 뉴스',result:'경기 결과',fixture:'경기 일정',qualifier:'컵 진출',forfeit:'몰수 경기',video:'하이라이트',edition:'ko-KR',zone:'Asia/Seoul'},
+ en:{options:'Filters',related:'Related news',result:'Match result',fixture:'Fixtures',qualifier:'Cup qualification',forfeit:'Forfeit',video:'Highlights',edition:'en-GB',zone:'Africa/Blantyre'}
 };
-const storyType=a=>a.competition==='video'?'video':a.type==='schedule'?'fixture':a.type;
+function storyType(a){
+ if(a.competition==='video')return 'video';
+ // Use the paired public article labels emitted for administrative results.
+ if(a.ko.subtitle.endsWith(' | 몰수 경기')&&a.en.subtitle.endsWith(' | Administrative result'))return 'forfeit';
+ return a.type==='schedule'?'fixture':a.type;
+}
 const comparable=value=>String(value??'').normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,'').toLowerCase();
 
 // Match only public article text and public team/category labels, never private evidence.
@@ -62,6 +67,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
  const header=newsText('header','ctn-hub-header');
  const brand=newsText('div','ctn-hub-brand');
  const title=newsText('h1','ctn-brand-title');
+ title.lang='en';
  const masthead=newsText('div','ctn-masthead');
  const signature=newsText('span','ctn-edition-name');
  const intro=newsText('p','ctn-edition-intro');
@@ -359,7 +365,11 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    const label=newsText('div','ctn-editorial-label');
    const type=storyType(a);
    label.append(newsText('span','ctn-category',type==='video'?edition.video:t[a.competition]));
-   if(['result','fixture','qualifier'].includes(type))label.append(newsText('span','ctn-edition-type',edition[type]));
+   if(['result','fixture','qualifier','forfeit'].includes(type)){
+    const kind=newsText('span','ctn-edition-type',edition[type]);
+    kind.dataset.kind=type;
+    label.append(kind);
+   }
    if(a.club)label.append(newsText('span','ctn-edition-club',t.club));
    if(a.status==='archived')label.append(newsText('span','ctn-archive-tag',labels.archived));
    return label;

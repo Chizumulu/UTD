@@ -206,6 +206,7 @@
  color:var(--ctn-accent);font-size:12px;font-weight:800;line-height:1.45;
 }
 .ctn-hub .ctn-edition-type{color:var(--ctn-muted);font-weight:600}
+.ctn-hub .ctn-edition-type[data-kind="forfeit"]{color:var(--ctn-forfeit);font-weight:800}
 .ctn-hub .ctn-edition-club{border-inline-start:1px solid var(--ctn-rule);padding-inline-start:9px}
 .ctn-hub .ctn-read{color:inherit;text-decoration:none}
 .ctn-hub .ctn-editorial-story .ctn-read::after{content:"";position:absolute;inset:0}
