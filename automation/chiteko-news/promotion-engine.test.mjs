@@ -7,7 +7,7 @@ import {renderArticle} from './article.mjs';
 import {emptyLedger,reconcile,readArticle} from './ledger.mjs';
 const A='2026-12-01T10:00:00.000Z',B='2026-12-01T11:00:00.000Z',C='2026-12-01T12:00:00.000Z';
 const data=readSiteFile();
-const current=snapshot(data,{observedAt:B});
+const current={...snapshot(data,{observedAt:B}),cutoff:A};
 const teams=data.leagueData;
 const recent=current.facts.find(f=>f.competition==='league'&&f.result?.kind==='score'&&f.date==='2026-11-29'&&!f.club);
 assert.ok(recent);
