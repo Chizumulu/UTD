@@ -195,7 +195,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cls-part-${{ matrix.suite }}
+          name: cls-part-${{ matrix.suite }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/cls-results/
           retention-days: 30
   profile-functions:
@@ -330,6 +330,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cls-layout-comparison
+          name: cls-layout-comparison-${{ github.run_attempt }}
           path: combined/
           retention-days: 30
+

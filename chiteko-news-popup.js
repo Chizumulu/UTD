@@ -37,7 +37,7 @@ const validMatchdayRows=matchday=>Array.isArray(matchday?.matches)?matchday.matc
  function img(src,alt,cls){
   const el=newsText('img',cls);el.alt=alt;el.decoding='async';el.loading='lazy';el.src=src;return el;
  }
-export function renderChitekoMatchday(matchday,lang){
+export function renderChitekoMatchday(matchday,lang,{editorial=false}={}){
   const dayRows=validMatchdayRows(matchday);
   if(!dayRows.length)return null;
   const ko=lang==='ko',section=newsText('section','ctn-matchday');
@@ -61,9 +61,15 @@ export function renderChitekoMatchday(matchday,lang){
    const winner=['home','away'].includes(m.winnerSide)?m.winnerSide:null;
    const middle=newsText('div','ctn-matchday-middle');
    middle.append(newsText('strong','ctn-matchday-score',score||(!winner?'VS':ko?'승패 확인':'Winner confirmed')));
-   if(score&&m.forfeit)middle.append(newsText('span','',ko?'몰수':'Forfeit'));
+   if(score&&m.forfeit&&!editorial)middle.append(newsText('span','',ko?'몰수':'Forfeit'));
    else if(score&&typeof m.pso==='string'&&/^\d+:\d+$/.test(m.pso))middle.append(newsText('span','',(ko?'승부차기 ':'Pens ')+m.pso));
    else if(!score&&winner)middle.append(newsText('span','',ko?(winner==='home'?'홈 승리':'원정 승리'):(winner==='home'?'Home win':'Away win')));
+   if(editorial){
+    card.dataset.status=m.forfeit?'forfeit':score||winner?'result':'scheduled';
+    const status=m.forfeit?(ko?'몰수':'Forfeit'):score||winner?(ko?'결과':'Result'):(ko?'예정':'Scheduled');
+    meta.append(newsText('span','ctn-match-status',status));
+    if(!score&&!winner&&m.forfeit)middle.firstChild.textContent='—';
+   }
    line.append(side(true),middle,side(false));card.append(line,newsText('p','ctn-matchday-time',ko?m.timeKo:m.timeEn));grid.append(card);
   }
   section.append(grid);return section;
@@ -111,7 +117,7 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   }
   return d;
  }
- return {row,detail};
+ return {row,detail,visual,meta};
 }
 export const NEWS_PAGE_SIZE=20;
 export function appendNewsPages(rows,grid,more,render,start=NEWS_PAGE_SIZE){
@@ -217,3 +223,4 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
   setArticles(next,nextArchive=next){feed=chitekoStories(next).filter(a=>a.status!=='archived');history=chitekoStories(nextArchive);if(dialog.open){render();root.querySelector('.ctn-close').focus();}},
   destroy(){disposed=true;stopPaging?.();if(dialog.open)dialog.close();dialog.remove();style.remove();}};
 }
+
