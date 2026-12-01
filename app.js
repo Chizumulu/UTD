@@ -903,8 +903,36 @@
     return { cls: home ? 'home' : 'away', label: home ? (isKorean ? '홈' : en[0]) : (isKorean ? '원정' : en[1]) };
   }
 
+  // Display-only cup defaults. Keep registered facts (including news automation) unchanged.
+  function getDisplayCups() {
+    const venueKey = value => String(value || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+    const venues = new Map();
+    for (const team of leagueData) {
+      for (const v of [team.venue, ...(team.venueHistory || []).map(h => h.venue)]) {
+        const key = venueKey(v?.nameEn);
+        if (!key || !v?.nameKo) continue;
+        if (venues.has(key) && venues.get(key) !== v.nameKo) venues.set(key, null);
+        else venues.set(key, v.nameKo);
+      }
+    }
+    return getCups().map(cup => ({
+      ...cup,
+      rounds: (cup.rounds || []).map(round => ({
+        ...round,
+        matches: (round.matches || []).map(m => {
+          if (!m) return m;
+          const venueKo = m.venueKo || venues.get(venueKey(m.venueEn)) || m.venueEn;
+          const mine = isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo);
+          const finished = (m.homeScore != null && m.awayScore != null) || cupWinnerSide(m);
+          const time = m.time || (mine && m.date && !m.postponed && !finished ? '15:00' : m.time);
+          return { ...m, venueKo, time };
+        })
+      }))
+    }));
+  }
+
   function getSelectedCup() {
-    const cups = getCups();
+    const cups = getDisplayCups();
     return cups.find(function (x) { return x.id === cupSelectedId; }) || cups[0] || null;
   }
   let cupTab = 'about', cupStickyObs = null;
@@ -1514,7 +1542,7 @@
       return;
     }
     if (action === 'info') {
-      const cup = getCups().find(c => c.id === tg.dataset.cupId);
+      const cup = getDisplayCups().find(c => c.id === tg.dataset.cupId);
       const r = cup?.rounds?.[Number(tg.dataset.cupRound)];
       const m = r?.matches?.[Number(tg.dataset.cupMatch)];
       if (cup && r && m?.home && m?.away) openCupLinkedFixture(cup, r, m);
@@ -1776,7 +1804,7 @@
     };
     const st = statusMap[c.status] || statusMap.upcoming;
     let html = '';
-    const cups = getCups();
+    const cups = getDisplayCups();
     if (cups.length > 1) {
       html += '<div class="cup-chips" role="tablist" aria-label="' + (ko ? '컵대회 선택' : 'Select cup') + '">';
       cups.forEach(function (x) {
@@ -4448,7 +4476,7 @@
   // 킥오프가 가장 빠른 경기를 리그 nextMatch와 같은 모양으로 돌려줍니다. 컵 데이터가 비어 있으면 null.
   function cupKickoffKey(x) { return (x.kickoffDate || '9999-12-31') + ' ' + (x.kickoffTime || '99:99'); }
 
-  // Same-day cup fixtures with unknown kickoff are displayed first, without inventing a kickoff time.
+  // Same-day fixtures without a usable kickoff remain date-only; club cup defaults are applied for display.
   function compareUpcomingKickoff(a, b) {
     if (a.kickoffDate && a.kickoffDate === b.kickoffDate && a.comp !== b.comp) {
       if (a.comp === 'cup' && !a.kickoffTime) return -1;
@@ -4459,10 +4487,10 @@
 
   function listMyCupFixtures(onlyCup) {
     const out = [];
-    (onlyCup ? [onlyCup] : getCups()).forEach(function (cup) {
+    (onlyCup ? [onlyCup] : getDisplayCups()).forEach(function (cup) {
     (Array.isArray(cup.rounds) ? cup.rounds : []).forEach(function (r) {
       ((r && r.matches) || []).forEach(function (m) {
-        if (!m || !m.home || !m.away || !m.date) return;
+        if (!m || !m.home || !m.away || !m.date || m.postponed) return;
         if ((m.homeScore != null && m.awayScore != null) || cupWinnerSide(m)) return; // 이미 끝난 경기
         const iAmHome = isMyTeamName(m.home, m.homeKo);
         if (!iAmHome && !isMyTeamName(m.away, m.awayKo)) return;
@@ -6755,7 +6783,7 @@
     el._nmsFeedHtml = null;
     const heroForReset = el.closest('.nm-hero');
     if (heroForReset) heroForReset.classList.remove('nm-hero-live');
-    const cupsAll = getCups();
+    const cupsAll = getDisplayCups();
     const cup = cupsAll.find(function (c) { return c.id === 'faCup2627'; }) || cupsAll[0] || null;
     if (!cup) { el.hidden = true; el.innerHTML = ''; return; }
     // PC(1200px↑)에서는 패널을 위/아래로 나눠 아래 칸에 음벨와컵을 보여줍니다. 모바일·태블릿은 CSS가 아래 칸을 숨겨 지금 모습 그대로입니다.
@@ -7760,7 +7788,7 @@
 
   function collectClubCupFixtures() {
     const fixtures = [];
-    getCups().forEach((cup, ci) => (cup.rounds || []).forEach((round, ri) => (round.matches || []).forEach((m, mi) => {
+    getDisplayCups().forEach((cup, ci) => (cup.rounds || []).forEach((round, ri) => (round.matches || []).forEach((m, mi) => {
       if (!m?.home || !m.away) return;
       const key = `cup-${ci}-${ri}-${mi}`;
       const labels = { ko: round.labelKo || round.labelEn || '컵', en: round.labelEn || round.labelKo || 'Cup' };
@@ -13932,7 +13960,7 @@
       });
     });
     if (competition !== 'league') {
-      getCups().forEach(cup => nmcMyMatches(cup).forEach((match, index) => {
+      getDisplayCups().forEach(cup => nmcMyMatches(cup).forEach((match, index) => {
         if (!match.m.home || !match.m.away) return;
         const date = match.m.date || '';
         put(`cup:${cup.id}:${index}`, (date || '0000-00-00') + ' 99', null,
@@ -25023,9 +25051,9 @@
       });
     });
     // 컵대회 오늘 경기: 홈/원정 팀이 모두 정해진 경기만, 날짜(date)가 오늘(KST)인 것을 담습니다.
-    // 시간(time)이 없으면 시간 미정으로 표시하고, 연기(postponed)된 경기는 리그와 같이 제외합니다.
+    // 치유 컵 경기의 미제공 시간은 표시용 15:00 CAT이며 연기 경기는 제외합니다.
     try {
-      (typeof getCups === 'function' ? getCups() : []).forEach(function(cup) {
+      (typeof getCups === 'function' ? getDisplayCups() : []).forEach(function(cup) {
         (Array.isArray(cup.rounds) ? cup.rounds : []).forEach(function(r) {
           ((r && r.matches) || []).forEach(function(cm) {
             if (!cm || !cm.home || !cm.away || !cm.date) return;
