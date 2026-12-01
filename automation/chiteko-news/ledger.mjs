@@ -113,7 +113,17 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  if(state.snapshot&&next.observedAt===state.snapshot.observedAt&&!eq(next,state.snapshot))throw Error('Conflicting observation at same time');
  const s=clone(state),prior=state.snapshot;
  const translate=playerNames?playerNameLocalizer(playerNames.directory,playerNames.aliases,playerNames.squad):null;
- const put=(s,e,a,...args)=>putRaw(s,e,translate?localizeArticleNames(a,translate):a,...args);
+ const put=(s,e,a,...args)=>{
+  const localized=translate?localizeArticleNames(a,translate):a;
+  const conflict=localized.eventDate&&s.articles.some(other=>other.id!==e?.id&&other.id!==localized.id&&
+   ['active','archived'].includes(other.status)&&
+   ['ko','en'].some(lang=>other.article[lang].title===localized[lang].title));
+  if(!conflict)return putRaw(s,e,localized,...args);
+  const suffix=' ('+localized.eventDate+')';
+  const copy={...localized};
+  for(const lang of ['ko','en'])copy[lang]={...localized[lang],title:localized[lang].title+suffix};
+  return putRaw(s,e,copy,...args);
+ };
  if(!prior){if(reviewedMatches.length||approvedAliases.length||confirmedWithdrawals.length)throw Error('Baseline cannot migrate or withdraw');s.snapshot=clone(next);s.revision++;s.updatedAt=acceptedAt;return assertLedger(s);}
  const oldMap=factMap(prior),newMap=factMap(next);
  const league=leagueEditorial(next,teams);

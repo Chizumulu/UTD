@@ -46,12 +46,17 @@
 
   function weeklyPlan({round, total, results, clubBye = false, subject, rival, prior, next, context = []}) {
     const complete = results.length === total;
-    const club = results.find(r => r.club);
+    const clubResults = results.filter(r => r.club);
+    const club = clubResults[0];
     const actual = results.filter(r => !r.forfeit);
     const administrative = results.length - actual.length;
     const label = complete ? '종합 리포트' : '중간 리포트';
     let angle = null;
-    if (club && !club.forfeit) {
+    if (clubResults.length > 1) {
+      angle = clubResults.every(r=>r.forfeit) ?
+        ['치주물루 '+clubResults.length+'경기 몰수 처리',clubResults.length+' Chizumulu matches decided by forfeit'] :
+        ['치주물루 '+clubResults.length+'경기 결과 반영',clubResults.length+' Chizumulu results confirmed'];
+    } else if (club && !club.forfeit) {
       const [h,a] = club.score, ours = club.clubSide === 'away' ? a : h, theirs = club.clubSide === 'away' ? h : a;
       angle = ours > theirs ? ['치주물루, 승점 3점 추가','Chizumulu take three points'] :
         ours === theirs ? ['치주물루, 승점 1점 획득','Chizumulu pick up a point'] :
@@ -76,11 +81,23 @@
         w + ' were awarded a ' + win + ' forfeit win over ' + l + '.';
       if (hg === ag) return ko ? particle(h,'과','와') + ' ' + particle(a,'은','는') + ' ' + score + ' 무승부를 기록했다.' :
         h + ' and ' + a + ' drew ' + score + '.';
-      return ko ? particle(w,'이','가') + ' ' + particle(l,'을','를') + ' ' + ' 상대로 ' + win + ' 승리를 거뒀다.' :
+      return ko ? particle(w,'이','가') + ' ' + l + '전에서 ' + win + ' 승리를 거뒀다.' :
         w + ' beat ' + l + ' ' + win + '.';
     };
     const blocks = [];
-    if (club) blocks.push(block('weekly-lead',resultLine(club,true),resultLine(club,false)));
+    if (club) {
+      if (clubResults.length > 1 && clubResults.every(r=>r.forfeit)) {
+        const totalPoints=clubResults.reduce((n,r)=>{
+          const [h,a]=r.score;
+          return n+((r.clubSide==='away'?a>h:h>a)?3:0);
+        },0);
+        blocks.push(block('weekly-lead',
+          '치주물루의 '+clubResults.length+'경기는 모두 몰수로 기록됐다. 두 팀의 대진에서 나온 공식 승점 중 치주물루 몫은 '+totalPoints+'점이다.',
+          'All '+clubResults.length+' of Chizumulu’s results this round came by administrative ruling. They gained '+totalPoints+' points from those fixtures.'));
+      } else {
+        blocks.push(block('weekly-lead',resultLine(club,true),resultLine(club,false)));
+      }
+    }
     else if (clubBye) blocks.push(block('weekly-lead','치주물루는 이번 라운드에 휴식 차례를 맞았다.',
       'Chizumulu had a bye this round.'));
     const draws = actual.filter(r => r.score[0] === r.score[1]).length;
@@ -99,9 +116,13 @@
         'The gap is within reach of one win. Three points for ' + team(subject,false) + ' with ' + team(rival,false) +
           ' standing still would bring the sides at least level on points. Goal difference and the league’s other tiebreaks would determine the order.'));
     }
-    if (club?.scorers) blocks.push(block('weekly-scorers', '치주물루 득점 기록에는 ' + club.scorers.ko + '의 이름이 올랐다.',
-      'Chizumulu’s scoring record includes ' + club.scorers.en + '.'));
-    const others = results.filter(r => r !== club);
+    const scorers=results.flatMap(r=>r.stars||[]);
+    if(scorers.length){
+      blocks.push(block('weekly-scorers',
+        '득점 기록에서는 '+scorers.map(g=>g.teamKo+'의 '+g.name+'('+g.count+'골)').join(', ')+'의 활약이 확인됐다.',
+        'The scoring records include '+scorers.map(g=>g.name+' ('+g.team+', '+g.count+(g.count===1?' goal)':' goals)')).join(', ')+'.'));
+    }
+    const others = results.filter(r => r !== club || (clubResults.length > 1 && clubResults.every(x=>x.forfeit)));
     for (let i = 0; i < others.length; i += 2) {
       const matches = others.slice(i, i + 2);
       blocks.push(block('weekly-results-' + i, matches.map(r => resultLine(r,true)).join(' '), matches.map(r => resultLine(r,false)).join(' ')));
@@ -135,15 +156,25 @@
       used.en.add(en);
       paragraphs.push(b);
     }
+    const characters = paragraphs.reduce((sum,b)=>sum+b.ko.length,0);
+    const length = plan.weekly ? 'weekly' : characters >= 1200 && paragraphs.length >= 8 ? 'long'
+      : characters >= 600 && paragraphs.length >= 5 ? 'medium' : 'short';
+    const cap = {short:4,medium:8,long:15,weekly:20}[length];
+    const groups = paragraphs.map(b=>({...b}));
+    // Combine adjacent evidence in shorter stories, retaining the lead and the
+    // same facts and paragraph boundaries in both languages.
+    while(groups.length>cap){
+      const i=groups.slice(1,-1).reduce((best,b,j)=>
+        b.ko.length+groups[j+2].ko.length<groups[best].ko.length+groups[best+1].ko.length?j+1:best,1);
+      groups[i]={id:groups[i].id,ko:groups[i].ko+' '+groups[i+1].ko,en:groups[i].en+' '+groups[i+1].en};
+      groups.splice(i+1,1);
+    }
     const copy = {};
     for (const lang of ['ko', 'en']) {
       const title = plan.title[lang], subtitle = plan.subtitle[lang] || '';
       if (!validText(title) || (subtitle && !validText(subtitle))) return null;
-      copy[lang] = {title, subtitle, paragraphs:paragraphs.map(b => b[lang])};
+      copy[lang] = {title, subtitle, paragraphs:groups.map(b => b[lang])};
     }
-    const characters = copy.ko.paragraphs.join('').length;
-    const length = plan.weekly ? 'weekly' : characters >= 1200 && paragraphs.length >= 8 ? 'long'
-      : characters >= 600 && paragraphs.length >= 5 ? 'medium' : 'short';
     // Short dispatches are scored against the facts available to them.
     const repeated = selected.length - paragraphs.length;
     const hasListLead = /^(?:등록된|Registered)\s/.test(copy.ko.paragraphs[0]) ||
@@ -162,7 +193,7 @@
         normalized(copy.en.title) !== normalized(copy.en.paragraphs[0] || '') ? 5 : 1,
       readability:paragraphs.every(b => b.ko.length <= 400 && b.en.length <= 750) ? 5 : 3
     };
-    return {...copy, paragraphs, length, characters, breakdown,
+    return {...copy, paragraphs:groups, length, characters, breakdown,
       score:Object.values(breakdown).reduce((a, b) => a + b, 0)};
   }
 
