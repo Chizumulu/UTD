@@ -171,7 +171,16 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
  }
  function render(){
   const t=NEWS_LABELS[lang],{row,detail}=contentOptions();dialog.lang=lang;stopPaging?.();root.replaceChildren();
-  const header=newsText('header','ctn-header'),brand=newsText('div','ctn-brand');brand.append(newsText('span','ctn-kicker',t.tag),newsText('h2','ctn-brand-title',t.brand));brand.lastChild.id='ctn-title';brand.append(newsText('p','ctn-intro',t.intro));header.append(brand,newsButton('ctn-close',t.close+' ×',()=>dialog.close()));root.append(header);
+  const header=newsText('header','ctn-header'),brand=newsText('div','ctn-brand');brand.append(newsText('span','ctn-kicker',t.tag),newsText('h2','ctn-brand-title',t.brand));brand.lastChild.id='ctn-title';brand.append(newsText('p','ctn-intro',t.intro));header.append(brand);
+  const actions=newsText('div','ctn-header-actions');
+  if(mode==='feed'&&onSnooze){
+   const choices=newsText('div','ctn-dismiss-options');
+   for(const [mode,label] of [['week',lang==='ko'?'7일간 보지 않기':'Hide for 7 days'],['today',lang==='ko'?'오늘 그만보기':'Hide for today']]){
+    choices.append(newsButton('ctn-snooze',label,()=>{onSnooze(newsHideUntil(mode));dialog.close();}));
+   }
+   actions.append(choices);
+  }
+  actions.append(newsButton('ctn-close',t.close+' ×',()=>dialog.close()));header.append(actions);root.append(header);
   if(preview)root.append(newsText('p','ctn-preview',t.preview));
   const content=newsText('main','ctn-content'),heading=newsText('h3','ctn-content-title',mode==='feed'?t.top:mode==='all'?t.archive:t.detail);heading.tabIndex=-1;content.append(heading);
   if(mode==='feed'&&dayRows.length){content.prepend(todaySection());}
@@ -195,13 +204,7 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
     }}
   }
   root.append(content);
-  const foot=newsText('footer','ctn-footer');if(mode==='feed'&&onSnooze){
-   const choices=newsText('div','ctn-dismiss-options');
-   for(const [mode,label] of [['week',lang==='ko'?'7일간 보지 않기':'Hide for 7 days'],['today',lang==='ko'?'오늘 그만보기':'Hide for today']]){
-    choices.append(newsButton('ctn-snooze',label,()=>{onSnooze(newsHideUntil(mode));dialog.close();}));
-   }
-   foot.append(choices);
-  }else foot.append(newsText('span','ctn-footer-text',t.tag));
+  const foot=newsText('footer','ctn-footer');if(mode!=='feed'||!onSnooze)foot.append(newsText('span','ctn-footer-text',t.tag));
   foot.append(newsButton('ctn-all',mode==='feed'?t.all:t.back,()=>{if(mode==='feed')navigate('all');else{mode='feed';selected=null;render();root.querySelector('.ctn-content-title')?.focus();}}));root.append(foot);
  }
  dialog.addEventListener('close',()=>{stopPaging?.();navigation++;if(!focusHandoff&&opener?.isConnected)opener.focus({preventScroll:true});focusHandoff=false;opener=null;if(!disposed&&typeof onClose==='function')onClose({news:feed.length>0,matchday:dayRows.length>0});});

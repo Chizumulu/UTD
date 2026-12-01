@@ -604,6 +604,13 @@ try{
   const s=await appPage({feed,notice:true,width,language,theme});
   const {page,hub}=s,dialog=page.locator('.ctn-dialog');
   await dialog.waitFor();
+  const actions=dialog.locator('.ctn-header .ctn-header-actions');
+  assert.equal(await actions.locator('.ctn-snooze').count(),2);
+  assert.equal(await dialog.locator('.ctn-footer .ctn-snooze').count(),0);
+  assert.equal(await dialog.locator('.ctn-footer .ctn-all').count(),1);
+  assert.deepEqual(await actions.locator('button').evaluateAll(buttons=>buttons.map(b=>b.className)),['ctn-snooze','ctn-snooze','ctn-close']);
+  const layout=await actions.evaluate(el=>{const parent=el.closest('.ctn-header').getBoundingClientRect();return [...el.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return r.left>=parent.left-1&&r.right<=parent.right+1&&r.top>=parent.top-1&&r.bottom<=parent.bottom+1;});});
+  assert.deepEqual(layout,[true,true,true]);
   for(const dismiss of [()=>dialog.locator('.ctn-header .ctn-close').click(),()=>page.keyboard.press('Escape'),()=>page.mouse.click(1,1)]){
    await dismiss();
    await dialog.waitFor({state:'hidden'});

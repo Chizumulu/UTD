@@ -98,9 +98,18 @@
 .ctn-search-more{display:block;margin:16px auto 0}
 .ctn-archive-tag{color:var(--ctn-muted);font-size:11px}
 
-.ctn-dismiss-options{display:flex;flex-wrap:wrap;gap:6px}
-.ctn-dismiss-options .ctn-snooze{min-height:36px}
-.ctn-footer:has(.ctn-dismiss-options){flex-wrap:wrap;gap:8px}
+.ctn-header-actions,.ctn-dismiss-options{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.ctn-header-actions{margin-left:auto;max-width:100%;flex:none}
+.ctn-header-actions button{white-space:nowrap}
+.ctn-footer .ctn-all{margin-left:auto}
+@media(max-width:700px){
+ .ctn-header:has(.ctn-dismiss-options){flex-wrap:wrap;gap:10px}
+ .ctn-header-actions:has(.ctn-dismiss-options){flex-wrap:wrap}
+}
+@media(max-width:420px){
+ .ctn-header-actions:has(.ctn-dismiss-options),.ctn-dismiss-options{gap:4px}
+ .ctn-dialog .ctn-header-actions:has(.ctn-dismiss-options) button{font-size:12px;min-height:36px;padding:7px 6px}
+}
 .ctn-search-more[hidden]{display:none}
 .ctn-grid>.ctn-matchday{grid-column:1/-1}
 
