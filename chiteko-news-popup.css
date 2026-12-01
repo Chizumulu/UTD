@@ -322,3 +322,27 @@
 .ctn-new-badge{display:inline-flex;align-items:center;flex:none;white-space:nowrap;font-size:10px;font-weight:800;line-height:1.2;padding:2px 4px;border-radius:3px;color:#fff;background:#b91c1c;letter-spacing:.02em;animation:ctn-new-pulse 2.2s ease-in-out infinite}
 @keyframes ctn-new-pulse{0%,100%{opacity:1}50%{opacity:.65}}
 @media(prefers-reduced-motion:reduce){.ctn-new-badge{animation:none}}
+
+/* Summary rows only apply to the popup feed. */
+.ctn-popup-stories{background:var(--ctn-card);border:1px solid var(--ctn-line);border-radius:14px}
+.ctn-dialog .ctn-popup-story{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+ gap:8px 12px;padding:10px 14px;background:none;border:0;border-radius:0
+}
+.ctn-popup-story+.ctn-popup-story{border-top:1px solid var(--ctn-line)}
+.ctn-popup-story:has(.ctn-popup-crests:not(:empty)){grid-template-columns:auto minmax(0,1fr) auto}
+.ctn-popup-crests{display:flex;align-items:center;gap:3px}
+.ctn-popup-crests:empty{display:none}
+.ctn-popup-crests .ctn-crest{width:18px;height:18px;max-height:none}
+.ctn-popup-story .ctn-story-body{gap:3px}
+.ctn-popup-story .ctn-story-title{font-size:clamp(14px,1.4vw,17px)}
+.ctn-popup-story.ctn-hero .ctn-story-title{font-size:clamp(15px,1.5vw,19px)}
+.ctn-dialog .ctn-popup-story .ctn-read{
+ font-size:12px;padding:6px;min-height:36px;margin:0;white-space:nowrap;background:none
+}
+.ctn-matchday-compact{padding:12px;margin-bottom:16px}
+.ctn-matchday-compact .ctn-matchday-crest{width:22px;height:22px}
+@media(max-width:420px){
+ .ctn-dialog .ctn-popup-story{gap:5px;padding:8px}
+ .ctn-popup-crests{flex-direction:column}
+}

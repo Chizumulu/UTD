@@ -178,6 +178,65 @@ try{
     await analyticsScreen(page,'home',{entry_type:'entry'});
     assert.equal((await analyticsEvents(page)).length,1,'initial home must count once');
    });
+   if(base.hostname==='127.0.0.1') await run(label+' official result and live timeline regression',async()=>{
+    const result=await page.evaluate(()=>{
+     const fixture=Object.values(scheduledRounds).flat().find(m=>m.fixtureId==='utd-2026.chizumulu-united-fc.lube-masters-fc');
+     if(!fixture)throw Error('Expected a fixture for the official result transition');
+     const kickoffMs=kickoffUTCMillis(fixture.kickoffDate,fixture.kickoffTime);
+     const previous={now:Date.now,ctx:nmsStripLiveCtx,cache:leagueLiveRenderedCache,pc:nmsLiveIsPc};
+     const official={homeScore:fixture.homeScore,awayScore:fixture.awayScore,forfeit:fixture.forfeit};
+     const {homeEn,awayEn}=fixture;
+     const match={
+      homeTeam:{name:awayEn},awayTeam:{name:homeEn},status:'live',score:{home:1,away:2},
+      events:[{type:'goal',minuteText:"12'",players:['Test scorer']},
+       {type:'yellow',minuteText:"45+2'",players:['Test booking']},{type:'sub',minuteText:"60'",players:['Test substitute']}]
+     };
+     const container=document.createElement('div');
+     try{
+      Date.now=()=>kickoffMs+120*60*1000;
+      nmsLiveIsPc=()=>false;
+      nmsStripLiveCtx={homeEn,awayEn,kickoffMs};
+      leagueLiveRenderedCache=[match];
+      fixture.homeScore=null;fixture.awayScore=null;fixture.forfeit=false;
+      const live=reconcileLeagueLiveResult(match,new Set());
+      nmsSyncMobileFeed(container,live);
+      const details=container.querySelector('details');
+      details.open=true;
+      nmsSyncMobileFeed(container,{...live,events:[...match.events,{type:'end',minuteText:"90'"}]});
+      const timeline={
+       timestamps:[...container.querySelectorAll('details .nmc-feed-time')].map(e=>e.textContent),
+       open:container.querySelector('details').open,
+       icons:container.querySelectorAll('details .nmc-feed-icon :is(svg,.ev-card)').length
+      };
+      nmsSyncMobileFeed(container,{...live,events:[]});
+      const empty={notice:container.querySelectorAll('.nmc-feed-empty').length,toggle:!!container.querySelector('details')};
+      fixture.homeScore=2;fixture.awayScore=0;
+      const recorded=reconcileLeagueLiveResult({...match,pendingTableResult:true},new Set());
+      nmsSyncMobileFeed(container,recorded);
+      const normalRecords=container.querySelectorAll('details .nmc-feed-row').length;
+      fixture.homeScore=3;fixture.forfeit=true;
+      const forfeited=reconcileLeagueLiveResult({...match,pendingTableResult:true},new Set());
+      nmsSyncMobileFeed(container,findNextMatchStripLiveMatch());
+      return {live:live.status,recorded:recorded.status,score:recorded.score,pending:recorded.pendingTableResult,
+       timeline,empty,normalRecords,forfeited,feedAfterForfeit:container.childElementCount};
+     }finally{
+      Object.assign(fixture,official);
+      Date.now=previous.now;nmsStripLiveCtx=previous.ctx;leagueLiveRenderedCache=previous.cache;nmsLiveIsPc=previous.pc;
+     }
+    });
+    assert.equal(result.live,'live');
+    assert.equal(result.timeline.timestamps.length,4);
+    assert.match(result.timeline.timestamps[2],/^45\+2/);
+    assert.ok(result.timeline.icons>=3);
+    assert.equal(result.timeline.open,true);
+    assert.deepEqual(result.empty,{notice:1,toggle:false});
+    assert.equal(result.recorded,'full_time');
+    assert.deepEqual(result.score,{home:0,away:2});
+    assert.equal(result.pending,false);
+    assert.equal(result.normalRecords,3);
+    assert.equal(result.forfeited,null);
+    assert.equal(result.feedAfterForfeit,0);
+   });
    if(base.hostname==='127.0.0.1') await run(label+' live scorer duplicate regression',async()=>{
     const result=await page.evaluate(()=>{
      const h='Chihame All Stars FC',a='Raiply FC';

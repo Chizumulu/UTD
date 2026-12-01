@@ -4746,7 +4746,8 @@
     const ctx = nmsStripLiveCtx;
     if (!ctx) return null;
     const now = Date.now();
-    if (now < ctx.kickoffMs || now > ctx.kickoffMs + LEAGUE_LIVE_FORCE_CLOSE_MS) return null;
+    if (now < ctx.kickoffMs || now > ctx.kickoffMs + LEAGUE_LIVE_FORCE_CLOSE_MS ||
+        isRecordedLeagueForfeit(ctx.homeEn, ctx.awayEn, now)) return null;
     const list = Array.isArray(leagueLiveRenderedCache) ? leagueLiveRenderedCache : [];
     // API가 홈/원정을 data.js 일정과 반대로 줄 때도 같은 경기로 인정합니다(스코어·득점자 좌우는 apply에서 맞바꿈).
     const pairKey = leagueTeamPairKey(ctx.homeEn, ctx.awayEn);
@@ -4799,7 +4800,7 @@
       return com.slice().reverse().map(c => {
         const meta = c.type ? leagueEventMeta({ type: c.type, note: '' }) : null;
         const icon = (meta && meta.icon && meta.icon !== '•') ? meta.icon : svgIcon('chat');
-        return { t: formatLeagueCommentaryClock(c.ts), icon: icon, text: isKorean ? c.ko : c.en };
+        return { t: fmtMin(c.minuteText) || formatLeagueCommentaryClock(c.ts), icon, text: isKorean ? c.ko : c.en };
       });
     }
     const evs = Array.isArray(m.events) ? m.events : [];
@@ -4847,19 +4848,25 @@
     let feed = el.querySelector('.nms-mobile-feed');
     if (!m || nmsLiveIsPc()) { if (feed) feed.remove(); return; }
     const rows = nmsLiveFeedRows(m);
-    const rowHtml = r => `<div class="nms-mobile-feed-row"><span>${escapeHtml(r.t || '')}</span><span class="nms-mobile-feed-icon">${r.icon}</span><span>${escapeHtml(r.text || '')}</span></div>`;
-    const empty = `<div class="nms-mobile-feed-empty">${isKorean ? '경기 소식을 기다리는 중이에요' : 'Waiting for match updates'}</div>`;
-    const title = m.ended ? (isKorean ? '경기 기록' : 'Match events') : (isKorean ? '실시간 문자중계' : 'Live commentary');
-    const html = `<div class="nms-mobile-feed-head">${!m.ended && !m.stale && !leagueLiveRefreshFailed ? '<i class="nmh-live-dot" aria-hidden="true"></i>' : ''}${title}</div><div class="nms-mobile-feed-latest" aria-live="polite">${rows.length ? rowHtml(rows[0]) : empty}</div><details><summary>${isKorean ? '전체 문자중계' : 'All match events'} (${rows.length})</summary><div class="nms-mobile-feed-list">${rows.length ? rows.map(rowHtml).join('') : empty}</div></details>`;
+    const rowHtml = r => `<div class="nmc-feed-row"><span class="nmc-feed-time">${escapeHtml(r.t || '')}</span><span class="nmc-feed-text"><span class="nmc-feed-icon" aria-hidden="true">${r.icon}</span>${escapeHtml(r.text || '')}</span></div>`;
+    const empty = `<div class="nmc-feed-empty">${isKorean ? '아직 경기 소식이 없어요' : 'No match updates yet'}</div>`;
+    const ended = m.ended || m.status === 'full_time';
+    const title = ended ? (isKorean ? '경기 기록' : 'Match events') : (isKorean ? '실시간 문자중계' : 'Live commentary');
+    const toggle = rows.length ? `<details><summary>${isKorean ? '전체 문자중계' : 'All match events'} (${rows.length})</summary><div class="nmc-feed-list">${rows.map(rowHtml).join('')}</div></details>` : '';
+    const html = `<div class="nmc-feed-head">${!ended && !m.stale && !leagueLiveRefreshFailed ? '<i class="nmh-live-dot" aria-hidden="true"></i>' : ''}${title}</div><div class="nms-mobile-feed-latest" aria-live="polite">${rows.length ? rowHtml(rows[0]) : empty}</div>${toggle}`;
     if (!feed) { feed = document.createElement('section'); feed.className = 'nms-mobile-feed'; el.appendChild(feed); }
     if (feed._html === html) return;
     const old = feed.querySelector('details');
     const opened = old && old.open;
-    const list = feed.querySelector('.nms-mobile-feed-list');
+    const list = feed.querySelector('.nmc-feed-list');
     const scroll = list ? list.scrollTop : 0;
+    const focused = feed.contains(document.activeElement);
     feed.innerHTML = html; feed._html = html;
-    feed.querySelector('details').open = !!opened;
-    feed.querySelector('.nms-mobile-feed-list').scrollTop = scroll;
+    if (rows.length) {
+      feed.querySelector('details').open = !!opened;
+      feed.querySelector('.nmc-feed-list').scrollTop = scroll;
+      if (focused) feed.querySelector('summary').focus({preventScroll:true});
+    }
   }
 
   function applyNextMatchStripLive() {
@@ -8926,7 +8933,7 @@
   // (예: 일정은 루베 홈 / 친테체 원정인데 API는 친테체 홈). 화면에는 항상 data.js 기준으로 보여주기 위해,
   // 반대로 온 경기는 홈/원정 팀과 스코어, 득점자·이벤트의 홈/원정 쪽을 모두 맞바꿉니다.
   // 일정에서 찾을 수 없는 경기는 API가 준 순서를 그대로 씁니다. 이미 일정 순서면 그대로 돌려줍니다.
-  function getLeagueScheduledOrientation(homeEn, awayEn, nowMs) {
+  function getLatestStartedLeagueFixture(homeEn, awayEn, nowMs) {
     const now = (typeof nowMs === 'number') ? nowMs : Date.now();
     const pairKey = leagueTeamPairKey(homeEn, awayEn);
     let best = null, bestMs = null;
@@ -8939,15 +8946,18 @@
         const round = source[roundKey];
         if (!Array.isArray(round)) continue;
         for (const m of round) {
-          if (!m.homeEn || !m.awayEn || m.postponed) continue;
+          if (!m.homeEn || !m.awayEn || m.postponed || m.movedToWeek) continue;
           if (leagueTeamPairKey(m.homeEn, m.awayEn) !== pairKey) continue;
           const ms = kickoffUTCMillis(m.kickoffDate, m.kickoffTime);
           if (!ms || ms > now) continue; // 지금까지 킥오프한 경기 중 가장 최근 것(= 오늘 경기)
-          if (bestMs === null || ms > bestMs) { best = m; bestMs = ms; }
+          if (bestMs === null || ms > bestMs || (ms === bestMs &&
+              leagueFixtureHasResult(m) && (!leagueFixtureHasResult(best) || m.forfeit))) {
+            best = m; bestMs = ms;
+          }
         }
       }
     }
-    return best ? { homeEn: best.homeEn, awayEn: best.awayEn } : null;
+    return best;
   }
 
   function normalizeLeagueMatchOrientation(m) {
@@ -8955,7 +8965,7 @@
     const h = resolveLeagueTeamNameEn(m.homeTeam);
     const a = resolveLeagueTeamNameEn(m.awayTeam);
     if (!h || !a) return m;
-    const o = getLeagueScheduledOrientation(h, a);
+    const o = getLatestStartedLeagueFixture(h, a);
     if (!o || o.homeEn === h) return m;
     const out = Object.assign({}, m, { homeTeam: m.awayTeam, awayTeam: m.homeTeam });
     if (m.score) out.score = Object.assign({}, m.score, { home: m.score.away, away: m.score.home });
@@ -9059,7 +9069,7 @@
       if (!h || !a) return false;
       // data.js에 적힌 킥오프 시각 이전이거나, 킥오프로부터 4시간이 지난 경기는 API가
       // "라이브"로 주더라도 화면에서는 제외합니다(킥오프 시각부터 창을 활성화).
-      return isLeagueLiveWindowOpen(getLeagueLiveWindowState(h, a, now));
+      return isLeagueLiveWindowOpen(getLeagueLiveWindowState(h, a, now)) && !isRecordedLeagueForfeit(h, a, now);
     });
     return {
       matches: dedupeLeagueMatchesByPair(filtered),
@@ -9166,32 +9176,34 @@
   //    경기가 끝난 뒤 data.js에 결과를 올리면(= leagueData에 이미 합산됨) 그 경기는 자동으로 빠져 평소 순위표로 돌아갑니다.
   let miniLiveSignature = '';
 
-  // 같은 홈/원정 경기에 대해 data.js(scheduledRounds/roundsData)에 이미 최종 스코어가 있는지.
-  // 같은 팀끼리의 지난 맞대결은 제외하고, 킥오프가 이미 지난 경기 중 가장 최근 것만 봅니다.
-  function leagueFinalScoreInData(homeEn, awayEn) {
-    const now = Date.now();
-    let best = null, bestMs = null;
-    // API가 홈/원정을 data.js 일정과 반대로 주는 경우가 있어서(예: 일정은 루베 홈인데 API는 친테체 홈),
-    // 홈/원정 순서와 상관없이 같은 두 팀의 경기로 찾습니다. 순서까지 맞춰 찾으면 지난 1차전
-    // (순서가 같은 7월 경기, 이미 결과 있음)을 오늘 경기로 착각해 라이브 반영에서 빠지는 문제가 있었습니다.
-    const pairKey = leagueTeamPairKey(homeEn, awayEn);
-    for (const source of [
-      (typeof scheduledRounds !== 'undefined') ? scheduledRounds : null,
-      (typeof roundsData !== 'undefined') ? roundsData : null
-    ]) {
-      if (!source) continue;
-      for (const roundKey in source) {
-        const round = source[roundKey];
-        if (!Array.isArray(round)) continue;
-        for (const m of round) {
-          if (m.postponed || !m.homeEn || !m.awayEn || leagueTeamPairKey(m.homeEn, m.awayEn) !== pairKey) continue;
-          const ms = kickoffUTCMillis(m.kickoffDate, m.kickoffTime);
-          if (!ms || ms > now) continue;
-          if (bestMs === null || ms > bestMs) { best = m; bestMs = ms; }
-        }
-      }
+  function leagueFixtureHasResult(fixture) {
+    return !!fixture && validLeagueResultScore(fixture.homeScore, fixture.awayScore);
+  }
+
+  function isRecordedLeagueForfeit(homeEn, awayEn, now) {
+    const fixture = getLatestStartedLeagueFixture(homeEn, awayEn, now);
+    return leagueFixtureHasResult(fixture) && fixture.forfeit === true;
+  }
+
+  function reconcileLeagueLiveResult(match, shownPending) {
+    const home = resolveLeagueTeamNameEn(match.homeTeam);
+    const away = resolveLeagueTeamNameEn(match.awayTeam);
+    const official = getLatestStartedLeagueFixture(home, away);
+    if (leagueFixtureHasResult(official)) {
+      if (official.forfeit) return null;
+      const forward = official.homeEn === home;
+      const score = forward
+        ? { home: official.homeScore, away: official.awayScore }
+        : { home: official.awayScore, away: official.homeScore };
+      return { ...match, score, status: 'full_time', ended: true, stale: false, pendingTableResult: false };
     }
-    return !!best && typeof best.homeScore === 'number' && typeof best.awayScore === 'number';
+    const pending = pendingLeagueResultForLive(match);
+    if (pending) {
+      const {home, away} = pending.score;
+      shownPending.add(pending.key);
+      return { ...match, score: {home, away}, status: 'full_time', ended: true, stale: false, pendingTableResult: true };
+    }
+    return match.pendingTableResult ? { ...match, pendingTableResult: false } : match;
   }
 
   function getMiniLiveMatches() {
@@ -9204,7 +9216,7 @@
       const hs = (m.score && typeof m.score.home === 'number') ? m.score.home : null;
       const as = (m.score && typeof m.score.away === 'number') ? m.score.away : null;
       if (!homeEn || !awayEn || hs === null || as === null) return;
-      if (leagueFinalScoreInData(homeEn, awayEn)) return; // 결과가 올라왔으면 라이브 반영 종료
+      if (leagueFixtureHasResult(getLatestStartedLeagueFixture(homeEn, awayEn))) return; // 결과가 올라왔으면 라이브 반영 종료
       const key = homeEn + '|' + awayEn;
       if (seen.has(key)) return;
       seen.add(key);
@@ -9267,13 +9279,7 @@
     // 렌더링 직전에 한 번 더 걸러줍니다.
     matches = (matches || []).filter(isLeagueMatchInLiveWindow).map(normalizeLeagueMatchOrientation);
     const shownPending = new Set();
-    matches = matches.map(match => {
-      const pending = pendingLeagueResultForLive(match);
-      if (!pending) return match;
-      shownPending.add(pending.key);
-      const {home, away} = pending.score;
-      return { ...match, score: {home, away}, pendingTableResult: true, status: 'full_time', ended: true, stale: false };
-    });
+    matches = matches.map(match => reconcileLeagueLiveResult(match, shownPending)).filter(Boolean);
     renderPendingLeagueResults(shownPending);
 
     // showView가 rank 화면 복귀 시 이 값 그대로 다시 그릴 수 있도록 최신 목록을 저장해둡니다.
@@ -10134,7 +10140,7 @@
     const now = Date.now();
     for (const entry of (structuredEntries || [])) {
       const pairKey = leagueTeamPairKey(entry.homeNameEn, entry.awayNameEn);
-      if (freshPairKeys.has(pairKey)) continue;
+      if (freshPairKeys.has(pairKey) || isRecordedLeagueForfeit(entry.homeNameEn, entry.awayNameEn, now)) continue;
       if (leagueLiveLastKnownByPair.has(pairKey)) continue; // 이미 캐시에 있음
       if (!LEAGUE_LIVE_SEEDABLE_STATUSES.includes(entry.match.status)) continue;
 
@@ -10197,8 +10203,8 @@
       const homeNameEn = resolveLeagueTeamNameEn(cached.match.homeTeam);
       const awayNameEn = resolveLeagueTeamNameEn(cached.match.awayTeam);
       const windowState = (homeNameEn && awayNameEn) ? getLeagueLiveWindowState(homeNameEn, awayNameEn) : 'unknown';
-      if (!isLeagueLiveWindowOpen(windowState)) {
-        // 킥오프 전이거나, 킥오프 후 4시간 경과 → FULL TIME 여부와 무관하게 창에서 제외
+      if (!isLeagueLiveWindowOpen(windowState) || isRecordedLeagueForfeit(homeNameEn, awayNameEn)) {
+        // 확정 몰수 또는 라이브 창 밖의 스냅샷은 제거합니다.
         leagueLiveLastKnownByPair.delete(pairKey);
         continue;
       }
@@ -25318,6 +25324,9 @@
         popup=mod.createChitekoNewsPopup({
           articles:feed.articles,archive:feed.archive,language:isKorean?'ko':'en',
           crestByTeam:feed.crestByTeam||{},preview:feed.preview===true,
+          teamNames: Object.entries(buildShortNameToTeamMap()).map(([shortKo, team]) => ({
+            ko:team.nameKo,en:team.nameEn,shortKo,shortEn:team.nameEn.split(' ')[0]
+          })),
           matchday:{date:today,matches},
           onNavigate:({id})=>prepareChitekoHub({articleId:id}),
           canOpen:()=>!chitekoNoticeSuppressed()&&!automaticModalBusy()&&!document.hidden&&kstDateKey(Date.now())===today&&!chitekoNewsHidden(mod),
