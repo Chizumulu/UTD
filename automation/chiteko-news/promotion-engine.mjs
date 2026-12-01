@@ -4,7 +4,11 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {fingerprint,CLUB} from './engine.mjs';
 import {analyzeLeague} from './analysis.mjs';
-const VERSION=1,ITERATIONS=2000,SEED=172903,MAX_SCENARIOS=4;
+const VERSION=2,ITERATIONS=4000,SEED=172903,MAX_SCENARIOS=4;
+export function promotionImpactPoints(impact){
+ if(!impact)return 25;
+ return Math.abs(impact.delta)>=1||(impact.safeBefore===null)!==(impact.safeAfter===null)?90:impact.safeBefore!==impact.safeAfter||impact.easyBefore!==impact.easyAfter?60:25;
+}
 const league=f=>f.kind==='match'&&f.competition==='league'&&f.resolved;
 const official=f=>league(f)&&!f.postponed&&['score','forfeit'].includes(f.result?.kind);
 const row=f=>({fixtureId:f.id.slice(7),homeEn:f.home,awayEn:f.away,homeKo:f.homeKo,awayKo:f.awayKo,roundKey:f.round,kickoffDate:f.date||undefined,kickoffTime:f.time||undefined,postponed:!!f.postponed,...(official(f)?{homeScore:f.result.score[0],awayScore:f.result.score[1],forfeit:f.result.kind==='forfeit'}:{})});
@@ -92,10 +96,8 @@ export function promotionEvidence(next,previous,teams,engines){
     const controlScores=relevance(control,teams,before.path);
     scores[f.id]=Math.max(scores[f.id]||25,controlScores[f.id]||25);
     const delta=Math.round((after.pct-before.pct)*10)/10;
-    const flipped=(safe(before)===null)!==(safe(after)===null);
-    const pathChanged=safe(before)!==safe(after)||easy(before)!==easy(after);
-    scores[f.id]=f.club?100:Math.min(96,Math.max(scores[f.id]||25,flipped||Math.abs(delta)>=5?90:Math.abs(delta)>=2||pathChanged?60:25));
     impacts[f.id]={before:before.pct,after:after.pct,delta,safeBefore:safe(before),safeAfter:safe(after),easyBefore:easy(before),easyAfter:easy(after),iterations:ITERATIONS,observedAt:next.observedAt};
+    scores[f.id]=f.club?100:Math.min(96,Math.max(scores[f.id]||25,promotionImpactPoints(impacts[f.id])));
    }catch{/* A failed counterfactual cannot block news or fabricate percentages. */}
   }
   // Preserve the result-time comparison only while the official result is unchanged.
@@ -103,7 +105,7 @@ export function promotionEvidence(next,previous,teams,engines){
    const old=beforeFacts.get(f.id),impact=previous?.promotion?.impacts?.[f.id];
    if(!impacts[f.id]&&impact&&old&&fingerprint(old.result)===fingerprint(f.result)&&old.home===f.home&&old.away===f.away){
     impacts[f.id]=impact;
-    scores[f.id]=f.club?100:Math.min(96,Math.max(scores[f.id]||25,Math.abs(impact.delta)>=5||(impact.safeBefore===null)!==(impact.safeAfter===null)?90:Math.abs(impact.delta)>=2||impact.safeBefore!==impact.safeAfter||impact.easyBefore!==impact.easyAfter?60:25));
+    scores[f.id]=f.club?100:Math.min(96,Math.max(scores[f.id]||25,promotionImpactPoints(impact)));
    }
   }
   return {key,mode:'engines',scores,impacts};
@@ -114,7 +116,7 @@ export function promotionCopy(impact,ko){
  const fmt=n=>n.toFixed(1)+'%';
  const asOf=impact.observedAt?impact.observedAt.slice(0,10):null;
  const path=n=>n===null?(ko?'검증된 경로 없음':'no verified path'):n+(ko?'점':' pts');
- return [ko?'동일한 다른 경기 결과를 유지한 모델 비교('+impact.iterations+'회 시뮬레이션'+(asOf?', '+asOf+' UTC 기준':'')+'): 치주물루 승격 확률 '+fmt(impact.before)+' → '+fmt(impact.after)+' ('+(impact.delta>=0?'+':'')+impact.delta.toFixed(1)+'%p). 실제 확률을 보장하지 않는다.':
- 'Model comparison holding other registered results fixed ('+impact.iterations+' simulations'+(asOf?', as of '+asOf+' UTC':'')+'): Chizumulu promotion probability '+fmt(impact.before)+' → '+fmt(impact.after)+' ('+(impact.delta>=0?'+':'')+impact.delta.toFixed(1)+' percentage points). This is not a guarantee.',
+ return [ko?'동일한 다른 경기 결과를 유지한 모델 비교('+impact.iterations+'회 시뮬레이션'+(asOf?', '+asOf+' UTC 기준':'')+'): 치주물루 승격 확률 '+fmt(impact.before)+' → '+fmt(impact.after)+' ('+(impact.delta>=0?'+':'')+impact.delta.toFixed(1)+'%p). 발행 당시 모델 추정치이며 표본 오차가 있어 작은 차이를 확정적인 변화로 볼 수 없다.':
+ 'Model comparison holding other registered results fixed ('+impact.iterations+' simulations'+(asOf?', as of '+asOf+' UTC':'')+'): Chizumulu promotion probability '+fmt(impact.before)+' → '+fmt(impact.after)+' ('+(impact.delta>=0?'+':'')+impact.delta.toFixed(1)+' percentage points). This is a model estimate at publication; small differences may reflect sampling error.',
  ...(impact.safeBefore!==impact.safeAfter||impact.easyBefore!==impact.easyAfter?[ko?'패스 파인더 필요 추가 승점: 안전 경로 '+path(impact.safeBefore)+' → '+path(impact.safeAfter)+', 쉬운 경로 '+path(impact.easyBefore)+' → '+path(impact.easyAfter)+'.':'Path Finder additional points: safe route '+path(impact.safeBefore)+' → '+path(impact.safeAfter)+', easier route '+path(impact.easyBefore)+' → '+path(impact.easyAfter)+'.']:[])];
 }
