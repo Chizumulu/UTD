@@ -122,6 +122,25 @@ try{
   if(embedded)assert.equal(await page.locator('#chitekoReportTab').getAttribute('aria-selected'),'true');
  }
 
+ // First verified publication, not updatedAt, drives both article and nav badges.
+ for(const width of [390,1440]){
+  const end=Date.parse(date+'T10:00:00.000Z')+2000;
+  const sample=projection.articles[0];
+  const fresh={...sample,firstPublishedAt:new Date(end-86400000).toISOString()};
+  const stale={...projection.articles[1],firstPublishedAt:new Date(end-86400000-10000).toISOString(),updatedAt:new Date(end-2000).toISOString()};
+  const s=await appPage({width,feed:{...appPreview,preview:false,articles:[fresh,stale],archive:[fresh,stale]},hash:'#/news'});
+  const {page,hub}=s;
+  await hub.locator('.ctn-new-badge').waitFor({state:'attached'});
+  assert.equal(await hub.locator('.ctn-new-badge').count(),1);
+  assert.equal(await page.locator('#viewReportBtn .ctn-nav-new').count(),1);
+  assert.equal(await page.locator('#moreSheetModal [data-view="report"] .ctn-nav-new').count(),1);
+  assert.equal(await hub.locator('.ctn-new-badge').evaluate(e=>getComputedStyle(e).animationName),'none');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),true);
+  await page.clock.setFixedTime(new Date(end));
+  await page.waitForFunction(()=>!document.querySelector('.ctn-new-badge,.ctn-nav-new'),null,{timeout:10000});
+  assert.deepEqual(s.faults,[]);
+  await s.context.close();results.push({newBadgeExpiry:width});
+ }
  // Weekly-report story links use the existing independent report route.
  {
   const preview=projectNews(reconcile(p,s2,{acceptedAt:B,teams:actual.leagueData,sourceComplete:true,editorialReports:true}),{now:B,teams:actual.leagueData});
