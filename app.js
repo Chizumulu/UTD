@@ -25049,7 +25049,10 @@
   }
 
   function collectTodayMatches() {
-    const todayKey = kstDateKey(Date.now());
+    return collectMatchesOnKstDate(kstDateKey(Date.now()));
+  }
+
+  function collectMatchesOnKstDate(dateKey, scoreboard = false) {
     const seen = new Set();
     const out = [];
     [typeof roundsData !== 'undefined' ? roundsData : null,
@@ -25061,7 +25064,7 @@
           const hasScore = typeof m.homeScore === 'number' && typeof m.awayScore === 'number';
           if (m.postponed && !hasScore) return;
           const ms = kickoffUTCMillis(m.kickoffDate, m.kickoffTime);
-          if (!ms || kstDateKey(ms) !== todayKey) return;
+          if (ms ? kstDateKey(ms) !== dateKey : !scoreboard || m.kickoffDate !== dateKey) return;
           const id = m.homeEn + '|' + m.awayEn + '|' + m.kickoffDate;
           if (seen.has(id)) return;
           seen.add(id);
@@ -25072,17 +25075,17 @@
     // 컵대회 오늘 경기: 홈/원정 팀이 모두 정해진 경기만, 날짜(date)가 오늘(KST)인 것을 담습니다.
     // 치유 컵 경기의 미제공 시간은 표시용 15:00 CAT이며 연기 경기는 제외합니다.
     try {
-      (typeof getCups === 'function' ? getDisplayCups() : []).forEach(function(cup) {
+      const cups = typeof getCups === 'function' ? (scoreboard ? getCups() : getDisplayCups()) : [];
+      cups.forEach(function(cup) {
         (Array.isArray(cup.rounds) ? cup.rounds : []).forEach(function(r) {
           ((r && r.matches) || []).forEach(function(cm) {
             if (!cm || !cm.home || !cm.away || !cm.date) return;
-            // 치주물루 경기만 팝업에 포함 (다른 컵 경기는 제외)
-            if (!isMatchdayCupTeam(cm.home, cm.homeKo) && !isMatchdayCupTeam(cm.away, cm.awayKo)) return;
+            if (scoreboard && [cm.home,cm.away].some(name=>name.includes(' / '))) return;
+            if (!scoreboard && !isMatchdayCupTeam(cm.home, cm.homeKo) && !isMatchdayCupTeam(cm.away, cm.awayKo)) return;
             const hasScore = typeof cm.homeScore === 'number' && typeof cm.awayScore === 'number';
             if (cm.postponed && !hasScore) return;
             const ms = kickoffUTCMillis(cm.date, cm.time);
-            const onToday = ms ? kstDateKey(ms) === todayKey : cm.date === todayKey;
-            if (!onToday) return;
+            if ((ms ? kstDateKey(ms) : cm.date) !== dateKey) return;
             const id = 'cup|' + cup.id + '|' + cm.home + '|' + cm.away + '|' + cm.date;
             if (seen.has(id)) return;
             seen.add(id);
@@ -25288,6 +25291,17 @@
     });
   }
 
+  function collectChitekoPopupMatchday(now) {
+    const date = kstDateKey(now);
+    const yesterday = kstDateKey(now - 86400000);
+    const finished = m => !!(m.score || m.winnerSide);
+    const results = chitekoMatchdayRows(collectMatchesOnKstDate(yesterday, true))
+      .filter(finished).sort((a,b) => Number(b.club) - Number(a.club));
+    const matches = chitekoMatchdayRows(collectMatchesOnKstDate(date, true))
+      .filter(m => !finished(m));
+    return {date,yesterday,results,matches};
+  }
+
   function chitekoNoticeSuppressed() {
     return /^#\/news\/article(?:\/|$)/.test(location.hash) ||
       (publicChitekoEnabled() && (/^#\/news(?:\/|$)/.test(location.hash) || currentView==='news' || chitekoReportActive));
@@ -25307,15 +25321,13 @@
     const feed = readChitekoFeed();
     if (!feed) return showMatchdayPopupIfNeeded();
     syncChitekoNavigation();
-    const today = kstDateKey(Date.now());
-    const getHidden = key => { try { return localStorage.getItem(key); } catch { return null; } };
-    // Legacy matchday dismissal must not suppress the top section of Chiteko News.
-    const list = collectTodayMatches();
-    const matches = chitekoMatchdayRows(list);
-    const until=Number(getHidden('nrfa-chiteko-news-hidden-until-v1'));
     const now=Date.now();
+    const matchday=collectChitekoPopupMatchday(now);
+    const today=matchday.date;
+    const getHidden = key => { try { return localStorage.getItem(key); } catch { return null; } };
+    const until=Number(getHidden('nrfa-chiteko-news-hidden-until-v1'));
     if(Number.isSafeInteger(until)&&until>now&&until<=now+168*3600000)return false;
-    if (!feed.articles.length && !matches.length) return false;
+    if (!feed.articles.length && !matchday.matches.length && !matchday.results.length) return false;
     const retry = () => {
       if (chitekoNoticeSuppressed()) return false;
       completedAutomaticNotices.delete('matchday');
@@ -25340,7 +25352,7 @@
           teamNames: Object.entries(buildShortNameToTeamMap()).map(([shortKo, team]) => ({
             ko:team.nameKo,en:team.nameEn,shortKo,shortEn:team.nameEn.split(' ')[0]
           })),
-          matchday:{date:today,matches},
+          matchday,
           onNavigate:({id})=>prepareChitekoHub({articleId:id}),
           canOpen:()=>!chitekoNoticeSuppressed()&&!automaticModalBusy()&&!document.hidden&&kstDateKey(Date.now())===today&&!chitekoNewsHidden(mod),
           onSnooze:until=>{

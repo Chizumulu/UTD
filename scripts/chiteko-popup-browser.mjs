@@ -39,10 +39,14 @@ try{
   assert.ok(await d.locator('.ctn-crest').count()>0);
   await page.waitForFunction(()=>[...document.querySelectorAll('.ctn-crest')].some(i=>i.complete&&i.naturalWidth>0));
   assert.equal(await d.locator('.ctn-visual,.ctn-subtitle,.ctn-meta,.ctn-excerpt').count(),0);
-  assert.ok(await d.locator('.ctn-crest').first().evaluate(e=>e.getBoundingClientRect().width<=22));
+  assert.ok(await d.locator('.ctn-crest').first().evaluate(e=>e.getBoundingClientRect().width<=28));
+  assert.equal(await d.locator('.ctn-popup-leads .ctn-story').count(),2);
+  assert.equal(await d.getByRole('button',{name:lang==='ko'?'자세히 보기':'Read more',exact:true}).count(),0);
+  assert.equal(await d.locator('.ctn-story-title button').count(),projection.articles.length);
   const colors=await d.evaluate(e=>({bg:getComputedStyle(e).backgroundColor,text:getComputedStyle(e).color}));assert.equal(colors.bg,theme==='dark'?'rgb(20, 24, 33)':'rgb(243, 245, 248)');
   if([320,1440,1920].includes(width))await page.screenshot({path:out+'/'+width+'-'+theme+'-'+lang+'.png'});
-  await d.locator('.ctn-read').first().click();assert.ok(await d.locator('.ctn-detail').isVisible());assert.ok(await d.locator('.ctn-paragraph').count()>0);
+  const headline=d.locator('.ctn-story-title button').first();
+  await headline.focus();await page.keyboard.press('Enter');assert.ok(await d.locator('.ctn-detail').isVisible());assert.ok(await d.locator('.ctn-paragraph').count()>0);
   assert.equal(await d.locator('time').first().evaluate(e=>getComputedStyle(e.parentElement).fontSize),'11px');
   assert.match(await d.locator('time').first().innerText(),lang==='ko'?/KST/:/CAT/);
   await d.locator('.ctn-back').click();await d.locator('.ctn-all').click();assert.equal(await d.locator('.ctn-story').count(),Math.min(20,new Set([...projection.articles,...projection.archive].map(a=>a.id)).size));
@@ -60,6 +64,32 @@ try{
   await p.evaluate(async lang=>{window.news.destroy();const {createChitekoNewsPopup}=await import('./chiteko-news-popup.js');const matches=[{homeEn:'Chizumulu United FC',homeKo:'치주물루',awayEn:'Mafu Stars FC',awayKo:'마푸',labelKo:'리그 · 17주차',labelEn:'League · Week 17',homeCrest:window.props.crestByTeam['Chizumulu United FC'],awayCrest:window.props.crestByTeam['Mafu Stars FC'],club:true,timeKo:'22:00 KST (15:00 CAT)',timeEn:'15:00 CAT',score:[3,0],forfeit:true},{homeEn:'A FC',awayEn:'B FC',labelKo:'FA컵',labelEn:'FA Cup',timeKo:'시간 미정',timeEn:'Time TBD',winnerSide:'away'}];window.news=createChitekoNewsPopup({...window.props,language:lang,matchday:{date:'2026-11-30',matches},onClose:e=>window.ctnCloseResult=e});},lang);
   await p.locator('#open').click();const d=p.locator('.ctn-dialog');await d.waitFor({state:'visible'});assert.equal(await d.locator('.ctn-matchday-card').count(),2);assert.ok(await d.locator('.ctn-story').count()>0);assert.match(await d.locator('.ctn-matchday').innerText(),lang==='ko'?/몰수/:/Forfeit/);assert.match(await d.locator('.ctn-matchday').innerText(),lang==='ko'?/원정 승리/:/Away win/);assert.equal(await d.locator('.ctn-matchday-score').last().innerText(),lang==='ko'?'승패 확인':'Winner confirmed');await d.locator('.ctn-read').first().click();assert.equal(await d.locator('.ctn-matchday').count(),0);await d.locator('.ctn-back').click();assert.equal(await d.locator('.ctn-matchday-card').count(),2);await p.keyboard.press('Escape');await p.waitForFunction(()=>!!window.ctnCloseResult);assert.deepEqual(await p.evaluate(()=>window.ctnCloseResult),{news:true,matchday:true});await p.close();results.push({combined:true,lang});
  }
+ {
+  const mobile=await browser.newPage({viewport:{width:320,height:720}});
+  await mobile.goto(url);await mobile.waitForFunction(()=>!!window.news);
+  await mobile.evaluate(async()=>{
+   window.news.destroy();
+   const {createChitekoNewsPopup}=await import('./chiteko-news-popup.js');
+   document.documentElement.dataset.theme='dark';
+   const result={homeEn:'Raiply FC',homeKo:'라이플리',awayEn:'Jenda United FC',awayKo:'젠다',labelKo:'19주차',labelEn:'Week 19',score:[2,1]};
+   const club={...result,homeEn:'Chizumulu United FC',homeKo:'치주물루',awayEn:'Lube Masters FC',awayKo:'루베',score:[3,0],club:true,forfeit:true};
+   const scheduled={...result,score:null,timeKo:'22:00 KST (15:00 CAT)',timeEn:'15:00 CAT'};
+   window.news=createChitekoNewsPopup({...window.props,matchday:{date:'2026-12-02',yesterday:'2026-12-01',results:[result,club,result],matches:[scheduled]}});
+  });
+  await mobile.locator('#open').click();
+  const board=mobile.locator('.ctn-scoreboard');
+  await board.waitFor();
+  assert.match(await board.locator('.ctn-matchday-title').innerText(),/오늘의 주요 경기/);
+  const first=board.locator('.ctn-score-row').first();
+  assert.match(await first.innerText(),/치주물루[\s\S]*3 : 0[\s\S]*몰수/);
+  assert.equal(await board.locator('.ctn-score-extra').evaluate(e=>e.open),false);
+  await board.locator('summary').click();
+  assert.equal(await board.locator('.ctn-score-extra').evaluate(e=>e.open),true);
+  assert.match(await board.locator('.ctn-score-group').last().innerText(),/오늘 일정[\s\S]*22:00 KST[\s\S]*예정/);
+  assert.equal(await board.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+  await mobile.screenshot({path:out+'/320-dark-scoreboard.png'});
+  await mobile.close();results.push({scoreboard:true});
+ }
  const g=await browser.newPage();await g.goto(url);await g.waitForFunction(()=>!!window.news);
  await g.evaluate(async()=>{window.news.destroy();const {createChitekoNewsPopup}=await import('./chiteko-news-popup.js');window.news=createChitekoNewsPopup({...window.props,canOpen:()=>false});});assert.equal(await g.evaluate(()=>window.news.open()),false);
  await g.evaluate(async()=>{window.news.destroy();const {createChitekoNewsPopup}=await import('./chiteko-news-popup.js');window.news=createChitekoNewsPopup({articles:[],archive:[],matchday:{date:'2026-11-30',matches:[]}});});assert.equal(await g.evaluate(()=>window.news.open()),false);await g.close();results.push({gate:true,empty:true});
@@ -73,7 +103,7 @@ try{
  const appPreview={...projection,revision:'browser-preview-3j',preview:true};
  const hubSelector='#chitekoNewsView';
  async function appPage(options={}){
-  const {feed=appPreview,notice=false,width=1440,language='ko',theme='light',setup,baseline}=options;
+  const {feed=appPreview,notice=false,width=1440,language='ko',theme='light',setup,baseline,clockDate=date}=options;
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',
    reducedMotion:'reduce',acceptDownloads:true,isMobile:width<600,hasTouch:width<600});
   await context.route('**/*',async route=>{
@@ -100,7 +130,7 @@ try{
    localStorage.setItem('nyPromptDismissedAt',String(Date.now()));
    localStorage.setItem('nrfa-theme',theme);
    if(feed&&!notice)localStorage.setItem(newsKey,String(Date.parse(date+'T10:00:00Z')+7*86400000));
-  },{feed,notice,newsKey,date,theme});
+  },{feed,notice,newsKey,date:clockDate,theme});
   const page=await context.newPage(),faults=[],requests=[],reportRequests=[];
   page.on('pageerror',error=>faults.push(error.message));
   page.on('request',request=>{
@@ -108,7 +138,7 @@ try{
    if(/chiteko-news-/.test(pathname))requests.push(request.url());
    if(/\/report\.js$/.test(pathname))reportRequests.push(request.url());
   });
-  await page.clock.setFixedTime(new Date(date+'T10:00:00.000Z'));
+  await page.clock.setFixedTime(new Date(clockDate+'T10:00:00.000Z'));
   if(setup)await setup(page);
   const current=new URL(appURL);
   if(language!=='ko')current.searchParams.set('lang',language);
@@ -252,11 +282,12 @@ try{
   await finish(s,'desktop hub, filters, detail focus and report '+width+' '+language);
  }
  for(const operation of ['article','list','unavailable']){
-  const s=await appPage({notice:true,setup:operation==='unavailable'
+  const s=await appPage({notice:true,clockDate:'2026-12-02',setup:operation==='unavailable'
    ?page=>page.route('**/chiteko-news-hub.js*',route=>route.abort()):undefined});
   const popup=s.page.locator('.ctn-dialog');
   await popup.waitFor({state:'visible'});
-  assert.ok(await popup.locator('.ctn-matchday-card').count()>0,'legacy dismissal must not suppress today in news');
+  assert.ok(await popup.locator('.ctn-score-row').count()>0,'legacy dismissal must not suppress the results in news');
+  assert.match(await popup.locator('.ctn-score-row').first().innerText(),/치주물루[\s\S]*3 : 0[\s\S]*몰수/);
   assert.equal(await popup.locator('.ctn-content').evaluate(el=>el.firstElementChild.classList.contains('ctn-matchday')),true);
   const title=projection.articles[0].ko.title;
   await popup.locator(operation==='article'?'.ctn-read':'.ctn-all').first().click();
@@ -654,7 +685,8 @@ try{
  }
  for(const [width,language,theme,mode] of [[320,'ko','dark','today'],[1440,'en','light','week']]){
   const feed={...appPreview,preview:false};
-  const s=await appPage({feed,notice:true,width,language,theme});
+  const clockDate='2026-12-02';
+  const s=await appPage({feed,notice:true,width,language,theme,clockDate});
   const {page,hub}=s,dialog=page.locator('.ctn-dialog');
   await dialog.waitFor();
   assert.equal(await dialog.locator('.ctn-content').evaluate(el=>el.firstElementChild.classList.contains('ctn-matchday')),true);
@@ -679,8 +711,8 @@ try{
   const snooze=dialog.locator('.ctn-dismiss-options button').nth(mode==='today'?1:0);
   await snooze.click();
   await dialog.waitFor({state:'hidden'});
-  const now=Date.parse(date+'T10:00:00.000Z');
-  const until=mode==='today'?Date.parse(date+'T15:00:00.000Z'):now+168*3600000;
+  const now=Date.parse(clockDate+'T10:00:00.000Z');
+  const until=mode==='today'?Date.parse(clockDate+'T15:00:00.000Z'):now+168*3600000;
   assert.equal(await page.evaluate(key=>Number(localStorage.getItem(key)),newsKey),until);
   await page.clock.setFixedTime(new Date(until-1));
   await page.reload();
