@@ -71,12 +71,16 @@ try{
  const appPreview={...projection,revision:'browser-preview-3j',preview:true};
  const hubSelector='#chitekoNewsView';
  async function appPage(options={}){
-  const {feed=appPreview,notice=false,width=1440,language='ko',theme='light',setup}=options;
+  const {feed=appPreview,notice=false,width=1440,language='ko',theme='light',setup,baseline}=options;
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',
    reducedMotion:'reduce',acceptDownloads:true,isMobile:width<600,hasTouch:width<600});
   await context.route('**/*',async route=>{
    const request=route.request(),target=new URL(request.url());
    if(target.origin!==appOrigin)return route.abort();
+   const name=target.pathname.split('/').pop();
+   if(baseline&&['chiteko-news-hub.js','chiteko-news-popup.js','chiteko-news-popup.css'].includes(name)){
+    return route.fulfill({path:resolve(baseline,name),contentType:name.endsWith('.css')?'text/css':'text/javascript'});
+   }
    // Deterministic preview/disabled and opt-in tests must not inherit the deployed HTML flag.
    // Only the document's activation literal is removed; real JS/CSS assets are unchanged.
    if(request.resourceType()==='document'&&target.pathname===new URL(appURL).pathname){
@@ -497,6 +501,7 @@ try{
   await hub.locator('.ctn-empty').waitFor();
   assert.equal(await hub.locator('.ctn-story').count(),0);
   await search.fill('');
+  await hub.locator('.ctn-search-toggle').click();
   await dates.selectOption('2026-10');
   assert.equal(await hub.locator('.ctn-story-title').innerText(),older.ko.title);
   await dates.selectOption('2026-12');
@@ -515,6 +520,7 @@ try{
   await finish(s,'bilingual search, public archive, revoked exclusion, date zone, categories and history');
   const many=Array.from({length:45},(_,i)=>make('archive-'+i,'과거 기사 '+i,'Past story '+i,'2026-10-01T10:00:00.000Z','archived'));
   const p=await appPage({feed:{...appPreview,articles:[],archive:[...many,many[0]]},hash:'#/news',width:1024,language:'en'});
+  await p.hub.locator('.ctn-search-toggle').click();
   await p.hub.locator('#chitekoIncludeArchive').check();
   assert.equal(await p.hub.locator('.ctn-story').count(),20);
   assert.equal(await p.hub.locator('.ctn-search-count').innerText(),'45 articles');
@@ -554,6 +560,7 @@ try{
   await hub.locator('#chitekoArticleSearch').waitFor();
   assert.equal(await page.evaluate(()=>window.ctnProbe.normalize),0);
   const before=await page.evaluate(()=>window.ctnProbe.formatters);
+  await hub.locator('.ctn-search-toggle').click();
   await hub.locator('#chitekoIncludeArchive').check();
   assert.equal(await hub.locator('.ctn-story').count(),20);
   assert.equal(await page.evaluate(()=>window.ctnProbe.normalize),0);
@@ -646,11 +653,12 @@ try{
   await dialog.locator('.ctn-all').click();
   const cards=hub.locator('.ctn-story');
   await cards.first().waitFor();
-  assert.equal(await cards.count(),Math.min(length,21));
+  const firstPage=24;
+  assert.equal(await cards.count(),Math.min(length,firstPage));
   const more=hub.locator('.ctn-search-more');
-  if(length>21){
+  if(length>firstPage){
    await more.scrollIntoViewIfNeeded();
-   await page.waitForFunction(()=>document.querySelectorAll('#chitekoNewsView .ctn-story').length>21);
+   await page.waitForFunction(n=>document.querySelectorAll('#chitekoNewsView .ctn-story').length>n,firstPage);
   }
   for(let pageIndex=0;pageIndex<Math.ceil(length/20)&&await more.isVisible();pageIndex++){
    await more.evaluate(button=>button.click());
@@ -660,5 +668,80 @@ try{
   assert.equal(await cards.count(),1);
   await finish(s,'popup cap and uncapped incremental reading '+length);
  }
+ for(const width of [320,360,390,430,768,1024,1440,1920]){
+  for(const theme of ['light','dark'])for(const language of ['ko','en']){
+   const options={width,theme,language,hash:'#/news'};
+   const s=await appPage(options);
+   const {page,hub}=s;
+   await hub.locator('.ctn-editorial-lead .ctn-read').waitFor();
+   const bounds=await hub.evaluate(view=>{
+    const root=view.getBoundingClientRect();
+    const within=selector=>[...view.querySelectorAll(selector)].every(el=>{
+     const r=el.getBoundingClientRect();
+     return r.width>0&&r.left>=root.left-1&&r.right<=root.right+1;
+    });
+    return {
+     document:document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,
+     inside:within('.ctn-hub-brand,.ctn-editorial-story,.ctn-matchday-card,.ctn-search-toggle'),
+     filters:view.querySelector('.ctn-search-toggle').getBoundingClientRect().height>=44
+    };
+   });
+   assert.deepEqual(bounds,{document:true,inside:true,filters:true},JSON.stringify(options));
+   const toggle=hub.locator('.ctn-search-toggle');
+   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+   await toggle.focus();
+   await page.keyboard.press('Enter');
+   assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+   await page.keyboard.press('Enter');
+   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+   const compare=language==='ko'&&[390,1440].includes(width);
+   if(compare){
+    const name=width+'-'+theme;
+    await hub.screenshot({path:out+'/editorial-after-'+name+'.png',animations:'disabled'});
+    if(process.env.CHITEKO_NEWS_BASELINE){
+     const base=await appPage({...options,baseline:process.env.CHITEKO_NEWS_BASELINE});
+     await base.hub.locator('.ctn-hero .ctn-read').waitFor();
+     await base.hub.screenshot({path:out+'/editorial-before-'+name+'.png',animations:'disabled'});
+     await base.context.close();
+    }
+   }
+   const article=hub.locator('.ctn-editorial-lead .ctn-read');
+   await article.focus();
+   await page.keyboard.press('Enter');
+   await focusClass(page,'ctn-detail-title');
+   assert.ok(await hub.locator('.ctn-detail time').count());
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),true);
+   if(compare)await hub.screenshot({path:out+'/editorial-detail-'+width+'-'+theme+'.png',animations:'disabled'});
+   await hub.locator('.ctn-back').click();
+   await focusClass(page,'ctn-read');
+   await finish(s,'editorial matrix '+width+' '+theme+' '+language);
+  }
+ }
+ {
+  const sample=projection.articles[0];
+  const articles=Array.from({length:100},(_,i)=>({...sample,id:'reading-'+i,teams:[],links:[],
+   ko:{...sample.ko,title:'치주물루 기사 '+i},en:{...sample.en,title:'Chizumulu article '+i}}));
+  const s=await appPage({feed:{...appPreview,articles,archive:[]},width:390,hash:'#/news'});
+  const {page,hub}=s;
+  const search=hub.locator('#chitekoArticleSearch');
+  await search.fill('치주물루 기사');
+  const toggle=hub.locator('.ctn-search-toggle');
+  await toggle.click();
+  await hub.locator('#chitekoIncludeArchive').check();
+  const more=hub.locator('.ctn-search-more');
+  await more.evaluate(button=>button.click());
+  const link=hub.locator('.ctn-editorial-rows .ctn-read').nth(33);
+  await link.evaluate(element=>element.scrollIntoView({block:'center'}));
+  const original=await link.evaluate(element=>({href:element.hash,top:element.getBoundingClientRect().top}));
+  await link.click();
+  assert.equal(new URL(page.url()).hash,original.href);
+  await hub.locator('.ctn-back').click();
+  assert.equal(await search.inputValue(),'치주물루 기사');
+  assert.ok(await hub.locator('#chitekoIncludeArchive').isChecked());
+  await focusClass(page,'ctn-read');
+  assert.ok(Math.abs(await link.evaluate(element=>element.getBoundingClientRect().top)-original.top)<=2);
+  await finish(s,'scroll, focus, expanded filters and page depth restored from article');
+ }
 }finally{writeFileSync(out+'/report.json',JSON.stringify({results,actualPreviewCount:projection.articles.length},null,2));await browser.close();await new Promise(r=>server.close(r));}
 console.log('Chiteko popup and hub browser checks: '+results.length);
+

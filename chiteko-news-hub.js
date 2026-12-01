@@ -8,6 +8,12 @@ const HUB={
  ko:{all:'전체',video:'영상',filters:'뉴스 분류',news:'뉴스',report:'주차별 리포트',missing:'이 분류에 새로 등록된 뉴스가 없어요.',unavailable:'이용할 수 없는 기사입니다.',home:'홈으로',search:'기사 검색',searchHint:'제목·구단명·대회 검색',month:'기사 날짜',allDates:'전체 날짜',archive:'지난 뉴스 포함',results:'검색 결과',archiveTitle:'전체 기사',noResults:'조건에 맞는 기사가 없어요.',clear:'초기화',more:'더 보기',archived:'지난 뉴스',count:n=>n+'건'},
  en:{all:'All',video:'Video',filters:'News categories',news:'News',report:'Weekly Report',missing:'There are no new stories in this category.',unavailable:'This article is unavailable.',home:'Home',search:'Search articles',searchHint:'Title, club or competition',month:'Article date',allDates:'All dates',archive:'Include past news',results:'Search results',archiveTitle:'All articles',noResults:'No articles match these filters.',clear:'Reset',more:'Show more',archived:'Past news',count:n=>n+' articles'}
 };
+const EDITION={
+ ko:{options:'필터',related:'관련 뉴스',result:'경기 결과',fixture:'경기 일정',qualifier:'컵 진출',video:'하이라이트',edition:'ko-KR',zone:'Asia/Seoul'},
+ en:{options:'Filters',related:'Related news',result:'Match result',fixture:'Fixtures',qualifier:'Cup qualification',video:'Highlights',edition:'en-GB',zone:'Africa/Blantyre'}
+};
+const storyType=a=>a.competition==='video'?'video':a.type==='schedule'?'fixture':a.type;
+const comparable=value=>String(value??'').normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,'').toLowerCase();
 
 // Match only public article text and public team/category labels, never private evidence.
 const pageSize=NEWS_PAGE_SIZE;
@@ -31,7 +37,7 @@ function searchText(a){
 
 export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
  let feed,language='ko',matchday,category='all',selection=null,activeTab='news',newsDirty=true,articleOnly=false;
- let listHeading,articleHeading,selectedButton,returnId=null,stopPaging;
+ let listHeading,articleHeading,selectedButton,returnId=null,stopPaging,listPosition=null,optionsOpen=false;
  let stories=[],byId=new Map(),catalog=null,query='',month='',includeArchive=false,visibleLimit=pageSize;
  const searchable=new Map(),monthCache=new Map(),availableMonths=new Map();
  function sortedCatalog(){
@@ -56,9 +62,14 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
  const header=newsText('header','ctn-hub-header');
  const brand=newsText('div','ctn-hub-brand');
  const title=newsText('h1','ctn-brand-title');
+ const masthead=newsText('div','ctn-masthead');
+ const signature=newsText('span','ctn-edition-name');
+ const intro=newsText('p','ctn-edition-intro');
+ const editionDate=newsText('time','ctn-edition-date');
  const previewLabel=newsText('p','ctn-hub-preview');
- brand.append(title,previewLabel);
- header.append(brand);
+ masthead.append(title,signature,intro);
+ brand.append(masthead,editionDate);
+ header.append(brand,previewLabel);
  const tablist=newsText('div','ctn-hub-tabs');
  tablist.setAttribute('role','tablist');
  chrome.append(header,tablist);
@@ -103,8 +114,15 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
 
  function localize(){
   const labels=HUB[language],t=NEWS_LABELS[language];
+  const edition=EDITION[language];
   root.lang=language;
-  title.textContent=t.brand;
+  title.textContent=t.tag;
+  signature.textContent=language==='ko'?t.brand:'';
+  signature.hidden=language!=='ko';
+  intro.textContent=t.intro;
+  const now=new Date();
+  editionDate.dateTime=new Intl.DateTimeFormat('en-CA',{timeZone:edition.zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+  editionDate.textContent=new Intl.DateTimeFormat(edition.edition,{timeZone:edition.zone,year:'numeric',month:'short',day:'numeric',weekday:'short'}).format(now);
   tablist.setAttribute('aria-label',t.brand);
   tabs.news.textContent=labels.news;
   tabs.report.textContent=labels.report;
@@ -130,7 +148,8 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
 
  function renderNews(){
   const t=NEWS_LABELS[language],labels=HUB[language];
-  const {row,detail}=createChitekoStoryRenderer({
+  const edition=EDITION[language];
+  const {detail,visual,meta}=createChitekoStoryRenderer({
    language,preview:feed.preview===true,crestByTeam:feed.crestByTeam??{},allowThumbnails:false
   });
   stopPaging?.();
@@ -140,21 +159,46 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   if(selection!==null){
    if(!articleOnly){
     const back=newsButton('ctn-back','‹ '+t.back,()=>{
-     const returning=selection;
+     returnId??=selection;
      selection=null;
      renderNews();
-     if(selectedButton?.id===returning)selectedButton.button.focus();
-     else listHeading.focus();
-     returnId=null;
      onArticleChange();
+     restoreList();
     });
     content.append(back);
    }
    const story=byId.get(selection);
    if(story){
     const article=detail(story);
+    article.querySelector('.ctn-tags').replaceWith(storyLabel(story));
+    const subtitle=article.querySelector('.ctn-subtitle');
+    if(!hasDeck(story))subtitle.remove();
+    if(!story.club&&!article.querySelector('.ctn-crest,.ctn-play'))article.querySelector('.ctn-visual').remove();
     content.append(article);
     articleHeading=article.querySelector('.ctn-detail-title');
+    if(!articleOnly){
+     const teams=new Set(Array.isArray(story.teams)?story.teams:[]);
+     const candidates=sortedCatalog().filter(a=>a.id!==story.id&&a.status!=='archived');
+     const related=candidates.filter(a=>Array.isArray(a.teams)&&a.teams.some(team=>teams.has(team)));
+     for(const a of candidates){
+      if(related.length>=3)break;
+      if(a.competition===story.competition&&!related.includes(a))related.push(a);
+     }
+     if(related.length){
+      const section=newsText('section','ctn-related');
+      const heading=newsText('h3','ctn-editorial-heading',edition.related);
+      heading.id='chitekoRelatedNews';
+      section.setAttribute('aria-labelledby',heading.id);
+      const links=newsText('ul','ctn-related-links');
+      for(const a of related.slice(0,3)){
+       const item=newsText('li');
+       item.append(storyLink(a));
+       links.append(item);
+      }
+      section.append(heading,links);
+      content.append(section);
+     }
+    }
    }else{
     articleHeading=newsText('h2','ctn-detail-title ctn-empty',labels.unavailable);
     articleHeading.tabIndex=-1;
@@ -202,24 +246,50 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   const archiveLabel=newsText('label','ctn-search-archive'),archive=newsText('input','');
   archive.type='checkbox';archive.checked=includeArchive;archive.id='chitekoIncludeArchive';archiveLabel.append(archive,newsText('span','',labels.archive));
   const clear=newsButton('ctn-search-reset',labels.clear,()=>{
-   query='';month='';includeArchive=false;category='all';visibleLimit=pageSize;
+   query='';month='';includeArchive=false;category='all';visibleLimit=pageSize;optionsOpen=false;
    renderNews();root.querySelector('#chitekoArticleSearch')?.focus();
   });
-  search.append(searchField,monthField,archiveLabel,clear);content.append(search);
+  const options=newsText('div','ctn-search-options');
+  options.id='chitekoSearchOptions';
+  options.append(monthField,archiveLabel,clear);
+  const filterToggle=newsButton('ctn-search-toggle',edition.options,()=>{
+   optionsOpen=!optionsOpen;
+   syncOptions();
+  });
+  filterToggle.setAttribute('aria-controls',options.id);
+  function syncOptions(){
+   const active=Number(Boolean(month))+Number(includeArchive);
+   options.hidden=!optionsOpen;
+   filterToggle.setAttribute('aria-expanded',String(optionsOpen));
+   filterToggle.textContent=edition.options+(active?' ('+active+')':'');
+  }
+  syncOptions();
+  search.append(searchField,filterToggle,options);content.append(search);
   listHeading=newsText('h2','ctn-content-title');listHeading.tabIndex=-1;
   const count=newsText('p','ctn-search-count');count.setAttribute('role','status');
   const results=newsText('div','ctn-search-results');content.append(listHeading,count,results);
-  const origin=returnId;
-  const open=id=>{
-   selection=returnId=id;
-   renderNews();
-   articleHeading.focus();
-   onArticleChange();
-  };
-  function card(a,hero){
-   const node=row(a,hero,open);
-   if(a.status==='archived')node.querySelector('.ctn-tags')?.append(newsText('span','ctn-archive-tag',labels.archived));
-   if(a.id===origin)selectedButton={id:a.id,button:node.querySelector('.ctn-read')};
+  function card(a,placement){
+   const hero=placement==='lead';
+   const node=newsText('article','ctn-story ctn-editorial-story ctn-editorial-'+placement+(hero?' ctn-hero':''));
+   const graphic=visual(a,hero);
+   if(graphic.querySelector('.ctn-crest,.ctn-play')){
+    graphic.setAttribute('aria-hidden','true');
+    node.append(graphic);
+   }
+   const body=newsText('div','ctn-story-body');
+   const heading=newsText(placement==='latest'?'h4':'h3','ctn-story-title');
+   const link=storyLink(a);
+   heading.append(link);
+   body.append(storyLabel(a),heading);
+   if(hero){
+    const copy=a[language];
+    if(hasDeck(a))body.append(newsText('p','ctn-subtitle',copy.subtitle));
+    const excerpt=copy.paragraphs.find(p=>comparable(p)&&![comparable(copy.title),comparable(copy.subtitle)].includes(comparable(p)));
+    if(excerpt)body.append(newsText('p','ctn-excerpt',excerpt));
+   }
+   body.append(meta(a));
+   node.append(body);
+   if(a.id===returnId)selectedButton={id:a.id,button:link};
    return node;
   }
   function drawResults(){
@@ -235,40 +305,102 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    listHeading.textContent=expanded?(query.trim()||month?labels.results:labels.archiveTitle):category==='all'?t.top:labels[category]??t[category];
    count.hidden=!expanded;count.textContent=expanded?labels.count(visible.length):'';
    const featured=!expanded&&category==='all';
-   const today=featured?renderChitekoMatchday(matchday,language):null;
+   const today=featured?renderChitekoMatchday(matchday,language,{editorial:true}):null;
    if(!visible.length&&!today){
     const empty=newsText('p','ctn-empty',expanded?labels.noResults:category==='all'?t.empty:labels.missing);
     empty.setAttribute('role','status');results.append(empty);return;
    }
-   const grid=newsText('div','ctn-grid');
-   if(today)grid.append(today);
+   const grid=newsText('div','ctn-grid ctn-editorial-front');
+   let remaining=visible;
    if(featured&&visible.length){
-    grid.append(card(visible[0],true));
-    if(visible.length>1)grid.append(newsText('h2','ctn-section-title',t.latest));
+    const lead=newsText('div','ctn-lead-layout');
+    lead.append(card(visible[0],'lead'));
+    const followups=visible.slice(1,4);
+    if(followups.length){
+     const stack=newsText('div','ctn-followups');
+     for(const a of followups)stack.append(card(a,'followup'));
+     lead.append(stack);
+    }
+    grid.append(lead);
+    remaining=visible.slice(1+followups.length).sort((a,b)=>displayDate(b,feed.preview===true).localeCompare(displayDate(a,feed.preview===true))||a.id.localeCompare(b.id));
    }
-   const remaining=featured?visible.slice(1):visible;
-   if(remaining.length||today||visible.length)results.append(grid);
+   if(today)grid.append(today);
+   if(grid.childElementCount)results.append(grid);
    if(remaining.length){
+    const list=newsText('section','ctn-editorial-list');
+    if(featured){
+     const heading=newsText('h3','ctn-editorial-heading',t.latest);
+     heading.id='chitekoLatestNews';
+     list.setAttribute('aria-labelledby',heading.id);
+     list.append(heading);
+    }
+    const rows=newsText('div','ctn-editorial-rows');
     const more=newsText('button','ctn-search-more',labels.more);more.type='button';
-    results.append(more);
-    const returnIndex=remaining.findIndex(a=>a.id===origin);
+    list.append(rows,more);
+    results.append(list);
+    const returnIndex=remaining.findIndex(a=>a.id===returnId);
     visibleLimit=Math.max(pageSize,visibleLimit,returnIndex+1);
-    stopPaging=appendNewsPages(remaining,grid,more,a=>card(a,false),visibleLimit);
+    stopPaging=appendNewsPages(remaining,rows,more,a=>card(a,featured?'latest':'section'),visibleLimit);
    }
   }
   const update=()=>{visibleLimit=pageSize;drawResults();};
   input.addEventListener('input',event=>{query=input.value;if(!event.isComposing)update();});
   input.addEventListener('compositionend',()=>{query=input.value;update();});
-  dates.addEventListener('change',()=>{month=dates.value;update();});
-  archive.addEventListener('change',()=>{includeArchive=archive.checked;update();});
+  dates.addEventListener('change',()=>{month=dates.value;syncOptions();update();});
+  archive.addEventListener('change',()=>{includeArchive=archive.checked;syncOptions();update();});
   drawResults();
+
+  function hasDeck(a){
+   const copy=a[language];
+   const subtitle=comparable(copy.subtitle);
+   return Boolean(subtitle&&subtitle!==comparable(copy.title));
+  }
+  function storyLabel(a){
+   const label=newsText('div','ctn-editorial-label');
+   const type=storyType(a);
+   label.append(newsText('span','ctn-category',type==='video'?edition.video:t[a.competition]));
+   if(['result','fixture','qualifier'].includes(type))label.append(newsText('span','ctn-edition-type',edition[type]));
+   if(a.club)label.append(newsText('span','ctn-edition-club',t.club));
+   if(a.status==='archived')label.append(newsText('span','ctn-archive-tag',labels.archived));
+   return label;
+  }
+  function storyLink(a){
+   const link=newsText('a','ctn-read',a[language].title);
+   link.href='#/news/article/'+encodeURIComponent(a.id);
+   link.addEventListener('click',event=>{
+    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();
+    if(selection===null){
+     returnId=a.id;
+     listPosition={y:window.scrollY,offset:link.getBoundingClientRect().top};
+     visibleLimit=Math.max(visibleLimit,content.querySelector('.ctn-editorial-rows')?.childElementCount??0);
+    }
+    selection=a.id;
+    renderNews();
+    onArticleChange();
+    articleHeading.focus();
+   });
+   return link;
+  }
+ }
+
+ function restoreList(){
+  const target=selectedButton?.button;
+  (target??listHeading)?.focus({preventScroll:!!listPosition});
+  if(listPosition){
+   const y=target?window.scrollY+target.getBoundingClientRect().top-listPosition.offset:listPosition.y;
+   window.scrollTo({top:y,behavior:'instant'});
+  }
+  returnId=null;
+  listPosition=null;
  }
 
  function enter({feed:nextFeed,language:nextLanguage,matchday:nextDay,articleId,preserve=false,articleOnly:nextOnly=false}){
   const reset=!preserve||feed!==nextFeed;
   const previous=selection;
   if(reset){
-   category='all';query='';month='';includeArchive=false;visibleLimit=pageSize;
+   category='all';query='';month='';includeArchive=false;visibleLimit=pageSize;optionsOpen=false;
+   listPosition=null;
    const rows=[...nextFeed.articles,...nextFeed.archive];
    const blocked=new Set(rows.filter(a=>a?.status&&!['active','archived'].includes(a.status)).map(a=>a.id));
    stories=chitekoStories(nextFeed.articles).filter(a=>a.status!=='archived'&&!blocked.has(a.id));
@@ -282,7 +414,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   }
   if(articleId!==undefined){
    selection=typeof articleId==='string'?articleId:null;
-   returnId=selection??(!reset?previous:null);
+   returnId=reset?selection:returnId??selection??previous;
   }
   if(reset||previous!==selection||articleOnly!==nextOnly||language!==nextLanguage||JSON.stringify(matchday)!==JSON.stringify(nextDay))newsDirty=true;
   articleOnly=nextOnly;
@@ -301,7 +433,11 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    newsDirty=true;
    if(activeTab==='news')renderNews();
   },
-  focus(){if(activeTab==='report')focusTab();else (articleHeading??selectedButton?.button??listHeading)?.focus();},
+  focus(){
+   if(activeTab==='report')focusTab();
+   else if(selection===null&&returnId!==null)restoreList();
+   else (articleHeading??listHeading)?.focus();
+  },
   setLanguage(value,reportLanguage){
    reportPanel.lang=reportLanguage;
    if(language===value)return;
