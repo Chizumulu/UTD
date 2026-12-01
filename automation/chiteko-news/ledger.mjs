@@ -127,6 +127,16 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   const observed=new Set(events.map(event=>event.id));
   events.push(...missingClubEvents(next,s,acceptedAt).filter(event=>!observed.has(event.id)));
  }
+ if(editorialReports){
+  // Recover recent notable registered results only; never replay the whole historical season.
+  const known=new Set(events.map(e=>e.id)),at=Date.parse(acceptedAt);
+  for(const f of next.facts){
+   if(f.competition!=='league'||f.result?.kind!=='score'||f.postponed||!f.resolved||!next.editorial?.[f.id]||known.has(f.id)||findEntry(s,f.id))continue;
+   const day=Date.parse(f.date+'T00:00:00+02:00');
+   if(!Number.isFinite(day)||day>at||day<at-3*86400000)continue;
+   events.push({id:f.id,type:'result',competition:f.competition,club:f.club,fact:f,previous:null,...importance('result',f,{editorial:next.editorial[f.id]})});
+  }
+ }
  for(const event of reviewedMatchEvents(next,reviewedMatches,{now:acceptedAt})){
   if(!findEntry(s,event.id)&&!events.some(e=>e.id===event.id))events.push(event);
  }
