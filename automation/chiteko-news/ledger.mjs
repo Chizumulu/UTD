@@ -1,7 +1,8 @@
 // 3-E: deterministic preview ledger. This module never publishes to Pages or a Worker.
-import {fingerprint,diff,youtubeId,fixtureKickoff} from './engine.mjs';
-import {reviewedMatchEvents} from './match-backfill.mjs';
+import {fingerprint,diff,youtubeId,fixtureKickoff,importance,correctionAffectsCompetition} from './engine.mjs';
+import {reviewedMatchEvents,missingClubEvents} from './match-backfill.mjs';
 import {renderArticle} from './article.mjs';
+import {isRoundup,scheduleRoundups} from './schedule-roundup.mjs';
 import {analysisCandidates,renderAnalysis,nextClubFixture,revisedFormTeams} from './analysis.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const clone=v=>JSON.parse(JSON.stringify(v));
@@ -34,7 +35,7 @@ function review(s,id,reason){
 function hold(s,e,reason,now,status='held'){
  if(!e)return;
  if(e.status===status&&e.reason===reason)return;
- e.history.push({at:now,action:status,reason,article:e.article});
+ e.history.push({at:now,action:status,reason,article:e.article,sourceFact:e.sourceFact});
  e.status=status;e.reason=reason;e.updatedAt=now;
 }
 function put(s,entry,article,now,phase,{milestone=false}={}){
@@ -47,7 +48,7 @@ function put(s,entry,article,now,phase,{milestone=false}={}){
  const changed=!eq(publicContent(next),publicContent(entry.article))||entry.status!=='active';
  const refresh=milestone&&(analysisId(entry.id)||!entry.phases.includes(phase));
  if(changed){
-  entry.history.push({at:now,action:'revision',article:entry.article,status:entry.status});
+  entry.history.push({at:now,action:'revision',article:entry.article,sourceFact:entry.sourceFact,status:entry.status});
   entry.updatedAt=now;
  }
  // A new result after an old fixture notice or a first registered highlight can surface.
@@ -86,7 +87,7 @@ function migrations(s,oldMap,newMap,approved,now){
 }
 // acceptedAt is the local preview-ledger commit time, NOT evidence of public Pages availability.
 // The caller must assert a complete accepted source; a failed/partial read cannot withdraw anything.
-export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,approvedAliases=[],confirmedWithdrawals=[],reviewedMatches=[]}={}){
+export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,approvedAliases=[],confirmedWithdrawals=[],reviewedMatches=[],recoverMissingClub=false}={}){
  assertLedger(state);validateSnapshot(next);
  if(sourceComplete!==true)throw Error('Complete source confirmation required');
  if(!utc(acceptedAt)||acceptedAt<next.observedAt||(state.updatedAt&&acceptedAt<state.updatedAt))throw Error('Invalid or stale acceptedAt');
@@ -121,6 +122,10 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  // Keep unresolved legacy review blocks across later observations/restarts.
  for(const e of s.articles)if(legacy(e.sourceFactId)&&!newMap.has(e.sourceFactId)&&e.sourceFact&&!disappearedLegacy.some(f=>f.id===e.sourceFactId))disappearedLegacy.push(e.sourceFact);
  const events=diff(prior,next);
+ if(recoverMissingClub){
+  const observed=new Set(events.map(event=>event.id));
+  events.push(...missingClubEvents(next,s,acceptedAt).filter(event=>!observed.has(event.id)));
+ }
  for(const event of reviewedMatchEvents(next,reviewedMatches,{now:acceptedAt})){
   if(!findEntry(s,event.id)&&!events.some(e=>e.id===event.id))events.push(event);
  }
@@ -149,7 +154,10 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   }
   const phase=resultPhase(event);
   put(s,e,rendered.article,acceptedAt,phase,{milestone:['result','qualifier','highlight','video'].includes(event.type)});
-  e=findEntry(s,f.id);e.sourceFact=clone(f);
+  e=findEntry(s,f.id);
+  if(event.type==='correction')e.editorialImpact=correctionAffectsCompetition(event.previous,f);
+  else delete e.editorialImpact;
+  e.sourceFact=clone(f);
  }
  // A review-held missing source can be confirmed on a later otherwise unchanged scan.
  for(const id of confirmed){const e=findEntry(s,id);if(e)hold(s,e,'confirmed-source-withdrawal',acceptedAt,'withdrawn');}
@@ -164,7 +172,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   else {hold(s,e,r.reason,acceptedAt);review(s,id,r.reason);}
  }
  // Unclassified changes must not leave stale claims live (e.g. removed lineup).
- for(const e of s.articles.filter(e=>e.status==='active'&&!analysisId(e.id))){
+ for(const e of s.articles.filter(e=>e.status==='active'&&!analysisId(e.id)&&!isRoundup(e.id))){
   const f=newMap.get(e.sourceFactId);
   if(!f){hold(s,e,'source-missing',acceptedAt);review(s,e.sourceFactId,e.reason);continue;}
   if(!eq(f,e.sourceFact)){
@@ -181,6 +189,11 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   const r=renderAnalysis(c);
   if(r.status==='ready')put(s,findEntry(s,c.id),r.article,acceptedAt,c.type,{milestone:true});
  }
+ for(const group of scheduleRoundups(events,s.articles,next,acceptedAt)){
+  const entry=findEntry(s,group.id);
+  if(!group.article){if(entry)hold(s,entry,'roundup-no-longer-current',acceptedAt,'archived');continue;}
+  put(s,entry,group.article,acceptedAt,'schedule-roundup');
+ }
  s.articles.sort(byId);s.aliases.sort((a,b)=>cmp(a.source,b.source));s.review.sort((a,b)=>cmp(a.id,b.id)||cmp(a.reason,b.reason));
  // Preserve the last accepted observation for ordering/CAS even when content is unchanged.
  s.snapshot=clone(next);
@@ -188,23 +201,44 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  s.revision++;s.updatedAt=acceptedAt;
  return assertLedger(s);
 }
-const safeView=e=>({id:e.id,status:e.status,publishedAt:e.publishedAt,updatedAt:e.updatedAt,visibleSince:e.visibleSince,...e.article,id:e.id});
+function priority(e){
+ if(analysisId(e.id)||isRoundup(e.id))return {points:e.article.points,importance:e.article.importance};
+ const previous=e.history.findLast(x=>x.action==='revision'&&x.article?.evidenceHash!==e.article.evidenceHash);
+ const impact=e.article.type==='correction'&&
+  (e.editorialImpact??correctionAffectsCompetition(previous?.sourceFact,e.sourceFact));
+ const {points,level}=importance(e.article.type,e.sourceFact??e.article,{impact});
+ return {points,importance:level};
+}
+const safeView=e=>({id:e.id,status:e.status,publishedAt:e.publishedAt,updatedAt:e.updatedAt,visibleSince:e.visibleSince,...e.article,...priority(e),id:e.id});
 export function readArticle(s,id){
  assertLedger(s);const e=findEntry(s,id);
  if(!e)return null;
  if(e.status==='held'||e.status==='withdrawn')return {id:e.id,status:e.status,publishedAt:e.publishedAt,updatedAt:e.updatedAt};
  return safeView(e);
 }
-export function getArchive(s,{category=null,query='',limit=100,offset=0}={}){
- assertLedger(s);if(!Number.isSafeInteger(limit)||limit<0||limit>1000||!Number.isSafeInteger(offset)||offset<0)throw Error('Invalid pagination');
+export function getArchive(s,{category=null,query='',limit=Infinity,offset=0}={}){
+ assertLedger(s);if((limit!==Infinity&&(!Number.isSafeInteger(limit)||limit<0))||!Number.isSafeInteger(offset)||offset<0)throw Error('Invalid pagination');
  const q=String(query).normalize('NFC').toLowerCase().trim();
  return s.articles.filter(e=>['active','archived'].includes(e.status)&&(!category||e.article.competition===category)&&(!q||[e.article.ko.title,e.article.ko.subtitle,...e.article.ko.paragraphs,e.article.en.title,e.article.en.subtitle,...e.article.en.paragraphs].some(v=>String(v).toLowerCase().includes(q)))).sort((a,b)=>cmp(b.publishedAt,a.publishedAt)||byId(a,b)).slice(offset,offset+limit).map(safeView);
 }
 export function getFeed(s,{now,limit=8}={}){
- assertLedger(s);if(!utc(now)||!Number.isSafeInteger(limit)||limit<0||limit>100)throw Error('Invalid feed options');
- const ranked=s.articles.filter(e=>e.status==='active'&&
-  (e.article.type!=='club-chase'||fixtureKickoff(e.article.evidence?.next)>Date.parse(now))).map(e=>({e,age:Date.parse(now)-Date.parse(e.visibleSince),ttl:TTL_MS[e.article.importance]})).filter(x=>x.age>=0&&x.age<x.ttl).map(x=>({...x,score:x.e.article.points*(1-x.age/x.ttl)})).sort((a,b)=>b.score-a.score||cmp(b.e.visibleSince,a.e.visibleSince)||byId(a.e,b.e));
- const chosen=ranked.slice(0,limit),target=Math.min(2,Math.floor(limit/3),ranked.filter(x=>!x.e.article.club).length);
- for(const x of ranked.filter(x=>!x.e.article.club&&!chosen.includes(x))){if(chosen.filter(y=>!y.e.article.club).length>=target)break;const i=chosen.findLastIndex((y,j)=>j>0&&y.e.article.club);if(i<0)break;chosen[i]=x;}
- return chosen.sort((a,b)=>b.score-a.score||cmp(b.e.visibleSince,a.e.visibleSince)||byId(a.e,b.e)).map(x=>({...safeView(x.e),effectivePriority:Math.round(x.score*100)/100}));
+ assertLedger(s);if(!utc(now)||(limit!==Infinity&&(!Number.isSafeInteger(limit)||limit<0)))throw Error('Invalid feed options');
+ const at=Date.parse(now),ranked=[];
+ for(const entry of s.articles){
+  if(entry.status!=='active')continue;
+  if(entry.article.type==='club-chase'&&!(fixtureKickoff(entry.article.evidence?.next)>at))continue;
+  if(['fixture','schedule'].includes(entry.article.type)&&!entry.sourceFact?.postponed&&
+   Number.isFinite(fixtureKickoff(entry.sourceFact??{}))&&fixtureKickoff(entry.sourceFact)<=at)continue;
+  const article=safeView(entry);
+  const age=at-Date.parse(entry.visibleSince),ttl=TTL_MS[article.importance];
+  if(age<0||age>=ttl)continue;
+  const score=article.points*(1-age/ttl);
+  const lead=article.club&&['result','qualifier','fixture','schedule','lineup','scorers','correction'].includes(article.type);
+  ranked.push({article,score,lead});
+ }
+ const compare=(a,b)=>b.score-a.score||cmp(b.article.visibleSince,a.article.visibleSince)||byId(a.article,b.article);
+ ranked.sort(compare);
+ const hero=ranked.filter(x=>x.lead).sort(compare)[0]??ranked[0];
+ return (hero?[hero,...ranked.filter(x=>x!==hero)]:[]).slice(0,limit)
+  .map(({article,score})=>({...article,effectivePriority:Math.round(score*100)/100}));
 }

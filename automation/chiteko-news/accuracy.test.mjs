@@ -104,7 +104,7 @@ test('repository replay verifies every staged result against the source and keep
  assert.ok(count.league>100&&count.faCup2627>0&&count.video>0&&count.unplayed>0);
  const feed=JSON.parse(replay.stage.body);
  assert.equal(feed.preview,true);
- assert.ok(feed.articles.length<=8);
+ assert.ok(feed.articles.length>8);
  assert.ok(feed.articles.every(a=>!('evidence' in a)&&!('sourceFact' in a)&&!('history' in a)));
  const next=stage(accept(replay),input,time(2));
  assert.deepEqual(diff(replay.ledger.snapshot,next.ledger.snapshot),[]);

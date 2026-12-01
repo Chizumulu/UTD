@@ -1,3 +1,4 @@
+import {MAX_FEED_BYTES} from '../../chiteko-public-feed.js';
 import {randomUUID} from 'node:crypto';
 import {CheckpointConflict} from './git-checkpoint.mjs';
 import {pendingPublication,validateCheckpoint} from './publication.mjs';
@@ -77,7 +78,7 @@ async function deploymentEvidence(api,pagesCommit){
 function pagesReader({token,fetcher=fetch}={}){
  const headers={accept:'application/vnd.github+json'};
  if(token)headers.authorization='Bearer '+token;
- const api=async path=>JSON.parse(await readBytes(fetcher,repo+path,headers,4*1024*1024));
+ const api=async path=>JSON.parse(await readBytes(fetcher,repo+path,headers,2*MAX_FEED_BYTES));
  const publicBytes=(path,limit)=>readBytes(fetcher,pages+path+'?chiteko-check='+randomUUID(),{},limit);
  const manifest=async()=>JSON.parse(await publicBytes('publication.json',16*1024));
  const committedBytes=(commit,limit)=>readBytes(fetcher,repo+'contents/'+PUBLICATION_PATH+'?ref='+commit,
