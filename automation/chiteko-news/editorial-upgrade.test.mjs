@@ -71,3 +71,14 @@ test('a majority-confirmed round without club result is a partial report, not a 
  assert.ok(a.ko.paragraphs.some(p=>p.includes('아직 확인되지 않은')));
  assert.ok(!a.ko.paragraphs.some(p=>p.includes(CLUB)));
 });
+
+test('early confirmed administrative result cannot suppress the recent weekly report',()=>{
+ const future={...mine,kickoffDate:'2026-12-01',homeScore:3,awayScore:0,forfeit:true};
+ const input=source(result,future);
+ const initial=apply(emptyLedger(),input,A),next=apply(initial,input,B);
+ const a=readArticle(next,'league:weekly-report-round16');
+ assert.ok(a);assert.equal(a.eventDate,'2026-11-29');
+ assert.match(a.ko.title,/종합 리포트/);
+ assert.ok(a.ko.paragraphs.some(p=>p.includes('(몰수)')));
+ assert.ok(getFeed(next,{now:B,limit:Infinity}).some(a=>a.type==='weekly-report'));
+});
