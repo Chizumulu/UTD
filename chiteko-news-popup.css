@@ -59,9 +59,9 @@
 @media(max-width:960px){.ctn-matchday-grid{grid-template-columns:1fr}}
 
 /* 3-J hub. Existing pages do not mount this surface. */
-.ctn-hub{--ctn-hub-gutter:clamp(16px,3vw,38px);box-sizing:border-box;width:100%;margin:0 auto;padding:24px var(--ctn-hub-gutter) 40px}
+.ctn-hub{box-sizing:border-box;width:100%;min-width:0;margin:0 auto;padding:24px 0 40px}
 .ctn-hub-chrome,.ctn-hub-content{color:var(--ctn-text)}
-.ctn-hub-report-panel{margin-inline:calc(-1 * var(--ctn-hub-gutter));padding-top:24px;min-width:0}
+.ctn-hub-report-panel{margin-inline:0;padding-top:24px;min-width:0}
 .ctn-hub-header{padding:8px 0 20px}
 .ctn-hub-header .ctn-brand-title{margin:0}
 .ctn-hub-preview{margin:8px 0 0;color:var(--ctn-muted);font-size:12px}
@@ -119,8 +119,8 @@
 .ctn-hub{
  --ctn-ink:#12233a;--ctn-paper:#fff;--ctn-accent:#1452a0;--ctn-rule:#d5dce5;
  --ctn-masthead:#0d2b55;--ctn-gold:#d9c08a;--ctn-fixture:#eef3f8;--ctn-forfeit:#8b3d22;
- --ctn-hub-gutter:clamp(12px,2.6vw,38px);
- max-width:1560px;padding-top:6px;
+ /* The shared #mainContent container owns the horizontal gutters at every viewport. */
+ padding-top:6px;
  container-type:inline-size;
 }
 /* Offset only the news hub's desktop outer spacing; keep safe-area insets and mobile navigation intact. */
@@ -316,8 +316,4 @@
  .ctn-hub .ctn-hub-toolbar .ctn-hub-tabs .ctn-hub-tab{font-size:12px;padding-inline:9px}
 }
 
-/* Align the mobile publication to the same outer width as the club masthead. */
-@media (max-width:880px){
- .ctn-hub{--ctn-hub-gutter:0px;padding-inline:0;min-width:0}
- .ctn-hub .ctn-hub-brand{width:100%}
-}
+/* The publication masthead and toolbar use the shared content width on every device. */
