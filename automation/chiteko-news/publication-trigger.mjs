@@ -1,20 +1,29 @@
 // Validate GitHub-generated completion evidence before opening the private store.
 // A feed-only push can reconcile a receipt but can never create another public commit.
 import {readFileSync} from 'node:fs';
+import {inspectPublicationSchedule} from './schedule-monitor.mjs';
 const repo='Chizumulu/UTD',workflow='.github/workflows/deploy-pages.yml';
+const monitor='.github/workflows/chiteko-news-schedule-monitor.yml';
 const sha=s=>typeof s==='string'&&/^[a-f0-9]{40}$/.test(s);
 const skip=reason=>({mode:'skip',reason});
-export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON.parse(readFileSync(path,'utf8'))}={}){
+export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON.parse(readFileSync(path,'utf8')),now=Date.now()}={}){
  const event=env.GITHUB_EVENT_NAME;
  if(['schedule','workflow_dispatch'].includes(event))return {mode:'full',reason:event};
  if(event!=='workflow_run')return skip('unsupported-event');
  let payload;
  try{payload=readEvent(env.GITHUB_EVENT_PATH);}catch{return skip('invalid-event');}
  const run=payload?.workflow_run;
- if(payload?.action!=='completed'||payload.repository?.full_name!==repo||run?.path!==workflow||
-  run.head_repository?.full_name!==repo||run.head_branch!=='main'||run.status!=='completed'||
-  run.conclusion!=='success'||!['push','workflow_dispatch'].includes(run.event)||!sha(run.head_sha)||
+ if(payload?.action!=='completed'||payload.repository?.full_name!==repo||
+  run?.head_repository?.full_name!==repo||run.head_branch!=='main'||run.status!=='completed'||!sha(run.head_sha)||
   !Number.isSafeInteger(run.id)||run.id<=0)return skip('untrusted-deployment');
+ if(run.path===monitor){
+  const completed=Date.parse(run.updated_at);
+  if(run.event!=='schedule'||run.conclusion!=='failure'||!(now-completed>=0&&now-completed<15*60000))return skip('untrusted-schedule-monitor');
+  const health=await inspectPublicationSchedule({token:env.GITHUB_TOKEN,fetcher,now});
+  return health.status==='delayed'||health.status==='failed'
+   ?{mode:'full',reason:'schedule-recovery'}:skip('scheduled-run-recovered-or-unverified');
+ }
+ if(run.path!==workflow||run.conclusion!=='success'||!['push','workflow_dispatch'].includes(run.event))return skip('untrusted-deployment');
  const api=async path=>{
   const response=await fetcher('https://api.github.com/repos/'+repo+'/'+path,{headers:{accept:'application/vnd.github+json',authorization:'Bearer '+env.GITHUB_TOKEN},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw Error('Trigger evidence unavailable');

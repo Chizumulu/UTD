@@ -1,5 +1,6 @@
 // 4-E: opt-in public feed reader. No background polling or persistent cache.
-const MAX_FEED=2*1024*1024,MAX_MANIFEST=32*1024;
+export const MAX_FEED_BYTES=4*1024*1024;
+const MAX_MANIFEST=32*1024;
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const utc=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
@@ -18,8 +19,8 @@ function article(a){
  !Array.isArray(a.teams)||a.teams.length>2||!a.teams.every(t=>str(t,200))||
  !Array.isArray(a.links)||a.links.length>12||!a.links.every(l=>record(l)&&str(l.url,2048)))throw Error('Invalid public article');
 }
-function rows(list,limit){
- if(!Array.isArray(list)||list.length>limit)throw Error('Invalid public article count');
+function rows(list){
+ if(!Array.isArray(list))throw Error('Invalid public article count');
  const ids=new Set();
  for(const a of list){article(a);if(ids.has(a.id))throw Error('Duplicate article');ids.add(a.id);}
 }
@@ -28,7 +29,7 @@ export function validatePublicFeed(f){
  f.version!==1||f.preview!==false||!hex(f.revision)||!sha(f.sourceCommit)||!utc(f.generatedAt)||
  !Number.isSafeInteger(f.publicationId)||f.publicationId<1||!record(f.crestByTeam)||Object.keys(f.crestByTeam).length>300||
  !Object.entries(f.crestByTeam).every(([k,v])=>str(k,200)&&str(v,512)))throw Error('Invalid public feed');
- rows(f.articles,8);rows(f.archive,100);
+ rows(f.articles);rows(f.archive);
  const past=new Map(f.archive.map(a=>[a.id,a]));
  for(const a of f.articles){const other=past.get(a.id);if(other&&JSON.stringify(a)!==JSON.stringify(other))throw Error('Conflicting article copies');}
  return f;
@@ -59,7 +60,7 @@ export function createPublicFeedLoader({base=globalThis.document?.baseURI,fetche
   try{
    const work=async()=>{
     const m=manifest(await read(fetcher,url('publication.json'),MAX_MANIFEST,controller.signal));
-    const bytes=await read(fetcher,url('chiteko-news-feed.json'),MAX_FEED,controller.signal);
+    const bytes=await read(fetcher,url('chiteko-news-feed.json'),MAX_FEED_BYTES,controller.signal);
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
     if(hash!==m.chitekoNewsSha256)throw Error('Feed checksum mismatch');
     const f=validatePublicFeed(json(bytes));

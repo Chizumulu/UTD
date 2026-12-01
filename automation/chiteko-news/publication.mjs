@@ -1,4 +1,5 @@
 // 3-H durable checkpoint and staged feed; never enables a production publisher.
+import {MAX_FEED_BYTES} from '../../chiteko-public-feed.js';
 import {createHash} from 'node:crypto';
 import {fingerprint,snapshot} from './engine.mjs';
 import {assertLedger,emptyLedger,reconcile} from './ledger.mjs';
@@ -49,7 +50,7 @@ function stripArticle(a){
  return {id:a.id,status:a.status,type:a.type,competition:a.competition,club:!!a.club,importance:a.importance,points:a.points,
   publishedAt:a.publishedAt,updatedAt:a.updatedAt,visibleSince:a.visibleSince,ko:a.ko,en:a.en,links:a.links||[],teams:a.teams||[],eventDate:a.eventDate||null,videoUploadedAt:a.videoUploadedAt||null};
 }
-export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observedAt,rss,reviewedBackfill,reviewedMatches=[],sourceComplete=false,verifyAncestry}={}){
+export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observedAt,rss,reviewedBackfill,reviewedMatches=[],recoverMissingClub=false,sourceComplete=false,verifyAncestry}={}){
  validateCheckpoint(state);
  if(!sha(sourceCommit)||!utc(observedAt)||!utc(acceptedAt)||sourceComplete!==true||!source||!Array.isArray(source.leagueData)||source.leagueData.length!==15||!Array.isArray(source.cups)||!source.roundsData||!source.scheduledRounds)throw Error('Verified complete source required');
  if(state.sourceCommit&&sourceCommit!==state.sourceCommit&&verifyAncestry?.(state.sourceCommit,sourceCommit)!==true)throw Error('Stale or unrelated source commit');
@@ -67,9 +68,9 @@ export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observe
   const ids=new Set(snap.facts.map(f=>f.id));
   if(state.ledger.snapshot.facts.some(f=>f.kind==='match'&&f.resolved&&!ids.has(f.id)))throw Error('Missing previously accepted fixture; review required');
  }
- next.ledger=reconcile(state.ledger,snap,{acceptedAt,teams:source.leagueData,sourceComplete:true,reviewedMatches});
+ next.ledger=reconcile(state.ledger,snap,{acceptedAt,teams:source.leagueData,sourceComplete:true,reviewedMatches,recoverMissingClub});
  next.sourceCommit=sourceCommit;
- const projected=projectNews(next.ledger,{now:acceptedAt,teams:source.leagueData,limit:8});
+ const projected=projectNews(next.ledger,{now:acceptedAt,teams:source.leagueData});
  // Do not let score-decay or routine scans create a new popup revision.
  const articles=projected.articles.map(stripArticle),archive=projected.archive.map(stripArticle);
  const revision=fingerprint({articles,archive});
@@ -116,6 +117,7 @@ export function reservePublication(state){
  const feed={...preview,preview:false,sourceCommit:stage.sourceCommit,generatedAt:stage.generatedAt,
   publicationId:next.sequence,articles:preview.articles.map(publicArticle),archive:preview.archive.map(publicArticle)};
  const body=JSON.stringify(feed)+'\n';
+ if(Buffer.byteLength(body)>MAX_FEED_BYTES)throw Error('Public archive exceeds byte budget');
  next.stage.publication={body,digest:bytesHash(body),revision};
  return validateCheckpoint(next);
 }

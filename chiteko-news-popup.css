@@ -97,3 +97,11 @@
 .ctn-search-count[hidden]{display:none}
 .ctn-search-more{display:block;margin:16px auto 0}
 .ctn-archive-tag{color:var(--ctn-muted);font-size:11px}
+
+.ctn-dismiss-options{display:flex;flex-wrap:wrap;gap:6px}
+.ctn-dismiss-options .ctn-snooze{min-height:36px}
+.ctn-footer:has(.ctn-dismiss-options){flex-wrap:wrap;gap:8px}
+.ctn-search-more[hidden]{display:none}
+.ctn-grid>.ctn-matchday{grid-column:1/-1}
+
+.ctn-grid>.ctn-hero,.ctn-grid>.ctn-section-title{grid-column:1/-1}

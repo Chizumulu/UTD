@@ -1,3 +1,4 @@
+import {MAX_FEED_BYTES} from '../../chiteko-public-feed.js';
 // 4-G: fixed UTD Git Data API publisher. Explicit approval gate; only the feed entry changes.
 import {createHash} from 'node:crypto';
 import {bytesHash} from './publication.mjs';
@@ -39,7 +40,7 @@ export function createProductionPublisher({enabled=false,token,fetcher=fetch}={}
   return new TextDecoder('utf-8',{fatal:true}).decode(b);
  }
  return async function publish(pending){
-  if(!pending||typeof pending.body!=='string'||Buffer.byteLength(pending.body)>2*1024*1024||bytesHash(pending.body)!==pending.digest)throw Error('Invalid reserved bytes');
+  if(!pending||typeof pending.body!=='string'||Buffer.byteLength(pending.body)>MAX_FEED_BYTES||bytesHash(pending.body)!==pending.digest)throw Error('Invalid reserved bytes');
   const f=parse(pending.body);
   if(f.sourceCommit!==pending.sourceCommit)throw Error('Reserved source mismatch');
   for(let attempt=0;attempt<3;attempt++){
@@ -57,7 +58,7 @@ export function createProductionPublisher({enabled=false,token,fetcher=fetch}={}
    if(marker.version!==1||marker.enabled!==true||Object.keys(marker).length!==2)throw Error('Tracked news activation marker required');
    const previous=find(FEED);
    if(previous){
-    const prior=await readBlob(previous,2*1024*1024),p=parse(prior);
+    const prior=await readBlob(previous,MAX_FEED_BYTES),p=parse(prior);
     if(prior===pending.body)return {head:old,reused:true};
     if(p.publicationId>=f.publicationId)throw Error('Stale or conflicting publication ID');
    }

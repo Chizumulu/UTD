@@ -9,7 +9,7 @@ import {createProductionPublisher} from './production-publisher.mjs';
 import {publicationTrigger} from './publication-trigger.mjs';
 import {runBoundedPublication} from './publication-cycle.mjs';
 import {snapshot} from './engine.mjs';
-import {reviewedRecoveryRequests} from './match-backfill.mjs';
+import {reviewedRecoveryRequests,missingClubEvents} from './match-backfill.mjs';
 import {inspectPublicationSchedule} from './schedule-monitor.mjs';
 import {reconcilePagesPublication} from './pages-receipt.mjs';
 export function productionConfig(env){
@@ -44,12 +44,18 @@ export async function runProduction(env=process.env){
    collect:async({checkpoint})=>{
     const input=await collectNewsInputs({checkpoint,token:cfg.readToken});
     const facts=snapshot(input.source,{observedAt:input.observedAt,previous:checkpoint.ledger.snapshot});
-    return {...input,reviewedMatches:reviewedRecoveryRequests(facts,checkpoint.ledger,input.observedAt)};
+    const missing=missingClubEvents(facts,checkpoint.ledger,input.observedAt);
+    console.log(JSON.stringify({event:'chiteko-source-coverage',registered:input.evidence.fixtureCount,
+     historical:checkpoint.ledger.articles.length,missingClub:missing.map(event=>event.id)}));
+    return {...input,recoverMissingClub:true,reviewedMatches:reviewedRecoveryRequests(facts,checkpoint.ledger,input.observedAt)};
    },
    publish:createProductionPublisher({enabled:true,token:cfg.publishToken}),
    verify:s=>reconcilePagesPublication(s,{token:cfg.readToken}),
    report:event=>console.log(JSON.stringify(event))};
-  return await runBoundedPublication(options);
+  const outcome=await runBoundedPublication(options);
+  console.log(JSON.stringify({event:'chiteko-publication-outcome',...outcome}));
+  if(outcome.status==='waiting-receipt')console.log('::warning::Chiteko publication reserved without a verified public receipt');
+  return outcome;
  }finally{
   for(const k of keys){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
   rmSync(dir,{recursive:true,force:true});

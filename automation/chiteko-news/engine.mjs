@@ -195,14 +195,16 @@ export function snapshot(input,{previous=null,observedAt}={}){
   return {version:1,cutoff,observedAt:at,facts:[...matches,...videos].sort(byKey),issues};
 }
 
-export function importance(type,f){
-  const club=!!f.club;
-  let base=({result:52,qualifier:72,correction:76,withdrawal:76,schedule:28,fixture:26,scorers:45,lineup:42,video:43,highlight:56,'video-update':25})[type]??20;
-  if(type==='result'&&f.result?.kind==='forfeit')base=60;
-  if(type==='result'&&f.result?.score&&Math.abs(f.result.score[0]-f.result.score[1])>=4)base+=12;
-  if(club)base+=20;
-  const points=Math.min(100,base);
+export function importance(type,f,{impact=false}={}){
+  const scores={result:[48,96],qualifier:[72,100],correction:[23,86],withdrawal:[20,76],
+    schedule:[35,94],fixture:[30,92],scorers:[32,89],lineup:[32,90],
+    video:[39,53],highlight:[45,70],'video-update':[18,28]};
+  const points=Math.min(100,(scores[type]?.[f?.club?1:0]??20)+(impact&&type==='correction'?55:0));
   return {points,level:points>=70?'high':points>=40?'medium':'low'};
+}
+export function correctionAffectsCompetition(before,after){
+  if(!before?.result||!after?.result)return false;
+  return before.result.winner!==after.result.winner;
 }
 function event(type,f,old){
   return {id:f.id,type,competition:f.competition,club:f.club,...importance(type,f),fact:f,previous:old||null};

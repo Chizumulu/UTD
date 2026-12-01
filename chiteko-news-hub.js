@@ -1,6 +1,6 @@
 // The hub shares news rendering with the popup and mounts the existing weekly report.
 import {
- NEWS_LABELS,chitekoStories,createChitekoStoryRenderer,newsButton,newsText,renderChitekoMatchday
+ NEWS_LABELS,chitekoStories,createChitekoStoryRenderer,newsButton,newsText,renderChitekoMatchday,appendNewsPages,NEWS_PAGE_SIZE
 } from './chiteko-news-popup.js';
 
 const categories=['all','club','league','faCup2627','mmbelwaCup','video'];
@@ -10,7 +10,7 @@ const HUB={
 };
 
 // Match only public article text and public team/category labels, never private evidence.
-const pageSize=20;
+const pageSize=NEWS_PAGE_SIZE;
 const normalizeSearch=value=>String(value??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 function displayDate(a,preview){return (!preview&&(a.firstPublishedAt??(!Object.hasOwn(a,'firstPublishedAt')?a.publishedAt:null)))||(a.acceptedAt??a.publishedAt);}
 const monthFormatters=new Map();
@@ -31,7 +31,7 @@ function searchText(a){
 
 export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
  let feed,language='ko',matchday,category='all',selection=null,activeTab='news',newsDirty=true,articleOnly=false;
- let listHeading,articleHeading,selectedButton,returnId=null;
+ let listHeading,articleHeading,selectedButton,returnId=null,stopPaging;
  let stories=[],byId=new Map(),catalog=null,query='',month='',includeArchive=false,visibleLimit=pageSize;
  const searchable=new Map(),monthCache=new Map(),availableMonths=new Map();
  function sortedCatalog(){
@@ -133,6 +133,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   const {row,detail}=createChitekoStoryRenderer({
    language,preview:feed.preview===true,crestByTeam:feed.crestByTeam??{},allowThumbnails:false
   });
+  stopPaging?.();
   content.replaceChildren();
   listHeading=articleHeading=selectedButton=null;
   newsDirty=false;
@@ -168,8 +169,6 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    return;
   }
 
-  const today=renderChitekoMatchday(matchday,language);
-  if(today)content.append(today);
   const filters=newsText('div','ctn-hub-filters');
   filters.setAttribute('role','group');
   filters.setAttribute('aria-label',labels.filters);
@@ -225,6 +224,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   }
   function drawResults(){
    selectedButton=null;
+   stopPaging?.();
    results.replaceChildren();
    const words=normalizeSearch(query).split(' ').filter(Boolean);
    // A nonempty query or date always looks beyond the priority-limited home feed.
@@ -234,24 +234,26 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
     (!month||getMonth(a)===month)&&(!query.trim()||(words.length>0&&words.every(w=>getSearch(a).includes(w)))));
    listHeading.textContent=expanded?(query.trim()||month?labels.results:labels.archiveTitle):category==='all'?t.top:labels[category]??t[category];
    count.hidden=!expanded;count.textContent=expanded?labels.count(visible.length):'';
-   if(!visible.length){
+   const featured=!expanded&&category==='all';
+   const today=featured?renderChitekoMatchday(matchday,language):null;
+   if(!visible.length&&!today){
     const empty=newsText('p','ctn-empty',expanded?labels.noResults:category==='all'?t.empty:labels.missing);
     empty.setAttribute('role','status');results.append(empty);return;
    }
-   const featured=!expanded&&category==='all',shown=visible.slice(0,expanded?visibleLimit:visible.length);
    const grid=newsText('div','ctn-grid');
-   if(featured){
-    results.append(card(shown[0],true));
-    if(shown.length>1)results.append(newsText('h2','ctn-section-title',t.latest));
+   if(today)grid.append(today);
+   if(featured&&visible.length){
+    grid.append(card(visible[0],true));
+    if(visible.length>1)grid.append(newsText('h2','ctn-section-title',t.latest));
    }
-   for(const a of featured?shown.slice(1):shown)grid.append(card(a,false));
-   if(grid.childElementCount)results.append(grid);
-   if(shown.length<visible.length){
-    const more=newsButton('ctn-search-more',labels.more,()=>{
-     const oldCount=shown.length;visibleLimit+=pageSize;drawResults();
-     results.querySelectorAll('.ctn-read')[oldCount]?.focus();
-    });
+   const remaining=featured?visible.slice(1):visible;
+   if(remaining.length||today||visible.length)results.append(grid);
+   if(remaining.length){
+    const more=newsText('button','ctn-search-more',labels.more);more.type='button';
     results.append(more);
+    const returnIndex=remaining.findIndex(a=>a.id===origin);
+    visibleLimit=Math.max(pageSize,visibleLimit,returnIndex+1);
+    stopPaging=appendNewsPages(remaining,grid,more,a=>card(a,false),visibleLimit);
    }
   }
   const update=()=>{visibleLimit=pageSize;drawResults();};
@@ -271,6 +273,8 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    const blocked=new Set(rows.filter(a=>a?.status&&!['active','archived'].includes(a.status)).map(a=>a.id));
    stories=chitekoStories(nextFeed.articles).filter(a=>a.status!=='archived'&&!blocked.has(a.id));
    byId=new Map(chitekoStories([...stories,...nextFeed.archive]).filter(a=>!blocked.has(a.id)).map(a=>[a.id,a]));
+   const projected=new Set(stories.map(a=>a.id));
+   stories.push(...[...byId.values()].filter(a=>a.status!=='archived'&&!projected.has(a.id)).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id)));
    catalog=null;
    searchable.clear();monthCache.clear();availableMonths.clear();
    selection=null;
@@ -280,7 +284,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    selection=typeof articleId==='string'?articleId:null;
    returnId=selection??(!reset?previous:null);
   }
-  if(reset||previous!==selection||articleOnly!==nextOnly||language!==nextLanguage||matchday?.date!==nextDay?.date)newsDirty=true;
+  if(reset||previous!==selection||articleOnly!==nextOnly||language!==nextLanguage||JSON.stringify(matchday)!==JSON.stringify(nextDay))newsDirty=true;
   articleOnly=nextOnly;
   tablist.hidden=articleOnly;
   feed=nextFeed;

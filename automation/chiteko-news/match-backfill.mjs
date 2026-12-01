@@ -1,5 +1,5 @@
 // Explicit, reviewed backfill only. Never infer a score or replay the entire baseline.
-import {fingerprint,importance} from './engine.mjs';
+import {fingerprint,importance,fixtureKickoff} from './engine.mjs';
 export function reviewedMatchEvents(snapshot,requests=[],{now,maxAgeDays=7}={}){
  if(!Array.isArray(requests)||requests.length>20||!Number.isFinite(Date.parse(now))||maxAgeDays!==7)throw Error('Invalid match backfill request');
  const seen=new Set(),out=[];
@@ -30,4 +30,24 @@ export function reviewedRecoveryRequests(snapshot,ledger,now){
   f.result.score?.length!==2||f.result.score[0]!==0||f.result.score[1]!==3)return [];
  const request={id,evidenceHash:fingerprint(f),reason:'Reviewed FA Cup 2026-11-29 registered result'};
  try{reviewedMatchEvents(snapshot,[request],{now});return [request];}catch{return [];}
+}
+
+
+// Complete, checksum-verified current registration only. The original article
+// ID, aliases and held/withdrawn entries all count as existing history.
+export function missingClubEvents(snapshot,ledger,now){
+ if(!ledger.snapshot)return [];
+ const known=new Set([...ledger.articles.flatMap(a=>[a.id,a.sourceFactId]),...ledger.aliases.map(a=>a.source)]);
+ const at=Date.parse(now),windowMs=7*86400000;
+ const events=[];
+ for(const fact of snapshot.facts){
+  if(fact.kind!=='match'||!fact.club||!fact.resolved||fact.postponed||known.has(fact.id))continue;
+  const day=Date.parse(fact.date+'T00:00:00+02:00');
+  const kick=fixtureKickoff(fact);
+  const eligible=fact.result?day>=at-windowMs&&day<=at&&(!Number.isFinite(kick)||kick<=at):kick>at&&kick<=at+windowMs;
+  if(!eligible)continue;
+  const type=fact.result?(fact.competition!=='league'&&fact.result.winner?'qualifier':'result'):(fact.lineup?'lineup':'fixture');
+  events.push({id:fact.id,type,competition:fact.competition,club:true,...importance(type,fact),fact,previous:null});
+ }
+ return events;
 }

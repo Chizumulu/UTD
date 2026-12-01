@@ -2,6 +2,19 @@
 export const NEWS_LABELS={ko:{brand:'치테코 뉴스',tag:'CHITEKO NEWS',intro:'북부 축구의 모든 순간',top:'오늘의 주요 뉴스',latest:'최신 소식',all:'크게 보기',detail:'자세히 보기',back:'목록으로',close:'닫기',empty:'현재 새로 등록된 뉴스가 없어요.',input:'입력',published:'공개 확인',edit:'수정',video:'영상 시청',preview:'개발 미리보기 · 실제 발행 아님',club:'치주물루',league:'리그',faCup2627:'FA컵',mmbelwaCup:'음벨와컵',high:'주요 뉴스',medium:'일반 뉴스',low:'기타 소식',archive:'전체 뉴스'},en:{brand:'Chiteko News',tag:'CHITEKO NEWS',intro:'Every moment of Northern football',top:'Top stories',latest:'Latest news',all:'View larger',detail:'Read more',back:'Back to news',close:'Close',empty:'No new stories at the moment.',input:'Accepted',published:'Published',edit:'Updated',video:'Watch video',preview:'Development preview · not published',club:'Chizumulu',league:'League',faCup2627:'FA Cup',mmbelwaCup:'M’mbelwa Cup',high:'Top story',medium:'News',low:'Brief',archive:'All news'}};
 export const newsText=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!=null)e.textContent=String(value);return e;};
 export const newsButton=(cls,label,fn)=>{const e=newsText('button',cls,label);e.type='button';e.addEventListener('click',fn);return e;};
+const HOUR=3600000, DAY=24*HOUR, KST=9*HOUR;
+export const NEWS_HIDDEN_KEY='nrfa-chiteko-news-hidden-until-v1';
+export function newsHideUntil(mode,now=Date.now()){
+ if(mode==='week')return now+7*DAY;
+ if(mode==='today')return (Math.floor((now+KST)/DAY)+1)*DAY-KST;
+ throw Error('Invalid news hide mode');
+}
+export function isNewsHidden(storage,now=Date.now()){
+ try{
+  const until=Number(storage.getItem(NEWS_HIDDEN_KEY));
+  return Number.isSafeInteger(until)&&until>now&&until<=now+7*DAY;
+ }catch{return false;}
+}
 const isTime=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v));
 const idOK=v=>typeof v==='string'&&/^[\w:.-][\w: .’'-]{0,299}$/.test(v);
 const ytID=v=>{try{const u=new URL(v);const id=u.searchParams.get('v');return u.protocol==='https:'&&u.hostname==='www.youtube.com'&&!u.username&&!u.password&&!u.port&&u.pathname==='/watch'&&u.searchParams.getAll('v').length===1&&/^[\w-]{11}$/.test(id||'')?id:null;}catch{return null;}};
@@ -100,7 +113,36 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
  }
  return {row,detail};
 }
-export function createChitekoNewsPopup({articles=[],archive=articles,language='ko',preview=false,onNavigate=null,crestByTeam={},clubCrest='./dd.svg',allowThumbnails=true,matchday=null,canOpen=null,onClose=null}={}){
+export const NEWS_PAGE_SIZE=20;
+export function appendNewsPages(rows,grid,more,render,start=NEWS_PAGE_SIZE){
+ let cursor=0,observer;
+ function append(size,focus=false){
+  const page=document.createDocumentFragment();
+  let first;
+  for(const a of rows.slice(cursor,cursor+size)){
+   const card=render(a);
+   first??=card;
+   page.append(card);
+  }
+  cursor+=page.childNodes.length;
+  grid.append(page);
+  more.hidden=cursor>=rows.length;
+  if(more.hidden)observer?.disconnect();
+  if(focus)first?.querySelector('.ctn-read')?.focus();
+ }
+ const click=()=>append(NEWS_PAGE_SIZE,true);
+ more.addEventListener('click',click);
+ append(start);
+ if(!more.hidden&&typeof IntersectionObserver==='function'){
+  observer=new IntersectionObserver(entries=>{
+   // New cards move the sentinel out of range. Ignore stale observations.
+   if(more.isConnected&&!more.hidden&&entries.some(e=>e.isIntersecting))append(NEWS_PAGE_SIZE);
+  },{rootMargin:'160px'});
+  observer.observe(more);
+ }
+ return ()=>{observer?.disconnect();more.removeEventListener('click',click);};
+}
+export function createChitekoNewsPopup({articles=[],archive=articles,language='ko',preview=false,onNavigate=null,crestByTeam={},clubCrest='./dd.svg',allowThumbnails=true,matchday=null,canOpen=null,onClose=null,onSnooze=null}={}){
  let lang=language==='en'?'en':'ko',mode='feed',selected=null,opener=null,disposed=false,navigation=0,focusHandoff=false;
  const dialog=newsText('dialog','ctn-dialog');dialog.setAttribute('aria-labelledby','ctn-title');dialog.setAttribute('aria-modal','true');
  const root=newsText('div','ctn-shell');dialog.append(root);
@@ -111,6 +153,7 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
  let feed=chitekoStories(articles).filter(a=>a.status!=='archived'),history=chitekoStories(archive);
  const contentOptions=()=>createChitekoStoryRenderer({language:lang,preview,crestByTeam,clubCrest,allowThumbnails});
  const dayRows=validMatchdayRows(matchday);
+ let stopPaging;
  function todaySection(){return renderChitekoMatchday(matchday,lang);}
  async function navigate(type,id){
   const sequence=++navigation;
@@ -127,26 +170,41 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
   mode=type==='article'?'detail':'all';selected=id||null;render();root.querySelector('.ctn-content-title')?.focus();
  }
  function render(){
-  const t=NEWS_LABELS[lang],{row,detail}=contentOptions();dialog.lang=lang;root.replaceChildren();
+  const t=NEWS_LABELS[lang],{row,detail}=contentOptions();dialog.lang=lang;stopPaging?.();root.replaceChildren();
   const header=newsText('header','ctn-header'),brand=newsText('div','ctn-brand');brand.append(newsText('span','ctn-kicker',t.tag),newsText('h2','ctn-brand-title',t.brand));brand.lastChild.id='ctn-title';brand.append(newsText('p','ctn-intro',t.intro));header.append(brand,newsButton('ctn-close',t.close+' ×',()=>dialog.close()));root.append(header);
   if(preview)root.append(newsText('p','ctn-preview',t.preview));
   const content=newsText('main','ctn-content'),heading=newsText('h3','ctn-content-title',mode==='feed'?t.top:mode==='all'?t.archive:t.detail);heading.tabIndex=-1;content.append(heading);
-  if(mode==='feed'&&dayRows.length){content.append(todaySection());}
+  if(mode==='feed'&&dayRows.length){content.prepend(todaySection());}
   if(mode==='detail'){
    content.prepend(newsButton('ctn-back','‹ '+t.back,()=>{mode='feed';selected=null;render();root.querySelector('.ctn-content-title')?.focus();}));
    const a=[...feed,...history].find(a=>a.id===selected);
    if(a)content.append(detail(a,'h3'));
    else content.append(newsText('p','ctn-empty',t.empty));
   }else{
-   const list=mode==='all'?history:feed;
-   if(!list.length)content.append(newsText('p','ctn-empty',t.empty));
-   else{if(mode==='feed'){content.append(row(list[0],true,id=>navigate('article',id)));if(list.length>1)content.append(newsText('h3','ctn-section-title',t.latest));}
-    const grid=newsText('div','ctn-grid');for(const a of (mode==='feed'?list.slice(1):list)){grid.append(row(a,false,id=>navigate('article',id)));}content.append(grid);}
+   const list=mode==='all'?chitekoStories([...feed,...history]):feed.slice(0,8);
+   if(!list.length&&!dayRows.length)content.append(newsText('p','ctn-empty',t.empty));
+   else{if(mode==='feed'&&list.length){content.append(row(list[0],true,id=>navigate('article',id)));if(list.length>1)content.append(newsText('h3','ctn-section-title',t.latest));}
+    const grid=newsText('div','ctn-grid');content.append(grid);
+    if(mode==='feed'){
+     for(const a of list.slice(1))grid.append(row(a,false,id=>navigate('article',id)));
+    }else{
+     const today=todaySection();if(today)grid.prepend(today);
+     const more=newsText('button','ctn-search-more',lang==='ko'?'더 보기':'Show more');more.type='button';
+     content.append(more);
+     stopPaging=appendNewsPages(list,grid,more,a=>row(a,false,id=>navigate('article',id)));
+    }}
   }
   root.append(content);
-  const foot=newsText('footer','ctn-footer');foot.append(newsText('span','ctn-footer-text',t.tag),newsButton('ctn-all',mode==='feed'?t.all:t.back,()=>{if(mode==='feed')navigate('all');else{mode='feed';selected=null;render();root.querySelector('.ctn-content-title')?.focus();}}));root.append(foot);
+  const foot=newsText('footer','ctn-footer');if(mode==='feed'&&onSnooze){
+   const choices=newsText('div','ctn-dismiss-options');
+   for(const [mode,label] of [['week',lang==='ko'?'7일간 보지 않기':'Hide for 7 days'],['today',lang==='ko'?'오늘 그만보기':'Hide for today']]){
+    choices.append(newsButton('ctn-snooze',label,()=>{onSnooze(newsHideUntil(mode));dialog.close();}));
+   }
+   foot.append(choices);
+  }else foot.append(newsText('span','ctn-footer-text',t.tag));
+  foot.append(newsButton('ctn-all',mode==='feed'?t.all:t.back,()=>{if(mode==='feed')navigate('all');else{mode='feed';selected=null;render();root.querySelector('.ctn-content-title')?.focus();}}));root.append(foot);
  }
- dialog.addEventListener('close',()=>{navigation++;if(!focusHandoff&&opener?.isConnected)opener.focus({preventScroll:true});focusHandoff=false;opener=null;if(!disposed&&typeof onClose==='function')onClose({news:feed.length>0,matchday:dayRows.length>0});});
+ dialog.addEventListener('close',()=>{stopPaging?.();navigation++;if(!focusHandoff&&opener?.isConnected)opener.focus({preventScroll:true});focusHandoff=false;opener=null;if(!disposed&&typeof onClose==='function')onClose({news:feed.length>0,matchday:dayRows.length>0});});
  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
  return {dialog,async open(){if(disposed)throw Error('Disposed');if(!ready)await loaded;if(disposed)throw Error('Disposed');if(dialog.open)return true;
   // Native modal handles inert background, Tab and Escape. Never stack over existing notices.
@@ -154,5 +212,5 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
   opener=document.activeElement;mode='feed';selected=null;render();if(!dialog.isConnected)document.body.append(dialog);dialog.showModal();root.querySelector('.ctn-close').focus();return true;},
   close(){if(dialog.open)dialog.close();},setLanguage(value){lang=value==='en'?'en':'ko';if(dialog.open){render();root.querySelector('.ctn-close').focus();}},
   setArticles(next,nextArchive=next){feed=chitekoStories(next).filter(a=>a.status!=='archived');history=chitekoStories(nextArchive);if(dialog.open){render();root.querySelector('.ctn-close').focus();}},
-  destroy(){disposed=true;if(dialog.open)dialog.close();dialog.remove();style.remove();}};
+  destroy(){disposed=true;stopPaging?.();if(dialog.open)dialog.close();dialog.remove();style.remove();}};
 }
