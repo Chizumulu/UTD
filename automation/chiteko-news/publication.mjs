@@ -70,7 +70,7 @@ export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observe
   const ids=new Set(snap.facts.map(f=>f.id));
   if(state.ledger.snapshot.facts.some(f=>f.kind==='match'&&f.resolved&&!ids.has(f.id)))throw Error('Missing previously accepted fixture; review required');
  }
- next.ledger=reconcile(state.ledger,snap,{acceptedAt,teams:source.leagueData,sourceComplete:true,reviewedMatches,recoverMissingClub,editorialReports});
+ next.ledger=reconcile(state.ledger,snap,{acceptedAt,teams:source.leagueData,sourceComplete:true,reviewedMatches,recoverMissingClub,editorialReports,playerNames:source.playerDirectory?{directory:source.playerDirectory,aliases:source.nameAliases,squad:source.squadData}:null});
  next.sourceCommit=sourceCommit;
  const projected=projectNews(next.ledger,{now:acceptedAt,teams:source.leagueData});
  // Do not let score-decay or routine scans create a new popup revision.
