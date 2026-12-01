@@ -169,7 +169,7 @@ try{
   await page.waitForFunction(()=>[...document.querySelectorAll('#chitekoNewsView .ctn-crest')].some(i=>i.complete&&i.naturalWidth>0));
   assert.equal(await hub.evaluate(e=>getComputedStyle(e).getPropertyValue('--ctn-bg').trim()),theme==='dark'?'#141821':'#f3f5f8');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),true);
-  assert.match(await hub.locator('time').first().innerText(),language==='ko'?/입력 .*KST/:/Accepted .*CAT/);
+  assert.match(await hub.locator('.ctn-meta time').first().innerText(),language==='ko'?/입력 .*KST/:/Accepted .*CAT/);
   await page.screenshot({path:out+'/hub-'+width+'-'+theme+'-'+language+'.png'});
   const video=hub.locator('[data-category="video"]');
   await video.click();
@@ -289,9 +289,9 @@ try{
   await s.hub.waitFor();
   assert.equal(await s.hub.locator('.ctn-story-title').first().innerText(),unsafe);
   assert.equal(await s.hub.locator('.ctn-story-title img').count(),0);
-  assert.equal(await s.hub.locator('time').first().getAttribute('datetime'),firstPublishedAt);
-  assert.match(await s.hub.locator('time').first().innerText(),/공개 확인/);
-  assert.match(await s.hub.locator('time').last().innerText(),/입력/);
+  assert.equal(await s.hub.locator('.ctn-meta time').first().getAttribute('datetime'),firstPublishedAt);
+  assert.match(await s.hub.locator('.ctn-meta time').first().innerText(),/공개 확인/);
+  assert.match(await s.hub.locator('.ctn-meta time').last().innerText(),/입력/);
   await s.page.setViewportSize({width:768,height:900});
   await s.hub.locator('.ctn-story').first().waitFor();
   await finish(s,'approved timestamp shape, plain text and responsive resize');
@@ -680,13 +680,26 @@ try{
      const r=el.getBoundingClientRect();
      return r.width>0&&r.left>=root.left-1&&r.right<=root.right+1;
     });
+    function luminance(color){
+     const rgb=color.match(/\d+(?:\.\d+)?/g).slice(0,3).map(n=>Number(n)/255)
+      .map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+     return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+    }
+    const contrast=(fg,bg)=>{
+     const a=luminance(fg),b=luminance(bg);
+     return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    };
+    const masthead=getComputedStyle(view.querySelector('.ctn-hub-brand'));
+    const edition=getComputedStyle(view.querySelector('.ctn-edition-date'));
+    const input=getComputedStyle(view.querySelector('#chitekoArticleSearch'));
     return {
      document:document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,
      inside:within('.ctn-hub-brand,.ctn-editorial-story,.ctn-matchday-card,.ctn-search-toggle'),
-     filters:view.querySelector('.ctn-search-toggle').getBoundingClientRect().height>=44
+     filters:view.querySelector('.ctn-search-toggle').getBoundingClientRect().height>=44,
+     contrast:contrast(edition.color,masthead.backgroundColor)>=4.5&&contrast(input.color,input.backgroundColor)>=4.5
     };
    });
-   assert.deepEqual(bounds,{document:true,inside:true,filters:true},JSON.stringify(options));
+   assert.deepEqual(bounds,{document:true,inside:true,filters:true,contrast:true},JSON.stringify(options));
    const toggle=hub.locator('.ctn-search-toggle');
    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
    await toggle.focus();
