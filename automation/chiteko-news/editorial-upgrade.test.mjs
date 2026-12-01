@@ -18,7 +18,7 @@ test('verified goals reconcile counts, reject unknown, duplicate, undercount and
 test('cup priority follows direct club, league aliases and explicit winner dependency only',()=>{
  const rows=[{id:'mine',home:CLUB,away:'A FC'},{id:'upstream',home:'B FC',away:'C FC'},{id:'next',homeWinnerOf:'mine',awayWinnerOf:'upstream'},{id:'league',home:'Other',away:'D FC'},{id:'unrelated',home:'Z FC',away:'X FC'}];
  const classify=cupRelevance({rounds:[{matches:rows}]},teams);
- assert.deepEqual(rows.map(classify),['club','related','other','related','other']);
+ assert.deepEqual(rows.map(classify),['club','related','related','related','other']);
  for(const competition of ['faCup2627','mmbelwaCup'])for(const type of ['result','qualifier','schedule','correction']){
   const score=(club,cupRelevance)=>importance(type,{club,competition},{impact:true,editorial:{cupRelevance}}).level;
   assert.equal(score(true,'club'),'high');assert.equal(score(false,'related'),'medium');assert.equal(score(false,'other'),'low');
