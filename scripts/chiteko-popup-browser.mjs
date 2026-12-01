@@ -709,16 +709,23 @@ try{
     };
    });
    assert.deepEqual(bounds,{document:true,inside:true,filters:true,contrast:true},JSON.stringify(options));
-   if(width<=880){
-    const edges=await hub.evaluate(view=>{
-     const brand=view.querySelector('.ctn-hub-brand').getBoundingClientRect();
-     const root=view.getBoundingClientRect();
-     const sidebar=document.querySelector('.app-sidebar').getBoundingClientRect();
-     return {hub:Math.abs(brand.left-root.left)<=1&&Math.abs(brand.right-root.right)<=1,
-      sidebar:sidebar.width===0||Math.abs(brand.left-sidebar.left)<=1&&Math.abs(brand.right-sidebar.right)<=1};
-    });
-    assert.deepEqual(edges,{hub:true,sidebar:true});
-   }
+   const edges=await hub.evaluate(view=>{
+    const brand=view.querySelector('.ctn-hub-brand').getBoundingClientRect();
+    const root=view.getBoundingClientRect();
+    const container=document.getElementById('mainContent');
+    const main=container.getBoundingClientRect(),style=getComputedStyle(container);
+    const left=main.left+parseFloat(style.paddingLeft)+parseFloat(style.borderLeftWidth);
+    const right=main.right-parseFloat(style.paddingRight)-parseFloat(style.borderRightWidth);
+    const sidebar=document.querySelector('.app-sidebar').getBoundingClientRect();
+    const equal=(a,b)=>Math.abs(a-b)<=1;
+    return {hub:equal(brand.left,root.left)&&equal(brand.right,root.right),
+     main:equal(brand.left,left)&&equal(brand.right,right),
+     toolbar:[...view.querySelectorAll('.ctn-hub-toolbar,.ctn-hub-content')].every(el=>{
+      const rect=el.getBoundingClientRect();return equal(rect.left,brand.left)&&equal(rect.right,brand.right);
+     }),
+     sidebar:innerWidth>880||sidebar.width===0||equal(brand.left,sidebar.left)&&equal(brand.right,sidebar.right)};
+   });
+   assert.deepEqual(edges,{hub:true,main:true,toolbar:true,sidebar:true});
    const version=await page.evaluate(()=>window.ASSET_VERSIONS.chitekoNews);
    assert.ok(version);
    assert.ok(s.requests.some(url=>new URL(url).pathname.endsWith('/chiteko-news-hub.js')&&new URL(url).searchParams.get('v')===version));
@@ -767,6 +774,14 @@ try{
    if(compare)await hub.screenshot({path:out+'/editorial-detail-'+width+'-'+theme+'.png',animations:'disabled'});
    await hub.locator('.ctn-back').click();
    await focusClass(page,'ctn-read');
+   await hub.locator('#chitekoReportTab').click();
+   await reportVisible(page,true);
+   const reportAligned=await hub.evaluate(view=>{
+    const brand=view.querySelector('.ctn-hub-brand').getBoundingClientRect();
+    const report=view.querySelector('#chitekoReportPanel').getBoundingClientRect();
+    return Math.abs(brand.left-report.left)<=1&&Math.abs(brand.right-report.right)<=1;
+   });
+   assert.equal(reportAligned,true,'embedded report wrapper and news masthead share edges');
    await finish(s,'editorial matrix '+width+' '+theme+' '+language);
   }
  }
