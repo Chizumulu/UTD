@@ -200,7 +200,8 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  // not its identity or exposure age. A removed or ambiguous record removes its spotlight.
  for(const e of s.articles.filter(e=>['active','archived'].includes(e.status)&&e.sourceFact?.competition==='league'&&['result','scorers','correction'].includes(e.article.type))){
   const f=newMap.get(e.sourceFactId),before=prior.editorial?.[e.sourceFactId]??null,after=next.editorial?.[e.sourceFactId]??null;
-  if(!f?.result||!eq(f,e.sourceFact)||eq(before,after)||events.some(x=>x.id===f.id))continue;
+  const samePromotion=eq(prior.promotion?.impacts?.[e.sourceFactId]??null,next.promotion?.impacts?.[e.sourceFactId]??null);
+  if(!f?.result||!eq(f,e.sourceFact)||(eq(before,after)&&samePromotion)||events.some(x=>x.id===f.id))continue;
   const type=e.article.type==='scorers'?'scorers':'result';
   const r=renderArticle({id:f.id,type,fact:f,...importance(type,f,{editorial:after})},{context:next});
   if(r.status!=='ready')continue;
@@ -248,7 +249,7 @@ function priority(e,snapshot){
  }
  const current=snapshot?.facts?.find(f=>f.id===e.sourceFactId);
  const editorial=current&&e.sourceFact&&eq(current,e.sourceFact)?snapshot?.editorial?.[e.sourceFactId]:null;
- const {points,level}=importance(e.article.type,e.sourceFact??e.article,{impact,editorial});
+ const {points,level}=importance(e.article.type,e.sourceFact??e.article,{impact,editorial,promotion:current&&e.sourceFact&&eq(current,e.sourceFact)?snapshot?.promotion:null});
  return {points,importance:level};
 }
 const safeView=(e,snapshot)=>({id:e.id,status:e.status,publishedAt:e.publishedAt,updatedAt:e.updatedAt,visibleSince:e.visibleSince,...e.article,...priority(e,snapshot),id:e.id});
