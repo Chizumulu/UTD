@@ -14,7 +14,10 @@ export function weeklyReports(snapshot,entries,now){
   const last=dates.at(-1);
   const recent=last&&Date.parse(last+'T00:00:00+02:00')<=at&&Date.parse(last+'T00:00:00+02:00')>=at-7*86400000;
   const complete=results.length===rows.length,clubMatch=results.find(f=>f.club);
-  if(!results.length||(!complete&&!clubMatch)){
+  // A substantially completed round is newsworthy even if the club's match is postponed.
+  // Never infer missing scores; label it a progress report until every result is verified.
+  const substantial=results.length>=2&&results.length*2>=rows.length;
+  if(!results.length||(!complete&&!clubMatch&&!substantial)){
    if(existing)out.push({id});continue;
   }
   if(!existing&&!recent)continue;
