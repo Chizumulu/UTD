@@ -57,7 +57,7 @@ export function weeklyReports(snapshot,entries,now,{league=null,priorLeague=null
   }
   // Existing reports have no retained round-table snapshot. Their prose can
   // safely be rebuilt only from the unchanged round evidence.
-  const historical=!!existing&&existing.article.evidenceHash===evidenceHash;
+  const historical=!!existing&&(!recent||existing.article.evidenceHash===evidenceHash);
   const subject=!historical&&clubMatch?league?.table.find(r=>r.id===CLUB):null;
   const rival=subject?league.table[subject.rank===1?1:subject.rank-2]:null;
   const clubContext=!historical&&clubMatch?matchBackground(

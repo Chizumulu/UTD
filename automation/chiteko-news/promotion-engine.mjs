@@ -135,5 +135,9 @@ export function promotionCopy(impact,ko){
   out.push(ko?'이번 계산에서는 승격을 보장하는 승점 조합을 확인하지 못했다. 다른 팀 결과에 따라 가능한 경우는 남아 있을 수 있다.':
    'The model did not identify a route that guarantees promotion. Other results could still leave a route open.');
  }
+ if(impact.safeAfter===null&&Number.isSafeInteger(impact.easyAfter)&&impact.easyAfter>=0){
+  out.push(ko?'다른 팀의 결과가 유리하게 맞물린 경우에는 추가 승점 '+point(impact.easyAfter)+'으로 승격하는 조합이 나왔다.':
+   'In a favourable combination of other results, the model finds a path to promotion with '+point(impact.easyAfter)+' more.');
+ }
  return out;
 }

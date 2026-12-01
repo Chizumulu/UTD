@@ -7,6 +7,7 @@ import {planArchiveRevisions} from './editorial-archive.mjs';
 import {playerNameLocalizer,localizeArticleNames} from './player-names.mjs';
 import {isRoundup,scheduleRoundups} from './schedule-roundup.mjs';
 import {isWeeklyReport,weeklyReports} from './weekly-report.mjs';
+import {isMonthlyReport,monthlyReports} from './monthly-report.mjs';
 import {analysisCandidates,renderAnalysis,nextClubFixture,revisedFormTeams,leagueCorrectionChangesRank} from './analysis.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const clone=v=>JSON.parse(JSON.stringify(v));
@@ -197,6 +198,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   // the current verified fact rather than treating it as an unrelated new story.
   if(rendered.status!=='ready'&&migrated.has(f.id)&&f.result)rendered=renderArticle({...event,type:f.competition==='league'?'result':'qualifier'},{context:writing});
   if(rendered.status!=='ready'){
+   if(rendered.reason==='editorial-validation-failed'&&e?.sourceFact&&eq(e.sourceFact,f)){review(s,f.id,rendered.reason);continue;}
    if(e)hold(s,e,rendered.reason,acceptedAt);
    review(s,f.id,rendered.reason);continue;
   }
@@ -222,7 +224,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   else {hold(s,e,r.reason,acceptedAt);review(s,id,r.reason);}
  }
  // Unclassified changes must not leave stale claims live (e.g. removed lineup).
- for(const e of s.articles.filter(e=>e.status==='active'&&!analysisId(e.id)&&!isRoundup(e.id)&&!isWeeklyReport(e.id))){
+ for(const e of s.articles.filter(e=>e.status==='active'&&!analysisId(e.id)&&!isRoundup(e.id)&&!isWeeklyReport(e.id)&&!isMonthlyReport(e.id))){
   const f=newMap.get(e.sourceFactId);
   if(!f){hold(s,e,'source-missing',acceptedAt);review(s,e.sourceFactId,e.reason);continue;}
   if(!eq(f,e.sourceFact)){
@@ -252,12 +254,14 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   const status=e.status,reason=e.reason;
   put(s,e,r.article,acceptedAt,'result');e.status=status;e.reason=reason;
  }
- if(editorialReports)for(const report of weeklyReports(next,s.articles,acceptedAt,{league,priorLeague})){
+ if(editorialReports)for(const report of [
+  ...weeklyReports(next,s.articles,acceptedAt,{league,priorLeague}),...monthlyReports(next,s.articles,acceptedAt)
+ ]){
   const e=findEntry(s,report.id);
-  if(!report.article){if(e)hold(s,e,'weekly-report-evidence-incomplete',acceptedAt);continue;}
   if(e?.status==='withdrawn')continue;
+  if(!report.article){if(e)hold(s,e,'period-report-evidence-incomplete',acceptedAt);continue;}
   const status=e?.status,reason=e?.reason;
-  put(s,e,report.article,acceptedAt,'weekly-report');
+  put(s,e,report.article,acceptedAt,report.article.type);
   if(status==='archived'){e.status=status;e.reason=reason;}
  }
  for(const c of analysisCandidates(prior,next,teams,{prior:priorLeague,current:league})){
@@ -296,7 +300,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  return assertLedger(s);
 }
 function priority(e,snapshot){
- if(analysisId(e.id)||isRoundup(e.id)||isWeeklyReport(e.id))return {points:e.article.points,importance:e.article.importance};
+ if(analysisId(e.id)||isRoundup(e.id)||isWeeklyReport(e.id)||isMonthlyReport(e.id))return {points:e.article.points,importance:e.article.importance};
  let impact=false;
  if(e.article.type==='correction'){
   const previous=e.history.findLast(x=>x.action==='revision'&&x.article?.evidenceHash!==e.article.evidenceHash);

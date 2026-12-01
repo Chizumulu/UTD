@@ -10,6 +10,7 @@ import {providerSettings,rehearseProvider} from './editorial-provider.mjs';
 import {emptyLedger,reconcile,readArticle} from './ledger.mjs';
 import {readSiteFile} from './site-source.mjs';
 import {weeklyReports} from './weekly-report.mjs';
+import {monthlyReports} from './monthly-report.mjs';
 import {promotionCopy} from './promotion-engine.mjs';
 
 const date='2026-12-01T17:00:00.000Z';
@@ -130,4 +131,16 @@ test('length plans preserve every supported claim and align both languages',()=>
  assert.equal(long.length,'long');
  assert.equal(long.ko.paragraphs.length,long.en.paragraphs.length);
  assert.equal(long.paragraphs.length,12);
+});
+
+test('a completed local month uses actual fixtures, limits recovery, and keeps its ID after replay',()=>{
+ const month=monthlyReports(current,[],date).find(r=>r.id==='league:monthly-report-2026-11');
+ assert.ok(month);
+ assert.match(month.article.ko.title,/2026년 11월 .*결산/);
+ assert.match(month.article.en.title,/November 2026/);
+ assert.match(month.article.ko.paragraphs.join(' '),/실제 치른 경기/);
+ const entries=[{id:month.id,article:month.article}];
+ const later='2026-12-10T08:00:00.000Z';
+ assert.deepEqual(monthlyReports(current,[],later),[]);
+ assert.deepEqual(monthlyReports(current,entries,later),[month]);
 });
