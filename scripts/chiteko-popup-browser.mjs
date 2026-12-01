@@ -701,6 +701,8 @@ try{
     };
    });
    assert.deepEqual(bounds,{document:true,inside:true,filters:true,contrast:true},JSON.stringify(options));
+   const mastheadGap=await hub.evaluate(view=>view.querySelector('.ctn-hub-brand').getBoundingClientRect().top-view.getBoundingClientRect().top);
+   assert.ok(mastheadGap>=4&&mastheadGap<=8,'masthead inner top gap: '+mastheadGap);
    const toggle=hub.locator('.ctn-search-toggle'),optionsPanel=hub.locator('#chitekoSearchOptions');
    const toolbarBounds=await hub.locator('.ctn-hub-toolbar').evaluate(el=>{
     const nav=el.querySelector('.ctn-hub-filters').getBoundingClientRect();
