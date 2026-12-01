@@ -76,9 +76,13 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
  masthead.append(title,signature,intro);
  brand.append(masthead,editionDate);
  header.append(brand,previewLabel);
- const tablist=newsText('div','ctn-hub-tabs');
+ const toolbar=newsText('div','ctn-hub-toolbar');
+ const tablist=newsText('div','ctn-hub-tabs ctn-hub-filters');
  tablist.setAttribute('role','tablist');
- chrome.append(header,tablist);
+ const searchSlot=newsText('div','ctn-hub-search-slot');
+ searchSlot.hidden=true;
+ toolbar.append(tablist,searchSlot);
+ chrome.append(header,toolbar);
 
  const content=newsText('div','ctn-hub-content');
  content.id='chitekoNewsPanel';
@@ -86,35 +90,59 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
  reportPanel.id='chitekoReportPanel';
  const panels={news:content,report:reportPanel};
  const tabs={};
- for(const [key,panel] of Object.entries(panels)){
-  const tab=newsButton('ctn-hub-tab','',()=>{
-   if(key===activeTab)focusTab();
-   else onTab(key);
+ const navKeys=[...categories,'report'];
+ const selectedKey=()=>activeTab==='report'?'report':category;
+ function syncNavigation(){
+  const current=selectedKey();
+  for(const [key,tab] of Object.entries(tabs)){
+   tab.setAttribute('aria-selected',String(key===current));
+   tab.tabIndex=key===current?0:-1;
+  }
+  content.setAttribute('aria-labelledby',tabs[category].id);
+  reportPanel.setAttribute('aria-labelledby',tabs.report.id);
+  searchSlot.hidden=activeTab!=='news'||selection!==null||articleOnly;
+ }
+ for(const key of navKeys){
+  const tab=newsButton('ctn-hub-tab'+(key==='report'?'':' ctn-hub-filter'),'',()=>{
+   if(key==='report'){
+    if(activeTab==='report')focusTab();
+    else onTab('report');
+    return;
+   }
+   const wasReport=activeTab==='report';
+   const changed=category!==key;
+   category=key;
+   if(changed){visibleLimit=pageSize;newsDirty=true;}
+   if(wasReport){
+    onTab('news');
+   }else if(selection!==null){
+    selection=null;returnId=null;listPosition=null;visibleLimit=pageSize;
+    renderNews();onArticleChange();
+   }else if(changed)renderNews();
+   syncNavigation();
+   tabs[key].focus();
   });
-  tab.id=key==='news'?'chitekoNewsTab':'chitekoReportTab';
+  tab.id=key==='all'?'chitekoNewsTab':key==='report'?'chitekoReportTab':'chitekoCategoryTab-'+key;
   tab.setAttribute('role','tab');
-  tab.setAttribute('aria-controls',panel.id);
+  tab.setAttribute('aria-controls',key==='report'?reportPanel.id:content.id);
+  if(key!=='report')tab.dataset.category=key;
   tablist.append(tab);
   tabs[key]=tab;
-  panel.setAttribute('role','tabpanel');
-  panel.setAttribute('aria-labelledby',tab.id);
  }
- // Manual activation lets users visit a tab with the keyboard before loading a report.
+ for(const panel of Object.values(panels))panel.setAttribute('role','tabpanel');
  tablist.addEventListener('keydown',event=>{
   const {key}=event;
-  if(event.target!==tabs.news&&event.target!==tabs.report)return;
-  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(key))return;
-  // The site's delegated tab handler auto-activates on arrows; this tablist loads on Enter or Space.
+  const current=navKeys.findIndex(id=>event.target===tabs[id]);
+  if(current<0||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(key))return;
   event.stopPropagation();
   if(key==='ArrowUp'||key==='ArrowDown')return;
   event.preventDefault();
-  const target=key==='Home'?'news':key==='End'?'report':event.target===tabs.news?'report':'news';
-  for(const [id,tab] of Object.entries(tabs))tab.tabIndex=id===target?0:-1;
-  tabs[target].focus();
+  const target=key==='Home'?0:key==='End'?navKeys.length-1:(current+(key==='ArrowRight'?1:-1)+navKeys.length)%navKeys.length;
+  for(const [id,tab] of Object.entries(tabs))tab.tabIndex=id===navKeys[target]?0:-1;
+  tabs[navKeys[target]].focus();
  });
  tablist.addEventListener('focusout',event=>{
-  if(tablist.contains(event.relatedTarget))return;
-  for(const [key,tab] of Object.entries(tabs))tab.tabIndex=key===activeTab?0:-1;
+  if(!tablist.contains(event.relatedTarget))syncNavigation();
  });
  root.replaceChildren(chrome,content,reportPanel);
 
@@ -130,22 +158,19 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   editionDate.dateTime=new Intl.DateTimeFormat('en-CA',{timeZone:edition.zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
   editionDate.textContent=new Intl.DateTimeFormat(edition.edition,{timeZone:edition.zone,year:'numeric',month:'short',day:'numeric',weekday:'short'}).format(now);
   tablist.setAttribute('aria-label',t.brand);
-  tabs.news.textContent=labels.news;
+  for(const key of categories)tabs[key].textContent=labels[key]??t[key];
   tabs.report.textContent=labels.report;
+  syncNavigation();
   previewLabel.hidden=feed.preview!==true;
   previewLabel.textContent=feed.preview===true?t.preview:'';
  }
 
- function focusTab(){tabs[activeTab].focus();}
+ function focusTab(){tabs[selectedKey()].focus();}
 
  function showTab(key,reportView,reportLanguage){
   activeTab=key;
-  for(const [id,tab] of Object.entries(tabs)){
-   const current=id===key;
-   tab.setAttribute('aria-selected',String(current));
-   tab.tabIndex=current?0:-1;
-   panels[id].hidden=!current;
-  }
+  for(const [id,panel] of Object.entries(panels))panel.hidden=id!==key;
+  syncNavigation();
   if(key==='report'){
    reportPanel.lang=reportLanguage;
    reportPanel.append(reportView);
@@ -160,6 +185,8 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   });
   stopPaging?.();
   content.replaceChildren();
+  searchSlot.replaceChildren();
+  syncNavigation();
   listHeading=articleHeading=selectedButton=null;
   newsDirty=false;
   if(selection!==null){
@@ -219,22 +246,6 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    return;
   }
 
-  const filters=newsText('div','ctn-hub-filters');
-  filters.setAttribute('role','group');
-  filters.setAttribute('aria-label',labels.filters);
-  for(const key of categories){
-   const filter=newsButton('ctn-hub-filter',labels[key]??t[key],()=>{
-    if(category===key)return;
-    category=key;
-    visibleLimit=pageSize;
-    renderNews();
-    root.querySelector('.ctn-hub-filter[aria-pressed="true"]').focus();
-   });
-   filter.dataset.category=key;
-   filter.setAttribute('aria-pressed',String(key===category));
-   filters.append(filter);
-  }
-  const toolbar=newsText('div','ctn-hub-toolbar');
   const search=newsText('div','ctn-hub-search');
   const searchLabel=newsText('label','ctn-search-label',labels.search);
   const input=newsText('input','ctn-search-input');
@@ -274,7 +285,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   search.addEventListener('keydown',event=>{
    if(event.key==='Escape'&&optionsOpen){event.preventDefault();optionsOpen=false;syncOptions();filterToggle.focus();}
   });
-  toolbar.append(filters,search);content.append(toolbar);
+  searchSlot.append(search);
   listHeading=newsText('h2','ctn-content-title');listHeading.tabIndex=-1;
   const count=newsText('p','ctn-search-count');count.setAttribute('role','status');
   const results=newsText('div','ctn-search-results');content.append(listHeading,count,results);
@@ -432,7 +443,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   }
   if(reset||previous!==selection||articleOnly!==nextOnly||language!==nextLanguage||JSON.stringify(matchday)!==JSON.stringify(nextDay))newsDirty=true;
   articleOnly=nextOnly;
-  tablist.hidden=articleOnly;
+  toolbar.hidden=articleOnly;tablist.hidden=articleOnly;
   feed=nextFeed;
   language=nextLanguage;
   matchday=nextDay;
@@ -443,7 +454,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   setArticleOnly(value){
    if(articleOnly===value)return;
    articleOnly=value;
-   tablist.hidden=value;
+   toolbar.hidden=value;tablist.hidden=value;
    newsDirty=true;
    if(activeTab==='news')renderNews();
   },
