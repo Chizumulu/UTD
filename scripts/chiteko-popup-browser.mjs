@@ -701,13 +701,27 @@ try{
     };
    });
    assert.deepEqual(bounds,{document:true,inside:true,filters:true,contrast:true},JSON.stringify(options));
-   const toggle=hub.locator('.ctn-search-toggle');
+   const toggle=hub.locator('.ctn-search-toggle'),optionsPanel=hub.locator('#chitekoSearchOptions');
+   const toolbarBounds=await hub.locator('.ctn-hub-toolbar').evaluate(el=>{
+    const nav=el.querySelector('.ctn-hub-filters').getBoundingClientRect();
+    const search=el.querySelector('.ctn-hub-search').getBoundingClientRect();
+    const container=el.closest('.ctn-hub');
+    return {sameRow:Math.abs(nav.top-search.top)<=5,wide:parseFloat(getComputedStyle(container).width)>=800,inside:search.right<=el.getBoundingClientRect().right+1};
+   });
+   assert.equal(toolbarBounds.inside,true);
+   if(toolbarBounds.wide)assert.equal(toolbarBounds.sameRow,true);
    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+   assert.equal(await optionsPanel.isVisible(),false);
+   const heading=hub.locator('.ctn-content-title');
+   const initialTop=await heading.evaluate(el=>el.getBoundingClientRect().top);
    await toggle.focus();
    await page.keyboard.press('Enter');
    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
-   await page.keyboard.press('Enter');
+   assert.equal(await optionsPanel.isVisible(),true);
+   assert.ok(Math.abs(await heading.evaluate(el=>el.getBoundingClientRect().top)-initialTop)<=1);
+   await page.keyboard.press('Escape');
    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+   assert.equal(await optionsPanel.isVisible(),false);
    const compare=language==='ko'&&[390,1440].includes(width);
    if(compare){
     const name=width+'-'+theme;
