@@ -47,7 +47,7 @@ export function spotlightCopy(f,meta,ko){
  const name=g=>ko?(f[g.side+'Ko']||f[g.side]):f[g.side];
  const goals=g=>ko?g.count+'골':g.count+' goals';
  const stars=meta.stars||[];
- const lines=stars.map(g=>ko?name(g)+'의 '+g.name+'이(가) '+goals(g)+'을 기록했다.':g.name+' scored '+goals(g)+' for '+name(g)+'.');
+ const lines=stars.map(g=>ko?name(g)+' 소속 '+g.name+' 선수는 '+goals(g)+'을 기록했다.':g.name+' scored '+goals(g)+' for '+name(g)+'.');
  if(meta.maxGoals>=4)for(const side of ['home','away']){
   const n=f.result.score[side==='home'?0:1];
   if(n>=4)lines.push(ko?(f[side+'Ko']||f[side])+'는 '+n+'득점을 기록했다.':f[side]+' scored '+n+' goals.');
