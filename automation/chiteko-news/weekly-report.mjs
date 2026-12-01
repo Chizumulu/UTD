@@ -11,10 +11,15 @@ export function weeklyReports(snapshot,entries,now){
   const id='league:weekly-report-'+round,existing=entries.find(e=>e.id===id);
   const results=rows.filter(f=>f.resolved&&!f.postponed&&f.result);
   const dates=results.map(f=>f.date).filter(Boolean).sort();
-  const last=dates.at(-1);
-  const recent=last&&Date.parse(last+'T00:00:00+02:00')<=at&&Date.parse(last+'T00:00:00+02:00')>=at-7*86400000;
+  // An administrative result can be confirmed before its scheduled date. It must
+  // not hide a recent round merely because the last scheduled date is in the future.
+  const last=dates.filter(d=>Date.parse(d+'T00:00:00+02:00')<=at).at(-1);
+  const recent=last&&Date.parse(last+'T00:00:00+02:00')>=at-7*86400000;
   const complete=results.length===rows.length,clubMatch=results.find(f=>f.club);
-  if(!results.length||(!complete&&!clubMatch)){
+  // A substantially completed round is newsworthy even if the club's match is postponed.
+  // Never infer missing scores; label it a progress report until every result is verified.
+  const substantial=results.length>=2&&results.length*2>=rows.length;
+  if(!results.length||(!complete&&!clubMatch&&!substantial)){
    if(existing)out.push({id});continue;
   }
   if(!existing&&!recent)continue;

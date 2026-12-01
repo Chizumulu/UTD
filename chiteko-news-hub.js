@@ -1,6 +1,6 @@
 // The hub shares news rendering with the popup and mounts the existing weekly report.
 import {
- NEWS_LABELS,chitekoStories,createChitekoStoryRenderer,newsButton,newsText,renderChitekoMatchday,appendNewsPages,NEWS_PAGE_SIZE
+ NEWS_LABELS,chitekoStories,createChitekoStoryRenderer,newsButton,newsText,renderChitekoMatchday,appendNewsPages,NEWS_PAGE_SIZE,newsNewBadge
 } from './chiteko-news-popup.js';
 
 const categories=['all','club','league','faCup2627','mmbelwaCup','video'];
@@ -387,6 +387,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    }
    if(a.club)label.append(newsText('span','ctn-edition-club',t.club));
    if(a.status==='archived')label.append(newsText('span','ctn-archive-tag',labels.archived));
+   const badge=newsNewBadge(a,feed.preview===true);if(badge)label.append(badge);
    return label;
   }
   function storyLink(a){

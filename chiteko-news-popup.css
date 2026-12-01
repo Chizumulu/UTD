@@ -317,3 +317,8 @@
 }
 
 /* The publication masthead and toolbar use the shared content width on every device. */
+
+/* New story badge: no flashing layout or changes to article text. */
+.ctn-new-badge{display:inline-flex;align-items:center;flex:none;white-space:nowrap;font-size:10px;font-weight:800;line-height:1.2;padding:2px 4px;border-radius:3px;color:#fff;background:#b91c1c;letter-spacing:.02em;animation:ctn-new-pulse 2.2s ease-in-out infinite}
+@keyframes ctn-new-pulse{0%,100%{opacity:1}50%{opacity:.65}}
+@media(prefers-reduced-motion:reduce){.ctn-new-badge{animation:none}}

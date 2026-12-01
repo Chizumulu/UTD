@@ -25108,9 +25108,30 @@
       Array.isArray(feed.articles) && Array.isArray(feed.archive) ? feed : null;
   }
 
+  let chitekoNewTimer=null;
+  function syncChitekoNewBadge(feed) {
+    clearTimeout(chitekoNewTimer);chitekoNewTimer=null;
+    const now=Date.now();let latest=0;
+    if(feed&&!feed.preview){
+      for(const a of [...feed.articles,...feed.archive]){
+        if(!a||a.status==='held'||a.status==='withdrawn')continue;
+        const stamp=a.firstPublishedAt??(!Object.hasOwn(a,'firstPublishedAt')?a.publishedAt:null);
+        const time=stamp?Date.parse(stamp):NaN;
+        if(Number.isFinite(time)&&time<=now&&now-time<86400000)latest=Math.max(latest,time+86400000);
+      }
+    }
+    for(const button of document.querySelectorAll('#viewReportBtn,#moreSheetModal [data-view="report"]')){
+      let badge=button.querySelector('.ctn-nav-new');
+      if(latest&&!badge){badge=document.createElement('span');badge.className='ctn-nav-new';badge.textContent='NEW';button.append(badge);}
+      else if(!latest&&badge)badge.remove();
+    }
+    if(latest)chitekoNewTimer=setTimeout(()=>syncChitekoNewBadge(readChitekoFeed()),Math.max(0,latest-now));
+  }
   function syncChitekoNavigation() {
     const button = document.getElementById('viewReportBtn');
-    const news = !!readChitekoFeed();
+    const feed=readChitekoFeed();
+    syncChitekoNewBadge(feed);
+    const news = !!feed;
     const labels = news ? ['치테코 뉴스', 'Chiteko News'] : ['주차별 리포트', 'Weekly Report'];
     if (!button || button.dataset.ko === labels[0]) return;
     [button.dataset.ko,button.dataset.en] = labels;
@@ -25376,7 +25397,12 @@
     startLeagueLiveTicker();
 
     syncChitekoNavigation();
-
+    // Load and refresh the validated feed independently of popup snooze.
+    if(publicChitekoEnabled()&&!window.UTD_CHITEKO_NEWS_FEED){
+      void ensurePublicChitekoFeed();
+      setInterval(()=>{if(!document.hidden)void ensurePublicChitekoFeed();},300000);
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncChitekoNavigation();void ensurePublicChitekoFeed();}});
+    }
 
     const squadFormerDetailsEl = document.getElementById('squadFormerDetails');
     if (squadFormerDetailsEl) {

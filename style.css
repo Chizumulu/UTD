@@ -22847,3 +22847,11 @@ button.match-status:focus-visible {
     white-space: normal; overflow-wrap: anywhere;
   }
 }
+
+/* Compact navigation marker, independent of the optional news stylesheet. */
+.ctn-nav-new{display:inline-block;flex:none;font-size:9px;font-weight:800;line-height:1;padding:3px 4px;border-radius:3px;background:#b91c1c;color:#fff;letter-spacing:.02em;white-space:nowrap;animation:ctn-nav-new-pulse 2.2s ease-in-out infinite}
+#viewReportBtn,#moreSheetModal [data-view="report"]{position:relative}
+#viewReportBtn .ctn-nav-new{margin-inline-start:3px}
+#moreSheetModal [data-view="report"] .ctn-nav-new{position:absolute;inset-inline-end:4px;top:4px}
+@keyframes ctn-nav-new-pulse{0%,100%{opacity:1}50%{opacity:.65}}
+@media(prefers-reduced-motion:reduce){.ctn-nav-new{animation:none}}

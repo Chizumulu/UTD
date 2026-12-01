@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readSiteFile} from './site-source.mjs';
+import {snapshot} from './engine.mjs';
+import {emptyLedger,reconcile,readArticle} from './ledger.mjs';
+import {playerNameLocalizer,localizeArticleNames} from './player-names.mjs';
+import {newBadgeUntil} from '../../chiteko-news-popup.js';
+const source=readSiteFile(), names={directory:source.playerDirectory,aliases:source.nameAliases,squad:source.squadData};
+test('registered Korean names and exact aliases only',()=>{
+ const tr=playerNameLocalizer(names.directory,names.aliases,names.squad);
+ assert.equal(tr('DAVIE NGOMA 2골, Luke Jere 4골'),'데이비 응고마 2골, 루크 제레 4골');
+ assert.equal(tr('TONY MSUKWA의 골'),'토니 음수콰의 골');
+ assert.equal(tr('UNKNOWN PLAYER, XDAVIE NGOMA2'),'UNKNOWN PLAYER, XDAVIE NGOMA2');
+ const a={ko:{title:'DAVIE NGOMA 2골',subtitle:'LUKE JERE',paragraphs:['DAVIE NGOMA: 3.8% → 2.6%']},en:{title:'DAVIE NGOMA'},points:90};
+ const b=localizeArticleNames(a,tr);
+ assert.equal(b.ko.title,'데이비 응고마 2골');assert.equal(b.ko.paragraphs[0],'데이비 응고마: 3.8% → 2.6%');assert.deepEqual(b.en,a.en);assert.equal(b.points,a.points);
+ assert.deepEqual(localizeArticleNames(b,tr),b);
+});
+test('24h exact expiry, future timestamp, edits, unverified and preview',()=>{
+ const now=Date.parse('2026-12-02T00:00:00Z'),at=t=>new Date(t).toISOString();
+ const a={firstPublishedAt:at(now-86400000+1),updatedAt:at(now),status:'active'};
+ assert.equal(newBadgeUntil(a,false,now),now+1);
+ assert.equal(newBadgeUntil(a,false,now+1),0);
+ assert.equal(newBadgeUntil({...a,firstPublishedAt:null,publishedAt:at(now)},false,now),0);
+ assert.equal(newBadgeUntil({...a,firstPublishedAt:at(now+1)},false,now),0);
+ assert.equal(newBadgeUntil(a,true,now),0);
+ assert.equal(newBadgeUntil({...a,status:'held'},false,now),0);
+ assert.equal(newBadgeUntil({...a,status:'archived'},false,now),now+1);
+});
+test('existing news localization preserves publication age, locked model and English; replay is stable',()=>{
+ const A='2026-12-01T10:00:00.000Z',B='2026-12-01T11:00:00.000Z',C='2026-12-01T12:00:00.000Z',D='2026-12-01T13:00:00.000Z';
+ const s=snapshot(source,{observedAt:B});
+ const f=s.facts.find(f=>f.competition==='league'&&f.result?.kind==='score'&&f.id.includes('chihame-all-stars-fc.raiply-fc'));
+ assert.ok(f);
+ const before={...s,observedAt:A,cutoff:A,facts:s.facts.map(x=>x.id===f.id?{...x,result:null}:x)};
+ const current={...s,cutoff:A,promotion:{scores:{[f.id]:90},impacts:{[f.id]:{before:3.8,after:2.6,delta:-1.2,safeBefore:null,safeAfter:null,easyBefore:13,easyAfter:13,iterations:4000,observedAt:B}}}};
+ const opts={teams:source.leagueData,sourceComplete:true};
+ const base=reconcile(emptyLedger(),before,{...opts,acceptedAt:A});
+ const old=reconcile(base,current,{...opts,acceptedAt:B});
+ const a=readArticle(old,f.id);
+ const migrated=reconcile(old,{...current,observedAt:C},{...opts,acceptedAt:C,playerNames:names});
+ const b=readArticle(migrated,f.id);
+ assert.match(b.ko.title,/데이비 응고마/);assert.equal(b.publishedAt,a.publishedAt);assert.equal(b.visibleSince,a.visibleSince);assert.deepEqual(b.en,a.en);assert.equal(b.points,a.points);assert.match(b.ko.paragraphs.join(' '),/3.8% → 2.6%/);
+ const again=reconcile(migrated,{...current,observedAt:D},{...opts,acceptedAt:D,playerNames:names});
+ assert.deepEqual(readArticle(again,f.id),b);
+});

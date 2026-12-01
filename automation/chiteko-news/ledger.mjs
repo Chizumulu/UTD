@@ -2,6 +2,7 @@
 import {fingerprint,diff,youtubeId,fixtureKickoff,importance,correctionAffectsCompetition} from './engine.mjs';
 import {reviewedMatchEvents,missingClubEvents} from './match-backfill.mjs';
 import {renderArticle} from './article.mjs';
+import {playerNameLocalizer,localizeArticleNames} from './player-names.mjs';
 import {isRoundup,scheduleRoundups} from './schedule-roundup.mjs';
 import {isWeeklyReport,weeklyReports} from './weekly-report.mjs';
 import {analysisCandidates,renderAnalysis,nextClubFixture,revisedFormTeams,leagueCorrectionChangesRank} from './analysis.mjs';
@@ -39,7 +40,7 @@ function hold(s,e,reason,now,status='held'){
  e.history.push({at:now,action:status,reason,article:e.article,sourceFact:e.sourceFact});
  e.status=status;e.reason=reason;e.updatedAt=now;
 }
-function put(s,entry,article,now,phase,{milestone=false}={}){
+function putRaw(s,entry,article,now,phase,{milestone=false}={}){
  if(!validId(article.id)||!validId(article.sourceFactId)||!TTL_MS[article.importance])throw Error('Invalid article candidate');
  if(!entry){
   entry={id:article.id,sourceFactId:article.sourceFactId,status:'active',reason:null,publishedAt:now,updatedAt:now,visibleSince:now,phases:[phase],article,history:[]};
@@ -102,13 +103,15 @@ function promotionContext(snapshot,entry,f){
  if(!lock||lock.key!==promotionResultKey(f))return snapshot;
  return {...snapshot,promotion:{...snapshot.promotion,scores:{...snapshot.promotion?.scores,[f.id]:lock.score},impacts:{...snapshot.promotion?.impacts,[f.id]:lock.impact}}};
 }
-export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,approvedAliases=[],confirmedWithdrawals=[],reviewedMatches=[],recoverMissingClub=false,editorialReports=false}={}){
+export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,approvedAliases=[],confirmedWithdrawals=[],reviewedMatches=[],recoverMissingClub=false,editorialReports=false,playerNames=null}={}){
  assertLedger(state);validateSnapshot(next);
  if(sourceComplete!==true)throw Error('Complete source confirmation required');
  if(!utc(acceptedAt)||acceptedAt<next.observedAt||(state.updatedAt&&acceptedAt<state.updatedAt))throw Error('Invalid or stale acceptedAt');
  if(state.snapshot&&(next.cutoff!==state.snapshot.cutoff||next.observedAt<state.snapshot.observedAt))throw Error('Stale snapshot');
  if(state.snapshot&&next.observedAt===state.snapshot.observedAt&&!eq(next,state.snapshot))throw Error('Conflicting observation at same time');
  const s=clone(state),prior=state.snapshot;
+ const translate=playerNames?playerNameLocalizer(playerNames.directory,playerNames.aliases,playerNames.squad):null;
+ const put=(s,e,a,...args)=>putRaw(s,e,translate?localizeArticleNames(a,translate):a,...args);
  if(!prior){if(reviewedMatches.length||approvedAliases.length||confirmedWithdrawals.length)throw Error('Baseline cannot migrate or withdraw');s.snapshot=clone(next);s.revision++;s.updatedAt=acceptedAt;return assertLedger(s);}
  const oldMap=factMap(prior),newMap=factMap(next);
  const confirmed=new Set(confirmedWithdrawals);
@@ -251,6 +254,15 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   const entry=findEntry(s,group.id);
   if(!group.article){if(entry)hold(s,entry,'roundup-no-longer-current',acceptedAt,'archived');continue;}
   put(s,entry,group.article,acceptedAt,'schedule-roundup');
+ }
+ // Localization is a spelling-only revision; preserve the published model, ID and exposure age.
+ if(translate){
+  for(const e of s.articles.filter(e=>['active','archived'].includes(e.status))){
+   const article=localizeArticleNames(e.article,translate);
+   if(eq(article,e.article))continue;
+   e.history.push({at:acceptedAt,action:'revision',article:e.article,sourceFact:e.sourceFact,status:e.status});
+   e.article=article;e.updatedAt=acceptedAt;
+  }
  }
  s.articles.sort(byId);s.aliases.sort((a,b)=>cmp(a.source,b.source));s.review.sort((a,b)=>cmp(a.id,b.id)||cmp(a.reason,b.reason));
  // Preserve the last accepted observation for ordering/CAS even when content is unchanged.
