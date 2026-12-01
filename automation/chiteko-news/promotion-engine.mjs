@@ -89,11 +89,13 @@ export function promotionEvidence(next,previous,teams,engines){
    try{
     const control={...next,facts:next.facts.map(x=>x.id===f.id?beforeFacts.get(f.id):x)};
     const before=engines.simulate(control,teams);
+    const controlScores=relevance(control,teams,before.path);
+    scores[f.id]=Math.max(scores[f.id]||25,controlScores[f.id]||25);
     const delta=Math.round((after.pct-before.pct)*10)/10;
     const flipped=(safe(before)===null)!==(safe(after)===null);
     const pathChanged=safe(before)!==safe(after)||easy(before)!==easy(after);
     scores[f.id]=f.club?100:Math.min(96,Math.max(scores[f.id]||25,flipped||Math.abs(delta)>=5?90:Math.abs(delta)>=2||pathChanged?60:25));
-    impacts[f.id]={before:before.pct,after:after.pct,delta,safeBefore:safe(before),safeAfter:safe(after),easyBefore:easy(before),easyAfter:easy(after),iterations:ITERATIONS};
+    impacts[f.id]={before:before.pct,after:after.pct,delta,safeBefore:safe(before),safeAfter:safe(after),easyBefore:easy(before),easyAfter:easy(after),iterations:ITERATIONS,observedAt:next.observedAt};
    }catch{/* A failed counterfactual cannot block news or fabricate percentages. */}
   }
   // Preserve the result-time comparison only while the official result is unchanged.
@@ -110,8 +112,9 @@ export function promotionEvidence(next,previous,teams,engines){
 export function promotionCopy(impact,ko){
  if(!impact)return [];
  const fmt=n=>n.toFixed(1)+'%';
+ const asOf=impact.observedAt?impact.observedAt.slice(0,10):null;
  const path=n=>n===null?(ko?'검증된 경로 없음':'no verified path'):n+(ko?'점':' pts');
- return [ko?'동일한 다른 경기 결과를 유지한 모델 비교('+impact.iterations+'회 시뮬레이션): 치주물루 승격 확률 '+fmt(impact.before)+' → '+fmt(impact.after)+' ('+(impact.delta>=0?'+':'')+impact.delta.toFixed(1)+'%p). 실제 확률을 보장하지 않는다.':
- 'Model comparison holding other registered results fixed ('+impact.iterations+' simulations): Chizumulu promotion probability '+fmt(impact.before)+' → '+fmt(impact.after)+' ('+(impact.delta>=0?'+':'')+impact.delta.toFixed(1)+' percentage points). This is not a guarantee.',
+ return [ko?'동일한 다른 경기 결과를 유지한 모델 비교('+impact.iterations+'회 시뮬레이션'+(asOf?', '+asOf+' UTC 기준':'')+'): 치주물루 승격 확률 '+fmt(impact.before)+' → '+fmt(impact.after)+' ('+(impact.delta>=0?'+':'')+impact.delta.toFixed(1)+'%p). 실제 확률을 보장하지 않는다.':
+ 'Model comparison holding other registered results fixed ('+impact.iterations+' simulations'+(asOf?', as of '+asOf+' UTC':'')+'): Chizumulu promotion probability '+fmt(impact.before)+' → '+fmt(impact.after)+' ('+(impact.delta>=0?'+':'')+impact.delta.toFixed(1)+' percentage points). This is not a guarantee.',
  ...(impact.safeBefore!==impact.safeAfter||impact.easyBefore!==impact.easyAfter?[ko?'패스 파인더 필요 추가 승점: 안전 경로 '+path(impact.safeBefore)+' → '+path(impact.safeAfter)+', 쉬운 경로 '+path(impact.easyBefore)+' → '+path(impact.easyAfter)+'.':'Path Finder additional points: safe route '+path(impact.safeBefore)+' → '+path(impact.safeAfter)+', easier route '+path(impact.easyBefore)+' → '+path(impact.easyAfter)+'.']:[])];
 }
