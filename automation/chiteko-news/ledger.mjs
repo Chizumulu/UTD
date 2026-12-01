@@ -259,6 +259,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  ]){
   const e=findEntry(s,report.id);
   if(e?.status==='withdrawn')continue;
+  if(e&&report.article&&['active','archived'].includes(e.status)&&eq(e.article,report.article))continue;
   if(!report.article){if(e)hold(s,e,'period-report-evidence-incomplete',acceptedAt);continue;}
   const status=e?.status,reason=e?.reason;
   put(s,e,report.article,acceptedAt,report.article.type);

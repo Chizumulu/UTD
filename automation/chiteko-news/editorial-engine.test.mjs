@@ -143,4 +143,12 @@ test('a completed local month uses actual fixtures, limits recovery, and keeps i
  const later='2026-12-10T08:00:00.000Z';
  assert.deepEqual(monthlyReports(current,[],later),[]);
  assert.deepEqual(monthlyReports(current,entries,later),[month]);
+ const before=snapshot(data,{observedAt:'2026-12-01T16:00:00.000Z'});
+ const baseline=reconcile(emptyLedger(),before,{acceptedAt:before.observedAt,teams,sourceComplete:true});
+ const accepted=snapshot(data,{previous:before,observedAt:date});
+ const ledger=reconcile(baseline,accepted,{acceptedAt:date,teams,sourceComplete:true,editorialReports:true});
+ const row=ledger.articles.find(e=>e.id===month.id);
+ row.status='archived';
+ const replay=reconcile(ledger,accepted,{acceptedAt:date,teams,sourceComplete:true,editorialReports:true});
+ assert.deepEqual(replay,ledger);
 });
