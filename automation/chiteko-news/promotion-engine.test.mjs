@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {snapshot,importance,CLUB} from './engine.mjs';
 import {readSiteFile} from './site-source.mjs';
-import {localPromotionEngines,promotionEvidence,promotionCopy} from './promotion-engine.mjs';
+import {localPromotionEngines,promotionEvidence,promotionCopy,promotionImpactPoints} from './promotion-engine.mjs';
 import {renderArticle} from './article.mjs';
 import {emptyLedger,reconcile,readArticle} from './ledger.mjs';
 const A='2026-12-01T10:00:00.000Z',B='2026-12-01T11:00:00.000Z',C='2026-12-01T12:00:00.000Z';
@@ -56,5 +56,25 @@ test('actual news publication and archive reprioritization retain permanent iden
  const updated=reconcile(ledger,{...context,observedAt:C,promotion:{...context.promotion,scores:{[recent.id]:25}}},{acceptedAt:C,sourceComplete:true,teams});
  const b=readArticle(updated,recent.id);
  assert.equal(b.publishedAt,a.publishedAt);assert.equal(b.visibleSince,a.visibleSince);assert.equal(b.id,a.id);
- assert.ok(b.points<a.points);
+ assert.equal(b.points,a.points);
+ assert.deepEqual(b.ko,a.ko);assert.deepEqual(b.en,a.en);assert.equal(b.updatedAt,a.updatedAt);
+ const changedImpact={...context.promotion.impacts[recent.id],before:40,after:43,delta:3,observedAt:C};
+ const restarted=reconcile(JSON.parse(JSON.stringify(ledger)),{...context,observedAt:C,promotion:{...context.promotion,scores:{[recent.id]:25},impacts:{[recent.id]:changedImpact}}},{acceptedAt:C,sourceComplete:true,teams});
+ assert.deepEqual(readArticle(restarted,recent.id),a);
+ const legacy=reconcile(base,{...current,observedAt:B},{acceptedAt:B,sourceComplete:true,teams});
+ const migrated=reconcile(legacy,{...context,observedAt:C},{acceptedAt:C,sourceComplete:true,teams});
+ const old=readArticle(legacy,recent.id),newlyRanked=readArticle(migrated,recent.id);
+ assert.deepEqual(newlyRanked.ko,old.ko);assert.deepEqual(newlyRanked.en,old.en);
+ assert.equal(newlyRanked.publishedAt,old.publishedAt);assert.ok(newlyRanked.points>=90);
+ const again=reconcile(migrated,{...context,observedAt:'2026-12-01T13:00:00.000Z',promotion:{...context.promotion,scores:{[recent.id]:25}}},{acceptedAt:'2026-12-01T13:00:00.000Z',sourceComplete:true,teams});
+ assert.deepEqual(readArticle(again,recent.id),newlyRanked);
+});
+
+test('absolute 1 percentage point boundary, raw precision and safe-path flips',()=>{
+ const same={safeBefore:12,safeAfter:12,easyBefore:6,easyAfter:6};
+ for(const delta of [1,-1,1.01,-1.01])assert.equal(promotionImpactPoints({...same,delta}),90);
+ for(const delta of [0,.9,-.9])assert.equal(promotionImpactPoints({...same,delta}),25);
+ assert.equal(promotionImpactPoints({...same,delta:1,deltaExact:.975}),25);
+ assert.equal(promotionImpactPoints({...same,delta:0,safeAfter:null}),90);
+ assert.equal(promotionImpactPoints({...same,delta:0,easyAfter:7}),60);
 });
