@@ -2,6 +2,7 @@
 import {fingerprint,diff,youtubeId,fixtureKickoff,importance,correctionAffectsCompetition} from './engine.mjs';
 import {reviewedMatchEvents,missingClubEvents} from './match-backfill.mjs';
 import {renderArticle} from './article.mjs';
+import {playerNameLocalizer,localizeArticleNames} from './player-names.mjs';
 import {isRoundup,scheduleRoundups} from './schedule-roundup.mjs';
 import {isWeeklyReport,weeklyReports} from './weekly-report.mjs';
 import {analysisCandidates,renderAnalysis,nextClubFixture,revisedFormTeams,leagueCorrectionChangesRank} from './analysis.mjs';
@@ -102,7 +103,7 @@ function promotionContext(snapshot,entry,f){
  if(!lock||lock.key!==promotionResultKey(f))return snapshot;
  return {...snapshot,promotion:{...snapshot.promotion,scores:{...snapshot.promotion?.scores,[f.id]:lock.score},impacts:{...snapshot.promotion?.impacts,[f.id]:lock.impact}}};
 }
-export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,approvedAliases=[],confirmedWithdrawals=[],reviewedMatches=[],recoverMissingClub=false,editorialReports=false}={}){
+export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,approvedAliases=[],confirmedWithdrawals=[],reviewedMatches=[],recoverMissingClub=false,editorialReports=false,playerNames=null}={}){
  assertLedger(state);validateSnapshot(next);
  if(sourceComplete!==true)throw Error('Complete source confirmation required');
  if(!utc(acceptedAt)||acceptedAt<next.observedAt||(state.updatedAt&&acceptedAt<state.updatedAt))throw Error('Invalid or stale acceptedAt');
@@ -251,6 +252,16 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   const entry=findEntry(s,group.id);
   if(!group.article){if(entry)hold(s,entry,'roundup-no-longer-current',acceptedAt,'archived');continue;}
   put(s,entry,group.article,acceptedAt,'schedule-roundup');
+ }
+ // Localization is a spelling-only revision; preserve the published model, ID and exposure age.
+ if(playerNames){
+  const translate=playerNameLocalizer(playerNames.directory,playerNames.aliases,playerNames.squad);
+  for(const e of s.articles.filter(e=>['active','archived'].includes(e.status))){
+   const article=localizeArticleNames(e.article,translate);
+   if(eq(article,e.article))continue;
+   e.history.push({at:acceptedAt,action:'revision',article:e.article,sourceFact:e.sourceFact,status:e.status});
+   e.article=article;e.updatedAt=acceptedAt;
+  }
  }
  s.articles.sort(byId);s.aliases.sort((a,b)=>cmp(a.source,b.source));s.review.sort((a,b)=>cmp(a.id,b.id)||cmp(a.reason,b.reason));
  // Preserve the last accepted observation for ordering/CAS even when content is unchanged.
