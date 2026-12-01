@@ -93,7 +93,7 @@ try{
    localStorage.setItem('nrfa-matchday-popup-hide-date',date);
    localStorage.setItem('nyPromptDismissedAt',String(Date.now()));
    localStorage.setItem('nrfa-theme',theme);
-   if(feed&&!notice)localStorage.setItem(newsKey,String(Date.now()+7*86400000));
+   if(feed&&!notice)localStorage.setItem(newsKey,String(Date.parse(date+'T10:00:00Z')+7*86400000));
   },{feed,notice,newsKey,date,theme});
   const page=await context.newPage(),faults=[],requests=[],reportRequests=[];
   page.on('pageerror',error=>faults.push(error.message));
