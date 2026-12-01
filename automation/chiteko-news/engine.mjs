@@ -199,7 +199,7 @@ export function snapshot(input,{previous=null,observedAt}={}){
   return {version:1,cutoff,observedAt:at,facts:[...matches,...videos].sort(byKey),issues,editorial};
 }
 
-export function importance(type,f,{impact=false,editorial=null}={}){
+export function importance(type,f,{impact=false,editorial=null,promotion=null}={}){
   const scores={result:[48,96],qualifier:[72,100],correction:[23,86],withdrawal:[20,76],
     schedule:[35,94],fixture:[30,92],scorers:[32,89],lineup:[32,90],
     video:[39,53],highlight:[45,70],'video-update':[18,28]};
@@ -209,10 +209,13 @@ export function importance(type,f,{impact=false,editorial=null}={}){
     else if(editorial.cupRelevance==='related')points=Math.min(69,Math.max(45,points));
     else points=Math.min(39,points);
   }
+  const relevance=promotion?.scores?.[f?.id];
+  const dynamic=f?.competition==='league'&&Number.isFinite(relevance)&&['result','correction','scorers','schedule','fixture','lineup'].includes(type);
+  if(dynamic)points=f.club?100:Math.min(96,relevance+(impact&&type==='correction'?5:0));
   if(f?.competition==='league'&&editorial&&f.result?.kind==='score'&&['result','correction','scorers'].includes(type)){
     const max=Math.max(0,...(editorial.stars||[]).map(g=>g.count));
     const bonus=(editorial.maxGoals>=4?8:0)+(max>=4?22:max===3?16:max===2?7:0);
-    points=Math.min(f.club?100:82,Math.max(points,type==='scorers'?48:0)+bonus);
+    points=Math.min(f.club?100:dynamic?96:82,Math.max(points,dynamic?0:type==='scorers'?48:0)+bonus);
   }
   return {points,level:points>=70?'high':points>=40?'medium':'low'};
 }
