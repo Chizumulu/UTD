@@ -47,7 +47,7 @@ export async function runProduction(env=process.env){
     const missing=missingClubEvents(facts,checkpoint.ledger,input.observedAt);
     console.log(JSON.stringify({event:'chiteko-source-coverage',registered:input.evidence.fixtureCount,
      historical:checkpoint.ledger.articles.length,missingClub:missing.map(event=>event.id)}));
-    return {...input,recoverMissingClub:true,reviewedMatches:reviewedRecoveryRequests(facts,checkpoint.ledger,input.observedAt)};
+    return {...input,recoverMissingClub:true,editorialReports:true,reviewedMatches:reviewedRecoveryRequests(facts,checkpoint.ledger,input.observedAt)};
    },
    publish:createProductionPublisher({enabled:true,token:cfg.publishToken}),
    verify:s=>reconcilePagesPublication(s,{token:cfg.readToken}),
