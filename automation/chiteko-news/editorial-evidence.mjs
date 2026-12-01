@@ -33,7 +33,7 @@ export function cupRelevance(cup,teams){
  const visit=id=>{if(related.has(id)||mine.has(id))return;related.add(id);for(const p of links(byId.get(id)||{}))visit(p);};
  for(const m of rows)if(path.has(m.id))for(const p of links(m))visit(p);
  const league=new Set(teams.map(t=>key(t.nameEn)));
- return m=>club(m.home)||club(m.away)?'club':league.has(key(m.home))||league.has(key(m.away))||related.has(m.id)?'related':'other';
+ return m=>club(m.home)||club(m.away)?'club':league.has(key(m.home))||league.has(key(m.away))||related.has(m.id)||path.has(m.id)?'related':'other';
 }
 export function leagueSpotlight(row,match){
  if(row.result?.kind!=='score'||row.postponed||!row.resolved)return null;
