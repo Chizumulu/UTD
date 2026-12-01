@@ -75,6 +75,31 @@ export function renderChitekoMatchday(matchday,lang,{editorial=false}={}){
   section.append(grid);return section;
  }
 
+// A NEW mark is tied to verified first publication, not edits or visibility.
+let newBadgeTimer=null,newBadgeDeadline=Infinity;
+export function newBadgeUntil(a,preview=false,now=Date.now()){
+ if(preview||!a||a.status==='held'||a.status==='withdrawn')return 0;
+ const stamp=a.firstPublishedAt??(!Object.hasOwn(a,'firstPublishedAt')?a.publishedAt:null);
+ const time=stamp?Date.parse(stamp):NaN;
+ return Number.isFinite(time)&&time<=now&&now-time<86400000?time+86400000:0;
+}
+function scheduleBadgeExpiry(deadline){
+ if(deadline>=newBadgeDeadline)return;
+ clearTimeout(newBadgeTimer);newBadgeDeadline=deadline;
+ newBadgeTimer=setTimeout(()=>{
+  newBadgeDeadline=Infinity;newBadgeTimer=null;
+  const now=Date.now();
+  for(const node of document.querySelectorAll('.ctn-new-badge[data-new-until]')){
+   const end=Number(node.dataset.newUntil);
+   if(end<=now)node.remove();else scheduleBadgeExpiry(end);
+  }
+ },Math.max(0,deadline-Date.now()));
+}
+export function newsNewBadge(a,preview=false){
+ const end=newBadgeUntil(a,preview);if(!end)return null;
+ const badge=newsText('span','ctn-new-badge','NEW');badge.dataset.newUntil=String(end);
+ scheduleBadgeExpiry(end);return badge;
+}
 export function createChitekoStoryRenderer({language:lang,preview=false,crestByTeam={},clubCrest='./dd.svg',allowThumbnails=true}){
  const label=a=>a.competition==='video'?(lang==='ko'?'영상':'Video'):NEWS_LABELS[lang][a.competition];
  function visual(a,large=false){
@@ -99,7 +124,7 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   if(a.updatedAt!==acceptedAt)add(t.edit,a.updatedAt);
   return el;
  }
- function tags(a){const el=newsText('div','ctn-tags');el.append(newsText('span','ctn-category',label(a)),newsText('span','ctn-priority',NEWS_LABELS[lang][a.importance]));if(a.club)el.append(newsText('span','ctn-club',NEWS_LABELS[lang].club));return el;}
+ function tags(a){const el=newsText('div','ctn-tags');el.append(newsText('span','ctn-category',label(a)),newsText('span','ctn-priority',NEWS_LABELS[lang][a.importance]));if(a.club)el.append(newsText('span','ctn-club',NEWS_LABELS[lang].club));const badge=newsNewBadge(a,preview);if(badge)el.append(badge);return el;}
  function row(a,hero=false,onOpen){const t=NEWS_LABELS[lang],copy=a[lang],el=newsText('article','ctn-story'+(hero?' ctn-hero':''));
   el.append(visual(a,hero));const body=newsText('div','ctn-story-body');body.append(tags(a),newsText(hero?'h3':'h4','ctn-story-title',copy.title),newsText('p','ctn-subtitle',copy.subtitle),meta(a));
   if(hero)body.append(newsText('p','ctn-excerpt',copy.paragraphs[0]||''));
