@@ -113,11 +113,31 @@ export function promotionEvidence(next,previous,teams,engines){
  }catch{return fallback;}
 }
 export function promotionCopy(impact,ko){
- if(!impact)return [];
+ if(!impact||![impact.before,impact.after].every(n=>Number.isFinite(n)&&n>=0&&n<=100))return [];
  const fmt=n=>n.toFixed(1)+'%';
- const asOf=impact.observedAt?impact.observedAt.slice(0,10):null;
- const path=n=>n===null?(ko?'검증된 경로 없음':'no verified path'):n+(ko?'점':' pts');
- return [ko?'동일한 다른 경기 결과를 유지한 모델 비교('+impact.iterations+'회 시뮬레이션'+(asOf?', '+asOf+' UTC 기준':'')+'): 치주물루 승격 확률 '+fmt(impact.before)+' → '+fmt(impact.after)+' ('+(impact.delta>=0?'+':'')+impact.delta.toFixed(1)+'%p). 발행 당시 모델 추정치이며 표본 오차가 있어 작은 차이를 확정적인 변화로 볼 수 없다.':
- 'Model comparison holding other registered results fixed ('+impact.iterations+' simulations'+(asOf?', as of '+asOf+' UTC':'')+'): Chizumulu promotion probability '+fmt(impact.before)+' → '+fmt(impact.after)+' ('+(impact.delta>=0?'+':'')+impact.delta.toFixed(1)+' percentage points). This is a model estimate at publication; small differences may reflect sampling error.',
- ...(impact.safeBefore!==impact.safeAfter||impact.easyBefore!==impact.easyAfter?[ko?'패스 파인더 필요 추가 승점: 안전 경로 '+path(impact.safeBefore)+' → '+path(impact.safeAfter)+', 쉬운 경로 '+path(impact.easyBefore)+' → '+path(impact.easyAfter)+'.':'Path Finder additional points: safe route '+path(impact.safeBefore)+' → '+path(impact.safeAfter)+', easier route '+path(impact.easyBefore)+' → '+path(impact.easyAfter)+'.']:[])];
+ const point=n=>n+(ko?'점':n===1?' point':' points');
+ const meaningful=Math.abs(impact.after-impact.before)>=1;
+ const after=ko?'같은 경기 조건으로 시즌을 다시 계산한 결과, 치주물루의 승격 확률은 '+fmt(impact.after)+'였다.':
+  'With the other registered results held fixed, the model puts Chizumulu’s promotion chances at '+fmt(impact.after)+'.';
+ const comparison=meaningful?(ko?'이 경기 결과를 반영하기 전 같은 조건의 추정치는 '+fmt(impact.before)+'였다.':
+  'Under the same assumptions, the estimate without the updated result was '+fmt(impact.before)+'.'):'';
+ const precision=ko?'남은 일정에 대한 모형 추정으로, 확정된 승격 여부와는 구분된다.':
+  'That estimate is conditional on the remaining schedule.';
+ const out=[ [after,comparison,precision].filter(Boolean).join(' ') ];
+ if(Number.isSafeInteger(impact.safeAfter)&&impact.safeAfter>=0){
+  const current=ko?'모델에서 찾은 승격 보장 경로에는 추가 승점 '+point(impact.safeAfter)+'이 필요하다.':
+   'The model identified a route requiring '+point(impact.safeAfter)+' more to guarantee promotion in its scenarios.';
+  const previous=Number.isSafeInteger(impact.safeBefore)&&impact.safeBefore!==impact.safeAfter?
+   (ko?' 이 경기 결과를 반영하기 전에는 추가 승점 '+point(impact.safeBefore)+'이 필요했다.':
+    ' That route previously required '+point(impact.safeBefore)+' more.'):'';
+  out.push(current+previous);
+ }else if(impact.safeBefore!==null&&impact.safeAfter===null){
+  out.push(ko?'이번 계산에서는 승격을 보장하는 승점 조합을 확인하지 못했다. 다른 팀 결과에 따라 가능한 경우는 남아 있을 수 있다.':
+   'The model did not identify a route that guarantees promotion. Other results could still leave a route open.');
+ }
+ if(impact.safeAfter===null&&Number.isSafeInteger(impact.easyAfter)&&impact.easyAfter>=0){
+  out.push(ko?'다른 팀의 결과가 유리하게 맞물린 경우에는 추가 승점 '+point(impact.easyAfter)+'으로 승격하는 조합이 나왔다.':
+   'In a favourable combination of other results, the model finds a path to promotion with '+point(impact.easyAfter)+' more.');
+ }
+ return out;
 }

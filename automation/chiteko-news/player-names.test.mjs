@@ -40,7 +40,7 @@ test('existing news localization preserves publication age, locked model and Eng
  const a=readArticle(old,f.id);
  const migrated=reconcile(old,{...current,observedAt:C},{...opts,acceptedAt:C,playerNames:names});
  const b=readArticle(migrated,f.id);
- assert.match(b.ko.title,/데이비 응고마/);assert.equal(b.publishedAt,a.publishedAt);assert.equal(b.visibleSince,a.visibleSince);assert.deepEqual(b.en,a.en);assert.equal(b.points,a.points);assert.match(b.ko.paragraphs.join(' '),/3.8% → 2.6%/);
+ assert.match(b.ko.title,/데이비 응고마/);assert.equal(b.publishedAt,a.publishedAt);assert.equal(b.visibleSince,a.visibleSince);assert.deepEqual(b.en,a.en);assert.equal(b.points,a.points);assert.match(b.ko.paragraphs.join(' '),/2\.6%.*3\.8%/);
  const again=reconcile(migrated,{...current,observedAt:D},{...opts,acceptedAt:D,playerNames:names});
  assert.deepEqual(readArticle(again,f.id),b);
 });

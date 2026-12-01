@@ -158,6 +158,9 @@ writeFileSync(join(output,splitCompare.file),splitCompare.code);
 writeFileSync(join(output,splitExport.file),splitExport.code);
 // Version the hub's static popup dependency as well as its dynamic entry points.
 const newsHubPath=join(output,'chiteko-news-hub.js');
+const newsPopupPath=join(output,'chiteko-news-popup.js');
+const feedVersion=createHash('sha256').update(readFileSync(join(output,'chiteko-public-feed.js'))).digest('hex').slice(0,16);
+writeFileSync(newsPopupPath,readFileSync(newsPopupPath,'utf8').replace("'./chiteko-public-feed.js'","'./chiteko-public-feed.js?v="+feedVersion+"'"));
 const popupVersion=createHash('sha256').update(readFileSync(join(output,'chiteko-news-popup.js'))).digest('hex').slice(0,16);
 writeFileSync(newsHubPath,readFileSync(newsHubPath,'utf8').replace("'./chiteko-news-popup.js'","'./chiteko-news-popup.js?v="+popupVersion+"'"));
 await minifyPagesAssets(output);

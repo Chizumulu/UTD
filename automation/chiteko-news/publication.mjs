@@ -49,7 +49,7 @@ function pendingStage(state){
 function stripArticle(a){
  // Explicit public allowlist; never serialize history, review records, aliases, or evidence payloads.
  return {id:a.id,status:a.status,type:a.type,competition:a.competition,club:!!a.club,importance:a.importance,points:a.points,
-  publishedAt:a.publishedAt,updatedAt:a.updatedAt,visibleSince:a.visibleSince,ko:a.ko,en:a.en,links:a.links||[],teams:a.teams||[],eventDate:a.eventDate||null,videoUploadedAt:a.videoUploadedAt||null};
+  publishedAt:a.publishedAt,updatedAt:a.updatedAt,visibleSince:a.visibleSince,ko:a.ko,en:a.en,...(a.figures?.length?{figures:a.figures}:{}),links:a.links||[],teams:a.teams||[],eventDate:a.eventDate||null,videoUploadedAt:a.videoUploadedAt||null};
 }
 export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observedAt,rss,reviewedBackfill,reviewedMatches=[],recoverMissingClub=false,editorialReports=false,promotionEnabled=false,promotionEngines=null,sourceComplete=false,verifyAncestry}={}){
  validateCheckpoint(state);

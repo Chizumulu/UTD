@@ -132,7 +132,7 @@ export function snapshot(input,{previous=null,observedAt}={}){
   const at=iso(observedAt);if(!at)throw Error('Explicit observedAt required');
   if(previous && (previous.version!==1 || !Array.isArray(previous.facts) || !iso(previous.cutoff) || at<previous.observedAt))throw Error('Invalid or stale predecessor');
   const cutoff=previous?.cutoff||at;
-  const issues=[],rows=[],links=new Map(),roundClub=new Map(),editorial={};
+  const issues=[],rows=[],links=new Map(),roundClub=new Map(),advancement=[],editorial={};
   const previousFuture=new Map((previous?.issues||[]).filter(x=>x.code==='future-match-score').map(x=>[x.id,x.evidenceHash]));
   const knownTeams=new Set((input.leagueData||[]).map(t=>t.nameEn));
   const link=(url,id)=>{const v=youtubeId(url);if(!v)return;const set=links.get(v)||new Set();set.add(id);links.set(v,set);};
@@ -163,11 +163,21 @@ export function snapshot(input,{previous=null,observedAt}={}){
         const row=matchFact(m,{id,competition:cup.id,round,cup:true,observedAt:at,issues,previousFuture});
         rows.push(row);
         editorial[id]={cupRelevance:relevance(m)};
+        for(const side of ['home','away']){
+          const from=m[side+'WinnerOf'];
+          if(idOK(from))advancement.push({from:cup.id+':'+from,to:id,side});
+        }
         if(row.club)link(m.highlight,id);
       }
     }
   }
   const matches=uniqueFacts(rows,issues);
+  const byId=new Map(matches.map(m=>[m.id,m]));
+  for(const {from,to,side} of advancement){
+    const match=byId.get(from),next=byId.get(to);
+    if(!match?.resolved||!match.result?.winner||!next?.resolved||next[side]!==match[match.result.winner])continue;
+    (editorial[from].confirmedNext??=[]).push(to);
+  }
   const validIds=new Set(matches.filter(m=>m.club).map(m=>m.id));
   for(const [round,url] of Object.entries(input.matchHighlights||{})){
     const ids=[...new Set(roundClub.get(round)||[])].filter(id=>validIds.has(id));

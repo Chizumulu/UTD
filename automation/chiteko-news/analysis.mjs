@@ -1,3 +1,4 @@
+import editorial from '../../report.js';
 // 3-D: pure league analysis and bilingual feature candidates. Never publishes.
 import {CLUB,fingerprint,fixtureKickoff} from './engine.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
@@ -97,10 +98,10 @@ export function nextClubFixture(snapshot,now=snapshot.observedAt){
 }
 
 // All ranking movement is between accepted data snapshots, not necessarily matchdays.
-export function analysisCandidates(before,after,teams){
+export function analysisCandidates(before,after,teams,{prior=null,current=null}={}){
  if(!before||!after)return [];
  if(before.cutoff!==after.cutoff||after.observedAt<before.observedAt)throw Error('Snapshot lineage mismatch');
- const a=analyzeLeague(before,teams),b=analyzeLeague(after,teams);
+ const a=prior||analyzeLeague(before,teams),b=current||analyzeLeague(after,teams);
  if(!a.complete||!b.complete||b.table.length<2)return [];
  const oldFacts=new Map(a.matches.map(f=>[f.id,f])),newFacts=new Map(b.matches.map(f=>[f.id,f]));
  const removedOrCorrected=a.matches.some(f=>!newFacts.has(f.id)||!same([f.home,f.away,f.result],[newFacts.get(f.id).home,newFacts.get(f.id).away,newFacts.get(f.id).result]));
@@ -178,5 +179,12 @@ function feature(c,k){
 export function renderAnalysis(candidate){
  const k=feature(candidate,true),e=feature(candidate,false);
  if(!k||!e)return {status:'held',reason:'unknown-analysis-type'};
- return {status:'ready',article:{id:candidate.id,type:candidate.type,competition:'league',club:candidate.club,importance:candidate.level,points:candidate.points,ko:k,en:e,links:[],sourceFactId:candidate.id,evidenceHash:fingerprint(candidate.evidence),evidence:candidate.evidence,eventDate:null,videoUploadedAt:null}};
+ const {team,previous,target}=candidate.evidence;
+ const position=team&&{'rank-change':true,'club-chase':true}[candidate.type]?
+  editorial.standings({...team,gd:team.gf-team.ga},candidate.type==='club-chase'?target:null):[];
+ const copy=editorial.compose({title:{ko:k.title,en:e.title},subtitle:{ko:k.subtitle,en:e.subtitle},
+  blocks:[...k.paragraphs.map((line,i)=>({...editorial.block('analysis-'+i,line,e.paragraphs[i]),required:true})),...position]});
+ if(!copy)return {status:'held',reason:'editorial-validation-failed'};
+ const figures=candidate.type==='rank-change'&&candidate.club?editorial.tableFigures(team,previous):[];
+ return {status:'ready',article:{id:candidate.id,type:candidate.type,competition:'league',club:candidate.club,importance:candidate.level,points:candidate.points,ko:copy.ko,en:copy.en,editorialVersion:editorial.version,...(figures.length?{figures}:{}),links:[],sourceFactId:candidate.id,evidenceHash:fingerprint(candidate.evidence),evidence:candidate.evidence,eventDate:null,videoUploadedAt:null}};
 }

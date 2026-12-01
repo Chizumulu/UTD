@@ -8,7 +8,12 @@ const id=v=>typeof v==='string'&&/^[\w:.-][\w: .’'-]{0,299}$/.test(v);
 const str=(v,n)=>typeof v==='string'&&v.length<=n;
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const permitted=(v,keys)=>record(v)&&Object.keys(v).every(k=>keys.includes(k));
-const fields=['id','status','type','competition','club','importance','points','acceptedAt','firstPublishedAt','updatedAt','visibleSince','ko','en','links','teams','eventDate','videoUploadedAt'];
+const fields=['id','status','type','competition','club','importance','points','acceptedAt','firstPublishedAt','updatedAt','visibleSince','ko','en','links','teams','eventDate','videoUploadedAt','figures'];
+export function validFigures(value){
+ return Array.isArray(value)&&value.length<=2&&new Set(value.map(f=>f?.kind)).size===value.length&&
+  value.every(f=>permitted(f,['kind','before','after'])&&['rank','points'].includes(f.kind)&&
+   [f.before,f.after].every(n=>Number.isSafeInteger(n)&&n>=(f.kind==='rank'?1:0)&&n<=999)&&f.before!==f.after);
+}
 function article(a){
  if(!permitted(a,fields)||!id(a.id)||!['active','archived'].includes(a.status)||!['league','faCup2627','mmbelwaCup','video'].includes(a.competition)||
  !['high','medium','low'].includes(a.importance)||typeof a.club!=='boolean'||!str(a.type,80)||!Number.isFinite(a.points)||
@@ -16,6 +21,7 @@ function article(a){
  (a.firstPublishedAt!==null&&(!utc(a.firstPublishedAt)||a.firstPublishedAt<a.acceptedAt))||
  !['ko','en'].every(l=>permitted(a[l],['title','subtitle','paragraphs'])&&str(a[l].title,1024)&&a[l].title.trim()&&str(a[l].subtitle,2048)&&
  Array.isArray(a[l].paragraphs)&&a[l].paragraphs.length<=40&&a[l].paragraphs.every(p=>str(p,8192)))||
+ (a.figures!==undefined&&!validFigures(a.figures))||
  !Array.isArray(a.teams)||a.teams.length>2||!a.teams.every(t=>str(t,200))||
  !Array.isArray(a.links)||a.links.length>12||!a.links.every(l=>record(l)&&str(l.url,2048)))throw Error('Invalid public article');
 }
