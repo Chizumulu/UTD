@@ -7,7 +7,7 @@ import {analyzeLeague} from './analysis.mjs';
 const VERSION=2,ITERATIONS=4000,SEED=172903,MAX_SCENARIOS=4;
 export function promotionImpactPoints(impact){
  if(!impact)return 25;
- return Math.abs(impact.delta)>=1||(impact.safeBefore===null)!==(impact.safeAfter===null)?90:impact.safeBefore!==impact.safeAfter||impact.easyBefore!==impact.easyAfter?60:25;
+ return Math.abs(impact.deltaExact??impact.delta)>=1||(impact.safeBefore===null)!==(impact.safeAfter===null)?90:impact.safeBefore!==impact.safeAfter||impact.easyBefore!==impact.easyAfter?60:25;
 }
 const league=f=>f.kind==='match'&&f.competition==='league'&&f.resolved;
 const official=f=>league(f)&&!f.postponed&&['score','forfeit'].includes(f.result?.kind);
@@ -65,7 +65,7 @@ export function loadPromotionEngines(dataText,pathText){
   pf.newsArgs=JSON.stringify([CLUB,'title',ranked.map(t=>({...t,nameEn:t.id})),rounds,games,rules.promote,{}]);
   const path=vm.runInContext('module.exports.computePathFinder(...JSON.parse(newsArgs))',pf,{timeout:3000});
   if(!path)throw Error('Path finder unavailable');
-  return {pct:Math.round(pct*10)/10,path:JSON.parse(JSON.stringify(path))};
+  return {pct:Math.round(pct*10)/10,rawPct:pct,path:JSON.parse(JSON.stringify(path))};
  };
  return {version:fingerprint([dataText,pathText]),simulate};
 }
@@ -96,7 +96,8 @@ export function promotionEvidence(next,previous,teams,engines){
     const controlScores=relevance(control,teams,before.path);
     scores[f.id]=Math.max(scores[f.id]||25,controlScores[f.id]||25);
     const delta=Math.round((after.pct-before.pct)*10)/10;
-    impacts[f.id]={before:before.pct,after:after.pct,delta,safeBefore:safe(before),safeAfter:safe(after),easyBefore:easy(before),easyAfter:easy(after),iterations:ITERATIONS,observedAt:next.observedAt};
+    const deltaExact=Math.round(((after.rawPct??after.pct)-(before.rawPct??before.pct))*1000)/1000;
+    impacts[f.id]={before:before.pct,after:after.pct,delta,deltaExact,safeBefore:safe(before),safeAfter:safe(after),easyBefore:easy(before),easyAfter:easy(after),iterations:ITERATIONS,observedAt:next.observedAt};
     scores[f.id]=f.club?100:Math.min(96,Math.max(scores[f.id]||25,promotionImpactPoints(impacts[f.id])));
    }catch{/* A failed counterfactual cannot block news or fabricate percentages. */}
   }
