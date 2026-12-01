@@ -802,6 +802,9 @@
             {
               "en": "Chipelembe FC",
               "ko": "치펠렘베 FC",
+              "aliases": [
+                "Chiperembe FC"
+              ],
               "cluster": "C",
               "clusterRank": 1
             },
@@ -883,6 +886,8 @@
           "date": "2026-11-29",
           "time": "15:00",
           "venueEn": "Lupaso Ground",
+          "homeScore": 0,
+          "awayScore": 3,
           "winnerSide": "away",
           "winnerSource": "FAM Northern Region 2nd play-offs fixture notice (Chandamale listed as qualifier)"
         }
@@ -918,7 +923,7 @@
           "id": "north-playoff-2-karonga",
           "home": "Karonga Pirates FC",
           "homeKo": "카롱가 파이리츠 FC",
-          "away": "Emazwini / Chandamale winner",
+          "away": "Chandamale FC",
           "awayKo": "에마즈위니 / 찬다말레 승자",
           "awayWinnerOf": "north-playoff-1",
           "date": "2026-12-06",
