@@ -4787,7 +4787,7 @@
 
   // 실황 중 위 카드의 경기 진행 소식(문자중계)을 오른쪽 컵대회 카드 자리에서 보여줍니다.
   // 라이브 창이 사라지면(= 위 카드가 평소 D-DAY 모드로 돌아가면) 컵대회 카드를 원래대로 복원합니다.
-  function nmsLiveFeedRows(m) {
+  function nmsLiveFeedRows(m, includeGoals = false) {
     const fmtMin = (txt) => {
       if (!txt) return '';
       const mm = String(txt).match(/(\d+)\s*(?:\+\s*(\d+))?/);
@@ -4796,19 +4796,31 @@
       return isKorean ? `${num}분` : `${num}'`;
     };
     const com = Array.isArray(m.commentary) ? m.commentary : [];
-    if (com.length) {
-      return com.slice().reverse().map(c => {
-        const meta = c.type ? leagueEventMeta({ type: c.type, note: '' }) : null;
-        const icon = (meta && meta.icon && meta.icon !== '•') ? meta.icon : svgIcon('chat');
-        return { t: fmtMin(c.minuteText) || formatLeagueCommentaryClock(c.ts), icon, text: isKorean ? c.ko : c.en };
-      });
-    }
-    const evs = Array.isArray(m.events) ? m.events : [];
-    return evs.slice().reverse().map(ev => {
-      const meta = leagueEventMeta(ev);
-      const who = (ev.players || []).join(isKorean ? ' ↔ ' : ' / ');
-      return { t: fmtMin(ev.minuteText), icon: meta.icon, text: [isKorean ? meta.ko : meta.en, who].filter(Boolean).join(' ') };
+    const posts = com.slice().reverse().map(c => {
+      const meta = c.type ? leagueEventMeta(c) : null;
+      const icon = (meta && meta.icon !== '•') ? meta.icon : svgIcon('chat');
+      return { t: fmtMin(c.minuteText) || formatLeagueCommentaryClock(c.ts), icon, text: isKorean ? c.ko : c.en };
     });
+    if (posts.length && !includeGoals) return posts;
+
+    const events = Array.isArray(m.events) ? [...m.events] : [];
+    if (includeGoals && Array.isArray(m.goals)) {
+      for (const goal of m.goals) {
+        events.push({ type: 'goal', minuteText: goal.minuteText, players: [goal.scorer].filter(Boolean) });
+      }
+      events.sort((a, b) => (leagueTimedGoalMinuteKey(b.minuteText) ? parseMinuteForSort(b.minuteText) : -1) -
+        (leagueTimedGoalMinuteKey(a.minuteText) ? parseMinuteForSort(a.minuteText) : -1));
+    } else events.reverse();
+    const postedEvents = new Set(com.filter(c => c.minuteText)
+      .map(c => leagueEventMeta(c).en + '|' + leagueTimedGoalMinuteKey(c.minuteText)));
+    const recorded = events.flatMap(ev => {
+      const meta = leagueEventMeta(ev);
+      const minute = leagueTimedGoalMinuteKey(ev.minuteText);
+      if (minute && postedEvents.has(meta.en + '|' + minute)) return [];
+      const who = (ev.players || []).join(isKorean ? ' ↔ ' : ' / ');
+      return [{ t: fmtMin(ev.minuteText), icon: meta.icon, text: [isKorean ? meta.ko : meta.en, who].filter(Boolean).join(' ') }];
+    });
+    return posts.concat(recorded);
   }
 
   function nmsSyncPanelLive() {
@@ -4847,7 +4859,7 @@
   function nmsSyncMobileFeed(el, m) {
     let feed = el.querySelector('.nms-mobile-feed');
     if (!m || nmsLiveIsPc()) { if (feed) feed.remove(); return; }
-    const rows = nmsLiveFeedRows(m);
+    const rows = nmsLiveFeedRows(m, true);
     const rowHtml = r => `<div class="nmc-feed-row"><span class="nmc-feed-time">${escapeHtml(r.t || '')}</span><span class="nmc-feed-text"><span class="nmc-feed-icon" aria-hidden="true">${r.icon}</span>${escapeHtml(r.text || '')}</span></div>`;
     const empty = `<div class="nmc-feed-empty">${isKorean ? '아직 경기 소식이 없어요' : 'No match updates yet'}</div>`;
     const ended = m.ended || m.status === 'full_time';
@@ -9921,8 +9933,11 @@
             if (!feed) { feed = new Map(); commentaryByPair.set(pairKey, feed); }
             const msgKey = item.sourceMessageId || (ts + '|' + enText);
             if (!feed.has(msgKey)) {
-              const firstEvType = (Array.isArray(m.events) && m.events[0] && m.events[0].type) ? m.events[0].type : '';
-              feed.set(msgKey, { ts, ko: koText || enText, en: enText || koText, type: firstEvType });
+              const event = Array.isArray(m.events) ? m.events[0] : null;
+              feed.set(msgKey, { ts, ko: koText || enText, en: enText || koText,
+                type: event?.type, note: event?.note || event?.description,
+                minuteText: event?.minuteText || (m.minuteText && !event ? m.minuteText : '') });
+
             }
           }
         }

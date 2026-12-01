@@ -188,8 +188,9 @@ try{
      const {homeEn,awayEn}=fixture;
      const match={
       homeTeam:{name:awayEn},awayTeam:{name:homeEn},status:'live',score:{home:1,away:2},
-      events:[{type:'goal',minuteText:"12'",players:['Test scorer']},
-       {type:'yellow',minuteText:"45+2'",players:['Test booking']},{type:'sub',minuteText:"60'",players:['Test substitute']}]
+      goals:[{minuteText:"12'",scorer:'Test scorer'}],
+      events:[{type:'yellow',minuteText:"45+2'",players:['Test booking']},
+       {type:'sub',minuteText:"60'",players:['Test substitute']}]
      };
      const container=document.createElement('div');
      try{
@@ -208,7 +209,7 @@ try{
        open:container.querySelector('details').open,
        icons:container.querySelectorAll('details .nmc-feed-icon :is(svg,.ev-card)').length
       };
-      nmsSyncMobileFeed(container,{...live,events:[]});
+      nmsSyncMobileFeed(container,{...live,events:[],goals:[]});
       const empty={notice:container.querySelectorAll('.nmc-feed-empty').length,toggle:!!container.querySelector('details')};
       fixture.homeScore=2;fixture.awayScore=0;
       const recorded=reconcileLeagueLiveResult({...match,pendingTableResult:true},new Set());
