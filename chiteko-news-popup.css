@@ -315,3 +315,9 @@
 @container (max-width:380px){
  .ctn-hub .ctn-hub-toolbar .ctn-hub-tabs .ctn-hub-tab{font-size:12px;padding-inline:9px}
 }
+
+/* Align the mobile publication to the same outer width as the club masthead. */
+@media (max-width:880px){
+ .ctn-hub{--ctn-hub-gutter:0px;padding-inline:0;min-width:0}
+ .ctn-hub .ctn-hub-brand{width:100%}
+}

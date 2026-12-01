@@ -152,7 +152,7 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
  let lang=language==='en'?'en':'ko',mode='feed',selected=null,opener=null,disposed=false,navigation=0,focusHandoff=false;
  const dialog=newsText('dialog','ctn-dialog');dialog.setAttribute('aria-labelledby','ctn-title');dialog.setAttribute('aria-modal','true');
  const root=newsText('div','ctn-shell');dialog.append(root);
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./chiteko-news-popup.css',import.meta.url).href;
+ const style=document.createElement('link');style.rel='stylesheet';const cssURL=new URL('./chiteko-news-popup.css',import.meta.url);cssURL.search=new URL(import.meta.url).search;style.href=cssURL.href;
  let ready=false;const loaded=new Promise((resolve,reject)=>{style.addEventListener('load',()=>{ready=true;resolve();},{once:true});style.addEventListener('error',()=>reject(Error('News styles unavailable')),{once:true});});
  // Do not show unstyled content or modify existing styles; only mount after CSS succeeds.
  document.head.append(style);
@@ -188,8 +188,10 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
   }
   actions.append(newsButton('ctn-close',t.close+' ×',()=>dialog.close()));header.append(actions);root.append(header);
   if(preview)root.append(newsText('p','ctn-preview',t.preview));
-  const content=newsText('main','ctn-content'),heading=newsText('h3','ctn-content-title',mode==='feed'?t.top:mode==='all'?t.archive:t.detail);heading.tabIndex=-1;content.append(heading);
-  if(mode==='feed'&&dayRows.length){content.prepend(todaySection());}
+  const content=newsText('main','ctn-content'),heading=newsText('h3','ctn-content-title',mode==='feed'?t.top:mode==='all'?t.archive:t.detail);heading.tabIndex=-1;
+  // Today's fixtures always precede every article in the popup, independent of editorial score.
+  if(mode==='feed'&&dayRows.length){content.append(todaySection());}
+  content.append(heading);
   if(mode==='detail'){
    content.prepend(newsButton('ctn-back','‹ '+t.back,()=>{mode='feed';selected=null;render();root.querySelector('.ctn-content-title')?.focus();}));
    const a=[...feed,...history].find(a=>a.id===selected);

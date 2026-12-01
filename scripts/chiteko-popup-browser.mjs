@@ -217,6 +217,8 @@ try{
    ?page=>page.route('**/chiteko-news-hub.js*',route=>route.abort()):undefined});
   const popup=s.page.locator('.ctn-dialog');
   await popup.waitFor({state:'visible'});
+  assert.ok(await popup.locator('.ctn-matchday-card').count()>0,'legacy dismissal must not suppress today in news');
+  assert.equal(await popup.locator('.ctn-content').evaluate(el=>el.firstElementChild.classList.contains('ctn-matchday')),true);
   const title=await popup.locator('.ctn-story-title').first().innerText();
   await popup.locator(operation==='article'?'.ctn-read':'.ctn-all').first().click();
   if(operation==='unavailable'){
@@ -616,6 +618,8 @@ try{
   const s=await appPage({feed,notice:true,width,language,theme});
   const {page,hub}=s,dialog=page.locator('.ctn-dialog');
   await dialog.waitFor();
+  assert.equal(await dialog.locator('.ctn-content').evaluate(el=>el.firstElementChild.classList.contains('ctn-matchday')),true);
+  assert.ok(await dialog.locator('.ctn-matchday').innerText().then(s=>/루베|Lube/i.test(s)));
   const actions=dialog.locator('.ctn-header .ctn-header-actions');
   assert.equal(await actions.locator('.ctn-snooze').count(),2);
   assert.equal(await dialog.locator('.ctn-footer .ctn-snooze').count(),0);
@@ -705,6 +709,19 @@ try{
     };
    });
    assert.deepEqual(bounds,{document:true,inside:true,filters:true,contrast:true},JSON.stringify(options));
+   if(width<=880){
+    const edges=await hub.evaluate(view=>{
+     const brand=view.querySelector('.ctn-hub-brand').getBoundingClientRect();
+     const root=view.getBoundingClientRect();
+     const sidebar=document.querySelector('.app-sidebar').getBoundingClientRect();
+     return {hub:Math.abs(brand.left-root.left)<=1&&Math.abs(brand.right-root.right)<=1,
+      sidebar:sidebar.width===0||Math.abs(brand.left-sidebar.left)<=1&&Math.abs(brand.right-sidebar.right)<=1};
+    });
+    assert.deepEqual(edges,{hub:true,sidebar:true});
+   }
+   const version=await page.evaluate(()=>window.ASSET_VERSIONS.chitekoNews);
+   assert.ok(version);
+   assert.ok(s.requests.some(url=>new URL(url).pathname.endsWith('/chiteko-news-hub.js')&&new URL(url).searchParams.get('v')===version));
    const mastheadGap=await hub.evaluate(view=>view.querySelector('.ctn-hub-brand').getBoundingClientRect().top-view.getBoundingClientRect().top);
    assert.ok(mastheadGap>=4&&mastheadGap<=8,'masthead inner top gap: '+mastheadGap);
    const toggle=hub.locator('.ctn-search-toggle'),optionsPanel=hub.locator('#chitekoSearchOptions');

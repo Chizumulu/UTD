@@ -25092,7 +25092,7 @@
       chitekoPublicRequest=(async()=>{
         try {
           if (!chitekoPublicLoader) {
-            const {createPublicFeedLoader}=await import('./chiteko-public-feed.js?v='+encodeURIComponent(ASSET_VERSIONS.app||'preview'));
+            const {createPublicFeedLoader}=await import('./chiteko-public-feed.js?v='+encodeURIComponent(ASSET_VERSIONS.chitekoNews||ASSET_VERSIONS.app||'preview'));
             chitekoPublicLoader=createPublicFeedLoader();
           }
           chitekoPublicFeed=await chitekoPublicLoader.get();
@@ -25123,7 +25123,7 @@
 
   function loadChitekoHub() {
     if (!chitekoModule) {
-      const version = ASSET_VERSIONS.app || 'preview';
+      const version = ASSET_VERSIONS.chitekoNews || ASSET_VERSIONS.app || 'preview';
       const query = '?v='+encodeURIComponent(version);
       const retry = chitekoLoadAttempt ? '&retry='+chitekoLoadAttempt : '';
       chitekoModule = Promise.all([
@@ -25241,7 +25241,8 @@
     syncChitekoNavigation();
     const today = kstDateKey(Date.now());
     const getHidden = key => { try { return localStorage.getItem(key); } catch { return null; } };
-    const list = getHidden(MATCHDAY_POPUP_KEY) === today ? [] : collectTodayMatches();
+    // Legacy matchday dismissal must not suppress the top section of Chiteko News.
+    const list = collectTodayMatches();
     const matches = chitekoMatchdayRows(list);
     const until=Number(getHidden('nrfa-chiteko-news-hidden-until-v1'));
     const now=Date.now();
@@ -25257,7 +25258,7 @@
     return (async () => {
       let popup=null, timer;
       try {
-        const version=ASSET_VERSIONS.app;
+        const version=ASSET_VERSIONS.chitekoNews || ASSET_VERSIONS.app;
         const url='./chiteko-news-popup.js'+(version?'?v='+encodeURIComponent(version):'');
         const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Chiteko notice load timed out')),4000);});
         const mod=await Promise.race([import(url),timeout]);
