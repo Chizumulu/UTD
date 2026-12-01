@@ -14,6 +14,24 @@
   const normalized = s => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   const validText = s => typeof s === 'string' && !!s.trim() && s.length <= 8192 && !/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(s);
 
+  const clean=v=>typeof v==='string'?v.normalize('NFC').trim().replace(/\s+/g,' '):'';
+  function verifiedGoals(text,total){
+   if(!Number.isSafeInteger(total)||total<1||!clean(text))return [];
+   const out=[],seen=new Set();
+   for(const segment of text.split(/,(?![^()]*\))/)){
+    const m=clean(segment).match(/^([^()]+?)(?:\s*\(([^()]+)\))?$/);
+    if(!m)return [];
+    const name=clean(m[1]),note=clean(m[2]),id=name.toLowerCase();
+    if(!name||/^(없음|미상|미확인|미정|unknown|none|n\/a|[-–—])$/i.test(name)||seen.has(id))return [];
+    if(note&&!/^(?:\d+\s*(?:골|goals?)|PK)(?:\s*[,/]\s*PK)?$/i.test(note))return [];
+    const count=Number(note.match(/^(\d+)\s*(?:골|goals?)/i)?.[1]??1);
+    if(!Number.isSafeInteger(count)||count<1)return [];
+    seen.add(id);out.push({name,count});
+   }
+   // Ambiguous repeats and incomplete/over-counted records are never promoted.
+   return out.reduce((n,g)=>n+g.count,0)===total?out:[];
+  }
+
   function tableFigures(row, before) {
     if (!row?.played || !before?.played) return [];
     return [
@@ -205,7 +223,7 @@
     return compact?.score >= 90 ? compact : null;
   }
 
-  const api = Object.freeze({version, mode, block, short, particle, standings, tableFigures, weeklyPlan, write, compose});
+  const api = Object.freeze({version, mode, block, short, particle, verifiedGoals, standings, tableFigures, weeklyPlan, write, compose});
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.ChitekoEditorial = api;
 })();
@@ -526,11 +544,17 @@ function buildRoundResultReport(roundKey) {
   const myBye = matches.some(m => m.isBye && isMyTeamName(m.teamEn,m.teamKo));
   const myMatch = counted.find(m => m.homeEn === REPORT_TEAM_EN || m.awayEn === REPORT_TEAM_EN);
   if (!myBye && !myMatch) return null;
-  const results = counted.map(m => ({
-    home:editorial.short(m.homeEn), away:editorial.short(m.awayEn),
-    homeKo:editorial.short(m.homeKo), awayKo:editorial.short(m.awayKo),
-    score:[m.homeScore,m.awayScore], club:m === myMatch, clubSide:m.homeEn===REPORT_TEAM_EN ? 'home' : 'away', forfeit:!!m.forfeit
-  }));
+  const results = counted.map(m => {
+    const club = m.homeEn===REPORT_TEAM_EN || m.awayEn===REPORT_TEAM_EN;
+    const clubSide = m.homeEn===REPORT_TEAM_EN ? 'home' : 'away';
+    const side = clubSide==='home'?'Home':'Away';
+    const raw = matches.find(x=>x.fixtureId===m.fixtureId);
+    const stars = club&&!m.forfeit?editorial.verifiedGoals(raw?.['scorers'+side] || m['scorers'+side],
+      m[clubSide+'Score']).map(g=>({...g,team:editorial.short(REPORT_TEAM_EN),teamKo:editorial.short(REPORT_TEAM_KO)})):[];
+    return {home:editorial.short(m.homeEn),away:editorial.short(m.awayEn),
+      homeKo:editorial.short(m.homeKo),awayKo:editorial.short(m.awayKo),
+      score:[m.homeScore,m.awayScore],club,clubSide,forfeit:!!m.forfeit,stars};
+  });
   const report = editorial.compose(editorial.weeklyPlan({
     round:weekNum, total:matches.filter(m => !m.isBye && !m.movedToWeek).length,
     results,clubBye:myBye,subject,rival,prior

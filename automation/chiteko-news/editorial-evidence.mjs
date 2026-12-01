@@ -1,23 +1,9 @@
+import editorial from '../../report.js';
 // Editorial evidence derived only from the trusted registered fixture data.
 const clean=v=>typeof v==='string'?v.normalize('NFC').trim().replace(/\s+/g,' '):'';
 const key=v=>clean(v).toLowerCase().replace(/\s+fc$/,'').replace(/^vision academy$/,'vision s academy').replace(/^mafu$/,'mafu stars');
 const club=v=>key(v)==='chizumulu united';
-export function verifiedGoals(text,total){
- if(!Number.isSafeInteger(total)||total<1||!clean(text))return [];
- const out=[],seen=new Set();
- for(const segment of text.split(/,(?![^()]*\))/)){
-  const m=clean(segment).match(/^([^()]+?)(?:\s*\(([^()]+)\))?$/);
-  if(!m)return [];
-  const name=clean(m[1]),note=clean(m[2]),id=name.toLowerCase();
-  if(!name||/^(없음|미상|미확인|미정|unknown|none|n\/a|[-–—])$/i.test(name)||seen.has(id))return [];
-  if(note&&!/^(?:\d+\s*(?:골|goals?)|PK)(?:\s*[,/]\s*PK)?$/i.test(note))return [];
-  const count=Number(note.match(/^(\d+)\s*(?:골|goals?)/i)?.[1]??1);
-  if(!Number.isSafeInteger(count)||count<1)return [];
-  seen.add(id);out.push({name,count});
- }
- // Ambiguous repeats and incomplete/over-counted records are never promoted.
- return out.reduce((n,g)=>n+g.count,0)===total?out:[];
-}
+export const verifiedGoals=editorial.verifiedGoals;
 export function cupRelevance(cup,teams){
  const rows=(cup.rounds||[]).flatMap(r=>r.matches||[]);
  const byId=new Map(rows.filter(m=>m.id).map(m=>[m.id,m]));

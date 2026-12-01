@@ -154,6 +154,22 @@ try{
   if(embedded)assert.equal(await page.locator('#chitekoReportTab').getAttribute('aria-selected'),'true');
  }
 
+ // The optional standings figure must fit real article detail at narrow widths.
+ for(const [width,theme,language,caption] of [
+  [320,'dark','ko','치주물루 순위표 변화'],[1440,'light','en','Chizumulu in the league table']
+ ]){
+  const article={...projection.articles[0],figures:[{kind:'rank',before:6,after:2},{kind:'points',before:28,after:34}]};
+  const s=await appPage({width,theme,language,feed:{...appPreview,articles:[article],archive:[article]},
+   hash:'#/news/article/'+encodeURIComponent(article.id)});
+  const table=s.hub.locator('.ctn-stat-context');
+  await table.waitFor();
+  assert.equal(await table.locator('caption').textContent(),caption);
+  assert.deepEqual(await table.locator('td').allTextContents(),['6','2','28','34']);
+  assert.equal(await table.evaluate(e=>e.getBoundingClientRect().width<=e.closest('.ctn-detail').clientWidth+1),true);
+  assert.equal(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await finish(s,'standings figures in '+theme+' at '+width+'px ('+language+')');
+ }
+
  // First verified publication, not updatedAt, drives both article and nav badges.
  for(const width of [390,1440]){
   const end=Date.parse(date+'T10:00:00.000Z')+2000;

@@ -6,7 +6,7 @@ import {fingerprint, snapshot} from './engine.mjs';
 import {renderArticle} from './article.mjs';
 import {leagueEditorial} from './editorial-context.mjs';
 import {planArchiveRevisions} from './editorial-archive.mjs';
-import {rehearseProvider} from './editorial-provider.mjs';
+import {providerSettings,rehearseProvider} from './editorial-provider.mjs';
 import {emptyLedger,reconcile,readArticle} from './ledger.mjs';
 import {readSiteFile} from './site-source.mjs';
 import {weeklyReports} from './weekly-report.mjs';
@@ -41,6 +41,8 @@ test('round 20 weekly report includes real and official results and does not adv
  assert.match(first.ko.title,/종합 리포트.*몰수 처리/);
  assert.match(first.en.title,/round 20.*forfeit/);
  assert.match(first.ko.paragraphs.join(' '),/\(몰수\).*실제 득점 집계/);
+ assert.match(first.ko.paragraphs.join(' '),/LUKE JERE\(4골\)/);
+ assert.match(first.en.paragraphs.join(' '),/LUKE JERE.*4 goals/);
  assert.equal(first.ko.paragraphs.length,first.en.paragraphs.length);
  const replay=weeklyReports(current,[{id:first.id,article:first}],date,{league}).find(r=>r.id===first.id).article;
  assert.deepEqual(replay,first);
@@ -81,6 +83,9 @@ test('writer rejects invalid plans and mock provider receives no source text or 
   editorial.block('points','치주물루는 승점 3점을 챙겼다.','The win was worth three points.')]};
  const expected=editorial.compose(plan);
  assert.equal(editorial.mode,'RULE_BASED');
+ assert.equal(providerSettings().maxCostMicros,0);
+ assert.throws(()=>providerSettings({endpoint:'http://localhost'}),/provider/);
+ assert.throws(()=>providerSettings({credentialRef:'a plaintext secret'}),/provider/);
  assert.equal(expected.length,'short');
  const changed=await rehearseProvider(plan,{plan(payload){
   assert.deepEqual(payload,{version:2,sections:[0,1,2]});
@@ -100,4 +105,29 @@ test('promotion copy suppresses small swings and keeps unknown routes conditiona
  const impact={before:37.1,after:37.3,safeBefore:9,safeAfter:null};
  assert.doesNotMatch(promotionCopy(impact,true).join(' '),/37\.1|%p|불가능/);
  assert.match(promotionCopy(impact,false).join(' '),/37\.3%.*could still leave a route open/);
+});
+
+test('a cup advancement paragraph requires the resolved official winner slot',()=>{
+ const fact=current.facts.find(f=>f.id==='faCup2627:north-playoff-1');
+ const event={id:fact.id,type:'qualifier',fact,level:'high',points:80};
+ const registered=renderArticle(event,{context:current}).article;
+ assert.match(registered.en.paragraphs.join(' '),/advance to face Karonga Pirates/i);
+ const editor=current.editorial[fact.id];
+ const ambiguous={...current,editorial:{...current.editorial,[fact.id]:{...editor,confirmedNext:[]}}};
+ assert.doesNotMatch(renderArticle(event,{context:ambiguous}).article.en.paragraphs.join(' '),/advance to face/);
+});
+
+test('length plans preserve every supported claim and align both languages',()=>{
+ const title={ko:'리그 경쟁',en:'The league race'},subtitle={ko:'',en:''};
+ const facts=Array.from({length:12},(_,i)=>editorial.block('fact-'+i,
+  (i+1)+'경기 기록을 확인했다. 이어지는 분석은 해당 경기에서 확인한 수치만 사용한다.'.repeat(3),
+  'The analysis uses the data from match '+(i+1)+' only.'));
+ const compact=editorial.compose({title,subtitle,blocks:facts.slice(0,2)});
+ const medium=editorial.compose({title,subtitle,blocks:facts.slice(0,6)});
+ const long=editorial.compose({title,subtitle,blocks:facts});
+ assert.equal(compact.length,'short');
+ assert.equal(medium.length,'medium');
+ assert.equal(long.length,'long');
+ assert.equal(long.ko.paragraphs.length,long.en.paragraphs.length);
+ assert.equal(long.paragraphs.length,12);
 });

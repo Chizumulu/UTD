@@ -161,6 +161,28 @@ export function matchBackground(event, context) {
             leader.name+' had '+leader.before+' goals in previous league matches with verified scoring records. Their '+leader.count+
               (leader.count===1?' goal in this match takes':' goals in this match take')+' that tally to '+n+'.'));
         }
+        const matchDate=Date.parse(f.date+'T00:00:00Z'),day=86400000;
+        if(Number.isFinite(matchDate)){
+          const periods=[[-60,-30],[-30,0]].map(([start,end])=>league.matches.filter(m=>{
+            if(!played(m)||!hasTeam(m,subject)||!m.date)return false;
+            const age=(Date.parse(m.date+'T00:00:00Z')-matchDate)/day;
+            return age>=start&&age<end;
+          }));
+          if(periods.every(group=>group.length>=3)){
+            const summarize=matches=>matches.reduce((totals,m)=>{
+              const [gf,ga]=m.home===subject?m.result.score:[...m.result.score].reverse();
+              totals.gf+=gf;totals.ga+=ga;return totals;
+            },{gf:0,ga:0});
+            const old=summarize(periods[0]),recent=summarize(periods[1]);
+            blocks.push(block('month-trend',
+              '이 경기 전 두 달을 30일씩 나눠 실제 리그 경기만 집계하면, 앞선 구간에서 치주물루는 '+periods[0].length+
+              '경기 '+old.gf+'득점·'+old.ga+'실점을 기록했다. 경기 직전 30일에는 '+periods[1].length+'경기 '+recent.gf+'득점·'+recent.ga+
+              '실점이었다. 기록에는 몰수 스코어가 들어가지 않는다.',
+              'In the earlier of the two 30-day periods before this fixture, Chizumulu scored '+old.gf+' and conceded '+old.ga+
+              ' in '+periods[0].length+' league matches. In the final 30 days they scored '+recent.gf+' and conceded '+recent.ga+
+              ' in '+periods[1].length+'. Both figures exclude forfeits.'));
+          }
+        }
         if(last&&last.date!==priorMeetings.at(-2)?.date){
           const otherScore=last.home===subject?last.result.score:[...last.result.score].reverse();
           if(gf-ga!==otherScore[0]-otherScore[1]){
