@@ -120,8 +120,15 @@
  --ctn-ink:#12233a;--ctn-paper:#fff;--ctn-accent:#1452a0;--ctn-rule:#d5dce5;
  --ctn-masthead:#0d2b55;--ctn-gold:#d9c08a;--ctn-fixture:#eef3f8;--ctn-forfeit:#8b3d22;
  --ctn-hub-gutter:clamp(12px,2.6vw,38px);
- max-width:1560px;padding-top:var(--ctn-hub-gutter);
+ max-width:1560px;padding-top:6px;
  container-type:inline-size;
+}
+/* Offset only the news hub's desktop outer spacing; keep safe-area insets and mobile navigation intact. */
+@media (min-width:881px) and (max-width:1440px){
+ .ctn-hub{margin-top:min(0px,calc(env(safe-area-inset-top,0px) - 12px))}
+}
+@media (min-width:1441px){
+ .ctn-hub{margin-top:min(0px,calc(env(safe-area-inset-top,0px) - 24px))}
 }
 :root[data-theme="dark"] .ctn-hub{
  --ctn-ink:#f0f4fc;--ctn-paper:#1a202a;--ctn-accent:#a9cfff;--ctn-rule:#485366;
