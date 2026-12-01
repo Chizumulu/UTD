@@ -33,11 +33,21 @@ def validate(suite, data):
     require(len(ids)==len(set(ids)) and set(ids)==SUITES[suite], 'duplicate or missing measurement IDs')
     return len(ids)
 
+def latest_part(parts, suite):
+    base = 'cls-part-' + suite
+    prefix = base + '-'
+    attempts = {}
+    for path in parts.glob(prefix + '*'):
+        attempt = path.name.removeprefix(prefix)
+        if path.is_dir() and attempt.isdecimal():
+            attempts[int(attempt)] = path
+    return attempts[max(attempts)] if attempts else parts / base
+
 def assemble(parts, root, sha, build='success', measure='success'):
     root.mkdir(parents=True, exist_ok=True)
     errors, counts = [], {}
     for suite in SUITES:
-        part = parts / ('cls-part-'+suite)
+        part = latest_part(parts, suite)
         try:
             if part.exists():
                 for item in part.iterdir():
@@ -55,6 +65,21 @@ def assemble(parts, root, sha, build='success', measure='success'):
     return errors
 
 class FailureTests(unittest.TestCase):
+    def test_retry_selects_latest_attempt_for_each_suite(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d); parts = p/'parts'
+            for name in ('cls-part-traces-2','cls-part-traces-10','cls-part-pixels-1'):
+                (parts/name).mkdir(parents=True)
+            latest = parts/'cls-part-traces-10'
+            (latest/'traces').mkdir()
+            (latest/'candidate.txt').write_text('abc')
+            rows = [{'arm':a,'round':i,'cls':0.01} for a,i in SUITES['traces']]
+            (latest/'traces'/'summary.json').write_text(json.dumps(rows))
+            assemble(parts,p/'out','abc')
+            counts = json.loads((p/'out'/'validation.json').read_text())['counts']
+            self.assertEqual(counts, {'traces':12})
+            self.assertEqual(latest_part(parts,'pixels'), parts/'cls-part-pixels-1')
+
     def test_partial_failure_preserves_raw(self):
         with tempfile.TemporaryDirectory() as d:
             p=pathlib.Path(d); part=p/'parts'/'cls-part-traces'
