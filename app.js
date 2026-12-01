@@ -4808,8 +4808,7 @@
       for (const goal of m.goals) {
         events.push({ type: 'goal', minuteText: goal.minuteText, players: [goal.scorer].filter(Boolean) });
       }
-      events.sort((a, b) => (leagueTimedGoalMinuteKey(b.minuteText) ? parseMinuteForSort(b.minuteText) : -1) -
-        (leagueTimedGoalMinuteKey(a.minuteText) ? parseMinuteForSort(a.minuteText) : -1));
+      events.sort((a, b) => parseMinuteForSort(b.minuteText, -1) - parseMinuteForSort(a.minuteText, -1));
     } else events.reverse();
     const postedEvents = new Set(com.filter(c => c.minuteText)
       .map(c => leagueEventMeta(c).en + '|' + leagueTimedGoalMinuteKey(c.minuteText)));
@@ -9541,6 +9540,13 @@
     const m = String(value || '').match(/(\d+)\s*(?:\+\s*(\d+))?/);
     return m ? String(Number(m[1])) + (m[2] ? '+' + String(Number(m[2])) : '') : '';
   }
+  // "45+2" 같은 추가시간 표기도 정렬 가능하도록 숫자로 환산합니다.
+  function parseMinuteForSort(minuteText, unknown = 9999) {
+    const mm = String(minuteText || '').match(/(\d+)\s*(?:\+\s*(\d+))?/);
+    if (!mm) return unknown;
+    return parseInt(mm[1], 10) + (mm[2] ? parseInt(mm[2], 10) / 100 : 0);
+  }
+
   function leagueExactScorerKey(value) {
     return String(value || '').normalize('NFKC').trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
   }
@@ -9936,8 +9942,7 @@
               const event = Array.isArray(m.events) ? m.events[0] : null;
               feed.set(msgKey, { ts, ko: koText || enText, en: enText || koText,
                 type: event?.type, note: event?.note || event?.description,
-                minuteText: event?.minuteText || (m.minuteText && !event ? m.minuteText : '') });
-
+                minuteText: event?.minuteText || (!event ? m.minuteText : '') });
             }
           }
         }
@@ -10278,13 +10283,6 @@
         ? structuredByPairKey.get(leagueTeamPairKey(homeNameEn, awayNameEn))
         : null;
       const rawEvents = (entry && entry.match && Array.isArray(entry.match.events)) ? entry.match.events : [];
-
-      // "45+2" 같은 추가시간 표기도 정렬 가능하도록 숫자로 환산합니다.
-      const parseMinuteForSort = (minuteText) => {
-        const mm = String(minuteText || '').match(/(\d+)\s*(?:\+\s*(\d+))?/);
-        if (!mm) return 9999;
-        return parseInt(mm[1], 10) + (mm[2] ? parseInt(mm[2], 10) / 100 : 0);
-      };
 
       // API 가 득점 이벤트의 type 을 항상 "goal" 로 주지는 않습니다(예: 프리킥 골 → "free_kick").
       // 그래서 type 이 goal/penalty/own 이거나, 득점자(role=scorer 등)가 붙은 이벤트를 골로 봅니다.
