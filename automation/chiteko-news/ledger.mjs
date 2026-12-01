@@ -3,6 +3,7 @@ import {fingerprint,diff,youtubeId,fixtureKickoff,importance,correctionAffectsCo
 import {reviewedMatchEvents,missingClubEvents} from './match-backfill.mjs';
 import {renderArticle} from './article.mjs';
 import {isRoundup,scheduleRoundups} from './schedule-roundup.mjs';
+import {isWeeklyReport,weeklyReports} from './weekly-report.mjs';
 import {analysisCandidates,renderAnalysis,nextClubFixture,revisedFormTeams,leagueCorrectionChangesRank} from './analysis.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const clone=v=>JSON.parse(JSON.stringify(v));
@@ -87,7 +88,7 @@ function migrations(s,oldMap,newMap,approved,now){
 }
 // acceptedAt is the local preview-ledger commit time, NOT evidence of public Pages availability.
 // The caller must assert a complete accepted source; a failed/partial read cannot withdraw anything.
-export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,approvedAliases=[],confirmedWithdrawals=[],reviewedMatches=[],recoverMissingClub=false}={}){
+export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,approvedAliases=[],confirmedWithdrawals=[],reviewedMatches=[],recoverMissingClub=false,editorialReports=false}={}){
  assertLedger(state);validateSnapshot(next);
  if(sourceComplete!==true)throw Error('Complete source confirmation required');
  if(!utc(acceptedAt)||acceptedAt<next.observedAt||(state.updatedAt&&acceptedAt<state.updatedAt))throw Error('Invalid or stale acceptedAt');
@@ -173,7 +174,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   else {hold(s,e,r.reason,acceptedAt);review(s,id,r.reason);}
  }
  // Unclassified changes must not leave stale claims live (e.g. removed lineup).
- for(const e of s.articles.filter(e=>e.status==='active'&&!analysisId(e.id)&&!isRoundup(e.id))){
+ for(const e of s.articles.filter(e=>e.status==='active'&&!analysisId(e.id)&&!isRoundup(e.id)&&!isWeeklyReport(e.id))){
   const f=newMap.get(e.sourceFactId);
   if(!f){hold(s,e,'source-missing',acceptedAt);review(s,e.sourceFactId,e.reason);continue;}
   if(!eq(f,e.sourceFact)){
@@ -184,6 +185,32 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
    if(r.status!=='ready'){hold(s,e,'video-context-changed',acceptedAt);review(s,f.id,e.reason);}
    else put(s,e,r.article,acceptedAt,resultPhase({fact:f,type:'video'}));
   }
+ }
+ // A change to separately verified scorer evidence updates the original result article,
+ // not its identity or exposure age. A removed or ambiguous record removes its spotlight.
+ for(const e of s.articles.filter(e=>['active','archived'].includes(e.status)&&e.sourceFact?.competition==='league'&&['result','scorers','correction'].includes(e.article.type))){
+  const f=newMap.get(e.sourceFactId),before=prior.editorial?.[e.sourceFactId]??null,after=next.editorial?.[e.sourceFactId]??null;
+  if(!f?.result||!eq(f,e.sourceFact)||eq(before,after)||events.some(x=>x.id===f.id))continue;
+  const type=e.article.type==='scorers'?'scorers':'result';
+  const r=renderArticle({id:f.id,type,fact:f,...importance(type,f,{editorial:after})},{context:next});
+  if(r.status!=='ready')continue;
+  if(e.article.type==='correction'){
+   r.article.type='correction';
+   r.article.ko.title='[정정] '+r.article.ko.title;
+   r.article.en.title='[Correction] '+r.article.en.title;
+   r.article.ko.paragraphs.unshift('기존 경기 결과가 정정됐다. 아래 내용은 현재 등록된 결과다.');
+   r.article.en.paragraphs.unshift('The previously registered match result has been corrected. The following is the current record.');
+  }
+  const status=e.status,reason=e.reason;
+  put(s,e,r.article,acceptedAt,'result');e.status=status;e.reason=reason;
+ }
+ if(editorialReports)for(const report of weeklyReports(next,s.articles,acceptedAt)){
+  const e=findEntry(s,report.id);
+  if(!report.article){if(e)hold(s,e,'weekly-report-evidence-incomplete',acceptedAt);continue;}
+  if(e?.status==='withdrawn')continue;
+  const status=e?.status,reason=e?.reason;
+  put(s,e,report.article,acceptedAt,'weekly-report');
+  if(status==='archived'){e.status=status;e.reason=reason;}
  }
  for(const c of analysisCandidates(prior,next,teams)){
   if(c.type==='club-chase'&&!eq(c.evidence.next,nextFixture))continue;
@@ -202,27 +229,29 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  s.revision++;s.updatedAt=acceptedAt;
  return assertLedger(s);
 }
-function priority(e){
- if(analysisId(e.id)||isRoundup(e.id))return {points:e.article.points,importance:e.article.importance};
+function priority(e,snapshot){
+ if(analysisId(e.id)||isRoundup(e.id)||isWeeklyReport(e.id))return {points:e.article.points,importance:e.article.importance};
  let impact=false;
  if(e.article.type==='correction'){
   const previous=e.history.findLast(x=>x.action==='revision'&&x.article?.evidenceHash!==e.article.evidenceHash);
   impact=e.editorialImpact??correctionAffectsCompetition(previous?.sourceFact,e.sourceFact);
  }
- const {points,level}=importance(e.article.type,e.sourceFact??e.article,{impact});
+ const current=snapshot?.facts?.find(f=>f.id===e.sourceFactId);
+ const editorial=current&&e.sourceFact&&eq(current,e.sourceFact)?snapshot?.editorial?.[e.sourceFactId]:null;
+ const {points,level}=importance(e.article.type,e.sourceFact??e.article,{impact,editorial});
  return {points,importance:level};
 }
-const safeView=e=>({id:e.id,status:e.status,publishedAt:e.publishedAt,updatedAt:e.updatedAt,visibleSince:e.visibleSince,...e.article,...priority(e),id:e.id});
+const safeView=(e,snapshot)=>({id:e.id,status:e.status,publishedAt:e.publishedAt,updatedAt:e.updatedAt,visibleSince:e.visibleSince,...e.article,...priority(e,snapshot),id:e.id});
 export function readArticle(s,id){
  assertLedger(s);const e=findEntry(s,id);
  if(!e)return null;
  if(e.status==='held'||e.status==='withdrawn')return {id:e.id,status:e.status,publishedAt:e.publishedAt,updatedAt:e.updatedAt};
- return safeView(e);
+ return safeView(e,s.snapshot);
 }
 export function getArchive(s,{category=null,query='',limit=Infinity,offset=0}={}){
  assertLedger(s);if((limit!==Infinity&&(!Number.isSafeInteger(limit)||limit<0))||!Number.isSafeInteger(offset)||offset<0)throw Error('Invalid pagination');
  const q=String(query).normalize('NFC').toLowerCase().trim();
- return s.articles.filter(e=>['active','archived'].includes(e.status)&&(!category||e.article.competition===category)&&(!q||[e.article.ko.title,e.article.ko.subtitle,...e.article.ko.paragraphs,e.article.en.title,e.article.en.subtitle,...e.article.en.paragraphs].some(v=>String(v).toLowerCase().includes(q)))).sort((a,b)=>cmp(b.publishedAt,a.publishedAt)||byId(a,b)).slice(offset,offset+limit).map(safeView);
+ return s.articles.filter(e=>['active','archived'].includes(e.status)&&(!category||e.article.competition===category)&&(!q||[e.article.ko.title,e.article.ko.subtitle,...e.article.ko.paragraphs,e.article.en.title,e.article.en.subtitle,...e.article.en.paragraphs].some(v=>String(v).toLowerCase().includes(q)))).sort((a,b)=>cmp(b.publishedAt,a.publishedAt)||byId(a,b)).slice(offset,offset+limit).map(e=>safeView(e,s.snapshot));
 }
 export function getFeed(s,{now,limit=8}={}){
  assertLedger(s);if(!utc(now)||(limit!==Infinity&&(!Number.isSafeInteger(limit)||limit<0)))throw Error('Invalid feed options');
@@ -232,7 +261,7 @@ export function getFeed(s,{now,limit=8}={}){
   if(entry.article.type==='club-chase'&&!(fixtureKickoff(entry.article.evidence?.next)>at))continue;
   if(['fixture','schedule'].includes(entry.article.type)&&!entry.sourceFact?.postponed&&
    Number.isFinite(fixtureKickoff(entry.sourceFact??{}))&&fixtureKickoff(entry.sourceFact)<=at)continue;
-  const article=safeView(entry);
+  const article=safeView(entry,s.snapshot);
   const age=at-Date.parse(entry.visibleSince),ttl=TTL_MS[article.importance];
   if(age<0||age>=ttl)continue;
   const score=article.points*(1-age/ttl);
