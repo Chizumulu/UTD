@@ -17,19 +17,20 @@ function relevance(s,teams,paths=null){
  const games=(teams.length-1)*2;
  const max=t=>t.pts+3*Math.max(0,games-t.played);
  const leader=ranked[0],floor=Math.max(me.pts,leader.pts);
- const deps=new Set([...(paths?.rivalDependencyFixtures||[]),...(paths?.easiest?.rivalDependencyFixtures||[])].map(f=>f.opponentEn).filter(Boolean));
+ const deps=new Set([...(paths?.rivalDependencyFixtures||[]).map(f=>[paths.rival?.nameEn,f.opponentEn]),...(paths?.easiest?.rivalDependencyFixtures||[]).map(f=>[paths.easiest.rival?.nameEn,f.opponentEn])].map(pair=>pair.sort().join('|')));
  const out={};
  for(const f of s.facts.filter(league)){
   const rivals=ranked.filter(t=>t.id!==CLUB&&[f.home,f.away].includes(t.id));
   let score=25;
   for(const t of rivals){
-   const gap=Math.abs(t.pts-me.pts),adjusted=Math.abs(t.pts-me.pts-3*(me.played-t.played));
+   const d=t.pts-me.pts,hand=3*(me.played-t.played),lo=Math.min(d,d+hand),hi=Math.max(d,d+hand);
+   const gap=Math.abs(d),adjusted=lo<=0&&hi>=0?0:Math.min(Math.abs(lo),Math.abs(hi));
    const reachable=max(t)>=floor&&max(me)>=leader.pts;
    if(gap<=3||adjusted<=3)score=Math.max(score,76);
    else if(gap<=6||adjusted<=6)score=Math.max(score,55);
    if(reachable&&t.rank<=3)score=Math.max(score,85);
    else if(reachable&&(t.id===paths?.rival?.nameEn||t.id===paths?.easiest?.rival?.nameEn))score=Math.max(score,85);
-   else if(reachable&&deps.has(t.id))score=Math.max(score,55);
+   else if(reachable&&deps.has([f.home,f.away].sort().join('|')))score=Math.max(score,55);
   }
   out[f.id]=f.club?100:score;
  }
@@ -67,6 +68,12 @@ export function loadPromotionEngines(dataText,pathText){
 export function localPromotionEngines(){return loadPromotionEngines(readFileSync('data.js','utf8'),readFileSync('pathfinder-engine.js','utf8'));}
 export function promotionEvidence(next,previous,teams,engines){
  const fallback={scores:relevance(next,teams),mode:'table',impacts:{}};
+ // Keep only historical model comparisons whose exact score evidence still matches.
+ const prevFacts=new Map((previous?.facts||[]).filter(league).map(f=>[f.id,f]));
+ for(const f of next.facts.filter(league)){
+  const old=prevFacts.get(f.id),impact=previous?.promotion?.impacts?.[f.id];
+  if(impact&&old&&fingerprint(old.result)===fingerprint(f.result)&&old.home===f.home&&old.away===f.away)fallback.impacts[f.id]=impact;
+ }
  if(!engines)return fallback;
  const key=sourceKey(next,teams,engines.version);
  if(previous?.promotion?.key===key&&previous.promotion.mode==='engines')return previous.promotion;
@@ -92,7 +99,7 @@ export function promotionEvidence(next,previous,teams,engines){
   // Preserve the result-time comparison only while the official result is unchanged.
   for(const f of next.facts.filter(league)){
    const old=beforeFacts.get(f.id),impact=previous?.promotion?.impacts?.[f.id];
-   if(!impacts[f.id]&&impact&&old&&fingerprint(old.result)===fingerprint(f.result)){
+   if(!impacts[f.id]&&impact&&old&&fingerprint(old.result)===fingerprint(f.result)&&old.home===f.home&&old.away===f.away){
     impacts[f.id]=impact;
     scores[f.id]=f.club?100:Math.min(96,Math.max(scores[f.id]||25,Math.abs(impact.delta)>=5||(impact.safeBefore===null)!==(impact.safeAfter===null)?90:Math.abs(impact.delta)>=2||impact.safeBefore!==impact.safeAfter||impact.easyBefore!==impact.easyAfter?60:25));
    }
