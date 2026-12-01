@@ -1,5 +1,6 @@
 // Trusted main only. No operation unless separately enabled in GitHub configuration.
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
+import {loadPromotionEngines} from './promotion-engine.mjs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -42,12 +43,16 @@ export async function runProduction(env=process.env){
   if(['delayed','no-evidence','unavailable','failed'].includes(schedule.status))console.log('::warning::Chiteko scheduled execution evidence '+schedule.status);
   const options={mode:'production',store,receiptOnly:trigger.mode==='receipt-only',
    collect:async({checkpoint})=>{
-    const input=await collectNewsInputs({checkpoint,token:cfg.readToken});
+    const input=await collectNewsInputs({checkpoint,token:cfg.readToken,includePredictionSource:true});
+    let promotionEngines=null;
+    try{promotionEngines=loadPromotionEngines(input.predictionSource,readFileSync(new URL('../../pathfinder-engine.js',import.meta.url),'utf8'));}
+    catch{console.log('::warning::Promotion engines unavailable; using table-based priority');}
+    delete input.predictionSource;
     const facts=snapshot(input.source,{observedAt:input.observedAt,previous:checkpoint.ledger.snapshot});
     const missing=missingClubEvents(facts,checkpoint.ledger,input.observedAt);
     console.log(JSON.stringify({event:'chiteko-source-coverage',registered:input.evidence.fixtureCount,
      historical:checkpoint.ledger.articles.length,missingClub:missing.map(event=>event.id)}));
-    return {...input,recoverMissingClub:true,editorialReports:true,reviewedMatches:reviewedRecoveryRequests(facts,checkpoint.ledger,input.observedAt)};
+    return {...input,recoverMissingClub:true,editorialReports:true,promotionEnabled:true,promotionEngines,reviewedMatches:reviewedRecoveryRequests(facts,checkpoint.ledger,input.observedAt)};
    },
    publish:createProductionPublisher({enabled:true,token:cfg.publishToken}),
    verify:s=>reconcilePagesPublication(s,{token:cfg.readToken}),

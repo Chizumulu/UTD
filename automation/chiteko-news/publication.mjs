@@ -1,3 +1,4 @@
+import {promotionEvidence} from './promotion-engine.mjs';
 // 3-H durable checkpoint and staged feed; never enables a production publisher.
 import {MAX_FEED_BYTES} from '../../chiteko-public-feed.js';
 import {createHash} from 'node:crypto';
@@ -50,7 +51,7 @@ function stripArticle(a){
  return {id:a.id,status:a.status,type:a.type,competition:a.competition,club:!!a.club,importance:a.importance,points:a.points,
   publishedAt:a.publishedAt,updatedAt:a.updatedAt,visibleSince:a.visibleSince,ko:a.ko,en:a.en,links:a.links||[],teams:a.teams||[],eventDate:a.eventDate||null,videoUploadedAt:a.videoUploadedAt||null};
 }
-export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observedAt,rss,reviewedBackfill,reviewedMatches=[],recoverMissingClub=false,editorialReports=false,sourceComplete=false,verifyAncestry}={}){
+export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observedAt,rss,reviewedBackfill,reviewedMatches=[],recoverMissingClub=false,editorialReports=false,promotionEnabled=false,promotionEngines=null,sourceComplete=false,verifyAncestry}={}){
  validateCheckpoint(state);
  if(!sha(sourceCommit)||!utc(observedAt)||!utc(acceptedAt)||sourceComplete!==true||!source||!Array.isArray(source.leagueData)||source.leagueData.length!==15||!Array.isArray(source.cups)||!source.roundsData||!source.scheduledRounds)throw Error('Verified complete source required');
  if(state.sourceCommit&&sourceCommit!==state.sourceCommit&&verifyAncestry?.(state.sourceCommit,sourceCommit)!==true)throw Error('Stale or unrelated source commit');
@@ -59,6 +60,7 @@ export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observe
  const next=clone(state);
  const videos=reconcileRss(next,{rss,reviewedBackfill,observedAt});
  const snap=snapshot({...source,videos},{previous:state.ledger.snapshot,observedAt});
+ if(promotionEnabled)snap.promotion=promotionEvidence(snap,state.ledger.snapshot,source.leagueData,promotionEngines);
  // Guard against accidental partial data reads / destructive changes. Legacy unresolved slots and
  // ambiguous video mappings are known review cases, not automatic evidence of source incompleteness.
  if(snap.issues.some(x=>['conflicting-id','missing-league-id'].includes(x.code)))throw Error('Conflicting official fixture source');

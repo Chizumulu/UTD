@@ -46,7 +46,7 @@ function verifyFacts(source,observedAt,previous){
  if(previous?.facts.some(f=>f.kind==='match'&&f.resolved&&!ids.has(f.id)))throw Error('Previously accepted fixture missing');
  return s;
 }
-export async function collectNewsInputs({checkpoint,token,fetcher=fetch,rssFetcher=fetch,clock=()=>new Date(),timeoutMs=5000}={}){
+export async function collectNewsInputs({checkpoint,token,fetcher=fetch,rssFetcher=fetch,clock=()=>new Date(),timeoutMs=5000,includePredictionSource=false}={}){
  if(checkpoint!==undefined)validateCheckpoint(checkpoint);
  if(token!==undefined&&(typeof token!=='string'||!token||/\s/.test(token)))throw Error('Invalid source credential');
  if(!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>15000)throw Error('Invalid source timeout');
@@ -77,14 +77,15 @@ export async function collectNewsInputs({checkpoint,token,fetcher=fetch,rssFetch
   if(!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))throw Error('Invalid source encoding');
   const bytes=Buffer.from(encoded,'base64');
   if(bytes.toString('base64')!==encoded||bytes.length!==file.size||gitBlobHash(bytes)!==file.sha)throw Error('Source blob checksum mismatch');
-  const source=readSiteSource(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  const sourceText=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  const source=readSiteSource(sourceText);
   const rss=await collectRss({fetcher:rssFetcher,timeoutMs,attempts:2});
   if(await main()!==sourceCommit){if(round===0)continue;throw Error('Main changed during collection; retry next scan');}
   const observedAt=clock().toISOString();
   // RSS content cannot authorize future uploads. Treat this batch as unavailable, not a deletion.
   const validRss=rss.ok&&rss.videos.some(v=>Date.parse(v.published)>Date.parse(observedAt))?{ok:false,videos:undefined,attempts:rss.attempts}:rss;
   const facts=verifyFacts(source,observedAt,checkpoint?.ledger.snapshot);
-  return {source,sourceCommit,observedAt,sourceComplete:true,rss:validRss,verifiedPreviousCommit:previousCommit,
+  return {source,sourceCommit,observedAt,sourceComplete:true,rss:validRss,verifiedPreviousCommit:previousCommit,...(includePredictionSource?{predictionSource:sourceText}:{}),
    evidence:{dataBlobSha:file.sha,dataSha256:digest(bytes),dataBytes:bytes.length,fixtureCount:facts.facts.filter(f=>f.kind==='match').length,issues:facts.issues.map(x=>x.code),rssOk:validRss.ok,rssCount:validRss.ok?validRss.videos.length:null,attempts:round+1}};
  }
 }
