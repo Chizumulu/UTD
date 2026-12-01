@@ -33,6 +33,7 @@ async function dismissAutomaticNotices(page){
  const notices=[
   ['#disclaimerModal','button.disclaimer-confirm-btn'],
   ['#newsPopupModal','button.news-popup-close-x'],
+  ['dialog.ctn-dialog[open]','button.ctn-close'],
   ['#matchdayPopupModal','button.matchday-popup-btn-close']
  ];
  const deadline=Date.now()+20000;
@@ -55,8 +56,15 @@ async function dismissAutomaticNotices(page){
  throw Error('Automatic notices did not settle before deadline');
 }
 async function clickPredictionControl(page,selector){
- await dismissAutomaticNotices(page);
- await page.locator(selector).click({timeout:15000});
+ // A deferred public-feed popup may appear after the initial quiet interval.
+ // Retry only for a visible, known automatic notice; genuine click failures still fail.
+ for(let attempt=0;attempt<3;attempt++){
+  await dismissAutomaticNotices(page);
+  try{await page.locator(selector).click({timeout:5000});return;}
+  catch(error){
+   if(attempt===2||!(await page.locator('dialog.ctn-dialog[open],#disclaimerModal:visible,#newsPopupModal:visible,#matchdayPopupModal:visible').count()))throw error;
+  }
+ }
 }
 try{
  browser=await chromium.launch({headless:true});
