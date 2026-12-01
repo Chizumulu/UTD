@@ -25048,7 +25048,11 @@
     return new Date(ms + KST_OFFSET_MS).toISOString().slice(0, 10);
   }
 
-  function collectMatchesOnKstDate(dateKey = kstDateKey(Date.now()), scoreboard = false) {
+  function collectTodayMatches() {
+    return collectMatchesOnKstDate(kstDateKey(Date.now()));
+  }
+
+  function collectMatchesOnKstDate(dateKey, scoreboard = false) {
     const seen = new Set();
     const out = [];
     [typeof roundsData !== 'undefined' ? roundsData : null,
@@ -25246,7 +25250,7 @@
         if (!isCurrent()) return false;
         const today=kstDateKey(Date.now());
         let matches=[];
-        try { matches=chitekoMatchdayRows(collectMatchesOnKstDate()); } catch {}
+        try { matches=chitekoMatchdayRows(collectTodayMatches()); } catch {}
         chitekoHub.enter({feed,language:isKorean?'ko':'en',articleId,preserve,articleOnly:articleRoute&&feed===emptyChitekoFeed,matchday:{date:today,matches}});
         showView(tab==='report'?'newsReport':'news');
         chitekoHub.focus();
@@ -25377,7 +25381,7 @@
       if (localStorage.getItem(MATCHDAY_POPUP_KEY) === kstDateKey(Date.now())) return false;
     } catch (e) {}
     let list;
-    try { list = collectMatchesOnKstDate(); } catch (e) { return false; }
+    try { list = collectTodayMatches(); } catch (e) { return false; }
     if (!list.length) return false;
 
     const kd = new Date(Date.now() + KST_OFFSET_MS);
