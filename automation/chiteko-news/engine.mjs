@@ -204,11 +204,6 @@ export function importance(type,f,{impact=false}={}){
 }
 export function correctionAffectsCompetition(before,after){
   if(!before?.result||!after?.result)return false;
-  if(after.competition==='league'){
-    if(before.result.winner!==after.result.winner)return true;
-    return before.result.score?.length===2&&after.result.score?.length===2&&
-      before.result.score[0]-before.result.score[1]!==after.result.score[0]-after.result.score[1];
-  }
   return before.result.winner!==after.result.winner;
 }
 function event(type,f,old){

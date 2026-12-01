@@ -198,7 +198,7 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
   const foot=newsText('footer','ctn-footer');if(mode==='feed'&&onSnooze){
    const choices=newsText('div','ctn-dismiss-options');
    for(const [mode,label] of [['week',lang==='ko'?'7일간 보지 않기':'Hide for 7 days'],['today',lang==='ko'?'오늘 그만보기':'Hide for today']]){
-    choices.append(newsButton('ctn-close',label,()=>{onSnooze(newsHideUntil(mode));dialog.close();}));
+    choices.append(newsButton('ctn-snooze',label,()=>{onSnooze(newsHideUntil(mode));dialog.close();}));
    }
    foot.append(choices);
   }else foot.append(newsText('span','ctn-footer-text',t.tag));

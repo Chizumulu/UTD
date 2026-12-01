@@ -56,6 +56,13 @@ export function analyzeLeague(snapshot,teams){
  const table=rankTable([...rows.values()],matches).map(r=>({...r,form:formFor(r.id,matches)}));
  return {complete:issues.length===0,issues,table,matchCount:matches.length,playedCount:matches.filter(f=>f.result.kind==='score').length,forfeitCount:matches.filter(f=>f.result.kind==='forfeit').length,matches};
 }
+export function leagueCorrectionChangesRank(before,after,current,teams){
+ if(after.competition!=='league'||!before?.result?.score||!after.result?.score||
+    fingerprint(before.result.score)===fingerprint(after.result.score)||!teams.length)return false;
+ const changed=analyzeLeague(current,teams);
+ const control=analyzeLeague({...current,facts:current.facts.map(f=>f.id===after.id?{...f,result:before.result}:f)},teams);
+ return changed.complete&&control.complete&&changed.table.some((r,i)=>r.id!==control.table[i]?.id);
+}
 const club=r=>r.id===CLUB;
 const rankMap=a=>new Map(a.table.map(r=>[r.id,r]));
 const same=(a,b)=>fingerprint(a)===fingerprint(b);

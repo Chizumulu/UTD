@@ -32,6 +32,14 @@ async function filled(page,selector){
  await page.waitForFunction(sel=>{const n=document.querySelector(sel);return n&&n.children.length>0&&n.textContent.trim().length>0},selector,{timeout:30000});
  await visible(page,selector);
 }
+async function withoutPublicNews(p){
+ await p.route(url=>url.origin===base.origin&&(url.pathname===base.pathname||url.pathname===new URL('index.html',base).pathname),async route=>{
+    if(route.request().resourceType()!=='document')return route.continue();
+    const res=await route.fetch();
+    const html=(await res.text()).replace('<script>window.UTD_CHITEKO_PUBLIC_FEED_ENABLED=true;</script>','');
+    await route.fulfill({response:res,body:html});
+   });
+}
 async function dismiss(page){
  for(let i=0;i<4;i++){
   for(const [modal,button] of [['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close']]){
@@ -68,7 +76,7 @@ async function navigate(page,view,mobile){
   await visible(page,'#moreSheetModal');
   await page.locator('#moreSheetModal [data-view="'+view+'"]').click({timeout:10000});
  }
- if(view==='report'&&!mobile){
+ if(view==='report'){
   const enabled=await page.evaluate(()=>window.UTD_CHITEKO_PUBLIC_FEED_ENABLED===true||!!window.UTD_CHITEKO_NEWS_FEED);
   if(enabled){
    await visible(page,'#chitekoNewsView');
@@ -81,7 +89,7 @@ async function navigate(page,view,mobile){
    await visible(page,'#chitekoReportPanel #reportView');
    assert.equal(await page.locator('#chitekoReportTab').getAttribute('aria-selected'),'true');
    assert.equal(new URL(page.url()).hash,'#/news/report');
-   console.log('Desktop report path: active news hub → weekly report');
+   console.log((mobile?'Mobile':'Desktop')+' report path: active news hub → weekly report');
   }else{
    await visible(page,'#reportView');
    assert.equal(await page.locator('#reportView').evaluate(e=>e.parentElement.id),'mainContent');
@@ -231,10 +239,8 @@ try{
       await filled(page,'#reportView .report-card-result');
       await filled(page,'#reportView .report-card-prediction');
       assert.equal(await page.locator('#reportView').count(),1);
-      if(mobile){
-       assert.equal(await page.locator('#reportView').evaluate(e=>e.parentElement.id),'mainContent');
-       assert.equal(new URL(page.url()).hash,'#/report');
-      }
+      const inNews=await page.locator('#chitekoReportPanel #reportView').count()===1;
+      assert.equal(new URL(page.url()).hash,inNews?'#/news/report':'#/report');
      }
      if(view==='leagueRank'){
       if(base.hostname==='127.0.0.1'){
@@ -1849,7 +1855,8 @@ try{
   const faults=[];
   p.on('pageerror',e=>faults.push(e.message));
   await p.addInitScript(()=>localStorage.setItem('nrfa-pwa-visit-count','2'));
-  // Test-only fixtures: the production news has expired; supply one match for any test date.
+  await withoutPublicNews(p);
+  // Isolate the classic notices, with one registered match for any test date.
   await p.route(/\/app\.js(?:\?|$)/,async route=>{
    const res=await route.fetch(),src=await res.text();
     const expiry=/\bconst\s+NEWS_POPUP_EXPIRES_AT\s*=\s*[^;]+;/;
@@ -1899,12 +1906,7 @@ try{
   await blockAnalytics(ctx);
   try{
    const p=await ctx.newPage();
-   await p.route(url=>url.origin===base.origin&&(url.pathname===base.pathname||url.pathname===new URL('index.html',base).pathname),async route=>{
-    if(route.request().resourceType()!=='document')return route.continue();
-    const res=await route.fetch();
-    const html=(await res.text()).replace('<script>window.UTD_CHITEKO_PUBLIC_FEED_ENABLED=true;</script>','');
-    await route.fulfill({response:res,body:html});
-   });
+   await withoutPublicNews(p);
    await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
    await filled(p,'#mainMiniTableBody');await dismiss(p);
    assert.notEqual(await p.evaluate(()=>window.UTD_CHITEKO_PUBLIC_FEED_ENABLED),true);

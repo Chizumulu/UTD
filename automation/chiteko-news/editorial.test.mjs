@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {correctionAffectsCompetition} from './engine.mjs';
+import {leagueCorrectionChangesRank} from './analysis.mjs';
 import {getArchive,getFeed} from './ledger.mjs';
 import {missingClubEvents} from './match-backfill.mjs';
 import {scheduleHealth} from './recovery-health.mjs';
@@ -31,7 +32,19 @@ test('Chintheche leads Chandamale correction using already-published article dat
  const sameWinner={result:{score:[1,3],winner:'away'}};
  const changed={result:{score:[0,3],winner:'away'}};
  assert.equal(correctionAffectsCompetition(sameWinner,{...changed,competition:'faCup2627'}),false);
- assert.equal(correctionAffectsCompetition(sameWinner,{...changed,competition:'league'}),true);
+ assert.equal(correctionAffectsCompetition(sameWinner,{...changed,competition:'league'}),false);
+ assert.equal(correctionAffectsCompetition(sameWinner,{result:{score:[3,0],winner:'home'},competition:'league'}),true);
+});
+
+test('same-winner score corrections need an actual rank change for promotion',()=>{
+ const match={id:'league:target',kind:'match',competition:'league',resolved:true,postponed:false,home:'A FC',away:'B FC',
+  result:{kind:'score',score:[4,0],winner:'home',pso:null}};
+ const other={...match,id:'league:other',home:'C FC',result:{...match.result,score:[3,0]}};
+ const teams=['A FC','B FC','C FC'].map(nameEn=>({nameEn}));
+ const prior=score=>({...match,result:{...match.result,score}});
+ const current={facts:[match,other]};
+ assert.equal(leagueCorrectionChangesRank(prior([1,0]),match,current,teams),true);
+ assert.equal(leagueCorrectionChangesRank(prior([5,0]),match,current,teams),false);
 });
 
 test('seven days and KST midnight use exclusive expiry',()=>{

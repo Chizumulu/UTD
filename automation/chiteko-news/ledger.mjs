@@ -3,7 +3,7 @@ import {fingerprint,diff,youtubeId,fixtureKickoff,importance,correctionAffectsCo
 import {reviewedMatchEvents,missingClubEvents} from './match-backfill.mjs';
 import {renderArticle} from './article.mjs';
 import {isRoundup,scheduleRoundups} from './schedule-roundup.mjs';
-import {analysisCandidates,renderAnalysis,nextClubFixture,revisedFormTeams} from './analysis.mjs';
+import {analysisCandidates,renderAnalysis,nextClubFixture,revisedFormTeams,leagueCorrectionChangesRank} from './analysis.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const clone=v=>JSON.parse(JSON.stringify(v));
 const eq=(a,b)=>fingerprint(a)===fingerprint(b);
@@ -155,7 +155,8 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   const phase=resultPhase(event);
   put(s,e,rendered.article,acceptedAt,phase,{milestone:['result','qualifier','highlight','video'].includes(event.type)});
   e=findEntry(s,f.id);
-  if(event.type==='correction')e.editorialImpact=correctionAffectsCompetition(event.previous,f);
+  if(event.type==='correction')e.editorialImpact=correctionAffectsCompetition(event.previous,f)||
+   leagueCorrectionChangesRank(event.previous,f,next,teams);
   else delete e.editorialImpact;
   e.sourceFact=clone(f);
  }
@@ -203,9 +204,11 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
 }
 function priority(e){
  if(analysisId(e.id)||isRoundup(e.id))return {points:e.article.points,importance:e.article.importance};
- const previous=e.history.findLast(x=>x.action==='revision'&&x.article?.evidenceHash!==e.article.evidenceHash);
- const impact=e.article.type==='correction'&&
-  (e.editorialImpact??correctionAffectsCompetition(previous?.sourceFact,e.sourceFact));
+ let impact=false;
+ if(e.article.type==='correction'){
+  const previous=e.history.findLast(x=>x.action==='revision'&&x.article?.evidenceHash!==e.article.evidenceHash);
+  impact=e.editorialImpact??correctionAffectsCompetition(previous?.sourceFact,e.sourceFact);
+ }
  const {points,level}=importance(e.article.type,e.sourceFact??e.article,{impact});
  return {points,importance:level};
 }
@@ -238,7 +241,7 @@ export function getFeed(s,{now,limit=8}={}){
  }
  const compare=(a,b)=>b.score-a.score||cmp(b.article.visibleSince,a.article.visibleSince)||byId(a.article,b.article);
  ranked.sort(compare);
- const hero=ranked.filter(x=>x.lead).sort(compare)[0]??ranked[0];
+ const hero=ranked.find(x=>x.lead)??ranked[0];
  return (hero?[hero,...ranked.filter(x=>x!==hero)]:[]).slice(0,limit)
   .map(({article,score})=>({...article,effectivePriority:Math.round(score*100)/100}));
 }

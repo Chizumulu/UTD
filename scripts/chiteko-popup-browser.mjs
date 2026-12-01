@@ -159,6 +159,7 @@ try{
   assert.equal(await hub.getAttribute('lang'),language);
   assert.equal(await hub.locator('.ctn-hero').count(),1);
   assert.equal(await hub.locator('.ctn-matchday').count(),1);
+  assert.equal(await hub.locator('.ctn-search-results .ctn-grid > .ctn-matchday').count(),1);
   assert.equal(await hub.locator('.ctn-story').count(),new Set([...projection.articles,...projection.archive.filter(a=>a.status==='active')].map(a=>a.id)).size);
   assert.ok(await hub.locator('.ctn-crest').count()>0);
   await page.waitForFunction(()=>[...document.querySelectorAll('#chitekoNewsView .ctn-crest')].some(i=>i.complete&&i.naturalWidth>0));
@@ -629,7 +630,7 @@ try{
  }
  for(const length of [8,23,100,1000]){
   const sample=projection.articles[0];
-  const articles=Array.from({length},(_,i)=>({...sample,id:'scale:'+i,teams:[],links:[],ko:{...sample.ko,title:'기사 '+i},en:{...sample.en,title:'Story '+i}}));
+  const articles=Array.from({length},(_,i)=>({...sample,id:'scale:'+i,teams:[],links:[],ko:{...sample.ko,title:'기사 '+i},en:{...sample.en,title:'Story '+i+' · archiveitem'+i}}));
   const s=await appPage({feed:{...appPreview,articles,archive:[]},notice:true,width:length===1000?320:1440});
   const {page,hub}=s,dialog=page.locator('.ctn-dialog');
   await dialog.waitFor();
@@ -648,7 +649,7 @@ try{
    await more.evaluate(button=>button.click());
   }
   assert.equal(await cards.count(),length);
-  await hub.locator('#chitekoArticleSearch').fill('story '+(length-1));
+  await hub.locator('#chitekoArticleSearch').fill('archiveitem'+(length-1));
   assert.equal(await cards.count(),1);
   await finish(s,'popup cap and uncapped incremental reading '+length);
  }
