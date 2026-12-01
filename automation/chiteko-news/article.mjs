@@ -2,6 +2,7 @@
 // Only normalized 3-B facts and explicitly supplied snapshot context are used.
 import {fingerprint,youtubeId,importance} from './engine.mjs';
 import {spotlightCopy} from './editorial-evidence.mjs';
+import {promotionCopy} from './promotion-engine.mjs';
 const words=v=>typeof v==='string'?v.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim():'';
 const labels={league:['NRFA 리그 원','NRFA League One'],faCup2627:['대통령배 FA컵','Presidential FA Cup'],mmbelwaCup:['음벨와컵',"M’mbelwa Cup"],video:['구단 영상','Club videos']};
 const koRound=r=>/^round\d+$/.test(r||'')?null:({'Play-off 1':'플레이오프 1라운드','Play-off Second Round':'플레이오프 2라운드','First Round – Regional':'지역 1라운드','Play-off Round 1':'플레이오프 1라운드','Play-off Round 2':'플레이오프 2라운드','Round 1':'1라운드','Round 2':'2라운드'})[r]||null;
@@ -138,6 +139,7 @@ function copy(event,ko,context){
   if(spotlight.prefix)result.title=spotlight.prefix+result.title;
   result.body.push(...spotlight.lines);
  }
+ if(f.competition==='league')result.body.push(...promotionCopy(context?.promotion?.impacts?.[f.id],ko));
  if(t==='correction'){result.title=(ko?'[정정] ':'[Correction] ')+result.title;result.body.unshift(ko?'기존 경기 결과가 정정됐다. 아래 내용은 현재 등록된 결과다.':'The previously registered match result has been corrected. The following is the current record.');}
  return result;
 }
@@ -148,7 +150,7 @@ export function renderArticle(event,{context=null}={}){
  const ko=copy(event,true,context),en=copy(event,false,context);
  if(!ko||!en)return {status:'held',reason:'insufficient-or-conflicting-evidence'};
  const evidence=context?.editorial?.[event.id];
- const ranked=evidence?importance(event.type,event.fact,{editorial:evidence}):{level:event.level,points:event.points};
+ const ranked=evidence||context?.promotion?importance(event.type,event.fact,{editorial:evidence,promotion:context?.promotion}):{level:event.level,points:event.points};
  return {status:'ready',article:{id:event.id,type:event.type,competition:event.fact.competition,club:!!event.fact.club,importance:ranked.level,points:ranked.points,
   ko:{title:ko.title,subtitle:ko.subtitle,paragraphs:ko.body},en:{title:en.title,subtitle:en.subtitle,paragraphs:en.body},
   links:ko.links||[],sourceFactId:event.fact.id,eventDate:event.fact.date||null,videoUploadedAt:event.fact.uploadedAt||null,evidenceHash:fingerprint(event.fact)}};
