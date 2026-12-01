@@ -88,6 +88,20 @@ function migrations(s,oldMap,newMap,approved,now){
 }
 // acceptedAt is the local preview-ledger commit time, NOT evidence of public Pages availability.
 // The caller must assert a complete accepted source; a failed/partial read cannot withdraw anything.
+// Freeze the editorial model at the result article's first publication. Existing
+// articles are reprioritized once on migration without inventing past probabilities.
+// A genuine result/team correction establishes a new evidence epoch.
+const promotionResultKey=f=>f?.competition==='league'&&f.result?fingerprint([f.id,f.home,f.away,f.result]):null;
+function lockPromotion(entry,f,snapshot,{historical=false}={}){
+ const key=promotionResultKey(f),score=snapshot?.promotion?.scores?.[f?.id];
+ if(!key||!Number.isFinite(score)||entry.promotionLock?.key===key)return;
+ entry.promotionLock={key,score,impact:historical?null:clone(snapshot.promotion.impacts?.[f.id]??null)};
+}
+function promotionContext(snapshot,entry,f){
+ const lock=entry?.promotionLock;
+ if(!lock||lock.key!==promotionResultKey(f))return snapshot;
+ return {...snapshot,promotion:{...snapshot.promotion,scores:{...snapshot.promotion?.scores,[f.id]:lock.score},impacts:{...snapshot.promotion?.impacts,[f.id]:lock.impact}}};
+}
 export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,approvedAliases=[],confirmedWithdrawals=[],reviewedMatches=[],recoverMissingClub=false,editorialReports=false}={}){
  assertLedger(state);validateSnapshot(next);
  if(sourceComplete!==true)throw Error('Complete source confirmation required');
@@ -123,6 +137,11 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  // Keep unresolved legacy review blocks across later observations/restarts.
  for(const e of s.articles)if(legacy(e.sourceFactId)&&!newMap.has(e.sourceFactId)&&e.sourceFact&&!disappearedLegacy.some(f=>f.id===e.sourceFactId))disappearedLegacy.push(e.sourceFact);
  const events=diff(prior,next);
+ // One-time migration, including already archived result stories; never re-date them.
+ for(const e of s.articles){
+  const f=newMap.get(e.sourceFactId);
+  if(['active','archived'].includes(e.status)&&promotionResultKey(f)&&promotionResultKey(f)===promotionResultKey(e.sourceFact))lockPromotion(e,f,next,{historical:true});
+ }
  if(recoverMissingClub){
   const observed=new Set(events.map(event=>event.id));
   events.push(...missingClubEvents(next,s,acceptedAt).filter(event=>!observed.has(event.id)));
@@ -155,7 +174,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   if(event.type==='schedule'&&f.result&&!e)continue;
   const renderExistingResult=event.type==='schedule'&&f.result;
   const renderEvent=renderExistingResult?{...event,type:f.competition==='league'?'result':'qualifier'}:event;
-  let rendered=renderArticle(renderEvent,{context:next});
+  let rendered=renderArticle(renderEvent,{context:promotionContext(next,e,f)});
   // A newly mapped stable ID is the same historical article. Regenerate from
   // the current verified fact rather than treating it as an unrelated new story.
   if(rendered.status!=='ready'&&migrated.has(f.id)&&f.result)rendered=renderArticle({...event,type:f.competition==='league'?'result':'qualifier'},{context:next});
@@ -170,6 +189,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
    leagueCorrectionChangesRank(event.previous,f,next,teams);
   else delete e.editorialImpact;
   e.sourceFact=clone(f);
+  lockPromotion(e,f,next);
  }
  // A review-held missing source can be confirmed on a later otherwise unchanged scan.
  for(const id of confirmed){const e=findEntry(s,id);if(e)hold(s,e,'confirmed-source-withdrawal',acceptedAt,'withdrawn');}
@@ -200,10 +220,9 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  // not its identity or exposure age. A removed or ambiguous record removes its spotlight.
  for(const e of s.articles.filter(e=>['active','archived'].includes(e.status)&&e.sourceFact?.competition==='league'&&['result','scorers','correction'].includes(e.article.type))){
   const f=newMap.get(e.sourceFactId),before=prior.editorial?.[e.sourceFactId]??null,after=next.editorial?.[e.sourceFactId]??null;
-  const samePromotion=eq(prior.promotion?.impacts?.[e.sourceFactId]??null,next.promotion?.impacts?.[e.sourceFactId]??null);
-  if(!f?.result||!eq(f,e.sourceFact)||(eq(before,after)&&samePromotion)||events.some(x=>x.id===f.id))continue;
+  if(!f?.result||!eq(f,e.sourceFact)||eq(before,after)||events.some(x=>x.id===f.id))continue;
   const type=e.article.type==='scorers'?'scorers':'result';
-  const r=renderArticle({id:f.id,type,fact:f,...importance(type,f,{editorial:after})},{context:next});
+  const r=renderArticle({id:f.id,type,fact:f,...importance(type,f,{editorial:after})},{context:promotionContext(next,e,f)});
   if(r.status!=='ready')continue;
   if(e.article.type==='correction'){
    r.article.type='correction';
@@ -249,7 +268,7 @@ function priority(e,snapshot){
  }
  const current=snapshot?.facts?.find(f=>f.id===e.sourceFactId);
  const editorial=current&&e.sourceFact&&eq(current,e.sourceFact)?snapshot?.editorial?.[e.sourceFactId]:null;
- const {points,level}=importance(e.article.type,e.sourceFact??e.article,{impact,editorial,promotion:current&&e.sourceFact&&eq(current,e.sourceFact)?snapshot?.promotion:null});
+ const {points,level}=importance(e.article.type,e.sourceFact??e.article,{impact,editorial,promotion:e.promotionLock?.key&&e.promotionLock.key===promotionResultKey(e.sourceFact)?{scores:{[e.sourceFactId]:e.promotionLock.score}}:current&&e.sourceFact&&eq(current,e.sourceFact)?snapshot?.promotion:null});
  return {points,importance:level};
 }
 const safeView=(e,snapshot)=>({id:e.id,status:e.status,publishedAt:e.publishedAt,updatedAt:e.updatedAt,visibleSince:e.visibleSince,...e.article,...priority(e,snapshot),id:e.id});
