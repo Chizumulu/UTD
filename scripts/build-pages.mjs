@@ -37,6 +37,7 @@ const versionFiles = {
   style: 'style.css',
   data: 'data.js',
   app: 'app.js',
+  chitekoNews: ['chiteko-news-popup.js','chiteko-news-hub.js','chiteko-news-popup.css','chiteko-public-feed.js'],
   report: 'report.js',
   archive: 'archive-2526.js',
   predictWorker: 'predict-worker.js',
@@ -155,6 +156,10 @@ writeFileSync(join(output,splitPlayers.file),splitPlayers.code);
 for (const asset of splitTeamMatch.assets) writeFileSync(join(output,asset.file),asset.code);
 writeFileSync(join(output,splitCompare.file),splitCompare.code);
 writeFileSync(join(output,splitExport.file),splitExport.code);
+// Version the hub's static popup dependency as well as its dynamic entry points.
+const newsHubPath=join(output,'chiteko-news-hub.js');
+const popupVersion=createHash('sha256').update(readFileSync(join(output,'chiteko-news-popup.js'))).digest('hex').slice(0,16);
+writeFileSync(newsHubPath,readFileSync(newsHubPath,'utf8').replace("'./chiteko-news-popup.js'","'./chiteko-news-popup.js?v="+popupVersion+"'"));
 await minifyPagesAssets(output);
 for (const file of ['app.js','a11y.js',splitExport.file,splitCompare.file,...splitTeamMatch.assets.map(asset=>asset.file),splitPlayers.file,splitDetails.file,splitVenues.file,splitArchive.file,splitExtras.file,splitPrediction.file,splitCup.file]) execFileSync(process.execPath,['--check',join(output,file)],{stdio:'inherit'});
 
@@ -170,7 +175,9 @@ if (!block) throw new Error('window.ASSET_VERSIONS was not found in index.html')
 
 const updatedBlock = block[0].replace(/\b(\w+):\s*'[^']*'/g, (_, key) => {
   if (!Object.hasOwn(versionFiles, key)) throw new Error(`Missing asset mapping: ${key}`);
-  return `${key}: '${assetVersion(versionFiles[key])}'`;
+  const files=versionFiles[key];
+  const version=Array.isArray(files)?createHash('sha256').update(files.map(assetVersion).join(':')).digest('hex').slice(0,16):assetVersion(files);
+  return `${key}: '${version}'`;
 });
 const newsMarker=publishedFiles.has('chiteko-news-enabled.json')?JSON.parse(readFileSync(join(output,'chiteko-news-enabled.json'),'utf8')):null;
 if(newsMarker&&(newsMarker.version!==1||newsMarker.enabled!==true||Object.keys(newsMarker).length!==2))throw Error('Invalid Chiteko activation marker');
