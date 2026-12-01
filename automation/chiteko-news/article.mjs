@@ -139,12 +139,16 @@ function copy(event,ko,context){
  if(t==='correction'&&(!event.previous?.result||fingerprint(event.previous.result)===fingerprint(f.result)))return null;
  const result=resultCopy(f,ko),sc=scorers(f,ko);
  if(t==='scorers'&&!sc)return null;
- if(sc)result.body.push(ko?'등록된 치주물루 득점자 정보: '+sc:'Registered Chizumulu scorer information: '+sc);
+ if(sc)result.body.push(ko?'치주물루의 득점자 명단에는 '+sc+'의 이름이 올랐다.':
+  'Chizumulu’s scorers included '+sc.replace(/(\d+)골/g,(_,n)=>n+(n==='1'?' goal':' goals'))+'.');
  if(t==='scorers')result.title=ko?'치주물루 '+factNames(f,ko)[isClub(f.home)?1:0]+'전 득점자 정보 추가':'Chizumulu scorer details added for '+factNames(f,ko)[isClub(f.home)?1:0]+' match';
  const spotlight=spotlightCopy(f,context?.editorial?.[f.id],ko);
  if(spotlight&&['result','scorers','correction'].includes(t)){
-  if(spotlight.prefix)result.title=spotlight.prefix+result.title;
-  result.body.push(...spotlight.lines);
+  if(spotlight.prefix&&f.result.score){
+   const [home,away]=factNames(f,ko);
+   result.title=spotlight.prefix+home+' '+scoreText(f.result.score)+' '+away;
+  }
+  if(!sc)result.body.push(...spotlight.lines);
  }
  if(f.competition==='league')result.body.push(...promotionCopy(context?.promotion?.impacts?.[f.id],ko));
  if(t==='correction'){

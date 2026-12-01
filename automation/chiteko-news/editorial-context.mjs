@@ -168,6 +168,18 @@ export function matchBackground(event, context) {
             const age=(Date.parse(m.date+'T00:00:00Z')-matchDate)/day;
             return age>=start&&age<end;
           }));
+          const recent=periods[1];
+          if(recent.length>=3){
+            const conceded=recent.map(m=>m.result.score[m.home===subject?1:0]);
+            const blanks=conceded.filter(n=>n===0).length;
+            if(blanks>=2){
+              const first=recent.map(m=>m.date).sort()[0], last=recent.map(m=>m.date).sort().at(-1);
+              blocks.push(block('defensive-record',
+                '이 경기 전 30일 동안 치주물루는 실제 리그 '+recent.length+'경기 가운데 '+blanks+
+                '경기에서 실점하지 않았다. 이 집계의 첫 경기 날짜는 '+first+', 마지막 경기 날짜는 '+last+'다.',
+                'Chizumulu kept '+blanks+' clean sheets in '+recent.length+' league games in the preceding 30 days. The sample runs from '+first+' to '+last+'.'));
+            }
+          }
           if(periods.every(group=>group.length>=3)){
             const summarize=matches=>matches.reduce((totals,m)=>{
               const [gf,ga]=m.home===subject?m.result.score:[...m.result.score].reverse();
