@@ -44,8 +44,8 @@ test('rank and games-in-hand fallback, bounded simulation, no invented model cla
  assert.equal(importance('result',{...f,club:true},{promotion:{scores:{[f.id]:100}},editorial:stars}).points,100);
  assert.deepEqual(promotionCopy(null,true),[]);
  const impact={before:32,after:39.5,delta:7.5,safeBefore:12,safeAfter:9,easyBefore:6,easyAfter:3,iterations:2000,observedAt:B};
- assert.match(promotionCopy(impact,true).join(' '),/7.5%p/);
- assert.match(promotionCopy(impact,false).join(' '),/safe route 12 pts → 9 pts/);
+ assert.match(promotionCopy(impact,true).join(' '),/39\.5%.*32\.0%/);
+ assert.match(promotionCopy(impact,false).join(' '),/9 points.*guarantee promotion.*12 points/);
 });
 test('actual news publication and archive reprioritization retain permanent identity',()=>{
  const base=reconcile(emptyLedger(),before,{acceptedAt:A,sourceComplete:true,teams});

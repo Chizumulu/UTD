@@ -1,3 +1,4 @@
+import {validFigures} from './chiteko-public-feed.js';
 // 3-F standalone news dialog. Explicit opt-in mount/open only; no startup or notice hooks.
 export const NEWS_LABELS={ko:{brand:'치테코 뉴스',tag:'CHITEKO NEWS',intro:'북부 축구의 모든 순간',top:'오늘의 주요 뉴스',latest:'최신 소식',all:'크게 보기',detail:'자세히 보기',back:'목록으로',close:'닫기',empty:'현재 새로 등록된 뉴스가 없어요.',input:'입력',published:'공개 확인',edit:'수정',video:'영상 시청',preview:'개발 미리보기 · 실제 발행 아님',club:'치주물루',league:'리그',faCup2627:'FA컵',mmbelwaCup:'음벨와컵',high:'주요 뉴스',medium:'일반 뉴스',low:'기타 소식',archive:'전체 뉴스'},en:{brand:'Chiteko News',tag:'CHITEKO NEWS',intro:'Every moment of Northern football',top:'Top stories',latest:'Latest news',all:'View larger',detail:'Read more',back:'Back to news',close:'Close',empty:'No new stories at the moment.',input:'Accepted',published:'Published',edit:'Updated',video:'Watch video',preview:'Development preview · not published',club:'Chizumulu',league:'League',faCup2627:'FA Cup',mmbelwaCup:'M’mbelwa Cup',high:'Top story',medium:'News',low:'Brief',archive:'All news'}};
 export const newsText=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!=null)e.textContent=String(value);return e;};
@@ -220,6 +221,21 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   const title=newsText(headingTag,'ctn-detail-title',a[lang].title);title.tabIndex=-1;
   d.append(tags(a),title,newsText('p','ctn-subtitle',a[lang].subtitle),meta(a),visual(a,true));
   for(const p of a[lang].paragraphs)d.append(newsText('p','ctn-paragraph',p));
+  if(a.figures?.length&&validFigures(a.figures)){
+   const table=newsText('table','ctn-stat-context');
+   table.append(newsText('caption','',lang==='ko'?'치주물루 순위표 변화':'Chizumulu in the league table'));
+   const header=table.createTHead().insertRow();
+   for(const name of (lang==='ko'?['항목','직전 집계','현재']:['','Previous update','Current update'])){
+    const cell=newsText('th','',name);cell.scope='col';header.append(cell);
+   }
+   const body=table.createTBody();
+   const labels=lang==='ko'?{rank:'순위',points:'승점'}:{rank:'Position',points:'Points'};
+   for(const {kind,before,after} of a.figures){
+    const row=body.insertRow(),label=newsText('th','',labels[kind]);label.scope='row';
+    row.append(label,newsText('td','',String(before)),newsText('td','',String(after)));
+   }
+   d.append(table);
+  }
   const v=(Array.isArray(a.links)?a.links:[]).map(l=>ytID(l?.url)).find(Boolean);
   if(v){
    const link=newsText('a','ctn-watch',t.video+' ↗');

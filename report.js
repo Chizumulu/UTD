@@ -1,25 +1,186 @@
-// ============================================================================
-// 리포트 문장 생성 모듈 (report.js)
-// ----------------------------------------------------------------------------
-// 주차별 결과 리포트 / 다음 주차 예측 리포트의 "문장을 만드는" 로직 모음입니다.
-//   - 문장 뱅크(RESULT_SENTENCES, MILESTONE_SENTENCES 등) · 문단 빌더 · 한국어 조사 보조
-//   - 화면에 그리는 render* 함수(renderRoundResultReport 등)는 app.js 에 남아 있습니다.
-// 일반(classic) 스크립트라 여기의 함수는 전역으로 선언되고, app.js/data.js 의 전역 값
-// (isKorean, wkKo, getRankedTeams, leagueData, REPORT_TEAM_EN/KO 등)은
-// "함수가 호출되는 시점"에 참조합니다. 그래서 로드 시점에는 app.js 보다 먼저여도 안전합니다.
-// 로드 순서: data.js → poster.js → report.js → app.js → lang-ny.js
-// 주의: 영어 문장은 lang-ny.js(치체와어) 의 정규식 규칙이 그대로 매칭하므로, 기존 영어 문구는 바꾸지 마세요.
-// ============================================================================
+// Shared by the deferred browser report and the offline publication runner.
+(function () {
+  'use strict';
+  const version = 2;
+  const mode = 'RULE_BASED';
+  const block = (id, ko, en) => ({id, ko, en});
+  const short = name => String(name || '').replace(/\s+FC$/i, '');
+  function particle(word, closed, open) {
+    const char = word.charCodeAt(word.length - 1);
+    return word + (char >= 0xac00 && char <= 0xd7a3 && (char - 0xac00) % 28 ? closed : open);
+  }
+  const team = (row, ko) => short(ko ? row.nameKo || row.id : row.id);
+  const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({1:'st', 2:'nd', 3:'rd'})[n % 10] || 'th');
+  const normalized = s => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const validText = s => typeof s === 'string' && !!s.trim() && s.length <= 8192 && !/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(s);
 
-// ===== 주차별 결과 리포트 (AI 자동 생성 리포트) =====
-// 진짜 LLM을 호출하지 않고, 이미 계산돼 있는 데이터
-// (buildRoundMatches / computeFormGuide / computeStandingsHistory)를
-// 문장 뱅크에서 골라 조립하는 "템플릿 조합형" 방식입니다.
-// 같은 라운드는 새로고침해도 항상 같은 문장 조합이 나오도록
-// 라운드+용도를 시드로 쓰는 간단한 PRNG(mulberry32)를 사용합니다.
-// ===================================================================
-const REPORT_MIN_MATCHES = 6; // 7경기 중 6경기 이상 스코어가 채워지면 리포트 생성
+  function tableFigures(row, before) {
+    if (!row?.played || !before?.played) return [];
+    return [
+      ...(row.rank === before.rank ? [] : [{kind:'rank',before:before.rank,after:row.rank}]),
+      ...(row.pts === before.pts ? [] : [{kind:'points',before:before.pts,after:row.pts}])
+    ];
+  }
+  function standings(row, other, before) {
+    if (!row?.played) return [];
+    const name = team(row, true), english = team(row, false);
+    const out = [block('table-position',
+      '순위표에서 ' + name + '의 자리는 ' + row.rank + '위다. ' + row.played + '경기에서 승점 ' + row.pts + '점을 쌓았고, 득실차는 ' + row.gd + '이다.',
+      english + ' sit ' + ordinal(row.rank) + ' with ' + row.pts + ' points from ' + row.played + ' matches and a goal difference of ' + row.gd + '.')];
+    if (before?.played && (before.rank !== row.rank || before.pts !== row.pts)) {
+      out.push(block('table-movement',
+        '직전 집계에서 ' + name + '의 순위는 ' + before.rank + '위, 승점은 ' + before.pts + '점이었다.',
+        'At the previous update, ' + english + ' were ' + ordinal(before.rank) + ' with ' + before.pts + ' points.'));
+    }
+    if (other?.played && other.id !== row.id) {
+      const rival = team(other, true), rivalEn = team(other, false);
+      const gap = Math.abs(row.pts - other.pts), games = row.played - other.played;
+      const korean = gap ? particle(name, '과', '와') + ' ' + rival + '의 승점 차는 ' + gap + '점이다.' : particle(name, '과', '와') + ' ' + particle(rival, '은', '는') + ' 승점이 같다.';
+      const englishGap = gap ? gap + (gap === 1 ? ' point separates ' : ' points separate ') + english + ' and ' + rivalEn + '.' : english + ' and ' + rivalEn + ' are level on points.';
+      out.push(block('table-gap',
+        korean + (games ? ' ' + particle(name, '은', '는') + ' ' + rival + '보다 ' + Math.abs(games) + '경기 ' + (games < 0 ? '덜' : '더') + ' 치렀다.' : ''),
+        englishGap + (games ? ' ' + english + ' have played ' + Math.abs(games) + (games < 0 ? ' fewer' : ' more') + (Math.abs(games) === 1 ? ' match.' : ' matches.') : '')));
+    }
+    return out;
+  }
 
+  function weeklyPlan({round, total, results, clubBye = false, subject, rival, prior, next, context = []}) {
+    const complete = results.length === total;
+    const club = results.find(r => r.club);
+    const actual = results.filter(r => !r.forfeit);
+    const administrative = results.length - actual.length;
+    const label = complete ? '종합 리포트' : '중간 리포트';
+    let angle = null;
+    if (club && !club.forfeit) {
+      const [h,a] = club.score, ours = club.clubSide === 'away' ? a : h, theirs = club.clubSide === 'away' ? h : a;
+      angle = ours > theirs ? ['치주물루, 승점 3점 추가','Chizumulu take three points'] :
+        ours === theirs ? ['치주물루, 승점 1점 획득','Chizumulu pick up a point'] :
+        ['치주물루, 승점 추가 실패','Chizumulu leave empty-handed'];
+    } else if (club?.forfeit) {
+      angle = ['치주물루전 몰수 처리','Chizumulu fixture decided by forfeit'];
+    }
+    const title = {
+      ko:'NRFA 리그 원 ' + round + '라운드 ' + label + (angle ? ' | ' + angle[0] : ''),
+      en:'NRFA League One round ' + round + ' ' + (complete ? 'review' : 'progress report') + (angle ? ' | ' + angle[1] : '')
+    };
+    const subtitle = {
+      ko:results.length + '/' + total + '경기 결과 확인',
+      en:results.length + '/' + total + ' results confirmed'
+    };
+    const resultLine = (r, ko) => {
+      const [h, a] = ko ? [r.homeKo, r.awayKo] : [r.home, r.away];
+      const [hg, ag] = r.score;
+      const w = hg >= ag ? h : a, l = hg >= ag ? a : h;
+      const score = r.score.join('-'), win = hg >= ag ? score : [ag,hg].join('-');
+      if (r.forfeit) return ko ? particle(w,'이','가') + ' ' + l + '전에서 ' + win + ' 승리를 배정받았다(몰수).' :
+        w + ' were awarded a ' + win + ' forfeit win over ' + l + '.';
+      if (hg === ag) return ko ? particle(h,'과','와') + ' ' + particle(a,'은','는') + ' ' + score + ' 무승부를 기록했다.' :
+        h + ' and ' + a + ' drew ' + score + '.';
+      return ko ? particle(w,'이','가') + ' ' + particle(l,'을','를') + ' ' + ' 상대로 ' + win + ' 승리를 거뒀다.' :
+        w + ' beat ' + l + ' ' + win + '.';
+    };
+    const blocks = [];
+    if (club) blocks.push(block('weekly-lead',resultLine(club,true),resultLine(club,false)));
+    else if (clubBye) blocks.push(block('weekly-lead','치주물루는 이번 라운드에 휴식 차례를 맞았다.',
+      'Chizumulu had a bye this round.'));
+    const draws = actual.filter(r => r.score[0] === r.score[1]).length;
+    const goals = actual.reduce((total,r) => total + r.score[0] + r.score[1],0);
+    if (actual.length >= 2) blocks.push(block('weekly-summary',
+      '그라운드에서 치른 ' + actual.length + '경기에서는 모두 ' + goals + '골이 나왔다. ' +
+        (draws ? '무승부는 ' + draws + '경기였다.' : '모든 경기에서 승부가 갈렸다.'),
+      'The ' + actual.length + ' matches played on the pitch produced ' + goals + ' goals. ' +
+        (draws ? draws + (draws === 1 ? ' game ended level.' : ' games ended level.') : 'Every match had a winner.')));
+    const position = standings(subject, rival, prior);
+    blocks.push(...position);
+    if (subject?.played && rival?.played && subject.pts < rival.pts && rival.pts - subject.pts <= 3) {
+      blocks.push(block('weekly-pursuit',
+        '승점 차는 한 경기로 닿을 수 있는 범위다. ' + team(subject,true) + '에 승점 3점이 더해지고 ' +
+          team(rival,true) + '의 승점이 그대로라면 두 팀은 최소한 승점에서 어깨를 나란히 한다. 동률일 때는 득실차 등 리그 기준을 적용한다.',
+        'The gap is within reach of one win. Three points for ' + team(subject,false) + ' with ' + team(rival,false) +
+          ' standing still would bring the sides at least level on points. Goal difference and the league’s other tiebreaks would determine the order.'));
+    }
+    if (club?.scorers) blocks.push(block('weekly-scorers', '치주물루 득점 기록에는 ' + club.scorers.ko + '의 이름이 올랐다.',
+      'Chizumulu’s scoring record includes ' + club.scorers.en + '.'));
+    const others = results.filter(r => r !== club);
+    for (let i = 0; i < others.length; i += 2) {
+      const matches = others.slice(i, i + 2);
+      blocks.push(block('weekly-results-' + i, matches.map(r => resultLine(r,true)).join(' '), matches.map(r => resultLine(r,false)).join(' ')));
+    }
+    if (administrative) blocks.push(block('weekly-administrative',
+      '몰수 처리된 ' + administrative + '경기는 공식 결과에 포함했다. 라운드의 실제 득점 집계에서는 이 경기들을 제외했다.',
+      'The official results include ' + administrative + (administrative === 1 ? ' forfeit.' : ' forfeits.') +
+        ' The goals tally counts only matches played on the pitch.'));
+    if (!complete) blocks.push(block('weekly-pending',
+      '아직 확인되지 않은 결과는 ' + (total-results.length) + '경기다.',
+      'Results are still outstanding for ' + (total-results.length) + (total-results.length === 1 ? ' fixture.' : ' fixtures.')));
+    if (next) blocks.push(next);
+    blocks.push(...context);
+    return {title,subtitle,blocks,weekly:true};
+  }
+
+  // Both languages are emitted from the same identified blocks. An optional future
+  // provider can propose only an ordering of already approved blocks, never prose.
+  function write(plan, order = plan.blocks.map(x => x.id)) {
+    const byId = new Map(plan.blocks.map(x => [x.id, x]));
+    if (byId.size !== plan.blocks.length || !Array.isArray(order) || order.length !== byId.size ||
+        new Set(order).size !== byId.size || order[0] !== plan.blocks[0]?.id || order.some(id => !byId.has(id))) return null;
+    const selected = order.map(id => byId.get(id));
+    if (!selected.length || selected.some(b => !validText(b.ko) || !validText(b.en))) return null;
+    const paragraphs = [];
+    const used = {ko:new Set(), en:new Set()};
+    for (const b of selected) {
+      const ko = normalized(b.ko), en = normalized(b.en);
+      if (!ko || !en || used.ko.has(ko) || used.en.has(en)) continue;
+      used.ko.add(ko);
+      used.en.add(en);
+      paragraphs.push(b);
+    }
+    const copy = {};
+    for (const lang of ['ko', 'en']) {
+      const title = plan.title[lang], subtitle = plan.subtitle[lang] || '';
+      if (!validText(title) || (subtitle && !validText(subtitle))) return null;
+      copy[lang] = {title, subtitle, paragraphs:paragraphs.map(b => b[lang])};
+    }
+    const characters = copy.ko.paragraphs.join('').length;
+    const length = plan.weekly ? 'weekly' : characters >= 1200 && paragraphs.length >= 8 ? 'long'
+      : characters >= 600 && paragraphs.length >= 5 ? 'medium' : 'short';
+    // Short dispatches are scored against the facts available to them.
+    const repeated = selected.length - paragraphs.length;
+    const hasListLead = /^(?:등록된|Registered)\s/.test(copy.ko.paragraphs[0]) ||
+      /^(?:등록된|Registered)\s/.test(copy.en.paragraphs[0]);
+    const nearDuplicate = ['ko','en'].some(lang => {
+      const lines = paragraphs.map(p => normalized(p[lang]));
+      return lines.some((a,i) => a.length >= 35 && lines.slice(i+1).some(b => b.length >= 35 && (a.includes(b) || b.includes(a))));
+    });
+    const breakdown = {
+      accuracy:30,
+      naturalness:Math.max(0, 20 - 2 * repeated - (hasListLead ? 3 : 0)),
+      structure:paragraphs.length > 1 ? 15 : 13,
+      depth:15,
+      variety:Math.max(0, 10 - 2 * repeated - (nearDuplicate ? 3 : 0)),
+      headline:normalized(copy.ko.title) !== normalized(copy.ko.paragraphs[0] || '') &&
+        normalized(copy.en.title) !== normalized(copy.en.paragraphs[0] || '') ? 5 : 1,
+      readability:paragraphs.every(b => b.ko.length <= 400 && b.en.length <= 750) ? 5 : 3
+    };
+    return {...copy, paragraphs, length, characters, breakdown,
+      score:Object.values(breakdown).reduce((a, b) => a + b, 0)};
+  }
+
+  function compose(plan) {
+    const first = write(plan);
+    if (!first || first.score >= 90) return first;
+    // Keep the lead and remove optional background. The same validator runs again.
+    const compact = write({...plan, blocks:plan.blocks.filter((b, i) => i === 0 || b.required)});
+    return compact?.score >= 90 ? compact : null;
+  }
+
+  const api = Object.freeze({version, mode, block, short, particle, standings, tableFigures, weeklyPlan, write, compose});
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else globalThis.ChitekoEditorial = api;
+})();
+
+// Deferred match reports and the existing next-match prediction panel.
+const REPORT_MIN_MATCHES = 6;
 function seedFromString(str) {
   let h = 1779033703 ^ str.length;
   for (let i = 0; i < str.length; i++) {
@@ -44,28 +205,9 @@ function mulberry32(seed) {
 function koTrimFC(n) { return String(n || '').replace(/\s*FC$/i, '').trim(); }
 function koShort(n) { return koTrimFC(n).split(' ')[0]; }
 function koHasBatchim(str) {
-  const s0 = String(str || '').trim();
-  if (!s0) return false;
-  const c = s0.charCodeAt(s0.length - 1);
-  if (c >= 0xAC00 && c <= 0xD7A3) return ((c - 0xAC00) % 28) !== 0;
-  return false;
-}
-
-function koShort(n) { return koTrimFC(n).split(' ')[0]; }
-function koHasBatchim(str) {
-  const s0 = String(str || '').trim();
-  if (!s0) return false;
-  const c = s0.charCodeAt(s0.length - 1);
-  if (c >= 0xAC00 && c <= 0xD7A3) return ((c - 0xAC00) % 28) !== 0;
-  return false;
-}
-
-function koHasBatchim(str) {
-  const s0 = String(str || '').trim();
-  if (!s0) return false;
-  const c = s0.charCodeAt(s0.length - 1);
-  if (c >= 0xAC00 && c <= 0xD7A3) return ((c - 0xAC00) % 28) !== 0;
-  return false;
+  const s = String(str || '').trim();
+  const c = s.charCodeAt(s.length - 1);
+  return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0;
 }
 
 function koWithJosa(n, withB, noB) { const t = koTrimFC(n); return t + (koHasBatchim(t) ? withB : noB); }
@@ -73,66 +215,6 @@ function koEulReul(n) { return koWithJosa(n, '을', '를'); }
 function koEunNeun(n) { return koWithJosa(n, '은', '는'); }
 function koIGa(n) { return koWithJosa(n, '이', '가'); }
 function koWaGwa(n) { return koWithJosa(n, '과', '와'); }
-// 시즌 기록(승/무/패, 득실) 집계: list = computeFormGuide().sequence 일부
-function tallyRecord(list) {
-  const r = { n: list.length, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
-  list.forEach(m => {
-    if (m.result === 'W') r.w++; else if (m.result === 'D') r.d++; else r.l++;
-    r.gf += m.myGoals; r.ga += m.oppGoals;
-  });
-  return r;
-}
-
-function koEulReul(n) { return koWithJosa(n, '을', '를'); }
-function koEunNeun(n) { return koWithJosa(n, '은', '는'); }
-function koIGa(n) { return koWithJosa(n, '이', '가'); }
-function koWaGwa(n) { return koWithJosa(n, '과', '와'); }
-// 시즌 기록(승/무/패, 득실) 집계: list = computeFormGuide().sequence 일부
-function tallyRecord(list) {
-  const r = { n: list.length, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
-  list.forEach(m => {
-    if (m.result === 'W') r.w++; else if (m.result === 'D') r.d++; else r.l++;
-    r.gf += m.myGoals; r.ga += m.oppGoals;
-  });
-  return r;
-}
-
-function koEunNeun(n) { return koWithJosa(n, '은', '는'); }
-function koIGa(n) { return koWithJosa(n, '이', '가'); }
-function koWaGwa(n) { return koWithJosa(n, '과', '와'); }
-// 시즌 기록(승/무/패, 득실) 집계: list = computeFormGuide().sequence 일부
-function tallyRecord(list) {
-  const r = { n: list.length, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
-  list.forEach(m => {
-    if (m.result === 'W') r.w++; else if (m.result === 'D') r.d++; else r.l++;
-    r.gf += m.myGoals; r.ga += m.oppGoals;
-  });
-  return r;
-}
-
-function koIGa(n) { return koWithJosa(n, '이', '가'); }
-function koWaGwa(n) { return koWithJosa(n, '과', '와'); }
-// 시즌 기록(승/무/패, 득실) 집계: list = computeFormGuide().sequence 일부
-function tallyRecord(list) {
-  const r = { n: list.length, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
-  list.forEach(m => {
-    if (m.result === 'W') r.w++; else if (m.result === 'D') r.d++; else r.l++;
-    r.gf += m.myGoals; r.ga += m.oppGoals;
-  });
-  return r;
-}
-
-function koWaGwa(n) { return koWithJosa(n, '과', '와'); }
-// 시즌 기록(승/무/패, 득실) 집계: list = computeFormGuide().sequence 일부
-function tallyRecord(list) {
-  const r = { n: list.length, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
-  list.forEach(m => {
-    if (m.result === 'W') r.w++; else if (m.result === 'D') r.d++; else r.l++;
-    r.gf += m.myGoals; r.ga += m.oppGoals;
-  });
-  return r;
-}
-
 // 시즌 기록(승/무/패, 득실) 집계: list = computeFormGuide().sequence 일부
 function tallyRecord(list) {
   const r = { n: list.length, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
@@ -180,19 +262,6 @@ function latestReportReadyRoundKey() {
 
 // list(=computeFormGuide().sequence를 홈/원정 등으로 필터링한 배열)에서
 // beforeWeekNum "이전"까지 이어지는 연속 기록(predicate 만족) 길이를 구합니다.
-function trailingStreakBefore(list, beforeWeekNum, predicate) {
-  let count = 0;
-  for (let i = list.length - 1; i >= 0; i--) {
-    if (list[i].weekNum >= beforeWeekNum) continue;
-    if (predicate(list[i].result)) count++;
-    else break;
-  }
-  return count;
-}
-
-// 한 라운드에 우리 팀 경기가 둘 이상일 수 있습니다(연기 경기 재편성 등). 결과 리포트는
-// "실제로 치른(스코어가 있는)" 경기를 기준으로 해야 하므로, 스코어가 있는 경기를 우선 고르고
-// 없으면 첫 번째 경기를 돌려줍니다.
 function findMyRoundMatch(matches) {
   const mine = matches.filter(m => !m.isBye &&
     (isMyTeamName(m.homeEn, m.homeKo) || isMyTeamName(m.awayEn, m.awayKo)));
@@ -204,61 +273,25 @@ function reportTeamByNameEn(nameEn) {
 }
 
 // 다른 팀(내 팀 바로 위/아래 순위) 결과가 이번 주 순위 싸움에 어떤 영향을 줬는지
-function buildRivalWatch(afterSnap, beforeSnap, matches, rng) {
-  if (!afterSnap || !afterSnap.ranks[REPORT_TEAM_EN]) return [];
-  const myRank = afterSnap.ranks[REPORT_TEAM_EN];
-  const ordered = Object.keys(afterSnap.ranks).sort((a, b) => afterSnap.ranks[a] - afterSnap.ranks[b]);
-  const myIdx = ordered.indexOf(REPORT_TEAM_EN);
-  const watchEns = [ordered[myIdx - 1], ordered[myIdx + 1]].filter(Boolean);
-
-  return watchEns.map(nameEn => {
-    const team = reportTeamByNameEn(nameEn);
-    if (!team) return null;
-    const match = matches.find(m => !m.isBye && (m.homeEn === nameEn || m.awayEn === nameEn));
-    const ptsAfterRival = afterSnap.points[nameEn];
-    const ptsBeforeRival = beforeSnap ? beforeSnap.points[nameEn] : ptsAfterRival;
-    const rivalGainedPts = ptsAfterRival - ptsBeforeRival;
-    const myPtsAfter = afterSnap.points[REPORT_TEAM_EN];
-    const myPtsBefore = beforeSnap ? beforeSnap.points[REPORT_TEAM_EN] : myPtsAfter;
-    const myPtsGained = myPtsAfter - myPtsBefore;
-    const gapAfter = Math.abs(myPtsAfter - ptsAfterRival);
-    const isAbove = afterSnap.ranks[nameEn] < myRank;
-
-    let sentence = null;
-    if (match) {
-      const rivalWon = rivalGainedPts === 3;
-      if (isAbove) {
-        if (rivalWon && myPtsGained < 3) {
-          sentence = pickSentence(rng, [
-            [`위 순위 ${koShort(team.nameKo)}도 승리를 거두며 승점 차를 ${gapAfter}점으로 유지했다.`,
-             `${team.nameEn} above also won this week, keeping the gap at ${gapAfter} points.`]
-          ]);
-        } else if (!rivalWon && myPtsGained >= 1) {
-          sentence = pickSentence(rng, [
-            [`위 순위 ${koIGa(koShort(team.nameKo))} 승점을 놓치면서 치주물루는 승점 차를 ${gapAfter}점까지 좁혔다.`,
-             `${team.nameEn} above dropped points, narrowing the gap to ${gapAfter} points.`]
-          ]);
-        }
-      } else {
-        if (rivalWon) {
-          sentence = pickSentence(rng, [
-            [`바로 아래 ${koShort(team.nameKo)}도 승리를 거두며 추격을 이어갔고, 승점 차는 ${gapAfter}점에 불과하다.`,
-             `${team.nameEn} below also picked up a win — the chase is on, with just ${gapAfter} points between the sides.`]
-          ]);
-        } else if (myPtsGained >= 1) {
-          sentence = pickSentence(rng, [
-            [`아래 순위 ${koShort(team.nameKo)}는 승점을 추가하지 못하면서 추격이 주춤했고, 승점 차는 ${gapAfter}점이다.`,
-             `${team.nameEn} below failed to gain ground this week — the gap stands at ${gapAfter} points.`]
-          ]);
-        }
-      }
-    }
-    return { nameKo: team.nameKo, nameEn: team.nameEn, isAbove, gapAfter, played: !!match, sentence };
-  }).filter(Boolean);
+function buildRivalWatch(afterSnap, beforeSnap) {
+  const myRank = afterSnap?.ranks[REPORT_TEAM_EN];
+  if (!myRank) return [];
+  const points = afterSnap.points[REPORT_TEAM_EN];
+  return Object.entries(afterSnap.ranks).filter(([,rank]) => Math.abs(rank-myRank) === 1)
+    .map(([nameEn,rank]) => {
+      const team = reportTeamByNameEn(nameEn);
+      if (!team || !afterSnap.played[nameEn]) return null;
+      const name = koTrimFC(team.nameKo), english = koTrimFC(team.nameEn);
+      const gap = Math.abs(points-afterSnap.points[nameEn]);
+      const oldGap = Math.abs((beforeSnap?.points[REPORT_TEAM_EN] ?? points)-(beforeSnap?.points[nameEn] ?? afterSnap.points[nameEn]));
+      if (gap === oldGap) return null;
+      const sign = gap < oldGap;
+      return {isAbove:rank<myRank,gapAfter:gap,nameEn,nameKo:team.nameKo,sentence:{
+        ko:koWaGwa(name) + '의 승점 차는 ' + oldGap + '점에서 ' + gap + '점으로 ' + (sign ? '좁아졌다.' : '벌어졌다.'),
+        en:'The gap to ' + english + (sign ? ' narrowed' : ' widened') + ' from ' + oldGap + ' to ' + gap + ' points.'
+      }};
+    }).filter(Boolean);
 }
-
-// 라운드 내 우리 팀 경기 외 "다른 주요 경기"를 문장으로 엮어줍니다.
-// hasScores=true면 이미 끝난 라운드(결과), false면 예정 라운드(예측)로 취급합니다.
 function buildOtherFixturesParagraph(roundKey, rankSnapshot, excludeEns, hasScores, rng) {
   if (!rankSnapshot) return null;
   const matches = buildRoundMatches(roundKey).filter(m => !m.isBye &&
@@ -359,31 +392,6 @@ function buildLeaderGapParagraph(myRank, myPts, rng, isPrediction) {
 }
 
 // 선두와의 승점 차를 "남은 경기 최대 승점" 산술로 풀어주는 문장 (선두가 아닐 때만)
-function buildTitleMathParagraph(myRank) {
-  if (myRank == null || myRank === 1) return null;
-  const ranked = getRankedTeams('all');
-  const leader = ranked[0];
-  const me = ranked.find(t => t.nameEn === REPORT_TEAM_EN);
-  if (!leader || !me || typeof me.played !== 'number') return null;
-  const totalGames = (leagueData.length - 1) * 2;
-  const remaining = totalGames - me.played;
-  const gap = leader.pts - me.pts;
-  if (remaining <= 0 || gap <= 0) return null;
-  const maxPts = me.pts + remaining * 3;
-  const lKo = koShort(leader.nameKo);
-  if (maxPts < leader.pts) {
-    return {
-      ko: `남은 ${remaining}경기를 모두 승리하더라도 최대 승점이 ${maxPts}점에 그치므로, 이미 승점 ${leader.pts}점을 확보한 ${koEulReul(lKo)} 따라잡는 것은 불가능해졌다.`,
-      en: `Even winning all ${remaining} remaining games would cap Chizumulu at ${maxPts} points, so catching ${leader.nameEn} (already on ${leader.pts}) is no longer possible.`
-    };
-  }
-  return {
-    ko: `남은 ${remaining}경기를 모두 승리할 경우 최대 승점은 ${maxPts}점으로, 현재 승점 ${leader.pts}점인 ${koWaGwa(lKo)}의 격차(${gap}점)를 좁힐 여지는 남아 있다.`,
-    en: `Winning all ${remaining} remaining games would take Chizumulu to ${maxPts} points, so the ${gap}-point gap to ${leader.nameEn} (currently ${leader.pts}) can still be closed.`
-  };
-}
-
-// 두 팀의 시즌 최다 득점자를 비교하는 문장
 function buildTopScorerParagraph(teamAEn, teamAKo, teamBEn, teamBKo, rng) {
   if (typeof topScorersData === 'undefined') return null;
   const topOf = (teamEn) => topScorersData.filter(p => p.teamEn === teamEn).sort((a, b) => b.goals - a.goals)[0] || null;
@@ -442,245 +450,80 @@ function buildGamesInHandParagraph(myTeam, rng, isPrediction) {
   ]);
 }
 
+function reportStandings(fixtures) {
+  const rows = new Map(leagueData.map(t => [t.nameEn, {
+    nameEn:t.nameEn,nameKo:t.nameKo,pts:0,gf:0,ga:0,played:0
+  }]));
+  for (const match of fixtures) {
+    const home = rows.get(match.homeEn), away = rows.get(match.awayEn);
+    if (!home || !away) continue;
+    home.played++;
+    away.played++;
+    home.gf += match.homeScore;
+    home.ga += match.awayScore;
+    away.gf += match.awayScore;
+    away.ga += match.homeScore;
+    if (match.homeScore > match.awayScore) home.pts += 3;
+    else if (match.homeScore < match.awayScore) away.pts += 3;
+    else { home.pts++; away.pts++; }
+  }
+  return rankByTiebreakers([...rows.values()], fixtures, {
+    id:r => r.nameEn,pts:r => r.pts,gf:r => r.gf,ga:r => r.ga
+  }).map((r,i) => ({...r,id:r.nameEn,rank:i+1,gd:r.gf-r.ga}));
+}
+
 function buildRoundResultReport(roundKey) {
-  if (!roundKey) return null;
-  const weekNum = parseInt(roundKey.replace('round', ''), 10);
+  if (!roundKey || !globalThis.ChitekoEditorial) return null;
+  const editorial = globalThis.ChitekoEditorial;
+  const weekNum = Number(roundKey.slice(5));
   const matches = buildRoundMatches(roundKey);
-  const myBye = matches.find(m => m.isBye && isMyTeamName(m.teamEn, m.teamKo));
-  const myMatch = findMyRoundMatch(matches);
-
-  const history = computeStandingsHistory();
-  const afterSnap = history.find(h => h.week === weekNum);
-  const beforeSnap = history.find(h => h.week === weekNum - 1);
-  const rankAfter = afterSnap ? afterSnap.ranks[REPORT_TEAM_EN] : null;
-  const rankBefore = beforeSnap ? beforeSnap.ranks[REPORT_TEAM_EN] : null;
-  const ptsAfter = afterSnap ? afterSnap.points[REPORT_TEAM_EN] : null;
-  const ptsBefore = beforeSnap ? beforeSnap.points[REPORT_TEAM_EN] : null;
-
-  const rngResult = mulberry32(seedFromString(roundKey + ':result'));
-  const rngRival = mulberry32(seedFromString(roundKey + ':rival'));
-
-  // ---- 부전승(BYE) 주간 ----
-  if (myBye) {
-    return {
-      roundKey, weekNum, isBye: true, rankAfter, rankBefore, ptsAfter,
-      headline: { ko: `${wkKo(weekNum)}: 이번 주는 부전승 주간`, en: `${wkEn(weekNum, 'Round', ' ')}: Bye week` },
-      paragraphs: [pickSentence(rngResult, [
-        ['이번 주차는 치주물루의 경기가 없는 부전승 주간이었다. 다른 팀들의 결과를 지켜보며 다음 경기를 준비할 시간이다.',
-         'Chizumulu had no fixture this week due to the bye round — a chance to rest up and watch how the rest of the league moved.']
-      ])],
-      rivalWatch: buildRivalWatch(afterSnap, beforeSnap, matches, rngRival)
-    };
-  }
-  if (!myMatch) return null;
-  if (typeof myMatch.homeScore !== 'number' || typeof myMatch.awayScore !== 'number') return null;
-
-  const isHome = isMyTeamName(myMatch.homeEn, myMatch.homeKo);
-  const myGoals = isHome ? myMatch.homeScore : myMatch.awayScore;
-  const oppGoals = isHome ? myMatch.awayScore : myMatch.homeScore;
-  const oppKo = isHome ? myMatch.awayKo : myMatch.homeKo;
-  const oppEn = isHome ? myMatch.awayEn : myMatch.homeEn;
-  const result = myGoals > oppGoals ? 'W' : (myGoals < oppGoals ? 'L' : 'D');
-  const diff = myGoals - oppGoals;
-  const scorersRaw = isHome ? myMatch.scorersHome : myMatch.scorersAway;
-
-  // ---- 폼가이드 기반 마일스톤/스트릭 감지 ----
-  const guide = (typeof computeFormGuide === 'function') ? computeFormGuide(REPORT_TEAM_EN, REPORT_TEAM_KO) : null;
-  const seq = guide ? guide.sequence : [];
-  const awaySeq = seq.filter(m => m.homeAway === 'A');
-  const homeSeq = seq.filter(m => m.homeAway === 'H');
-  const awayBefore = awaySeq.filter(m => m.weekNum < weekNum);
-
-  const milestones = [];
-  let awayDroughtLen = 0;
-  if (!isHome) {
-    const firstAwayWinEver = result === 'W' && awayBefore.length > 0 && awayBefore.every(m => m.result !== 'W');
-    const firstAwayGoalEver = myGoals > 0 && awayBefore.length > 0 && awayBefore.every(m => m.myGoals === 0);
-    awayDroughtLen = trailingStreakBefore(awaySeq, weekNum, r => r !== 'W');
-    if (firstAwayWinEver) milestones.push('firstAwayWin');
-    else if (result === 'W' && awayDroughtLen >= 3) milestones.push('awayDroughtBroken');
-    if (firstAwayGoalEver) milestones.push('firstAwayGoal');
-  } else {
-    const homeUnbeatenBefore = trailingStreakBefore(homeSeq, weekNum, r => r === 'W' || r === 'D');
-    if ((result === 'W' || result === 'D') && homeUnbeatenBefore >= 4) milestones.push('homeFortress');
-  }
-  if (oppGoals === 0 && (result === 'W' || result === 'D')) milestones.push('cleanSheet');
-  if (guide && guide.currentWinStreak >= 3) milestones.push('winStreak');
-  else if (guide && guide.currentUnbeatenStreak >= 4) milestones.push('unbeatenStreak');
-  const lossStreakLen = trailingStreakBefore(seq.concat([{ weekNum: weekNum + 1, result }]), weekNum + 1, r => r === 'L');
-  if (lossStreakLen >= 3) milestones.push('lossStreak');
-
-  // 멀티골 득점자(N골) 패턴 감지
-  let braceScorer = null;
-  if (scorersRaw && scorersRaw !== '없음') {
-    const m2 = scorersRaw.match(/([^,()]+)\s*\((\d+)골\)/);
-    if (m2 && parseInt(m2[2], 10) >= 2) braceScorer = { name: m2[1].trim(), goals: parseInt(m2[2], 10) };
-  }
-
-  const resultTag = result === 'W'
-    ? (diff >= 3 ? 'winDominant' : (diff === 1 ? 'winClose' : 'winNormal'))
-    : result === 'D'
-      ? (myGoals >= 2 ? 'drawHighScoring' : 'drawTight')
-      : (diff <= -3 ? 'lossHeavy' : (diff === -1 ? 'lossClose' : 'lossNormal'));
-
-  const oppDisp = koTrimFC(oppKo);
-  const oppEul = koEulReul(oppKo);
-  const oppWa = koWaGwa(oppKo);
-  const RESULT_SENTENCES = {
-    winDominant: [
-      [`${oppEul} 상대로 ${myGoals}-${oppGoals} 대승을 거두며 승점 3점을 추가했다.`, 'Chizumulu were in control from start to finish for a dominant win.'],
-      [`${oppDisp}의 골문을 연이어 열며 ${myGoals}-${oppGoals} 완승을 거두고 승점 3점을 확보했다.`, 'A one-sided affair saw the three points secured with ease.']
-    ],
-    winClose: [
-      [`${oppWa}의 접전 끝에 ${myGoals}-${oppGoals}로 승리하며 승점 3점을 확보했다.`, 'A tight one-goal margin was enough to see the game out.'],
-      [`${myGoals}-${oppGoals} 한 골 차 신승으로 승점 3점을 가져왔다.`, 'It was a nervy, narrow win, but concentration held to the final whistle.']
-    ],
-    winNormal: [
-      [`${oppEul} 상대로 ${myGoals}-${oppGoals} 승리를 거두며 승점 3점을 추가했다.`, 'A composed performance was enough to secure the three points.'],
-      [`${myGoals}-${oppGoals}로 승리하며 승점 3점을 확보하는 데 성공했다.`, 'A balanced contest ultimately swung Chizumulu\u2019s way.']
-    ],
-    drawHighScoring: [
-      [`${oppWa}의 난타전 끝에 ${myGoals}-${oppGoals}로 비기며 승점 1점씩을 나눠 가졌다.`, 'Goals flowed on both sides, but neither side could find a winner.']
-    ],
-    drawTight: [
-      [`${myGoals}-${oppGoals} 무승부를 기록하며 승점 1점을 추가하는 데 그쳤다.`, 'A tightly fought contest ended in a share of the spoils.']
-    ],
-    lossHeavy: [
-      [`${oppEul} 상대로 ${myGoals}-${oppGoals} 대패를 당하며 승점을 얻지 못했다.`, 'It was a heavy, one-sided defeat.']
-    ],
-    lossClose: [
-      [`${oppWa}의 접전 끝에 ${myGoals}-${oppGoals}로 아쉽게 패하며 승점 확보에 실패했다.`, 'A narrow one-goal margin decided the game.']
-    ],
-    lossNormal: [
-      [`${myGoals}-${oppGoals}로 패하며 승점을 추가하지 못했다.`, 'A spirited effort wasn\u2019t enough to avoid defeat.']
-    ]
-  };
-
-  const paragraphs = [pickSentence(rngResult, RESULT_SENTENCES[resultTag])];
-
-  // 직전 경기와의 대비 ("지난 13주차 칠룸바전 4-0 대승 이후 ...")
-  const prevMatch = seq.filter(m => m.weekNum < weekNum && !m.forfeit).slice(-1)[0];
-  if (prevMatch) {
-    const pScore = `${prevMatch.myGoals}-${prevMatch.oppGoals}`;
-    const pDiff = prevMatch.myGoals - prevMatch.oppGoals;
-    const pWk = wkKo(prevMatch.weekNum);
-    const pOpp = koShort(prevMatch.oppKo);
-    const pNounKo = prevMatch.result === 'W' ? (pDiff >= 3 ? '대승' : '승리') : (prevMatch.result === 'D' ? '무승부' : (pDiff <= -3 ? '대패' : '패배'));
-    const pNounEn = prevMatch.result === 'W' ? (pDiff >= 3 ? 'a big win' : 'a win') : (prevMatch.result === 'D' ? 'a draw' : (pDiff <= -3 ? 'a heavy defeat' : 'a defeat'));
-    const pWkEn = wkEn(prevMatch.weekNum, 'Round', ' ');
-    let ko, en;
-    if (prevMatch.result === 'W' && result === 'W') {
-      ko = `지난 ${pWk} ${pOpp}전 ${pScore} ${pNounKo}에 이어 이번에도 승점 3점을 추가하며 상승세를 이어갔다.`;
-      en = `Following ${pNounEn} (${pScore}) against ${prevMatch.oppEn} in ${pWkEn}, Chizumulu took three more points to extend the upturn.`;
-    } else if (prevMatch.result === 'W') {
-      ko = `지난 ${pWk} ${pOpp}전 ${pScore} ${pNounKo}로 상위권 추격의 발판을 마련했으나, 이번 경기에서는 ${result === 'D' ? '승점 1점을 추가하는 데 그쳐' : '승점을 얻지 못해'} 상승세를 이어가지 못했다.`;
-      en = `After ${pNounEn} (${pScore}) against ${prevMatch.oppEn} in ${pWkEn}, Chizumulu ${result === 'D' ? 'picked up only a point' : 'came away empty-handed'} this time and could not carry the momentum forward.`;
-    } else if (result === 'W') {
-      ko = `지난 ${pWk} ${pOpp}전 ${pScore} ${pNounKo}의 아쉬움을 털어내고 승점 3점을 가져오며 반등에 성공했다.`;
-      en = `Chizumulu shrugged off ${pNounEn} (${pScore}) against ${prevMatch.oppEn} in ${pWkEn} and bounced back with three points.`;
-    } else {
-      ko = `지난 ${pWk} ${pOpp}전 ${pScore} ${pNounKo}에 이어 이번에도 ${result === 'D' ? '승점 1점 확보에 그치며' : '승점을 얻지 못하며'} 반등의 계기를 만들지 못했다.`;
-      en = `Following ${pNounEn} (${pScore}) against ${prevMatch.oppEn} in ${pWkEn}, Chizumulu ${result === 'D' ? 'managed just a point' : 'again came up short'} and could not find a turning point.`;
-    }
-    paragraphs.push({ ko, en });
-  }
-
-  // 이번 시즌 홈/원정 누적 성적
-  const venueList = (isHome ? homeSeq : awaySeq).filter(m => m.weekNum <= weekNum);
-  if (venueList.length >= 3) {
-    const vr = tallyRecord(venueList);
-    const vKo = isHome ? '홈' : '원정';
-    const vEn = isHome ? 'home' : 'away';
-    const rWordKo = result === 'W' ? '승리' : (result === 'D' ? '무승부' : '패배');
-    const lowScoring = vr.gf / vr.n < 1;
-    paragraphs.push({
-      ko: `이번 ${rWordKo}로 ${vKo} 성적은 ${vr.w}승 ${vr.d}무 ${vr.l}패가 되었으며, ${vr.n}차례의 ${vKo}경기에서 ${lowScoring ? `단 ${vr.gf}득점에 그치는 등 ${vr.ga}실점을 기록했다` : `${vr.gf}득점 ${vr.ga}실점을 기록 중이다`}.`,
-      en: `The ${result === 'W' ? 'win' : (result === 'D' ? 'draw' : 'defeat')} leaves Chizumulu's ${vEn} record at W${vr.w} D${vr.d} L${vr.l}, with ${vr.gf} scored and ${vr.ga} conceded in ${vr.n} ${vEn} games.`
-    });
-  }
-
-  if (braceScorer) {
-    paragraphs.push(pickSentence(rngResult, [
-      [`${braceScorer.name} 선수가 ${braceScorer.goals}골을 몰아치며 공격을 이끌었다.`,
-       `${braceScorer.name} was the star of the day with a ${braceScorer.goals}-goal haul.`]
-    ]));
-  }
-
-  if (rankBefore != null && rankAfter != null && rankBefore !== rankAfter) {
-    const delta = rankBefore - rankAfter; // 양수면 순위 상승
-    if (delta > 0) {
-      paragraphs.push(pickSentence(rngResult, [
-        [`이에 따라 치주물루는 승점 ${ptsAfter}점으로 순위가 ${rankBefore}위에서 ${rankAfter}위로 ${delta}계단 상승했다.`,
-         `The result lifted Chizumulu ${delta} place${delta > 1 ? 's' : ''} up the table, from ${ordinalEn(rankBefore)} to ${ordinalEn(rankAfter)}.`]
-      ]));
-    } else {
-      paragraphs.push(pickSentence(rngResult, [
-        [`이에 따라 치주물루는 승점 ${ptsAfter}점으로 ${rankBefore}위에서 ${rankAfter}위로 ${Math.abs(delta)}계단 밀려났다.`,
-         `The table now reads ${ordinalEn(rankAfter)}, down ${Math.abs(delta)} place${Math.abs(delta) > 1 ? 's' : ''} from ${ordinalEn(rankBefore)}.`]
-      ]));
-    }
-  } else if (rankBefore != null && rankAfter != null && ptsAfter != null) {
-    paragraphs.push({
-      ko: `승점 ${ptsAfter}점으로 순위는 ${rankAfter}위를 유지했다.`,
-      en: `On ${ptsAfter} points, Chizumulu stay ${ordinalEn(rankAfter)} in the table.`
-    });
-  }
-
-  const MILESTONE_SENTENCES = {
-    firstAwayWin: [['이번 승리는 시즌 첫 원정승으로, 그동안의 원정 부진을 극복할 계기를 마련했다는 점에서 의미가 크다.',
-      'This was the first away win of the season — a potential turning point for a side that had leaned heavily on home form.']],
-    awayDroughtBroken: [[`원정 ${awayDroughtLen}경기 연속 무승에서 벗어나는 값진 승점 3점이었다.`,
-      `This win ended a run of ${awayDroughtLen} away games without a win — a much-needed breakthrough on the road.`]],
-    firstAwayGoal: [['이번 시즌 첫 원정 득점이라는 점에서도 의미가 있는 경기였다.',
-      'It also marked the team\u2019s first away goal of the season — a psychological boost on unfamiliar turf.']],
-    homeFortress: [['홈 무패 행진을 이어가며 상위권 경쟁의 발판을 다졌다.',
-      'The unbeaten home run continues — sides that consistently protect home points tend to hold the edge come the business end of the season.']],
-    cleanSheet: [['무실점으로 경기를 마치며 수비 안정감을 다시 한번 확인했다.',
-      'A clean sheet was kept at the back — and the more clean sheets pile up, the more points tend to follow.']],
-    winStreak: [[`${guide ? guide.currentWinStreak : ''}연승을 이어가며 상위권 추격에 속도를 내고 있다.`,
-      `That's ${guide ? guide.currentWinStreak : ''} wins in a row — momentum is firmly on Chizumulu's side.`]],
-    unbeatenStreak: [[`${guide ? guide.currentUnbeatenStreak : ''}경기 무패 행진을 이어가며 안정적인 흐름을 유지하고 있다.`,
-      `The unbeaten run has been extended to ${guide ? guide.currentUnbeatenStreak : ''} games.`]],
-    lossStreak: [[`${lossStreakLen}경기 연속 패배로 부진이 길어지고 있어, 흐름을 끊을 반등이 시급한 상황이다.`,
-      `This is a ${ordinalEn(lossStreakLen)} straight defeat — a difficult run that needs turning around soon.`]]
-  };
-  milestones.forEach(tag => {
-    if (MILESTONE_SENTENCES[tag]) paragraphs.push(pickSentence(rngResult, MILESTONE_SENTENCES[tag]));
+  const official = collectPlayedMatches();
+  const counted = official.filter(m => m.roundKey === roundKey);
+  const dates = counted.map(m => m.kickoffDate || '').filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  const roundEnd = dates.at(-1), roundStart = dates[0];
+  const tableAt = date => date ? official.filter(m => /^\d{4}-\d{2}-\d{2}$/.test(m.kickoffDate || '') && m.kickoffDate <= date) : [];
+  // Date cut-offs exclude later matches even when a postponed fixture was
+  // originally listed in an earlier round. Undated historical results remain
+  // visible in their own round, with the historical table omitted if incomplete.
+  const eligible = tableAt(roundEnd);
+  const tableComplete = counted.length === dates.length && !official.some(m =>
+    Number(m.roundKey.slice(5)) <= weekNum && !/^\d{4}-\d{2}-\d{2}$/.test(m.kickoffDate || ''));
+  const after = tableComplete ? reportStandings(eligible) : [];
+  const before = tableComplete ? reportStandings(eligible.filter(m => m.kickoffDate < roundStart)) : [];
+  const subject = after.find(r => r.id === REPORT_TEAM_EN), prior = before.find(r => r.id === REPORT_TEAM_EN);
+  const rival = subject ? after[subject.rank === 1 ? 1 : subject.rank - 2] : null;
+  const myBye = matches.some(m => m.isBye && isMyTeamName(m.teamEn,m.teamKo));
+  const myMatch = counted.find(m => m.homeEn === REPORT_TEAM_EN || m.awayEn === REPORT_TEAM_EN);
+  if (!myBye && !myMatch) return null;
+  const results = counted.map(m => ({
+    home:editorial.short(m.homeEn), away:editorial.short(m.awayEn),
+    homeKo:editorial.short(m.homeKo), awayKo:editorial.short(m.awayKo),
+    score:[m.homeScore,m.awayScore], club:m === myMatch, clubSide:m.homeEn===REPORT_TEAM_EN ? 'home' : 'away', forfeit:!!m.forfeit
+  }));
+  const report = editorial.compose(editorial.weeklyPlan({
+    round:weekNum, total:matches.filter(m => !m.isBye && !m.movedToWeek).length,
+    results,clubBye:myBye,subject,rival,prior
+  }));
+  if (!report) return null;
+  const formSnapshot = rows => ({
+    ranks:Object.fromEntries(rows.map(r=>[r.id,r.rank])),
+    points:Object.fromEntries(rows.map(r=>[r.id,r.pts])),
+    played:Object.fromEntries(rows.map(r=>[r.id,r.played]))
   });
-
-  // ---- 리그 판도(선두 격차), 득점 스탯, 시즌 최다 득점자 비교 ----
-  const leaderGapPara = buildLeaderGapParagraph(rankAfter, ptsAfter, rngResult, false);
-  if (leaderGapPara) paragraphs.push(leaderGapPara);
-  const oppTeamObj = reportTeamByNameEn(oppEn);
-  const myTeamObj = reportTeamByNameEn(REPORT_TEAM_EN);
-  const titleMathPara = buildTitleMathParagraph(rankAfter);
-  if (titleMathPara) paragraphs.push(titleMathPara);
-  const goalAvgPara = buildGoalAverageParagraph(myTeamObj, oppTeamObj, rngResult);
-  if (goalAvgPara) paragraphs.push(goalAvgPara);
-  const topScorerPara = buildTopScorerParagraph(REPORT_TEAM_EN, REPORT_TEAM_KO, oppEn, oppKo, rngResult);
-  if (topScorerPara) paragraphs.push(topScorerPara);
-  const gamesInHandParaResult = buildGamesInHandParagraph(myTeamObj, rngResult, false);
-  if (gamesInHandParaResult) paragraphs.push(gamesInHandParaResult);
-
-  // ---- 같은 라운드 다른 상위권/강등권 경기, 판도에 미치는 의미 ----
-  const totalTeamsResult = leagueData.length;
-  const stakesPara = buildStakesParagraph(afterSnap ? afterSnap.ranks : null, rankAfter, null, totalTeamsResult, rngResult, false);
-  if (stakesPara) paragraphs.push(stakesPara);
-  const otherFixturesPara = buildOtherFixturesParagraph(
-    roundKey, afterSnap ? afterSnap.ranks : null,
-    [REPORT_TEAM_EN, myMatch.homeEn, myMatch.awayEn], true, rngResult
-  );
-  if (otherFixturesPara) paragraphs.push(otherFixturesPara);
-
+  const afterSnap = tableComplete ? formSnapshot(after) : null;
+  const beforeSnap = tableComplete ? formSnapshot(before) : null;
+  const isHome = myMatch?.homeEn === REPORT_TEAM_EN;
+  const myGoals = isHome ? myMatch?.homeScore : myMatch?.awayScore;
+  const oppGoals = isHome ? myMatch?.awayScore : myMatch?.homeScore;
   return {
-    roundKey, weekNum, isBye: false, isHome, oppKo, oppEn, myGoals, oppGoals, result,
-    rankBefore, rankAfter, ptsBefore, ptsAfter, milestones,
-    headline: {
-      ko: `${wkKo(weekNum)}: 치주물루 ${myGoals} - ${oppGoals} ${oppKo} (${isHome ? '홈' : '원정'})`,
-      en: `${wkEn(weekNum, 'Round', ' ')}: Chizumulu ${myGoals}-${oppGoals} ${oppEn} (${isHome ? 'Home' : 'Away'})`
-    },
-    paragraphs,
-    rivalWatch: buildRivalWatch(afterSnap, beforeSnap, matches, rngRival)
+    roundKey,weekNum,isBye:myBye,isHome,myGoals,oppGoals,
+    oppKo:isHome ? myMatch?.awayKo : myMatch?.homeKo,
+    oppEn:isHome ? myMatch?.awayEn : myMatch?.homeEn,
+    result:myGoals > oppGoals ? 'W' : myGoals < oppGoals ? 'L' : 'D',
+    rankAfter:subject?.rank ?? null,rankBefore:prior?.rank ?? null,ptsAfter:subject?.pts ?? null,ptsBefore:prior?.pts ?? null,
+    headline:{ko:report.ko.title,en:report.en.title},
+    paragraphs:report.paragraphs.map(p=>({ko:escapeHtml(p.ko),en:escapeHtml(p.en)})),
+    rivalWatch:buildRivalWatch(afterSnap,beforeSnap)
   };
 }
 

@@ -2,6 +2,8 @@
 import {fingerprint,diff,youtubeId,fixtureKickoff,importance,correctionAffectsCompetition} from './engine.mjs';
 import {reviewedMatchEvents,missingClubEvents} from './match-backfill.mjs';
 import {renderArticle} from './article.mjs';
+import {leagueEditorial} from './editorial-context.mjs';
+import {planArchiveRevisions} from './editorial-archive.mjs';
 import {playerNameLocalizer,localizeArticleNames} from './player-names.mjs';
 import {isRoundup,scheduleRoundups} from './schedule-roundup.mjs';
 import {isWeeklyReport,weeklyReports} from './weekly-report.mjs';
@@ -16,7 +18,7 @@ const analysisId=id=>id.startsWith('analysis:league:');
 const byId=(a,b)=>cmp(a.id,b.id);
 const factMap=s=>new Map(s.facts.map(f=>[f.id,f]));
 const scope=f=>f.competition+'|'+f.round;
-const publicContent=a=>({ko:a.ko,en:a.en,links:a.links,eventDate:a.eventDate,videoUploadedAt:a.videoUploadedAt});
+const publicContent=a=>({ko:a.ko,en:a.en,figures:a.figures,links:a.links,eventDate:a.eventDate,videoUploadedAt:a.videoUploadedAt});
 const DAY=86400000;
 export const TTL_MS=Object.freeze({high:7*DAY,medium:3*DAY,low:DAY});
 export function emptyLedger(){return {version:1,revision:0,updatedAt:null,snapshot:null,articles:[],aliases:[],review:[]};}
@@ -114,6 +116,9 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  const put=(s,e,a,...args)=>putRaw(s,e,translate?localizeArticleNames(a,translate):a,...args);
  if(!prior){if(reviewedMatches.length||approvedAliases.length||confirmedWithdrawals.length)throw Error('Baseline cannot migrate or withdraw');s.snapshot=clone(next);s.revision++;s.updatedAt=acceptedAt;return assertLedger(s);}
  const oldMap=factMap(prior),newMap=factMap(next);
+ const league=leagueEditorial(next,teams);
+ const priorLeague=leagueEditorial(prior,teams);
+ const writing={...next,leagueEditorial:league,priorLeague};
  const confirmed=new Set(confirmedWithdrawals);
  // Explicit confirmation is only valid for a missing or no-longer-completed fact.
  for(const id of confirmed){const old=oldMap.get(id)||findEntry(s,id)?.sourceFact,cur=newMap.get(id);if(!old||old.kind!=='match'||(cur?.resolved&&cur.result))throw Error('Invalid withdrawal confirmation');}
@@ -177,10 +182,10 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   if(event.type==='schedule'&&f.result&&!e)continue;
   const renderExistingResult=event.type==='schedule'&&f.result;
   const renderEvent=renderExistingResult?{...event,type:f.competition==='league'?'result':'qualifier'}:event;
-  let rendered=renderArticle(renderEvent,{context:promotionContext(next,e,f)});
+  let rendered=renderArticle(renderEvent,{context:promotionContext(writing,e,f)});
   // A newly mapped stable ID is the same historical article. Regenerate from
   // the current verified fact rather than treating it as an unrelated new story.
-  if(rendered.status!=='ready'&&migrated.has(f.id)&&f.result)rendered=renderArticle({...event,type:f.competition==='league'?'result':'qualifier'},{context:next});
+  if(rendered.status!=='ready'&&migrated.has(f.id)&&f.result)rendered=renderArticle({...event,type:f.competition==='league'?'result':'qualifier'},{context:writing});
   if(rendered.status!=='ready'){
    if(e)hold(s,e,rendered.reason,acceptedAt);
    review(s,f.id,rendered.reason);continue;
@@ -202,7 +207,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   const f=newMap.get(id),e=findEntry(s,id);
   if(events.some(x=>x.id===id))continue;
   const type=f.result?(f.competition==='league'?'result':'qualifier'):'fixture';
-  const r=renderArticle({id,type,fact:f,previous:null,level:e.article.importance,points:e.article.points},{context:next});
+  const r=renderArticle({id,type,fact:f,previous:null,level:e.article.importance,points:e.article.points},{context:writing});
   if(r.status==='ready'){put(s,e,r.article,acceptedAt,resultPhase({type,fact:f}));e.sourceFact=clone(f);}
   else {hold(s,e,r.reason,acceptedAt);review(s,id,r.reason);}
  }
@@ -214,7 +219,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
    hold(s,e,'unclassified-source-change',acceptedAt);review(s,e.sourceFactId,e.reason);continue;
   }
   if(f.kind==='video'&&f.fixtureIds?.some(id=>!oldMap.has(id)||!newMap.has(id)||!eq(oldMap.get(id),newMap.get(id)))){
-   const r=renderArticle({id:f.id,type:f.registered?'highlight':'video',fact:f,level:e.article.importance,points:e.article.points},{context:next});
+   const r=renderArticle({id:f.id,type:f.registered?'highlight':'video',fact:f,level:e.article.importance,points:e.article.points},{context:writing});
    if(r.status!=='ready'){hold(s,e,'video-context-changed',acceptedAt);review(s,f.id,e.reason);}
    else put(s,e,r.article,acceptedAt,resultPhase({fact:f,type:'video'}));
   }
@@ -225,7 +230,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   const f=newMap.get(e.sourceFactId),before=prior.editorial?.[e.sourceFactId]??null,after=next.editorial?.[e.sourceFactId]??null;
   if(!f?.result||!eq(f,e.sourceFact)||eq(before,after)||events.some(x=>x.id===f.id))continue;
   const type=e.article.type==='scorers'?'scorers':'result';
-  const r=renderArticle({id:f.id,type,fact:f,...importance(type,f,{editorial:after})},{context:promotionContext(next,e,f)});
+  const r=renderArticle({id:f.id,type,fact:f,...importance(type,f,{editorial:after})},{context:promotionContext(writing,e,f)});
   if(r.status!=='ready')continue;
   if(e.article.type==='correction'){
    r.article.type='correction';
@@ -237,7 +242,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   const status=e.status,reason=e.reason;
   put(s,e,r.article,acceptedAt,'result');e.status=status;e.reason=reason;
  }
- if(editorialReports)for(const report of weeklyReports(next,s.articles,acceptedAt)){
+ if(editorialReports)for(const report of weeklyReports(next,s.articles,acceptedAt,{league,priorLeague})){
   const e=findEntry(s,report.id);
   if(!report.article){if(e)hold(s,e,'weekly-report-evidence-incomplete',acceptedAt);continue;}
   if(e?.status==='withdrawn')continue;
@@ -245,7 +250,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   put(s,e,report.article,acceptedAt,'weekly-report');
   if(status==='archived'){e.status=status;e.reason=reason;}
  }
- for(const c of analysisCandidates(prior,next,teams)){
+ for(const c of analysisCandidates(prior,next,teams,{prior:priorLeague,current:league})){
   if(c.type==='club-chase'&&!eq(c.evidence.next,nextFixture))continue;
   const r=renderAnalysis(c);
   if(r.status==='ready')put(s,findEntry(s,c.id),r.article,acceptedAt,c.type,{milestone:true});
@@ -254,6 +259,15 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   const entry=findEntry(s,group.id);
   if(!group.article){if(entry)hold(s,entry,'roundup-no-longer-current',acceptedAt,'archived');continue;}
   put(s,entry,group.article,acceptedAt,'schedule-roundup');
+ }
+ // Content-only revisions stay in the existing publication and exposure lifecycle.
+ if(editorialReports)for(const {entry,article} of planArchiveRevisions(s.articles)){
+  const localized=translate?localizeArticleNames(article,translate):article;
+  if(!eq(publicContent(entry.article),publicContent(localized))){
+   entry.history.push({at:acceptedAt,action:'revision',article:entry.article,sourceFact:entry.sourceFact,status:entry.status});
+   entry.updatedAt=acceptedAt;
+  }
+  entry.article=localized;
  }
  // Localization is a spelling-only revision; preserve the published model, ID and exposure age.
  if(translate){

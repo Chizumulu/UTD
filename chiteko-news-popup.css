@@ -43,6 +43,9 @@
 .ctn-detail{background:var(--ctn-card);border:1px solid var(--ctn-line);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:14px;align-items:flex-start}
 .ctn-detail-title{font-size:clamp(24px,3vw,36px)}
 .ctn-detail .ctn-visual{max-width:500px}
+.ctn-stat-context{width:100%;border-collapse:collapse;color:var(--ctn-text);font-size:.875rem;text-align:left}
+.ctn-stat-context caption{text-align:left;font-weight:800;padding:6px 0}
+.ctn-stat-context :is(th,td){border-bottom:1px solid var(--ctn-line);padding:6px 4px;overflow-wrap:anywhere}
 .ctn-paragraph{font-size:16px;line-height:1.8;color:var(--ctn-text)}
 .ctn-watch{text-decoration:none;display:inline-flex;align-items:center}
 .ctn-back{margin-bottom:14px}

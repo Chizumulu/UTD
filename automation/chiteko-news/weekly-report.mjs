@@ -1,6 +1,7 @@
-import {fingerprint} from './engine.mjs';
+import editorial from '../../report.js';
+import {CLUB,fingerprint} from './engine.mjs';
 export const isWeeklyReport=id=>/^league:weekly-report-round\d+$/.test(id);
-export function weeklyReports(snapshot,entries,now){
+export function weeklyReports(snapshot,entries,now,{league=null,priorLeague=null}={}){
  const rounds=new Map();
  for(const f of snapshot.facts){
   if(f.kind!=='match'||f.competition!=='league'||!/^round\d+$/.test(f.round))continue;
@@ -25,24 +26,33 @@ export function weeklyReports(snapshot,entries,now){
   if(!existing&&!recent)continue;
   const n=Number(round.slice(5)),points=clubMatch?78:55;
   const ordered=[...results].sort((a,b)=>Number(b.club)-Number(a.club)||a.id.localeCompare(b.id));
-  const names=(f,ko)=>[ko?(f.homeKo||f.home):f.home,ko?(f.awayKo||f.away):f.away];
-  const copy=ko=>{
-   const title=ko?'NRFA 리그 원 '+n+'라운드 '+(complete?'종합 리포트':'중간 리포트'):'NRFA League One round '+n+' '+(complete?'roundup':'progress report');
-   const subtitle=ko?results.length+'/'+rows.length+'경기 결과 확인':results.length+'/'+rows.length+' results confirmed';
-   const paragraphs=ordered.map(f=>{
-    const [h,a]=names(f,ko),r=f.result;
-    const line=h+' '+r.score.join('-')+' '+a+(r.kind==='forfeit'?(ko?' (몰수)':' (forfeit)'):'');
+  const evidenceHash=fingerprint([{round,members:ordered.map(f=>f.id),complete},ordered.map(f=>[f.id,f.result,snapshot.editorial?.[f.id]||null])]);
+  if(existing?.article.editorialVersion===editorial.version&&existing.article.evidenceHash===evidenceHash){
+   out.push({id,article:existing.article});continue;
+  }
+  // Existing reports have no retained round-table snapshot. Their prose can
+  // safely be rebuilt only from the unchanged round evidence.
+  const historical=!!existing&&existing.article.evidenceHash===evidenceHash;
+  const subject=!historical&&clubMatch?league?.table.find(r=>r.id===CLUB):null;
+  const rival=subject?league.table[subject.rank===1?1:subject.rank-2]:null;
+  const report=editorial.compose(editorial.weeklyPlan({round:n,total:rows.length,subject,rival,prior:subject?priorLeague?.table.find(r=>r.id===CLUB):null,
+   results:ordered.map(f=>{
     const stars=snapshot.editorial?.[f.id]?.stars||[];
-    return line+(stars.length?' · '+stars.map(g=>g.name+' '+g.count+(ko?'골':' goals')).join(', '):'');
-   });
-   if(!complete)paragraphs.push(ko?'아직 확인되지 않은 경기는 집계하지 않았다.':'Unconfirmed fixtures are excluded.');
-   return {title,subtitle,paragraphs};
-  };
+    return {home:editorial.short(f.home),away:editorial.short(f.away),
+     homeKo:editorial.short(f.homeKo||f.home),awayKo:editorial.short(f.awayKo||f.away),
+     club:f.club,clubSide:f.home===CLUB?'home':'away',score:f.result.score,forfeit:f.result.kind==='forfeit',
+     scorers:f.club&&stars.length?{
+      ko:stars.map(g=>g.name+'('+g.count+'골)').join(', '),
+      en:stars.map(g=>g.name+' ('+g.count+(g.count===1?' goal)':' goals)')).join(', ')
+     }:null};
+   })
+  }));
+  if(!report){out.push({id});continue;}
   const evidence={round,members:ordered.map(f=>f.id),complete};
   out.push({id,article:{id,sourceFactId:id,type:'weekly-report',competition:'league',club:!!clubMatch,
-   importance:clubMatch?'high':'medium',points,ko:copy(true),en:copy(false),
+   importance:clubMatch?'high':'medium',points,ko:report.ko,en:report.en,editorialVersion:editorial.version,
    links:[{kind:'report',url:'#/report'}],eventDate:last||null,videoUploadedAt:null,evidence,
-   evidenceHash:fingerprint([evidence,ordered.map(f=>[f.id,f.result,snapshot.editorial?.[f.id]||null])])}});
+   evidenceHash}});
  }
  for(const e of entries.filter(e=>isWeeklyReport(e.id)))if(!out.some(x=>x.id===e.id))out.push({id:e.id});
  return out;
