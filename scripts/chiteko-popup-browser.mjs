@@ -432,7 +432,7 @@ try{
     await s.hub.locator('.ctn-detail-title').waitFor();
     assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),first.ko.title);
     assert.equal(new URL(s.page.url()).hash,hash);
-    assert.equal(await s.hub.locator('.ctn-hub-tabs').isVisible(),width>=1024);
+    assert.equal(await s.hub.locator('.ctn-hub-tabs').isVisible(),true);
     assert.equal(await s.hub.locator('.ctn-story').count(),0);
     assert.equal(await reportLabel(s.page),'Chiteko News');
     await s.page.reload();
@@ -441,7 +441,7 @@ try{
     assert.equal(await s.page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),true);
     if(width===1440){
      await s.page.setViewportSize({width:390,height:900});
-     await s.hub.locator('.ctn-hub-tabs').waitFor({state:'hidden'});
+     await s.hub.locator('.ctn-hub-tabs').waitFor();
      assert.equal(new URL(s.page.url()).hash,hash);
      assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),first.ko.title);
      await s.page.setViewportSize({width:1440,height:900});
