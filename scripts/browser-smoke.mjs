@@ -48,6 +48,15 @@ async function dismiss(page){
   await page.waitForTimeout(250);
  }
 }
+// Unrelated navigation checks must tolerate a late asynchronous news notice.
+async function clickArchiveNav(page,selector){
+ for(let attempt=0;attempt<3;attempt++){
+  const notice=page.locator('dialog.ctn-dialog[open]');
+  if(await notice.isVisible())await notice.locator('.ctn-snooze').first().click({timeout:5000});
+  try{await page.locator(selector).click({timeout:5000});return;}
+  catch(error){if(attempt===2||!await notice.isVisible())throw error;}
+ }
+}
 async function layout(page,mobile){
  const m=await page.evaluate(()=>{
   const shell=document.querySelector('.app-shell'),main=document.querySelector('#mainContent'),side=document.querySelector('#appSidebar');
@@ -318,14 +327,14 @@ try{
      await dismiss(archive);
      await visible(archive,'#archiveWeeklyPane');
      await analyticsScreen(archive,'archive');
-     await archive.locator('#archiveNavClubs').click();
+     await clickArchiveNav(archive,'#archiveNavClubs');
      await visible(archive,'#archiveClubsPane');
      await archive.waitForFunction(()=>location.hash.includes('archive/clubs'));
      await archive.goBack();
      await visible(archive,'#archiveWeeklyPane');
      await archive.goForward();
      await visible(archive,'#archiveClubsPane');
-     await archive.locator('#archiveNavMain').click();
+     await clickArchiveNav(archive,'#archiveNavMain');
      await visible(archive,'#archiveMainPane');
      await archive.evaluate(()=>window.exitSeasonArchive());
      await visible(archive,'#rankView');

@@ -1,6 +1,7 @@
 // 3-B: pure, read-only news facts; no network, clocks, storage or publishing.
 import { createHash } from 'node:crypto';
 import { CHANNEL, parseFeed } from '../youtube-highlights/rss.mjs';
+import {cupRelevance,leagueSpotlight} from './editorial-evidence.mjs';
 
 export const CLUB = 'Chizumulu United FC';
 export const channelId = CHANNEL;
@@ -131,7 +132,7 @@ export function snapshot(input,{previous=null,observedAt}={}){
   const at=iso(observedAt);if(!at)throw Error('Explicit observedAt required');
   if(previous && (previous.version!==1 || !Array.isArray(previous.facts) || !iso(previous.cutoff) || at<previous.observedAt))throw Error('Invalid or stale predecessor');
   const cutoff=previous?.cutoff||at;
-  const issues=[],rows=[],links=new Map(),roundClub=new Map();
+  const issues=[],rows=[],links=new Map(),roundClub=new Map(),editorial={};
   const previousFuture=new Map((previous?.issues||[]).filter(x=>x.code==='future-match-score').map(x=>[x.id,x.evidenceHash]));
   const knownTeams=new Set((input.leagueData||[]).map(t=>t.nameEn));
   const link=(url,id)=>{const v=youtubeId(url);if(!v)return;const set=links.get(v)||new Set();set.add(id);links.set(v,set);};
@@ -144,11 +145,13 @@ export function snapshot(input,{previous=null,observedAt}={}){
       const id='league:'+m.fixtureId;
       const row=matchFact(m,{id,competition:'league',round,cup:false,knownTeams,observedAt:at,issues,previousFuture,lineup:input.matchLineups?.[round]||input.upcomingMatchLineups?.[round]});
       rows.push(row);
+      const spotlight=leagueSpotlight(row,m);if(spotlight)editorial[id]=spotlight;
       if(row.club){const ids=roundClub.get(round)||[];ids.push(id);roundClub.set(round,ids);}
     }
   }
   for(const cup of input.cups||[]){
     if(!['faCup2627','mmbelwaCup'].includes(cup.id))continue;
+    const relevance=cupRelevance(cup,input.leagueData||[]);
     for(const r of cup.rounds||[]){
       const round=clean(r.labelEn);
       for(const m of r.matches||[]){
@@ -159,6 +162,7 @@ export function snapshot(input,{previous=null,observedAt}={}){
         const id=cup.id+':'+key;
         const row=matchFact(m,{id,competition:cup.id,round,cup:true,observedAt:at,issues,previousFuture});
         rows.push(row);
+        editorial[id]={cupRelevance:relevance(m)};
         if(row.club)link(m.highlight,id);
       }
     }
@@ -192,14 +196,24 @@ export function snapshot(input,{previous=null,observedAt}={}){
     const rec=videoRecord(id,observed,validLinks.length===1&&!links.get(id)?.has(null)?validLinks:[],links.has(id));
     videos.push(rec);
   }
-  return {version:1,cutoff,observedAt:at,facts:[...matches,...videos].sort(byKey),issues};
+  return {version:1,cutoff,observedAt:at,facts:[...matches,...videos].sort(byKey),issues,editorial};
 }
 
-export function importance(type,f,{impact=false}={}){
+export function importance(type,f,{impact=false,editorial=null}={}){
   const scores={result:[48,96],qualifier:[72,100],correction:[23,86],withdrawal:[20,76],
     schedule:[35,94],fixture:[30,92],scorers:[32,89],lineup:[32,90],
     video:[39,53],highlight:[45,70],'video-update':[18,28]};
-  const points=Math.min(100,(scores[type]?.[f?.club?1:0]??20)+(impact&&type==='correction'?55:0));
+  let points=Math.min(100,(scores[type]?.[f?.club?1:0]??20)+(impact&&type==='correction'?55:0));
+  if(['faCup2627','mmbelwaCup'].includes(f?.competition)&&editorial?.cupRelevance){
+    if(f.club)points=Math.max(90,points);
+    else if(editorial.cupRelevance==='related')points=Math.min(69,Math.max(45,points));
+    else points=Math.min(39,points);
+  }
+  if(f?.competition==='league'&&editorial&&f.result?.kind==='score'&&['result','correction','scorers'].includes(type)){
+    const max=Math.max(0,...(editorial.stars||[]).map(g=>g.count));
+    const bonus=(editorial.maxGoals>=4?8:0)+(max>=4?22:max===3?16:max===2?7:0);
+    points=Math.min(f.club?100:82,Math.max(points,type==='scorers'?48:0)+bonus);
+  }
   return {points,level:points>=70?'high':points>=40?'medium':'low'};
 }
 export function correctionAffectsCompetition(before,after){

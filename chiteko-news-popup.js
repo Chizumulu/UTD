@@ -115,6 +115,10 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
    const link=newsText('a','ctn-watch',t.video+' ↗');
    link.href='https://www.youtube.com/watch?v='+v;link.target='_blank';link.rel='noopener noreferrer';d.append(link);
   }
+  if(a.type==='weekly-report'&&a.links?.some(l=>l.kind==='report'&&l.url==='#/report')){
+   const link=newsText('a','ctn-watch',lang==='ko'?'현재 주차별 리포트 보기 →':'View current weekly report →');
+   link.href='#/report';link.addEventListener('click',()=>link.closest('dialog')?.close());d.append(link);
+  }
   return d;
  }
  return {row,detail,visual,meta};

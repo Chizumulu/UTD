@@ -122,6 +122,24 @@ try{
   if(embedded)assert.equal(await page.locator('#chitekoReportTab').getAttribute('aria-selected'),'true');
  }
 
+ // Weekly-report story links use the existing independent report route.
+ {
+  const preview=projectNews(reconcile(p,s2,{acceptedAt:B,teams:actual.leagueData,sourceComplete:true,editorialReports:true}),{now:B,teams:actual.leagueData});
+  const article=preview.archive.find(a=>a.type==='weekly-report');
+  assert.ok(article,'weekly report article from real registered results');
+  for(const width of [390,1440]){
+   const s=await appPage({width,feed:{...appPreview,articles:[article],archive:[article]},hash:'#/news/article/'+encodeURIComponent(article.id)});
+   await s.hub.locator('.ctn-detail-title').waitFor();
+   const link=s.hub.locator('a[href="#/report"]');
+   assert.equal(await link.count(),1);
+   await link.click();
+   await reportVisible(s.page);
+   assert.deepEqual(s.faults,[]);
+   await s.context.close();
+   results.push({weeklyReportLink:width});
+  }
+ }
+
  async function posterDownload(page,selector,kind){
   const pending=page.waitForEvent('download');
   await page.locator(selector).click();
