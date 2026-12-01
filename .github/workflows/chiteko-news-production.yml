@@ -4,7 +4,7 @@ on:
     - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch:
   workflow_run:
-    workflows: ['Validate and deploy GitHub Pages']
+    workflows: ['Validate and deploy GitHub Pages', 'Chiteko News independent schedule monitor']
     types: [completed]
     branches: [main]
 permissions:
@@ -16,7 +16,16 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.repository == 'Chizumulu/UTD' && github.ref == 'refs/heads/main' && vars.CHITEKO_NEWS_ENABLED == 'true' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == 'Chizumulu/UTD'))
+    if: >-
+      github.repository == 'Chizumulu/UTD' && github.ref == 'refs/heads/main' &&
+      vars.CHITEKO_NEWS_ENABLED == 'true' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == 'Chizumulu/UTD' &&
+      ((github.event.workflow_run.path == '.github/workflows/deploy-pages.yml' &&
+      github.event.workflow_run.conclusion == 'success') ||
+      (github.event.workflow_run.path == '.github/workflows/chiteko-news-schedule-monitor.yml' &&
+      github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'failure'))))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: chiteko-news-production

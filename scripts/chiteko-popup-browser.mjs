@@ -623,6 +623,7 @@ try{
   await hub.locator('.ctn-story').first().waitFor();
   await page.clock.setFixedTime(new Date(until));
   await page.goto(page.url().split('#')[0]);
+  await page.reload();
   await dialog.waitFor();
   await finish(s,'ordinary dismissals, reload, KST/7-day boundary and manual navigation '+width);
  }

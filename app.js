@@ -690,7 +690,8 @@
   }
   function openViewFromMore(view) {
     closeMoreSheet();
-    showView(view);
+    if (view === 'report') openReportOrChitekoNews();
+    else showView(view);
     window.scrollTo(0, 0);
   }
 
@@ -25113,7 +25114,7 @@
     const labels = news ? ['치테코 뉴스', 'Chiteko News'] : ['주차별 리포트', 'Weekly Report'];
     if (!button || button.dataset.ko === labels[0]) return;
     [button.dataset.ko,button.dataset.en] = labels;
-    for (const label of button.querySelectorAll('.lbl')) {
+    for (const label of document.querySelectorAll('#viewReportBtn .lbl,#moreSheetModal [data-view="report"] .lbl')) {
       const short = label.classList.contains('view-toggle-label-short');
       [label.dataset.ko,label.dataset.en] = !news && short ? ['리포트','Report'] : labels;
       label.textContent = isKorean ? label.dataset.ko : label.dataset.en;

@@ -5,6 +5,7 @@ import {getArchive,getFeed} from './ledger.mjs';
 import {missingClubEvents} from './match-backfill.mjs';
 import {scheduleHealth} from './recovery-health.mjs';
 import {scheduleRoundups} from './schedule-roundup.mjs';
+import {publicationTrigger} from './publication-trigger.mjs';
 import {isNewsHidden,newsHideUntil,NEWS_HIDDEN_KEY} from '../../chiteko-news-popup.js';
 import {validatePublicFeed} from '../../chiteko-public-feed.js';
 
@@ -69,6 +70,29 @@ test('scheduler reports trigger gap separately from runner wait',()=>{
  assert.equal(health.status,'delayed');
  assert.equal(health.gapMinutes,114);
  assert.equal(health.queueMinutes,0);
+});
+
+test('only fresh scheduled monitor failure with verified delayed cron can recover',async()=>{
+ const repo='Chizumulu/UTD';
+ const run={path:'.github/workflows/chiteko-news-schedule-monitor.yml',head_repository:{full_name:repo},
+  head_branch:'main',status:'completed',conclusion:'failure',event:'schedule',head_sha:'a'.repeat(40),
+  id:123,updated_at:instant};
+ const env={GITHUB_EVENT_NAME:'workflow_run',GITHUB_TOKEN:'test'};
+ const now=Date.parse(instant);
+ const payload=overrides=>({action:'completed',repository:{full_name:repo},workflow_run:{...run,...overrides}});
+ const scheduled=created_at=>({event:'schedule',head_branch:'main',status:'completed',conclusion:'success',created_at});
+ const check=(patch,runs)=>publicationTrigger(env,{now,readEvent:()=>payload(patch),fetcher:async url=>{
+  assert.match(url,/actions\/workflows\/chiteko-news-production\.yml\/runs/);
+  return Response.json({workflow_runs:runs});
+ }});
+ assert.deepEqual(await check({},[scheduled('2026-12-01T00:06:00.000Z')]),{mode:'full',reason:'schedule-recovery'});
+ assert.equal((await check({},[scheduled('2026-12-01T01:58:00.000Z')])).mode,'skip');
+ assert.equal((await check({},[])).mode,'skip');
+ for(const patch of [{event:'workflow_dispatch'},{conclusion:'success'},{updated_at:'2026-12-01T01:44:59.000Z'},
+  {head_repository:{full_name:'fork/UTD'}}]){
+  const result=await publicationTrigger(env,{now,readEvent:()=>payload(patch),fetcher:()=>assert.fail('Unexpected schedule lookup')});
+  assert.equal(result.mode,'skip');
+ }
 });
 
 test('schedule roundup groups a verified same-competition batch and leaves club fixtures independent',()=>{
