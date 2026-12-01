@@ -35,7 +35,8 @@ export function scheduleRoundups(events,entries,next,now){
   const evidence={...group,members};
   const labels={league:['리그','League'],faCup2627:['FA컵','FA Cup'],mmbelwaCup:['음벨와컵','M’mbelwa Cup']};
   const [ko,en]=labels[group.competition];
-  const {points,level}=importance('schedule',{club:false});
+  const ranked=members.map(id=>importance('schedule',facts.get(id),{editorial:next.editorial?.[id]})).sort((a,b)=>b.points-a.points);
+  const {points,level}=ranked[0];
   function paragraphs(language){
    const lines=cards.map(a=>[a[language].title,a[language].subtitle,...a[language].paragraphs].join(' · '));
    // The public schema has a paragraph bound. Keep the full registered batch.
