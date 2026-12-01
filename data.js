@@ -1777,7 +1777,7 @@ const scheduledRounds = {
       "homeScore": 4
     },
     { fixtureId: "utd-2026.chihame-all-stars-fc.raiply-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2026-11-29", kickoffTime: "15:00", homeScore: 1, awayScore: 5, scorersHome: "PILIRANI MATUPI", scorersAway: "DAVIE NGOMA (2골), GRACIOUS YASIN, JASON ZIMBA, ZAKARIA MPHAMBA" },
-    { fixtureId: "utd-2026.chizumulu-united-fc.lube-masters-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-01", kickoffTime: "15:00" }
+    { fixtureId: "utd-2026.chizumulu-united-fc.lube-masters-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-01", kickoffTime: "15:00", homeScore: 3, awayScore: 0, forfeit: true, scorersHome: "없음", scorersAway: "없음" }
   ],
   // ── 정규 20주차 (엑셀 "Week 20") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
   round21: [
