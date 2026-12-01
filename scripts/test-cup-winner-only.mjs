@@ -65,3 +65,25 @@ const reschedule=planSchedule([fixtureItem({status:'scheduled',dateText:'2026-12
 assert.equal(reschedule.proposals.length,0);
 assert.ok(reschedule.held.some(x=>x.reason==='fixture_already_completed'));
 console.log('FA Cup stored winner protection and later score enrichment tests passed');
+
+const app=readFileSync('app.js','utf8');
+const helper=app.slice(app.indexOf('  function getDisplayCups() {'),app.indexOf('  function getSelectedCup() {'));
+const known={nameEn:'Maganga Ground',nameKo:'마강가 그라운드'};
+const mine='Chizumulu United FC';
+const base={home:'Chintheche United FC',away:mine,date:'2026-12-06',venueEn:'Maganga Ground'};
+const originals=[base,{...base,time:'14:30'},{...base,home:'A FC',away:'B FC'},{...base,homeScore:1,awayScore:0},{...base,postponed:true},{...base,date:undefined},{...base,venueEn:'Unregistered Ground'},{...base,venueKo:'공식 표기'},{...base,venueEn:' MAGANGA  GROUND '},{...base,venueEn:'Old Ground'},{...base,winnerSide:'away'}];
+const display=vm.runInNewContext(helper+'\ngetDisplayCups()',{
+ leagueData:[{venue:known,venueHistory:[{venue:{nameEn:'Old Ground',nameKo:'옛 그라운드'}}]}],
+ getCups:()=>['faCup2627','mmbelwaCup'].map(id=>({id,rounds:[{matches:originals}]})),
+ isMyTeamName:name=>name===mine,cupWinnerSide:winner
+});
+for(const cup of display){
+ const m=cup.rounds[0].matches;
+ assert.equal(m[0].venueKo,'마강가 그라운드');assert.equal(m[0].time,'15:00');
+ assert.equal(m[1].time,'14:30');
+ for(const i of [2,3,4,5,10])assert.equal(m[i].time,undefined);
+ assert.equal(m[6].venueKo,'Unregistered Ground');assert.equal(m[7].venueKo,'공식 표기');
+ assert.equal(m[8].venueKo,'마강가 그라운드');assert.equal(m[9].venueKo,'옛 그라운드');
+ assert.equal(m[0].venueEn,'Maganga Ground');assert.equal(base.time,undefined);assert.equal(base.venueKo,undefined);
+}
+console.log('Cup display-only localization, time defaults, confirmed values and source preservation passed');
