@@ -14,9 +14,10 @@ export function readSiteSource(source){
     if(!m)throw Error('Missing declaration '+n);
     return m[0];
   });
-  for(const [n,close] of [['playerDirectory','}'],['nameAliases','}'],['squadData',']']]){
-    const begin=source.indexOf('const '+n+' = '),end=source.indexOf('\n'+close+';',begin);
-    if(begin>=0&&end>begin){declarations.push(source.slice(begin,end+3));names.push(n);}
+  for(const [n,close] of [['playerDirectory','\\}'],['nameAliases','\\}'],['squadData','\\]']]){
+    const m=source.match(new RegExp('^const '+n+' = [\\s\\S]*?^[ \\t]*'+close+'[ \\t]*;','m'));
+    if(m){declarations.push(m[0]);names.push(n);}
+    else if(source.includes('const '+n+' = '))throw Error('Missing closing delimiter '+n);
   }
   const start=source.indexOf('function cupWinnerSide(');
   const end=source.indexOf('\n];',source.indexOf('const cupTournaments = [',start));
