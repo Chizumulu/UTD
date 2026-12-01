@@ -40,7 +40,7 @@ function hold(s,e,reason,now,status='held'){
  e.history.push({at:now,action:status,reason,article:e.article,sourceFact:e.sourceFact});
  e.status=status;e.reason=reason;e.updatedAt=now;
 }
-function put(s,entry,article,now,phase,{milestone=false}={}){
+function putRaw(s,entry,article,now,phase,{milestone=false}={}){
  if(!validId(article.id)||!validId(article.sourceFactId)||!TTL_MS[article.importance])throw Error('Invalid article candidate');
  if(!entry){
   entry={id:article.id,sourceFactId:article.sourceFactId,status:'active',reason:null,publishedAt:now,updatedAt:now,visibleSince:now,phases:[phase],article,history:[]};
@@ -110,6 +110,8 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  if(state.snapshot&&(next.cutoff!==state.snapshot.cutoff||next.observedAt<state.snapshot.observedAt))throw Error('Stale snapshot');
  if(state.snapshot&&next.observedAt===state.snapshot.observedAt&&!eq(next,state.snapshot))throw Error('Conflicting observation at same time');
  const s=clone(state),prior=state.snapshot;
+ const translate=playerNames?playerNameLocalizer(playerNames.directory,playerNames.aliases,playerNames.squad):null;
+ const put=(s,e,a,...args)=>putRaw(s,e,translate?localizeArticleNames(a,translate):a,...args);
  if(!prior){if(reviewedMatches.length||approvedAliases.length||confirmedWithdrawals.length)throw Error('Baseline cannot migrate or withdraw');s.snapshot=clone(next);s.revision++;s.updatedAt=acceptedAt;return assertLedger(s);}
  const oldMap=factMap(prior),newMap=factMap(next);
  const confirmed=new Set(confirmedWithdrawals);
@@ -254,8 +256,7 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
   put(s,entry,group.article,acceptedAt,'schedule-roundup');
  }
  // Localization is a spelling-only revision; preserve the published model, ID and exposure age.
- if(playerNames){
-  const translate=playerNameLocalizer(playerNames.directory,playerNames.aliases,playerNames.squad);
+ if(translate){
   for(const e of s.articles.filter(e=>['active','archived'].includes(e.status))){
    const article=localizeArticleNames(e.article,translate);
    if(eq(article,e.article))continue;
