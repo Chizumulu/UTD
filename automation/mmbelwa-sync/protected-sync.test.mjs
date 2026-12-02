@@ -8,7 +8,7 @@ const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
 const now=Date.parse('2026-12-06T18:00:00Z'),early=Date.parse('2026-12-04T10:00:00Z');
 const chi='mmbelwa-r1-14',target='mmbelwa-r2-6';
 const get=(c,id)=>c.rounds.flatMap(r=>r.matches).find(f=>f.id===id);
-const item=(extra={},id='s1',published='2026-12-06T16:00:00Z')=>({rawUpdateId:id,sourceTimestamp:published,latestObservation:{text:"NRFA M'mbelwa Cup"},structured:{competition:{code:'mmbelwa_cup'},matches:[{homeTeam:'Chizumulu United FC',awayTeam:'Chintheche United FC',roundText:'Round 1',dateText:'2026-12-05',status:'finished',homeScore:2,awayScore:0,...extra}]}});
+const item=(extra={},id='s1',published='2026-12-06T16:00:00Z')=>({rawUpdateId:id,sourceTimestamp:published,latestObservation:{text:"NRFA M'mbelwa Cup"},structured:{competition:{code:'mmbelwa_cup'},matches:[{homeTeam:'Chizumulu United FC',awayTeam:'Chintheche United FC',roundText:'Round 1',dateText:'2026-12-06',status:'finished',homeScore:2,awayScore:0,...extra}]}});
 const plan=(items=[item()],ledger,src=source,t=now)=>planProtectedSync(src,items,{ledger,now:t});
 function change(src,id,values){
  const marker='"id":"'+id+'"';
@@ -55,7 +55,9 @@ test('previously observed fields cleared manually are not restored',()=>{
  assert.equal(out.decision,'held');assert.ok(out.held.some(h=>h.reason==='previous_target_manually_changed'));
 });
 test('prior evidence blocks older posts, equal-time conflicts, and source revisions across scans',()=>{
- const p=candidate(),src=applied(p),seen=plan([],p.nextLedger,src);
+ const initial=change(source,chi,{time:null});
+ const p=plan([item()],undefined,initial);assert.equal(p.decision,'candidate');
+ const src=applied(p,initial),seen=plan([],p.nextLedger,src);
  // Missing optional kickoff can be supplied after the result, but not by
  // earlier evidence or a changed payload from the same raw source.
  for(const [id,ts,reason] of [['s1','2026-12-06T17:00:00Z','source_revision_requires_review'],['old','2026-12-06T15:00:00Z','older_than_observed_evidence'],['equal','2026-12-06T16:00:00Z','same_time_conflicting_evidence']]){

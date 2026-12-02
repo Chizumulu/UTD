@@ -35,8 +35,8 @@ test('24 active stable IDs and exact registered aliases; number disagreement and
 });
 test('all 18 other first-round matches exclude player payloads even when injected',()=>{
  const fixtures=cup.rounds.find(r=>r.labelEn==='Round 1').matches.filter(f=>f.id!==id);
- const x=item();x.structured.matches=fixtures.map(f=>({homeTeam:f.home,awayTeam:f.away,roundText:'Round 1',dateText:'2026-12-05',status:'finished',homeScore:3,awayScore:0,events:standard,lineups:[xi]}));
- const out=run([x]);assert.equal(out.excludedNonClubFixtures,18);assert.equal(out.proposals.length,0);
+ const x=item();x.structured.matches=fixtures.map(f=>({homeTeam:f.home,awayTeam:f.away,roundText:'Round 1',dateText:f.date??'2026-12-06',status:'finished',homeScore:3,awayScore:0,events:standard,lineups:[xi]}));
+ const out=run([x],completed,Date.parse('2026-12-08T18:00:00Z'));assert.equal(out.excludedNonClubFixtures,18);assert.equal(out.proposals.length,0);
 });
 test('canonical scorer IDs, reversed match orientation, duplicate events and opponent/shootout exclusion',()=>{
  const x=item({events:[...standard,goal('TEEKAY',"12'",22),goal('opponent player',"7'",null,{team:other}),goal('TK',"120'",22,{phase:'shootout'})]});

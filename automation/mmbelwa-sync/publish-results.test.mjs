@@ -8,7 +8,7 @@ const source=readFileSync('data.js','utf8');
 const now=Date.parse('2026-12-06T18:00:00Z');
 const report=(overrides={},text="NRFA M'mbelwa Cup\nChizumulu United FC 2-0 Chintheche United FC",id='1001')=>({
  rawUpdateId:id,sourceTimestamp:'2026-12-06T16:00:00Z',latestObservation:{text},
- structured:{competition:{code:'mmbelwa_cup'},matches:[{homeTeam:'Chizumulu United FC',awayTeam:'Chintheche United FC',roundText:'Round 1',dateText:'2026-12-05',status:'finished',homeScore:2,awayScore:0,...overrides}]}
+ structured:{competition:{code:'mmbelwa_cup'},matches:[{homeTeam:'Chizumulu United FC',awayTeam:'Chintheche United FC',roundText:'Round 1',dateText:'2026-12-06',status:'finished',homeScore:2,awayScore:0,...overrides}]}
 });
 const fixture=(text,id)=>readSeoData(text).cupTournaments.find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches).find(f=>f.id===id);
 

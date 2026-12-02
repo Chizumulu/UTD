@@ -84,8 +84,8 @@ test('confirmed draw has 29 unique fixtures and eight non-overlapping Round 2 ti
  assert.equal(chipe.cluster,'C');assert.equal(chipe.clusterRank,1);assert.ok(chipe.aliases.includes('Chiprerembe FC'));
  const alias=discoverFromSource(source,[item('Mmbelwa Cup',{homeTeam:'Chiprerembe FC',awayTeam:'Lube Masters FC'},'mmbelwa_cup')]);
  assert.equal(alias.candidates[0].home,'Chipelembe FC');
- assert.ok(cup.scheduleKo.some(r=>r[0].includes('12/5')&&r[2].end==='2026-12-06'));
- assert.ok(cup.scheduleEn.some(r=>r[0].includes('5–6 Dec')&&r[2].end==='2026-12-06'));
+ assert.ok(cup.scheduleKo.some(r=>r[0].includes('12/5')&&r[2].end==='2026-12-08'));
+ assert.ok(cup.scheduleEn.some(r=>r[0].includes('5–8 Dec')&&r[2].end==='2026-12-08'));
  for(const rows of [cup.infoKo,cup.infoEn]){
   const prizes=rows.filter(r=>/상금|prize/i.test(r[0])).flatMap(r=>r[1]);
   assert.deepEqual(prizes.filter(x=>x.meta).map(x=>x.meta),['K8M','K50M']);
@@ -99,6 +99,31 @@ test('confirmed draw has 29 unique fixtures and eight non-overlapping Round 2 ti
  assert.ok(roster.find(t=>t.en==='Euthini Veterans FC').aliases.includes('Euthini Kuseri FC'));
  assert.ok(roster.find(t=>t.en==='Chipohlambo/Mpherembe').aliases.includes('Chipohlambo FC'));
  assert.ok(match(cup,'mmbelwa-r2-4').away.includes('Euthini Veterans FC'));
+ const opening=Object.fromEntries(fixtures.filter(f=>f.date).map(f=>[f.id,[f.date,f.venueEn]]));
+ assert.deepEqual(opening,{
+  'mmbelwa-playoff-r1':['2026-12-06','Mpamba Ground'],
+  'mmbelwa-r1-5':['2026-12-05','Kapando Primary School Ground'],
+  'mmbelwa-r1-1':['2026-12-05','Thumbi Ground'],
+  'mmbelwa-r1-3':['2026-12-05','Rumphi Stadium'],
+  'mmbelwa-r1-11':['2026-12-05','Chibavi Ground'],
+  'mmbelwa-r1-12':['2026-12-05','Masamba Asiyana Ground'],
+  'mmbelwa-r1-13':['2026-12-05','Lupaso Ground'],
+  'mmbelwa-r1-15':['2026-12-05','Kavitowo Primary School Ground'],
+  'mmbelwa-r1-16':['2026-12-05','Kazomba Ground'],
+  'mmbelwa-r1-2':['2026-12-06','Kakuyu Ground'],
+  'mmbelwa-r1-7':['2026-12-06','Euthini CDSS Ground'],
+  'mmbelwa-r1-8':['2026-12-06','Kapando Primary School Ground'],
+  'mmbelwa-r1-4':['2026-12-06','Thazima Ground'],
+  'mmbelwa-r1-14':['2026-12-06','Mkondezi Ground'],
+  'mmbelwa-r1-17':['2026-12-06','Kavitowo Ground'],
+  'mmbelwa-r1-18':['2026-12-06','Jenda Community Ground'],
+  'mmbelwa-r1-19':['2026-12-06','Kazomba Ground'],
+  'mmbelwa-r1-10':['2026-12-06','RTC Ground'],
+  'mmbelwa-r1-9':['2026-12-08','Masamba Asiyana Ground']
+ });
+ assert.equal(match(cup,'mmbelwa-r1-14').time,'15:00');
+ assert.equal(match(cup,'mmbelwa-r1-14').venueType,'neutral');
+ assert.equal(match(cup,'mmbelwa-r1-6').date,undefined);
  const before=JSON.stringify(cup);
  assert.deepEqual(resolve(cup),cup);
  assert.equal(JSON.stringify(cup),before);
