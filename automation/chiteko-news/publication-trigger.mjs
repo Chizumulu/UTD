@@ -23,7 +23,7 @@ export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON
   if(run.event!=='schedule'||!validConclusion||!(now-completed>=0&&now-completed<15*60000))return skip('untrusted-schedule-monitor');
   const health=await inspectPublicationSchedule({token:env.GITHUB_TOKEN,fetcher,now});
   // Do not recover from unavailable/unverified API evidence or an active primary schedule.
-  return ['delayed','failed','no-evidence'].includes(health.status)
+  return ['delayed','failed'].includes(health.status)
    ?{mode:'full',reason:'schedule-recovery',sourceRunId:run.id}:skip('scheduled-run-recovered-or-unverified');
  }
  if(run.path!==workflow||run.conclusion!=='success'||!['push','workflow_dispatch'].includes(run.event))return skip('untrusted-deployment');
