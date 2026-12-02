@@ -129,6 +129,7 @@ function finishReservation(state,reservation,response,now,limits) {
   row.pauseUntil = response.pauseMs ? Math.min(Number.MAX_SAFE_INTEGER,now+response.pauseMs) : 0;
   if(providerFamily(row.provider)==='gemini'&&response.status==='quota')row.sharedPauseUntil=row.pauseUntil;
   row.actualTokens = response.tokens ?? null;
+  row.outcome=response.status;
   const {input,output,tokens} = row.units;
   const usageExceeded = response.input>input || response.output>output || response.tokens>tokens;
   row.units.input = Math.max(input,response.input ?? 0);
