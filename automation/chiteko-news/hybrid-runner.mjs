@@ -2,7 +2,7 @@ import {fingerprint,fixtureKickoff} from './engine.mjs';
 import {HYBRID_VERSION,draftPrompt,measureCopy,planArticle,verifyDraft} from './hybrid-copy.mjs';
 import {NATIVE_VERSION,nativePlan} from './native-copy.mjs';
 import {renderArticle} from './article.mjs';
-import {fitsFreeLimit,generateDraft,models,reserveUnits} from './hybrid-providers.mjs';
+import {cloudflareNeurons,fitsFreeLimit,generateDraft,models,reserveUnits} from './hybrid-providers.mjs';
 
 const DAY = 86400000;
 const hash = value => typeof value==='string' && /^[\da-f]{64}$/.test(value);
@@ -128,7 +128,16 @@ function finishReservation(state,reservation,response,now,limits) {
   const row = state.usage.find(item=>item.id===reservation.id);
   row.pauseUntil = response.pauseMs ? now+Math.min(response.pauseMs,7*DAY) : 0;
   row.actualTokens = response.tokens ?? null;
-  if (response.input>row.units.input) row.units.input = response.input;
+  const {input,output,tokens} = row.units;
+  const usageExceeded = response.input>input || response.output>output || response.tokens>tokens;
+  row.units.input = Math.max(input,response.input ?? 0);
+  row.units.output = Math.max(output,response.output ?? 0);
+  row.units.tokens = Math.max(row.units.input+row.units.output,response.tokens ?? 0);
+  if (row.provider==='cloudflare') {
+    // If only an over-budget total is available, charge its excess at the output rate.
+    const excess = row.units.tokens-row.units.input-row.units.output;
+    row.units.neurons = Math.max(row.units.neurons,cloudflareNeurons(row.units.input,row.units.output+excess));
+  }
   const reported = response.reported;
   if (reported?.requests!=null && reported.requestsLeft!=null &&
       (reported.requests<limits.rpd || reported.requestsLeft<=Math.ceil(reported.requests*0.2))) {
@@ -138,9 +147,7 @@ function finishReservation(state,reservation,response,now,limits) {
       (reported.tokens<limits.tpm || reported.tokensLeft<=Math.ceil(reported.tokens*0.2))) {
     row.pauseUntil = Math.max(row.pauseUntil,now+60000);
   }
-  if (response.tokens>row.units.tokens) {
-    row.units.tokens = response.tokens;
-    row.units.neurons = Math.max(row.units.neurons,Math.ceil(response.tokens*30475/1000000));
+  if (usageExceeded) {
     row.pauseUntil = Math.max(row.pauseUntil,now+DAY);
   }
 }
@@ -251,7 +258,7 @@ export async function runHybridBenchmark({old,store,kind,config,report=()=>{},cl
       b.plan.available-a.plan.available)[0]?.plan;
   if (!plan) return {status:'benchmark-no-case',kind};
   for (const id of providers) {
-    if (!config[id] || ['ok','reserved'].includes(saved[id]?.status)) continue;
+    if (!config[id] || (saved[id]?.model===models[id] && ['ok','reserved'].includes(saved[id]?.status))) continue;
     if (stateOf(old).usage.some(row=>row.provider===id && clock()-row.at<60000)) continue;
     const now = clock(), state = pruneEditorialState(stateOf(old),now,ledger);
     const key = fingerprint(['benchmark',kind,plan.key]);

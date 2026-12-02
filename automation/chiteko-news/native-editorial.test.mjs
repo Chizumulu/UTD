@@ -179,6 +179,9 @@ test('requires a native reviewed digest, current free credentials and independen
   const approved={CHITEKO_EDITORIAL_NATIVE_ENABLED:'true',CHITEKO_EDITORIAL_NATIVE_REVIEW:nativeBenchmarkDigest(state)};
   assert.equal(nativeApproved(approved,state,config),true);
   assert.equal(nativeApproved(approved,state,{groq:config.groq}),false);
+  state.native.benchmarks.preview.models.writer='retired-model';
+  assert.equal(nativeBenchmarkDigest(state),null);
+  state.native.benchmarks.preview.models.writer=models.groq;
   state.native.benchmarks.preview.verifier='groq';
   assert.equal(nativeApproved(approved,state,config),false);
 });

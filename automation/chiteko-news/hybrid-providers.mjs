@@ -1,13 +1,14 @@
 export const models = Object.freeze({
   groq: 'qwen/qwen3.8-27b',
-  cloudflare: '@cf/qwen/qwen3-30b-a3b-fp8',
+  cloudflare: '@cf/zai-org/glm-4.7-flash',
   gemini: 'gemini-3.8-flash'
 });
 const caps = {
   groq: {rpm:30,rpd:1000,tpm:8000,tpd:200000},
   cloudflare: {rpm:300,neurons:10000},
-  gemini: {rpm:Infinity,rpd:Infinity,tpm:Infinity}
+  gemini: {rpm:5,rpd:20,tpm:250000}
 };
+const cloudflareNeuronRates = {input:5500,output:36400};
 const DAY = 86400000;
 const nonempty = value => typeof value === 'string' && /^[\w.-]+$/.test(value);
 export function providerConfig(env, now = Date.now()) {
@@ -47,14 +48,18 @@ function request(provider, prompt, output) {
     headers:{authorization:'Bearer '+provider.key},
     body:{messages,temperature:0.35,stream:false,...(groq ?
       {model:provider.model,reasoning_effort:'none',reasoning_format:'hidden',max_completion_tokens:output,response_format:{type:'json_object'}} :
-      {max_tokens:output,response_format:{type:'json_object'}})}
+      {max_completion_tokens:output,chat_template_kwargs:{enable_thinking:false},response_format:{type:'json_object'}})}
   };
+}
+
+export function cloudflareNeurons(input, output) {
+  return Math.ceil((input*cloudflareNeuronRates.input+output*cloudflareNeuronRates.output)/1000000);
 }
 
 export function reserveUnits(provider, prompt, output) {
   // Byte bound for tokenized text plus overhead for the vendor chat template.
   const input = Buffer.byteLength(prompt.system) + Buffer.byteLength(prompt.data) + 768;
-  return {input,output,tokens:input+output,neurons:Math.ceil((input*4625+output*30475)/1000000)};
+  return {input,output,tokens:input+output,neurons:provider.id==='cloudflare' ? cloudflareNeurons(input,output) : 1};
 }
 export function fitsFreeLimit(provider, records, units, now) {
   if (!(provider.expiresAt > now)) return false;
@@ -94,31 +99,36 @@ export async function generateDraft(provider, prompt, output, {fetcher=fetch,tim
       const retryMs = Number.isFinite(retry) && retry>0 ? retry*1000 :
         Number.isFinite(retryDate) && retryDate>Date.now() ? retryDate-Date.now() : DAY;
       return {status:status===429 ? 'quota' : status>=500 ? 'unavailable' :
-        [401,403,404].includes(status) ? 'disabled-model' : 'invalid-request',
+        [401,403,404,410].includes(status) ? 'disabled-model' : 'invalid-request',
         pauseMs:status===429 ? Math.max(60000,retryMs) : status>=500 ? 900000 : DAY};
     }
     const data = await readJson(response);
     const result = data.result || data;
     const choice = result.choices?.[0];
     const candidate = data.candidates?.[0];
-    if (data.success === false || (choice?.finish_reason && choice.finish_reason !== 'stop') ||
-        (candidate && candidate.finishReason !== 'STOP')) return {status:'invalid-response'};
-    const raw = candidate?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('') ??
-      choice?.message?.content ?? result.response;
-    const draft = typeof raw === 'string' ? JSON.parse(raw) : raw;
     const usage = data.usageMetadata || result.usage || data.usage;
-    const total = usage?.totalTokenCount ?? usage?.total_tokens;
-    const input = usage?.promptTokenCount ?? usage?.prompt_tokens;
-    const outputTokens = usage?.completion_tokens ?? (Number.isSafeInteger(total)&&Number.isSafeInteger(input)?total-input:null);
+    const count = value => Number.isSafeInteger(value)&&value>=0 ? value : null;
+    const input = count(usage?.promptTokenCount ?? usage?.prompt_tokens);
+    const total = count(usage?.totalTokenCount ?? usage?.total_tokens);
+    const completion = count(usage?.completion_tokens);
+    const outputTokens = Math.max(completion ?? -1, total!==null&&input!==null ? total-input : -1);
+    const tokens = Math.max(total ?? -1,input!==null&&outputTokens>=0 ? input+outputTokens : -1);
+    const measured = {tokens:count(tokens),input,output:count(outputTokens)};
+    if (data.success === false || (choice?.finish_reason && choice.finish_reason !== 'stop') ||
+        (candidate && candidate.finishReason !== 'STOP')) return {status:'invalid-response',...measured};
+    const raw = candidate?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('') ??
+      (choice ? choice.message?.content : result.response);
+    let draft;
+    try { draft = typeof raw === 'string' ? JSON.parse(raw) : raw; }
+    catch { return {status:'invalid-response',...measured}; }
+    if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return {status:'invalid-response',...measured};
     const head = key => {
       const value = response.headers.get('x-ratelimit-'+key);
       return value!==null && /^\d+$/.test(value) ? Number(value) : null;
     };
     const reported = provider.id==='groq' ? {requests:head('limit-requests'),requestsLeft:head('remaining-requests'),
       tokens:head('limit-tokens'),tokensLeft:head('remaining-tokens')} : null;
-    return {status:'ok',draft,reported,tokens:Number.isSafeInteger(total)&&total>=0 ? total : null,
-      input:Number.isSafeInteger(input)&&input>=0?input:null,
-      output:Number.isSafeInteger(outputTokens)&&outputTokens>=0?outputTokens:null};
+    return {status:'ok',draft,reported,...measured};
   } catch (error) {
     if (error instanceof SyntaxError) return {status:'invalid-response'};
     return {status:'unavailable',pauseMs:900000};

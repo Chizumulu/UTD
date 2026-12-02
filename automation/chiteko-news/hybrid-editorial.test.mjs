@@ -7,7 +7,7 @@ import {renderArticle} from './article.mjs';
 import {leagueEditorial} from './editorial-context.mjs';
 import {HYBRID_VERSION,draftPrompt,lengthBand,measureCopy,planArticle,verifyDraft} from './hybrid-copy.mjs';
 import {fitsFreeLimit,generateDraft,models,providerConfig,reserveUnits} from './hybrid-providers.mjs';
-import {benchmarkCases,benchmarkDigest,improveArticles,maintainHybridRevisions,reviewedRouting,runHybridBenchmark} from './hybrid-runner.mjs';
+import {benchmarkCases,benchmarkDigest,improveArticles,maintainHybridRevisions,reservedEditorialCall,reviewedRouting,runHybridBenchmark} from './hybrid-runner.mjs';
 import {emptyCheckpoint,validateCheckpoint} from './publication.mjs';
 import {CheckpointConflict} from './git-checkpoint.mjs';
 
@@ -97,6 +97,15 @@ test('accounts lacking a current matching free plan or dedicated quota never qua
   bad.cloudflare.exclusive=false;
   bad.gemini.model='unknown';
   assert.deepEqual(providerConfig({...env,CHITEKO_EDITORIAL_FREE_LIMITS:JSON.stringify(bad)},now),{});
+  const previous = structuredClone(proof);
+  previous.cloudflare.model='@cf/qwen/qwen3-30b-a3b-fp8';
+  assert.deepEqual(Object.keys(providerConfig({...env,CHITEKO_EDITORIAL_FREE_LIMITS:JSON.stringify(previous)},now)),['groq','gemini']);
+  const generous = structuredClone(proof);
+  Object.assign(generous.cloudflare,{rpm:500,neurons:20000});
+  Object.assign(generous.gemini,{rpm:50,rpd:200,tpm:500000,tpd:undefined});
+  const capped = providerConfig({...env,CHITEKO_EDITORIAL_FREE_LIMITS:JSON.stringify(generous)},now);
+  assert.deepEqual(capped.cloudflare.limits,{rpm:300,neurons:10000});
+  assert.deepEqual(capped.gemini.limits,{rpm:5,rpd:20,tpm:250000});
 });
 test('80% quota protects simultaneous calls and unreturned output in each billing dimension',()=>{
   const p = providerConfig(env,now);
@@ -109,14 +118,16 @@ test('80% quota protects simultaneous calls and unreturned output in each billin
   assert.equal(fitsFreeLimit(p.cloudflare,[],{...units,neurons:8001},now),false);
   const cap = {...p.gemini,limits:{rpd:1}};
   assert.equal(fitsFreeLimit(cap,[],units,now),false);
-  assert.ok(reserveUnits(p.cloudflare,draftPrompt(plan),350).neurons>0);
+  assert.deepEqual(reserveUnits(p.cloudflare,{system:'기사',data:''},1000),
+    {input:774,output:1000,tokens:1774,neurons:41});
 });
 test('fixed endpoint adapters parse success, rate limits, timeouts and bad provider data',async()=>{
   const configs = providerConfig(env,now);
   const raw = JSON.stringify(mockDraft());
   const envelopes = {
     groq:{choices:[{message:{content:raw},finish_reason:'stop'}],usage:{total_tokens:23}},
-    cloudflare:{success:true,result:{response:raw,usage:{total_tokens:23}}},
+    cloudflare:{success:true,result:{choices:[{message:{content:raw,reasoning_content:'internal'},finish_reason:'stop'}],
+      usage:{prompt_tokens:15,completion_tokens:8,total_tokens:23}}},
     gemini:{candidates:[{finishReason:'STOP',content:{parts:[{text:raw}]}}],usageMetadata:{totalTokenCount:23}}
   };
   const hosts = {groq:'api.groq.com',cloudflare:'api.cloudflare.com',gemini:'generativelanguage.googleapis.com'};
@@ -124,6 +135,14 @@ test('fixed endpoint adapters parse success, rate limits, timeouts and bad provi
     const res = await generateDraft(provider,draftPrompt(plan),450,{fetcher:async(url,options)=>{
       assert.equal(new URL(url).hostname,hosts[id]);
       assert.equal(options.redirect,'error');
+      if(id==='cloudflare'){
+        assert.equal(new URL(url).pathname.split('/ai/run/')[1],'@cf/zai-org/glm-4.7-flash');
+        const body=JSON.parse(options.body);
+        assert.equal(body.max_completion_tokens,450);
+        assert.equal(body.max_tokens,undefined);
+        assert.deepEqual(body.chat_template_kwargs,{enable_thinking:false});
+        assert.deepEqual(body.response_format,{type:'json_object'});
+      }
       assert.ok(!url.includes('unit-'));
       assert.ok(!options.body.includes('unit-'));
       assert.equal(Object.values(options.headers).some(value=>value.includes(provider.key)),true);
@@ -131,6 +150,7 @@ test('fixed endpoint adapters parse success, rate limits, timeouts and bad provi
     }});
     assert.deepEqual(res.draft,mockDraft());
     assert.equal(res.tokens,23);
+    if(id==='cloudflare')assert.deepEqual([res.input,res.output],[15,8]);
   }
   const cooldown = await generateDraft(configs.groq,draftPrompt(plan),450,{
     fetcher:async()=>new Response('over quota',{status:429,headers:{'retry-after':'70'}})});
@@ -142,7 +162,28 @@ test('fixed endpoint adapters parse success, rate limits, timeouts and bad provi
   const malformed = await generateDraft(configs.groq,draftPrompt(plan),450,{
     fetcher:async()=>Response.json({choices:[{message:{content:'not-json'}}]})});
   assert.equal(malformed.status,'invalid-response');
+  const invoke=payload=>generateDraft(configs.cloudflare,draftPrompt(plan),450,{fetcher:async()=>Response.json(payload)});
+  assert.deepEqual((await invoke({success:true,result:{response:mockDraft()}})).draft,mockDraft());
+  const truncated=await invoke({success:true,result:{choices:[{message:{content:raw},finish_reason:'length'}],
+    usage:{prompt_tokens:12,completion_tokens:9}}});
+  assert.deepEqual(truncated,{status:'invalid-response',input:12,output:9,tokens:21});
+  assert.equal((await invoke({success:true,result:{choices:[{message:{reasoning_content:raw},finish_reason:'stop'}]}})).status,'invalid-response');
+  const retired=await generateDraft(configs.cloudflare,draftPrompt(plan),450,{
+    fetcher:async()=>new Response('',{status:410})});
+  assert.equal(retired.status,'disabled-model');
 });
+test('Cloudflare reservation reconciles a completion overrun even when total tokens fit',async()=>{
+  const provider=providerConfig(env,now).cloudflare;
+  const {store}=setup();
+  const old=await store.read();
+  const state={version:1,usage:[],jobs:{},benchmark:{}};
+  const result=await reservedEditorialCall({old,store,state,provider,key:'neuron-reconciliation',prompt:{system:'',data:''},
+    output:100,clock:()=>now,onReserve:()=>{},generate:async()=>({status:'invalid-response',tokens:301,input:1,output:300})});
+  const [row]=result.state.usage;
+  assert.deepEqual(row.units,{input:768,output:300,tokens:1068,neurons:16});
+  assert.equal(row.pauseUntil,now+86400000);
+});
+
 test('one call on success, CAS records use first, and revision preserves identity, chronology and rollback',async()=>{
   const {store,next} = setup();
   const config = providerConfig(env,now);
