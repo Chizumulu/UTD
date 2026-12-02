@@ -7,6 +7,7 @@ import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POL
 import {measureCopy} from './hybrid-copy.mjs';
 
 const DAY=86400000;
+const AUDIT_PROTOCOL='keyed-verdicts-1';
 const MAX_CALLS_PER_RUN=4;
 const usesCurrentModels=task=>['writer','editor','verifier'].every(role=>!task[role] || task.models?.[role]===models[task[role]]);
 const makeTask=plan=>({key:plan.key,phase:'draft',calls:[],policy:NATIVE_POLICY});
@@ -33,7 +34,7 @@ function providersFor(task){
 function promptFor(task,plan,id){
   if(task.phase==='draft')return nativeDraftPrompt(plan,{compact:id==='groq'});
   if(task.phase==='repair')return repairPrompt(task.original,plan,task.issues);
-  return auditPrompt(task.revised||task.original,plan);
+  return auditPrompt(task.revised||task.original,plan,{keyed:id!=='groq'});
 }
 function outputLimit(task,plan,id){
   if(task.phase==='draft')return Math.min(id==='groq'?3200:4900,Math.max(650,Math.ceil(plan.maximum*1.05)+300));
@@ -62,7 +63,8 @@ function acceptResponse(task,phase,id,response,plan){
   }
   const copy=task.revised||task.original;
   const checked=verifyNativeAudit(copy,plan,response.draft);
-  const verification={provider:id,status:checked.status,...(checked.issues?{issues:checked.issues}:{}),
+  task.auditProtocol=AUDIT_PROTOCOL;
+  const verification={provider:id,status:checked.status,...(checked.reason?{reason:checked.reason}:{}),...(checked.issues?{issues:checked.issues}:{}),
     ...(checked.covered!==undefined?{covered:checked.covered}:{}),
     ...(checked.status!=='invalid-audit'?{review:response.draft}:{})};
   task[phase==='reaudit'?'reverification':'verification']=verification;
@@ -133,7 +135,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report}){
       const verification=phase==='audit'?task.verification:phase==='reaudit'?task.reverification:null;
       report({event:'chiteko-native-attempt',scope,id,phase,provider,status,tokens:result.response.tokens??null,
         diagnostic:call.diagnostic??null,
-        verification:verification?{status:verification.status,issues:verification.issues??[]}:null});
+        verification:verification?{status:verification.status,reason:verification.reason??null,issues:verification.issues??[]}:null});
       break;
     }
     if(!called){
@@ -242,7 +244,13 @@ export async function runNativeBenchmark({old,store,kind,config,report=()=>{},cl
     pinnedEntry&&nativePlan(pinnedEntry,ledger.snapshot,{historical:true}):
     chooseCase(ledger.articles) || chooseCase(comparisonChoices(ledger).map(item=>item.entry));
   if(!plan)return {status:sameEdition?'benchmark-pinned-source-unavailable':'benchmark-no-case',kind};
-  if(!sameModels || current.phase==='fallback'){
+  if(sameModels&&current.phase==='fallback'&&current.reason==='audit-failed'&&
+      current.verification?.status==='invalid-audit'&&current.auditProtocol!==AUDIT_PROTOCOL){
+    const calls=current.calls.filter(call=>call.phase==='audit');
+    jobs[kind]={...current,phase:'audit',reason:null,failedAt:null,auditProtocol:AUDIT_PROTOCOL,
+      calls:current.calls.filter(call=>call.phase!=='audit'),previousFailures:[...(current.previousFailures||[]),
+        {at:current.failedAt,reason:'audit-format-replay',calls,draft:fingerprint(current.original)}].slice(-3)};
+  }else if(!sameModels || current.phase==='fallback'){
     jobs[kind]={...makeTask(plan),plan,edition:NATIVE_VERSION,previousFailures:current?[
       ...(current.previousFailures||[]),{at:current.failedAt??null,reason:current.reason??'policy-replay',calls:current.calls,
         draft:current.original?fingerprint(current.original):null,issues:current.issues??[],
