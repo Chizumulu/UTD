@@ -2,11 +2,11 @@ import {fingerprint,fixtureKickoff} from './engine.mjs';
 import {HYBRID_VERSION,draftPrompt,measureCopy,planArticle,verifyDraft} from './hybrid-copy.mjs';
 import {NATIVE_VERSION,nativePlan} from './native-copy.mjs';
 import {renderArticle} from './article.mjs';
-import {cloudflareNeurons,fitsFreeLimit,generateDraft,models,reserveUnits} from './hybrid-providers.mjs';
+import {cloudflareNeurons,fitsFreeLimit,generateDraft,editorialModels,models,providerFamily,reserveUnits} from './hybrid-providers.mjs';
 
 const DAY = 86400000;
 const hash = value => typeof value==='string' && /^[\da-f]{64}$/.test(value);
-const modes = ['reserved','accepted','rejected','unavailable','quota','invalid-response','invalid-request','disabled-model'];
+const modes = ['reserved','accepted','rejected','unavailable','quota','invalid-response','invalid-request','disabled-model','deferred'];
 const providers = Object.keys(models);
 export const benchmarkCases = ['result','preview','race','cup','report','sparse'];
 export function validateHybridState(state) {
@@ -16,7 +16,7 @@ export function validateHybridState(state) {
       !state.benchmark || Array.isArray(state.benchmark) || typeof state.benchmark!=='object') throw Error('Invalid hybrid checkpoint');
   const ids = new Set();
   for (const row of state.usage) {
-    if (!hash(row.id) || ids.has(row.id) || !Object.hasOwn(models,row.provider) ||
+    if (!hash(row.id) || ids.has(row.id) || !Object.hasOwn(editorialModels,row.provider) ||
         !Number.isSafeInteger(row.at) || row.at<0 || !Number.isSafeInteger(row.pauseUntil) || row.pauseUntil<0 ||
         !['input','output','tokens','neurons'].every(k=>Number.isSafeInteger(row.units?.[k])&&row.units[k]>0)) throw Error('Invalid quota reservation');
     ids.add(row.id);
@@ -29,7 +29,7 @@ export function validateHybridState(state) {
     for (const task of [...Object.values(jobs),...Object.values(benchmarks)]) {
       if (!hash(task?.key) || !Array.isArray(task.calls) || task.calls.length>12 ||
           !['draft','audit','repair','reaudit','published','accepted','fallback'].includes(task.phase) ||
-          task.calls.some(c=>!Object.hasOwn(models,c.provider)||!modes.includes(c.status)||!Number.isSafeInteger(c.at))) {
+          task.calls.some(c=>!Object.hasOwn(editorialModels,c.provider)||!modes.includes(c.status)||!Number.isSafeInteger(c.at))) {
         throw Error('Invalid native editorial job');
       }
     }
@@ -42,7 +42,7 @@ export function validateHybridState(state) {
   }
   for (const job of Object.values(state.jobs)) {
     if (!hash(job?.key) || !Array.isArray(job.attempts) || job.attempts.length>6 ||
-        job.attempts.some(a=>!Object.hasOwn(models,a.provider)||!modes.includes(a.status)||!Number.isSafeInteger(a.at)) ||
+        job.attempts.some(a=>!Object.hasOwn(editorialModels,a.provider)||!modes.includes(a.status)||!Number.isSafeInteger(a.at)) ||
         typeof job.done!=='boolean') throw Error('Invalid hybrid job');
   }
 }
@@ -126,7 +126,8 @@ export async function reservedEditorialCall({old,store,state,provider,key,prompt
 
 function finishReservation(state,reservation,response,now,limits) {
   const row = state.usage.find(item=>item.id===reservation.id);
-  row.pauseUntil = response.pauseMs ? now+Math.min(response.pauseMs,7*DAY) : 0;
+  row.pauseUntil = response.pauseMs ? Math.min(Number.MAX_SAFE_INTEGER,now+response.pauseMs) : 0;
+  if(providerFamily(row.provider)==='gemini'&&response.status==='quota')row.sharedPauseUntil=row.pauseUntil;
   row.actualTokens = response.tokens ?? null;
   const {input,output,tokens} = row.units;
   const usageExceeded = response.input>input || response.output>output || response.tokens>tokens;

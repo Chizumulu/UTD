@@ -3,10 +3,14 @@ export const models = Object.freeze({
   cloudflare: '@cf/zai-org/glm-4.7-flash',
   gemini: 'gemini-3.8-flash'
 });
+export const editorialModels = Object.freeze({...models,'gemini-lite':'gemini-3.5-flash-lite'});
+export const providerFamily = id => id==='gemini-lite'?'gemini':id;
+const geminiSharedCaps={rpm:15,rpd:500,tpm:250000};
 const caps = {
   groq: {rpm:30,rpd:1000,tpm:8000,tpd:200000},
   cloudflare: {rpm:300,neurons:10000},
-  gemini: {rpm:5,rpd:20,tpm:250000}
+  gemini: {rpm:5,rpd:20,tpm:250000},
+  'gemini-lite':geminiSharedCaps
 };
 const cloudflareNeuronRates = {input:5500,output:36400};
 const DAY = 86400000;
@@ -17,28 +21,38 @@ export function providerConfig(env, now = Date.now()) {
   catch { return {}; }
   const keys = {groq:env.GROQ_API_KEY,cloudflare:env.CLOUDFLARE_AI_TOKEN,gemini:env.GEMINI_API_KEY};
   return Object.fromEntries(Object.entries(caps).flatMap(([id, maxima]) => {
-    const proof = confirmed?.[id];
+    // Both Gemini models use the same confirmed free, exclusive project. Lite's
+    // ceiling is the project limit reviewed for this rollout, unless lowered in JSON.
+    const project = confirmed?.gemini;
+    const proof = id==='gemini-lite' ? (confirmed?.[id] ?? (project?.model===models.gemini ?
+      {...project,...geminiSharedCaps,model:editorialModels[id]} : null)) : confirmed?.[id];
+    const family=providerFamily(id);
+    const shared=confirmed?.geminiShared??geminiSharedCaps;
+    if(family==='gemini'&&(project?.model!==models.gemini||project?.free!==true||project?.exclusive!==true||
+      !(Date.parse(project.expiresAt)>now&&Date.parse(project.expiresAt)<=now+30*DAY)||
+      Object.keys(geminiSharedCaps).some(k=>!Number.isSafeInteger(shared[k])||shared[k]<1)))return [];
     const expiry = Date.parse(proof?.expiresAt);
-    if (!nonempty(keys[id]) || proof?.free !== true || proof.exclusive !== true || proof.model !== models[id] ||
+    if (!nonempty(keys[family]) || proof?.free !== true || proof.exclusive !== true || proof.model !== editorialModels[id] ||
         !(expiry > now && expiry <= now + 30 * DAY)) return [];
     if (id === 'cloudflare' && !/^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID || '')) return [];
-    const dimensions = id==='gemini' && Object.hasOwn(proof,'tpd') ? {...maxima,tpd:Infinity} : maxima;
+    const dimensions = family==='gemini' && Object.hasOwn(proof,'tpd') ? {...maxima,tpd:Infinity} : maxima;
     const limits = Object.entries(dimensions).map(([key, max]) => [key, Math.min(max, proof[key])]);
     if (limits.some(([key, limit]) => !Number.isSafeInteger(proof[key]) || !Number.isSafeInteger(limit) || limit < 1)) return [];
-    return [[id,{id,model:models[id],key:keys[id],limits:Object.fromEntries(limits),expiresAt:expiry,
-      ...(id === 'cloudflare' ? {account:env.CLOUDFLARE_ACCOUNT_ID} : {})}]];
+    return [[id,{id,model:editorialModels[id],key:keys[family],limits:Object.fromEntries(limits),expiresAt:expiry,
+      ...(id === 'cloudflare' ? {account:env.CLOUDFLARE_ACCOUNT_ID} : {}),
+      ...(family==='gemini'?{sharedLimits:Object.fromEntries(Object.entries(geminiSharedCaps).map(([k,max])=>[k,Math.min(max,shared[k])]))}:{})}]];
   }));
 }
 
 function request(provider, prompt, output) {
   const messages = [{role:'system',content:prompt.system},{role:'user',content:prompt.data}];
-  if (provider.id === 'gemini') {
+  if (providerFamily(provider.id) === 'gemini') {
     return {
       url:'https://generativelanguage.googleapis.com/v1beta/models/'+provider.model+':generateContent',
       headers:{'x-goog-api-key':provider.key},
       body:{systemInstruction:{parts:[{text:prompt.system}]},contents:[{role:'user',parts:[{text:prompt.data}]}],
         generationConfig:{maxOutputTokens:output,responseMimeType:'application/json',temperature:0.35,
-          thinkingConfig:{thinkingLevel:'LOW'},...(prompt.schema?{responseJsonSchema:prompt.schema}:{})}}
+          thinkingConfig:{thinkingLevel:provider.id==='gemini-lite'?'MINIMAL':'LOW'},...(prompt.schema?{responseJsonSchema:prompt.schema}:{})}}
     };
   }
   const groq = provider.id === 'groq';
@@ -67,13 +81,19 @@ export function fitsFreeLimit(provider, records, units, now) {
   if (!(provider.expiresAt > now)) return false;
   const used = records.filter(item => item.provider === provider.id);
   if (used.some(item => item.at > now || item.pauseUntil > now)) return false;
-  const sum = (window,key) => used.filter(item => item.at > now-window).reduce((n,item) => n+(key ? item.units[key] : 1),0);
-  const dayWindow = provider.id==='gemini' ? DAY+3600000 : DAY;
-  const minuteToken = provider.id==='gemini' ? 'input' : 'tokens';
-  const dimensions = {rpm:sum(60000)+1,rpd:sum(dayWindow)+1,tpm:sum(60000,minuteToken)+units[minuteToken],
-    tpd:sum(dayWindow,'tokens')+units.tokens,neurons:sum(DAY,'neurons')+units.neurons};
-  // A rolling 24-hour window remains conservative across provider midnight resets, including DST.
-  return Object.entries(provider.limits).every(([key,limit]) => dimensions[key] <= Math.floor(limit*0.8));
+  const gemini=providerFamily(provider.id)==='gemini';
+  const dayWindow=gemini?DAY+3600000:DAY;
+  const minuteToken=gemini?'input':'tokens';
+  const fits=(rows,limits)=>{
+    const sum=(window,key)=>rows.filter(item=>item.at>now-window).reduce((n,item)=>n+(key?item.units[key]:1),0);
+    const dimensions={rpm:sum(60000)+1,rpd:sum(dayWindow)+1,tpm:sum(60000,minuteToken)+units[minuteToken],
+      tpd:sum(dayWindow,'tokens')+units.tokens,neurons:sum(DAY,'neurons')+units.neurons};
+    return Object.entries(limits).every(([key,limit])=>dimensions[key]<=Math.floor(limit*0.8));
+  };
+  if(!fits(used,provider.limits))return false;
+  if(!provider.sharedLimits)return true;
+  const shared=records.filter(row=>providerFamily(row.provider)==='gemini');
+  return !shared.some(row=>row.at>now||row.sharedPauseUntil>now)&&fits(shared,provider.sharedLimits);
 }
 
 const googleErrors = new Set(['INVALID_ARGUMENT','FAILED_PRECONDITION','UNAUTHENTICATED','PERMISSION_DENIED','NOT_FOUND',
@@ -81,6 +101,37 @@ const googleErrors = new Set(['INVALID_ARGUMENT','FAILED_PRECONDITION','UNAUTHEN
 const googleReasons = new Set(['API_KEY_INVALID','API_KEY_SERVICE_BLOCKED','API_KEY_HTTP_REFERRER_BLOCKED',
   'SERVICE_DISABLED','RATE_LIMIT_EXCEEDED','BILLING_DISABLED','CONSUMER_INVALID']);
 
+export function parseEditorialJson(raw){
+  const parsed=JSON.parse(raw);
+  const stack=[];
+  for(const match of raw.matchAll(/"(?:\\[\s\S]|[^"\\])*"|[{}\[\]:,]|[^\s"{}\[\]:,]+/gu)){
+    const token=match[0];
+    if(token==='{')stack.push(new Set());
+    else if(token==='[')stack.push(null);
+    else if(token==='}'||token===']')stack.pop();
+    else if(token[0]==='"'&&stack.at(-1)&&/^\s*:/u.test(raw.slice(match.index+token.length))){
+      const key=JSON.parse(token), keys=stack.at(-1);
+      if(keys.has(key))throw new SyntaxError('duplicate-json-key');
+      keys.add(key);
+    }
+  }
+  return parsed;
+}
+function decodeCompletion(raw,cloudflare){
+  if(typeof raw!=='string')return raw;
+  const fenced=cloudflare?/^\s*\x60{3}(?:json)?[ \t]*\r?\n([\s\S]+?)\r?\n\x60{3}\s*$/iu.exec(raw):null;
+  return parseEditorialJson(fenced?fenced[1]:raw);
+}
+export function retryAfterMs(value,now){
+  if(typeof value!=='string'||!value.trim())return null;
+  if(/^\d+(?:\.\d+)?$/u.test(value.trim())){
+    const delay=Math.ceil(Number(value)*1000);
+    return Number.isSafeInteger(now+delay)?delay:null;
+  }
+  const at=Date.parse(value);
+  return Number.isFinite(at)?Math.max(0,at-now):null;
+}
+const timeouts={groq:25000,cloudflare:55000,gemini:60000,'gemini-lite':25000};
 async function readJson(response) {
   const chunks = [];
   let size = 0;
@@ -90,40 +141,43 @@ async function readJson(response) {
     if (size > 128 * 1024) throw new SyntaxError('Oversized response');
     chunks.push(chunk);
   }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  return parseEditorialJson(Buffer.concat(chunks).toString('utf8'));
 }
-export async function generateDraft(provider, prompt, output, {fetcher=fetch,timeoutMs=provider.id==='groq'?25000:45000}={}) {
+export async function generateDraft(provider, prompt, output, {fetcher=fetch,timeoutMs=timeouts[provider.id]??45000}={}) {
   const {url,headers,body} = request(provider,prompt,output);
   const started = Date.now();
-  let httpStatus = null;
-  const diagnostic = (code,extra={}) => ({code,httpStatus,elapsedMs:Date.now()-started,...extra});
+  let httpStatus = null, headersMs=null;
+  const diagnostic = (code,extra={}) => ({code,httpStatus,elapsedMs:Date.now()-started,headersMs,...extra});
   try {
     const response = await fetcher(url,{method:'POST',headers:{...headers,'content-type':'application/json'},
       body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(timeoutMs)});
+    headersMs=Date.now()-started;
     const status = httpStatus = response.status;
     if (!response.ok) {
       let vendor = {};
-      if (provider.id==='gemini') {
+      let vendorDelay=null;
+      if (providerFamily(provider.id)==='gemini') {
         const data = await readJson(response).catch(()=>null);
         const error=data?.error;
-        const reason=Array.isArray(error?.details) ? error.details.find(d=>googleReasons.has(d?.reason))?.reason : null;
+        const details=Array.isArray(error?.details)?error.details:[];
+        const reason=details.find(d=>googleReasons.has(d?.reason))?.reason;
+        const retryInfo=details.find(d=>d?.['@type']==='type.googleapis.com/google.rpc.RetryInfo')?.retryDelay;
+        if(typeof retryInfo==='string'&&/^\d+(?:\.\d+)?s$/u.test(retryInfo))vendorDelay=retryAfterMs(retryInfo.slice(0,-1),Date.now());
         if (googleErrors.has(error?.status)) vendor.vendorStatus=error.status;
         if (reason) vendor.vendorReason=reason;
       } else if (response.body) await response.body.cancel().catch(()=>{});
-      const value = response.headers.get('retry-after');
-      const retry = Number(value);
-      const retryDate = Date.parse(value);
-      const retryMs = Number.isFinite(retry) && retry>0 ? retry*1000 :
-        Number.isFinite(retryDate) && retryDate>Date.now() ? retryDate-Date.now() : DAY;
+      const hint=retryAfterMs(response.headers.get('retry-after'),Date.now());
+      const retryMs=hint===null&&vendorDelay===null?null:Math.max(hint??0,vendorDelay??0);
       const code = vendor.vendorReason==='BILLING_DISABLED' ? 'project-billing' :
         status===429 || vendor.vendorStatus==='RESOURCE_EXHAUSTED' ? 'quota' :
         [401,403].includes(status) || vendor.vendorReason?.startsWith('API_KEY_') ? 'auth-or-access' :
         [404,410].includes(status) ? 'model-or-endpoint' :
         status===503 ? 'provider-capacity' : status===504 ? 'provider-deadline' :
         status>=500 ? 'provider-http-error' : 'request-rejected';
-      return {diagnostic:diagnostic(code,vendor),status:status===429 ? 'quota' : status>=500 ? 'unavailable' :
+      return {diagnostic:diagnostic(code,vendor),status:status===429 ? 'quota' : status>=500||status===408 ? 'unavailable' :
         [401,403,404,410].includes(status) ? 'disabled-model' : 'invalid-request',
-        pauseMs:status===429 ? Math.max(60000,retryMs) : status>=500 ? (provider.id==='gemini'?120000:900000) : DAY};
+        pauseMs:status===429 ? Math.max(60000,retryMs??DAY) : status>=500||status===408 ? Math.max(120000,retryMs??0) : DAY,
+        ...(retryMs!==null?{retryAfterMs:retryMs}:{})};
     }
     const data = await readJson(response);
     if (!data || typeof data!=='object') return {status:'invalid-response',diagnostic:diagnostic('invalid-envelope')};
@@ -144,7 +198,7 @@ export async function generateDraft(provider, prompt, output, {fetcher=fetch,tim
     const raw = candidate?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('') ??
       (choice ? choice.message?.content : result.response);
     let draft;
-    try { draft = typeof raw === 'string' ? JSON.parse(raw) : raw; }
+    try { draft = decodeCompletion(raw,provider.id==='cloudflare'); }
     catch { return {status:'invalid-response',...measured,diagnostic:diagnostic('completion-not-json')}; }
     if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return {status:'invalid-response',...measured,diagnostic:diagnostic('missing-json-object')};
     const head = key => {
@@ -157,6 +211,6 @@ export async function generateDraft(provider, prompt, output, {fetcher=fetch,tim
   } catch (error) {
     if (error instanceof SyntaxError) return {status:'invalid-response',diagnostic:diagnostic('invalid-http-json')};
     const code = error?.name==='TimeoutError' || error?.name==='AbortError' ? 'client-deadline' : 'transport-error';
-    return {status:'unavailable',pauseMs:provider.id==='gemini'?120000:900000,diagnostic:diagnostic(code)};
+    return {status:'unavailable',pauseMs:120000,diagnostic:diagnostic(code)};
   }
 }

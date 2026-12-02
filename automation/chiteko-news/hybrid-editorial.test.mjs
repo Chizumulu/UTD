@@ -6,7 +6,7 @@ import {CLUB,snapshot,fingerprint} from './engine.mjs';
 import {renderArticle} from './article.mjs';
 import {leagueEditorial} from './editorial-context.mjs';
 import {HYBRID_VERSION,draftPrompt,lengthBand,measureCopy,planArticle,verifyDraft} from './hybrid-copy.mjs';
-import {fitsFreeLimit,generateDraft,models,providerConfig,reserveUnits} from './hybrid-providers.mjs';
+import {editorialModels,fitsFreeLimit,generateDraft,models,parseEditorialJson,providerConfig,reserveUnits,retryAfterMs} from './hybrid-providers.mjs';
 import {benchmarkCases,benchmarkDigest,improveArticles,maintainHybridRevisions,reservedEditorialCall,reviewedRouting,runHybridBenchmark} from './hybrid-runner.mjs';
 import {emptyCheckpoint,validateCheckpoint} from './publication.mjs';
 import {CheckpointConflict} from './git-checkpoint.mjs';
@@ -88,7 +88,7 @@ test('retains original qualifiers and never derives played goals from a forfeite
   assert.equal(planArticle(invalid,facts),null);
 });
 test('accounts lacking a current matching free plan or dedicated quota never qualify',()=>{
-  assert.deepEqual(Object.keys(providerConfig(env,now)),Object.keys(models));
+  assert.deepEqual(Object.keys(providerConfig(env,now)),Object.keys(editorialModels));
   assert.deepEqual(providerConfig({...env,CHITEKO_EDITORIAL_FREE_LIMITS:'{}'},now),{});
   assert.deepEqual(providerConfig({...env,CHITEKO_EDITORIAL_FREE_LIMITS:'null'},now),{});
   assert.deepEqual(providerConfig(env,Date.parse('2027-01-01')), {});
@@ -99,7 +99,7 @@ test('accounts lacking a current matching free plan or dedicated quota never qua
   assert.deepEqual(providerConfig({...env,CHITEKO_EDITORIAL_FREE_LIMITS:JSON.stringify(bad)},now),{});
   const previous = structuredClone(proof);
   previous.cloudflare.model='@cf/qwen/qwen3-30b-a3b-fp8';
-  assert.deepEqual(Object.keys(providerConfig({...env,CHITEKO_EDITORIAL_FREE_LIMITS:JSON.stringify(previous)},now)),['groq','gemini']);
+  assert.deepEqual(Object.keys(providerConfig({...env,CHITEKO_EDITORIAL_FREE_LIMITS:JSON.stringify(previous)},now)),['groq','gemini','gemini-lite']);
   const generous = structuredClone(proof);
   Object.assign(generous.cloudflare,{rpm:500,neurons:20000});
   Object.assign(generous.gemini,{rpm:50,rpd:200,tpm:500000,tpd:undefined});
@@ -133,7 +133,7 @@ test('fixed endpoint adapters parse success, rate limits, timeouts and bad provi
   const hosts = {groq:'api.groq.com',cloudflare:'api.cloudflare.com',gemini:'generativelanguage.googleapis.com'};
   for (const [id,provider] of Object.entries(configs)) {
     const res = await generateDraft(provider,draftPrompt(plan),450,{fetcher:async(url,options)=>{
-      assert.equal(new URL(url).hostname,hosts[id]);
+      assert.equal(new URL(url).hostname,hosts[id==='gemini-lite'?'gemini':id]);
       assert.equal(options.redirect,'error');
       if(id==='cloudflare'){
         assert.equal(new URL(url).pathname.split('/ai/run/')[1],'@cf/zai-org/glm-4.7-flash');
@@ -146,7 +146,7 @@ test('fixed endpoint adapters parse success, rate limits, timeouts and bad provi
       assert.ok(!url.includes('unit-'));
       assert.ok(!options.body.includes('unit-'));
       assert.equal(Object.values(options.headers).some(value=>value.includes(provider.key)),true);
-      return Response.json(envelopes[id]);
+      return Response.json(envelopes[id==='gemini-lite'?'gemini':id]);
     }});
     assert.deepEqual(res.draft,mockDraft());
     assert.equal(res.tokens,23);
@@ -304,4 +304,28 @@ test('uses provider-supported audit schema and reserves its serialized input',as
     assert.equal(reserveUnits(config[id],prompt,100).input-reserveUnits(config[id],{...prompt,schema:null},100).input,
       Buffer.byteLength(JSON.stringify(schema)));
   }
+});
+
+test('Lite and Flash share the project budget and project cooldown without sharing 503 pauses',()=>{
+  const cfg=providerConfig(env,now), lite=cfg['gemini-lite'];
+  assert.equal(lite.key,cfg.gemini.key);
+  const units={input:20000,output:100,tokens:20100,neurons:1};
+  const row={provider:'gemini',at:now-1000,pauseUntil:now+5000,units};
+  assert.equal(fitsFreeLimit(lite,[row],units,now),true);
+  assert.equal(fitsFreeLimit(lite,[{...row,sharedPauseUntil:now+5000}],units,now),false);
+  assert.equal(fitsFreeLimit(lite,Array.from({length:10},()=>row),units,now),false);
+});
+test('strict Cloudflare parsing rejects duplicate verdicts and only repairs a whole JSON fence',async()=>{
+  assert.throws(()=>parseEditorialJson('{"units":{"p1":{"status":"reject","status":"supported"}}}'),SyntaxError);
+  assert.throws(()=>parseEditorialJson('{"units":{"p1":1,"p1":2}}'),SyntaxError);
+  assert.deepEqual(parseEditorialJson('{"units":[{"id":"one"},{"id":"two"}]}'),{units:[{id:'one'},{id:'two'}]});
+  const cfg=providerConfig(env,now).cloudflare;
+  const invoke=raw=>generateDraft(cfg,{system:'Return JSON',data:'{}'},100,
+    {fetcher:async()=>Response.json({result:{response:raw}})});
+  const fence=String.fromCharCode(96).repeat(3);
+  const valid=await invoke(fence+'json\n{"units":{},"missing":[]}\n'+fence);
+  assert.deepEqual(valid.draft,{units:{},missing:[]});
+  assert.equal((await invoke('Prose {"units":{},"missing":[]}')).status,'invalid-response');
+  assert.equal(retryAfterMs('3.25',now),3250);
+  assert.equal(retryAfterMs(new Date(now+34000).toUTCString(),now),34000);
 });
