@@ -13,7 +13,12 @@ const makeTask=plan=>({key:plan.key,phase:'draft',calls:[],policy:NATIVE_POLICY}
 const terminal=new Set(['published','fallback','accepted']);
 const nowEligible=(calls,phase,provider,now)=>{
   const tried=calls.filter(c=>c.phase===phase&&c.provider===provider);
-  return !tried.length || (tried.length===1 && ['quota','unavailable'].includes(tried[0].status) && now-tried[0].at>=DAY);
+  if(!tried.length)return true;
+  if(tried.length!==1)return false;
+  const first=tried[0];
+  // The durable provider reservation still enforces Retry-After, the shared cooldown and all 80% caps.
+  if(first.status==='unavailable')return now-first.at>=120000;
+  return first.status==='quota'&&now-first.at>=DAY;
 };
 function editorialState(state){
   state.native??={version:NATIVE_VERSION,jobs:{},benchmarks:{}};

@@ -249,3 +249,21 @@ test('requires the forfeited score and both clubs, recognizes named competition,
   const guaranteed={...clean,paragraphs:[...clean.paragraphs.slice(0,2),'모형에서 추가 승점 10점이면 승격이 보장된다.']};
   assert.ok(verifyNativeAudit(guaranteed,{facts},review(guaranteed)).issues.some(i=>i.reason==='unqualified-model-claim'));
 });
+
+test('resumes an unavailable verifier after its recorded cooldown without redrafting',async()=>{
+  const {store}=setup(),calls=[];
+  const providers={groq:config.groq,gemini:config.gemini};
+  async function run(ms){
+    return runNativeBenchmark({old:await store.read(),store,kind:'result',config:providers,
+      clock:()=>ms,generate:async(provider,prompt)=>{
+        calls.push([provider.id,modelPromptPhase(prompt)]);
+        if(provider.id==='groq')return ok(native);
+        if(ms===now)return {status:'unavailable',pauseMs:180000};
+        return ok(audit());
+      }});
+  }
+  assert.equal((await run(now)).status,'benchmark-audit');
+  assert.equal((await run(now+120000)).status,'benchmark-audit');
+  assert.equal((await run(now+180001)).status,'benchmark-accepted');
+  assert.deepEqual(calls,[['groq','draft'],['gemini','audit'],['gemini','audit']]);
+});
