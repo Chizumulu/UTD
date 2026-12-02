@@ -1,6 +1,43 @@
 // Match labels are presentation aliases for registered data, never additional evidence.
 export const nameKey=value=>String(value??'').normalize('NFKC').toLowerCase()
   .replace(/(?:\s+FC\b|풋볼클럽)/giu,'').replace(/[\s\p{P}]+/gu,'');
+// User-confirmed editorial evidence, 2026-12-03 KST. No official disciplinary notice supplied.
+export function confirmedForfeitCause(f){
+  if(f.id==='league:utd-2026.chizumulu-united-fc.lube-masters-fc'&&
+     f.competition==='league'&&f.date==='2026-12-01'&&f.result?.kind==='forfeit'&&
+     f.result.winner==='home'&&f.result.score?.join(':')==='3:0'){
+    return {causeKnown:true,causeCode:'away-participation-withdrawal',causeKo:'루베 마스터즈의 원정 참가 포기',
+      causeTeam:f.awayKo||f.away,causeSource:'user-confirmed'};
+  }
+  return {causeKnown:false};
+}
+const withdrawalClaim=/(?:원정\s*(?:경기\s*)?참가(?:를|의)?\s*포기|원정\s*출전(?:을)?\s*포기|기권|불참|노쇼)/u;
+const disciplinaryClaim=/(?:부적격|무자격|미등록|등록\s*위반|출전\s*자격\s*(?:위반|미달|없)|선수\s*자격\s*위반|징계|실격|승부\s*조작|부정\s*출전)/u;
+export function confirmedWithdrawalClaim(value,fixture){
+  if(!fixture?.causeKnown||fixture.causeCode!=='away-participation-withdrawal'||!fixture.causeTeam)return false;
+  // Controlled, affirmative wording ties the reason to the specific losing team.
+  // Do not let a valid phrase authorize an unrelated accusation in the same unit.
+  if(disciplinaryClaim.test(value))return false;
+  const team=nameKey(fixture.causeTeam);
+  const normalized=nameKey(value);
+  return (normalized.includes(team+'의원정참가포기')||normalized.includes(team+'가원정참가를포기')||
+    normalized.includes(team+'는원정참가를포기')||normalized.includes(team+'측의원정참가포기'))&&
+    !/포기하지|포기가\s*아니|포기한\s*것이\s*아니|기권|불참|노쇼|(?:부상|교통|재정|심판|날씨).{0,18}(?:때문|인해)/u.test(value);
+}
+export function sensitiveClaimIssue(value,primary,rows){
+  if(disciplinaryClaim.test(value))return 'unsupported-sensitive-detail';
+  if(withdrawalClaim.test(value)){
+    const candidates=primary?[primary]:contextFixtures(value,rows);
+    if(candidates.length!==1||!confirmedWithdrawalClaim(value,candidates[0]))return 'unsupported-forfeit-detail';
+  }
+  // A prior registered meeting rules out a claimed first meeting of this pair.
+  if(primary&&/(?:첫\s*번째|첫|최초)\s*(?:맞대결|대결|경기|만남)/u.test(value)&&
+    !/^(?:지난|이전|과거|당시|직전)/u.test(value.trim())&&rows.some(r=>
+      r.evidence!==primary.evidence&&r.date&&primary.date&&r.date<primary.date&&
+      r.teams.map(nameKey).sort().join('|')===primary.teams.map(nameKey).sort().join('|')&&
+      ['played','shootout','forfeit','winner-only'].includes(matchStatus(r))))return 'head-to-head-conflict';
+  return null;
+}
 const venueAliases={chisumbu:['치숨부','치스문부'],lupasoground:['루파소 그라운드','루파소'],mkondeziground:['므콘데지 그라운드','음콘데지 그라운드']};
 export function roundNumber(label){
   const value=String(label??'').toLowerCase().replace(/[_-]/gu,' ');
@@ -69,6 +106,8 @@ export function normalizedMatchText(value,rows){
   return {without,conflict};
 }
 export function statusIssue(value,primary,rows){
+  const sensitive=sensitiveClaimIssue(value,primary,rows);
+  if(sensitive)return sensitive;
   if(!primary)return null;
   const clauses=value.split(/[,，]\s*(?=(?:반면\s*)?이번|현재)|(?<=지만|으나)\s+(?=이번|현재)/u);
   for(const clause of clauses){
@@ -80,7 +119,10 @@ export function statusIssue(value,primary,rows){
     const unknown=/(?:확인할\s*수\s*없|확인되지\s*않|확인되지\s*않았|알려지지\s*않)/u;
     const reasons=clause.split(/[,，]|(?:으며|했고|했고도)\s*/u);
     if(status==='forfeit'&&reasons.some(part=>{
-      if(/(?:원인|사유|진행\s*여부|판정\s*시점|확정\s*시각)/u.test(part)&&unknown.test(part))return false;
+      if(/(?:원인|사유|진행\s*여부|판정\s*시점|확정\s*시각)/u.test(part)&&unknown.test(part))
+        return fixture.causeKnown&&/(?:원인|사유)/u.test(part);
+      if(/경기\s*시작\s*전|킥오프\s*전|경기\s*도중|경기\s*중단|(?:경기|대결).{0,12}(?:치르지\s*않|열리지\s*않|하지\s*않)/u.test(part))return true;
+      if(confirmedWithdrawalClaim(part,fixture))return false;
       return /기권|불참|노쇼|(?:원인|사유)(?:이|은|가|는)?\s*공개되지|몰수\s*(?:사유|원인).{0,12}(?:때문|인해)|실제.{0,12}(?:열렸|진행됐|진행되|치러졌|치러지지|이루어)|(?:열린|치러진|진행된)\s*(?:[\p{L}\p{N}]+\s*){0,6}(?:경기|대결)|(?:경기|대결)(?:가|이|는|은)?\s*(?:예정.{0,10}(?:시각|시간)에\s*)?(?:진행됐|진행되|열렸|치러졌|열리지|치러지지)|(?:\d{1,2}:\d{2}|\d{1,2}시).{0,15}(?:결과|판정).{0,10}확정/u.test(part);
     }))return 'unsupported-forfeit-detail';
     if(/몰수\s*(?:승|패|경기|처리)|기권(?:했|으로|승|패)/u.test(clause)&&status!=='forfeit')return 'fixture-status-conflict';
