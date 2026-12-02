@@ -59,6 +59,19 @@ function providersFor(task){
     .filter(provider=>independent(provider,task.verifier));
   return ['gemini-lite','gemini','cloudflare','groq'].filter(provider=>independent(provider,task.writer,...(task.writers??[]),task.editor,...(task.editors??[])));
 }
+// Preserve role preference unless a provider is close to its internal daily cap.
+// Reservation remains the authoritative per-minute, per-day and shared-family guard.
+export function rankNativeRoutes(route,config,usage,now){
+  const pressure=id=>{
+    const p=config[id],family=providerFamily(id),window=family==='gemini'?DAY+3600000:DAY;
+    const rows=usage.filter(r=>r.provider===id&&r.at>now-window);
+    const fraction=(used,limit)=>limit?used/Math.floor(limit*0.8):0;
+    const sum=key=>rows.reduce((n,row)=>n+row.units[key],0);
+    return Math.max(fraction(rows.length,p.limits.rpd),fraction(sum('tokens'),p.limits.tpd),fraction(sum('neurons'),p.limits.neurons));
+  };
+  return route.map((id,index)=>({id,index,pressure:pressure(id)})).sort((a,b)=>
+    Number(a.pressure>=0.85)-Number(b.pressure>=0.85)||a.index-b.index).map(row=>row.id);
+}
 function promptFor(task,plan,id){
   if(task.phase==='draft'||task.phase==='expand')return nativeDraftPrompt(plan,{
     compact:id==='groq',partial:task.phase==='draft'&&splitReport(plan),opening:task.phase==='expand'?task.opening:undefined,
@@ -110,8 +123,15 @@ function acceptResponse(task,phase,id,response,plan){
   }
   if(phase==='repair'){
     const baseCopy=task.repairBase??task.original, batch=repairBatch(task);
-    if(!applyNativeEdits(baseCopy,batch,response.draft)){
+    const partial=applyNativeEdits(baseCopy,batch,response.draft);
+    if(!partial){
       task.responseIssue='invalid-targeted-edit';return 'invalid-response';
+    }
+    const priorUnits=new Map(articleUnits(baseCopy).map(u=>[u.id,u.text]));
+    const untouchedIssues=new Set(localNativeIssues(baseCopy,plan).filter(i=>!batch.some(b=>b.id===i.id)).map(i=>priorUnits.get(i.id)));
+    const partialUnits=new Map(articleUnits(partial).map(u=>[u.id,u.text]));
+    if(localNativeIssues(partial,plan).some(i=>!untouchedIssues.has(partialUnits.get(i.id)))){
+      task.responseIssue='edit-factual-conflict';return 'invalid-response';
     }
     const accumulated=[...(task.repairPatch??[]),...response.draft.edits];
     if(accumulated.length<task.issues.length){
@@ -201,9 +221,10 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
   }
   while(!terminal.has(task.phase)&&used<maxCalls){
     const phase=task.phase;
-    const route=providersFor(task).filter(provider=>config[provider] &&
+    let route=providersFor(task).filter(provider=>config[provider] &&
       (!['draft','expand'].includes(phase) || Object.keys(config).some(other=>independent(other,provider,task.writer))) &&
       (phase!=='repair'||Object.keys(config).some(other=>independent(other,provider,task.writer,...(task.writers??[]),...(task.editors??[])))));
+    if(scope==='jobs')route=rankNativeRoutes(route,config,state.usage,clock());
     if(task.calls.length>=12){finishTask(task,phase+'-retry-budget-exhausted');break;}
     if(!route.length){
       if(clock()-(task.startedAt??clock())>=2*DAY)finishTask(task,phase+'-no-independent-route');

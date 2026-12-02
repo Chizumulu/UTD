@@ -4,7 +4,7 @@ import {readSiteFile} from './site-source.mjs';
 import {fingerprint,snapshot} from './engine.mjs';
 import {renderArticle} from './article.mjs';
 import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,localNativeIssues,NATIVE_POLICY,NATIVE_VERSION,nativeDraftPrompt,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
-import {improveNativeArticles,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
+import {improveNativeArticles,rankNativeRoutes,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
 import {models,providerConfig,reserveUnits} from './hybrid-providers.mjs';
 import {benchmarkCases,maintainHybridRevisions} from './hybrid-runner.mjs';
 import {emptyCheckpoint,pendingPublication,reservePublication,stageFeed,validateCheckpoint} from './publication.mjs';
@@ -983,7 +983,7 @@ test('3.4 queue advances another eligible article in a bounded pass without publ
   initial.ledger.articles.push(entry);initial.firstPublished[entry.id]=at;
   next.ledger.articles.push(structuredClone(entry));next.firstPublished[entry.id]=at;
   let ms=now;const events=[];
-  await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,report:e=>events.push(e),generate:async()=>{ms+=61000;return {status:'unavailable'};}});
+  await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,report:e=>events.push(e),generate:async(p,prompt)=>{ms+=61000;return modelPromptPhase(prompt)==='draft'?ok(native):{status:'unavailable'};}});
   const queue=events.find(e=>e.event==='chiteko-native-queue');
   assert.ok(queue.calls<=8);
   assert.ok(events.some(e=>e.id===fixture.id)&&events.some(e=>e.id===other.id));
@@ -1029,4 +1029,10 @@ test('3.4 split repairs retain unaffected units and require a complete independe
   }});
   assert.equal(next.hybridEditorial.native.jobs[fixture.id].phase,'published');
   assert.deepEqual(next.ledger.articles[0].article.ko,revised);
+});
+
+test('3.4 dynamic production routing deprioritizes a nearly exhausted provider without changing free caps',()=>{
+ const usage=[{provider:'groq',at:now-60000,units:{tokens:140000,neurons:1}}];
+ assert.deepEqual(rankNativeRoutes(['groq','cloudflare','gemini'],config,usage,now),['cloudflare','gemini','groq']);
+ assert.deepEqual(rankNativeRoutes(['groq','cloudflare','gemini'],config,[],now),['groq','cloudflare','gemini']);
 });
