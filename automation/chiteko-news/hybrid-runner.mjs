@@ -28,9 +28,15 @@ export function validateHybridState(state) {
         Object.keys(benchmarks).some(k=>!benchmarkCases.includes(k))) throw Error('Invalid native editorial state');
     for (const task of [...Object.values(jobs),...Object.values(benchmarks)]) {
       if (!hash(task?.key) || !Array.isArray(task.calls) || task.calls.length>12 ||
-          !['draft','expand','audit','repair','reaudit','published','accepted','fallback'].includes(task.phase) ||
+          !['draft','expand','audit','repair','reaudit','deterministic','published','accepted','fallback'].includes(task.phase) ||
           task.calls.some(c=>!Object.hasOwn(editorialModels,c.provider)||!modes.includes(c.status)||!Number.isSafeInteger(c.at))) {
         throw Error('Invalid native editorial job');
+      }
+      if(task.phase==='deterministic'){
+        const verdict=task.pendingAudit, call=task.calls.at(-1);
+        if(!verdict||!['audit','reaudit'].includes(verdict.phase)||verdict.phase!==call?.phase||
+          verdict.provider!==call.provider||call.status!=='accepted'||!verdict.draft||
+          typeof verdict.draft!=='object'||Array.isArray(verdict.draft))throw Error('Invalid pending independent audit');
       }
     }
   }
@@ -72,7 +78,8 @@ export function maintainHybridRevisions(ledger,at,{rollback=false}={}) {
       continue;
     }
     const build=entry.hybrid.edition===NATIVE_VERSION?nativePlan:planArticle;
-    if (rollback || build(entry,ledger.snapshot,{historical:entry.publishedAt!==at})?.key!==entry.hybrid.key) restore(entry,at);
+    const plan=build(entry,ledger.snapshot,{historical:entry.publishedAt!==at});
+    if (rollback || (plan?.key!==entry.hybrid.key && plan?.previousPolicyKey!==entry.hybrid.key)) restore(entry,at);
   }
 }
 

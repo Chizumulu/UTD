@@ -4,7 +4,7 @@ import {readSiteFile} from './site-source.mjs';
 import {fingerprint,snapshot} from './engine.mjs';
 import {renderArticle} from './article.mjs';
 import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,localNativeIssues,NATIVE_POLICY,NATIVE_VERSION,nativeDraftPrompt,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
-import {improveNativeArticles,rankNativeRoutes,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
+import {improveNativeArticles,rankNativeRoutes,restorePublicationTask,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
 import {models,providerConfig,reserveUnits} from './hybrid-providers.mjs';
 import {benchmarkCases,maintainHybridRevisions} from './hybrid-runner.mjs';
 import {emptyCheckpoint,pendingPublication,reservePublication,stageFeed,validateCheckpoint} from './publication.mjs';
@@ -1035,4 +1035,103 @@ test('3.4 dynamic production routing deprioritizes a nearly exhausted provider w
  const usage=[{provider:'groq',at:now-60000,units:{tokens:140000,neurons:1}}];
  assert.deepEqual(rankNativeRoutes(['groq','cloudflare','gemini'],config,usage,now),['cloudflare','gemini','groq']);
  assert.deepEqual(rankNativeRoutes(['groq','cloudflare','gemini'],config,[],now),['groq','cloudflare','gemini']);
+});
+
+test('3.4.1 resumes a rejected 3.4 draft with targeted edits and an independent review',async()=>{
+  const {store,next}=setup();
+  let ms=now;
+  const original=structuredClone(native);
+  const editId='p2s0';
+  const edit={id:editId,text:articleUnits(native).find(unit=>unit.id===editId).text.replace(/다\.$/u,'다는 점을 확인할 수 있다.')};
+  const issues=[{id:editId,reason:'factual-content-labeled-style'}];
+  const revised=applyNativeEdits(original,issues,{edits:[edit]});
+  const old=await store.read();
+  old.state.hybridEditorial={version:1,usage:[],jobs:{},benchmark:{},native:{benchmarks:{},jobs:{
+    [registered.id]:{key:plan.key,policy:NATIVE_POLICY,reliability:'3.4',phase:'repair',original,
+      writer:'groq',verifier:'gemini-lite',models:{writer:config.groq.model,verifier:config['gemini-lite'].model},
+      issues,originalIssues:issues,calls:[],startedAt:now-600000}
+  }}};
+  await store.commit({...old.state,sequence:old.state.sequence+1},{expectedHead:old.head,expectedSequence:old.state.sequence});
+  const calls=[];
+  await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,generate:async(provider,prompt)=>{
+    ms+=61000;
+    const phase=modelPromptPhase(prompt);
+    calls.push([provider.id,phase]);
+    return phase==='repair'?ok({edits:[edit]}):ok(audit(revised));
+  }});
+  assert.deepEqual(calls,[['groq','repair'],['gemini-lite','audit']]);
+  assert.deepEqual(next.ledger.articles[0].article.ko,revised);
+  assert.deepEqual(next.hybridEditorial.native.jobs[registered.id].original,original);
+});
+
+test('3.4.1 writes with Lite when Groq is limited and resumes the deterministic check after interruption',async()=>{
+  const {store,next}=setup();
+  let ms=now;
+  const called=[];
+  const interrupted={...store,commit:(value,cas)=>{
+    if(value.hybridEditorial?.native?.jobs[registered.id]?.phase==='accepted')throw Error('interrupted at verification');
+    return store.commit(value,cas);
+  }};
+  await assert.rejects(improveNativeArticles({old:await store.read(),next,store:interrupted,config,clock:()=>ms,
+    generate:async(provider,prompt)=>{
+      ms+=61000;
+      const phase=modelPromptPhase(prompt);
+      called.push([provider.id,phase]);
+      if(provider.id==='groq'&&phase==='draft')return {status:'quota',pauseMs:120000};
+      return phase==='draft'?ok(native):ok(audit());
+    }}),/interrupted at verification/u);
+  const saved=await store.read();
+  assert.equal(saved.state.hybridEditorial.native.jobs[registered.id].phase,'deterministic');
+  assert.equal(called[1][0],'gemini-lite');
+  assert.ok(!called[2][0].startsWith('gemini'));
+  const retry=setup().next;
+  await improveNativeArticles({old:saved,next:retry,store,config,clock:()=>ms,
+    generate:()=>assert.fail('stored independent verdict must not use another request')});
+  assert.deepEqual(retry.ledger.articles[0].article.ko,native);
+});
+
+test('3.4.1 preserves a well-formed under-length draft and queues identified units for repair',async()=>{
+  const {store,next}=setup();
+  const candidate={...native,paragraphs:native.paragraphs.slice(0,4)};
+  const route={groq:config.groq,'gemini-lite':config['gemini-lite']};
+  const calls=[];
+  await improveNativeArticles({old:await store.read(),next,store,config:route,clock:()=>now,generate:async(provider,prompt)=>{
+    const phase=modelPromptPhase(prompt);
+    calls.push(phase);
+    return phase==='draft'?ok(candidate):ok(audit(candidate));
+  }});
+  assert.deepEqual(calls,['draft','audit']);
+  const task=next.hybridEditorial.native.jobs[registered.id];
+  assert.equal(task.phase,'repair');
+  assert.ok(task.issues.every(issue=>issue.reason==='under-length'));
+  assert.deepEqual(task.original,candidate);
+  assert.deepEqual(next.ledger.articles[0].article.ko,base.ko);
+});
+
+test('3.4.1 rechecks a previous-policy draft without replacing its prose and preserves published copies under the former key',()=>{
+  const existing={key:plan.previousPolicyKey,policy:'factual-precision-3.3.2',reliability:'3.3.2',phase:'repair',
+    original:native,writer:'groq',models:{writer:models.groq},calls:[]};
+  for(const key of [existing.key,fingerprint('changed contextual evidence')]){
+    const migrated=restorePublicationTask({...existing,key},plan,now);
+    assert.equal(migrated.phase,'audit');
+    assert.deepEqual(migrated.original,native);
+    assert.equal(migrated.key,plan.key);
+    assert.equal(migrated.audit,undefined);
+  }
+  const entry=structuredClone(registered);
+  entry.hybrid={edition:NATIVE_VERSION,key:plan.previousPolicyKey,output:fingerprint(native),baseline:base.ko};
+  entry.article.ko=native;
+  maintainHybridRevisions({articles:[entry],snapshot:snap},at);
+  assert.deepEqual(entry.article.ko,native);
+});
+
+test('3.4.1 short-news prompts omit optional historical analysis and retain every required source',()=>{
+  const short={...plan,minimum:200,maximum:400};
+  const prompt=nativeDraftPrompt(short,{compact:true,feedback:{reason:'over-length',characters:800}});
+  const data=JSON.parse(prompt.data);
+  assert.equal(data.qualityFailure,'over-length');
+  assert.equal(data.maximum,400);
+  assert.ok(data.facts.some(f=>f.kind==='fixture'));
+  assert.ok(plan.facts.filter(f=>f.required).every(f=>data.facts.some(r=>r.id===f.id)));
+  assert.ok(!data.facts.some(f=>f.kind==='recent-results'));
 });
