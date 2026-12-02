@@ -74,35 +74,57 @@ export function fitsFreeLimit(provider, records, units, now) {
   return Object.entries(provider.limits).every(([key,limit]) => dimensions[key] <= Math.floor(limit*0.8));
 }
 
+const googleErrors = new Set(['INVALID_ARGUMENT','FAILED_PRECONDITION','UNAUTHENTICATED','PERMISSION_DENIED','NOT_FOUND',
+  'RESOURCE_EXHAUSTED','UNAVAILABLE','DEADLINE_EXCEEDED','INTERNAL','CANCELLED']);
+const googleReasons = new Set(['API_KEY_INVALID','API_KEY_SERVICE_BLOCKED','API_KEY_HTTP_REFERRER_BLOCKED',
+  'SERVICE_DISABLED','RATE_LIMIT_EXCEEDED','BILLING_DISABLED','CONSUMER_INVALID']);
+
 async function readJson(response) {
   const chunks = [];
   let size = 0;
-  if (!response.body) throw new Error('Missing response');
+  if (!response.body) throw new SyntaxError('Missing response');
   for await (const chunk of response.body) {
     size += chunk.byteLength;
-    if (size > 128 * 1024) throw new Error('Oversized response');
+    if (size > 128 * 1024) throw new SyntaxError('Oversized response');
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-export async function generateDraft(provider, prompt, output, {fetcher=fetch,timeoutMs=25000}={}) {
+export async function generateDraft(provider, prompt, output, {fetcher=fetch,timeoutMs=provider.id==='gemini'?45000:25000}={}) {
   const {url,headers,body} = request(provider,prompt,output);
+  const started = Date.now();
+  let httpStatus = null;
+  const diagnostic = (code,extra={}) => ({code,httpStatus,elapsedMs:Date.now()-started,...extra});
   try {
     const response = await fetcher(url,{method:'POST',headers:{...headers,'content-type':'application/json'},
       body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(timeoutMs)});
-    const status = response.status;
+    const status = httpStatus = response.status;
     if (!response.ok) {
-      if (response.body) await response.body.cancel().catch(()=>{});
+      let vendor = {};
+      if (provider.id==='gemini') {
+        const data = await readJson(response).catch(()=>null);
+        const error=data?.error;
+        const reason=Array.isArray(error?.details) ? error.details.find(d=>googleReasons.has(d?.reason))?.reason : null;
+        if (googleErrors.has(error?.status)) vendor.vendorStatus=error.status;
+        if (reason) vendor.vendorReason=reason;
+      } else if (response.body) await response.body.cancel().catch(()=>{});
       const value = response.headers.get('retry-after');
       const retry = Number(value);
       const retryDate = Date.parse(value);
       const retryMs = Number.isFinite(retry) && retry>0 ? retry*1000 :
         Number.isFinite(retryDate) && retryDate>Date.now() ? retryDate-Date.now() : DAY;
-      return {status:status===429 ? 'quota' : status>=500 ? 'unavailable' :
+      const code = vendor.vendorReason==='BILLING_DISABLED' ? 'project-billing' :
+        status===429 || vendor.vendorStatus==='RESOURCE_EXHAUSTED' ? 'quota' :
+        [401,403].includes(status) || vendor.vendorReason?.startsWith('API_KEY_') ? 'auth-or-access' :
+        [404,410].includes(status) ? 'model-or-endpoint' :
+        status===503 ? 'provider-capacity' : status===504 ? 'provider-deadline' :
+        status>=500 ? 'provider-http-error' : 'request-rejected';
+      return {diagnostic:diagnostic(code,vendor),status:status===429 ? 'quota' : status>=500 ? 'unavailable' :
         [401,403,404,410].includes(status) ? 'disabled-model' : 'invalid-request',
-        pauseMs:status===429 ? Math.max(60000,retryMs) : status>=500 ? 900000 : DAY};
+        pauseMs:status===429 ? Math.max(60000,retryMs) : status>=500 ? (provider.id==='gemini'?120000:900000) : DAY};
     }
     const data = await readJson(response);
+    if (!data || typeof data!=='object') return {status:'invalid-response',diagnostic:diagnostic('invalid-envelope')};
     const result = data.result || data;
     const choice = result.choices?.[0];
     const candidate = data.candidates?.[0];
@@ -115,22 +137,24 @@ export async function generateDraft(provider, prompt, output, {fetcher=fetch,tim
     const tokens = Math.max(total ?? -1,input!==null&&outputTokens>=0 ? input+outputTokens : -1);
     const measured = {tokens:count(tokens),input,output:count(outputTokens)};
     if (data.success === false || (choice?.finish_reason && choice.finish_reason !== 'stop') ||
-        (candidate && candidate.finishReason !== 'STOP')) return {status:'invalid-response',...measured};
+        (candidate && candidate.finishReason !== 'STOP')) return {status:'invalid-response',...measured,diagnostic:diagnostic(
+          candidate?.finishReason==='MAX_TOKENS'||choice?.finish_reason==='length'?'completion-limit':'generation-blocked')};
     const raw = candidate?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('') ??
       (choice ? choice.message?.content : result.response);
     let draft;
     try { draft = typeof raw === 'string' ? JSON.parse(raw) : raw; }
-    catch { return {status:'invalid-response',...measured}; }
-    if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return {status:'invalid-response',...measured};
+    catch { return {status:'invalid-response',...measured,diagnostic:diagnostic('completion-not-json')}; }
+    if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return {status:'invalid-response',...measured,diagnostic:diagnostic('missing-json-object')};
     const head = key => {
       const value = response.headers.get('x-ratelimit-'+key);
       return value!==null && /^\d+$/.test(value) ? Number(value) : null;
     };
     const reported = provider.id==='groq' ? {requests:head('limit-requests'),requestsLeft:head('remaining-requests'),
       tokens:head('limit-tokens'),tokensLeft:head('remaining-tokens')} : null;
-    return {status:'ok',draft,reported,...measured};
+    return {status:'ok',draft,reported,...measured,diagnostic:diagnostic('response-ok')};
   } catch (error) {
-    if (error instanceof SyntaxError) return {status:'invalid-response'};
-    return {status:'unavailable',pauseMs:900000};
+    if (error instanceof SyntaxError) return {status:'invalid-response',diagnostic:diagnostic('invalid-http-json')};
+    const code = error?.name==='TimeoutError' || error?.name==='AbortError' ? 'client-deadline' : 'transport-error';
+    return {status:'unavailable',pauseMs:provider.id==='gemini'?120000:900000,diagnostic:diagnostic(code)};
   }
 }

@@ -166,7 +166,9 @@ test('fixed endpoint adapters parse success, rate limits, timeouts and bad provi
   assert.deepEqual((await invoke({success:true,result:{response:mockDraft()}})).draft,mockDraft());
   const truncated=await invoke({success:true,result:{choices:[{message:{content:raw},finish_reason:'length'}],
     usage:{prompt_tokens:12,completion_tokens:9}}});
-  assert.deepEqual(truncated,{status:'invalid-response',input:12,output:9,tokens:21});
+  const {diagnostic:limited,...usage}=truncated;
+  assert.deepEqual(usage,{status:'invalid-response',input:12,output:9,tokens:21});
+  assert.equal(limited.code,'completion-limit');
   assert.equal((await invoke({success:true,result:{choices:[{message:{reasoning_content:raw},finish_reason:'stop'}]}})).status,'invalid-response');
   const retired=await generateDraft(configs.cloudflare,draftPrompt(plan),450,{
     fetcher:async()=>new Response('',{status:410})});
@@ -260,4 +262,30 @@ test('published baseline distribution replays the pinned public feed by actual b
   const unique = new Map([...publicFeed.articles,...publicFeed.archive].map(a=>[a.id,a]));
   assert.ok(unique.size>0);
   assert.ok([...unique.values()].every(a=>measureCopy(a.ko).characters>=0));
+});
+
+test('Gemini classifies HTTP, quota, invalid JSON and deadline without exposing provider messages',async()=>{
+  const provider=providerConfig(env,now).gemini;
+  const run=fetcher=>generateDraft(provider,{system:'Return JSON',data:'{}'},100,{fetcher});
+  for(const [http,status,code,vendor,reason] of [
+    [503,'unavailable','provider-capacity','UNAVAILABLE'],[504,'unavailable','provider-deadline','DEADLINE_EXCEEDED'],
+    [404,'disabled-model','model-or-endpoint','NOT_FOUND'],[429,'quota','quota','RESOURCE_EXHAUSTED'],
+    [400,'invalid-request','auth-or-access','INVALID_ARGUMENT','API_KEY_INVALID'],
+    [403,'disabled-model','auth-or-access','PERMISSION_DENIED']
+  ]){
+    const result=await run(async()=>Response.json({error:{status:vendor,message:'never log this',
+      details:reason?[{reason}]:[]}},{status:http}));
+    assert.equal(result.status,status);
+    assert.equal(result.diagnostic.code,code);
+    assert.equal(result.diagnostic.httpStatus,http);
+    assert.equal(result.diagnostic.vendorStatus,vendor);
+    assert.equal(result.diagnostic.vendorReason,reason);
+    assert.ok(!JSON.stringify(result).includes('never log this'));
+  }
+  const bad=await run(async()=>new Response('<html>bad</html>'));
+  assert.equal(bad.diagnostic.code,'invalid-http-json');
+  assert.equal(bad.diagnostic.httpStatus,200);
+  const timeout=await run(async()=>{throw new DOMException('secret','TimeoutError');});
+  assert.equal(timeout.diagnostic.code,'client-deadline');
+  assert.equal(timeout.diagnostic.httpStatus,null);
 });

@@ -19,3 +19,5 @@ Keep `CHITEKO_EDITORIAL_NATIVE_ENABLED` disabled during the model migration. Old
 5. Set `CHITEKO_EDITORIAL_ROLLBACK=true` to restore the retained fallback text for existing hybrid revisions through the normal publication cycle.
 
 Mock runs establish publication, correction, quota and preservation behavior. Live model quality and the major article short-rate target are evaluated after real credentials and review are available.
+
+The result benchmark keeps the same fixture when the grounding policy changes and refreshes its evidence from the registered snapshot. Prior failures remain recorded in the private checkpoint. The benchmark uses the production quota ledger and writes no article to the public feed. Native attempt events report provider HTTP status, elapsed milliseconds and a fixed diagnostic code without error messages or credentials. The checkpoint retains the independent audit, re-audit and locally detected issues. For forfeits, the writer can use the registered administrative score, previous played meetings and qualified promotion-model results. A scheduled kick-off supplies no evidence of the decision time, cause or whether play took place.
