@@ -197,3 +197,21 @@ test('benchmark stores the native copy and audit in the private state only',asyn
   assert.equal(record.audit.units.length,articleUnits(native).length);
   assert.equal(record.retention.final,fingerprint(native));
 });
+
+test('a failed live-comparison rehearsal can retry its pinned evidence after cooldown',async()=>{
+  const {store}=setup();
+  const isolated={groq:config.groq,gemini:config.gemini};
+  const failed=await runNativeBenchmark({old:await store.read(),store,kind:'result',config:isolated,clock:()=>now,
+    generate:async()=>ok({title:'malformed'})});
+  assert.equal(failed.status,'benchmark-fallback');
+  const pinned=(await store.read()).state.hybridEditorial.native.benchmarks.result;
+  const cooldown=await runNativeBenchmark({old:await store.read(),store,kind:'result',config:isolated,clock:()=>now+500,
+    generate:async()=>assert.fail('cooldown sent a request')});
+  assert.equal(cooldown.status,'benchmark-retry-cooldown');
+  const retry=await runNativeBenchmark({old:await store.read(),store,kind:'result',config:isolated,clock:()=>now+70000,
+    generate:async(_provider,prompt)=>ok(modelPromptPhase(prompt)==='draft'?native:audit())});
+  assert.equal(retry.status,'benchmark-accepted');
+  const accepted=(await store.read()).state.hybridEditorial.native.benchmarks.result;
+  assert.equal(accepted.key,pinned.key);
+  assert.equal(accepted.previousFailures.length,1);
+});

@@ -3,7 +3,7 @@ import {measureCopy,planArticle} from './hybrid-copy.mjs';
 
 export const NATIVE_VERSION = 'chiteko-native-3.1';
 const count = value => Array.from(value).length;
-const shortTypes = new Set(['schedule','correction','lineup','video','video-update','highlight']);
+const shortTypes = new Set(['schedule','schedule-roundup','correction','lineup','video','video-update','highlight']);
 const reports = new Set(['weekly-report','monthly-report']);
 const race = type => /^(rank-change|club-chase|leader-race|winning-streak|unbeaten-streak|recent-form)$/.test(type);
 const competitionNames = {league:'NRFA 리그 원',faCup2627:'대통령배 FA컵',mmbelwaCup:'음벨와컵',video:'치주물루 구단 영상'};

@@ -212,18 +212,28 @@ export async function runNativeBenchmark({old,store,kind,config,report=()=>{},cl
   const state=stateOf(old), jobs=editorialState(state).benchmarks, ledger=old.state.ledger;
   if(!ledger.snapshot)return {status:'benchmark-awaiting-source',kind};
   const current=jobs[kind];
-  if(current?.edition===NATIVE_VERSION && terminal.has(current.phase))return {status:'benchmark-'+current.phase,kind,
-    digest:nativeBenchmarkDigest(state)};
+  const sameEdition=current?.edition===NATIVE_VERSION;
+  if(sameEdition&&current.phase==='accepted')return {status:'benchmark-accepted',kind,digest:nativeBenchmarkDigest(state)};
+  if(sameEdition&&current.phase==='fallback'&&clock()-(current.failedAt??0)<60000){
+    return {status:'benchmark-retry-cooldown',kind};
+  }
   const chooseCase=entries=>entries.map(entry=>({entry,plan:nativePlan(entry,ledger.snapshot,{historical:true})}))
     .filter(row=>row.plan&&category(row.entry,row.plan)===kind).sort((a,b)=>b.plan.available-a.plan.available)[0]?.plan;
-  const plan=current?.edition===NATIVE_VERSION?current.plan:
+  const plan=sameEdition?current.plan:
     chooseCase(ledger.articles) || chooseCase(comparisonChoices(ledger).map(item=>item.entry));
   if(!plan)return {status:'benchmark-no-case',kind};
-  if(current?.edition!==NATIVE_VERSION)delete jobs[kind];
+  if(!sameEdition)delete jobs[kind];
+  else if(current.phase==='fallback'){
+    jobs[kind]={...makeTask(plan),plan,edition:NATIVE_VERSION,previousFailures:[
+      ...(current.previousFailures||[]),{at:current.failedAt,reason:current.reason,calls:current.calls,
+        draft:current.original?fingerprint(current.original):null}
+    ].slice(-3)};
+  }
   const output=await execute({old:{...old,state:{...old.state,hybridEditorial:state}},store,config,plan,scope:'benchmarks',
     id:kind,clock,generate,report});
-  if(output.used || output.task.phase==='fallback')await commitEditorialState(store,output.old,output.state);
   const task=output.task;
+  if(task.phase==='fallback')task.failedAt=clock();
+  if(output.used || task.phase==='fallback')await commitEditorialState(store,output.old,output.state);
   return {status:'benchmark-'+task.phase,kind,digest:nativeBenchmarkDigest(output.state),
     ...(task.quality?{quality:task.quality,retention:task.retention}: {})};
 }
