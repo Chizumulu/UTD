@@ -57,7 +57,11 @@ async function deploymentEvidence(api,pagesCommit){
  }));
  const matching=[];
  for(const {deploymentId,row} of statuses.flat()){
-  if(row.state!=='success'||row.environment!=='github-pages'||row.environment_url!==pages||!validId(row.id)||
+  // GitHub Actions can leave this optional display URL blank. An explicit
+  // different URL is still invalid; the run/job and fixed Pages origin below
+  // remain authoritative and the receipt must match the exact reserved bytes.
+  if(row.state!=='success'||row.environment!=='github-pages'||
+   (row.environment_url!==pages&&row.environment_url!=='')||!validId(row.id)||
    !Number.isFinite(Date.parse(row.created_at))||typeof row.log_url!=='string'||!row.log_url.startsWith(base))continue;
   const link=row.log_url.slice(base.length).match(/^(\d+)\/job\/(\d+)$/);
   if(!link)continue;
