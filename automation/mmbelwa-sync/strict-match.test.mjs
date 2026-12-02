@@ -31,7 +31,8 @@ test('47 stable IDs correspond exactly to source roster; all registered aliases 
  assert.equal(registry.resolve('Chitokoto FC'),null);
  assert.equal(registry.resolve('United FC'),null);
  assert.equal(registry.resolve('Euthini'),null);
- assert.equal(registry.resolve('Chipohlambo Utd'),null);
+ assert.equal(registry.resolve('Chipohlambo Utd')?.id,'nrfa-chipohlambo-mpherembe');
+ assert.equal(registry.resolve('Chipohlambo City'),null);
  assert.equal(registry.resolve('Mzuzu T Rangers'),null);
  assert.equal(registry.resolve('Kazomba HK')?.id,'nrfa-kazomba-hardknockers');
  assert.equal(registry.resolve('AirSport FC')?.id,'nrfa-air-sport');

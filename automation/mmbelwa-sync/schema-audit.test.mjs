@@ -5,10 +5,10 @@ import {createHash} from 'node:crypto';
 import {auditApiSchema} from './schema-audit.mjs';
 import {fetchAuditSnapshot,API_URL} from './schema-audit-fetch.mjs';
 const source=readFileSync('data.js','utf8');
-const now=Date.parse('2026-12-05T16:00:00Z');
+const now=Date.parse('2026-12-06T16:00:00Z');
 const own='Chizumulu United FC',other='Chintheche United FC';
 function item(extra={},override={}){
- return {rawUpdateId:646,sourceTimestamp:'2026-12-05T15:00:00Z',latestObservation:{text:"NRFA M'mbelwa Cup: private source text sentinel"},structured:{competition:{code:'mmbelwa_cup'},matches:[{homeTeam:own,awayTeam:other,roundText:'Round 1',dateText:'2026-12-05',status:'finished',homeScore:2,awayScore:0,events:[{type:'goal',team:own,minuteText:'12',players:[{name:'TK',role:'scorer',number:22}]},{type:'goal',team:own,minuteText:'45',players:[{name:'TEEKAY',role:'scorer',number:22}]}],...extra}]},...override};
+ return {rawUpdateId:646,sourceTimestamp:'2026-12-06T15:00:00Z',latestObservation:{text:"NRFA M'mbelwa Cup: private source text sentinel"},structured:{competition:{code:'mmbelwa_cup'},matches:[{homeTeam:own,awayTeam:other,roundText:'Round 1',dateText:'2026-12-06',status:'finished',homeScore:2,awayScore:0,events:[{type:'goal',team:own,minuteText:'12',players:[{name:'TK',role:'scorer',number:22}]},{type:'goal',team:own,minuteText:'45',players:[{name:'TEEKAY',role:'scorer',number:22}]}],...extra}]},...override};
 }
 const audit=items=>auditApiSchema(source,{items},{now,origin:'synthetic_test'});
 const coverage=(r,k)=>r.coverage.find(c=>c.field===k);
