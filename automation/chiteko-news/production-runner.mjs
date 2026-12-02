@@ -7,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {openPrivateCheckpoint} from './private-checkpoint.mjs';
 import {collectNewsInputs} from './collect-inputs.mjs';
 import {createProductionPublisher} from './production-publisher.mjs';
-import {publicationTrigger} from './publication-trigger.mjs';
+import {publicationTrigger,nativeSuiteResumeKey} from './publication-trigger.mjs';
 import {runBoundedPublication} from './publication-cycle.mjs';
 import {snapshot} from './engine.mjs';
 import {reviewedRecoveryRequests,missingClubEvents} from './match-backfill.mjs';
@@ -46,15 +46,16 @@ export async function runProduction(env=process.env){
   if(trigger.mode==='full' && env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.CHITEKO_EDITORIAL_BENCHMARK){
    const kind=env.CHITEKO_EDITORIAL_BENCHMARK;
    if(env.CHITEKO_EDITORIAL_BENCHMARK_EDITION!=='legacy'){
-    if(kind==='suite')return await runNativeSuite({old:await store.read(),store,config:providers,report:writeLog,start:true});
+    if(kind==='suite')return await runNativeSuite({old:await store.read(),store,config:providers,report:writeLog,start:true,eventKey:/^\d+$/u.test(env.GITHUB_RUN_ID||'')?'manual:'+env.GITHUB_RUN_ID:null});
     if(kind==='compare')return await compareGeminiAudits({old:await store.read(),store,config:providers,report:writeLog});
    }
    const benchmark=env.CHITEKO_EDITORIAL_BENCHMARK_EDITION==='legacy'?runHybridBenchmark:runNativeBenchmark;
    return await benchmark({old:await store.read(),store,kind:env.CHITEKO_EDITORIAL_BENCHMARK,config:providers,report:writeLog});
   }
-  if(env.GITHUB_EVENT_NAME==='schedule'&&trigger.mode==='full'){
+  const suiteKey=nativeSuiteResumeKey(trigger,env);
+  if(suiteKey){
    const old=await store.read();
-   if(old.state.hybridEditorial?.native?.suite?.active)await runNativeSuite({old,store,config:providers,report:writeLog});
+   if(old.state.hybridEditorial?.native?.suite?.active)await runNativeSuite({old,store,config:providers,report:writeLog,eventKey:suiteKey});
   }
   const rollbackHybrid=env.CHITEKO_EDITORIAL_ROLLBACK==='true';
   const native=env.CHITEKO_EDITORIAL_NATIVE_ENABLED==='true';
