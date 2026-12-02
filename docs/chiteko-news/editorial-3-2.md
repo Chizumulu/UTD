@@ -28,3 +28,7 @@ Counts exclude headline and standfirst and include paragraph separators. The fou
 | Run 56 draft | 469 | 3 / 4 | Three shorter paragraphs and fewer repetitions, still misstated the points as a score margin and claimed information was not announced |
 
 The length reduction followed the sparse-evidence prompt and removal of filler and unsupported details. Length alone is not a publication signal.
+
+## 3.2.1 schedule reliability
+
+An active suite may resume on the existing scheduled workflow, a verified independent schedule-recovery event, or a verified full non-feed Pages deployment. Receipt-only, untrusted, and ordinary manual publication events never resume it. Explicit manual suite dispatch remains supported. All routes share a durable ten-minute interval and reserve a round using the existing checkpoint CAS before contacting providers. Source run IDs prevent replay of a claimed event; the bounded list and round claim survive a crash. The existing 36-round / 48-hour ceiling, free quotas, evidence, drafts, and review gate remain intact. A failed round can be resumed by a later eligible event, not by repeating its claim. No new scheduler or operational credentials are required. GitHub scheduling is still best effort.
