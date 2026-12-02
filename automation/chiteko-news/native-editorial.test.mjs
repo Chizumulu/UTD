@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readSiteFile} from './site-source.mjs';
 import {fingerprint,snapshot} from './engine.mjs';
 import {renderArticle} from './article.mjs';
-import {articleUnits,applyNativeEdits,compareNativeCopies,NATIVE_VERSION,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
+import {articleUnits,applyNativeEdits,compareNativeCopies,NATIVE_POLICY,NATIVE_VERSION,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
 import {improveNativeArticles,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
 import {models,providerConfig} from './hybrid-providers.mjs';
 import {benchmarkCases,maintainHybridRevisions} from './hybrid-runner.mjs';
@@ -173,7 +173,7 @@ test('free quota can defer a recheck, resume without a repeated draft, and prese
   assert.equal(rewriteSummary(rows).nativePublished,1);
 });
 test('requires a native reviewed digest, current free credentials and independent writers',()=>{
-  const task={edition:NATIVE_VERSION,key:fingerprint('native review'),phase:'accepted',writer:'groq',verifier:'gemini',
+  const task={edition:NATIVE_VERSION,policy:NATIVE_POLICY,key:fingerprint('native review'),phase:'accepted',writer:'groq',verifier:'gemini',
     retention:{preserved:1,unchallenged:1,final:fingerprint(native)},models:{writer:models.groq,verifier:models.gemini},audit:audit()};
   const state={native:{benchmarks:Object.fromEntries(benchmarkCases.map(kind=>[kind,structuredClone(task)]))}};
   const approved={CHITEKO_EDITORIAL_NATIVE_ENABLED:'true',CHITEKO_EDITORIAL_NATIVE_REVIEW:nativeBenchmarkDigest(state)};
@@ -217,4 +217,35 @@ test('a failed live-comparison rehearsal can retry its pinned evidence after coo
   const accepted=(await store.read()).state.hybridEditorial.native.benchmarks.result;
   assert.equal(accepted.key,pinned.key);
   assert.equal(accepted.previousFailures.length,1);
+});
+
+test('requires the forfeited score and both clubs, recognizes named competition, and rejects made-up match details',()=>{
+  const primary={kind:'forfeit',teams:['치주물루 유나이티드 FC','루베 마스터즈 FC'],scoreHomeAway:[3,0],winner:'치주물루 유나이티드 FC',date:'2026-12-01'};
+  const facts=[
+    {id:'E1',kind:'story',required:true,data:{competition:'NRFA 리그 원'}},
+    {id:'E2',kind:'fixture',required:true,data:primary},
+    {id:'E3',kind:'head-to-head',required:false,data:[{...primary,kind:'score',date:'2026-08-02',scoreHomeAway:[0,0]}]},
+    {id:'E4',kind:'promotion-model',required:false,data:{club:'치주물루 유나이티드',probabilityPercent:2.9,favourableScenarioAdditionalPoints:10}}
+  ];
+  const clean={title:'NRFA 리그 원 치주물루, 루베전 몰수승',subtitle:'',
+    paragraphs:['치주물루 유나이티드는 루베 마스터즈를 상대로 3-0 몰수승을 기록했다.',
+    '두 팀은 2026-08-02 맞대결에서 0-0으로 비겼다.',
+    '남은 일정을 반영한 모형에서 치주물루의 승격 확률은 2.9%였다. 다른 팀 결과가 맞물린 경우 추가 승점 10점으로 승격하는 조합이 나왔다.']};
+  const review=copy=>({missing:['E1'],units:articleUnits(copy).map(u=>({id:u.id,status:'supported',
+    refs:[u.id.startsWith('p1')?'E3':u.id.startsWith('p2')?'E4':'E2']}))});
+  assert.equal(verifyNativeAudit(clean,{facts},review(clean)).status,'accepted');
+  for(const [phrase,expected] of [
+    ['루베의 기권으로 3-0 몰수승을 거뒀다.','unsupported-forfeit-detail'],
+    ['이번 경기는 실제 필드 플레이가 이루어지지 않았다.','unsupported-forfeit-detail'],
+    ['경기가 예정 시각에 진행됐다.','unsupported-forfeit-detail'],
+    ['15:00 CAT 기준 결과가 확정됐다.','untranslated-term']
+  ]){
+    const copy={...clean,paragraphs:[clean.paragraphs[0]+' '+phrase,...clean.paragraphs.slice(1)]};
+    const result=verifyNativeAudit(copy,{facts},review(copy));
+    assert.ok(result.issues.some(i=>i.reason===expected||i.reasons?.includes(expected)));
+  }
+  const incomplete={...clean,paragraphs:['치주물루 유나이티드는 루베 마스터즈에 몰수승을 거뒀다.',...clean.paragraphs.slice(1)]};
+  assert.ok(verifyNativeAudit(incomplete,{facts},review(incomplete)).issues.some(i=>i.refs?.includes('E2')));
+  const guaranteed={...clean,paragraphs:[...clean.paragraphs.slice(0,2),'모형에서 추가 승점 10점이면 승격이 보장된다.']};
+  assert.ok(verifyNativeAudit(guaranteed,{facts},review(guaranteed)).issues.some(i=>i.reason==='unqualified-model-claim'));
 });
