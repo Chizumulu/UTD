@@ -104,7 +104,7 @@ test('async Pages receipt store accepts empty pending without synchronous assump
  assert.ok(!JSON.stringify(events).includes('secret-token'));
  }));
 
-import {publicationTrigger} from './publication-trigger.mjs';
+import {publicationTrigger,nativeSuiteResumeKey} from './publication-trigger.mjs';
 const deploySha='a'.repeat(40),deployRepo='Chizumulu/UTD';
 function triggerFixture({files=[{filename:'data.js'}],head=deploySha,patch={},link='',http=200}={}){
  const payload={action:'completed',repository:{full_name:deployRepo},workflow_run:{id:123,path:'.github/workflows/deploy-pages.yml',head_repository:{full_name:deployRepo},head_branch:'main',status:'completed',conclusion:'success',event:'push',head_sha:deploySha,...patch}};
@@ -161,4 +161,20 @@ test('bounded orchestration stops after one cycle for pending outage, idle and r
 }));
 test('malformed null completion payload fails closed without API requests',async()=>{
  assert.equal((await publicationTrigger({GITHUB_EVENT_NAME:'workflow_run'},{readEvent:()=>null,fetcher:()=>assert.fail('unexpected')})).mode,'skip');
+});
+
+
+test('suite automatic resume only accepts verified full schedule, deployment and recovery triggers',async()=>{
+ const cron={GITHUB_EVENT_NAME:'schedule',GITHUB_RUN_ID:'100'};
+ assert.equal(nativeSuiteResumeKey(await publicationTrigger(cron),cron),'schedule:100');
+ const event={GITHUB_EVENT_NAME:'workflow_run'};
+ assert.equal(nativeSuiteResumeKey(await triggerFixture().run(),event),'site-deployment:123');
+ assert.equal(nativeSuiteResumeKey(await triggerFixture({files:[{filename:'chiteko-news-feed.json'}]}).run(),event),null);
+ assert.equal(nativeSuiteResumeKey(await triggerFixture({head:'b'.repeat(40)}).run(),event),null);
+ assert.equal(nativeSuiteResumeKey({mode:'full',reason:'schedule-recovery',sourceRunId:456},event),'schedule-recovery:456');
+ for(const bad of [{mode:'receipt-only',reason:'site-deployment',sourceRunId:123},{mode:'skip',reason:'schedule-recovery',sourceRunId:123},{mode:'full',reason:'site-deployment'},{mode:'full',reason:'other',sourceRunId:123}]){
+  assert.equal(nativeSuiteResumeKey(bad,event),null);
+ }
+ assert.equal(nativeSuiteResumeKey({mode:'full',reason:'workflow_dispatch'},{GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_RUN_ID:'100'}),null);
+ assert.equal(nativeSuiteResumeKey({mode:'full',reason:'schedule'},{GITHUB_EVENT_NAME:'schedule'}),null);
 });
