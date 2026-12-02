@@ -289,3 +289,19 @@ test('Gemini classifies HTTP, quota, invalid JSON and deadline without exposing 
   assert.equal(timeout.diagnostic.code,'client-deadline');
   assert.equal(timeout.diagnostic.httpStatus,null);
 });
+
+test('uses provider-supported audit schema and reserves its serialized input',async()=>{
+  const config=providerConfig(env,now);
+  const schema={type:'object',properties:{},additionalProperties:false};
+  const prompt={system:'Return the verdict',data:'{}',schema};
+  for(const id of ['cloudflare','gemini']){
+    await generateDraft(config[id],prompt,100,{fetcher:async(url,options)=>{
+      const body=JSON.parse(options.body);
+      if(id==='cloudflare')assert.deepEqual(body.response_format,{type:'json_schema',json_schema:{name:'editorial_audit',schema,strict:true}});
+      else assert.deepEqual(body.generationConfig.responseJsonSchema,schema);
+      return Response.json(id==='cloudflare'?{result:{response:{}}}:{candidates:[{finishReason:'STOP',content:{parts:[{text:'{}'}]}}]});
+    }});
+    assert.equal(reserveUnits(config[id],prompt,100).input-reserveUnits(config[id],{...prompt,schema:null},100).input,
+      Buffer.byteLength(JSON.stringify(schema)));
+  }
+});

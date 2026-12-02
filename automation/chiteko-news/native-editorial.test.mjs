@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readSiteFile} from './site-source.mjs';
 import {fingerprint,snapshot} from './engine.mjs';
 import {renderArticle} from './article.mjs';
-import {articleUnits,applyNativeEdits,compareNativeCopies,NATIVE_POLICY,NATIVE_VERSION,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
+import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POLICY,NATIVE_VERSION,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
 import {improveNativeArticles,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
 import {models,providerConfig} from './hybrid-providers.mjs';
 import {benchmarkCases,maintainHybridRevisions} from './hybrid-runner.mjs';
@@ -271,4 +271,17 @@ test('resumes an unavailable verifier after its recorded cooldown without redraf
   assert.equal((await run(now+120000)).status,'benchmark-audit');
   assert.equal((await run(now+180001)).status,'benchmark-accepted');
   assert.deepEqual(calls,[['groq','draft'],['gemini','audit'],['gemini','audit']]);
+});
+
+test('keyed audit format requires every original unit and the same evidence rules',()=>{
+  const prompt=auditPrompt(native,plan,{keyed:true});
+  const expected=articleUnits(native).map(u=>u.id);
+  assert.deepEqual(prompt.schema.properties.units.required,expected);
+  const {units,missing}=audit();
+  const keyed={units:Object.fromEntries(units.map(({id,...row})=>[id,row])),missing};
+  assert.equal(verifyNativeAudit(native,plan,keyed).status,'accepted');
+  delete keyed.units[expected.at(-1)];
+  assert.equal(verifyNativeAudit(native,plan,keyed).reason,'unit-coverage');
+  keyed.units[expected.at(-1)]={status:'supported',refs:['E999']};
+  assert.equal(verifyNativeAudit(native,plan,keyed).reason,'invalid-unit-evidence-ids');
 });

@@ -38,17 +38,18 @@ function request(provider, prompt, output) {
       headers:{'x-goog-api-key':provider.key},
       body:{systemInstruction:{parts:[{text:prompt.system}]},contents:[{role:'user',parts:[{text:prompt.data}]}],
         generationConfig:{maxOutputTokens:output,responseMimeType:'application/json',temperature:0.35,
-          thinkingConfig:{thinkingLevel:'LOW'}}}
+          thinkingConfig:{thinkingLevel:'LOW'},...(prompt.schema?{responseJsonSchema:prompt.schema}:{})}}
     };
   }
   const groq = provider.id === 'groq';
+  const cloudflareFormat=prompt.schema?{type:'json_schema',json_schema:{name:'editorial_audit',schema:prompt.schema,strict:true}}:{type:'json_object'};
   return {
     url:groq ? 'https://api.groq.com/openai/v1/chat/completions' :
       'https://api.cloudflare.com/client/v4/accounts/'+provider.account+'/ai/run/'+provider.model,
     headers:{authorization:'Bearer '+provider.key},
     body:{messages,temperature:0.35,stream:false,...(groq ?
       {model:provider.model,reasoning_effort:'none',reasoning_format:'hidden',max_completion_tokens:output,response_format:{type:'json_object'}} :
-      {max_completion_tokens:output,chat_template_kwargs:{enable_thinking:false},response_format:{type:'json_object'}})}
+      {max_completion_tokens:output,chat_template_kwargs:{enable_thinking:false},response_format:cloudflareFormat})}
   };
 }
 
@@ -58,7 +59,8 @@ export function cloudflareNeurons(input, output) {
 
 export function reserveUnits(provider, prompt, output) {
   // Byte bound for tokenized text plus overhead for the vendor chat template.
-  const input = Buffer.byteLength(prompt.system) + Buffer.byteLength(prompt.data) + 768;
+  const schemaBytes=prompt.schema?Buffer.byteLength(JSON.stringify(prompt.schema)):0;
+  const input = Buffer.byteLength(prompt.system) + Buffer.byteLength(prompt.data) + schemaBytes + 768;
   return {input,output,tokens:input+output,neurons:provider.id==='cloudflare' ? cloudflareNeurons(input,output) : 1};
 }
 export function fitsFreeLimit(provider, records, units, now) {
