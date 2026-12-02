@@ -138,7 +138,8 @@ export function nativePlan(entry,snapshot,{historical=false}={}){
   const sparse=article.type==='schedule'&&!source?.cancelled&&!source?.postponed&&substantive.length===0;
   const maximum=sparse?400:desired[1];
   return {id:entry.id,type:article.type,club:article.club,base:article.ko,source:source?.id||entry.sourceFactId,
-    key:fingerprint([NATIVE_VERSION,NATIVE_POLICY,entry.id,article.evidenceHash,article.ko,facts]),facts,desired,available,sparse,
+    key:fingerprint([NATIVE_VERSION,NATIVE_POLICY,entry.id,article.evidenceHash,article.ko,facts]),
+    previousPolicyKey:fingerprint([NATIVE_VERSION,'factual-precision-3.3.2',entry.id,article.evidenceHash,article.ko,facts]),facts,desired,available,sparse,
     minimum:sparse?100:desired[0],maximum};
 }
 
@@ -186,14 +187,15 @@ export function nativeDraftPrompt(plan,{compact=false,partial=false,opening,feed
     opening?'JSON은 {paragraphs:[string]}만 반환. 처음에 사용한 사실을 되풀이하지 말고 새로운 비교와 합계·라운드 흐름을 분석해 결론을 맺는다. 제목·부제는 제외한다.':
       partial?'월간·주간 리포트의 전반부다. 치주물루의 결과와 흐름을 중심으로 쓰고 리그 전체 분석과 결론은 후반부에 남긴다.':
       plan.sparse?'근거가 부족한 일정은 단문으로 구성한다.':'본문은 minimum 글자 이상 작성한다. 한 문단 180~300자 내외로 분량을 맞추고 충분한 문단을 쓴다. 허위 내용으로 채우지 않는다.',
-    feedback?'직전 본문이 분량 검사에 미달했다. 같은 원문과 통계를 반복하지 말고 아직 쓰지 않은 근거의 맥락을 더한다.':''
+    feedback?(feedback.reason==='over-length'?'직전 본문은 최대 글자 수를 초과했다. 핵심 사실만 남겨 최대 분량 안으로 줄인다.':feedback.reason==='under-length'?'직전 본문은 최소 분량 미달이다. 반복 없이 아직 쓰지 않은 근거를 추가한다.':'직전 초안은 품질 검사에 실패했다. 실패 유형에 맞춰 반복·형식·언어를 바로잡는다.'):'',
+    plan.maximum<=400?'단신은 본문 1~2문단, maximum 이하. 연기·취소 공지는 등록된 일정 상태와 확인된 후속 정보만 간결히 쓴다. 불필요한 과거 전적 분석을 하지 않는다.':''
   ].filter(Boolean).join(' ');
   return {system,data:JSON.stringify({...brief(plan),
     minimum:partial?Math.ceil(plan.minimum/2):opening?Math.max(400,plan.minimum-measureCopy(opening).characters+20):plan.minimum,
     maximum:partial?Math.ceil(plan.maximum/2):opening?plan.maximum-measureCopy(opening).characters:plan.maximum,
-    facts:compact||partial||opening?compactDraftFacts(plan,partial?'club':opening?'league':undefined):plan.facts,
+    facts:compact&&plan.maximum<=400&&!partial&&!opening?compactDraftFacts(plan).filter(row=>row.required||['confirmed-advancement','next-fixture','registered-next-fixtures','linked-match'].includes(row.kind)):compact||partial||opening?compactDraftFacts(plan,partial?'club':opening?'league':undefined):plan.facts,
     ...(opening?{alreadyCovered:'전반부 치주물루 결과·최근 흐름. 후반은 리그 전체와 라운드 비교 중심.'}:{}),
-    ...(feedback?{actualCharacters:feedback.characters}:{} )})};
+    ...(feedback?{actualCharacters:feedback.characters,qualityFailure:feedback.reason}:{} )})};
 }
 export function articleUnits(copy){
   const units=[{id:'title',text:copy.title},...(copy.subtitle?[{id:'subtitle',text:copy.subtitle}]:[])];
@@ -348,10 +350,14 @@ export function nativeQuality(raw,plan){
       !Array.isArray(raw.paragraphs)||!raw.paragraphs.length||raw.paragraphs.length>24||
       !raw.paragraphs.every(p=>safeText(p)&&count(p)<=650))return {reason:'invalid-article'};
   const quality=measureCopy(raw,0,plan.base);
-  if(articleUnits(raw).length>100 || !/\p{Script=Hangul}/u.test(raw.paragraphs.join(' '))||
-     quality.characters>plan.maximum||
-     quality.near || quality.distinct!==raw.paragraphs.length || equal(raw,plan.base) ||
-     new Set(articleUnits(raw).filter(u=>u.paragraph!==undefined).map(u=>u.text.normalize('NFKC').replace(/[\p{P}\s]/gu,''))).size!==articleUnits(raw).length-1-Number(!!raw.subtitle))return {reason:'quality-or-length'};
+  const units=articleUnits(raw);
+  const fail=reason=>({reason,characters:quality.characters});
+  if(units.length>100)return fail('too-many-units');
+  if(!/\p{Script=Hangul}/u.test(raw.paragraphs.join(' ')))return fail('non-korean-body');
+  if(quality.characters>plan.maximum)return fail('over-length');
+  if(equal(raw,plan.base))return fail('unchanged-baseline');
+  if(quality.near||quality.distinct!==raw.paragraphs.length)return fail('repeated-paragraph');
+  if(new Set(units.filter(u=>u.paragraph!==undefined).map(u=>u.text.normalize('NFKC').replace(/[\p{P}\s]/gu,''))).size!==units.length-1-Number(!!raw.subtitle))return fail('repeated-sentence');
   if(quality.characters<plan.minimum)return {reason:'under-length',characters:quality.characters};
   return {copy:raw,quality:{...quality,belowTarget:quality.characters<plan.desired[0],
     exception:quality.characters<plan.desired[0]?(plan.sparse?'limited-evidence':'below-length-target'):null}};

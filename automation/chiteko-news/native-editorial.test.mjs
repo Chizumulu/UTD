@@ -4,7 +4,7 @@ import {readSiteFile} from './site-source.mjs';
 import {fingerprint,snapshot} from './engine.mjs';
 import {renderArticle} from './article.mjs';
 import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,localNativeIssues,NATIVE_POLICY,NATIVE_VERSION,nativeDraftPrompt,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
-import {improveNativeArticles,rankNativeRoutes,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
+import {improveNativeArticles,rankNativeRoutes,nativeQueueOrder,recoverNativeTask,providersFor,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
 import {models,providerConfig,reserveUnits} from './hybrid-providers.mjs';
 import {benchmarkCases,maintainHybridRevisions} from './hybrid-runner.mjs';
 import {emptyCheckpoint,pendingPublication,reservePublication,stageFeed,validateCheckpoint} from './publication.mjs';
@@ -1035,4 +1035,48 @@ test('3.4 dynamic production routing deprioritizes a nearly exhausted provider w
  const usage=[{provider:'groq',at:now-60000,units:{tokens:140000,neurons:1}}];
  assert.deepEqual(rankNativeRoutes(['groq','cloudflare','gemini'],config,usage,now),['cloudflare','gemini','groq']);
  assert.deepEqual(rankNativeRoutes(['groq','cloudflare','gemini'],config,[],now),['groq','cloudflare','gemini']);
+});
+
+
+test('3.4.1 writer routing opens Lite only with the same independent provider-family guard',async()=>{
+  assert.ok(providersFor({phase:'draft'},{production:true}).includes('gemini-lite'));
+  assert.ok(!providersFor({phase:'audit',writer:'gemini-lite'},{production:true}).includes('gemini'));
+  assert.ok(!providersFor({phase:'audit',writer:'gemini-lite'},{production:true}).includes('gemini-lite'));
+  const {store,next}=setup();let ms=now;const calls=[];
+  const only={'gemini-lite':config['gemini-lite'],cloudflare:config.cloudflare};
+  await improveNativeArticles({old:await store.read(),next,store,config:only,clock:()=>ms,generate:async(p,prompt)=>{
+    ms+=61000;calls.push([p.id,modelPromptPhase(prompt)]);
+    return ok(modelPromptPhase(prompt)==='draft'?native:audit());
+  }});
+  assert.deepEqual(calls,[['gemini-lite','draft'],['cloudflare','audit']]);
+  assert.equal(next.hybridEditorial.native.jobs[fixture.id].phase,'published');
+  assert.deepEqual(next.ledger.articles[0].article.ko,native);
+});
+test('3.4.1 previous policy draft is preserved and re-audited only for an identical evidence binding',()=>{
+  const existing={key:plan.previousPolicyKey,policy:'factual-precision-3.3.2',reliability:'3.3.2',phase:'repair',
+    original:native,writer:'groq',models:{writer:models.groq},calls:[]};
+  const migrated=recoverNativeTask(existing,plan,now);
+  assert.equal(migrated.phase,'audit');assert.deepEqual(migrated.original,native);
+  assert.equal(migrated.key,plan.key);assert.equal(migrated.audit,undefined);
+  const changed=recoverNativeTask({...existing,key:fingerprint('changed evidence')},plan,now);
+  assert.equal(changed.phase,'draft');assert.deepEqual(changed.previousAttempt.original,native);
+  assert.equal(changed.original,undefined);
+  const resume=recoverNativeTask({...existing,key:plan.key,policy:NATIVE_POLICY},plan,now);
+  assert.equal(resume.phase,'repair');assert.deepEqual(resume.original,native);
+});
+test('3.4.1 accepted work first, then recovery and fresh lanes alternate',()=>{
+  const work=['fresh1','fresh2','repair','audit','accepted'].map(id=>({entry:{id,article:{club:true,points:10}}}));
+  const jobs={repair:{phase:'repair'},audit:{phase:'audit',lastScannedAt:100},accepted:{phase:'accepted'}};
+  assert.deepEqual(nativeQueueOrder(work,jobs,at).map(x=>x.entry.id),['accepted','repair','fresh1','audit','fresh2']);
+});
+test('3.4.1 quality diagnostics and compact short-news prompt distinguish over-length from repetition',()=>{
+  assert.equal(nativeQuality(native,{...plan,maximum:400}).reason,'over-length');
+  const repeated={...native,paragraphs:[native.paragraphs[0],native.paragraphs[0]]};
+  assert.equal(nativeQuality(repeated,plan).reason,'repeated-paragraph');
+  const short={...plan,minimum:200,maximum:400};
+  const prompt=nativeDraftPrompt(short,{compact:true,feedback:{reason:'over-length',characters:800}});
+  const data=JSON.parse(prompt.data);
+  assert.equal(data.qualityFailure,'over-length');assert.equal(data.maximum,400);
+  assert.ok(data.facts.some(f=>f.kind==='fixture'));
+  assert.ok(plan.facts.filter(f=>f.required).every(f=>data.facts.some(r=>r.id===f.id)));
 });

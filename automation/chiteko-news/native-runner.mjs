@@ -7,7 +7,7 @@ import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POL
 import {measureCopy} from './hybrid-copy.mjs';
 
 const DAY=86400000;
-export const RELIABILITY_VERSION='3.4';
+export const RELIABILITY_VERSION='3.4.1';
 const AUDIT_PROTOCOL='keyed-verdicts-1';
 const MAX_CALLS_PER_RUN=4;
 const MAX_PUBLICATION_CALLS=8, MAX_ARTICLES_PER_RUN=3, MAX_SCAN=12;
@@ -52,9 +52,10 @@ const routeDelay=(rows,id)=>{
   return streak<2?0:recent[0].at+Math.min(30*60000,4*60000*2**(streak-2));
 };
 const splitReport=plan=>plan.type.endsWith('-report')&&plan.minimum>=2000;
-function providersFor(task){
-  if(task.phase==='expand')return [...new Set([task.writer,'groq','cloudflare','gemini'])];
-  if(task.phase==='draft')return ['groq','cloudflare','gemini'];
+export function providersFor(task,{production=false}={}){
+  const writers=production?['groq','gemini-lite','cloudflare','gemini']:['groq','cloudflare','gemini'];
+  if(task.phase==='expand')return [...new Set([task.writer,...writers])];
+  if(task.phase==='draft')return writers;
   if(task.phase==='repair')return [...new Set(['groq',task.writer,'cloudflare','gemini','gemini-lite'])]
     .filter(provider=>independent(provider,task.verifier));
   return ['gemini-lite','gemini','cloudflare','groq'].filter(provider=>independent(provider,task.writer,...(task.writers??[]),task.editor,...(task.editors??[])));
@@ -74,7 +75,7 @@ export function rankNativeRoutes(route,config,usage,now){
 }
 function promptFor(task,plan,id){
   if(task.phase==='draft'||task.phase==='expand')return nativeDraftPrompt(plan,{
-    compact:id==='groq',partial:task.phase==='draft'&&splitReport(plan),opening:task.phase==='expand'?task.opening:undefined,
+    compact:id==='groq'||id==='gemini-lite'||plan.maximum<=400,partial:task.phase==='draft'&&splitReport(plan),opening:task.phase==='expand'?task.opening:undefined,
     feedback:task.lengthFeedback?.phase===task.phase?task.lengthFeedback:undefined});
   if(task.phase==='repair')return repairPrompt(task.repairBase??task.original,plan,repairBatch(task));
   return auditPrompt(task.revised||task.original,plan,{keyed:id!=='groq'});
@@ -98,7 +99,7 @@ function acceptResponse(task,phase,id,response,plan){
     const checked=nativeQuality(draft,partial?{...plan,minimum:Math.ceil(plan.minimum/2),maximum:Math.ceil(plan.maximum/2)}:plan);
     if(checked.reason){
       task.responseIssue=checked.reason;
-      if(checked.reason==='under-length')task.lengthFeedback={phase,characters:checked.characters};
+      task.lengthFeedback={phase,reason:checked.reason,characters:checked.characters??null};
       return 'invalid-response';
     }
     delete task.lengthFeedback;
@@ -171,7 +172,7 @@ function acceptResponse(task,phase,id,response,plan){
     ...(checked.covered!==undefined?{covered:checked.covered}:{}),
     ...(checked.status!=='invalid-audit'?{review:response.draft}:{})};
   task[phase==='reaudit'?'reverification':'verification']=verification;
-  if(checked.status==='invalid-audit')return 'invalid-response';
+  if(checked.status==='invalid-audit'){task.responseIssue=checked.reason??'invalid-audit';return 'invalid-response';}
   task.verifier=id;
   task.models.verifier=models[id];
   if(checked.status==='accepted'){
@@ -221,7 +222,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
   }
   while(!terminal.has(task.phase)&&used<maxCalls){
     const phase=task.phase;
-    let route=providersFor(task).filter(provider=>config[provider] &&
+    let route=providersFor(task,{production:scope==='jobs'}).filter(provider=>config[provider] &&
       (!['draft','expand'].includes(phase) || Object.keys(config).some(other=>independent(other,provider,task.writer))) &&
       (phase!=='repair'||Object.keys(config).some(other=>independent(other,provider,task.writer,...(task.writers??[]),...(task.editors??[])))));
     if(scope==='jobs')route=rankNativeRoutes(route,config,state.usage,clock());
@@ -295,11 +296,12 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       if(retryable.has(status))call.retryAt=clock()+Math.max(retryDelay(attempts.length+1),result.response.pauseMs??0);
       if(result.response.diagnostic)call.diagnostic=result.response.diagnostic;
       if(result.response.status==='ok'&&task.responseIssue)call.validation=task.responseIssue;
+      if(task.lengthFeedback?.phase===phase)call.qualityFeedback={...task.lengthFeedback};
       if(retryable.has(status))task.wait={phase,reason:status,retryAt:call.retryAt};
       else delete task.wait;
       const verification=result.response.status==='ok'?(phase==='audit'?task.verification:phase==='reaudit'?task.reverification:null):null;
       report({event:'chiteko-native-attempt',scope,id,phase,provider,status,retryAt:call.retryAt??null,tokens:result.response.tokens??null,
-        diagnostic:call.diagnostic??null,validation:call.validation??null,
+        diagnostic:call.diagnostic??null,validation:call.validation??null,qualityFeedback:call.qualityFeedback??null,
         verification:verification?{status:verification.status,reason:verification.reason??null,issues:verification.issues??[]}:null});
       break;
     }
@@ -337,17 +339,54 @@ export function rewriteSummary(rows){
     qualifiedShortCurrent:rate(qualified,'current'),majorEvidenceExceptions:major.length-qualified.length};
 }
 
+// Reuse only an exactly bound source plan and a structurally valid original.
+ // Old policy audits and edits are never grandfathered into publication.
+export function recoverNativeTask(existing,plan,now){
+  if(!existing)return {...makeTask(plan),startedAt:now};
+  if(existing.key===plan.key&&existing.policy===NATIVE_POLICY&&usesCurrentModels(existing)&&
+     !['published','fallback'].includes(existing.phase)){
+    return {...existing,reliability:RELIABILITY_VERSION};
+  }
+  const prior={policy:existing.policy,reliability:existing.reliability,key:existing.key,phase:existing.phase,
+    original:existing.original??null,revised:existing.revised??null,opening:existing.opening??null,calls:existing.calls};
+  const task={...makeTask(plan),startedAt:now,previousAttempt:prior};
+  if(existing.policy==='factual-precision-3.3.2'&&existing.key===plan.previousPolicyKey&&
+     existing.original&&existing.writer&&usesCurrentModels(existing)&&!nativeQuality(existing.original,plan).reason){
+    task.original=existing.original;
+    task.writer=existing.writer;
+    task.writers=existing.writers??[existing.writer];
+    task.models={writer:models[existing.writer]};
+    if(existing.continuation){task.continuation=existing.continuation;task.models.continuation=models[existing.continuation];}
+    task.phase='audit';
+    task.recoveredFrom=existing.reliability??existing.policy;
+  }
+  return task;
+}
+export function nativeQueueOrder(work,jobs,at){
+  const last=id=>Math.max(jobs[id]?.lastScannedAt??0,jobs[id]?.calls?.at(-1)?.at??0);
+  const order=(a,b)=>last(a.entry.id)-last(b.entry.id)||Number(b.entry.updatedAt===at)-Number(a.entry.updatedAt===at)||
+    Number(b.entry.article.club)-Number(a.entry.article.club)||b.entry.article.points-a.entry.article.points||a.entry.id.localeCompare(b.entry.id);
+  const accepted=[],recovery=[],fresh=[];
+  for(const item of work){
+    const job=jobs[item.entry.id],phase=job?.phase;
+    (phase==='accepted'?accepted:['repair','reaudit','audit','expand'].includes(phase)?recovery:fresh).push(item);
+  }
+  accepted.sort(order);recovery.sort(order);fresh.sort(order);
+  const result=[...accepted];
+  // Alternate resume and draft lanes; oldest-first inside each lane.
+  while(recovery.length||fresh.length){
+    if(recovery.length)result.push(recovery.shift());
+    if(fresh.length)result.push(fresh.shift());
+  }
+  return result;
+}
 export async function improveNativeArticles({old,next,store,config,clock=Date.now,generate=generateDraft,report=()=>{}}){
   const at=next.stage.generatedAt;
   let state=stateOf(old), jobs=editorialState(state).jobs;
-  const last=id=>Math.max(jobs[id]?.lastScannedAt??0,jobs[id]?.calls?.at(-1)?.at??0);
-  const work=next.ledger.articles.map(entry=>({entry,plan:nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at})}))
+  const work=nativeQueueOrder(next.ledger.articles.map(entry=>({entry,plan:nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at})}))
     .filter(({entry,plan})=>plan&&entry.hybrid?.edition!==NATIVE_VERSION&&
       !(jobs[entry.id]?.key===plan.key&&jobs[entry.id]?.policy===NATIVE_POLICY&&
-        jobs[entry.id]?.reliability===RELIABILITY_VERSION&&['published','fallback'].includes(jobs[entry.id].phase)))
-    .sort((a,b)=>Number(jobs[b.entry.id]?.phase==='accepted')-Number(jobs[a.entry.id]?.phase==='accepted')||
-      last(a.entry.id)-last(b.entry.id)||Number(b.entry.updatedAt===at)-Number(a.entry.updatedAt===at)||
-      Number(b.entry.article.club)-Number(a.entry.article.club)||b.entry.article.points-a.entry.article.points||a.entry.id.localeCompare(b.entry.id));
+        jobs[entry.id]?.reliability===RELIABILITY_VERSION&&['published','fallback'].includes(jobs[entry.id].phase))),jobs,at);
   let used=0, served=0, scanned=0;
   const staged=[];
   for(const {entry,plan} of work){
@@ -355,8 +394,7 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
     scanned++;
     const existing=jobs[entry.id];
     if(existing?.key!==plan.key||existing?.policy!==NATIVE_POLICY||existing?.reliability!==RELIABILITY_VERSION||!usesCurrentModels(existing)){
-      jobs[entry.id]={...makeTask(plan),startedAt:clock(),...(existing?{previousAttempt:{
-        policy:existing.policy,phase:existing.phase,draft:existing.original?fingerprint(existing.original):null,calls:existing.calls}}:{})};
+      jobs[entry.id]=recoverNativeTask(existing,plan,clock());
     }
     jobs[entry.id].lastScannedAt=clock();
     const output=await execute({old:{...old,state:{...old.state,hybridEditorial:state}},store,config,plan,scope:'jobs',
