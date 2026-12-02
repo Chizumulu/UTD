@@ -13,6 +13,8 @@ import {snapshot} from './engine.mjs';
 import {reviewedRecoveryRequests,missingClubEvents} from './match-backfill.mjs';
 import {inspectPublicationSchedule} from './schedule-monitor.mjs';
 import {reconcilePagesPublication} from './pages-receipt.mjs';
+import {providerConfig} from './hybrid-providers.mjs';
+import {improveArticles,reviewedRouting,runHybridBenchmark} from './hybrid-runner.mjs';
 export function productionConfig(env){
  if(env.CHITEKO_NEWS_ENABLED!=='true')return null;
  if(env.GITHUB_ACTIONS!=='true'||env.GITHUB_REPOSITORY!=='Chizumulu/UTD'||env.GITHUB_REF!=='refs/heads/main')throw Error('Trusted main runner required');
@@ -38,10 +40,21 @@ export async function runProduction(env=process.env){
   process.env.GIT_CONFIG_VALUE_0='AUTHORIZATION: basic '+Buffer.from('x-access-token:'+cfg.stateToken).toString('base64');
   execFileSync('git',['init','-q','--bare',dir],{stdio:'ignore'});
   const store=await openPrivateCheckpoint(dir,{repository:cfg.repository,repositoryId:cfg.repositoryId,token:cfg.stateToken});
+  const writeLog=event=>console.log(JSON.stringify(event));
+  const providers=providerConfig(env);
+  if(trigger.mode==='full' && env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.CHITEKO_EDITORIAL_BENCHMARK){
+   return runHybridBenchmark({old:await store.read(),store,kind:env.CHITEKO_EDITORIAL_BENCHMARK,config:providers,report:writeLog});
+  }
+  const rollbackHybrid=env.CHITEKO_EDITORIAL_ROLLBACK==='true';
+  const editorial=!rollbackHybrid && env.CHITEKO_EDITORIAL_HYBRID_ENABLED==='true' && Object.keys(providers).length
+   ? args=>{
+    const approval=reviewedRouting(env,args.old.state.hybridEditorial);
+    return approval?improveArticles({...args,config:providers,approval}):args.old;
+   }:null;
   const schedule=await inspectPublicationSchedule({token:cfg.readToken});
   console.log(JSON.stringify({event:'chiteko-schedule-health',...schedule}));
   if(['delayed','no-evidence','unavailable','failed'].includes(schedule.status))console.log('::warning::Chiteko scheduled execution evidence '+schedule.status);
-  const options={mode:'production',store,receiptOnly:trigger.mode==='receipt-only',
+  const options={mode:'production',store,receiptOnly:trigger.mode==='receipt-only',editorial,rollbackHybrid,
    collect:async({checkpoint})=>{
     const input=await collectNewsInputs({checkpoint,token:cfg.readToken,includePredictionSource:true});
     let promotionEngines=null;
@@ -56,7 +69,7 @@ export async function runProduction(env=process.env){
    },
    publish:createProductionPublisher({enabled:true,token:cfg.publishToken}),
    verify:s=>reconcilePagesPublication(s,{token:cfg.readToken}),
-   report:event=>console.log(JSON.stringify(event))};
+   report:writeLog};
   const outcome=await runBoundedPublication(options);
   console.log(JSON.stringify({event:'chiteko-publication-outcome',...outcome}));
   if(outcome.status==='waiting-receipt')console.log('::warning::Chiteko publication reserved without a verified public receipt');

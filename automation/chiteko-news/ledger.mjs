@@ -312,7 +312,8 @@ function priority(e,snapshot){
  const {points,level}=importance(e.article.type,e.sourceFact??e.article,{impact,editorial,promotion:e.promotionLock?.key&&e.promotionLock.key===promotionResultKey(e.sourceFact)?{scores:{[e.sourceFactId]:e.promotionLock.score}}:current&&e.sourceFact&&eq(current,e.sourceFact)?snapshot?.promotion:null});
  return {points,importance:level};
 }
-const safeView=(e,snapshot)=>({id:e.id,status:e.status,publishedAt:e.publishedAt,updatedAt:e.updatedAt,visibleSince:e.visibleSince,...e.article,...priority(e,snapshot),id:e.id});
+const safeView=(e,snapshot)=>({id:e.id,status:e.status,publishedAt:e.publishedAt,updatedAt:e.updatedAt,visibleSince:e.visibleSince,...e.article,...priority(e,snapshot),id:e.id,
+ ...(e.article.type==='weekly-report'&&e.hybrid?.output===fingerprint(e.article.ko)?{hybridCopy:true}:{})});
 export function readArticle(s,id){
  assertLedger(s);const e=findEntry(s,id);
  if(!e)return null;
