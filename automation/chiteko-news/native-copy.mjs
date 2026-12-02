@@ -146,12 +146,14 @@ function brief(plan){
   return {type:plan.type,club:plan.club,desired:plan.desired,minimum:plan.minimum,maximum:plan.maximum,sparse:plan.sparse,
     facts:plan.facts};
 }
-function compactDraftFacts(plan){
+function compactDraftFacts(plan,reportSection){
   const used=new Set();
   return plan.facts.flatMap(row=>{
     if(row.kind==='recorded-context'||row.kind==='calculated-and-reported-context'){
       const data=row.data.filter(value=>{
         if(used.has(value))return false;
+        const clubContext=/치주물루|^실제 치른 경기에서는/u.test(value);
+        if(reportSection&&(reportSection==='club')!==clubContext)return false;
         used.add(value);
         return true;
       });
@@ -161,14 +163,15 @@ function compactDraftFacts(plan){
     const {round,month,matches}=row.data;
     const club=matches.filter(m=>m.teams.some(name=>name.includes('치주물루')));
     const actual=matches.filter(m=>matchStatus(m)==='played');
-    const examples=[...new Set([...club,...[...actual].sort((a,b)=>
-      b.scoreHomeAway[0]+b.scoreHomeAway[1]-a.scoreHomeAway[0]-a.scoreHomeAway[1]).slice(0,6)])];
+    const illustrative=[...actual].filter(m=>!club.includes(m)).sort((a,b)=>
+      b.scoreHomeAway[0]+b.scoreHomeAway[1]-a.scoreHomeAway[0]-a.scoreHomeAway[1]).slice(0,6);
+    const examples=reportSection==='club'?club:reportSection==='league'?illustrative:[...club,...illustrative];
     const names=[...new Set(examples.flatMap(m=>m.teams))];
     const data={round,month,matchCount:matches.length,teams:names,
-      byRound:Object.fromEntries([...new Set(matches.map(m=>m.round))].map(key=>{
+      ...(reportSection==='club'?{}:{byRound:Object.fromEntries([...new Set(matches.map(m=>m.round))].map(key=>{
         const played=actual.filter(m=>m.round===key);
         return [key,[played.length,played.reduce((sum,m)=>sum+m.scoreHomeAway[0]+m.scoreHomeAway[1],0)]];
-      })),
+      }))}),
       games:examples.map(m=>[m.date?.slice(5),m.round,...m.teams.map(name=>names.indexOf(name)),matchStatus(m),m.scoreHomeAway])};
     return [{...row,data}];
   });
@@ -188,8 +191,8 @@ export function nativeDraftPrompt(plan,{compact=false,partial=false,opening,feed
   return {system,data:JSON.stringify({...brief(plan),
     minimum:partial?Math.ceil(plan.minimum/2):opening?Math.max(400,plan.minimum-measureCopy(opening).characters+20):plan.minimum,
     maximum:partial?Math.ceil(plan.maximum/2):opening?plan.maximum-measureCopy(opening).characters:plan.maximum,
-    facts:compact||partial||opening?compactDraftFacts(plan):plan.facts,
-    ...(opening?{alreadyCovered:opening.paragraphs.map(p=>p.slice(0,55))}:{}),
+    facts:compact||partial||opening?compactDraftFacts(plan,partial?'club':opening?'league':undefined):plan.facts,
+    ...(opening?{alreadyCovered:'전반부 치주물루 결과·최근 흐름. 후반은 리그 전체와 라운드 비교 중심.'}:{}),
     ...(feedback?{actualCharacters:feedback.characters}:{} )})};
 }
 export function articleUnits(copy){
