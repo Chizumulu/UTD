@@ -90,7 +90,7 @@ async function readJson(response) {
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-export async function generateDraft(provider, prompt, output, {fetcher=fetch,timeoutMs=provider.id==='gemini'?45000:25000}={}) {
+export async function generateDraft(provider, prompt, output, {fetcher=fetch,timeoutMs=provider.id==='groq'?25000:45000}={}) {
   const {url,headers,body} = request(provider,prompt,output);
   const started = Date.now();
   let httpStatus = null;
