@@ -290,7 +290,8 @@ export async function runNativeBenchmark({old,store,kind,config,report=()=>{},cl
     ...(task.quality?{quality:task.quality,retention:task.retention}: {})};
 }
 
-export async function runNativeSuite({old,store,config,report=()=>{},clock=Date.now,start=false,generate=generateDraft}){
+export const NATIVE_SUITE_INTERVAL_MS=10*60*1000;
+export async function runNativeSuite({old,store,config,report=()=>{},clock=Date.now,start=false,generate=generateDraft,eventKey=null}){
   const state=stateOf(old);
   const native=editorialState(state);
   if(start&&!native.suite?.active){
@@ -302,15 +303,32 @@ export async function runNativeSuite({old,store,config,report=()=>{},clock=Date.
   if(suite.round>=36||clock()-suite.startedAt>=2*DAY){
     suite.active=false;
   }else{
-    // Rotate across cases and leave retries to later Cron runs.
-    const ordered=benchmarkCases.map((_,index)=>benchmarkCases[(index+suite.round*2)%benchmarkCases.length]);
+    const now=clock();
+    const last=suite.lastRoundStartedAt??(suite.round>0?suite.startedAt:null);
+    const seen=suite.resumeKeys??[];
+    const duplicate=eventKey!==null&&seen.includes(eventKey);
+    if(duplicate||(last!==null&&now-last<NATIVE_SUITE_INTERVAL_MS)){
+      const result={status:duplicate?'benchmark-suite-duplicate':'benchmark-suite-cooldown',round:suite.round,
+        retryAt:last===null?null:last+NATIVE_SUITE_INTERVAL_MS,outcomes:suite.outcomes};
+      report({event:'chiteko-native-suite',...result});
+      return result;
+    }
+    // Claim the round before any provider call. CAS prevents concurrent claims.
+    // Existing 3.2 suites need no reset; the optional fields are additive.
+    const round=suite.round;
+    suite.round++;
+    suite.lastRoundStartedAt=now;
+    if(eventKey!==null)suite.resumeKeys=[...seen,eventKey].slice(-36);
+    const claimed=stateOf(old);
+    editorialState(claimed).suite=structuredClone(suite);
+    old=await commitEditorialState(store,old,claimed);
+    const ordered=benchmarkCases.map((_,index)=>benchmarkCases[(index+round*2)%benchmarkCases.length]);
     for(const kind of ordered.filter(kind=>!['benchmark-accepted','benchmark-fallback','benchmark-no-case',
       'benchmark-pinned-source-unavailable'].includes(suite.outcomes[kind]?.status)).slice(0,2)){
       const result=await runNativeBenchmark({old,store,kind,config,report,clock,generate});
       suite.outcomes[kind]=result;
       old=await store.read();
     }
-    suite.round++;
     suite.active=benchmarkCases.some(kind=>!['benchmark-accepted','benchmark-fallback','benchmark-no-case',
       'benchmark-pinned-source-unavailable'].includes(suite.outcomes[kind]?.status));
   }
