@@ -5,7 +5,7 @@ import {readSiteFile} from './site-source.mjs';
 import {CLUB,snapshot,fingerprint} from './engine.mjs';
 import {renderArticle} from './article.mjs';
 import {leagueEditorial} from './editorial-context.mjs';
-import {draftPrompt,lengthBand,measureCopy,planArticle,verifyDraft} from './hybrid-copy.mjs';
+import {HYBRID_VERSION,draftPrompt,lengthBand,measureCopy,planArticle,verifyDraft} from './hybrid-copy.mjs';
 import {fitsFreeLimit,generateDraft,models,providerConfig,reserveUnits} from './hybrid-providers.mjs';
 import {benchmarkCases,benchmarkDigest,improveArticles,maintainHybridRevisions,reviewedRouting,runHybridBenchmark} from './hybrid-runner.mjs';
 import {emptyCheckpoint,validateCheckpoint} from './publication.mjs';
@@ -189,7 +189,7 @@ test('429 routes at most two attempts and an interrupted reservation is not repl
 });
 test('production routing requires all comparison cases and a reviewed matching digest',()=>{
   const benchmark = Object.fromEntries(benchmarkCases.map(kind=>[kind,Object.fromEntries(Object.entries(models).map(([provider,model])=>
-    [provider,{kind,provider,model,key:fingerprint(kind),status:'ok',verification:'accepted'}]))]));
+    [provider,{kind,provider,model,edition:HYBRID_VERSION,key:fingerprint(kind),status:'ok',verification:'accepted'}]))]));
   const digest = benchmarkDigest(benchmark);
   assert.ok(digest);
   const review = {digest,...approval};
@@ -210,6 +210,9 @@ test('benchmark shares the private quota ledger and stores raw prose privately',
   assert.deepEqual(after.state.ledger,before.state.ledger);
   assert.ok(after.state.hybridEditorial.usage.length>=1);
   assert.ok(Object.values(after.state.hybridEditorial.benchmark.result).every(row=>row.sample==='비교용 초안이다.'));
+  assert.equal(after.state.hybridEditorial.briefs.result.version,HYBRID_VERSION);
+  const brief=after.state.hybridEditorial.briefs.result.plan;
+  assert.ok(Object.values(after.state.hybridEditorial.benchmark.result).every(row=>row.key===brief.key));
 });
 test('published baseline distribution replays the pinned public feed by actual body characters',()=>{
   const publicFeed = JSON.parse(readFileSync(new URL('../../chiteko-news-feed.json',import.meta.url)));

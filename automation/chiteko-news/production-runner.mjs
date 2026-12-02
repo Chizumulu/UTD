@@ -43,7 +43,7 @@ export async function runProduction(env=process.env){
   const writeLog=event=>console.log(JSON.stringify(event));
   const providers=providerConfig(env);
   if(trigger.mode==='full' && env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.CHITEKO_EDITORIAL_BENCHMARK){
-   return runHybridBenchmark({old:await store.read(),store,kind:env.CHITEKO_EDITORIAL_BENCHMARK,config:providers,report:writeLog});
+   return await runHybridBenchmark({old:await store.read(),store,kind:env.CHITEKO_EDITORIAL_BENCHMARK,config:providers,report:writeLog});
   }
   const rollbackHybrid=env.CHITEKO_EDITORIAL_ROLLBACK==='true';
   const editorial=!rollbackHybrid && env.CHITEKO_EDITORIAL_HYBRID_ENABLED==='true' && Object.keys(providers).length

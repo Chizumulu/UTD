@@ -1,5 +1,5 @@
 import {fingerprint,fixtureKickoff} from './engine.mjs';
-import {draftPrompt,measureCopy,planArticle,verifyDraft} from './hybrid-copy.mjs';
+import {HYBRID_VERSION,draftPrompt,measureCopy,planArticle,verifyDraft} from './hybrid-copy.mjs';
 import {renderArticle} from './article.mjs';
 import {fitsFreeLimit,generateDraft,models,reserveUnits} from './hybrid-providers.mjs';
 
@@ -20,13 +20,19 @@ export function validateHybridState(state) {
         !['input','output','tokens','neurons'].every(k=>Number.isSafeInteger(row.units?.[k])&&row.units[k]>0)) throw Error('Invalid quota reservation');
     ids.add(row.id);
   }
+  if (state.briefs!==undefined) {
+    if (!state.briefs || Array.isArray(state.briefs) || typeof state.briefs!=='object' ||
+        Object.keys(state.briefs).some(key=>!benchmarkCases.includes(key)) ||
+        Object.values(state.briefs).some(brief=>!brief || typeof brief.version!=='string' || !hash(brief.plan?.key) ||
+          !Array.isArray(brief.plan.facts) || !Array.isArray(brief.plan.base?.paragraphs))) throw Error('Invalid hybrid benchmark brief');
+  }
   for (const job of Object.values(state.jobs)) {
     if (!hash(job?.key) || !Array.isArray(job.attempts) || job.attempts.length>6 ||
         job.attempts.some(a=>!Object.hasOwn(models,a.provider)||!modes.includes(a.status)||!Number.isSafeInteger(a.at)) ||
         typeof job.done!=='boolean') throw Error('Invalid hybrid job');
   }
 }
-const create = () => ({version:1,usage:[],jobs:{},benchmark:{}});
+const create = () => ({version:1,usage:[],jobs:{},benchmark:{},briefs:{}});
 const stateOf = old => structuredClone(old.state.hybridEditorial || create());
 async function commit(store,old,state) {
   return store.commit({...old.state,hybridEditorial:state,sequence:old.state.sequence+1},
@@ -121,7 +127,7 @@ function prune(state,now,ledger) {
 export function benchmarkDigest(benchmark) {
   const rows = benchmarkCases.flatMap(kind=>providers.map(provider=>benchmark[kind]?.[provider]));
   if (rows.some((row,i)=>!row || row.kind!==benchmarkCases[Math.floor(i/providers.length)] ||
-      row.provider!==providers[i%providers.length] || row.model!==models[row.provider] || row.status!=='ok')) return null;
+      row.provider!==providers[i%providers.length] || row.model!==models[row.provider] || row.edition!==HYBRID_VERSION || row.status!=='ok')) return null;
   if (benchmarkCases.some(kind=>new Set(providers.map(provider=>benchmark[kind][provider].key)).size!==1)) return null;
   return fingerprint(rows);
 }
@@ -209,19 +215,15 @@ export async function runHybridBenchmark({old,store,kind,config,report=()=>{},cl
   if (!benchmarkCases.includes(kind)) throw Error('Unknown editorial comparison case');
   const ledger = old.state.ledger;
   if (!ledger.snapshot) return {status:'benchmark-awaiting-source'};
-  const saved = old.state.hybridEditorial?.benchmark[kind] || {};
-  const source = Object.values(saved)[0]?.source;
-  const choices = comparisonChoices(ledger);
-  const relevant = choices.filter(({entry,plan})=>source ? entry.id===source : benchmarkCategory(entry,plan)===kind);
+  const pinned = old.state.hybridEditorial?.briefs?.[kind];
+  const saved = pinned?.version===HYBRID_VERSION ? old.state.hybridEditorial.benchmark[kind] || {} : {};
   const outputFor = plan => Math.min(3000,Math.max(550,Math.ceil(plan.available*0.9)+450));
   const sharedBudget = plan => reserveUnits({id:'groq'},draftPrompt(plan,null,{comparison:true}),outputFor(plan)).tokens<=6400;
-  const chosen = relevant.find(({plan})=>plan.key===Object.values(saved)[0]?.key) ||
-    relevant.filter(({plan})=>sharedBudget(plan)).sort((a,b)=>
+  const plan = pinned?.version===HYBRID_VERSION ? pinned.plan : comparisonChoices(ledger)
+    .filter(({entry,plan})=>benchmarkCategory(entry,plan)===kind && sharedBudget(plan)).sort((a,b)=>
       Number(b.plan.facts.some(f=>!f.required))-Number(a.plan.facts.some(f=>!f.required)) ||
-      b.plan.available-a.plan.available)[0];
-  if (!chosen) return {status:'benchmark-no-case',kind};
-  const {plan} = chosen;
-  if (Object.values(saved).some(row=>row.key!==plan.key)) return {status:'benchmark-evidence-changed',kind};
+      b.plan.available-a.plan.available)[0]?.plan;
+  if (!plan) return {status:'benchmark-no-case',kind};
   for (const id of providers) {
     if (!config[id] || ['ok','reserved'].includes(saved[id]?.status)) continue;
     if (stateOf(old).usage.some(row=>row.provider===id && clock()-row.at<60000)) continue;
@@ -231,8 +233,11 @@ export async function runHybridBenchmark({old,store,kind,config,report=()=>{},cl
     const output = outputFor(plan);
     const reservation = attemptState(state,config[id],key,prompt,output,now);
     if (!reservation) continue;
-    if (!state.benchmark[kind]) state.benchmark[kind] = {};
-    state.benchmark[kind][id] = {kind,provider:id,model:models[id],key:plan.key,source:plan.id,status:'reserved'};
+    if (state.briefs?.[kind]?.version!==HYBRID_VERSION) {
+      state.briefs = {...state.briefs,[kind]:{version:HYBRID_VERSION,plan}};
+      state.benchmark[kind] = {};
+    }
+    state.benchmark[kind][id] = {kind,provider:id,model:models[id],edition:HYBRID_VERSION,key:plan.key,source:plan.id,status:'reserved'};
     old = await commit(store,old,state);
     const response = await generate(config[id],prompt,output);
     const result = stateOf(old);
