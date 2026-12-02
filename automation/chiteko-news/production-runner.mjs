@@ -14,6 +14,7 @@ import {reviewedRecoveryRequests,missingClubEvents} from './match-backfill.mjs';
 import {inspectPublicationSchedule} from './schedule-monitor.mjs';
 import {reconcilePagesPublication} from './pages-receipt.mjs';
 import {providerConfig} from './hybrid-providers.mjs';
+import {improveNativeArticles,nativeApproved,runNativeBenchmark} from './native-runner.mjs';
 import {improveArticles,reviewedRouting,runHybridBenchmark} from './hybrid-runner.mjs';
 export function productionConfig(env){
  if(env.CHITEKO_NEWS_ENABLED!=='true')return null;
@@ -43,12 +44,17 @@ export async function runProduction(env=process.env){
   const writeLog=event=>console.log(JSON.stringify(event));
   const providers=providerConfig(env);
   if(trigger.mode==='full' && env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.CHITEKO_EDITORIAL_BENCHMARK){
-   return await runHybridBenchmark({old:await store.read(),store,kind:env.CHITEKO_EDITORIAL_BENCHMARK,config:providers,report:writeLog});
+   const benchmark=env.CHITEKO_EDITORIAL_BENCHMARK_EDITION==='legacy'?runHybridBenchmark:runNativeBenchmark;
+   return await benchmark({old:await store.read(),store,kind:env.CHITEKO_EDITORIAL_BENCHMARK,config:providers,report:writeLog});
   }
   const rollbackHybrid=env.CHITEKO_EDITORIAL_ROLLBACK==='true';
-  const editorial=!rollbackHybrid && env.CHITEKO_EDITORIAL_HYBRID_ENABLED==='true' && Object.keys(providers).length
+  const native=env.CHITEKO_EDITORIAL_NATIVE_ENABLED==='true';
+  const editorial=!rollbackHybrid && (native?Object.keys(providers).length>=2:
+   env.CHITEKO_EDITORIAL_HYBRID_ENABLED==='true'&&Object.keys(providers).length>0)
    ? args=>{
-    const approval=reviewedRouting(env,args.old.state.hybridEditorial);
+    const state=args.old.state.hybridEditorial;
+    if(native)return nativeApproved(env,state,providers)?improveNativeArticles({...args,config:providers}):args.old;
+    const approval=reviewedRouting(env,state);
     return approval?improveArticles({...args,config:providers,approval}):args.old;
    }:null;
   const schedule=await inspectPublicationSchedule({token:cfg.readToken});
