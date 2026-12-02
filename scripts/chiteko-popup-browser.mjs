@@ -699,6 +699,34 @@ try{
   assert.equal(disabled.requests.filter(u=>u.includes('chiteko-news-feed.json')).length,0);
   await finish(disabled,'production flag absent no feed request');
  }
+ {
+  const base=projection.articles[0],headline='검증된 하이브리드 주간 리포트';
+  const archive=Array.from({length:30},(_,i)=>({
+   id:'league:weekly-report-round'+(i+1),status:'archived',type:'weekly-report',competition:'league',
+   club:true,importance:'high',points:80,acceptedAt:base.publishedAt,firstPublishedAt:null,
+   updatedAt:base.updatedAt,visibleSince:base.visibleSince,
+   ko:{title:headline,subtitle:'',paragraphs:['확인된 주차별 결과만 사용한 기사입니다.']},
+   en:base.en,links:[],teams:[],eventDate:null,videoUploadedAt:null,hybridCopy:true
+  }));
+  const body=JSON.stringify({version:1,preview:false,revision:'a'.repeat(64),sourceCommit:'b'.repeat(40),
+   generatedAt:B,publicationId:1,articles:[],archive,crestByTeam:{}});
+  const digest=createHash('sha256').update(body).digest('hex');
+  const setup=async page=>{
+   await page.addInitScript(()=>{window.UTD_CHITEKO_PUBLIC_FEED_ENABLED=true;});
+   await page.route('**/publication.json',r=>r.fulfill({json:{version:1,commit:'c'.repeat(40),chitekoNewsSha256:digest}}));
+   await page.route('**/chiteko-news-feed.json',r=>r.fulfill({contentType:'application/json',body}));
+  };
+  for (const [language,width,theme] of [['ko',390,'dark'],['en',1440,'light']]) {
+   const s=await appPage({feed:null,hash:'#/report',language,width,theme,setup});
+   await s.page.locator('#reportView .report-headline').first().waitFor();
+   const result=s.page.locator('#reportView .report-card-result');
+   if(language==='ko'){
+    await s.page.waitForFunction(text=>document.querySelector('.report-card-result .report-headline')?.textContent===text,headline);
+    assert.equal(await result.locator('.report-paragraph').first().textContent(),'확인된 주차별 결과만 사용한 기사입니다.');
+   }else assert.notEqual(await result.locator('.report-headline').textContent(),headline);
+   await finish(s,'verified hybrid weekly report in '+language+' at '+width+'px');
+  }
+ }
  for(const [width,language,theme,mode] of [[320,'ko','dark','today'],[1440,'en','light','week']]){
   const feed={...appPreview,preview:false};
   const clockDate='2026-12-02';

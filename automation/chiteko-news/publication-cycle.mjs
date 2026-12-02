@@ -1,6 +1,6 @@
 // 4-D orchestration. Disabled by default; only an explicit isolated rehearsal is supported.
 // No scheduler, production credentials, remote creation or deployment in this module.
-import {prepare,reservePublication,pendingPublication,validateCheckpoint} from './publication.mjs';
+import {prepare,reservePublication,pendingPublication,validateCheckpoint,stageFeed} from './publication.mjs';
 import {publicationHealth} from './recovery-health.mjs';
 import {receiptDiagnostic} from './recovery-diagnostics.mjs';
 import {CheckpointConflict} from './git-checkpoint.mjs';
@@ -15,7 +15,7 @@ async function recover(store,verify,pending,report,phase){
  }catch(error){report(receiptDiagnostic(error,phase));}
  return null;
 }
-export async function runPublicationCycle({mode='disabled',store,collect,publish,verify,report=()=>{},receiptOnly=false}={}){
+export async function runPublicationCycle({mode='disabled',store,collect,publish,verify,report=()=>{},receiptOnly=false,editorial=null,rollbackHybrid=false}={}){
  if(mode==='disabled')return {status:'disabled'};
  if(!['rehearsal','production'].includes(mode)||typeof store?.read!=='function'||typeof store?.commit!=='function'||
   typeof collect!=='function'||typeof publish!=='function'||typeof verify!=='function')throw Error('Explicit rehearsal or production adapters required');
@@ -38,7 +38,12 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
     }else{
      const input=await collect({checkpoint:old.state});
      if(input.verifiedPreviousCommit!==(old.state.sourceCommit??null))throw Error('Collected predecessor mismatch');
-     const next=prepare(old.state,{...input,verifyAncestry:(a,b)=>a===input.verifiedPreviousCommit&&b===input.sourceCommit});
+     const next=prepare(old.state,{...input,rollbackHybrid,verifyAncestry:(a,b)=>a===input.verifiedPreviousCommit&&b===input.sourceCommit});
+     if(editorial && old.state.sourceCommit){
+      old=await editorial({old,next,store,report});
+      next.sequence=old.state.sequence+1;
+      stageFeed(next,{acceptedAt:next.stage.generatedAt,teams:input.source.leagueData});
+     }
      next.stage.automation={mode:mode+'-v1',digest:next.stage.digest};
      old=await store.commit(next,expected(old));
     }

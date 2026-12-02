@@ -6,6 +6,7 @@ import {fingerprint,snapshot} from './engine.mjs';
 import {assertLedger,emptyLedger,reconcile} from './ledger.mjs';
 import {projectNews} from './popup-projection.mjs';
 import {reconcileRss,validateRssHealth} from './rss-recovery.mjs';
+import {maintainHybridRevisions,validateHybridState} from './hybrid-runner.mjs';
 const utc=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -15,6 +16,7 @@ export const emptyCheckpoint=()=>({version:1,sequence:0,sourceCommit:null,ledger
 export function validateCheckpoint(s){
  if(s?.version!==1||!Number.isSafeInteger(s.sequence)||s.sequence<0||(s.sequence>0&&!sha(s.sourceCommit))||typeof s.rssInitialized!=='boolean'||(s.rssInitialized&&(!utc(s.rssCutoff)||!utc(s.rssLastSuccess)||s.rssCutoff>s.rssLastSuccess)))throw Error('Invalid checkpoint');
  assertLedger(s.ledger);
+ validateHybridState(s.hybridEditorial);
  if(s.rssHealth!==undefined)validateRssHealth(s.rssHealth,s.rssLastSuccess,s.ledger.snapshot?.observedAt);
  if(s.firstPublished!==undefined){
   if(!s.firstPublished||typeof s.firstPublished!=='object'||Array.isArray(s.firstPublished))throw Error('Invalid first-publication history');
@@ -49,9 +51,9 @@ function pendingStage(state){
 function stripArticle(a){
  // Explicit public allowlist; never serialize history, review records, aliases, or evidence payloads.
  return {id:a.id,status:a.status,type:a.type,competition:a.competition,club:!!a.club,importance:a.importance,points:a.points,
-  publishedAt:a.publishedAt,updatedAt:a.updatedAt,visibleSince:a.visibleSince,ko:a.ko,en:a.en,...(a.figures?.length?{figures:a.figures}:{}),links:a.links||[],teams:a.teams||[],eventDate:a.eventDate||null,videoUploadedAt:a.videoUploadedAt||null};
+  publishedAt:a.publishedAt,updatedAt:a.updatedAt,visibleSince:a.visibleSince,ko:a.ko,en:a.en,...(a.hybridCopy?{hybridCopy:true}:{}),...(a.figures?.length?{figures:a.figures}:{}),links:a.links||[],teams:a.teams||[],eventDate:a.eventDate||null,videoUploadedAt:a.videoUploadedAt||null};
 }
-export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observedAt,rss,reviewedBackfill,reviewedMatches=[],recoverMissingClub=false,editorialReports=false,promotionEnabled=false,promotionEngines=null,sourceComplete=false,verifyAncestry}={}){
+export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observedAt,rss,reviewedBackfill,reviewedMatches=[],recoverMissingClub=false,editorialReports=false,promotionEnabled=false,promotionEngines=null,sourceComplete=false,verifyAncestry,rollbackHybrid=false}={}){
  validateCheckpoint(state);
  if(!sha(sourceCommit)||!utc(observedAt)||!utc(acceptedAt)||sourceComplete!==true||!source||!Array.isArray(source.leagueData)||source.leagueData.length!==15||!Array.isArray(source.cups)||!source.roundsData||!source.scheduledRounds)throw Error('Verified complete source required');
  if(state.sourceCommit&&sourceCommit!==state.sourceCommit&&verifyAncestry?.(state.sourceCommit,sourceCommit)!==true)throw Error('Stale or unrelated source commit');
@@ -72,14 +74,18 @@ export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observe
  }
  next.ledger=reconcile(state.ledger,snap,{acceptedAt,teams:source.leagueData,sourceComplete:true,reviewedMatches,recoverMissingClub,editorialReports,playerNames:source.playerDirectory?{directory:source.playerDirectory,aliases:source.nameAliases,squad:source.squadData}:null});
  next.sourceCommit=sourceCommit;
- const projected=projectNews(next.ledger,{now:acceptedAt,teams:source.leagueData});
+ if(next.hybridEditorial)maintainHybridRevisions(next.ledger,acceptedAt,{rollback:rollbackHybrid});
+ next.sequence++;
+ return stageFeed(next,{acceptedAt,teams:source.leagueData});
+}
+export function stageFeed(next,{acceptedAt,teams}){
+ const projected=projectNews(next.ledger,{now:acceptedAt,teams});
  // Do not let score-decay or routine scans create a new popup revision.
  const articles=projected.articles.map(stripArticle),archive=projected.archive.map(stripArticle);
  const revision=fingerprint({articles,archive});
  const feed={version:1,preview:true,revision,articles,archive,crestByTeam:projected.crestByTeam};
  const body=JSON.stringify(feed)+'\n',digest=bytesHash(body);
- next.stage={digest,body,sourceCommit,generatedAt:acceptedAt};
- next.sequence++;
+ next.stage={digest,body,sourceCommit:next.sourceCommit,generatedAt:acceptedAt};
  return validateCheckpoint(next);
 }
 // Receipt is a verified observation supplied by a future trusted Pages observer.

@@ -4218,8 +4218,12 @@
     const resultBadgeText = report.isBye ? 'BYE'
       : (report.result === 'W' ? (isKorean ? '승' : 'W') : report.result === 'D' ? (isKorean ? '무' : 'D') : (isKorean ? '패' : 'L'));
 
-    const paragraphsHtml = report.paragraphs.map(p => `<p class="report-paragraph">${isKorean ? p.ko : p.en}</p>`).join('');
+    const published = isKorean ? publishedChitekoWeeklyReport(roundKey) : null;
+    const paragraphsHtml = published
+      ? published.ko.paragraphs.map(p => `<p class="report-paragraph">${escapeHtml(p)}</p>`).join('')
+      : report.paragraphs.map(p => `<p class="report-paragraph">${isKorean ? p.ko : p.en}</p>`).join('');
 
+    const headline = published ? escapeHtml(published.ko.title) : (isKorean ? report.headline.ko : report.headline.en);
     const rivalItems = (report.rivalWatch || []).filter(r => r.sentence);
     const rivalHtml = rivalItems.map(r => `
       <div class="report-rival-item">
@@ -4234,7 +4238,7 @@
           <span class="report-kicker lbl" data-en="Weekly Report" data-ko="주차별 결과 리포트">${isKorean ? '주차별 결과 리포트' : 'Weekly Report'}</span>
           <span class="report-badge ${resultBadgeCls}">${resultBadgeText}</span>
         </div>
-        <h3 class="report-headline">${isKorean ? report.headline.ko : report.headline.en}</h3>
+        <h3 class="report-headline">${headline}</h3>
         <div class="report-body">${paragraphsHtml}</div>
         ${rivalItems.length ? `<div class="report-rival-block">
           <div class="report-rival-title lbl" data-en="What it means for the race" data-ko="다른 팀 결과가 미친 영향">${isKorean ? '다른 팀 결과가 미친 영향' : 'What it means for the race'}</div>
@@ -25148,6 +25152,10 @@
           chitekoPublicFeed=await chitekoPublicLoader.get();
         } catch {chitekoPublicFeed=null;}
         syncChitekoNavigation();
+        if (currentView === 'report' && isKorean && typeof latestReportReadyRoundKey === 'function' &&
+            publishedChitekoWeeklyReport(latestReportReadyRoundKey())) {
+          renderRoundResultReport();
+        }
       })().finally(()=>{chitekoPublicRequest=null;});
     }
     return chitekoPublicRequest;
@@ -25156,6 +25164,12 @@
     const feed = window.UTD_CHITEKO_NEWS_FEED || (publicChitekoEnabled()?chitekoPublicFeed:null);
     return typeof feed?.revision === 'string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(feed.revision) &&
       Array.isArray(feed.articles) && Array.isArray(feed.archive) ? feed : null;
+  }
+
+  function publishedChitekoWeeklyReport(roundKey) {
+    if (!roundKey || !publicChitekoEnabled() || !chitekoPublicFeed) return null;
+    const id = 'league:weekly-report-' + roundKey;
+    return chitekoPublicFeed.archive.find(a => a.id === id && a.hybridCopy === true) || null;
   }
 
   let chitekoNewTimer=null;

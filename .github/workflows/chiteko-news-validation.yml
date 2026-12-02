@@ -8,6 +8,7 @@ on:
       - 'scripts/browser-smoke.mjs'
       - 'scripts/chiteko-popup-browser.mjs'
       - '.github/workflows/chiteko-news-validation.yml'
+      - '.github/workflows/chiteko-news-production.yml'
 permissions:
   contents: read
 jobs:
