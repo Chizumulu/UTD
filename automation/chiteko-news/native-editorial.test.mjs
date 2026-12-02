@@ -4,7 +4,7 @@ import {readSiteFile} from './site-source.mjs';
 import {fingerprint,snapshot} from './engine.mjs';
 import {renderArticle} from './article.mjs';
 import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POLICY,NATIVE_VERSION,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
-import {improveNativeArticles,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
+import {improveNativeArticles,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
 import {models,providerConfig} from './hybrid-providers.mjs';
 import {benchmarkCases,maintainHybridRevisions} from './hybrid-runner.mjs';
 import {emptyCheckpoint,pendingPublication,reservePublication,stageFeed,validateCheckpoint} from './publication.mjs';
@@ -173,7 +173,7 @@ test('free quota can defer a recheck, resume without a repeated draft, and prese
   assert.equal(rewriteSummary(rows).nativePublished,1);
 });
 test('requires a native reviewed digest, current free credentials and independent writers',()=>{
-  const task={edition:NATIVE_VERSION,policy:NATIVE_POLICY,key:fingerprint('native review'),phase:'accepted',writer:'groq',verifier:'gemini',
+  const task={edition:NATIVE_VERSION,policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION,key:fingerprint('native review'),phase:'accepted',writer:'groq',verifier:'gemini',
     retention:{preserved:1,unchallenged:1,final:fingerprint(native)},models:{writer:models.groq,verifier:models.gemini},audit:audit()};
   const state={native:{benchmarks:Object.fromEntries(benchmarkCases.map(kind=>[kind,structuredClone(task)]))}};
   const approved={CHITEKO_EDITORIAL_NATIVE_ENABLED:'true',CHITEKO_EDITORIAL_NATIVE_REVIEW:nativeBenchmarkDigest(state)};
@@ -205,7 +205,7 @@ test('a failed live-comparison rehearsal can retry its pinned evidence after coo
   const {store}=setup();
   const isolated={groq:config.groq,gemini:config.gemini};
   const failed=await runNativeBenchmark({old:await store.read(),store,kind:'result',config:isolated,clock:()=>now,
-    generate:async()=>ok({title:'malformed'})});
+    generate:async()=>({status:'invalid-request'})});
   assert.equal(failed.status,'benchmark-fallback');
   const pinned=(await store.read()).state.hybridEditorial.native.benchmarks.result;
   const cooldown=await runNativeBenchmark({old:await store.read(),store,kind:'result',config:isolated,clock:()=>now+500,
@@ -284,4 +284,38 @@ test('keyed audit format requires every original unit and the same evidence rule
   assert.equal(verifyNativeAudit(native,plan,keyed).reason,'unit-coverage');
   keyed.units[expected.at(-1)]={status:'supported',refs:['E999']};
   assert.equal(verifyNativeAudit(native,plan,keyed).reason,'invalid-unit-evidence-ids');
+});
+
+test('outages defer without editing, then restart only the audit and honor the Gemini family boundary',async()=>{
+  const {store}=setup();
+  const providers={groq:config.groq,gemini:config.gemini,'gemini-lite':config['gemini-lite']};
+  const first=await runNativeBenchmark({old:await store.read(),store,kind:'result',config:providers,clock:()=>now,
+    generate:async(p,prompt)=>modelPromptPhase(prompt)==='draft'?ok(native):{status:'unavailable',retryAfterMs:600000}});
+  assert.equal(first.status,'benchmark-audit');
+  const record=(await store.read()).state.hybridEditorial.native.benchmarks.result;
+  assert.deepEqual(record.original,native);
+  assert.equal(record.revised,undefined);
+  assert.equal(record.calls.find(c=>c.provider==='gemini').retryAt,now+600000);
+  assert.equal((await runNativeBenchmark({old:await store.read(),store,kind:'result',config:{gemini:config.gemini,'gemini-lite':config['gemini-lite']}})).status,
+    'benchmark-needs-independent-providers');
+  const second=await runNativeBenchmark({old:await store.read(),store,kind:'result',config:providers,clock:()=>now+600001,
+    generate:async(p,prompt)=>{assert.equal(modelPromptPhase(prompt),'audit');return ok(audit());}});
+  assert.equal(second.status,'benchmark-accepted');
+});
+
+test('suite persists its cursor for Cron and model comparison cannot approve or rewrite a case',async()=>{
+  const {store}=setup();
+  const generate=async(_provider,prompt)=>ok(modelPromptPhase(prompt)==='draft'?native:audit());
+  const first=await runNativeSuite({old:await store.read(),store,config,start:true,clock:()=>now,generate});
+  assert.equal(first.status,'benchmark-suite-pending');
+  assert.equal(first.outcomes.result.status,'benchmark-accepted');
+  const pending=(await store.read()).state.hybridEditorial.native;
+  assert.equal(pending.suite.round,1);
+  const saved=structuredClone(pending.benchmarks.result);
+  const shadow=await compareGeminiAudits({old:await store.read(),store,config,clock:()=>now+61000,generate});
+  assert.equal(shadow.status,'benchmark-comparison-complete');
+  assert.deepEqual(shadow.outcomes.gemini.verdict,shadow.outcomes['gemini-lite'].verdict);
+  assert.deepEqual((await store.read()).state.hybridEditorial.native.benchmarks.result,saved);
+  await runNativeSuite({old:await store.read(),store,config,clock:()=>now+122000,generate});
+  assert.equal((await store.read()).state.hybridEditorial.native.suite.round,2);
 });

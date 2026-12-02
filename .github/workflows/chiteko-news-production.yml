@@ -10,6 +10,8 @@ on:
         default: none
         options:
           - none
+          - suite
+          - compare
           - result
           - preview
           - race
@@ -47,7 +49,7 @@ jobs:
       (github.event.workflow_run.path == '.github/workflows/chiteko-news-schedule-monitor.yml' &&
       github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'failure'))))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 18
     environment: chiteko-news-production
     steps:
       - uses: actions/checkout@v4

@@ -1,5 +1,5 @@
 import {fingerprint} from './engine.mjs';
-import {fitsFreeLimit,generateDraft,models,reserveUnits} from './hybrid-providers.mjs';
+import {fitsFreeLimit,generateDraft,editorialModels as models,providerFamily,reserveUnits} from './hybrid-providers.mjs';
 import {appendRevision,benchmarkCases,commitEditorialState,comparisonChoices,pruneEditorialState,
   reservedEditorialCall,stateOf} from './hybrid-runner.mjs';
 import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POLICY,NATIVE_VERSION,nativeDraftPrompt,
@@ -7,20 +7,20 @@ import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POL
 import {measureCopy} from './hybrid-copy.mjs';
 
 const DAY=86400000;
+export const RELIABILITY_VERSION='3.2';
 const AUDIT_PROTOCOL='keyed-verdicts-1';
 const MAX_CALLS_PER_RUN=4;
 const usesCurrentModels=task=>['writer','editor','verifier'].every(role=>!task[role] || task.models?.[role]===models[task[role]]);
-const makeTask=plan=>({key:plan.key,phase:'draft',calls:[],policy:NATIVE_POLICY});
+const makeTask=plan=>({key:plan.key,phase:'draft',calls:[],policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION});
 const terminal=new Set(['published','fallback','accepted']);
-const nowEligible=(calls,phase,provider,now)=>{
-  const tried=calls.filter(c=>c.phase===phase&&c.provider===provider);
-  if(!tried.length)return true;
-  if(tried.length!==1)return false;
-  const first=tried[0];
-  // The durable provider reservation still enforces Retry-After, the shared cooldown and all 80% caps.
-  if(first.status==='unavailable')return now-first.at>=120000;
-  return first.status==='quota'&&now-first.at>=DAY;
-};
+const retryable=new Set(['unavailable','quota','reserved','deferred','invalid-response']);
+const maxAttempts=3;
+const retryDelay=attempt=>120000*2**Math.min(attempt-1,3);
+const tooSoon=(rows,now)=>rows.length>0&&now<(rows.at(-1).retryAt??rows.at(-1).at+retryDelay(rows.length));
+const canRetry=rows=>!rows.length||(rows.length<maxAttempts&&retryable.has(rows.at(-1).status));
+const independent=(id,...roles)=>roles.every(role=>!role||providerFamily(id)!==providerFamily(role));
+const outageFailure=task=>/-failed$/u.test(task.reason??'')&&task.calls.some(call=>
+  ['unavailable','quota','reserved','deferred','invalid-response'].includes(call.status));
 function editorialState(state){
   state.native??={version:NATIVE_VERSION,jobs:{},benchmarks:{}};
   return state.native;
@@ -28,8 +28,8 @@ function editorialState(state){
 function providersFor(task){
   if(task.phase==='draft')return ['groq','cloudflare','gemini'];
   if(task.phase==='repair')return [...new Set(['cloudflare',task.writer,'groq','gemini'])]
-    .filter(provider=>provider!==task.verifier);
-  return ['gemini','groq','cloudflare'].filter(provider=>provider!==task.writer&&provider!==task.editor);
+    .filter(provider=>independent(provider,task.verifier));
+  return ['gemini','gemini-lite','cloudflare','groq'].filter(provider=>independent(provider,task.writer,task.editor));
 }
 function promptFor(task,plan,id){
   if(task.phase==='draft')return nativeDraftPrompt(plan,{compact:id==='groq'});
@@ -39,7 +39,7 @@ function promptFor(task,plan,id){
 function outputLimit(task,plan,id){
   if(task.phase==='draft')return Math.min(id==='groq'?3200:4900,Math.max(650,Math.ceil(plan.maximum*1.05)+300));
   if(task.phase==='repair')return Math.min(2200,Math.max(400,task.issues.length*220));
-  return Math.min(4500,Math.max(id==='gemini'?1300:650,articleUnits(task.revised||task.original).length*48+350));
+  return Math.min(4500,Math.max(providerFamily(id)==='gemini'?1300:850,articleUnits(task.revised||task.original).length*48+350));
 }
 function acceptResponse(task,phase,id,response,plan){
   if(response.status!=='ok')return response.status;
@@ -92,6 +92,7 @@ function acceptResponse(task,phase,id,response,plan){
 function finishTask(task,reason){
   task.phase='fallback';
   task.reason=reason;
+  delete task.wait;
 }
 
 async function execute({old,store,config,plan,scope,id,clock,generate,report}){
@@ -99,6 +100,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report}){
   let jobs=editorialState(state)[scope];
   jobs[id]??=makeTask(plan);
   let task=jobs[id];
+  task.startedAt??=clock();
   if(scope==='benchmarks'){
     task.plan??=plan;
     task.edition=NATIVE_VERSION;
@@ -106,21 +108,38 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report}){
   while(!terminal.has(task.phase)&&used<MAX_CALLS_PER_RUN){
     const phase=task.phase;
     const route=providersFor(task).filter(provider=>config[provider] &&
-      (phase!=='draft' || Object.keys(config).some(other=>other!==provider)));
-    if(!route.length || task.calls.length>=12){finishTask(task,'no-independent-route');break;}
-    let called=false, fitsAccount=false;
+      (phase!=='draft' || Object.keys(config).some(other=>independent(other,provider))));
+    if(task.calls.length>=12){finishTask(task,phase+'-retry-budget-exhausted');break;}
+    if(!route.length){
+      if(clock()-(task.startedAt??clock())>=2*DAY)finishTask(task,phase+'-no-independent-route');
+      break;
+    }
+    let called=false, fitsAccount=false, eligible=false;
+    let retryAt=null;
     for(const provider of route){
       const now=clock();
       const prompt=promptFor(task,plan,provider);
       const output=outputLimit(task,plan,provider);
       if(!fitsFreeLimit(config[provider],[],reserveUnits(config[provider],prompt,output),now))continue;
       fitsAccount=true;
-      if(!nowEligible(task.calls,phase,provider,now))continue;
+      const attempts=task.calls.filter(c=>c.phase===phase&&c.provider===provider);
+      if(!canRetry(attempts))continue;
+      eligible=true;
+      if(tooSoon(attempts,now)){
+        const next=attempts.at(-1).retryAt??attempts.at(-1).at+retryDelay(attempts.length);
+        retryAt=Math.min(retryAt??next,next);
+        continue;
+      }
       pruneEditorialState(state,now,{articles:old.state.ledger.articles});
       // A new article exists first in the prepared ledger, not the committed predecessor.
       jobs[id]=task;
       const result=await reservedEditorialCall({old,store,state,provider:config[provider],
-        key:fingerprint([NATIVE_VERSION,scope,plan.key,phase]),prompt,output,clock,generate,
+        key:fingerprint([NATIVE_VERSION,scope,plan.key,phase]),prompt,output,clock,generate:async(...args)=>{
+          const answer=await generate(...args);
+          if(!retryable.has(answer.status))return answer;
+          const pauseMs=Math.max(retryDelay(attempts.length+1),answer.retryAfterMs??0,answer.pauseMs??0);
+          return {...answer,pauseMs};
+        },
         onReserve:at=>task.calls.push({provider,phase,at,status:'reserved'})});
       if(!result)continue;
       used++;
@@ -131,20 +150,21 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report}){
       const status=acceptResponse(task,phase,provider,result.response,plan);
       task.calls.at(-1).status=status;
       const call=task.calls.at(-1);
+      if(retryable.has(status))call.retryAt=clock()+Math.max(retryDelay(attempts.length+1),result.response.pauseMs??0);
       if(result.response.diagnostic)call.diagnostic=result.response.diagnostic;
-      const verification=phase==='audit'?task.verification:phase==='reaudit'?task.reverification:null;
-      report({event:'chiteko-native-attempt',scope,id,phase,provider,status,tokens:result.response.tokens??null,
+      if(retryable.has(status))task.wait={phase,reason:status,retryAt:call.retryAt};
+      else delete task.wait;
+      const verification=result.response.status==='ok'?(phase==='audit'?task.verification:phase==='reaudit'?task.reverification:null):null;
+      report({event:'chiteko-native-attempt',scope,id,phase,provider,status,retryAt:call.retryAt??null,tokens:result.response.tokens??null,
         diagnostic:call.diagnostic??null,
         verification:verification?{status:verification.status,reason:verification.reason??null,issues:verification.issues??[]}:null});
       break;
     }
     if(!called){
-      const last=task.calls.filter(c=>c.phase===phase);
-      const hard=new Set(last.filter(c=>!['quota','unavailable'].includes(c.status)||
-        last.filter(a=>a.provider===c.provider).length>=2).map(c=>c.provider));
       if(!fitsAccount)finishTask(task,phase+'-exceeds-free-request-budget');
-      else if(route.every(provider=>hard.has(provider)))finishTask(task,phase+'-failed');
-      else if(scope==='jobs' && clock()-task.startedAt>=2*DAY)finishTask(task,'quota-wait-expired');
+      else if(!eligible)finishTask(task,phase+'-failed');
+      else if(clock()-(task.startedAt??clock())>=2*DAY)finishTask(task,phase+'-wait-expired');
+      else task.wait={phase,reason:'provider-or-quota-deferred',retryAt};
       break;
     }
   }
@@ -216,24 +236,23 @@ function category(entry,plan){
 export function nativeBenchmarkDigest(state){
   const cases=state?.native?.benchmarks||{};
   const rows=benchmarkCases.map(kind=>cases[kind]);
-  if(rows.some(task=>task?.edition!==NATIVE_VERSION||task.policy!==NATIVE_POLICY||task.phase!=='accepted'||task.writer===task.verifier||
-    task.editor===task.verifier||!usesCurrentModels(task)||!task.retention||task.retention.preserved!==task.retention.unchallenged))return null;
-  return fingerprint([models,rows.map(task=>[task.key,task.models,task.retention.final,task.audit])]);
+  if(rows.some(task=>task?.edition!==NATIVE_VERSION||task.policy!==NATIVE_POLICY||task.phase!=='accepted'||task.reliability!==RELIABILITY_VERSION||!task.verifier||!independent(task.verifier,task.writer,task.editor)||!usesCurrentModels(task)||!task.retention||task.retention.preserved!==task.retention.unchallenged))return null;
+  return fingerprint([RELIABILITY_VERSION,models,rows.map(task=>[task.key,task.models,task.retention.final,task.audit])]);
 }
 export function nativeApproved(env,state,config){
   const digest=nativeBenchmarkDigest(state);
-  return env.CHITEKO_EDITORIAL_NATIVE_ENABLED==='true'&&Object.keys(config).length>=2&&!!digest&&
+  return env.CHITEKO_EDITORIAL_NATIVE_ENABLED==='true'&&new Set(Object.keys(config).map(providerFamily)).size>=2&&!!digest&&
     env.CHITEKO_EDITORIAL_NATIVE_REVIEW===digest;
 }
 export async function runNativeBenchmark({old,store,kind,config,report=()=>{},clock=Date.now,generate=generateDraft}){
   if(!benchmarkCases.includes(kind))throw Error('Unknown editorial comparison case');
-  if(Object.keys(config).length<2)return {status:'benchmark-needs-independent-providers',kind};
+  if(new Set(Object.keys(config).map(providerFamily)).size<2)return {status:'benchmark-needs-independent-providers',kind};
   const state=stateOf(old), jobs=editorialState(state).benchmarks, ledger=old.state.ledger;
   if(!ledger.snapshot)return {status:'benchmark-awaiting-source',kind};
   const current=jobs[kind];
   const sameEdition=current?.edition===NATIVE_VERSION;
   const sameModels=sameEdition&&current.policy===NATIVE_POLICY&&usesCurrentModels(current);
-  if(sameModels&&current.phase==='accepted')return {status:'benchmark-accepted',kind,digest:nativeBenchmarkDigest(state)};
+  if(sameModels&&current.phase==='accepted'&&current.reliability===RELIABILITY_VERSION)return {status:'benchmark-accepted',kind,digest:nativeBenchmarkDigest(state)};
   if(sameModels&&current.phase==='fallback'&&clock()-(current.failedAt??0)<60000){
     return {status:'benchmark-retry-cooldown',kind};
   }
@@ -244,24 +263,84 @@ export async function runNativeBenchmark({old,store,kind,config,report=()=>{},cl
     pinnedEntry&&nativePlan(pinnedEntry,ledger.snapshot,{historical:true}):
     chooseCase(ledger.articles) || chooseCase(comparisonChoices(ledger).map(item=>item.entry));
   if(!plan)return {status:sameEdition?'benchmark-pinned-source-unavailable':'benchmark-no-case',kind};
-  if(sameModels&&current.phase==='fallback'&&current.reason==='audit-failed'&&
-      current.verification?.status==='invalid-audit'&&current.auditProtocol!==AUDIT_PROTOCOL){
-    const calls=current.calls.filter(call=>call.phase==='audit');
-    jobs[kind]={...current,phase:'audit',reason:null,failedAt:null,auditProtocol:AUDIT_PROTOCOL,
-      calls:current.calls.filter(call=>call.phase!=='audit'),previousFailures:[...(current.previousFailures||[]),
-        {at:current.failedAt,reason:'audit-format-replay',calls,draft:fingerprint(current.original)}].slice(-3)};
-  }else if(!sameModels || current.phase==='fallback'){
+  if(sameModels&&current.original&&current.reliability!==RELIABILITY_VERSION){
+    const resume=current.revised?'reaudit':'audit';
+    if(current.phase==='fallback'&&!outageFailure(current)&&current.reason!=='reverification-failed')
+      return {status:'benchmark-fallback',kind};
+    const calls=current.calls.filter(call=>call.phase===resume);
+    jobs[kind]={...current,phase:resume,reason:null,wait:null,failedAt:null,startedAt:clock(),reliability:RELIABILITY_VERSION,
+      calls:current.calls.filter(call=>call.phase!==resume),previousFailures:[...(current.previousFailures||[]),
+        {at:current.failedAt??null,reason:'reliability-audit-resume',calls,draft:fingerprint(current.original)}].slice(-3)};
+  }else if(!sameModels || (current.phase==='fallback'&&!current.original&&!current.previousFailures?.length)){
+    
     jobs[kind]={...makeTask(plan),plan,edition:NATIVE_VERSION,previousFailures:current?[
       ...(current.previousFailures||[]),{at:current.failedAt??null,reason:current.reason??'policy-replay',calls:current.calls,
         draft:current.original?fingerprint(current.original):null,issues:current.issues??[],
         reverification:current.reverification?{status:current.reverification.status,issues:current.reverification.issues??[]}:null}
     ].slice(-3):[]};
   }
+  if(jobs[kind].phase==='fallback')return {status:'benchmark-fallback',kind};
   const output=await execute({old:{...old,state:{...old.state,hybridEditorial:state}},store,config,plan,scope:'benchmarks',
     id:kind,clock,generate,report});
   const task=output.task;
   if(task.phase==='fallback')task.failedAt=clock();
-  if(output.used || task.phase==='fallback')await commitEditorialState(store,output.old,output.state);
+  if(output.used || task.phase==='fallback' || task.wait || task.reliability!==current?.reliability)await commitEditorialState(store,output.old,output.state);
   return {status:'benchmark-'+task.phase,kind,digest:nativeBenchmarkDigest(output.state),
+    ...(task.wait?{wait:task.wait}:{}),
     ...(task.quality?{quality:task.quality,retention:task.retention}: {})};
+}
+
+export async function runNativeSuite({old,store,config,report=()=>{},clock=Date.now,start=false,generate=generateDraft}){
+  const state=stateOf(old);
+  const native=editorialState(state);
+  if(start&&!native.suite?.active){
+    if(native.suite?.version===RELIABILITY_VERSION)return {status:'benchmark-suite-finished',outcomes:native.suite.outcomes};
+    native.suite={version:RELIABILITY_VERSION,active:true,startedAt:clock(),round:0,outcomes:{}};
+    old=await commitEditorialState(store,old,state);
+  }else if(!native.suite?.active)return null;
+  const suite=structuredClone(old.state.hybridEditorial.native.suite);
+  if(suite.round>=36||clock()-suite.startedAt>=2*DAY){
+    suite.active=false;
+  }else{
+    // Rotate across cases and leave retries to later Cron runs.
+    const ordered=benchmarkCases.map((_,index)=>benchmarkCases[(index+suite.round*2)%benchmarkCases.length]);
+    for(const kind of ordered.filter(kind=>!['benchmark-accepted','benchmark-fallback','benchmark-no-case',
+      'benchmark-pinned-source-unavailable'].includes(suite.outcomes[kind]?.status)).slice(0,2)){
+      const result=await runNativeBenchmark({old,store,kind,config,report,clock,generate});
+      suite.outcomes[kind]=result;
+      old=await store.read();
+    }
+    suite.round++;
+    suite.active=benchmarkCases.some(kind=>!['benchmark-accepted','benchmark-fallback','benchmark-no-case',
+      'benchmark-pinned-source-unavailable'].includes(suite.outcomes[kind]?.status));
+  }
+  const updated=stateOf(old);
+  editorialState(updated).suite=suite;
+  await commitEditorialState(store,old,updated);
+  const result={status:suite.active?'benchmark-suite-pending':'benchmark-suite-finished',
+    outcomes:suite.outcomes,digest:nativeBenchmarkDigest(updated)};
+  report({event:'chiteko-native-suite',...result});
+  return result;
+}
+export async function compareGeminiAudits({old,store,config,report=()=>{},clock=Date.now,generate=generateDraft}){
+  let state=stateOf(old);
+  const native=editorialState(state), task=native.benchmarks.result;
+  if(!task?.original||!independent('gemini',task.writer,task.editor))return {status:'benchmark-no-independent-comparison-draft'};
+  const copy=task.revised||task.original, key=fingerprint(copy), outcomes=native.comparisons?.[key]??{};
+  for(const id of ['gemini','gemini-lite']){
+    if(!config[id]||outcomes[id])continue;
+    const result=await reservedEditorialCall({old,store,state,provider:config[id],key:fingerprint([RELIABILITY_VERSION,'compare',key]),
+      prompt:auditPrompt(copy,task.plan,{keyed:true}),output:outputLimit(task,task.plan,id),clock,generate,
+      onReserve:()=>{state.native.comparisons={[key]:{...outcomes,[id]:{status:'reserved'}}};}});
+    if(!result)continue;
+    ({old,state}=result);
+    const response=result.response;
+    const verdict=response.status==='ok'?verifyNativeAudit(copy,task.plan,response.draft):null;
+    outcomes[id]={status:response.status,diagnostic:response.diagnostic??null,tokens:response.tokens??null,
+      verdict:verdict?.status??null,issues:verdict?.issues??[]};
+    state.native.comparisons={[key]:outcomes};
+    old=await commitEditorialState(store,old,state);
+    report({event:'chiteko-gemini-comparison',provider:id,...outcomes[id]});
+  }
+  return {status:Object.keys(outcomes).length===2?'benchmark-comparison-complete':'benchmark-comparison-pending',outcomes};
 }

@@ -14,7 +14,7 @@ import {reviewedRecoveryRequests,missingClubEvents} from './match-backfill.mjs';
 import {inspectPublicationSchedule} from './schedule-monitor.mjs';
 import {reconcilePagesPublication} from './pages-receipt.mjs';
 import {providerConfig} from './hybrid-providers.mjs';
-import {improveNativeArticles,nativeApproved,runNativeBenchmark} from './native-runner.mjs';
+import {compareGeminiAudits,improveNativeArticles,nativeApproved,runNativeBenchmark,runNativeSuite} from './native-runner.mjs';
 import {improveArticles,reviewedRouting,runHybridBenchmark} from './hybrid-runner.mjs';
 export function productionConfig(env){
  if(env.CHITEKO_NEWS_ENABLED!=='true')return null;
@@ -44,8 +44,17 @@ export async function runProduction(env=process.env){
   const writeLog=event=>console.log(JSON.stringify(event));
   const providers=providerConfig(env);
   if(trigger.mode==='full' && env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.CHITEKO_EDITORIAL_BENCHMARK){
+   const kind=env.CHITEKO_EDITORIAL_BENCHMARK;
+   if(env.CHITEKO_EDITORIAL_BENCHMARK_EDITION!=='legacy'){
+    if(kind==='suite')return await runNativeSuite({old:await store.read(),store,config:providers,report:writeLog,start:true});
+    if(kind==='compare')return await compareGeminiAudits({old:await store.read(),store,config:providers,report:writeLog});
+   }
    const benchmark=env.CHITEKO_EDITORIAL_BENCHMARK_EDITION==='legacy'?runHybridBenchmark:runNativeBenchmark;
    return await benchmark({old:await store.read(),store,kind:env.CHITEKO_EDITORIAL_BENCHMARK,config:providers,report:writeLog});
+  }
+  if(env.GITHUB_EVENT_NAME==='schedule'&&trigger.mode==='full'){
+   const old=await store.read();
+   if(old.state.hybridEditorial?.native?.suite?.active)await runNativeSuite({old,store,config:providers,report:writeLog});
   }
   const rollbackHybrid=env.CHITEKO_EDITORIAL_ROLLBACK==='true';
   const native=env.CHITEKO_EDITORIAL_NATIVE_ENABLED==='true';
