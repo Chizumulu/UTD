@@ -319,12 +319,13 @@ export function rewriteSummary(rows){
 export async function improveNativeArticles({old,next,store,config,clock=Date.now,generate=generateDraft,report=()=>{}}){
   const at=next.stage.generatedAt;
   let state=stateOf(old), jobs=editorialState(state).jobs;
-  const last=id=>jobs[id]?.calls?.at(-1)?.at??0;
+  const last=id=>Math.max(jobs[id]?.lastScannedAt??0,jobs[id]?.calls?.at(-1)?.at??0);
   const work=next.ledger.articles.map(entry=>({entry,plan:nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at})}))
     .filter(({entry,plan})=>plan&&entry.hybrid?.edition!==NATIVE_VERSION&&
       !(jobs[entry.id]?.key===plan.key&&jobs[entry.id]?.policy===NATIVE_POLICY&&
         jobs[entry.id]?.reliability===RELIABILITY_VERSION&&['published','fallback'].includes(jobs[entry.id].phase)))
-    .sort((a,b)=>last(a.entry.id)-last(b.entry.id)||Number(b.entry.updatedAt===at)-Number(a.entry.updatedAt===at)||
+    .sort((a,b)=>Number(jobs[b.entry.id]?.phase==='accepted')-Number(jobs[a.entry.id]?.phase==='accepted')||
+      last(a.entry.id)-last(b.entry.id)||Number(b.entry.updatedAt===at)-Number(a.entry.updatedAt===at)||
       Number(b.entry.article.club)-Number(a.entry.article.club)||b.entry.article.points-a.entry.article.points||a.entry.id.localeCompare(b.entry.id));
   let used=0, served=0, scanned=0;
   const staged=[];
@@ -336,6 +337,7 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
       jobs[entry.id]={...makeTask(plan),startedAt:clock(),...(existing?{previousAttempt:{
         policy:existing.policy,phase:existing.phase,draft:existing.original?fingerprint(existing.original):null,calls:existing.calls}}:{})};
     }
+    jobs[entry.id].lastScannedAt=clock();
     const output=await execute({old:{...old,state:{...old.state,hybridEditorial:state}},store,config,plan,scope:'jobs',
       id:entry.id,clock,generate,report,maxCalls:Math.min(MAX_CALLS_PER_RUN,MAX_PUBLICATION_CALLS-used),preparedArticles:next.ledger.articles});
     old=output.old;state=output.state;jobs=editorialState(state).jobs;
@@ -358,7 +360,8 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
           appendRevision(entry,copy,at);
           entry.hybrid={edition:NATIVE_VERSION,key:plan.key,output:fingerprint(copy),baseline:plan.base,
             provider:task.writer,models:task.models,quality:task.quality,retention:task.retention};
-          // Persist accepted until the ledger revision is committed atomically.\n          staged.push(entry.id);
+          // Persist accepted until the ledger revision is committed atomically.
+          staged.push(entry.id);
         }
       }
       // A crash before final publication can resume accepted work without another API call.

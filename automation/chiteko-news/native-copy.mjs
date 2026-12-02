@@ -304,7 +304,7 @@ function conflicts(value,bounds){
   });
   let aggregateConflict=false;
   const withoutAggregate=withoutChanges.replace(/(\d+)\s*승\s*(\d+)\s*무\s*(\d+)\s*패(?:를\s*거두며|로|이며|를\s*기록하며)?(?:\s*승점\s*(\d+)\s*점)?/gu,(claim,w,d,l,p)=>{
-    if(!bounds.recent.length)return claim;
+    if(!bounds.recent.length||!nameKey(value).includes('치주물루'))return claim;
     const supported=bounds.recent.some(rows=>{
       const club=rows.every(row=>row.teams?.some(name=>nameKey(name).includes('치주물루')));
       if(!club||!rows.every(row=>matchStatus(row)==='played'&&row.scoreHomeAway?.length===2))return false;

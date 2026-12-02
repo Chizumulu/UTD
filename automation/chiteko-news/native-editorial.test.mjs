@@ -989,3 +989,44 @@ test('3.4 queue advances another eligible article in a bounded pass without publ
   assert.ok(events.some(e=>e.id===fixture.id)&&events.some(e=>e.id===other.id));
   assert.deepEqual(next.ledger.articles.map(e=>e.article.ko),initial.ledger.articles.map(e=>e.article.ko));
 });
+
+test('3.4 persists a verified copy before the atomic ledger commit and resumes it without another model call',async()=>{
+  const {store,next}=setup();let ms=now;
+  await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,generate:async(p,prompt)=>{
+    ms+=61000;return ok(modelPromptPhase(prompt)==='draft'?native:audit());
+  }});
+  assert.equal((await store.read()).state.hybridEditorial.native.jobs[fixture.id].phase,'accepted');
+  assert.equal(next.hybridEditorial.native.jobs[fixture.id].phase,'published');
+  assert.deepEqual(next.ledger.articles[0].article.ko,native);
+  const retry=setup().next;
+  await improveNativeArticles({old:await store.read(),next:retry,store,config,clock:()=>ms,generate:()=>assert.fail('accepted copy must not call a model again')});
+  assert.equal(retry.hybridEditorial.native.jobs[fixture.id].phase,'published');
+  assert.deepEqual(retry.ledger.articles[0].article.ko,native);
+});
+test('3.4 split repairs retain unaffected units and require a complete independent audit',async()=>{
+  const {store,next}=setup();let ms=now;
+  const ids=['p2s0','p3s0','p4s0','p5s0'];
+  const edits=ids.map(id=>({id,text:articleUnits(native).find(u=>u.id===id).text.replace('다.','다!')}));
+  // Edits must change wording, not just punctuation.
+  for(const e of edits)e.text=e.text.replace(/다!$/u,'다는 점을 확인할 수 있다.');
+  const revised=applyNativeEdits(native,ids.map(id=>({id})),{edits});
+  assert.ok(revised);
+  const batches=[];
+  await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,generate:async(p,prompt)=>{
+    ms+=61000;const data=JSON.parse(prompt.data),phase=modelPromptPhase(prompt);
+    if(phase==='draft')return ok(native);
+    if(phase==='audit')return ok(audit(native,ids));
+    batches.push(data.issues.map(i=>i.id));
+    return ok({edits:edits.filter(e=>data.issues.some(i=>i.id===e.id))});
+  }});
+  assert.deepEqual(batches,[ids.slice(0,3),ids.slice(3)]);
+  assert.equal(next.hybridEditorial.native.jobs[fixture.id].phase,'reaudit');
+  assert.deepEqual(next.ledger.articles[0].article.ko,base.ko);
+  const old=await store.read();
+  await improveNativeArticles({old,next,store,config,clock:()=>ms,generate:async(p,prompt)=>{
+    assert.equal(modelPromptPhase(prompt),'audit');ms+=61000;
+    return ok(audit(revised));
+  }});
+  assert.equal(next.hybridEditorial.native.jobs[fixture.id].phase,'published');
+  assert.deepEqual(next.ledger.articles[0].article.ko,revised);
+});
