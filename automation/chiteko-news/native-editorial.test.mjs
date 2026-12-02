@@ -220,7 +220,7 @@ test('a failed live-comparison rehearsal can retry its pinned evidence after coo
 });
 
 test('requires the forfeited score and both clubs, recognizes named competition, and rejects made-up match details',()=>{
-  const primary={kind:'forfeit',teams:['치주물루 유나이티드 FC','루베 마스터즈 FC'],scoreHomeAway:[3,0],winner:'치주물루 유나이티드 FC',date:'2026-12-01'};
+  const primary={kind:'forfeit',round:'round20',teams:['치주물루 유나이티드 FC','루베 마스터즈 FC'],scoreHomeAway:[3,0],winner:'치주물루 유나이티드 FC',date:'2026-12-01'};
   const facts=[
     {id:'E1',kind:'story',required:true,data:{competition:'NRFA 리그 원'}},
     {id:'E2',kind:'fixture',required:true,data:primary},
@@ -229,7 +229,7 @@ test('requires the forfeited score and both clubs, recognizes named competition,
   ];
   const clean={title:'NRFA 리그 원 치주물루, 루베전 몰수승',subtitle:'',
     paragraphs:['치주물루 유나이티드는 루베 마스터즈를 상대로 3-0 몰수승을 기록했다.',
-    '두 팀은 2026-08-02 맞대결에서 0-0으로 비겼다.',
+    '두 팀은 2026년 8월 2일 열린 맞대결에서 0-0으로 비겼다. 당시 경기는 득점 없이 진행됐으나, 이번 20라운드에서는 몰수 승리로 결과가 갈렸다.',
     '남은 일정을 반영한 모형에서 치주물루의 승격 확률은 2.9%였다. 다른 팀 결과가 맞물린 경우 추가 승점 10점으로 승격하는 조합이 나왔다.']};
   const review=copy=>({missing:['E1'],units:articleUnits(copy).map(u=>({id:u.id,status:'supported',
     refs:[u.id.startsWith('p1')?'E3':u.id.startsWith('p2')?'E4':'E2']}))});
@@ -244,6 +244,11 @@ test('requires the forfeited score and both clubs, recognizes named competition,
     const result=verifyNativeAudit(copy,{facts},review(copy));
     assert.ok(result.issues.some(i=>i.reason===expected||i.reasons?.includes(expected)));
   }
+  const incorrectContrast={...clean,paragraphs:[clean.paragraphs[0],
+    '당시 경기는 0-0으로 끝났으나, 이번 경기는 실제로 진행되지 않았다.',clean.paragraphs[2]]};
+  assert.ok(verifyNativeAudit(incorrectContrast,{facts},review(incorrectContrast)).issues.some(i=>i.reason==='unsupported-forfeit-detail'));
+  const mistakenMargin={...clean,paragraphs:[...clean.paragraphs.slice(0,2),'모형에서 10점의 유리한 점수 차이가 나오는 상황이다.']};
+  assert.ok(verifyNativeAudit(mistakenMargin,{facts},review(mistakenMargin)).issues.some(i=>i.reason==='model-points-as-score-margin'));
   const incomplete={...clean,paragraphs:['치주물루 유나이티드는 루베 마스터즈에 몰수승을 거뒀다.',...clean.paragraphs.slice(1)]};
   assert.ok(verifyNativeAudit(incomplete,{facts},review(incomplete)).issues.some(i=>i.refs?.includes('E2')));
   const guaranteed={...clean,paragraphs:[...clean.paragraphs.slice(0,2),'모형에서 추가 승점 10점이면 승격이 보장된다.']};
