@@ -70,7 +70,10 @@ jobs:
           CHITEKO_PUBLISH_TOKEN: ${{ secrets.CHITEKO_PUBLISH_TOKEN }}
           CHITEKO_EDITORIAL_BENCHMARK: ${{ inputs.editorial_benchmark != 'none' && inputs.editorial_benchmark || '' }}
           CHITEKO_EDITORIAL_BENCHMARK_EDITION: ${{ inputs.editorial_edition }}
-          CHITEKO_EDITORIAL_NATIVE_ENABLED: ${{ vars.CHITEKO_EDITORIAL_NATIVE_ENABLED }}
+          # Owner-approved full rollout. Explicit false (or the existing rollback
+          # flag) stops new native publications; free limits and per-copy audit remain.
+          CHITEKO_EDITORIAL_NATIVE_ENABLED: ${{ vars.CHITEKO_EDITORIAL_NATIVE_ENABLED || 'true' }}
+          CHITEKO_EDITORIAL_NATIVE_RELEASE_MODE: per-article
           CHITEKO_EDITORIAL_NATIVE_REVIEW: ${{ vars.CHITEKO_EDITORIAL_NATIVE_REVIEW }}
           CHITEKO_EDITORIAL_HYBRID_ENABLED: ${{ vars.CHITEKO_EDITORIAL_HYBRID_ENABLED }}
           CHITEKO_EDITORIAL_FREE_LIMITS: ${{ vars.CHITEKO_EDITORIAL_FREE_LIMITS }}

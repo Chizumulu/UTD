@@ -59,6 +59,9 @@ export async function runProduction(env=process.env){
   }
   const rollbackHybrid=env.CHITEKO_EDITORIAL_ROLLBACK==='true';
   const native=env.CHITEKO_EDITORIAL_NATIVE_ENABLED==='true';
+  const releaseState=await store.read();
+  writeLog({event:'chiteko-native-release',enabled:native,mode:env.CHITEKO_EDITORIAL_NATIVE_RELEASE_MODE||'reviewed-suite',
+    rollback:rollbackHybrid,eligible:!rollbackHybrid&&nativeApproved(env,releaseState.state.hybridEditorial,providers)});
   const editorial=!rollbackHybrid && (native?Object.keys(providers).length>=2:
    env.CHITEKO_EDITORIAL_HYBRID_ENABLED==='true'&&Object.keys(providers).length>0)
    ? args=>{

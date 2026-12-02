@@ -934,3 +934,32 @@ test('checkpoint 264: user-confirmed cause is fixture-bound and false allegation
   const otherPlan=nativePlan({...registered,id:another.id,sourceFactId:another.id,sourceFact:another,article:otherArticle},snap,{historical:true});
   assert.equal(otherPlan.facts.find(r=>r.kind==='fixture').data.causeKnown,false);
 });
+
+test('full rollout admits work without a suite digest, but remains opt-in and requires independent free-provider families',()=>{
+  const rollout={CHITEKO_EDITORIAL_NATIVE_ENABLED:'true',CHITEKO_EDITORIAL_NATIVE_RELEASE_MODE:'per-article'};
+  assert.equal(nativeApproved(rollout,undefined,config),true);
+  assert.equal(nativeApproved(rollout,{native:{benchmarks:{}}},config),true);
+  assert.equal(nativeApproved({...rollout,CHITEKO_EDITORIAL_NATIVE_ENABLED:'false'},undefined,config),false);
+  assert.equal(nativeApproved({...rollout,CHITEKO_EDITORIAL_ROLLBACK:'true'},undefined,config),false);
+  assert.equal(nativeApproved({...rollout,CHITEKO_EDITORIAL_NATIVE_RELEASE_MODE:'typo'},undefined,config),false);
+  assert.equal(nativeApproved(rollout,undefined,{groq:config.groq}),false);
+  assert.equal(nativeApproved(rollout,undefined,{gemini:config.gemini,'gemini-lite':config['gemini-lite']}),false);
+  assert.equal(nativeApproved({CHITEKO_EDITORIAL_NATIVE_ENABLED:'true'},undefined,config),false);
+});
+test('full rollout still rejects a fabricated disciplinary allegation despite a supporting model audit',async()=>{
+  const rollout={CHITEKO_EDITORIAL_NATIVE_ENABLED:'true',CHITEKO_EDITORIAL_NATIVE_RELEASE_MODE:'per-article'};
+  assert.equal(nativeApproved(rollout,undefined,config),true);
+  const {store,next}=setup();
+  const falseDraft={...native,subtitle:'상대 부적격 선수 출전으로 징계'};
+  let ms=now;
+  const calls=[];
+  await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,generate:async(provider,prompt)=>{
+    const phase=modelPromptPhase(prompt);calls.push(phase);ms+=61000;
+    if(phase==='draft')return ok(falseDraft);
+    if(phase==='audit')return ok(audit(falseDraft));
+    return {status:'unavailable'};
+  }});
+  assert.ok(calls.includes('audit'));
+  assert.deepEqual(next.ledger.articles[0].article.ko,base.ko);
+  assert.notEqual(next.hybridEditorial.native.jobs[fixture.id].phase,'published');
+});
