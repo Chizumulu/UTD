@@ -316,6 +316,67 @@ test('suite persists its cursor for Cron and model comparison cannot approve or 
   assert.equal(shadow.status,'benchmark-comparison-complete');
   assert.deepEqual(shadow.outcomes.gemini.verdict,shadow.outcomes['gemini-lite'].verdict);
   assert.deepEqual((await store.read()).state.hybridEditorial.native.benchmarks.result,saved);
-  await runNativeSuite({old:await store.read(),store,config,clock:()=>now+122000,generate});
+  await runNativeSuite({old:await store.read(),store,config,clock:()=>now+600000,generate});
   assert.equal((await store.read()).state.hybridEditorial.native.suite.round,2);
+});
+
+
+test('suite automatic routes share durable cooldown, deduplication and checkpoint CAS',async()=>{
+  const {store}=setup();
+  let ms=now,calls=0;
+  const generate=async(_provider,prompt)=>{
+    calls++;
+    const saved=(await store.read()).state.hybridEditorial.native.suite;
+    assert.equal(saved.lastRoundStartedAt,ms);
+    assert.ok(saved.round>=1);
+    return ok(modelPromptPhase(prompt)==='draft'?native:audit());
+  };
+  const run=async(eventKey,start=false)=>runNativeSuite({old:await store.read(),store,config,start,eventKey,clock:()=>ms,generate});
+  assert.equal(await run('site-deployment:1'),null);
+  await run('manual:10',true);
+  const first=await store.read(), count=calls;
+  assert.equal(first.state.hybridEditorial.native.suite.round,1);
+  ms+=599999;
+  assert.equal((await run('schedule-recovery:2')).status,'benchmark-suite-cooldown');
+  assert.equal(calls,count);
+  assert.deepEqual(await store.read(),first);
+  ms++;
+  assert.equal((await run('manual:10',true)).status,'benchmark-suite-duplicate');
+  const stale=await store.read();
+  await run('site-deployment:3');
+  const second=await store.read();
+  assert.equal(second.state.hybridEditorial.native.suite.round,2);
+  assert.deepEqual(second.state.hybridEditorial.native.benchmarks.result,first.state.hybridEditorial.native.benchmarks.result);
+  await assert.rejects(runNativeSuite({old:stale,store,config,eventKey:'schedule:4',clock:()=>ms,generate}),CheckpointConflict);
+  assert.deepEqual(await store.read(),second);
+  ms+=600000;
+  assert.equal((await run('site-deployment:3')).status,'benchmark-suite-duplicate');
+  assert.deepEqual(await store.read(),second);
+  await run('schedule:5');
+  assert.equal((await store.read()).state.hybridEditorial.native.suite.round,3);
+});
+
+test('legacy active suite resumes without resetting drafts or round and survives interrupted claim',async()=>{
+  const {store}=setup();
+  const generate=async(_provider,prompt)=>ok(modelPromptPhase(prompt)==='draft'?native:audit());
+  await runNativeSuite({old:await store.read(),store,config,start:true,clock:()=>now,generate});
+  const saved=await store.read(), state=structuredClone(saved.state);
+  const legacy=state.hybridEditorial.native.suite;
+  delete legacy.lastRoundStartedAt;delete legacy.resumeKeys;
+  state.sequence++;
+  await store.commit(state,{expectedHead:saved.head,expectedSequence:saved.state.sequence});
+  const old=await store.read();
+  let writes=0;
+  const interrupted={read:store.read,commit:async(...args)=>{
+    if(++writes>1)throw Error('interrupted after claim');
+    return store.commit(...args);
+  }};
+  await assert.rejects(runNativeSuite({old,store:interrupted,config,eventKey:'schedule-recovery:12',clock:()=>now+600000,generate}),/interrupted after claim/);
+  const claimed=await store.read(), suite=claimed.state.hybridEditorial.native.suite;
+  assert.equal(suite.round,2);
+  assert.deepEqual(suite.resumeKeys,['schedule-recovery:12']);
+  assert.deepEqual(claimed.state.hybridEditorial.native.benchmarks.result,saved.state.hybridEditorial.native.benchmarks.result);
+  const blocked=await runNativeSuite({old:claimed,store,config,eventKey:'schedule-recovery:12',clock:()=>now+1200000,generate:()=>assert.fail('duplicate call')});
+  assert.equal(blocked.status,'benchmark-suite-duplicate');
+  assert.deepEqual(await store.read(),claimed);
 });
