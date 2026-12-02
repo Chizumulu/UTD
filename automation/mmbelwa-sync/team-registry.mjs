@@ -29,7 +29,9 @@ export const TEAMS = Object.freeze([
   {
     "id": "nrfa-jenda-united",
     "name": "Jenda United FC",
-    "aliases": []
+    "aliases": [
+      "Jenda United"
+    ]
   },
   {
     "id": "nrfa-ekwendeni",
@@ -39,7 +41,9 @@ export const TEAMS = Object.freeze([
   {
     "id": "nrfa-chilumba-barracks",
     "name": "Chilumba Barracks FC",
-    "aliases": []
+    "aliases": [
+      "Chilumba Barracks"
+    ]
   },
   {
     "id": "nrfa-euthini-veterans",
@@ -55,7 +59,9 @@ export const TEAMS = Object.freeze([
   {
     "id": "nrfa-lube-masters",
     "name": "Lube Masters FC",
-    "aliases": []
+    "aliases": [
+      "Lube Masters"
+    ]
   },
   {
     "id": "nrfa-mmbelwa-warriors",
@@ -66,13 +72,16 @@ export const TEAMS = Object.freeze([
     "id": "nrfa-luviri",
     "name": "Luviri FC",
     "aliases": [
-      "Luviri Sundowns FC"
+      "Luviri Sundowns FC",
+      "Luviri Sundowns"
     ]
   },
   {
     "id": "nrfa-mafu-stars",
     "name": "Mafu Stars FC",
-    "aliases": []
+    "aliases": [
+      "MAFU Stars"
+    ]
   },
   {
     "id": "nrfa-raiply",
@@ -88,7 +97,8 @@ export const TEAMS = Object.freeze([
     "id": "nrfa-mzwawa",
     "name": "Mzwawa FC",
     "aliases": [
-      "Mzwazwa FC"
+      "Mzwazwa FC",
+      "Mzwawa Fc"
     ]
   },
   {
@@ -122,7 +132,8 @@ export const TEAMS = Object.freeze([
     "id": "nrfa-air-sport",
     "name": "Air Sport FC",
     "aliases": [
-      "Airsport FC"
+      "Airsport FC",
+      "AirSport FC"
     ]
   },
   {
@@ -143,7 +154,9 @@ export const TEAMS = Object.freeze([
   {
     "id": "nrfa-nad",
     "name": "NAD FC",
-    "aliases": []
+    "aliases": [
+      "NAD"
+    ]
   },
   {
     "id": "nrfa-madede",
@@ -153,7 +166,9 @@ export const TEAMS = Object.freeze([
   {
     "id": "nrfa-euthini-arrows",
     "name": "Euthini Arrows FC",
-    "aliases": []
+    "aliases": [
+      "Euthini Arrows"
+    ]
   },
   {
     "id": "nrfa-chamaliwa",
@@ -166,7 +181,8 @@ export const TEAMS = Object.freeze([
     "aliases": [
       "Chipohlambo FC",
       "Chipohlambo",
-      "Chipohlambo United FC"
+      "Chipohlambo United FC",
+      "Chipohlambo United"
     ]
   },
   {
@@ -191,7 +207,8 @@ export const TEAMS = Object.freeze([
     "id": "nrfa-moyale-reserve",
     "name": "Moyale Reserve FC",
     "aliases": [
-      "Moyale Barracks Rsv"
+      "Moyale Barracks Rsv",
+      "Moyale Reserve"
     ]
   },
   {
@@ -202,7 +219,9 @@ export const TEAMS = Object.freeze([
   {
     "id": "nrfa-masamba-asiyana",
     "name": "Masamba Asiyana FC",
-    "aliases": []
+    "aliases": [
+      "Masamba Asiyana"
+    ]
   },
   {
     "id": "nrfa-blue-spot",
@@ -212,7 +231,9 @@ export const TEAMS = Object.freeze([
   {
     "id": "nrfa-mzuzu-town-rangers",
     "name": "Mzuzu Town Rangers FC",
-    "aliases": []
+    "aliases": [
+      "Mzuzu Tough Rangers"
+    ]
   },
   {
     "id": "nrfa-likoma-united",
@@ -220,7 +241,8 @@ export const TEAMS = Object.freeze([
     "aliases": [
       "Likoma FC",
       "Likoma Utd FC",
-      "Likoma Utd"
+      "Likoma Utd",
+      "Likoma United"
     ]
   },
   {
@@ -249,7 +271,8 @@ export const TEAMS = Object.freeze([
     "id": "nrfa-kazomba-hardknockers",
     "name": "Kazomba Hardknockers FC",
     "aliases": [
-      "Hazomba Hardknockers"
+      "Hazomba Hardknockers",
+      "Kazomba HK"
     ]
   },
   {
@@ -272,7 +295,9 @@ export const TEAMS = Object.freeze([
   {
     "id": "nrfa-mzimba-united",
     "name": "Mzimba United FC",
-    "aliases": []
+    "aliases": [
+      "Mzimba United"
+    ]
   }
 ].map(t=>Object.freeze({...t,aliases:Object.freeze(t.aliases)})));
 
