@@ -8,6 +8,7 @@ import {measureCopy} from './hybrid-copy.mjs';
 
 const DAY=86400000;
 const MAX_CALLS_PER_RUN=4;
+const usesCurrentModels=task=>['writer','editor','verifier'].every(role=>!task[role] || task.models?.[role]===models[task[role]]);
 const makeTask=plan=>({key:plan.key,phase:'draft',calls:[]});
 const terminal=new Set(['published','fallback','accepted']);
 const nowEligible=(calls,phase,provider,now)=>{
@@ -164,7 +165,7 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
   if(!work.length)return old;
   // Try each eligible item until one network chain is started; a quota-blocked long report cannot starve shorter work.
   for(const {entry,plan} of work){
-    if(jobs[entry.id]?.key!==plan.key)jobs[entry.id]={...makeTask(plan),startedAt:clock()};
+    if(jobs[entry.id]?.key!==plan.key || !usesCurrentModels(jobs[entry.id]))jobs[entry.id]={...makeTask(plan),startedAt:clock()};
     const output=await execute({old:{...old,state:{...old.state,hybridEditorial:state}},store,config,plan,scope:'jobs',
       id:entry.id,clock,generate,report});
     if(output.used || output.task.phase==='fallback'){
@@ -198,8 +199,8 @@ export function nativeBenchmarkDigest(state){
   const cases=state?.native?.benchmarks||{};
   const rows=benchmarkCases.map(kind=>cases[kind]);
   if(rows.some(task=>task?.edition!==NATIVE_VERSION||task.phase!=='accepted'||task.writer===task.verifier||
-    task.editor===task.verifier||!task.retention||task.retention.preserved!==task.retention.unchallenged))return null;
-  return fingerprint(rows.map(task=>[task.key,task.models,task.retention.final,task.audit]));
+    task.editor===task.verifier||!usesCurrentModels(task)||!task.retention||task.retention.preserved!==task.retention.unchallenged))return null;
+  return fingerprint([models,rows.map(task=>[task.key,task.models,task.retention.final,task.audit])]);
 }
 export function nativeApproved(env,state,config){
   const digest=nativeBenchmarkDigest(state);
@@ -213,8 +214,9 @@ export async function runNativeBenchmark({old,store,kind,config,report=()=>{},cl
   if(!ledger.snapshot)return {status:'benchmark-awaiting-source',kind};
   const current=jobs[kind];
   const sameEdition=current?.edition===NATIVE_VERSION;
-  if(sameEdition&&current.phase==='accepted')return {status:'benchmark-accepted',kind,digest:nativeBenchmarkDigest(state)};
-  if(sameEdition&&current.phase==='fallback'&&clock()-(current.failedAt??0)<60000){
+  const sameModels=sameEdition&&usesCurrentModels(current);
+  if(sameModels&&current.phase==='accepted')return {status:'benchmark-accepted',kind,digest:nativeBenchmarkDigest(state)};
+  if(sameModels&&current.phase==='fallback'&&clock()-(current.failedAt??0)<60000){
     return {status:'benchmark-retry-cooldown',kind};
   }
   const chooseCase=entries=>entries.map(entry=>({entry,plan:nativePlan(entry,ledger.snapshot,{historical:true})}))
@@ -222,7 +224,7 @@ export async function runNativeBenchmark({old,store,kind,config,report=()=>{},cl
   const plan=sameEdition?current.plan:
     chooseCase(ledger.articles) || chooseCase(comparisonChoices(ledger).map(item=>item.entry));
   if(!plan)return {status:'benchmark-no-case',kind};
-  if(!sameEdition)delete jobs[kind];
+  if(!sameModels)delete jobs[kind];
   else if(current.phase==='fallback'){
     jobs[kind]={...makeTask(plan),plan,edition:NATIVE_VERSION,previousFailures:[
       ...(current.previousFailures||[]),{at:current.failedAt,reason:current.reason,calls:current.calls,
