@@ -11,6 +11,21 @@ export const RELIABILITY_VERSION='3.4.1';
 const AUDIT_PROTOCOL='keyed-verdicts-1';
 const MAX_CALLS_PER_RUN=4;
 const MAX_PUBLICATION_CALLS=8, MAX_ARTICLES_PER_RUN=3, MAX_SCAN=12;
+const draftRepairReasons=new Set(['under-length','over-length','repeated-copy']);
+function draftQualityIssues(copy,reason){
+  const body=articleUnits(copy).filter(unit=>unit.paragraph!==undefined);
+  const seen=new Set();
+  const repetitions=body.filter(unit=>{
+    const key=unit.text.normalize('NFKC').replace(/[\p{P}\s]/gu,'');
+    const repeated=seen.has(key);
+    seen.add(key);
+    return repeated;
+  });
+  const select=reason==='under-length'
+    ? body.filter((unit,i)=>body[i+1]?.paragraph!==unit.paragraph)
+    : [...body].sort((a,b)=>b.text.length-a.text.length);
+  return (reason==='repeated-copy'&&repetitions.length?repetitions:select.slice(0,3)).map(({id})=>({id,reason}));
+}
 const repairBatch=task=>task.issues.slice(task.repairPatch?.length??0,(task.repairPatch?.length??0)+3);
 const usesCurrentModels=task=>['writer','continuation','editor','verifier'].every(role=>!task[role] || task.models?.[role]===models[task[role]]);
 const makeTask=plan=>({key:plan.key,phase:'draft',calls:[],policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION});
@@ -52,10 +67,9 @@ const routeDelay=(rows,id)=>{
   return streak<2?0:recent[0].at+Math.min(30*60000,4*60000*2**(streak-2));
 };
 const splitReport=plan=>plan.type.endsWith('-report')&&plan.minimum>=2000;
-export function providersFor(task,{production=false}={}){
-  const writers=production?['groq','gemini-lite','cloudflare','gemini']:['groq','cloudflare','gemini'];
-  if(task.phase==='expand')return [...new Set([task.writer,...writers])];
-  if(task.phase==='draft')return writers;
+function providersFor(task){
+  if(task.phase==='expand')return [...new Set([task.writer,'groq','gemini-lite','cloudflare','gemini'])];
+  if(task.phase==='draft')return ['groq','gemini-lite','cloudflare','gemini'];
   if(task.phase==='repair')return [...new Set(['groq',task.writer,'cloudflare','gemini','gemini-lite'])]
     .filter(provider=>independent(provider,task.verifier));
   return ['gemini-lite','gemini','cloudflare','groq'].filter(provider=>independent(provider,task.writer,...(task.writers??[]),task.editor,...(task.editors??[])));
@@ -64,18 +78,24 @@ export function providersFor(task,{production=false}={}){
 // Reservation remains the authoritative per-minute, per-day and shared-family guard.
 export function rankNativeRoutes(route,config,usage,now){
   const pressure=id=>{
-    const p=config[id],family=providerFamily(id),window=family==='gemini'?DAY+3600000:DAY;
-    const rows=usage.filter(r=>r.provider===id&&r.at>now-window);
-    const fraction=(used,limit)=>limit?used/Math.floor(limit*0.8):0;
-    const sum=key=>rows.reduce((n,row)=>n+row.units[key],0);
-    return Math.max(fraction(rows.length,p.limits.rpd),fraction(sum('tokens'),p.limits.tpd),fraction(sum('neurons'),p.limits.neurons));
+    const provider=config[id], family=providerFamily(id);
+    const window=family==='gemini'?DAY+3600000:DAY;
+    const recent=usage.filter(row=>row.at>now-window);
+    const ratio=(rows,limits)=>{
+      const fraction=(used,limit)=>limit?used/Math.floor(limit*0.8):0;
+      const sum=key=>rows.reduce((n,row)=>n+row.units[key],0);
+      return Math.max(fraction(rows.length,limits.rpd),fraction(sum('tokens'),limits.tpd),fraction(sum('neurons'),limits.neurons));
+    };
+    const own=ratio(recent.filter(row=>row.provider===id),provider.limits);
+    const shared=provider.sharedLimits&&ratio(recent.filter(row=>providerFamily(row.provider)===family),provider.sharedLimits);
+    return Math.max(own,shared??0);
   };
   return route.map((id,index)=>({id,index,pressure:pressure(id)})).sort((a,b)=>
     Number(a.pressure>=0.85)-Number(b.pressure>=0.85)||a.index-b.index).map(row=>row.id);
 }
 function promptFor(task,plan,id){
   if(task.phase==='draft'||task.phase==='expand')return nativeDraftPrompt(plan,{
-    compact:id==='groq'||id==='gemini-lite'||plan.maximum<=400,partial:task.phase==='draft'&&splitReport(plan),opening:task.phase==='expand'?task.opening:undefined,
+    compact:true,partial:task.phase==='draft'&&splitReport(plan),opening:task.phase==='expand'?task.opening:undefined,
     feedback:task.lengthFeedback?.phase===task.phase?task.lengthFeedback:undefined});
   if(task.phase==='repair')return repairPrompt(task.repairBase??task.original,plan,repairBatch(task));
   return auditPrompt(task.revised||task.original,plan,{keyed:id!=='groq'});
@@ -88,7 +108,7 @@ function outputLimit(task,plan,id){
   if(task.phase==='repair')return Math.min(2200,Math.max(550,repairBatch(task).length*300));
   return Math.min(4500,Math.max(providerFamily(id)==='gemini'?1300:850,articleUnits(task.revised||task.original).length*48+350));
 }
-function acceptResponse(task,phase,id,response,plan){
+function acceptResponse(task,phase,id,response,plan,{salvage=false}={}){
   if(response.status!=='ok')return response.status;
   delete task.responseIssue;
   if(phase==='draft'||phase==='expand'){
@@ -97,7 +117,7 @@ function acceptResponse(task,phase,id,response,plan){
       ?{...task.opening,paragraphs:[...task.opening.paragraphs,...response.draft.paragraphs]}:
       phase==='expand'?null:response.draft;
     const checked=nativeQuality(draft,partial?{...plan,minimum:Math.ceil(plan.minimum/2),maximum:Math.ceil(plan.maximum/2)}:plan);
-    if(checked.reason){
+    if(checked.reason&&!(salvage&&!partial&&draftRepairReasons.has(checked.reason))){
       task.responseIssue=checked.reason;
       task.lengthFeedback={phase,reason:checked.reason,characters:checked.characters??null};
       return 'invalid-response';
@@ -110,7 +130,9 @@ function acceptResponse(task,phase,id,response,plan){
       task.phase='expand';
       return 'accepted';
     }
-    task.original=checked.copy;
+    task.original=checked.copy??draft;
+    if(checked.reason)task.draftQuality=checked.reason;
+    else delete task.draftQuality;
     if(phase==='expand'){
       task.writers=[...new Set([task.writer,id])];
       task.continuation=id;
@@ -167,15 +189,16 @@ function acceptResponse(task,phase,id,response,plan){
   }
   const copy=task.revised||task.original;
   const checked=verifyNativeAudit(copy,plan,response.draft);
+  if(checked.status==='invalid-audit')task.responseIssue=checked.reason;
   task.auditProtocol=AUDIT_PROTOCOL;
   const verification={provider:id,status:checked.status,...(checked.reason?{reason:checked.reason}:{}),...(checked.issues?{issues:checked.issues}:{}),
     ...(checked.covered!==undefined?{covered:checked.covered}:{}),
     ...(checked.status!=='invalid-audit'?{review:response.draft}:{})};
   task[phase==='reaudit'?'reverification':'verification']=verification;
-  if(checked.status==='invalid-audit'){task.responseIssue=checked.reason??'invalid-audit';return 'invalid-response';}
+  if(checked.status==='invalid-audit')return 'invalid-response';
   task.verifier=id;
   task.models.verifier=models[id];
-  if(checked.status==='accepted'){
+  if(checked.status==='accepted'&&!task.draftQuality){
     task.phase='accepted';
     task.quality={...nativeQuality(copy,plan).quality,supported:checked.covered,
       baselineCharacters:measureCopy(plan.base).characters,draftCharacters:measureCopy(task.original).characters,
@@ -196,8 +219,16 @@ function acceptResponse(task,phase,id,response,plan){
     task.repairBase=task.revised;
     task.issues=checked.issues;
   }else{
-    task.issues=checked.issues;
-    task.originalIssues=checked.issues;
+    const pending=new Map((checked.issues??[]).map(issue=>[issue.id,issue]));
+    if(task.draftQuality){
+      for(const issue of draftQualityIssues(copy,task.draftQuality)){
+        const prior=pending.get(issue.id);
+        pending.set(issue.id,prior?{...prior,reasons:[...(prior.reasons??[prior.reason]),issue.reason]}:issue);
+      }
+      delete task.draftQuality;
+    }
+    task.issues=[...pending.values()];
+    task.originalIssues=task.issues;
   }
   delete task.repairPatch;
   task.repairRound=task.editsAccepted??0;
@@ -220,15 +251,35 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
     task.plan??=plan;
     task.edition=NATIVE_VERSION;
   }
-  while(!terminal.has(task.phase)&&used<maxCalls){
+  while(!terminal.has(task.phase)&&(used<maxCalls||task.phase==='deterministic')){
+    if(task.phase==='deterministic'){
+      const {phase,provider,draft}=task.pendingAudit;
+      delete task.pendingAudit;
+      task.phase=phase;
+      const status=acceptResponse(task,phase,provider,{status:'ok',draft},plan);
+      const call=task.calls.at(-1);
+      call.status=status;
+      if(task.responseIssue)call.validation=task.responseIssue;
+      if(retryable.has(status)){
+        const attempts=task.calls.filter(row=>row.provider===provider&&row.phase===phase&&row.round===call.round);
+        call.retryAt=clock()+retryDelay(attempts.length);
+        task.wait={phase,reason:status,retryAt:call.retryAt};
+      }else delete task.wait;
+      const verification=task[phase==='audit'?'verification':'reverification'];
+      report({event:'chiteko-native-verification',scope,id,phase:'deterministic',provider,status,
+        validation:call.validation??null,verification:{status:verification.status,reason:verification.reason??null,issues:verification.issues??[]}});
+      old=await commitEditorialState(store,old,state);
+      continue;
+    }
     const phase=task.phase;
-    let route=providersFor(task,{production:scope==='jobs'}).filter(provider=>config[provider] &&
+    let route=providersFor(task).filter(provider=>config[provider] &&
       (!['draft','expand'].includes(phase) || Object.keys(config).some(other=>independent(other,provider,task.writer))) &&
       (phase!=='repair'||Object.keys(config).some(other=>independent(other,provider,task.writer,...(task.writers??[]),...(task.editors??[])))));
-    if(scope==='jobs')route=rankNativeRoutes(route,config,state.usage,clock());
+    route=rankNativeRoutes(route,config,state.usage,clock());
     if(task.calls.length>=12){finishTask(task,phase+'-retry-budget-exhausted');break;}
     if(!route.length){
       if(clock()-(task.startedAt??clock())>=2*DAY)finishTask(task,phase+'-no-independent-route');
+      else task.wait={phase,reason:'no-independent-route',retryAt:null};
       break;
     }
     let called=false, fitsAccount=false, eligible=false;
@@ -288,7 +339,12 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       ({old,state}=result);
       jobs=state.native[scope];
       task=jobs[id];
-      const status=acceptResponse(task,phase,provider,result.response,plan);
+      const isAudit=['audit','reaudit'].includes(phase)&&result.response.status==='ok';
+      if(isAudit){
+        task.pendingAudit={phase,provider,draft:result.response.draft};
+        task.phase='deterministic';
+      }
+      const status=isAudit?'accepted':acceptResponse(task,phase,provider,result.response,plan,{salvage:scope==='jobs'});
       task.calls.at(-1).status=status;
       const call=task.calls.at(-1);
       call.tokens=result.response.tokens??null;
@@ -296,13 +352,15 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       if(retryable.has(status))call.retryAt=clock()+Math.max(retryDelay(attempts.length+1),result.response.pauseMs??0);
       if(result.response.diagnostic)call.diagnostic=result.response.diagnostic;
       if(result.response.status==='ok'&&task.responseIssue)call.validation=task.responseIssue;
-      if(task.lengthFeedback?.phase===phase)call.qualityFeedback={...task.lengthFeedback};
       if(retryable.has(status))task.wait={phase,reason:status,retryAt:call.retryAt};
       else delete task.wait;
-      const verification=result.response.status==='ok'?(phase==='audit'?task.verification:phase==='reaudit'?task.reverification:null):null;
-      report({event:'chiteko-native-attempt',scope,id,phase,provider,status,retryAt:call.retryAt??null,tokens:result.response.tokens??null,
-        diagnostic:call.diagnostic??null,validation:call.validation??null,qualityFeedback:call.qualityFeedback??null,
-        verification:verification?{status:verification.status,reason:verification.reason??null,issues:verification.issues??[]}:null});
+      old=await commitEditorialState(store,old,state);
+      report({event:'chiteko-native-attempt',scope,id,phase,provider,status:isAudit?'awaiting-deterministic':status,
+        retryAt:call.retryAt??null,tokens:result.response.tokens??null,inputTokens:result.response.input??null,
+        outputTokens:result.response.output??null,
+        promptBytes:Buffer.byteLength(prompt.system)+Buffer.byteLength(prompt.data)+
+          (prompt.schema?Buffer.byteLength(JSON.stringify(prompt.schema)):0),
+        diagnostic:call.diagnostic??null,validation:call.validation??task.draftQuality??null});
       break;
     }
     if(!called){
@@ -322,7 +380,7 @@ export function nativeRewritePlan(ledger,{firstPublished={}}={}){
     const plan=nativePlan(entry,ledger.snapshot,{historical:true});
     const old=measureCopy(entry.hybrid?.baseline||entry.article.ko);
     const current=measureCopy(entry.article.ko);
-    const accepted=entry.hybrid?.edition===NATIVE_VERSION&&entry.hybrid.key===plan?.key;
+    const accepted=entry.hybrid?.edition===NATIVE_VERSION&&[plan?.key,plan?.previousPolicyKey].includes(entry.hybrid.key);
     return {id:entry.id,status:accepted?'native-published':plan?'eligible':'source-review',firstAcceptedAt:entry.publishedAt,
       firstPublishedAt:firstPublished[entry.id]??null,latestUpdate:entry.updatedAt,important:!!entry.article.club&&!['schedule','video','video-update','lineup'].includes(entry.article.type),
       desired:plan?.desired??null,exception:plan?.sparse?'limited-evidence':plan?null:'unavailable-or-changed-evidence',
@@ -339,98 +397,121 @@ export function rewriteSummary(rows){
     qualifiedShortCurrent:rate(qualified,'current'),majorEvidenceExceptions:major.length-qualified.length};
 }
 
-// Reuse only an exactly bound source plan and a structurally valid original.
- // Old policy audits and edits are never grandfathered into publication.
-export function recoverNativeTask(existing,plan,now){
-  if(!existing)return {...makeTask(plan),startedAt:now};
-  if(existing.key===plan.key&&existing.policy===NATIVE_POLICY&&usesCurrentModels(existing)&&
-     !['published','fallback'].includes(existing.phase)){
-    return {...existing,reliability:RELIABILITY_VERSION};
-  }
-  const prior={policy:existing.policy,reliability:existing.reliability,key:existing.key,phase:existing.phase,
-    original:existing.original??null,revised:existing.revised??null,opening:existing.opening??null,calls:existing.calls};
-  const task={...makeTask(plan),startedAt:now,previousAttempt:prior};
-  if(existing.policy==='factual-precision-3.3.2'&&existing.key===plan.previousPolicyKey&&
-     existing.original&&existing.writer&&usesCurrentModels(existing)&&!nativeQuality(existing.original,plan).reason){
-    task.original=existing.original;
-    task.writer=existing.writer;
-    task.writers=existing.writers??[existing.writer];
-    task.models={writer:models[existing.writer]};
-    if(existing.continuation){task.continuation=existing.continuation;task.models.continuation=models[existing.continuation];}
-    task.phase='audit';
-    task.recoveredFrom=existing.reliability??existing.policy;
+export function restorePublicationTask(existing,plan,now){
+  if(!existing)return makeTask(plan);
+  const sameEvidence=existing.key===plan.key&&existing.policy===NATIVE_POLICY;
+  if(sameEvidence&&existing.reliability===RELIABILITY_VERSION&&existing.phase!=='fallback')return existing;
+  const task={...existing,key:plan.key,policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION};
+  if(sameEvidence&&usesCurrentModels(task)&&task.phase!=='fallback')return task;
+  // The previous copy remains the repair base even when evidence or the model route changes.
+  // The current evidence and a fresh independent audit are required before release.
+  task.previousAttempt={policy:existing.policy,phase:existing.phase,reason:existing.reason??null,calls:existing.calls,
+    original:existing.original??null,revised:existing.revised??null,opening:existing.opening??null};
+  task.calls=[];
+  task.startedAt=now;
+  for(const key of ['reason','wait','reopenAt','pendingAudit','repairPatch','audit','verification','reverification','responseIssue',
+    'repairBase','repairRound','originalIssues','issues','retention','quality','editsAccepted'])delete task[key];
+  // A revised copy carries the original edit history. Resume its review on a
+  // reliability-only upgrade; an evidence refresh must recheck the preserved original.
+  const evidenceMatch=sameEvidence||
+    existing.policy==='factual-precision-3.3.2'&&existing.key===plan.previousPolicyKey;
+  if(evidenceMatch&&existing.revised&&existing.originalIssues){
+    Object.assign(task,{phase:'reaudit',originalIssues:existing.originalIssues,editsAccepted:0});
+  }else{
+    delete task.revised;
+    const quality=task.original&&nativeQuality(task.original,plan).reason;
+    if(draftRepairReasons.has(quality))task.draftQuality=quality;
+    else delete task.draftQuality;
+    task.phase=task.original?'audit':task.opening?'expand':'draft';
   }
   return task;
 }
-export function nativeQueueOrder(work,jobs,at){
-  const last=id=>Math.max(jobs[id]?.lastScannedAt??0,jobs[id]?.calls?.at(-1)?.at??0);
-  const order=(a,b)=>last(a.entry.id)-last(b.entry.id)||Number(b.entry.updatedAt===at)-Number(a.entry.updatedAt===at)||
-    Number(b.entry.article.club)-Number(a.entry.article.club)||b.entry.article.points-a.entry.article.points||a.entry.id.localeCompare(b.entry.id);
-  const accepted=[],recovery=[],fresh=[];
-  for(const item of work){
-    const job=jobs[item.entry.id],phase=job?.phase;
-    (phase==='accepted'?accepted:['repair','reaudit','audit','expand'].includes(phase)?recovery:fresh).push(item);
-  }
-  accepted.sort(order);recovery.sort(order);fresh.sort(order);
-  const result=[...accepted];
-  // Alternate resume and draft lanes; oldest-first inside each lane.
-  while(recovery.length||fresh.length){
-    if(recovery.length)result.push(recovery.shift());
-    if(fresh.length)result.push(fresh.shift());
-  }
-  return result;
-}
+
+const queueStage=phase=>({
+  accepted:'publication',deterministic:'deterministic',repair:'correction',
+  audit:'independent-audit',reaudit:'independent-audit',draft:'writing',expand:'writing'
+})[phase];
+
 export async function improveNativeArticles({old,next,store,config,clock=Date.now,generate=generateDraft,report=()=>{}}){
   const at=next.stage.generatedAt;
+  const now=clock();
   let state=stateOf(old), jobs=editorialState(state).jobs;
-  const work=nativeQueueOrder(next.ledger.articles.map(entry=>({entry,plan:nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at})}))
+  const work=next.ledger.articles.map(entry=>({entry,plan:nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at})}))
     .filter(({entry,plan})=>plan&&entry.hybrid?.edition!==NATIVE_VERSION&&
       !(jobs[entry.id]?.key===plan.key&&jobs[entry.id]?.policy===NATIVE_POLICY&&
-        jobs[entry.id]?.reliability===RELIABILITY_VERSION&&['published','fallback'].includes(jobs[entry.id].phase))),jobs,at);
+        jobs[entry.id]?.reliability===RELIABILITY_VERSION&&
+        (jobs[entry.id].phase==='published'||jobs[entry.id].phase==='fallback'&&
+          (!jobs[entry.id].reopenAt||jobs[entry.id].reopenAt>now))));
+  const queues={publication:[],deterministic:[],correction:[],'independent-audit':[],writing:[]};
+  for(const row of work){
+    row.task=restorePublicationTask(jobs[row.entry.id],row.plan,now);
+    queues[queueStage(row.task.phase)??'writing'].push(row);
+  }
+  const last=task=>Math.max(task.lastScannedAt??0,task.calls.at(-1)?.at??0);
+  for(const queue of Object.values(queues))queue.sort((a,b)=>{
+    const overdue=row=>now-(row.task.queuedAt??Date.parse(row.entry.publishedAt))>=DAY;
+    return Number(overdue(b))-Number(overdue(a))||
+      (overdue(a)?last(a.task)-last(b.task):0)||
+      Number(b.entry.article.club)-Number(a.entry.article.club)||last(a.task)-last(b.task)||
+      b.entry.article.points-a.entry.article.points||a.entry.id.localeCompare(b.entry.id);
+  });
+  const queueDepth=Object.fromEntries(Object.entries(queues).map(([stage,rows])=>[stage,rows.length]));
+  const {publication,deterministic,correction,writing}=queues;
+  const audits=queues['independent-audit'];
+  // Keep one opportunity per model-backed stage when all three are waiting.
+  const reserved=correction.length+audits.length>=MAX_ARTICLES_PER_RUN?writing.shift():null;
+  const modelReady=[...correction.slice(0,1),...audits.slice(0,1),...correction.slice(1),...audits.slice(1)];
+  if(reserved)modelReady.splice(MAX_ARTICLES_PER_RUN-1,0,reserved);
+  const ready=[...publication,...deterministic,...modelReady,...writing];
   let used=0, served=0, scanned=0;
   const staged=[];
-  for(const {entry,plan} of work){
-    if(used>=MAX_PUBLICATION_CALLS||served>=MAX_ARTICLES_PER_RUN||scanned>=MAX_SCAN)break;
+  for(const {entry,plan,task:plannedTask} of ready){
+    if(scanned>=MAX_SCAN)break;
+    if(!['accepted','deterministic'].includes(plannedTask.phase)&&(used>=MAX_PUBLICATION_CALLS||served>=MAX_ARTICLES_PER_RUN))continue;
     scanned++;
-    const existing=jobs[entry.id];
-    if(existing?.key!==plan.key||existing?.policy!==NATIVE_POLICY||existing?.reliability!==RELIABILITY_VERSION||!usesCurrentModels(existing)){
-      jobs[entry.id]=recoverNativeTask(existing,plan,clock());
-    }
-    jobs[entry.id].lastScannedAt=clock();
+    const task=jobs[entry.id]=plannedTask;
+    task.queuedAt??=now;
+    task.lastScannedAt=clock();
+    const held=reserved&&reserved.entry.id!==entry.id&&served<MAX_ARTICLES_PER_RUN-1?1:0;
     const output=await execute({old:{...old,state:{...old.state,hybridEditorial:state}},store,config,plan,scope:'jobs',
-      id:entry.id,clock,generate,report,maxCalls:Math.min(MAX_CALLS_PER_RUN,MAX_PUBLICATION_CALLS-used),preparedArticles:next.ledger.articles});
+      id:entry.id,clock,generate,report,maxCalls:Math.min(MAX_CALLS_PER_RUN,MAX_PUBLICATION_CALLS-used-held),preparedArticles:next.ledger.articles});
     old=output.old;state=output.state;jobs=editorialState(state).jobs;
     used+=output.used;
-    if(output.used||['fallback','accepted'].includes(output.task.phase)){
-      served++;
-      if(output.task.phase==='accepted'){
-        const task=output.task, copy=task.revised||task.original;
-        // Fail closed at the public revision boundary; do not trust a task's
-        // accepted label alone, especially when resuming stored work.
-        if(task.key!==plan.key||task.policy!==NATIVE_POLICY||task.reliability!==RELIABILITY_VERSION||
-          !task.verifier||!task.writer||!independent(task.verifier,task.writer,...(task.writers??[]),task.editor,...(task.editors??[]),task.continuation)||
-          !usesCurrentModels(task)||nativeQuality(copy,plan).reason||
-          verifyNativeAudit(copy,plan,task.audit).status!=='accepted'){
-          finishTask(task,'publication-verification-failed');
-        }else if(!task.retention||task.retention.preserved!==task.retention.unchallenged||task.retention.paragraphsBefore!==task.retention.paragraphsAfter||
-          task.retention.final!==fingerprint(copy)){
-          finishTask(task,'unaffected-copy-changed');
-        }else{
-          appendRevision(entry,copy,at);
-          entry.hybrid={edition:NATIVE_VERSION,key:plan.key,output:fingerprint(copy),baseline:plan.base,
-            provider:task.writer,models:task.models,quality:task.quality,retention:task.retention};
-          // Persist accepted until the ledger revision is committed atomically.
-          staged.push(entry.id);
-        }
+    if(output.used)served++;
+    const finished=output.task;
+    if(finished.phase==='accepted'){
+      const copy=finished.revised||finished.original;
+      // The deterministic check is replayed at the publication boundary.
+      if(finished.key!==plan.key||finished.policy!==NATIVE_POLICY||finished.reliability!==RELIABILITY_VERSION||
+        !finished.verifier||!finished.writer||!independent(finished.verifier,finished.writer,...(finished.writers??[]),finished.editor,
+          ...(finished.editors??[]),finished.continuation)||
+        finished.models?.verifier!==models[finished.verifier]||!finished.models?.writer||nativeQuality(copy,plan).reason||
+        verifyNativeAudit(copy,plan,finished.audit).status!=='accepted'){
+        finishTask(finished,'publication-verification-failed');
+      }else if(!finished.retention||finished.retention.preserved!==finished.retention.unchallenged||
+        finished.retention.paragraphsBefore!==finished.retention.paragraphsAfter||finished.retention.final!==fingerprint(copy)){
+        finishTask(finished,'unaffected-copy-changed');
+      }else{
+        appendRevision(entry,copy,at);
+        entry.hybrid={edition:NATIVE_VERSION,key:plan.key,output:fingerprint(copy),baseline:plan.base,
+          provider:finished.writer,models:finished.models,quality:finished.quality,retention:finished.retention};
+        staged.push(entry.id);
       }
-      // A crash before final publication can resume accepted work without another API call.
-      old=await commitEditorialState(store,old,state);
     }
+    report({event:'chiteko-native-article',id:entry.id,stage:queueStage(finished.phase)??finished.phase,
+      reason:finished.reason??finished.wait?.reason??null,retryAt:finished.wait?.retryAt??null});
+    // Persist local transitions independently from the public ledger commit.
+    if(finished.phase==='fallback'&&(finished.reason.endsWith('-no-independent-route')||
+      /-(?:failed|wait-expired|retry-budget-exhausted)$/u.test(finished.reason)&&
+      finished.calls.some(call=>['quota','unavailable','reserved','deferred'].includes(call.status)))){
+      finished.reopenAt=Math.max(now+DAY,...finished.calls.map(call=>call.retryAt??0));
+    }
+    if(finished.phase==='fallback')old=await commitEditorialState(store,old,state);
   }
   if(scanned){
     for(const id of staged)jobs[id].phase='published';
     next.hybridEditorial=state;
-    report({event:'chiteko-native-queue',scanned,served,calls:used,staged:staged.length,remaining:Math.max(0,work.length-scanned)});
+    report({event:'chiteko-native-queue',scanned,served,calls:used,staged:staged.length,remaining:work.length-scanned,queueDepth});
   }
   return old;
 }

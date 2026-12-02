@@ -27,6 +27,7 @@ export function productionConfig(env){
 }
 export async function runProduction(env=process.env){
  const cfg=productionConfig(env);if(!cfg)return {status:'disabled'};
+ const startedAt=Date.now();
  const trigger=await publicationTrigger(env);
  console.log(JSON.stringify({event:'chiteko-publication-trigger',...trigger}));
  if(trigger.mode==='skip')return {status:'skipped'};
@@ -51,11 +52,6 @@ export async function runProduction(env=process.env){
    }
    const benchmark=env.CHITEKO_EDITORIAL_BENCHMARK_EDITION==='legacy'?runHybridBenchmark:runNativeBenchmark;
    return await benchmark({old:await store.read(),store,kind:env.CHITEKO_EDITORIAL_BENCHMARK,config:providers,report:writeLog});
-  }
-  const suiteKey=nativeSuiteResumeKey(trigger,env);
-  if(suiteKey){
-   const old=await store.read();
-   if(old.state.hybridEditorial?.native?.suite?.active)await runNativeSuite({old,store,config:providers,report:writeLog,eventKey:suiteKey});
   }
   const rollbackHybrid=env.CHITEKO_EDITORIAL_ROLLBACK==='true';
   const native=env.CHITEKO_EDITORIAL_NATIVE_ENABLED==='true';
@@ -92,6 +88,13 @@ export async function runProduction(env=process.env){
   const outcome=await runBoundedPublication(options);
   console.log(JSON.stringify({event:'chiteko-publication-outcome',...outcome}));
   if(outcome.status==='waiting-receipt')console.log('::warning::Chiteko publication reserved without a verified public receipt');
+  const suiteKey=nativeSuiteResumeKey(trigger,env);
+  // Reserve the initial run time and provider capacity for actual publication.
+  // A slow production cycle leaves the durable evaluation cursor untouched.
+  if(suiteKey&&Date.now()-startedAt<6*60000){
+   const old=await store.read();
+   if(old.state.hybridEditorial?.native?.suite?.active)await runNativeSuite({old,store,config:providers,report:writeLog,eventKey:suiteKey});
+  }
   return outcome;
  }finally{
   for(const k of keys){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}

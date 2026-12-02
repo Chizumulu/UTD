@@ -309,11 +309,12 @@ test('uses provider-supported audit schema and reserves its serialized input',as
 test('Lite and Flash share the project budget and project cooldown without sharing 503 pauses',()=>{
   const cfg=providerConfig(env,now), lite=cfg['gemini-lite'];
   assert.equal(lite.key,cfg.gemini.key);
-  const units={input:20000,output:100,tokens:20100,neurons:1};
+  assert.deepEqual(lite.limits,cfg.gemini.limits);
+  const units={input:3000,output:100,tokens:3100,neurons:1};
   const row={provider:'gemini',at:now-1000,pauseUntil:now+5000,units};
   assert.equal(fitsFreeLimit(lite,[row],units,now),true);
   assert.equal(fitsFreeLimit(lite,[{...row,sharedPauseUntil:now+5000}],units,now),false);
-  assert.equal(fitsFreeLimit(lite,Array.from({length:10},()=>row),units,now),false);
+  assert.equal(fitsFreeLimit(lite,Array.from({length:12},()=>row),units,now),false);
 });
 test('strict Cloudflare parsing rejects duplicate verdicts and only repairs a whole JSON fence',async()=>{
   assert.throws(()=>parseEditorialJson('{"units":{"p1":{"status":"reject","status":"supported"}}}'),SyntaxError);

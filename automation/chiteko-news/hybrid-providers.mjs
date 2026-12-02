@@ -21,11 +21,12 @@ export function providerConfig(env, now = Date.now()) {
   catch { return {}; }
   const keys = {groq:env.GROQ_API_KEY,cloudflare:env.CLOUDFLARE_AI_TOKEN,gemini:env.GEMINI_API_KEY};
   return Object.fromEntries(Object.entries(caps).flatMap(([id, maxima]) => {
-    // Both Gemini models use the same confirmed free, exclusive project. Lite's
-    // ceiling is the project limit reviewed for this rollout, unless lowered in JSON.
+    // Both Gemini models share a confirmed free, exclusive project. Without a
+    // separate Lite attestation, never infer a higher ceiling from project defaults.
     const project = confirmed?.gemini;
     const proof = id==='gemini-lite' ? (confirmed?.[id] ?? (project?.model===models.gemini ?
-      {...project,...geminiSharedCaps,model:editorialModels[id]} : null)) : confirmed?.[id];
+      {...project,...Object.fromEntries(Object.entries(caps.gemini).map(([key,max])=>[key,Math.min(max,project[key])])),
+        model:editorialModels[id]} : null)) : confirmed?.[id];
     const family=providerFamily(id);
     const shared=confirmed?.geminiShared??geminiSharedCaps;
     if(family==='gemini'&&(project?.model!==models.gemini||project?.free!==true||project?.exclusive!==true||
