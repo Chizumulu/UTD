@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {inspectPublicationSchedule} from './schedule-monitor.mjs';
 const repo='Chizumulu/UTD',workflow='.github/workflows/deploy-pages.yml';
 const monitor='.github/workflows/chiteko-news-schedule-monitor.yml';
+const recoverySources=new Set(['.github/workflows/mmbelwa-discovery.yml']);
 const sha=s=>typeof s==='string'&&/^[a-f0-9]{40}$/.test(s);
 const skip=reason=>({mode:'skip',reason});
 export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON.parse(readFileSync(path,'utf8')),now=Date.now()}={}){
@@ -16,11 +17,13 @@ export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON
  if(payload?.action!=='completed'||payload.repository?.full_name!==repo||
   run?.head_repository?.full_name!==repo||run.head_branch!=='main'||run.status!=='completed'||!sha(run.head_sha)||
   !Number.isSafeInteger(run.id)||run.id<=0)return skip('untrusted-deployment');
- if(run.path===monitor){
+ if(run.path===monitor||recoverySources.has(run.path)){
   const completed=Date.parse(run.updated_at);
-  if(run.event!=='schedule'||run.conclusion!=='failure'||!(now-completed>=0&&now-completed<15*60000))return skip('untrusted-schedule-monitor');
+  const validConclusion=run.path===monitor?run.conclusion==='failure':['success','failure'].includes(run.conclusion);
+  if(run.event!=='schedule'||!validConclusion||!(now-completed>=0&&now-completed<15*60000))return skip('untrusted-schedule-monitor');
   const health=await inspectPublicationSchedule({token:env.GITHUB_TOKEN,fetcher,now});
-  return health.status==='delayed'||health.status==='failed'
+  // Do not recover from unavailable/unverified API evidence or an active primary schedule.
+  return ['delayed','failed'].includes(health.status)
    ?{mode:'full',reason:'schedule-recovery',sourceRunId:run.id}:skip('scheduled-run-recovered-or-unverified');
  }
  if(run.path!==workflow||run.conclusion!=='success'||!['push','workflow_dispatch'].includes(run.event))return skip('untrusted-deployment');

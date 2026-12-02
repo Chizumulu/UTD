@@ -178,3 +178,17 @@ test('suite automatic resume only accepts verified full schedule, deployment and
  assert.equal(nativeSuiteResumeKey({mode:'full',reason:'workflow_dispatch'},{GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_RUN_ID:'100'}),null);
  assert.equal(nativeSuiteResumeKey({mode:'full',reason:'schedule'},{GITHUB_EVENT_NAME:'schedule'}),null);
 });
+
+test('3.4 trusted independent cup schedule provides recovery, but cannot self-trigger or accept untrusted events',async()=>{
+ const now=Date.parse('2026-12-03T01:00:00Z');
+ const run={id:456,path:'.github/workflows/mmbelwa-discovery.yml',head_repository:{full_name:deployRepo},head_branch:'main',status:'completed',conclusion:'success',event:'schedule',head_sha:deploySha,updated_at:new Date(now-60000).toISOString()};
+ const delayed=[{event:'schedule',head_branch:'main',created_at:new Date(now-3600000).toISOString(),status:'completed',conclusion:'success'}];
+ const invoke=(patch={},workflow_runs=delayed)=>publicationTrigger({GITHUB_EVENT_NAME:'workflow_run',GITHUB_TOKEN:'test-token'},{now,readEvent:()=>({action:'completed',repository:{full_name:deployRepo},workflow_run:{...run,...patch}}),fetcher:async()=>Response.json({workflow_runs})});
+ assert.equal((await invoke()).reason,'schedule-recovery');
+ assert.equal((await invoke({},[])).mode,'skip');
+ assert.equal((await invoke({event:'pull_request'})).mode,'skip');
+ assert.equal((await invoke({path:'.github/workflows/chiteko-news-production.yml'})).mode,'skip');
+ assert.equal((await invoke({updated_at:new Date(now-3600000).toISOString()})).mode,'skip');
+ assert.equal((await invoke({head_repository:{full_name:'fork/UTD'}})).mode,'skip');
+ assert.equal((await invoke({},[{event:'schedule',head_branch:'main',created_at:new Date(now-60000).toISOString(),status:'in_progress'}])).mode,'skip');
+});

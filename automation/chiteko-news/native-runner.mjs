@@ -7,9 +7,11 @@ import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POL
 import {measureCopy} from './hybrid-copy.mjs';
 
 const DAY=86400000;
-export const RELIABILITY_VERSION='3.3.2';
+export const RELIABILITY_VERSION='3.4';
 const AUDIT_PROTOCOL='keyed-verdicts-1';
 const MAX_CALLS_PER_RUN=4;
+const MAX_PUBLICATION_CALLS=8, MAX_ARTICLES_PER_RUN=3, MAX_SCAN=12;
+const repairBatch=task=>task.issues.slice(task.repairPatch?.length??0,(task.repairPatch?.length??0)+3);
 const usesCurrentModels=task=>['writer','continuation','editor','verifier'].every(role=>!task[role] || task.models?.[role]===models[task[role]]);
 const makeTask=plan=>({key:plan.key,phase:'draft',calls:[],policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION});
 const terminal=new Set(['published','fallback','accepted']);
@@ -53,15 +55,28 @@ const splitReport=plan=>plan.type.endsWith('-report')&&plan.minimum>=2000;
 function providersFor(task){
   if(task.phase==='expand')return [...new Set([task.writer,'groq','cloudflare','gemini'])];
   if(task.phase==='draft')return ['groq','cloudflare','gemini'];
-  if(task.phase==='repair')return [...new Set(['groq',task.writer,'cloudflare','gemini'])]
+  if(task.phase==='repair')return [...new Set(['groq',task.writer,'cloudflare','gemini','gemini-lite'])]
     .filter(provider=>independent(provider,task.verifier));
   return ['gemini-lite','gemini','cloudflare','groq'].filter(provider=>independent(provider,task.writer,...(task.writers??[]),task.editor,...(task.editors??[])));
+}
+// Preserve role preference unless a provider is close to its internal daily cap.
+// Reservation remains the authoritative per-minute, per-day and shared-family guard.
+export function rankNativeRoutes(route,config,usage,now){
+  const pressure=id=>{
+    const p=config[id],family=providerFamily(id),window=family==='gemini'?DAY+3600000:DAY;
+    const rows=usage.filter(r=>r.provider===id&&r.at>now-window);
+    const fraction=(used,limit)=>limit?used/Math.floor(limit*0.8):0;
+    const sum=key=>rows.reduce((n,row)=>n+row.units[key],0);
+    return Math.max(fraction(rows.length,p.limits.rpd),fraction(sum('tokens'),p.limits.tpd),fraction(sum('neurons'),p.limits.neurons));
+  };
+  return route.map((id,index)=>({id,index,pressure:pressure(id)})).sort((a,b)=>
+    Number(a.pressure>=0.85)-Number(b.pressure>=0.85)||a.index-b.index).map(row=>row.id);
 }
 function promptFor(task,plan,id){
   if(task.phase==='draft'||task.phase==='expand')return nativeDraftPrompt(plan,{
     compact:id==='groq',partial:task.phase==='draft'&&splitReport(plan),opening:task.phase==='expand'?task.opening:undefined,
     feedback:task.lengthFeedback?.phase===task.phase?task.lengthFeedback:undefined});
-  if(task.phase==='repair')return repairPrompt(task.repairBase??task.original,plan,task.issues);
+  if(task.phase==='repair')return repairPrompt(task.repairBase??task.original,plan,repairBatch(task));
   return auditPrompt(task.revised||task.original,plan,{keyed:id!=='groq'});
 }
 function outputLimit(task,plan,id){
@@ -69,7 +84,7 @@ function outputLimit(task,plan,id){
     const target=splitReport(plan)?Math.ceil(plan.maximum/2):plan.maximum;
     return Math.min(id==='groq'?3500:6100,Math.max(850,Math.ceil(target*1.15)+300));
   }
-  if(task.phase==='repair')return Math.min(2200,Math.max(550,task.issues.length*300));
+  if(task.phase==='repair')return Math.min(2200,Math.max(550,repairBatch(task).length*300));
   return Math.min(4500,Math.max(providerFamily(id)==='gemini'?1300:850,articleUnits(task.revised||task.original).length*48+350));
 }
 function acceptResponse(task,phase,id,response,plan){
@@ -107,7 +122,24 @@ function acceptResponse(task,phase,id,response,plan){
     return 'accepted';
   }
   if(phase==='repair'){
-    const revised=applyNativeEdits(task.repairBase??task.original,task.issues,response.draft);
+    const baseCopy=task.repairBase??task.original, batch=repairBatch(task);
+    const partial=applyNativeEdits(baseCopy,batch,response.draft);
+    if(!partial){
+      task.responseIssue='invalid-targeted-edit';return 'invalid-response';
+    }
+    const priorUnits=new Map(articleUnits(baseCopy).map(u=>[u.id,u.text]));
+    const untouchedIssues=new Set(localNativeIssues(baseCopy,plan).filter(i=>!batch.some(b=>b.id===i.id)).map(i=>priorUnits.get(i.id)));
+    const partialUnits=new Map(articleUnits(partial).map(u=>[u.id,u.text]));
+    if(localNativeIssues(partial,plan).some(i=>!untouchedIssues.has(partialUnits.get(i.id)))){
+      task.responseIssue='edit-factual-conflict';return 'invalid-response';
+    }
+    const accumulated=[...(task.repairPatch??[]),...response.draft.edits];
+    if(accumulated.length<task.issues.length){
+      task.repairPatch=accumulated;
+      task.editors=[...new Set([...(task.editors??[]),id])];
+      return 'accepted';
+    }
+    const revised=applyNativeEdits(baseCopy,task.issues,{edits:accumulated});
     const quality=revised&&nativeQuality(revised,plan);
     if(!revised||quality.reason){
       task.responseIssue=quality?.reason??'invalid-targeted-edit';
@@ -123,6 +155,7 @@ function acceptResponse(task,phase,id,response,plan){
       task.responseIssue='edit-factual-conflict';
       return 'invalid-response';
     }
+    delete task.repairPatch;
     task.revised=revised;
     task.editor=id;
     task.editors=[...new Set([...(task.editors??[]),id])];
@@ -165,6 +198,7 @@ function acceptResponse(task,phase,id,response,plan){
     task.issues=checked.issues;
     task.originalIssues=checked.issues;
   }
+  delete task.repairPatch;
   task.repairRound=task.editsAccepted??0;
   task.phase='repair';
   return 'rejected';
@@ -175,7 +209,7 @@ function finishTask(task,reason){
   delete task.wait;
 }
 
-async function execute({old,store,config,plan,scope,id,clock,generate,report}){
+async function execute({old,store,config,plan,scope,id,clock,generate,report,maxCalls=MAX_CALLS_PER_RUN,preparedArticles=[]}){
   let state=stateOf(old), used=0;
   let jobs=editorialState(state)[scope];
   jobs[id]??=makeTask(plan);
@@ -185,10 +219,12 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report}){
     task.plan??=plan;
     task.edition=NATIVE_VERSION;
   }
-  while(!terminal.has(task.phase)&&used<MAX_CALLS_PER_RUN){
+  while(!terminal.has(task.phase)&&used<maxCalls){
     const phase=task.phase;
-    const route=providersFor(task).filter(provider=>config[provider] &&
-      (!['draft','expand'].includes(phase) || Object.keys(config).some(other=>independent(other,provider,task.writer))));
+    let route=providersFor(task).filter(provider=>config[provider] &&
+      (!['draft','expand'].includes(phase) || Object.keys(config).some(other=>independent(other,provider,task.writer))) &&
+      (phase!=='repair'||Object.keys(config).some(other=>independent(other,provider,task.writer,...(task.writers??[]),...(task.editors??[])))));
+    if(scope==='jobs')route=rankNativeRoutes(route,config,state.usage,clock());
     if(task.calls.length>=12){finishTask(task,phase+'-retry-budget-exhausted');break;}
     if(!route.length){
       if(clock()-(task.startedAt??clock())>=2*DAY)finishTask(task,phase+'-no-independent-route');
@@ -205,9 +241,15 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report}){
         const floor=splitReport(plan)?Math.ceil(plan.minimum*0.61):550;
         output=Math.max(floor,Math.min(output,headroom));
       }
-      if(!fitsFreeLimit(config[provider],[],reserveUnits(config[provider],prompt,output),now))continue;
+      if(provider==='groq'&&phase==='repair'){
+        const headroom=Math.floor(config[provider].limits.tpm*0.8)-reserveUnits(config[provider],prompt,0).input;
+        output=Math.max(350,Math.min(output,headroom));
+      }
+      const units=reserveUnits(config[provider],prompt,output);
+      if(!fitsFreeLimit(config[provider],[],units,now))continue;
       fitsAccount=true;
-      const attempts=task.calls.filter(c=>c.phase===phase&&c.provider===provider&&(c.round??0)===(task.repairRound??0));
+      const batch=phase==='repair'?(task.repairPatch?.length??0):0;
+      const attempts=task.calls.filter(c=>c.phase===phase&&c.provider===provider&&(c.round??0)===(task.repairRound??0)&&(c.batch??0)===batch);
       if(!canRetry(attempts))continue;
       eligible=true;
       const circuit=routeDelay(state.usage,provider);
@@ -220,17 +262,25 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report}){
         retryAt=Math.min(retryAt??next,next);
         continue;
       }
-      pruneEditorialState(state,now,{articles:old.state.ledger.articles});
+      // Preserve jobs for new articles in the prepared, not yet published ledger.
+      pruneEditorialState(state,now,{articles:[...old.state.ledger.articles,...preparedArticles]});
       // A new article exists first in the prepared ledger, not the committed predecessor.
       jobs[id]=task;
+      // Re-evaluate remaining shared and individual free quota before reservation.
+      if(!fitsFreeLimit(config[provider],state.usage,units,now)){
+        const relevant=state.usage.filter(row=>providerFamily(row.provider)===providerFamily(provider));
+        const next=Math.min(...relevant.flatMap(row=>[row.at+60000,row.at+DAY,row.at+DAY+3600000,row.pauseUntil,row.sharedPauseUntil??0]).filter(at=>at>now));
+        if(Number.isFinite(next))retryAt=Math.min(retryAt??next,next);
+        continue;
+      }
       const result=await reservedEditorialCall({old,store,state,provider:config[provider],
-        key:fingerprint([NATIVE_VERSION,scope,plan.key,phase]),prompt,output,clock,generate:async(...args)=>{
+        key:fingerprint([NATIVE_VERSION,scope,plan.key,phase,batch]),prompt,output,clock,generate:async(...args)=>{
           const answer=await generate(...args);
           if(!retryable.has(answer.status))return answer;
           const pauseMs=Math.max(retryDelay(attempts.length+1),answer.retryAfterMs??0,answer.pauseMs??0);
           return {...answer,pauseMs};
         },
-        onReserve:at=>task.calls.push({provider,phase,at,round:task.repairRound??0,status:'reserved'})});
+        onReserve:at=>task.calls.push({provider,phase,at,round:task.repairRound??0,batch,status:'reserved'})});
       if(!result)continue;
       used++;
       called=true;
@@ -288,19 +338,33 @@ export function rewriteSummary(rows){
 }
 
 export async function improveNativeArticles({old,next,store,config,clock=Date.now,generate=generateDraft,report=()=>{}}){
-  const at=next.stage.generatedAt, state=stateOf(old), jobs=editorialState(state).jobs;
+  const at=next.stage.generatedAt;
+  let state=stateOf(old), jobs=editorialState(state).jobs;
+  const last=id=>Math.max(jobs[id]?.lastScannedAt??0,jobs[id]?.calls?.at(-1)?.at??0);
   const work=next.ledger.articles.map(entry=>({entry,plan:nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at})}))
-    .filter(({entry,plan})=>plan&&entry.hybrid?.edition!==NATIVE_VERSION&&!(jobs[entry.id]?.key===plan.key&&terminal.has(jobs[entry.id].phase)))
-    .sort((a,b)=>Number(b.entry.updatedAt===at)-Number(a.entry.updatedAt===at)||Number(b.entry.article.club)-Number(a.entry.article.club)||
-      b.entry.article.points-a.entry.article.points||a.entry.id.localeCompare(b.entry.id));
-  if(!work.length)return old;
-  // Try each eligible item until one network chain is started; a quota-blocked long report cannot starve shorter work.
+    .filter(({entry,plan})=>plan&&entry.hybrid?.edition!==NATIVE_VERSION&&
+      !(jobs[entry.id]?.key===plan.key&&jobs[entry.id]?.policy===NATIVE_POLICY&&
+        jobs[entry.id]?.reliability===RELIABILITY_VERSION&&['published','fallback'].includes(jobs[entry.id].phase)))
+    .sort((a,b)=>Number(jobs[b.entry.id]?.phase==='accepted')-Number(jobs[a.entry.id]?.phase==='accepted')||
+      last(a.entry.id)-last(b.entry.id)||Number(b.entry.updatedAt===at)-Number(a.entry.updatedAt===at)||
+      Number(b.entry.article.club)-Number(a.entry.article.club)||b.entry.article.points-a.entry.article.points||a.entry.id.localeCompare(b.entry.id));
+  let used=0, served=0, scanned=0;
+  const staged=[];
   for(const {entry,plan} of work){
-    if(jobs[entry.id]?.key!==plan.key || jobs[entry.id]?.policy!==NATIVE_POLICY || !usesCurrentModels(jobs[entry.id]))jobs[entry.id]={...makeTask(plan),startedAt:clock()};
+    if(used>=MAX_PUBLICATION_CALLS||served>=MAX_ARTICLES_PER_RUN||scanned>=MAX_SCAN)break;
+    scanned++;
+    const existing=jobs[entry.id];
+    if(existing?.key!==plan.key||existing?.policy!==NATIVE_POLICY||existing?.reliability!==RELIABILITY_VERSION||!usesCurrentModels(existing)){
+      jobs[entry.id]={...makeTask(plan),startedAt:clock(),...(existing?{previousAttempt:{
+        policy:existing.policy,phase:existing.phase,draft:existing.original?fingerprint(existing.original):null,calls:existing.calls}}:{})};
+    }
+    jobs[entry.id].lastScannedAt=clock();
     const output=await execute({old:{...old,state:{...old.state,hybridEditorial:state}},store,config,plan,scope:'jobs',
-      id:entry.id,clock,generate,report});
-    if(output.used || output.task.phase==='fallback'){
-      next.hybridEditorial=output.state;
+      id:entry.id,clock,generate,report,maxCalls:Math.min(MAX_CALLS_PER_RUN,MAX_PUBLICATION_CALLS-used),preparedArticles:next.ledger.articles});
+    old=output.old;state=output.state;jobs=editorialState(state).jobs;
+    used+=output.used;
+    if(output.used||['fallback','accepted'].includes(output.task.phase)){
+      served++;
       if(output.task.phase==='accepted'){
         const task=output.task, copy=task.revised||task.original;
         // Fail closed at the public revision boundary; do not trust a task's
@@ -317,12 +381,18 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
           appendRevision(entry,copy,at);
           entry.hybrid={edition:NATIVE_VERSION,key:plan.key,output:fingerprint(copy),baseline:plan.base,
             provider:task.writer,models:task.models,quality:task.quality,retention:task.retention};
-          task.phase='published';
+          // Persist accepted until the ledger revision is committed atomically.
+          staged.push(entry.id);
         }
       }
-      return output.old;
+      // A crash before final publication can resume accepted work without another API call.
+      old=await commitEditorialState(store,old,state);
     }
-    jobs[entry.id]=output.task;
+  }
+  if(scanned){
+    for(const id of staged)jobs[id].phase='published';
+    next.hybridEditorial=state;
+    report({event:'chiteko-native-queue',scanned,served,calls:used,staged:staged.length,remaining:Math.max(0,work.length-scanned)});
   }
   return old;
 }

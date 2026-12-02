@@ -20,7 +20,7 @@ export function confirmedWithdrawalClaim(value,fixture){
   if(disciplinaryClaim.test(value))return false;
   const team=nameKey(fixture.causeTeam);
   const normalized=nameKey(value);
-  return (normalized.includes(team+'의원정참가포기')||normalized.includes(team+'가원정참가를포기')||
+  return (normalized.includes(team+'의원정참가포기')||normalized.includes(team+'원정참가포기')||normalized.includes(team+'가원정참가를포기')||
     normalized.includes(team+'는원정참가를포기')||normalized.includes(team+'측의원정참가포기'))&&
     !/포기하지|포기가\s*아니|포기한\s*것이\s*아니|기권|불참|노쇼|(?:부상|교통|재정|심판|날씨).{0,18}(?:때문|인해)/u.test(value);
 }
@@ -32,7 +32,8 @@ export function sensitiveClaimIssue(value,primary,rows){
   }
   // A prior registered meeting rules out a claimed first meeting of this pair.
   if(primary&&/(?:첫\s*번째|첫|최초)\s*(?:맞대결|대결|경기|만남)/u.test(value)&&
-    !/^(?:지난|이전|과거|당시|직전)/u.test(value.trim())&&rows.some(r=>
+    !/^(?:지난|이전|과거|당시|직전)/u.test(value.trim())&&
+    !/(?:첫\s*번째|첫|최초)\s*(?:맞대결|대결|경기|만남)(?:로|이라고)\s*(?:볼\s*수\s*없|단정할\s*수\s*없)/u.test(value)&&rows.some(r=>
       r.evidence!==primary.evidence&&r.date&&primary.date&&r.date<primary.date&&
       r.teams.map(nameKey).sort().join('|')===primary.teams.map(nameKey).sort().join('|')&&
       ['played','shootout','forfeit','winner-only'].includes(matchStatus(r))))return 'head-to-head-conflict';
@@ -121,7 +122,7 @@ export function statusIssue(value,primary,rows){
     if(status==='forfeit'&&reasons.some(part=>{
       if(/(?:원인|사유|진행\s*여부|판정\s*시점|확정\s*시각)/u.test(part)&&unknown.test(part))
         return fixture.causeKnown&&/(?:원인|사유)/u.test(part);
-      if(/경기\s*시작\s*전|킥오프\s*전|경기\s*도중|경기\s*중단|(?:경기|대결).{0,12}(?:치르지\s*않|열리지\s*않|하지\s*않)/u.test(part))return true;
+      if(/경기\s*시작\s*전|킥오프\s*전|경기\s*도중|경기\s*중단|(?:경기|대결).{0,12}(?:치르지\s*않|치러지지\s*않|열리지\s*않|하지\s*않|진행되지\s*않)/u.test(part))return true;
       if(confirmedWithdrawalClaim(part,fixture))return false;
       return /기권|불참|노쇼|(?:원인|사유)(?:이|은|가|는)?\s*공개되지|몰수\s*(?:사유|원인).{0,12}(?:때문|인해)|실제.{0,12}(?:열렸|진행됐|진행되|치러졌|치러지지|이루어)|(?:열린|치러진|진행된)\s*(?:[\p{L}\p{N}]+\s*){0,6}(?:경기|대결)|(?:경기|대결)(?:가|이|는|은)?\s*(?:예정.{0,10}(?:시각|시간)에\s*)?(?:진행됐|진행되|열렸|치러졌|열리지|치러지지)|(?:\d{1,2}:\d{2}|\d{1,2}시).{0,15}(?:결과|판정).{0,10}확정/u.test(part);
     }))return 'unsupported-forfeit-detail';
