@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       editorial_benchmark:
-        description: Run only this Editorial 3.0 comparison case
+        description: Run only this editorial comparison case
         type: choice
         default: none
         options:
@@ -16,6 +16,13 @@ on:
           - cup
           - report
           - sparse
+      editorial_edition:
+        description: Editorial edition to benchmark
+        type: choice
+        default: native
+        options:
+          - native
+          - legacy
   workflow_run:
     workflows: ['Validate and deploy GitHub Pages', 'Chiteko News independent schedule monitor']
     types: [completed]
@@ -60,6 +67,9 @@ jobs:
           CHITEKO_STATE_TOKEN: ${{ secrets.CHITEKO_STATE_TOKEN }}
           CHITEKO_PUBLISH_TOKEN: ${{ secrets.CHITEKO_PUBLISH_TOKEN }}
           CHITEKO_EDITORIAL_BENCHMARK: ${{ inputs.editorial_benchmark != 'none' && inputs.editorial_benchmark || '' }}
+          CHITEKO_EDITORIAL_BENCHMARK_EDITION: ${{ inputs.editorial_edition }}
+          CHITEKO_EDITORIAL_NATIVE_ENABLED: ${{ vars.CHITEKO_EDITORIAL_NATIVE_ENABLED }}
+          CHITEKO_EDITORIAL_NATIVE_REVIEW: ${{ vars.CHITEKO_EDITORIAL_NATIVE_REVIEW }}
           CHITEKO_EDITORIAL_HYBRID_ENABLED: ${{ vars.CHITEKO_EDITORIAL_HYBRID_ENABLED }}
           CHITEKO_EDITORIAL_FREE_LIMITS: ${{ vars.CHITEKO_EDITORIAL_FREE_LIMITS }}
           CHITEKO_EDITORIAL_REVIEW: ${{ vars.CHITEKO_EDITORIAL_REVIEW }}

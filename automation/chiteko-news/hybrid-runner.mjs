@@ -1,5 +1,6 @@
 import {fingerprint,fixtureKickoff} from './engine.mjs';
 import {HYBRID_VERSION,draftPrompt,measureCopy,planArticle,verifyDraft} from './hybrid-copy.mjs';
+import {NATIVE_VERSION,nativePlan} from './native-copy.mjs';
 import {renderArticle} from './article.mjs';
 import {fitsFreeLimit,generateDraft,models,reserveUnits} from './hybrid-providers.mjs';
 
@@ -20,6 +21,19 @@ export function validateHybridState(state) {
         !['input','output','tokens','neurons'].every(k=>Number.isSafeInteger(row.units?.[k])&&row.units[k]>0)) throw Error('Invalid quota reservation');
     ids.add(row.id);
   }
+  if (state.native!==undefined) {
+    const {jobs,benchmarks}=state.native || {};
+    if (!jobs || !benchmarks || Array.isArray(jobs) || Array.isArray(benchmarks) ||
+        typeof jobs!=='object' || typeof benchmarks!=='object' ||
+        Object.keys(benchmarks).some(k=>!benchmarkCases.includes(k))) throw Error('Invalid native editorial state');
+    for (const task of [...Object.values(jobs),...Object.values(benchmarks)]) {
+      if (!hash(task?.key) || !Array.isArray(task.calls) || task.calls.length>12 ||
+          !['draft','audit','repair','reaudit','published','accepted','fallback'].includes(task.phase) ||
+          task.calls.some(c=>!Object.hasOwn(models,c.provider)||!modes.includes(c.status)||!Number.isSafeInteger(c.at))) {
+        throw Error('Invalid native editorial job');
+      }
+    }
+  }
   if (state.briefs!==undefined) {
     if (!state.briefs || Array.isArray(state.briefs) || typeof state.briefs!=='object' ||
         Object.keys(state.briefs).some(key=>!benchmarkCases.includes(key)) ||
@@ -33,12 +47,12 @@ export function validateHybridState(state) {
   }
 }
 const create = () => ({version:1,usage:[],jobs:{},benchmark:{},briefs:{}});
-const stateOf = old => structuredClone(old.state.hybridEditorial || create());
-async function commit(store,old,state) {
+export const stateOf = old => structuredClone(old.state.hybridEditorial || create());
+export async function commitEditorialState(store,old,state) {
   return store.commit({...old.state,hybridEditorial:state,sequence:old.state.sequence+1},
     {expectedHead:old.head,expectedSequence:old.state.sequence});
 }
-function appendRevision(entry,copy,at) {
+export function appendRevision(entry,copy,at) {
   entry.history.push({at,action:'revision',article:entry.article,sourceFact:entry.sourceFact,status:entry.status});
   entry.article = {...entry.article,ko:copy};
   entry.updatedAt = at;
@@ -57,7 +71,8 @@ export function maintainHybridRevisions(ledger,at,{rollback=false}={}) {
       delete entry.hybrid;
       continue;
     }
-    if (rollback || planArticle(entry,ledger.snapshot,{historical:entry.publishedAt!==at})?.key!==entry.hybrid.key) restore(entry,at);
+    const build=entry.hybrid.edition===NATIVE_VERSION?nativePlan:planArticle;
+    if (rollback || build(entry,ledger.snapshot,{historical:entry.publishedAt!==at})?.key!==entry.hybrid.key) restore(entry,at);
   }
 }
 
@@ -81,7 +96,7 @@ function choose(ledger, jobs, at) {
     b.article.points-a.article.points || b.publishedAt.localeCompare(a.publishedAt) || a.id.localeCompare(b.id))
     .flatMap(entry=>{
       const plan = planArticle(entry,ledger.snapshot,{historical:entry.publishedAt!==at});
-      if (!plan || entry.hybrid?.key===plan.key) return [];
+      if (!plan || entry.hybrid?.key===plan.key || entry.hybrid?.edition===NATIVE_VERSION) return [];
       const job = Object.hasOwn(jobs,entry.id) && jobs[entry.id].key===plan.key ? jobs[entry.id] : null;
       return job?.done || job?.attempts.length>=6 ? [] : [{entry,plan,job}];
     });
@@ -98,6 +113,17 @@ function attemptState(state,provider,key,prompt,output,now) {
   state.usage.push(reservation);
   return reservation;
 }
+export async function reservedEditorialCall({old,store,state,provider,key,prompt,output,clock,generate,onReserve}) {
+  const reservation=attemptState(state,provider,key,prompt,output,clock());
+  if(!reservation)return null;
+  onReserve(reservation.at);
+  const saved=await commitEditorialState(store,old,state);
+  const response=await generate(provider,prompt,output);
+  const updated=stateOf(saved);
+  finishReservation(updated,reservation,response,clock(),provider.limits);
+  return {old:saved,state:updated,response};
+}
+
 function finishReservation(state,reservation,response,now,limits) {
   const row = state.usage.find(item=>item.id===reservation.id);
   row.pauseUntil = response.pauseMs ? now+Math.min(response.pauseMs,7*DAY) : 0;
@@ -118,10 +144,10 @@ function finishReservation(state,reservation,response,now,limits) {
     row.pauseUntil = Math.max(row.pauseUntil,now+DAY);
   }
 }
-function prune(state,now,ledger) {
+export function pruneEditorialState(state,now,ledger) {
   state.usage = state.usage.filter(u=>now-u.at<DAY+3600000 || u.pauseUntil>now);
   const ids = new Set(ledger.articles.map(e=>e.id));
-  for (const id of Object.keys(state.jobs)) if (!ids.has(id)) delete state.jobs[id];
+  for (const jobs of [state.jobs,state.native?.jobs||{}]) for (const id of Object.keys(jobs)) if (!ids.has(id)) delete jobs[id];
   return state;
 }
 export function benchmarkDigest(benchmark) {
@@ -151,7 +177,7 @@ export async function improveArticles({old,next,store,config,approval,report=()=
       const now = clock(), provider = config[id];
       if (!provider || !canTry(job,id,now) || calls>=2) continue;
       if (correction && entry.article.importance!=='high') break;
-      const state = prune(stateOf(old),now,next.ledger);
+      const state = pruneEditorialState(stateOf(old),now,next.ledger);
       const task = state.jobs[entry.id]?.key===plan.key ? state.jobs[entry.id] : {key:plan.key,done:false,attempts:[]};
       if (task.attempts.length>=6) break;
       const prompt = draftPrompt(plan,correction);
@@ -163,7 +189,7 @@ export async function improveArticles({old,next,store,config,approval,report=()=
       task.attempts.push({provider:id,at:now,status:'reserved'});
       state.jobs[entry.id] = task;
       // Commit before sending. Lost replies and crashes spend the reservation and never repeat it.
-      old = await commit(store,old,state);
+      old = await commitEditorialState(store,old,state);
       const response = await generate(provider,prompt,output);
       const recent = next.ledger.articles.filter(e=>e.id!==entry.id && e.status==='active')
         .sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt)).slice(0,16).map(e=>e.article.ko);
@@ -183,7 +209,7 @@ export async function improveArticles({old,next,store,config,approval,report=()=
         next.hybridEditorial = updated;
         return old;
       }
-      old = await commit(store,old,updated);
+      old = await commitEditorialState(store,old,updated);
       if (calls>=2) break;
     }
     if (calls) break;
@@ -192,7 +218,7 @@ export async function improveArticles({old,next,store,config,approval,report=()=
   return old;
 }
 
-function comparisonChoices(ledger) {
+export function comparisonChoices(ledger) {
   const snapshot = ledger.snapshot;
   const choices = choose(ledger,{},snapshot.observedAt);
   const existing = new Set(choices.map(x=>x.entry.id));
@@ -227,7 +253,7 @@ export async function runHybridBenchmark({old,store,kind,config,report=()=>{},cl
   for (const id of providers) {
     if (!config[id] || ['ok','reserved'].includes(saved[id]?.status)) continue;
     if (stateOf(old).usage.some(row=>row.provider===id && clock()-row.at<60000)) continue;
-    const now = clock(), state = prune(stateOf(old),now,ledger);
+    const now = clock(), state = pruneEditorialState(stateOf(old),now,ledger);
     const key = fingerprint(['benchmark',kind,plan.key]);
     const prompt = draftPrompt(plan,null,{comparison:true});
     const output = outputFor(plan);
@@ -238,7 +264,7 @@ export async function runHybridBenchmark({old,store,kind,config,report=()=>{},cl
       state.benchmark[kind] = {};
     }
     state.benchmark[kind][id] = {kind,provider:id,model:models[id],edition:HYBRID_VERSION,key:plan.key,source:plan.id,status:'reserved'};
-    old = await commit(store,old,state);
+    old = await commitEditorialState(store,old,state);
     const response = await generate(config[id],prompt,output);
     const result = stateOf(old);
     finishReservation(result,reservation,response,clock(),config[id].limits);
@@ -250,7 +276,7 @@ export async function runHybridBenchmark({old,store,kind,config,report=()=>{},cl
       baseline:measureCopy(plan.base,plan.facts.filter(f=>f.required).length),tokens:response.tokens ?? null,
       sampleCharacters:safeSample?Array.from(safeSample).length:null};
     Object.assign(result.benchmark[kind][id],metrics,{sample:safeSample,evidence:plan.facts,baselineCopy:plan.base,verifiedCopy:checked?.copy || null});
-    old = await commit(store,old,result);
+    old = await commitEditorialState(store,old,result);
     report({event:'chiteko-hybrid-benchmark',kind,provider:id,...metrics});
   }
   return {status:'benchmark',kind,providers:Object.keys(old.state.hybridEditorial?.benchmark[kind] || {}),

@@ -1,0 +1,199 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readSiteFile} from './site-source.mjs';
+import {fingerprint,snapshot} from './engine.mjs';
+import {renderArticle} from './article.mjs';
+import {articleUnits,applyNativeEdits,compareNativeCopies,NATIVE_VERSION,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
+import {improveNativeArticles,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
+import {models,providerConfig} from './hybrid-providers.mjs';
+import {benchmarkCases,maintainHybridRevisions} from './hybrid-runner.mjs';
+import {emptyCheckpoint,pendingPublication,reservePublication,stageFeed,validateCheckpoint} from './publication.mjs';
+import {CheckpointConflict} from './git-checkpoint.mjs';
+import {validatePublicFeed} from '../../chiteko-public-feed.js';
+
+const at='2026-12-02T09:30:00.000Z', now=Date.parse(at), source=readSiteFile();
+const snap=snapshot(source,{observedAt:at});
+const fixture=snap.facts.find(f=>f.club&&f.competition==='league'&&f.result?.kind==='score'&&f.result.winner&&f.date>='2026-11-01');
+assert.ok(fixture);
+const base=renderArticle({id:fixture.id,type:'result',fact:fixture,level:'high',points:95}).article;
+const registered={id:fixture.id,sourceFactId:fixture.id,status:'active',article:base,sourceFact:fixture,
+  publishedAt:at,updatedAt:at,visibleSince:at,history:[],phases:['result']};
+const plan=nativePlan(registered,snap);
+const {teams,winner,scoreHomeAway}=plan.facts.find(f=>f.kind==='fixture').data;
+const [home,away]=teams;
+const native={
+  title:winner+'의 리그 맞대결 승리',
+  subtitle:home+'와 '+away+'의 등록 경기 결과',
+  paragraphs:[
+    home+'와 '+away+'의 맞대결에서 홈팀 기준 '+scoreHomeAway.join('-')+'이 기록됐다. 승자는 '+winner+'였다.',
+    '이번 결과가 반영된 대회는 NRFA 리그 원이다. 이 기록은 두 팀의 대회 맞대결 결과로 남는다.'
+  ]
+};
+assert.ok(!nativeQuality(native,plan).reason);
+const env={
+  GROQ_API_KEY:'mock-groq',CLOUDFLARE_AI_TOKEN:'mock-cloudflare',CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),GEMINI_API_KEY:'mock-gemini',
+  CHITEKO_EDITORIAL_FREE_LIMITS:JSON.stringify(Object.fromEntries(Object.entries(models).map(([id,model])=>[id,
+    {model,free:true,exclusive:true,expiresAt:'2026-12-20T00:00:00Z',rpm:30,rpd:1000,tpm:8000,tpd:200000,neurons:10000}])))
+};
+const config=providerConfig(env,now);
+const ok=draft=>({status:'ok',draft,tokens:80});
+function audit(copy=native,hold=[]){
+  return {units:articleUnits(copy).map(u=>({id:u.id,status:hold.includes(u.id)?'reject':'supported',
+    refs:/NRFA|대회/.test(u.text)?['E1','E2']:['E2','E1']})),missing:[]};
+}
+function setup(){
+  const initial=emptyCheckpoint();
+  initial.sourceCommit='a'.repeat(40);
+  initial.sequence=1;
+  initial.ledger={...initial.ledger,revision:1,updatedAt:at,snapshot:snap,articles:[structuredClone(registered)]};
+  initial.firstPublished={[registered.id]:at};
+  let current={head:'initial',state:initial};
+  const store={
+    read:async()=>structuredClone(current),
+    commit:async(state,{expectedHead,expectedSequence})=>{
+      if(expectedHead!==current.head||expectedSequence!==current.state.sequence)throw new CheckpointConflict();
+      assert.equal(state.sequence,expectedSequence+1);
+      validateCheckpoint(state);
+      current={head:String(state.sequence),state:structuredClone(state)};
+      return structuredClone(current);
+    }
+  };
+  const next={...structuredClone(initial),stage:{generatedAt:at}};
+  return {initial,store,next};
+}
+const modelPromptPhase=prompt=>{
+  const data=JSON.parse(prompt.data);
+  return data.issues?'repair':data.units?'audit':'draft';
+};
+test('publishes the exact native title, subtitle and paragraphs through the feed reservation',async()=>{
+  const {store,next}=setup(), calls=[];
+  const before=await store.read();
+  const old=await improveNativeArticles({old:before,next,store,config,clock:()=>now,generate:async(provider,prompt)=>{
+    const phase=modelPromptPhase(prompt);
+    calls.push([provider.id,phase]);
+    assert.equal((await store.read()).state.hybridEditorial.usage.length,calls.length);
+    return phase==='draft'?ok(native):ok(audit());
+  }});
+  assert.deepEqual(calls,[['groq','draft'],['gemini','audit']]);
+  const entry=next.ledger.articles[0];
+  assert.deepEqual(entry.article.ko,native);
+  assert.notEqual(entry.article.ko.title,base.ko.title);
+  assert.equal(entry.publishedAt,registered.publishedAt);
+  assert.equal(entry.hybrid.edition,NATIVE_VERSION);
+  assert.deepEqual(entry.history[0].article.ko,base.ko);
+  assert.equal(entry.hybrid.retention.sentencePreservation,1);
+  next.sequence=old.state.sequence+1;
+  const prepared=stageFeed(next,{acceptedAt:at,teams:source.leagueData});
+  const reserved=reservePublication(prepared);
+  const feed=validatePublicFeed(JSON.parse(pendingPublication(reserved).body));
+  assert.deepEqual(feed.archive[0].ko,native);
+  assert.equal(feed.archive[0].id,registered.id);
+  assert.equal(feed.archive[0].firstPublishedAt,at);
+  assert.equal('audit' in feed.archive[0],false);
+  assert.equal(fingerprint(feed.archive[0].ko),entry.hybrid.output);
+  maintainHybridRevisions(next.ledger,at,{rollback:true});
+  assert.deepEqual(entry.article.ko,base.ko);
+});
+test('cross-checks wrong numeric claims even when the independent verifier approves',()=>{
+  const unsupported={...native,paragraphs:[native.paragraphs[0].replace(scoreHomeAway.join('-'),'99-98'),native.paragraphs[1]]};
+  const result=verifyNativeAudit(unsupported,plan,audit(unsupported));
+  assert.equal(result.status,'rejected');
+  assert.equal(result.issues[0].reason,'deterministic-conflict');
+  const switched={...native,paragraphs:[native.paragraphs[0].replace(scoreHomeAway.join('-'),[...scoreHomeAway].reverse().join('-')),native.paragraphs[1]]};
+  assert.equal(verifyNativeAudit(switched,plan,audit(switched)).status,'rejected');
+  const wrongWinner={...native,paragraphs:[native.paragraphs[0].replace('승자는 '+winner+'였다.','승자는 '+teams.find(t=>t!==winner)+'였다.'),native.paragraphs[1]]};
+  assert.equal(verifyNativeAudit(wrongWinner,plan,audit(wrongWinner)).status,'rejected');
+  const malformed=audit();malformed.units.pop();
+  assert.equal(verifyNativeAudit(native,plan,malformed).status,'invalid-audit');
+  assert.equal(nativeQuality({...native,title:'{{F1}}'},plan).reason,'invalid-article');
+  assert.equal(nativeQuality({...native,subtitle:'<script>alert(1)</script>'},plan).reason,'invalid-article');
+});
+test('corrects only the rejected sentence and independently rechecks the complete revised article',async()=>{
+  const {store,next}=setup(), calls=[];
+  const wrong={...native,paragraphs:[native.paragraphs[0].replace(scoreHomeAway.join('-'),'99-98'),native.paragraphs[1]]};
+  const disputed='p0s0';
+  const correct=articleUnits(native).find(u=>u.id===disputed).text;
+  let ms=now;
+  await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,generate:async(provider,prompt)=>{
+    const phase=modelPromptPhase(prompt);
+    calls.push([provider.id,phase]);
+    ms+=61000;
+    if(phase==='draft')return ok(wrong);
+    if(phase==='repair')return ok({edits:[{id:disputed,text:correct}]});
+    return ok(calls.length===2?audit(wrong,[disputed]):audit(native));
+  }});
+  assert.deepEqual(calls,[['groq','draft'],['gemini','audit'],['cloudflare','repair'],['gemini','audit']]);
+  assert.deepEqual(next.ledger.articles[0].article.ko,native);
+  const {retention,models}=next.ledger.articles[0].hybrid;
+  assert.equal(retention.sentencePreservation,1);
+  assert.equal(retention.paragraphPreservation,0.5);
+  assert.notEqual(retention.draft,retention.final);
+  assert.notEqual(models.editor,models.verifier);
+  assert.notEqual(models.writer,models.verifier);
+  assert.equal(applyNativeEdits(wrong,[{id:disputed}],{edits:[{id:'title',text:'허위 대회 우승'}]}),null);
+  assert.equal(compareNativeCopies(wrong,native,[{id:disputed}]).preserved,retention.preserved);
+});
+test('keeps baseline after final rejected audit and does not call a writer as its own auditor',async()=>{
+  const {store,next}=setup(), calls=[];
+  let ms=now;
+  await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,generate:async(provider,prompt)=>{
+    const phase=modelPromptPhase(prompt);
+    calls.push([provider.id,phase]);
+    ms+=61000;
+    if(phase==='draft')return ok(native);
+    if(phase==='repair')return ok({edits:[{id:'p0s0',text:articleUnits(native).find(u=>u.id==='p0s0').text}]});
+    return ok(audit(native,['p0s0']));
+  }});
+  assert.deepEqual(next.ledger.articles[0].article.ko,base.ko);
+  assert.equal(next.hybridEditorial.native.jobs[fixture.id].phase,'fallback');
+  assert.equal(calls.length,4);
+  assert.ok(calls.filter(c=>c[1]==='audit').every(c=>c[0]!=='groq'));
+});
+test('free quota can defer a recheck, resume without a repeated draft, and preserve the archive',async()=>{
+  const {store,next,initial}=setup(),calls=[];
+  const only={groq:config.groq,gemini:config.gemini};
+  only.gemini={...only.gemini,limits:{...only.gemini.limits,tpm:7000}};
+  const fixtureReservation={id:fingerprint('external free reservation'),provider:'gemini',at:now-10,pauseUntil:0,
+    units:{input:5300,output:300,tokens:5600,neurons:50}};
+  initial.hybridEditorial={version:1,usage:[fixtureReservation],jobs:{},benchmark:{}};
+  const first=await improveNativeArticles({old:await store.read(),next,store,config:only,clock:()=>now,generate:async(p)=>{
+    calls.push(p.id);return ok(native);
+  }});
+  assert.deepEqual(calls,['groq']);
+  assert.equal(next.hybridEditorial.native.jobs[fixture.id].phase,'audit');
+  const staged={...first.state,sequence:first.state.sequence+1,hybridEditorial:next.hybridEditorial};
+  await store.commit(staged,{expectedHead:first.head,expectedSequence:first.state.sequence});
+  await improveNativeArticles({old:await store.read(),next,store,config:only,clock:()=>now+61000,generate:async(p)=>{
+    calls.push(p.id);return ok(audit());
+  }});
+  assert.deepEqual(calls,['groq','gemini']);
+  assert.deepEqual(next.ledger.articles[0].article.ko,native);
+  const rows=nativeRewritePlan(next.ledger);
+  assert.equal(rows[0].status,'native-published');
+  assert.equal(rewriteSummary(rows).nativePublished,1);
+});
+test('requires a native reviewed digest, current free credentials and independent writers',()=>{
+  const task={edition:NATIVE_VERSION,key:fingerprint('native review'),phase:'accepted',writer:'groq',verifier:'gemini',
+    retention:{preserved:1,unchallenged:1,final:fingerprint(native)},models:{writer:models.groq,verifier:models.gemini},audit:audit()};
+  const state={native:{benchmarks:Object.fromEntries(benchmarkCases.map(kind=>[kind,structuredClone(task)]))}};
+  const approved={CHITEKO_EDITORIAL_NATIVE_ENABLED:'true',CHITEKO_EDITORIAL_NATIVE_REVIEW:nativeBenchmarkDigest(state)};
+  assert.equal(nativeApproved(approved,state,config),true);
+  assert.equal(nativeApproved(approved,state,{groq:config.groq}),false);
+  state.native.benchmarks.preview.verifier='groq';
+  assert.equal(nativeApproved(approved,state,config),false);
+});
+test('benchmark stores the native copy and audit in the private state only',async()=>{
+  const {store}=setup();
+  const before=await store.read();
+  const missing=await runNativeBenchmark({old:before,store,kind:'result',config:{groq:config.groq}});
+  assert.equal(missing.status,'benchmark-needs-independent-providers');
+  const run=await runNativeBenchmark({old:before,store,kind:'result',config,clock:()=>now,
+    generate:async(_provider,prompt)=>ok(modelPromptPhase(prompt)==='draft'?native:audit())});
+  assert.equal(run.status,'benchmark-accepted');
+  const updated=await store.read();
+  assert.deepEqual(updated.state.ledger,before.state.ledger);
+  const record=updated.state.hybridEditorial.native.benchmarks.result;
+  assert.deepEqual(record.original,native);
+  assert.equal(record.audit.units.length,articleUnits(native).length);
+  assert.equal(record.retention.final,fingerprint(native));
+});
