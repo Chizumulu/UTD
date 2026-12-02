@@ -4,9 +4,12 @@ import {readFileSync} from 'node:fs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {parseMmbelwaDate,parseMmbelwaTime,parseMmbelwaVenue,planMmbelwaChanges,planMmbelwaFromSource} from './plan-changes.mjs';
 const source=readFileSync('data.js','utf8');
-const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
+const currentCup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
+// Isolated pre-schedule scenario: never edit or erase the confirmed production fixture.
+const cup=structuredClone(currentCup);
 const get=(c,id='mmbelwa-r1-14')=>c.rounds.flatMap(r=>r.matches).find(f=>f.id===id);
-const early=Date.parse('2026-12-04T10:00:00Z'),after=Date.parse('2026-12-06T18:00:00Z');
+for(const k of ['date','time','venueEn','venueKo','venueType','haConfirmed'])delete get(cup)[k];
+const early=Date.parse('2026-12-04T10:00:00Z'),after=Date.parse('2026-12-08T18:00:00Z');
 const base={homeTeam:'Chizumulu United FC',awayTeam:'Chintheche United FC',roundText:'Round 1',dateText:'2026-12-05'};
 const row=(extra={})=>({...base,status:'finished',homeScore:3,awayScore:0,...extra});
 const scheduled=(extra={})=>({...base,status:'scheduled',timeText:'3:00 PM',venue:'Test Ground',...extra});
@@ -43,13 +46,14 @@ test('schedule validates optional metadata and local Malawi kickoff',()=>{
  held(plan(scheduled({homeScore:0,awayScore:0}),cup,early),'scheduled_snapshot_contains_score');
 });
 test('all 19 Round 1 results in a single post; ordinary 3:0 without scorers; no player payloads',()=>{
- const fixtures=cup.rounds.find(r=>r.labelEn==='Round 1').matches;
- const x=item(null);x.structured.matches=fixtures.map(f=>row({homeTeam:f.home,awayTeam:f.away,homeScore:3,awayScore:0,scorers:[{name:'discard'}],lineup:{name:'discard'}}));
- const out=planMmbelwaChanges([x],cup,{now:after});
+ const fixtures=currentCup.rounds.find(r=>r.labelEn==='Round 1').matches;
+ const x=item(null);x.structured.matches=fixtures.map(f=>row({homeTeam:f.home,awayTeam:f.away,dateText:f.date??'2026-12-06',homeScore:3,awayScore:0,scorers:[{name:'discard'}],lineup:{name:'discard'}}));
+ const out=planMmbelwaChanges([x],currentCup,{now:after});
  assert.equal(out.proposals.length,19);assert.equal(out.held.length,0);
  assert.equal(out.proposals.filter(p=>p.playerDataScope==='chizumulu_fixture_only').length,1);
  for(const p of out.proposals){
-  assert.deepEqual(p.changes,{date:'2026-12-05',homeScore:3,awayScore:0});
+  const f=get(currentCup,p.fixtureId);
+  assert.deepEqual(p.changes,{...(!f.date?{date:'2026-12-06'}:{}),homeScore:3,awayScore:0});
   assert.equal(Object.hasOwn(p.changes,'forfeit'),false);assert.equal(Object.hasOwn(p.changes,'scorers'),false);
   assert.equal(Object.hasOwn(p.changes,'lineup'),false);assert.equal(p.writeAllowed,false);
  }
@@ -130,6 +134,8 @@ test('foreign competition and unresolved winners cannot enter preview; no file o
  assert.equal(out.mode,'dry_run');assert.equal(out.writeAllowed,false);assert.equal(out.requiresSchemaVerification,true);
  assert.equal(get(out.preview,'mmbelwa-r2-6').away,get(cup,'mmbelwa-r2-6').away);
  assert.equal(JSON.stringify(cup),before);assert.equal(JSON.stringify([a,b,c]),original);
- assert.equal(planMmbelwaFromSource(source,[c],{now:after}).proposals.length,1);
+ const actual=item(row({dateText:get(currentCup).date}),'actual-first');
+ assert.equal(planMmbelwaFromSource(source,[actual],{now:after}).proposals.length,1);
+ held(planMmbelwaFromSource(source,[c],{now:after}),'result_date_requires_review');
  assert.equal(readFileSync('data.js','utf8'),source);
 });

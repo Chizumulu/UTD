@@ -9,12 +9,12 @@ const source=readFileSync('data.js','utf8');
 const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
 const get=(c,id)=>c.rounds.flatMap(r=>r.matches).find(f=>f.id===id);
 const registry=buildTeamRegistry();
-const early=Date.parse('2026-12-04T10:00:00Z'),after=Date.parse('2026-12-06T18:00:00Z');
+const early=Date.parse('2026-12-04T10:00:00Z'),after=Date.parse('2026-12-08T18:00:00Z');
 const fixture=(c,id,h,a,pso)=>Object.assign(get(c,id),{homeScore:h,awayScore:a,...(pso===undefined?{}:{pso})});
 const edges=planAdvancement(cup).links;
 const sim=()=>structuredClone(cup);
 const first='mmbelwa-playoff-r1',second='mmbelwa-playoff-1',tie='mmbelwa-r2-6',chi='mmbelwa-r1-14',mz='mmbelwa-r1-10';
-const item=(h,a,extra={},id='synthetic-1')=>({rawUpdateId:id,latestObservation:{text:"NRFA M'mbelwa Cup"},structured:{competition:{code:'mmbelwa_cup'},matches:[{homeTeam:h,awayTeam:a,roundText:'Round 1',dateText:'2026-12-05',status:'finished',homeScore:2,awayScore:0,...extra}]}});
+const item=(h,a,extra={},id='synthetic-1')=>({rawUpdateId:id,latestObservation:{text:"NRFA M'mbelwa Cup"},structured:{competition:{code:'mmbelwa_cup'},matches:[{homeTeam:h,awayTeam:a,roundText:'Round 1',dateText:'2026-12-06',status:'finished',homeScore:2,awayScore:0,...extra}]}});
 const key=e=>e.from+'>'+e.to+':'+e.side;
 const expected=[first+'>'+second+':away',...[ [1,3,1],[4,2,2],[8,5,3],[6,7,4],[9,12,5],[10,14,6],[15,16,8],[17,18,9]].flatMap(([h,a,n])=>['mmbelwa-r1-'+h+'>mmbelwa-r2-'+n+':home','mmbelwa-r1-'+a+'>mmbelwa-r2-'+n+':away'])];
 test('17 exact registered winner links, no fabricated R2 game 7, no source mutation',()=>{
@@ -39,7 +39,7 @@ test('all 17 links tested for both regular winners and both penalty winners (68 
  assert.equal(count,68);console.log('Mmbelwa advancement audit: 17 links, 68 regular/penalty winner cases');
 });
 test('all 16 known Round 2 slots resolve from a single 19-game synthetic batch, missing tie never invented',()=>{
- const x=item('','');x.structured.matches=cup.rounds.find(r=>r.labelEn==='Round 1').matches.map(f=>({homeTeam:f.home,awayTeam:f.away,roundText:'Round 1',dateText:'2026-12-05',status:'finished',homeScore:3,awayScore:0}));
+ const x=item('','');x.structured.matches=cup.rounds.find(r=>r.labelEn==='Round 1').matches.map(f=>({homeTeam:f.home,awayTeam:f.away,roundText:'Round 1',dateText:f.date??'2026-12-06',status:'finished',homeScore:3,awayScore:0}));
  const out=planMmbelwaWithAdvancement([x],cup,{now:after});
  assert.equal(out.resultPlan.proposals.length,19);assert.equal(out.advancement.proposals.length,16);
  assert.equal(out.advancement.links.filter(e=>e.status==='proposed').length,16);
@@ -132,7 +132,8 @@ test('bad graph references, backward edges and duplicate outgoing winners fail c
  const d=sim();get(d,tie).id=chi;assert.throws(()=>planAdvancement(d),/duplicate fixture ID/);
 });
 test('dry-run source file and input remain byte-for-byte unchanged; no advancement for schedule-only data',()=>{
- const a=item('Chizumulu United FC','Chintheche United FC',{status:'scheduled',homeScore:null,awayScore:null,timeText:'15:00'});
+ const f=get(cup,'mmbelwa-r1-6');
+ const a=item(f.home,f.away,{status:'scheduled',homeScore:null,awayScore:null,timeText:'15:00'});
  const before=JSON.stringify([a]),c=JSON.stringify(cup);
  const out=planMmbelwaAdvancementFromSource(source,[a],{now:early});
  assert.equal(out.mode,'dry_run');assert.equal(out.writeAllowed,false);assert.equal(out.requiresSchemaVerification,true);

@@ -74,11 +74,11 @@ const base={home:'Chintheche United FC',away:mine,date:'2026-12-06',venueEn:'Mag
 const originals=[base,{...base,time:'14:30'},{...base,home:'A FC',away:'B FC'},{...base,homeScore:1,awayScore:0},{...base,postponed:true},{...base,date:undefined},{...base,venueEn:'Unregistered Ground'},{...base,venueKo:'공식 표기'},{...base,venueEn:' MAGANGA  GROUND '},{...base,venueEn:'Old Ground'},{...base,winnerSide:'away'}];
 const display=vm.runInNewContext(helper+'\ngetDisplayCups()',{
  leagueData:[{venue:known,venueHistory:[{venue:{nameEn:'Old Ground',nameKo:'옛 그라운드'}}]}],
- getCups:()=>['faCup2627','mmbelwaCup'].map(id=>({id,rounds:[{matches:originals}]})),
+ getCups:()=>['faCup2627','mmbelwaCup'].map(id=>({id,rounds:[{labelEn:'Round 1',matches:originals}]})),
  isMyTeamName:name=>name===mine,cupWinnerSide:winner
 });
 for(const cup of display){
- const m=cup.rounds[0].matches;
+ const m=cup.rounds.find(r=>r.labelEn==='Round 1').matches;
  assert.equal(m[0].venueKo,'마강가 그라운드');assert.equal(m[0].time,'15:00');
  assert.equal(m[1].time,'14:30');
  for(const i of [2,3,4,5,10])assert.equal(m[i].time,undefined);
