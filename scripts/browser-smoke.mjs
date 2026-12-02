@@ -617,7 +617,7 @@ try{
     if(await krw.count()){const before=await krw.getAttribute('aria-checked');await krw.click();assert.notEqual(await krw.getAttribute('aria-checked'),before);}
    }
    await p.locator('#cupViewContent .cup-chip[onclick*="mmbelwaCup"]').click();
-   for(const [tab,patterns] of [['about',[/41팀|41 teams/,/K50M/,/청소년|young people/]],['schedule',[/12\/5[–~]6|5–6 Dec/]],['teams',[/41팀|41 teams/,/47팀 명단|47 listed teams/]],['prize',[/K8M/,/K50M/]]]){
+   for(const [tab,patterns] of [['about',[/41팀|41 teams/,/K50M/,/청소년|young people/]],['schedule',[/12\/5[–~]8|5–8 Dec/]],['teams',[/41팀|41 teams/,/47팀 명단|47 listed teams/]],['prize',[/K8M/,/K50M/]]]){
     await p.locator('#cupTabsWrap [data-cup-tab="'+tab+'"]').click();
     const panel=p.locator('#cupViewContent [data-cup-panel="'+tab+'"].is-on');
     await panel.waitFor({state:'visible'});
