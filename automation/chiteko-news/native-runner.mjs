@@ -303,7 +303,15 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
       next.hybridEditorial=output.state;
       if(output.task.phase==='accepted'){
         const task=output.task, copy=task.revised||task.original;
-        if(task.retention.preserved!==task.retention.unchallenged||task.retention.paragraphsBefore!==task.retention.paragraphsAfter){
+        // Fail closed at the public revision boundary; do not trust a task's
+        // accepted label alone, especially when resuming stored work.
+        if(task.key!==plan.key||task.policy!==NATIVE_POLICY||task.reliability!==RELIABILITY_VERSION||
+          !task.verifier||!task.writer||!independent(task.verifier,task.writer,...(task.writers??[]),task.editor,...(task.editors??[]),task.continuation)||
+          !usesCurrentModels(task)||nativeQuality(copy,plan).reason||
+          verifyNativeAudit(copy,plan,task.audit).status!=='accepted'){
+          finishTask(task,'publication-verification-failed');
+        }else if(!task.retention||task.retention.preserved!==task.retention.unchallenged||task.retention.paragraphsBefore!==task.retention.paragraphsAfter||
+          task.retention.final!==fingerprint(copy)){
           finishTask(task,'unaffected-copy-changed');
         }else{
           appendRevision(entry,copy,at);
@@ -332,10 +340,16 @@ export function nativeBenchmarkDigest(state){
   if(rows.some(task=>task?.edition!==NATIVE_VERSION||task.policy!==NATIVE_POLICY||task.phase!=='accepted'||task.reliability!==RELIABILITY_VERSION||!task.verifier||!independent(task.verifier,task.writer,...(task.writers??[]),task.editor,...(task.editors??[]))||!usesCurrentModels(task)||!task.retention||task.retention.preserved!==task.retention.unchallenged))return null;
   return fingerprint([RELIABILITY_VERSION,models,rows.map(task=>[task.key,task.models,task.retention.final,task.audit])]);
 }
+// Explicitly selected release policy: every eligible article enters the existing
+// independent-audit pipeline, not an unconditional approval of any generated copy.
+// The reviewed-suite mode remains the default for other callers.
 export function nativeApproved(env,state,config){
+  if(env.CHITEKO_EDITORIAL_NATIVE_ENABLED!=='true'||env.CHITEKO_EDITORIAL_ROLLBACK==='true'||
+    new Set(Object.keys(config).map(providerFamily)).size<2)return false;
+  if(env.CHITEKO_EDITORIAL_NATIVE_RELEASE_MODE==='per-article')return true;
+  if(env.CHITEKO_EDITORIAL_NATIVE_RELEASE_MODE&&env.CHITEKO_EDITORIAL_NATIVE_RELEASE_MODE!=='reviewed-suite')return false;
   const digest=nativeBenchmarkDigest(state);
-  return env.CHITEKO_EDITORIAL_NATIVE_ENABLED==='true'&&new Set(Object.keys(config).map(providerFamily)).size>=2&&!!digest&&
-    env.CHITEKO_EDITORIAL_NATIVE_REVIEW===digest;
+  return !!digest&&env.CHITEKO_EDITORIAL_NATIVE_REVIEW===digest;
 }
 export async function runNativeBenchmark({old,store,kind,config,report=()=>{},clock=Date.now,generate=generateDraft}){
   if(!benchmarkCases.includes(kind))throw Error('Unknown editorial comparison case');
