@@ -21,7 +21,7 @@ export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON
   if(run.event!=='schedule'||run.conclusion!=='failure'||!(now-completed>=0&&now-completed<15*60000))return skip('untrusted-schedule-monitor');
   const health=await inspectPublicationSchedule({token:env.GITHUB_TOKEN,fetcher,now});
   return health.status==='delayed'||health.status==='failed'
-   ?{mode:'full',reason:'schedule-recovery'}:skip('scheduled-run-recovered-or-unverified');
+   ?{mode:'full',reason:'schedule-recovery',sourceRunId:run.id}:skip('scheduled-run-recovered-or-unverified');
  }
  if(run.path!==workflow||run.conclusion!=='success'||!['push','workflow_dispatch'].includes(run.event))return skip('untrusted-deployment');
  const api=async path=>{
@@ -39,6 +39,14 @@ export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON
   // Any commit touching the public feed is receipt-only (including mixed commits).
   // Conservative classification avoids self-trigger loops even for unexpected commit authors.
   return commit.files.some(f=>f.filename===feed||f.previous_filename===feed)?
-   {mode:'receipt-only',reason:'feed-deployment'}:{mode:'full',reason:'site-deployment'};
+   {mode:'receipt-only',reason:'feed-deployment'}:{mode:'full',reason:'site-deployment',sourceRunId:run.id};
  }catch{return skip('trigger-evidence-unavailable');}
+}
+
+// Only verified full runs may advance an already-active private suite.
+export function nativeSuiteResumeKey(trigger,env){
+ if(trigger?.mode!=='full')return null;
+ if(env.GITHUB_EVENT_NAME==='schedule'&&trigger.reason==='schedule'&&/^\d+$/u.test(env.GITHUB_RUN_ID||''))return 'schedule:'+env.GITHUB_RUN_ID;
+ if(env.GITHUB_EVENT_NAME==='workflow_run'&&['schedule-recovery','site-deployment'].includes(trigger.reason)&&Number.isSafeInteger(trigger.sourceRunId)&&trigger.sourceRunId>0)return trigger.reason+':'+trigger.sourceRunId;
+ return null;
 }
