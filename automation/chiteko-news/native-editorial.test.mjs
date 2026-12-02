@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {readSiteFile} from './site-source.mjs';
 import {fingerprint,snapshot} from './engine.mjs';
 import {renderArticle} from './article.mjs';
-import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POLICY,NATIVE_VERSION,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
+import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,localNativeIssues,NATIVE_POLICY,NATIVE_VERSION,nativeDraftPrompt,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
 import {improveNativeArticles,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
-import {models,providerConfig} from './hybrid-providers.mjs';
+import {models,providerConfig,reserveUnits} from './hybrid-providers.mjs';
 import {benchmarkCases,maintainHybridRevisions} from './hybrid-runner.mjs';
 import {emptyCheckpoint,pendingPublication,reservePublication,stageFeed,validateCheckpoint} from './publication.mjs';
 import {CheckpointConflict} from './git-checkpoint.mjs';
@@ -74,7 +74,7 @@ test('publishes the exact native title, subtitle and paragraphs through the feed
     assert.equal((await store.read()).state.hybridEditorial.usage.length,calls.length);
     return phase==='draft'?ok(native):ok(audit());
   }});
-  assert.deepEqual(calls,[['groq','draft'],['gemini','audit']]);
+  assert.deepEqual(calls,[['groq','draft'],['gemini-lite','audit']]);
   const entry=next.ledger.articles[0];
   assert.deepEqual(entry.article.ko,native);
   assert.notEqual(entry.article.ko.title,base.ko.title);
@@ -122,7 +122,7 @@ test('corrects only the rejected sentence and independently rechecks the complet
     if(phase==='repair')return ok({edits:[{id:disputed,text:correct}]});
     return ok(calls.length===2?audit(wrong,[disputed]):audit(native));
   }});
-  assert.deepEqual(calls,[['groq','draft'],['gemini','audit'],['cloudflare','repair'],['gemini','audit']]);
+  assert.deepEqual(calls,[['groq','draft'],['gemini-lite','audit'],['groq','repair'],['gemini-lite','audit']]);
   assert.deepEqual(next.ledger.articles[0].article.ko,native);
   const {retention,models}=next.ledger.articles[0].hybrid;
   assert.equal(retention.sentencePreservation,1);
@@ -141,8 +141,8 @@ test('keeps baseline after final rejected audit and does not call a writer as it
     calls.push([provider.id,phase]);
     ms+=61000;
     if(phase==='draft')return ok(native);
-    if(phase==='repair')return ok({edits:[{id:'p0s0',text:articleUnits(native).find(u=>u.id==='p0s0').text}]});
-    return ok(audit(native,['p0s0']));
+    if(phase==='repair')return ok({edits:[{id:'p0s0',text:articleUnits(native).find(u=>u.id==='p0s0').text.replace('기록됐다','집계됐다')}]});
+    return ok(audit(native,[calls.length===2?'p0s0':'p0s1']));
   }});
   assert.deepEqual(next.ledger.articles[0].article.ko,base.ko);
   assert.equal(next.hybridEditorial.native.jobs[fixture.id].phase,'fallback');
@@ -152,7 +152,7 @@ test('keeps baseline after final rejected audit and does not call a writer as it
 test('free quota can defer a recheck, resume without a repeated draft, and preserve the archive',async()=>{
   const {store,next,initial}=setup(),calls=[];
   const only={groq:config.groq,gemini:config.gemini};
-  only.gemini={...only.gemini,limits:{...only.gemini.limits,tpm:7000}};
+  only.gemini={...only.gemini,limits:{...only.gemini.limits,tpm:9000}};
   const fixtureReservation={id:fingerprint('external free reservation'),provider:'gemini',at:now-10,pauseUntil:0,
     units:{input:5300,output:300,tokens:5600,neurons:50}};
   initial.hybridEditorial={version:1,usage:[fixtureReservation],jobs:{},benchmark:{}};
@@ -242,7 +242,7 @@ test('requires the forfeited score and both clubs, recognizes named competition,
   ]){
     const copy={...clean,paragraphs:[clean.paragraphs[0]+' '+phrase,...clean.paragraphs.slice(1)]};
     const result=verifyNativeAudit(copy,{facts},review(copy));
-    assert.ok(result.issues.some(i=>i.reason===expected||i.reasons?.includes(expected)));
+    assert.ok(result.issues?.some(i=>i.reason===expected||i.reasons?.includes(expected)),phrase);
   }
   const incorrectContrast={...clean,paragraphs:[clean.paragraphs[0],
     '당시 경기는 0-0으로 끝났으나, 이번 경기는 실제로 진행되지 않았다.',clean.paragraphs[2]]};
@@ -379,4 +379,448 @@ test('legacy active suite resumes without resetting drafts or round and survives
   const blocked=await runNativeSuite({old:claimed,store,config,eventKey:'schedule-recovery:12',clock:()=>now+1200000,generate:()=>assert.fail('duplicate call')});
   assert.equal(blocked.status,'benchmark-suite-duplicate');
   assert.deepEqual(await store.read(),claimed);
+});
+
+// Verified fixture inputs and model verdicts transcribed from suite checkpoint 175.
+const liveRepro={
+  "result": {
+    "plan": {
+      "type": "result",
+      "facts": [
+        {
+          "id": "E1",
+          "kind": "story",
+          "required": true,
+          "data": {
+            "competition": "NRFA 리그 원",
+            "phase": "result"
+          }
+        },
+        {
+          "id": "E2",
+          "kind": "fixture",
+          "required": true,
+          "data": {
+            "teams": [
+              "치주물루 유나이티드 FC",
+              "루베 마스터즈 FC"
+            ],
+            "round": "round20",
+            "date": "2026-12-01",
+            "venue": null,
+            "postponed": false,
+            "kind": "forfeit",
+            "winner": "치주물루 유나이티드 FC",
+            "scoreHomeAway": [
+              3,
+              0
+            ],
+            "causeKnown": false,
+            "playStatusKnown": false,
+            "decisionTimeKnown": false
+          }
+        },
+        {
+          "id": "E3",
+          "kind": "head-to-head",
+          "required": false,
+          "data": [
+            {
+              "teams": [
+                "루베 마스터즈 FC",
+                "치주물루 유나이티드 FC"
+              ],
+              "round": "round4",
+              "date": "2026-08-02",
+              "venue": null,
+              "postponed": false,
+              "kind": "score",
+              "winner": null,
+              "scoreHomeAway": [
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "id": "E4",
+          "kind": "promotion-model",
+          "required": false,
+          "data": {
+            "club": "치주물루 유나이티드",
+            "probabilityPercent": 2.9,
+            "favourableScenarioAdditionalPoints": 10
+          }
+        },
+        {
+          "id": "E5",
+          "kind": "calculated-and-reported-context",
+          "required": false,
+          "data": [
+            "이 스코어는 몰수 처리 결과이며 실제 득점 기록을 뜻하지 않는다."
+          ]
+        }
+      ]
+    },
+    "copy": {
+      "title": "치주물루, 루베 마스터즈전 몰수 승리로 20라운드 마감",
+      "subtitle": "NRFA 리그 원 20라운드에서 치주물루 유나이티드가 루베 마스터즈를 상대로 3대 0 몰수 승리를 거뒀다.",
+      "paragraphs": [
+        "NRFA 리그 원 20라운드에서 치주물루 유나이티드 FC와 루베 마스터즈 FC의 경기가 치주물루의 3대 0 몰수 승리로 기록되었다. 이번 대결은 2026년 12월 1일 예정되어 있었으며, 경기 결과로 인해 치주물루 유나이티드가 승자로 확정되었다. 몰수 처리의 구체적인 원인은 공개되지 않았으며, 실제 경기 진행 여부나 판정 시점에 대한 정보도 제공되지 않았다.",
+        "양 팀의 최근 상대 전적을 살펴보면, 2026년 8월 2일 열린 4라운드 경기에서 양 팀은 0대 0 무승부를 기록했다. 이번 20라운드에서는 몰수 승리로 결과가 확정되었다.",
+        "치주물루 유나이티드의 승격 전망에 대한 모델 추정치에 따르면, 현재 승격 확률은 2.9%로 평가받고 있다. 유리한 시나리오가 실현될 경우 승격 확률에 긍정적 영향을 미칠 수 있는 조건부 상황으로 분석된다."
+      ]
+    },
+    "review": {
+      "units": {
+        "title": {
+          "status": "supported",
+          "refs": [
+            "E1",
+            "E2"
+          ]
+        },
+        "subtitle": {
+          "status": "supported",
+          "refs": [
+            "E1",
+            "E2"
+          ]
+        },
+        "p0s0": {
+          "status": "supported",
+          "refs": [
+            "E1",
+            "E2"
+          ]
+        },
+        "p0s1": {
+          "status": "supported",
+          "refs": [
+            "E2"
+          ]
+        },
+        "p0s2": {
+          "status": "supported",
+          "refs": [
+            "E2"
+          ]
+        },
+        "p1s0": {
+          "status": "supported",
+          "refs": [
+            "E3"
+          ]
+        },
+        "p1s1": {
+          "status": "supported",
+          "refs": [
+            "E2"
+          ]
+        },
+        "p2s0": {
+          "status": "supported",
+          "refs": [
+            "E4"
+          ]
+        },
+        "p2s1": {
+          "status": "supported",
+          "refs": [
+            "E4"
+          ]
+        }
+      },
+      "missing": []
+    }
+  },
+  "preview": {
+    "plan": {
+      "type": "schedule",
+      "facts": [
+        {
+          "id": "E1",
+          "kind": "story",
+          "required": true,
+          "data": {
+            "competition": "NRFA 리그 원",
+            "phase": "schedule"
+          }
+        },
+        {
+          "id": "E2",
+          "kind": "fixture",
+          "required": true,
+          "data": {
+            "teams": [
+              "에크웬데니 FC",
+              "치주물루 유나이티드 FC"
+            ],
+            "round": "round21",
+            "date": "2026-12-06",
+            "scheduledLocalTime": "15:00",
+            "venue": null,
+            "postponed": true
+          }
+        },
+        {
+          "id": "E3",
+          "kind": "head-to-head",
+          "required": false,
+          "data": [
+            {
+              "teams": [
+                "치주물루 유나이티드 FC",
+                "에크웬데니 FC"
+              ],
+              "round": "round5",
+              "date": "2026-08-11",
+              "venue": null,
+              "postponed": false,
+              "kind": "score",
+              "winner": "치주물루 유나이티드 FC",
+              "scoreHomeAway": [
+                2,
+                0
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "copy": {
+      "title": "NRFA 리그 원 21라운드 에크웬데니 대 치주물루 경기 연기",
+      "subtitle": "12월 6일 예정됐던 맞대결이 취소되며 일정 재조정이 필요한 상황이다.",
+      "paragraphs": [
+        "NRFA 리그 원 21라운드에서 에크웬데니 FC와 치주물루 유나이티드 FC의 경기가 2026년 12월 6일 말라위 현지 시간 15시에 열릴 예정이었으나 연기됐다. 해당 경기는 현재 진행 중인 리그 일정의 일부로 잡혀 있었으나, 실제 대결은 치러지지 않았다.",
+        "두 팀은 이번 시즌 5라운드에서 이미 한 차례 맞붙은 바 있다. 2026년 8월 11일에 열린 그 경기에서 치주물루 유나이티드 FC가 에크웬데니 FC를 상대로 2대 0 승리를 거뒀다. 21라운드 경기가 몰수 처리됨에 따라, 양 팀의 향후 일정 및 리그 순위 변동에 대한 구체적인 정보는 확인되지 않았다."
+      ]
+    },
+    "review": {
+      "units": {
+        "title": {
+          "status": "supported",
+          "refs": [
+            "E1",
+            "E2"
+          ]
+        },
+        "subtitle": {
+          "status": "supported",
+          "refs": [
+            "E2"
+          ]
+        },
+        "p0s0": {
+          "status": "supported",
+          "refs": [
+            "E1",
+            "E2"
+          ]
+        },
+        "p0s1": {
+          "status": "supported",
+          "refs": [
+            "E1",
+            "E2"
+          ]
+        },
+        "p1s0": {
+          "status": "supported",
+          "refs": [
+            "E3"
+          ]
+        },
+        "p1s1": {
+          "status": "supported",
+          "refs": [
+            "E3"
+          ]
+        },
+        "p1s2": {
+          "status": "style",
+          "refs": []
+        }
+      },
+      "missing": []
+    }
+  },
+  "cup": {
+    "plan": {
+      "type": "correction",
+      "facts": [
+        {
+          "id": "E1",
+          "kind": "story",
+          "required": true,
+          "data": {
+            "competition": "대통령배 FA컵",
+            "phase": "correction"
+          }
+        },
+        {
+          "id": "E2",
+          "kind": "fixture",
+          "required": true,
+          "data": {
+            "teams": [
+              "에마즈위니 FC",
+              "찬다말레 FC"
+            ],
+            "round": "Play-off 1",
+            "date": "2026-11-29",
+            "venue": "Lupaso Ground",
+            "postponed": false,
+            "kind": "score",
+            "winner": "찬다말레 FC",
+            "scoreHomeAway": [
+              0,
+              3
+            ]
+          }
+        },
+        {
+          "id": "E3",
+          "kind": "confirmed-advancement",
+          "required": false,
+          "data": [
+            {
+              "teams": [
+                "카롱가 파이리츠 FC",
+                "찬다말레 FC"
+              ],
+              "round": "Play-off Second Round",
+              "date": "2026-12-06",
+              "scheduledLocalTime": "15:00",
+              "venue": "Chisumbu",
+              "postponed": false
+            }
+          ]
+        },
+        {
+          "id": "E4",
+          "kind": "calculated-and-reported-context",
+          "required": false,
+          "data": [
+            "찬다말레가 에마즈위니를 상대로 3-0 승리를 거뒀다."
+          ]
+        },
+        {
+          "id": "E5",
+          "kind": "recorded-context",
+          "required": true,
+          "data": [
+            "기존 경기 결과가 정정됐다. 아래 내용은 현재 등록된 결과다.",
+            "찬다말레가 에마즈위니를 상대로 3-0 승리를 거뒀다."
+          ]
+        }
+      ]
+    },
+    "copy": {
+      "title": "대통령배 FA컵 플레이오프 1라운드, 찬다말레 3-0 완승",
+      "subtitle": "기존 결과 정정, 찬다말레가 에마즈위니를 꺾고 2라운드 진출",
+      "paragraphs": [
+        "대통령배 FA컵 플레이오프 1라운드에서 찬다말레 FC가 에마즈위니 FC를 상대로 3-0 완승을 거뒀다. (2026-11-29, Lupaso Ground) 기존에 등록된 경기 결과가 정정되어 현재 공식 기록으로 확정된 이 승리로 찬다말레는 다음 라운드 진출에 성공했다.",
+        "이번 승리로 찬다말레는 2026년 12월 6일 치스문부에서 열리는 플레이오프 2라운드에서 카롱가 파이리츠 FC와 대결하게 된다. 해당 경기는 말라위 현지 시간 오후 3시에 예정되어 있다."
+      ]
+    },
+    "review": {
+      "units": {
+        "title": {
+          "status": "supported",
+          "refs": [
+            "E1",
+            "E2",
+            "E4"
+          ]
+        },
+        "subtitle": {
+          "status": "supported",
+          "refs": [
+            "E1",
+            "E3",
+            "E5"
+          ]
+        },
+        "p0s0": {
+          "status": "supported",
+          "refs": [
+            "E1",
+            "E2",
+            "E4"
+          ]
+        },
+        "p0s1": {
+          "status": "supported",
+          "refs": [
+            "E2",
+            "E5"
+          ]
+        },
+        "p1s0": {
+          "status": "supported",
+          "refs": [
+            "E3"
+          ]
+        },
+        "p1s1": {
+          "status": "supported",
+          "refs": [
+            "E3"
+          ]
+        }
+      },
+      "missing": [
+        "E1",
+        "E2",
+        "E5"
+      ]
+    }
+  }
+};
+test('checkpoint 175: cup Korean time and round pass, while postponed copy cannot become a forfeit',()=>{
+  const {cup,preview}=liveRepro;
+  assert.equal(verifyNativeAudit(cup.copy,cup.plan,cup.review).status,'accepted');
+  const found=localNativeIssues(preview.copy,preview.plan);
+  assert.ok(found.some(i=>i.id==='subtitle'&&i.reason==='fixture-status-conflict'));
+  assert.ok(found.some(i=>i.id==='p1s2'&&i.reason==='fixture-status-conflict'));
+  const sent=articleUnits(preview.copy).find(u=>u.id==='p1s2');
+  assert.equal(applyNativeEdits(preview.copy,[{id:sent.id}],{edits:[{id:sent.id,text:sent.text}]}),null);
+});
+test('checkpoint 175: a source uncertainty statement is distinct from a claimed non-disclosure',()=>{
+  const {result}=liveRepro;
+  const before=verifyNativeAudit(result.copy,result.plan,result.review);
+  assert.ok(before.issues.some(i=>i.id==='p0s2'&&i.reason==='unsupported-forfeit-detail'));
+  const copy={...result.copy,paragraphs:result.copy.paragraphs.map(p=>p.replace(
+    '몰수 처리의 구체적인 원인은 공개되지 않았으며, 실제 경기 진행 여부나 판정 시점에 대한 정보도 제공되지 않았다.',
+    '몰수 사유와 경기 진행 여부는 확인되지 않았다.'))};
+  assert.ok(!localNativeIssues(copy,result.plan).some(i=>i.id==='p0s2'));
+});
+
+test('archives the previous evaluation without changing its article or provider history',async()=>{
+  const {store,initial}=setup();
+  const previous={result:{key:fingerprint('old suite'),phase:'fallback',plan:{id:registered.id},
+    calls:[{provider:'groq',phase:'draft',status:'accepted',at:now-300000}],original:native}};
+  initial.hybridEditorial={version:1,usage:[],jobs:{},benchmark:{},native:{
+    version:NATIVE_VERSION,jobs:{},benchmarks:structuredClone(previous),suite:{version:'3.2',active:true,round:6}}};
+  const next=await runNativeSuite({old:await store.read(),store,config,clock:()=>now,start:true,
+    generate:async(_provider,prompt)=>ok(modelPromptPhase(prompt)==='draft'?native:audit())});
+  const state=(await store.read()).state.hybridEditorial.native;
+  assert.equal(state.evaluation,'3.3');
+  assert.deepEqual(state.previousEvaluation.benchmarks,previous);
+  assert.equal(state.previousEvaluation.suite.round,6);
+  assert.equal(next.outcomes.result.status,'benchmark-accepted');
+});
+test('monthly report compressed writer evidence leaves output capacity under the Groq free ceiling',()=>{
+  const primary=liveRepro.cup.plan.facts.find(f=>f.kind==='fixture').data;
+  const samples=Array.from({length:22},(_,index)=>({...primary,teams:[primary.teams[0],'테스트 클럽 '+index]}));
+  const source={type:'monthly-report',club:true,desired:[2500,4000],minimum:2500,maximum:4000,sparse:false,
+    facts:[{id:'E1',kind:'story',required:true,data:{competition:'NRFA 리그 원'}},
+      {id:'E2',kind:'report-matches',required:true,data:{month:'2026-11',matches:samples}}]};
+  const prompt=nativeDraftPrompt(source,{compact:true});
+  const compact=JSON.parse(prompt.data).facts.find(f=>f.kind==='report-matches');
+  assert.equal(compact.data.matchCount,22);
+  assert.equal(compact.data.sample.length,12);
+  assert.ok(reserveUnits({id:'groq'},prompt,2600).tokens<=6400);
 });
