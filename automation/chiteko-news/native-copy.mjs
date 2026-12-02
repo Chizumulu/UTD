@@ -235,11 +235,20 @@ const compactName = value => value.replace(/FC\b/giu,'').replace(/\s+/gu,'');
 function unsupportedForfeit(unit,primary,cited){
   if(primary?.data.kind!=='forfeit')return false;
   const value=unit.text;
-  // A clearly cited previous meeting may describe its on-field result.
-  const previous=cited.some(row=>row.kind==='head-to-head'&&row.data.some(f=>value.includes(f.date))) ||
-    (cited.some(row=>row.kind==='head-to-head')&&/(?:지난|이전|앞선|직전|과거|당시).{0,18}(?:맞대결|경기|무승부)/u.test(value)&&!/이번|몰수/u.test(value));
-  return /기권|불참|노쇼|원인(?:이|은)?\s*공개되지|사유(?:가|는)?\s*공개되지|경기\s*방식(?:이|은|\s*자체가)?\s*달라|몰수\s*(?:사유|원인)\s*(?:는|은)|(?:결과|몰수|스코어|기록).{0,25}(?:\d{1,2}:\d{2}|예정.{0,8}(?:정각|시각|시간)).{0,25}(?:확정|처리)|(?:\d{1,2}:\d{2}|예정.{0,8}(?:정각|시각|시간)).{0,25}(?:결과|몰수|스코어|확정)/u.test(value) ||
-    (!previous&&/(?:열린|치러진|진행된)\s*(?:[\p{L}\p{N}]+\s*){0,7}(?:경기|대결)|(?:실제|필드|그라운드).{0,18}(?:진행|치르|이루어)|(?:경기|대결)(?:가|이|는|은)?\s*(?:진행됐|진행되|열렸|치러졌|치렀|열리지|열렸지)|(?:경기는|경기가).{0,23}(?:열리지|치러지지|열렸|치러졌|진행되|진행됐)|(?:양 팀|두 팀)(?:은|이)\s*맞붙|승부차기/u.test(value));
+  const previousMatches=cited.filter(row=>row.kind==='head-to-head').flatMap(row=>row.data);
+  // Judge a prior meeting and the current fixture independently when the text contrasts them.
+  const clauses=value.split(/[,，]\s*(?=(?:반면\s*)?이번|(?:반면\s*)?현재)/u);
+  return clauses.some(clause=>{
+    if(/기권|불참|노쇼|원인(?:이|은)?\s*공개되지|사유(?:가|는)?\s*공개되지|경기\s*방식(?:이|은|\s*자체가)?\s*달라|몰수\s*(?:사유|원인)\s*(?:는|은)|(?:결과|몰수|스코어|기록).{0,25}(?:\d{1,2}:\d{2}|예정.{0,8}(?:정각|시각|시간)).{0,25}(?:확정|처리)|(?:\d{1,2}:\d{2}|예정.{0,8}(?:정각|시각|시간)).{0,25}(?:결과|몰수|스코어|확정)/u.test(clause))return true;
+    const hasPriorDate=previousMatches.some(({date})=>{
+      if(!date)return false;
+      const [year,month,day]=date.split('-').map(Number);
+      return clause.includes(date)||new RegExp(year+'년\\s*0?'+month+'월\\s*0?'+day+'일','u').test(clause);
+    });
+    const isPast=previousMatches.length>0&&!/이번|현재/u.test(clause)&&
+      (hasPriorDate||/^(?:당시|앞선|지난|이전|과거|직전)/u.test(clause.trim()));
+    return !isPast&&/(?:열린|치러진|진행된)\s*(?:[\p{L}\p{N}]+\s*){0,7}(?:경기|대결)|(?:실제|필드|그라운드).{0,18}(?:진행|치르|이루어)|(?:경기|대결)(?:가|이|는|은)?\s*(?:진행됐|진행되|열렸|치러졌|치렀|열리지|열렸지)|(?:경기는|경기가).{0,23}(?:열리지|치러지지|열렸|치러졌|진행되|진행됐)|(?:양 팀|두 팀)(?:은|이)\s*맞붙|승부차기/u.test(clause);
+  });
 }
 
 export function verifyNativeAudit(copy,plan,review){
@@ -278,6 +287,8 @@ export function verifyNativeAudit(copy,plan,review){
         const probability=/([\d.]+)\s*%/u.exec(unit.text);
         const points=/승점\s*(\d+)/u.exec(unit.text);
         const guarantee=/보장|승격\s*확정|승격한다/u.test(unit.text);
+        if(/\d+\s*점(?:의)?\s*(?:유리한\s*)?(?:점수\s*차이|득점\s*차이|득실\s*차이)/u.test(unit.text))
+          addIssue(unit.id,'model-points-as-score-margin');
         if(probability&&(Number(probability[1])!==model.probabilityPercent||
           !/모형|모델|추정|계산/u.test(unit.text)))addIssue(unit.id,'unqualified-model-claim');
         if(points&&(/(?:추가|더|필요|보태|확보)/u.test(unit.text))&&
