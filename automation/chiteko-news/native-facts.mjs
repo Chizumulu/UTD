@@ -81,7 +81,7 @@ export function statusIssue(value,primary,rows){
     const reasons=clause.split(/[,，]|(?:으며|했고|했고도)\s*/u);
     if(status==='forfeit'&&reasons.some(part=>{
       if(/(?:원인|사유|진행\s*여부|판정\s*시점|확정\s*시각)/u.test(part)&&unknown.test(part))return false;
-      return /기권|불참|노쇼|(?:원인|사유)(?:이|은|가|는)?\s*공개되지|몰수\s*(?:사유|원인).{0,12}(?:때문|인해)|실제.{0,12}(?:열렸|진행됐|진행되|치러졌|치러지지)|(?:열린|치러진|진행된)\s*(?:[\p{L}\p{N}]+\s*){0,6}(?:경기|대결)|(?:경기|대결)(?:가|이|는|은)?\s*(?:예정.{0,10}(?:시각|시간)에\s*)?(?:진행됐|진행되|열렸|치러졌|열리지|치러지지)|(?:\d{1,2}:\d{2}|\d{1,2}시).{0,15}(?:결과|판정).{0,10}확정/u.test(part);
+      return /기권|불참|노쇼|(?:원인|사유)(?:이|은|가|는)?\s*공개되지|몰수\s*(?:사유|원인).{0,12}(?:때문|인해)|실제.{0,12}(?:열렸|진행됐|진행되|치러졌|치러지지|이루어)|(?:열린|치러진|진행된)\s*(?:[\p{L}\p{N}]+\s*){0,6}(?:경기|대결)|(?:경기|대결)(?:가|이|는|은)?\s*(?:예정.{0,10}(?:시각|시간)에\s*)?(?:진행됐|진행되|열렸|치러졌|열리지|치러지지)|(?:\d{1,2}:\d{2}|\d{1,2}시).{0,15}(?:결과|판정).{0,10}확정/u.test(part);
     }))return 'unsupported-forfeit-detail';
     if(/몰수\s*(?:승|패|경기|처리)|기권(?:했|으로|승|패)/u.test(clause)&&status!=='forfeit')return 'fixture-status-conflict';
     if(/취소(?:됐|되|된|됐다|했|처리)|경기\s*취소/u.test(clause)&&status!=='cancelled')return 'fixture-status-conflict';

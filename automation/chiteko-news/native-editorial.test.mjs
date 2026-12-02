@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {readSiteFile} from './site-source.mjs';
 import {fingerprint,snapshot} from './engine.mjs';
 import {renderArticle} from './article.mjs';
-import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,localNativeIssues,NATIVE_POLICY,NATIVE_VERSION,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
+import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,localNativeIssues,NATIVE_POLICY,NATIVE_VERSION,nativeDraftPrompt,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
 import {improveNativeArticles,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
-import {models,providerConfig} from './hybrid-providers.mjs';
+import {models,providerConfig,reserveUnits} from './hybrid-providers.mjs';
 import {benchmarkCases,maintainHybridRevisions} from './hybrid-runner.mjs';
 import {emptyCheckpoint,pendingPublication,reservePublication,stageFeed,validateCheckpoint} from './publication.mjs';
 import {CheckpointConflict} from './git-checkpoint.mjs';
@@ -242,7 +242,7 @@ test('requires the forfeited score and both clubs, recognizes named competition,
   ]){
     const copy={...clean,paragraphs:[clean.paragraphs[0]+' '+phrase,...clean.paragraphs.slice(1)]};
     const result=verifyNativeAudit(copy,{facts},review(copy));
-    assert.ok(result.issues.some(i=>i.reason===expected||i.reasons?.includes(expected)));
+    assert.ok(result.issues?.some(i=>i.reason===expected||i.reasons?.includes(expected)),phrase);
   }
   const incorrectContrast={...clean,paragraphs:[clean.paragraphs[0],
     '당시 경기는 0-0으로 끝났으나, 이번 경기는 실제로 진행되지 않았다.',clean.paragraphs[2]]};
@@ -796,4 +796,31 @@ test('checkpoint 175: a source uncertainty statement is distinct from a claimed 
     '몰수 처리의 구체적인 원인은 공개되지 않았으며, 실제 경기 진행 여부나 판정 시점에 대한 정보도 제공되지 않았다.',
     '몰수 사유와 경기 진행 여부는 확인되지 않았다.'))};
   assert.ok(!localNativeIssues(copy,result.plan).some(i=>i.id==='p0s2'));
+});
+
+test('archives the previous evaluation without changing its article or provider history',async()=>{
+  const {store,initial}=setup();
+  const previous={result:{key:fingerprint('old suite'),phase:'fallback',plan:{id:registered.id},
+    calls:[{provider:'groq',phase:'draft',status:'accepted',at:now-300000}],original:native}};
+  initial.hybridEditorial={version:1,usage:[],jobs:{},benchmark:{},native:{
+    version:NATIVE_VERSION,jobs:{},benchmarks:structuredClone(previous),suite:{version:'3.2',active:true,round:6}}};
+  const next=await runNativeSuite({old:await store.read(),store,config,clock:()=>now,start:true,
+    generate:async(_provider,prompt)=>ok(modelPromptPhase(prompt)==='draft'?native:audit())});
+  const state=(await store.read()).state.hybridEditorial.native;
+  assert.equal(state.evaluation,'3.3');
+  assert.deepEqual(state.previousEvaluation.benchmarks,previous);
+  assert.equal(state.previousEvaluation.suite.round,6);
+  assert.equal(next.outcomes.result.status,'benchmark-accepted');
+});
+test('monthly report compressed writer evidence leaves output capacity under the Groq free ceiling',()=>{
+  const primary=liveRepro.cup.plan.facts.find(f=>f.kind==='fixture').data;
+  const samples=Array.from({length:22},(_,index)=>({...primary,teams:[primary.teams[0],'테스트 클럽 '+index]}));
+  const source={type:'monthly-report',club:true,desired:[2500,4000],minimum:2500,maximum:4000,sparse:false,
+    facts:[{id:'E1',kind:'story',required:true,data:{competition:'NRFA 리그 원'}},
+      {id:'E2',kind:'report-matches',required:true,data:{month:'2026-11',matches:samples}}]};
+  const prompt=nativeDraftPrompt(source,{compact:true});
+  const compact=JSON.parse(prompt.data).facts.find(f=>f.kind==='report-matches');
+  assert.equal(compact.data.matchCount,22);
+  assert.equal(compact.data.sample.length,12);
+  assert.ok(reserveUnits({id:'groq'},prompt,2600).tokens<=6400);
 });
