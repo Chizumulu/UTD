@@ -98,7 +98,7 @@ test('only fresh scheduled monitor failure with verified delayed cron can recove
   assert.match(url,/actions\/workflows\/chiteko-news-production\.yml\/runs/);
   return Response.json({workflow_runs:runs});
  }});
- assert.deepEqual(await check({},[scheduled('2026-12-01T00:06:00.000Z')]),{mode:'full',reason:'schedule-recovery'});
+ assert.deepEqual(await check({},[scheduled('2026-12-01T00:06:00.000Z')]),{mode:'full',reason:'schedule-recovery',sourceRunId:123});
  assert.equal((await check({},[scheduled('2026-12-01T01:58:00.000Z')])).mode,'skip');
  assert.equal((await check({},[])).mode,'skip');
  for(const patch of [{event:'workflow_dispatch'},{conclusion:'success'},{updated_at:'2026-12-01T01:44:59.000Z'},
