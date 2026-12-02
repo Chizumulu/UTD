@@ -164,7 +164,11 @@ function pagesFixture(pending,overrides={}){
   assert.equal(init.redirect,'error');
   assert.equal(init.cache,'no-store');
   assert.equal(init.headers.authorization,isApi?'Bearer read-token':undefined);
-  if(!isApi)assert.ok(target.searchParams.has('chiteko-check'));
+  if(!isApi){
+   assert.equal(target.origin,'https://chizumulu.github.io');
+   assert.ok(target.pathname.startsWith('/UTD/'));
+   assert.ok(target.searchParams.has('chiteko-check'));
+  }
   if(target.pathname.endsWith('/publication.json')){
    const observed=++manifests===1?pages:overrides.latest??pages;
    return Response.json({version:1,commit:observed});
@@ -227,6 +231,9 @@ test('Pages rejects failed and forged evidence and recovers the same bytes and f
    [{branch:'feature/preview'},/deployment could not be verified/],
    [{environmentUrl:'https://another.github.io/UTD/'},/deployment could not be verified/],
    [{runId:105},/deployment could not be verified/],
+   [{environmentUrl:'',runId:105},/deployment could not be verified/],
+   [{environmentUrl:'',step:'skipped'},/deployment could not be verified/],
+   [{environmentUrl:'',published:pending.body.replace('New','Old')},/differs from reserved bytes/],
    [{step:'skipped'},/deployment could not be verified/],
    [{deployedAt:A},/timestamps are inconsistent/],
    [{http:404},/HTTP 404/],
@@ -239,7 +246,8 @@ test('Pages rejects failed and forged evidence and recovers the same bytes and f
    assert.deepEqual(pendingPublication(restarted.read().state),pending);
   }
 
-  const verify={token:'read-token',fetcher:pagesFixture(pending),clock:()=>new Date(D)};
+  // GitHub's successful production status can leave its optional URL field blank.
+  const verify={token:'read-token',fetcher:pagesFixture(pending,{environmentUrl:''}),clock:()=>new Date(D)};
   const [first,retry]=await Promise.all([reconcilePagesPublication(store,verify),reconcilePagesPublication(restarted,{
    ...verify,fetcher:pagesFixture(pending)
   })]);
