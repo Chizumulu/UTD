@@ -1,9 +1,9 @@
-import {fingerprint} from './engine.mjs';
+import {CLUB,fingerprint} from './engine.mjs';
 import {contextFixtures,fixtureRows,matchStatus,nameKey,normalizedMatchText,statusIssue} from './native-facts.mjs';
 import {measureCopy,planArticle} from './hybrid-copy.mjs';
 
 export const NATIVE_VERSION = 'chiteko-native-3.1';
-export const NATIVE_POLICY = 'factual-precision-3';
+export const NATIVE_POLICY = 'factual-precision-3.3.1';
 const count = value => Array.from(value).length;
 const shortTypes = new Set(['schedule','schedule-roundup','correction','lineup','video','video-update','highlight']);
 const reports = new Set(['weekly-report','monthly-report']);
@@ -18,11 +18,16 @@ const team = (f,id) => [f.home,f.away].includes(id);
 const played = f => match(f) && !f.postponed && f.result?.kind==='score';
 const dateOrder = (a,b) => (a.date||'').localeCompare(b.date||'') || a.id.localeCompare(b.id);
 
-function target(article){
-  if(reports.has(article.type))return [2500,4000];
-  if(race(article.type))return article.club?[1200,2500]:[500,1200];
-  if(shortTypes.has(article.type))return [200,500];
-  return article.club?[1200,2500]:[500,1200];
+function target(article,source){
+  if(article.type==='monthly-report')return [3000,5000];
+  if(article.type==='weekly-report')return [2000,3500];
+  if(race(article.type))return [1200,2000];
+  if(source?.cancelled||source?.postponed)return [200,400];
+  if(source?.result)return article.club?[1000,1800]:[600,1000];
+  if(article.type==='schedule'&&match(source))return [800,1500];
+  if(article.competition==='mmbelwaCup'||article.competition==='faCup2627')return [1000,2000];
+  if(shortTypes.has(article.type))return [200,400];
+  return article.club?[1000,1800]:[600,1000];
 }
 function matchData(f){
   const result=f.result;
@@ -54,6 +59,14 @@ function compactEvidence(article,snapshot,source,legacy){
     const prior=official.filter(f=>played(f)&&f.date&&source.date&&f.date<source.date&&f.competition===source.competition&&
       team(f,source.home)&&team(f,source.away)).sort(dateOrder).slice(-3);
     if(prior.length)add('head-to-head',prior.map(matchData));
+    if(source.club&&source.date){
+      const recent=official.filter(f=>played(f)&&f.id!==source.id&&f.date&&f.date<source.date&&
+        f.competition===source.competition&&team(f,CLUB)&&!prior.some(p=>p.id===f.id)).sort(dateOrder).slice(-4);
+      if(recent.length)add('recent-results',recent.map(matchData));
+      const remaining=official.filter(f=>match(f)&&f.id!==source.id&&f.date>source.date&&!f.result&&!f.postponed&&
+        !f.cancelled&&f.competition===source.competition&&team(f,CLUB)&&!next.some(p=>p.id===f.id)).sort(dateOrder).slice(0,3);
+      if(remaining.length)add('registered-next-fixtures',remaining.map(matchData));
+    }
     const impact=snapshot.promotion?.impacts?.[source.id];
     if(source.club&&source.result&&Number.isFinite(impact?.after)){
       add('promotion-model',{club:'치주물루 유나이티드',probabilityPercent:impact.after,
@@ -78,8 +91,23 @@ function compactEvidence(article,snapshot,source,legacy){
   const table=Object.fromEntries(['team','previous','leader','runnerUp','target'].flatMap(k=>{
     const row=tableData(ev[k]);return row?[[k,row]]:[];
   }));
-  if(Object.keys(table).length)add('standings',{...table,gap:ev.gap,move:ev.move},true);
+  if(Object.keys(table).length){
+    const changes=table.team?.club===table.previous?.club&&table.team?Object.fromEntries(
+      ['rank','played','points','goalsFor','goalsAgainst','goalDifference'].flatMap(key=>
+        Number.isSafeInteger(table.team[key])&&Number.isSafeInteger(table.previous[key])
+          ?[[key,table.team[key]-table.previous[key]]]:[])):undefined;
+    add('standings',{...table,gap:ev.gap,move:ev.move,changes},true);
+  }
   if(ev.form?.recent?.length)add('form',ev.form,true);
+  if(race(article.type)&&ev.team?.id&&snapshot.observedAt){
+    const at=snapshot.observedAt.slice(0,10);
+    const recent=official.filter(f=>played(f)&&f.date&&f.date<=at&&f.competition===article.competition&&
+      team(f,ev.team.id)).sort(dateOrder).slice(-4);
+    if(recent.length)add('recent-results',recent.map(matchData));
+    const upcoming=official.filter(f=>match(f)&&!f.result&&!f.postponed&&!f.cancelled&&f.date>at&&
+      f.competition===article.competition&&team(f,ev.team.id)).sort(dateOrder).slice(0,3);
+    if(upcoming.length)add('registered-next-fixtures',upcoming.map(matchData));
+  }
   if(ev.next&&match(ev.next))add('next-fixture',matchData(ev.next));
   const context=legacy?.facts.filter(f=>
     !['lead','opponent'].includes(f.topic) && !rows.some(row=>Array.isArray(row.data)&&row.data.includes(f.text)) &&
@@ -104,43 +132,68 @@ export function nativePlan(entry,snapshot,{historical=false}={}){
   const legacy=planArticle(entry,snapshot,{historical});
   const facts=compactEvidence(article,snapshot,source,legacy);
   if(facts.length<2)return null;
-  const desired=target(article), baseline=measureCopy(article.ko);
+  const desired=target(article,source);
   const available=facts.reduce((sum,f)=>sum+count(JSON.stringify(f.data)),0);
-  const sparse=!reports.has(article.type)&&(facts.length<3||available<Math.min(700,desired[0]*0.6));
-  const maximum=sparse?Math.min(1200,Math.max(500,available)):desired[1];
+  const substantive=facts.filter(f=>!['story','fixture','recorded-context','calculated-and-reported-context'].includes(f.kind));
+  const sparse=article.type==='schedule'&&!source?.cancelled&&!source?.postponed&&substantive.length===0;
+  const maximum=sparse?400:desired[1];
   return {id:entry.id,type:article.type,club:article.club,base:article.ko,source:source?.id||entry.sourceFactId,
     key:fingerprint([NATIVE_VERSION,NATIVE_POLICY,entry.id,article.evidenceHash,article.ko,facts]),facts,desired,available,sparse,
-    minimum:reports.has(article.type)?desired[0]:
-      sparse?Math.min(desired[0],Math.max(35,Math.floor(baseline.characters*0.7))):Math.min(desired[0],Math.max(100,Math.floor(baseline.characters*0.8))),
-    maximum};
+    minimum:sparse?100:desired[0],maximum};
 }
 
 function brief(plan){
   return {type:plan.type,club:plan.club,desired:plan.desired,minimum:plan.minimum,maximum:plan.maximum,sparse:plan.sparse,
     facts:plan.facts};
 }
-function compactDraftFacts(plan){
-  return plan.facts.filter(row=>row.required||!['calculated-and-reported-context'].includes(row.kind)).map(row=>{
-    if(row.kind!=='report-matches')return row;
+function compactDraftFacts(plan,reportSection){
+  const used=new Set();
+  return plan.facts.flatMap(row=>{
+    if(row.kind==='recorded-context'||row.kind==='calculated-and-reported-context'){
+      const data=row.data.filter(value=>{
+        if(used.has(value))return false;
+        const clubContext=/치주물루|^실제 치른 경기에서는/u.test(value);
+        if(reportSection&&(reportSection==='club')!==clubContext)return false;
+        used.add(value);
+        return true;
+      });
+      return data.length?[{...row,data}]:[];
+    }
+    if(row.kind!=='report-matches')return [row];
     const {round,month,matches}=row.data;
-    const clubs=[...new Set(matches.flatMap(match=>match.teams))];
-    const selected=[...matches.filter(match=>match.teams.some(name=>name.includes('치주물루'))),
-      ...matches.filter(match=>!match.teams.some(name=>name.includes('치주물루')))].slice(0,12);
-    return {...row,data:{round,month,matchCount:matches.length,
-      statuses:Object.fromEntries([...new Set(matches.map(matchStatus))].map(status=>[status,matches.filter(m=>matchStatus(m)===status).length])),
-      sample:selected.map(match=>[match.date,...match.teams.map(name=>clubs.indexOf(name)),matchStatus(match),match.scoreHomeAway??null]),
-      clubs:clubs.map((name,index)=>selected.some(m=>m.teams.includes(name))?[index,name]:null).filter(Boolean)}};
+    const club=matches.filter(m=>m.teams.some(name=>name.includes('치주물루')));
+    const actual=matches.filter(m=>matchStatus(m)==='played');
+    const illustrative=[...actual].filter(m=>!club.includes(m)).sort((a,b)=>
+      b.scoreHomeAway[0]+b.scoreHomeAway[1]-a.scoreHomeAway[0]-a.scoreHomeAway[1]).slice(0,6);
+    const examples=reportSection==='club'?club:reportSection==='league'?illustrative:[...club,...illustrative];
+    const names=[...new Set(examples.flatMap(m=>m.teams))];
+    const data={round,month,matchCount:matches.length,teams:names,
+      ...(reportSection==='club'?{}:{byRound:Object.fromEntries([...new Set(matches.map(m=>m.round))].map(key=>{
+        const played=actual.filter(m=>m.round===key);
+        return [key,[played.length,played.reduce((sum,m)=>sum+m.scoreHomeAway[0]+m.scoreHomeAway[1],0)]];
+      }))}),
+      games:examples.map(m=>[m.date?.slice(5),m.round,...m.teams.map(name=>names.indexOf(name)),matchStatus(m),m.scoreHomeAway])};
+    return [{...row,data}];
   });
 }
-export function nativeDraftPrompt(plan,{compact=false}={}){
+export function nativeDraftPrompt(plan,{compact=false,partial=false,opening,feedback}={}){
   const system=[
-    '한국 스포츠 기사. 제공 근거만 사용. JSON {title,subtitle,paragraphs:[string]}. 제목·부제·리드·분석·마무리를 직접 작성한다.',
-    '했다체. 숫자가 무엇을 뜻하는지 설명. 각 문단에 새 근거. 반복, 존댓말, 번역투, 상투적 전망 금지.',
-    '몰수·연기·취소·승부차기·승패만 확인을 구분한다. 몰수 사유·진행 여부·판정 시각 추정 금지. 승격 모형과 조건부 승점을 명시한다.',
-    '근거에 따라 분량을 맞춘다. 일정·기록·순위·상대전적의 연결을 분석하되 근거 부족 시 짧게 쓴다.',
-    'sample 열: 날짜·홈 ID·원정 ID·상태·홈/원정 스코어. 요약 집계와 표본을 구분한다.'
-  ].join(' ');
-  return {system,data:JSON.stringify({...brief(plan),facts:compact?compactDraftFacts(plan):plan.facts})};
+    opening?'한국 스포츠 심층 기사 후반부. 제공 근거만 쓴다.':'한국 스포츠 기사. 근거만 사용. JSON {title,subtitle,paragraphs:[string]}. LLM이 제목·부제·리드·분석·마무리를 직접 쓴다.',
+    '했다체. 문단마다 다른 근거와 의미를 설명한다. 통계 반복·번역투·상투어 금지. 숫자, 승패, 경기장은 근거의 정확한 대상에 붙인다.',
+    '판정 사유·실제 진행 여부·확정 시각을 추측하지 않는다. 승격 확률이 들어간 문장마다 모형 추정치라고 명시하고, 필요 승점은 조건부 시나리오로 표현한다.',
+    '경기 요약 뒤 근거가 허용하는 범위에서 상대 전적·최근 흐름·순위·후속 일정의 의미를 연결한다. 부제는 리드의 반복을 피한다.',
+    partial||opening?'리포트 표 games는 월-일, 라운드, 홈 ID, 원정 ID, 상태, 홈·원정 점수 순서다. byRound는 실제 경기 수, 골 수다.':'',
+    opening?'JSON은 {paragraphs:[string]}만 반환. 처음에 사용한 사실을 되풀이하지 말고 새로운 비교와 합계·라운드 흐름을 분석해 결론을 맺는다. 제목·부제는 제외한다.':
+      partial?'월간·주간 리포트의 전반부다. 치주물루의 결과와 흐름을 중심으로 쓰고 리그 전체 분석과 결론은 후반부에 남긴다.':
+      plan.sparse?'근거가 부족한 일정은 단문으로 구성한다.':'본문은 minimum 글자 이상 작성한다. 한 문단 180~300자 내외로 분량을 맞추고 충분한 문단을 쓴다. 허위 내용으로 채우지 않는다.',
+    feedback?'직전 본문이 분량 검사에 미달했다. 같은 원문과 통계를 반복하지 말고 아직 쓰지 않은 근거의 맥락을 더한다.':''
+  ].filter(Boolean).join(' ');
+  return {system,data:JSON.stringify({...brief(plan),
+    minimum:partial?Math.ceil(plan.minimum/2):opening?Math.max(400,plan.minimum-measureCopy(opening).characters+20):plan.minimum,
+    maximum:partial?Math.ceil(plan.maximum/2):opening?plan.maximum-measureCopy(opening).characters:plan.maximum,
+    facts:compact||partial||opening?compactDraftFacts(plan,partial?'club':opening?'league':undefined):plan.facts,
+    ...(opening?{alreadyCovered:'전반부 치주물루 결과·최근 흐름. 후반은 리그 전체와 라운드 비교 중심.'}:{}),
+    ...(feedback?{actualCharacters:feedback.characters}:{} )})};
 }
 export function articleUnits(copy){
   const units=[{id:'title',text:copy.title},...(copy.subtitle?[{id:'subtitle',text:copy.subtitle}]:[])];
@@ -174,6 +227,7 @@ export function auditPrompt(copy,plan,{keyed=false}={}){
     keyed?'Return {units:{unitID:{status,refs}},missing:[evidence IDs]}. Put every given ID in the units object once. Never add an ID field inside a verdict.':'Return {units:[{id,status,refs}],missing:[evidence IDs]}.',
     'Status supported requires one or more evidence IDs and every claim supported. Style is exclusively non-factual prose with zero refs. Reject unsupported, ambiguous or inferential claims.',
     'Check dates, rounds and kickoff hours in equivalent Korean and numeric formats. Record unknown forfeit details as unknown, and distinguish postponement, cancellation and forfeit. Cite the previous fixture for head-to-head scores and all relevant facts for mixed claims. A forfeit does not establish withdrawal, play status, shootout, decision time or goals. Identify model estimates and conditional points scenarios as such.',
+    'A difference is supported if it follows from the same club and metric in before and after rows. Preserve the sign and direction. Do not infer a cause or promote a committed fixture into a played result.',
     'List truly missing required IDs. A named competition in the headline counts toward story; fixture coverage means the teams and the core outcome, excluding unrelated metadata. Never repair text.'
   ].join(' '),data:JSON.stringify({facts:plan.facts,units}),...(schema?{schema}:{})};
 }
@@ -183,12 +237,16 @@ const repairAdvice={
   'deterministic-conflict':'Check the exact fixture, entity, score order, calendar date and local time.',
   'missing-required-evidence':'Add the identified missing evidence concisely to this unit.',
   'factual-content-labeled-style':'Replace filler with a relevant verified fact or factual context.',
+  'unqualified-model-claim':'Write “승격 모형은 승격 가능성을 X%로 추정했다” in this exact unit. A points scenario and the overall probability are separate findings; do not link them causally.',
+  'independent-rejection':'Rebuild from the cited fixture, preserving venue spelling and distinguishing completed match from the next scheduled match. Remove unsupported interpretation if no supported replacement exists.',
+  'untranslated-term':'Use the Korean term without adding an English translation in parentheses.',
   'model-points-as-score-margin':'Use conditional additional league points, never a goal margin.'
 };
 export function repairPrompt(copy,plan,issues){
-  return {system:'교정 대상만 실제 의미를 고친다. JSON {edits:[{id,text}]}. 각 ID 한 번, 원문 반복 금지. 제목·부제·본문의 상태 및 확정/예상 구분을 유지. 근거 없는 새 주장 금지.',
-    data:JSON.stringify({facts:plan.facts,issues:issues.map(issue=>({...issue,advice:(issue.reasons??[issue.reason])
-      .map(reason=>repairAdvice[reason]).filter(Boolean)})),units:articleUnits(copy).map(({id,text})=>({id,text}))})};
+  return {system:'교정 대상만 고친다. JSON {edits:[{id,text}]}. 지적된 ID 모두 한 번, 나머지 ID 금지. 제목은 유지하되 잘못된 사실을 고친다. 근거가 없는 부제나 본문 문장은 text:null로 삭제할 수 있다. 몰수 경기 설명을 과거 정상 경기 문장에 붙이지 않는다. 같은 수치를 단어만 바꿔 반복하지 않는다.',
+    data:JSON.stringify({facts:compactDraftFacts(plan),issues:issues.map(issue=>({...issue,advice:(issue.reasons??[issue.reason])
+      .map(reason=>repairAdvice[reason]).filter(Boolean)})),units:articleUnits(copy)
+      .filter(({id})=>issues.some(issue=>issue.id===id)).map(({id,text})=>({id,text}))})};
 }
 
 const keys = (v,allowed)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===allowed.length&&
@@ -206,6 +264,8 @@ function checks(facts){
   const dates=new Set(dateStamps(evidence));
   const fixtures=[];
   const standings=[];
+  const standingsChanges=facts.filter(f=>f.kind==='standings').map(f=>f.data)
+    .filter(data=>data.team?.club&&data.team.club===data.previous?.club);
   function walk(v) {
     if(!v || typeof v!=='object')return;
     if(v.teams?.length===2&&v.scoreHomeAway)fixtures.push(v);
@@ -221,18 +281,31 @@ function checks(facts){
     }
   }
   facts.forEach(f=>walk(f.data));
-  return {allowed,scores,times,dates,fixtures,standings,rows:fixtureRows(facts)};
+  return {allowed,scores,times,dates,fixtures,standings,standingsChanges,rows:fixtureRows(facts)};
 }
 function conflicts(value,bounds){
   const range=bounds.rows.length?normalizedMatchText(value,contextFixtures(value,bounds.rows)):{without:value,conflict:false};
-  if(range.conflict||digits(range.without).some(n=>!bounds.allowed.has(n)))return true;
+  let arithmeticConflict=false;
+  const derived=/(승점|득실차|골득실|순위)(?:은|는|이|가)?\s*([+-]?\d+)\s*(?:점|위)?\s*에서\s*([+-]?\d+)\s*(?:점|위)?(?:으로|로|까지)\s*(\d+)\s*(?:점|계단)\s*(증가|상승|올랐|늘었|감소|하락|줄었|떨어졌)/gu;
+  const withoutChanges=range.without.replace(derived,(_,metric,from,to,amount,direction)=>{
+    const property=metric==='승점'?'points':metric==='순위'?'rank':'goalDifference';
+    const rising=/증가|상승|올랐|늘었/u.test(direction);
+    const valid=bounds.standingsChanges.some(({team,previous})=>
+      previous[property]===Number(from)&&team[property]===Number(to)&&
+      (!bounds.standings.some(row=>nameKey(value).includes(nameKey(row.club)))||
+        nameKey(value).includes(nameKey(team.club))));
+    const delta=(Number(to)-Number(from))*(property==='rank'?-1:1);
+    if(!valid||delta===0||(rising?delta:-delta)!==Number(amount))arithmeticConflict=true;
+    return '';
+  });
+  if(range.conflict||arithmeticConflict||digits(withoutChanges).some(n=>!bounds.allowed.has(n)))return true;
   if(dateStamps(value).some(d=>!bounds.dates.has(d)))return true;
   const clock=[...value.matchAll(/\b(\d{2}:\d{2})\s*(?:CAT|말라위\s*현지(?:\s*시간)?)/giu)];
   if(clock.some(m=>!bounds.times.has(m[1])))return true;
-  const rank=[...value.matchAll(/(\d+)\s*위/gu)].map(m=>Number(m[1]));
-  const points=[...value.matchAll(/승점\s*(\d+)\s*점/gu)].map(m=>Number(m[1]));
+  const rank=[...value.replace(derived,'').matchAll(/(\d+)\s*위/gu)].map(m=>Number(m[1]));
+  const points=[...value.replace(derived,'').matchAll(/승점\s*(\d+)\s*점/gu)].map(m=>Number(m[1]));
   const named=bounds.standings.filter(r=>nameKey(value).includes(nameKey(r.club)));
-  const goalDifference=[...value.matchAll(/(?:득실차|골득실)\s*([+-]?\d+)/gu)].map(m=>Number(m[1]));
+  const goalDifference=[...value.replace(derived,'').matchAll(/(?:득실차|골득실)\s*([+-]?\d+)/gu)].map(m=>Number(m[1]));
   if(named.length===1&&((rank.length===1&&named[0].rank!=null&&rank[0]!==named[0].rank)||
       (points.length===1&&named[0].points!=null&&points[0]!==named[0].points)||
       (goalDifference.length===1&&named[0].goalDifference!=null&&goalDifference[0]!==named[0].goalDifference)))return true;
@@ -259,9 +332,10 @@ export function nativeQuality(raw,plan){
       !raw.paragraphs.every(p=>safeText(p)&&count(p)<=650))return {reason:'invalid-article'};
   const quality=measureCopy(raw,0,plan.base);
   if(articleUnits(raw).length>100 || !/\p{Script=Hangul}/u.test(raw.paragraphs.join(' '))||
-     quality.characters<plan.minimum || quality.characters>plan.maximum||
+     quality.characters>plan.maximum||
      quality.near || quality.distinct!==raw.paragraphs.length || equal(raw,plan.base) ||
      new Set(articleUnits(raw).filter(u=>u.paragraph!==undefined).map(u=>u.text.normalize('NFKC').replace(/[\p{P}\s]/gu,''))).size!==articleUnits(raw).length-1-Number(!!raw.subtitle))return {reason:'quality-or-length'};
+  if(quality.characters<plan.minimum)return {reason:'under-length',characters:quality.characters};
   return {copy:raw,quality:{...quality,belowTarget:quality.characters<plan.desired[0],
     exception:quality.characters<plan.desired[0]?(plan.sparse?'limited-evidence':'below-length-target'):null}};
 }
@@ -271,7 +345,10 @@ export function localNativeIssues(copy,plan){
   const rows=fixtureRows(plan.facts),primary=rows.find(row=>row.evidence===plan.facts.find(f=>f.kind==='fixture')?.id);
   return articleUnits(copy).flatMap(unit=>{
     const reason=statusIssue(unit.text,primary,rows);
-    return reason?[{id:unit.id,reason}]:[];
+    if(reason)return [{id:unit.id,reason}];
+    if(/승격.{0,22}\d+(?:\.\d+)?\s*%/u.test(unit.text)&&!/모형|모델|추정/u.test(unit.text))
+      return [{id:unit.id,reason:'unqualified-model-claim'}];
+    return [];
   });
 }
 
@@ -315,7 +392,7 @@ export function verifyNativeAudit(copy,plan,review){
       }
     }
     if(row.status==='reject')addIssue(unit.id,'independent-rejection');
-    if(/\b(?:CAT|forfeit|shootout|postponed|score)\b/iu.test(unit.text))addIssue(unit.id,'untranslated-term');
+    if(/\b(?:CAT|forfeit|shootout|postponed|scheduled|score)\b/iu.test(unit.text))addIssue(unit.id,'untranslated-term');
     if(local.has(unit.id))addIssue(unit.id,local.get(unit.id));
     if(row.status==='style' && (unit.id==='title'||/\d|승리|패배|무승부|득점|승점|몰수|연기|우승|진출|결승|선제골|확정/u.test(unit.text))){
       addIssue(unit.id,'factual-content-labeled-style');
@@ -323,6 +400,8 @@ export function verifyNativeAudit(copy,plan,review){
     if(row.status==='supported'){
       if(conflicts(unit.text,checks(cited)))addIssue(unit.id,'deterministic-conflict',{cited:row.refs});
       const model=cited.find(f=>f.kind==='promotion-model')?.data;
+      if(/승격.{0,35}\d+(?:\.\d+)?\s*%/u.test(unit.text)&&!model)
+        addIssue(unit.id,'unqualified-model-claim');
       if(model){
         const probability=/([\d.]+)\s*%/u.exec(unit.text);
         const points=/승점\s*(\d+)/u.exec(unit.text);
@@ -330,7 +409,7 @@ export function verifyNativeAudit(copy,plan,review){
         if(/\d+\s*점(?:의)?\s*(?:유리한\s*)?(?:점수\s*차이|득점\s*차이|득실\s*차이)/u.test(unit.text))
           addIssue(unit.id,'model-points-as-score-margin');
         if(probability&&(Number(probability[1])!==model.probabilityPercent||
-          !/모형|모델|추정|계산/u.test(unit.text)))addIssue(unit.id,'unqualified-model-claim');
+          !/모형|모델|추정/u.test(unit.text)))addIssue(unit.id,'unqualified-model-claim');
         if(points&&(/(?:추가|더|필요|보태|확보)/u.test(unit.text))&&
           (Number(points[1])!==(guarantee?model.guaranteeInModelAdditionalPoints:model.favourableScenarioAdditionalPoints)||
            !/모형|모델|추정|계산|시나리오|가정|조건|맞물|경우|따라/u.test(unit.text)))addIssue(unit.id,'unqualified-model-claim');
@@ -373,20 +452,23 @@ export function applyNativeEdits(copy,issues,patch){
   if(!keys(patch,['edits'])||!Array.isArray(patch.edits)||patch.edits.length!==selected.size)return null;
   const replacements=new Map();
   for(const edit of patch.edits){
-    if(!keys(edit,['id','text'])||!selected.delete(edit.id)||!safeText(edit.text)||count(edit.text)>650)return null;
+    if(!keys(edit,['id','text'])||!selected.delete(edit.id)||
+      (edit.text===null?edit.id==='title':!safeText(edit.text)||count(edit.text)>650))return null;
     replacements.set(edit.id,edit.text);
   }
   const revised={...copy,paragraphs:[...copy.paragraphs]};
   for(const unit of [...articleUnits(copy)].reverse()){
     if(!replacements.has(unit.id))continue;
-    const value=replacements.get(unit.id);
+    const value=replacements.get(unit.id)??'';
     if(nameKey(value)===nameKey(unit.text))return null;
     if(unit.paragraph===undefined)revised[unit.id]=value;
     else {
       const p=revised.paragraphs[unit.paragraph];
-      revised.paragraphs[unit.paragraph]=p.slice(0,unit.from)+value+p.slice(unit.to);
+      const after=p.slice(unit.to);
+      revised.paragraphs[unit.paragraph]=p.slice(0,unit.from)+value+(value?after:after.trimStart());
     }
   }
+  revised.paragraphs=revised.paragraphs.map(p=>p.trim()).filter(Boolean);
   return revised;
 }
 

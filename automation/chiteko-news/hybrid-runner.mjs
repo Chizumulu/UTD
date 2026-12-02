@@ -28,7 +28,7 @@ export function validateHybridState(state) {
         Object.keys(benchmarks).some(k=>!benchmarkCases.includes(k))) throw Error('Invalid native editorial state');
     for (const task of [...Object.values(jobs),...Object.values(benchmarks)]) {
       if (!hash(task?.key) || !Array.isArray(task.calls) || task.calls.length>12 ||
-          !['draft','audit','repair','reaudit','published','accepted','fallback'].includes(task.phase) ||
+          !['draft','expand','audit','repair','reaudit','published','accepted','fallback'].includes(task.phase) ||
           task.calls.some(c=>!Object.hasOwn(editorialModels,c.provider)||!modes.includes(c.status)||!Number.isSafeInteger(c.at))) {
         throw Error('Invalid native editorial job');
       }

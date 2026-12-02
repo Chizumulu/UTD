@@ -7,10 +7,10 @@ import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POL
 import {measureCopy} from './hybrid-copy.mjs';
 
 const DAY=86400000;
-export const RELIABILITY_VERSION='3.3';
+export const RELIABILITY_VERSION='3.3.1';
 const AUDIT_PROTOCOL='keyed-verdicts-1';
 const MAX_CALLS_PER_RUN=4;
-const usesCurrentModels=task=>['writer','editor','verifier'].every(role=>!task[role] || task.models?.[role]===models[task[role]]);
+const usesCurrentModels=task=>['writer','continuation','editor','verifier'].every(role=>!task[role] || task.models?.[role]===models[task[role]]);
 const makeTask=plan=>({key:plan.key,phase:'draft',calls:[],policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION});
 const terminal=new Set(['published','fallback','accepted']);
 const retryable=new Set(['unavailable','quota','reserved','deferred','invalid-response']);
@@ -29,8 +29,13 @@ function evaluationState(state){
   const native=editorialState(state);
   if(native.evaluation===RELIABILITY_VERSION)return native;
   if(Object.keys(native.benchmarks).length||native.suite){
-    native.previousEvaluation??={version:native.suite?.version??'3.2.1',
+    const previous={version:native.evaluation??native.suite?.version??'3.2.1',
       benchmarks:native.benchmarks,comparisons:native.comparisons??{},suite:native.suite??null};
+    if(native.previousEvaluation){
+      native.evaluationHistory??={};
+      native.evaluationHistory[native.previousEvaluation.version]=native.previousEvaluation;
+    }
+    native.previousEvaluation=previous;
     native.benchmarks={};
     delete native.comparisons;
     delete native.suite;
@@ -44,39 +49,80 @@ const routeDelay=(rows,id)=>{
   const streak=stopped<0?recent.length:stopped;
   return streak<2?0:recent[0].at+Math.min(30*60000,4*60000*2**(streak-2));
 };
+const splitReport=plan=>plan.type.endsWith('-report')&&plan.minimum>=2000;
 function providersFor(task){
+  if(task.phase==='expand')return [...new Set([task.writer,'groq','cloudflare','gemini'])];
   if(task.phase==='draft')return ['groq','cloudflare','gemini'];
   if(task.phase==='repair')return [...new Set(['groq',task.writer,'cloudflare','gemini'])]
     .filter(provider=>independent(provider,task.verifier));
-  return ['gemini-lite','gemini','cloudflare','groq'].filter(provider=>independent(provider,task.writer,task.editor,...(task.editors??[])));
+  return ['gemini-lite','gemini','cloudflare','groq'].filter(provider=>independent(provider,task.writer,...(task.writers??[]),task.editor,...(task.editors??[])));
 }
 function promptFor(task,plan,id){
-  if(task.phase==='draft')return nativeDraftPrompt(plan,{compact:id==='groq'});
+  if(task.phase==='draft'||task.phase==='expand')return nativeDraftPrompt(plan,{
+    compact:id==='groq',partial:task.phase==='draft'&&splitReport(plan),opening:task.phase==='expand'?task.opening:undefined,
+    feedback:task.lengthFeedback?.phase===task.phase?task.lengthFeedback:undefined});
   if(task.phase==='repair')return repairPrompt(task.repairBase??task.original,plan,task.issues);
   return auditPrompt(task.revised||task.original,plan,{keyed:id!=='groq'});
 }
 function outputLimit(task,plan,id){
-  if(task.phase==='draft')return Math.min(id==='groq'?3200:4900,Math.max(650,Math.ceil(plan.maximum*1.05)+300));
-  if(task.phase==='repair')return Math.min(2200,Math.max(400,task.issues.length*220));
+  if(task.phase==='draft'||task.phase==='expand'){
+    const target=splitReport(plan)?Math.ceil(plan.maximum/2):plan.maximum;
+    return Math.min(id==='groq'?3500:6100,Math.max(850,Math.ceil(target*1.15)+300));
+  }
+  if(task.phase==='repair')return Math.min(2200,Math.max(550,task.issues.length*300));
   return Math.min(4500,Math.max(providerFamily(id)==='gemini'?1300:850,articleUnits(task.revised||task.original).length*48+350));
 }
 function acceptResponse(task,phase,id,response,plan){
   if(response.status!=='ok')return response.status;
-  if(phase==='draft'){
-    const checked=nativeQuality(response.draft,plan);
-    if(checked.reason)return 'invalid-response';
+  delete task.responseIssue;
+  if(phase==='draft'||phase==='expand'){
+    const partial=phase==='draft'&&splitReport(plan);
+    const draft=phase==='expand'&&response.draft&&Object.keys(response.draft).length===1&&Array.isArray(response.draft.paragraphs)
+      ?{...task.opening,paragraphs:[...task.opening.paragraphs,...response.draft.paragraphs]}:
+      phase==='expand'?null:response.draft;
+    const checked=nativeQuality(draft,partial?{...plan,minimum:Math.ceil(plan.minimum/2),maximum:Math.ceil(plan.maximum/2)}:plan);
+    if(checked.reason){
+      task.responseIssue=checked.reason;
+      if(checked.reason==='under-length')task.lengthFeedback={phase,characters:checked.characters};
+      return 'invalid-response';
+    }
+    delete task.lengthFeedback;
+    if(partial){
+      task.opening=checked.copy;
+      task.writer=id;
+      task.models={writer:models[id]};
+      task.phase='expand';
+      return 'accepted';
+    }
     task.original=checked.copy;
-    task.writer=id;
-    task.models={writer:models[id]};
+    if(phase==='expand'){
+      task.writers=[...new Set([task.writer,id])];
+      task.continuation=id;
+      task.models.continuation=models[id];
+    }else{
+      task.writer=id;
+      task.models={writer:models[id]};
+    }
     task.phase='audit';
     return 'accepted';
   }
   if(phase==='repair'){
     const revised=applyNativeEdits(task.repairBase??task.original,task.issues,response.draft);
-    if(!revised||nativeQuality(revised,plan).reason)return 'invalid-response';
-    const sourceIds=new Set(localNativeIssues(task.repairBase??task.original,plan).map(issue=>issue.id));
+    const quality=revised&&nativeQuality(revised,plan);
+    if(!revised||quality.reason){
+      task.responseIssue=quality?.reason??'invalid-targeted-edit';
+      return 'invalid-response';
+    }
     const amendedIds=new Set(task.issues.map(issue=>issue.id));
-    if(localNativeIssues(revised,plan).some(issue=>amendedIds.has(issue.id)||!sourceIds.has(issue.id)))return 'invalid-response';
+    const base=task.repairBase??task.original;
+    const before=new Map(articleUnits(base).map(unit=>[unit.id,unit.text]));
+    const remaining=new Set(localNativeIssues(base,plan)
+      .filter(issue=>!amendedIds.has(issue.id)).map(issue=>before.get(issue.id)));
+    const after=new Map(articleUnits(revised).map(unit=>[unit.id,unit.text]));
+    if(localNativeIssues(revised,plan).some(issue=>!remaining.has(after.get(issue.id)))){
+      task.responseIssue='edit-factual-conflict';
+      return 'invalid-response';
+    }
     task.revised=revised;
     task.editor=id;
     task.editors=[...new Set([...(task.editors??[]),id])];
@@ -142,7 +188,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report}){
   while(!terminal.has(task.phase)&&used<MAX_CALLS_PER_RUN){
     const phase=task.phase;
     const route=providersFor(task).filter(provider=>config[provider] &&
-      (phase!=='draft' || Object.keys(config).some(other=>independent(other,provider))));
+      (!['draft','expand'].includes(phase) || Object.keys(config).some(other=>independent(other,provider,task.writer))));
     if(task.calls.length>=12){finishTask(task,phase+'-retry-budget-exhausted');break;}
     if(!route.length){
       if(clock()-(task.startedAt??clock())>=2*DAY)finishTask(task,phase+'-no-independent-route');
@@ -154,9 +200,9 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report}){
       const now=clock();
       const prompt=promptFor(task,plan,provider);
       let output=outputLimit(task,plan,provider);
-      if(provider==='groq'&&phase==='draft'){
+      if(provider==='groq'&&['draft','expand'].includes(phase)){
         const headroom=Math.floor(config[provider].limits.tpm*0.8)-reserveUnits(config[provider],prompt,0).input;
-        const floor=plan.type.endsWith('-report')?2600:500;
+        const floor=splitReport(plan)?Math.ceil(plan.minimum*0.61):550;
         output=Math.max(floor,Math.min(output,headroom));
       }
       if(!fitsFreeLimit(config[provider],[],reserveUnits(config[provider],prompt,output),now))continue;
@@ -198,11 +244,12 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report}){
       call.model=models[provider];
       if(retryable.has(status))call.retryAt=clock()+Math.max(retryDelay(attempts.length+1),result.response.pauseMs??0);
       if(result.response.diagnostic)call.diagnostic=result.response.diagnostic;
+      if(result.response.status==='ok'&&task.responseIssue)call.validation=task.responseIssue;
       if(retryable.has(status))task.wait={phase,reason:status,retryAt:call.retryAt};
       else delete task.wait;
       const verification=result.response.status==='ok'?(phase==='audit'?task.verification:phase==='reaudit'?task.reverification:null):null;
       report({event:'chiteko-native-attempt',scope,id,phase,provider,status,retryAt:call.retryAt??null,tokens:result.response.tokens??null,
-        diagnostic:call.diagnostic??null,
+        diagnostic:call.diagnostic??null,validation:call.validation??null,
         verification:verification?{status:verification.status,reason:verification.reason??null,issues:verification.issues??[]}:null});
       break;
     }
@@ -273,7 +320,7 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
 }
 
 function category(entry,plan){
-  if(plan.sparse&&plan.desired[1]===500)return 'sparse';
+  if(plan.sparse)return 'sparse';
   if(plan.type.endsWith('-report'))return 'report';
   if(entry.id.startsWith('analysis:league:'))return 'race';
   if(entry.article.competition!=='league'&&entry.article.competition!=='video')return 'cup';
@@ -282,7 +329,7 @@ function category(entry,plan){
 export function nativeBenchmarkDigest(state){
   const cases=state?.native?.benchmarks||{};
   const rows=benchmarkCases.map(kind=>cases[kind]);
-  if(rows.some(task=>task?.edition!==NATIVE_VERSION||task.policy!==NATIVE_POLICY||task.phase!=='accepted'||task.reliability!==RELIABILITY_VERSION||!task.verifier||!independent(task.verifier,task.writer,task.editor,...(task.editors??[]))||!usesCurrentModels(task)||!task.retention||task.retention.preserved!==task.retention.unchallenged))return null;
+  if(rows.some(task=>task?.edition!==NATIVE_VERSION||task.policy!==NATIVE_POLICY||task.phase!=='accepted'||task.reliability!==RELIABILITY_VERSION||!task.verifier||!independent(task.verifier,task.writer,...(task.writers??[]),task.editor,...(task.editors??[]))||!usesCurrentModels(task)||!task.retention||task.retention.preserved!==task.retention.unchallenged))return null;
   return fingerprint([RELIABILITY_VERSION,models,rows.map(task=>[task.key,task.models,task.retention.final,task.audit])]);
 }
 export function nativeApproved(env,state,config){
@@ -299,19 +346,16 @@ export async function runNativeBenchmark({old,store,kind,config,report=()=>{},cl
   const sameEdition=current?.edition===NATIVE_VERSION;
   const sameModels=sameEdition&&current.policy===NATIVE_POLICY&&usesCurrentModels(current);
   if(sameModels&&current.phase==='accepted'&&current.reliability===RELIABILITY_VERSION)return {status:'benchmark-accepted',kind,digest:nativeBenchmarkDigest(state)};
-  if(sameModels&&current.phase==='fallback'&&clock()-(current.failedAt??0)<60000){
-    return {status:'benchmark-retry-cooldown',kind};
-  }
   const chooseCase=entries=>entries.map(entry=>({entry,plan:nativePlan(entry,ledger.snapshot,{historical:true})}))
     .filter(row=>row.plan&&category(row.entry,row.plan)===kind).sort((a,b)=>b.plan.available-a.plan.available)[0]?.plan;
   const previousId=evaluation.previousEvaluation?.benchmarks?.[kind]?.plan?.id;
   const pinnedId=current?.plan?.id??previousId;
   const availableEntries=[...ledger.articles,...comparisonChoices(ledger).map(item=>item.entry)];
   const pinnedEntry=pinnedId?availableEntries.find(entry=>entry.id===pinnedId):null;
-  const plan=sameModels?current.plan:
-    (pinnedEntry&&nativePlan(pinnedEntry,ledger.snapshot,{historical:true}))??
-    (chooseCase(ledger.articles) || chooseCase(availableEntries));
-  if(!plan)return {status:sameEdition?'benchmark-pinned-source-unavailable':'benchmark-no-case',kind};
+  const plan=sameModels?current.plan:pinnedId
+    ?pinnedEntry&&nativePlan(pinnedEntry,ledger.snapshot,{historical:true})
+    :chooseCase(ledger.articles)||chooseCase(availableEntries);
+  if(!plan)return {status:pinnedId?'benchmark-pinned-source-unavailable':'benchmark-no-case',kind};
   if(sameModels&&current.original&&current.reliability!==RELIABILITY_VERSION){
     const resume=current.revised?'reaudit':'audit';
     if(current.phase==='fallback'&&!outageFailure(current)&&current.reason!=='reverification-failed')
@@ -320,7 +364,7 @@ export async function runNativeBenchmark({old,store,kind,config,report=()=>{},cl
     jobs[kind]={...current,phase:resume,reason:null,wait:null,failedAt:null,startedAt:clock(),reliability:RELIABILITY_VERSION,
       calls:current.calls.filter(call=>call.phase!==resume),previousFailures:[...(current.previousFailures||[]),
         {at:current.failedAt??null,reason:'reliability-audit-resume',calls,draft:fingerprint(current.original)}].slice(-3)};
-  }else if(!sameModels || (current.phase==='fallback'&&!current.original&&!current.previousFailures?.length)){
+  }else if(!sameModels){
     
     jobs[kind]={...makeTask(plan),plan,edition:NATIVE_VERSION,previousFailures:current?[
       ...(current.previousFailures||[]),{at:current.failedAt??null,reason:current.reason??'policy-replay',calls:current.calls,
@@ -393,7 +437,7 @@ export async function runNativeSuite({old,store,config,report=()=>{},clock=Date.
 export async function compareGeminiAudits({old,store,config,report=()=>{},clock=Date.now,generate=generateDraft}){
   let state=stateOf(old);
   const native=editorialState(state), task=native.benchmarks.result;
-  if(!task?.original||!independent('gemini',task.writer,task.editor))return {status:'benchmark-no-independent-comparison-draft'};
+  if(!task?.original||!independent('gemini',task.writer,...(task.writers??[]),task.editor,...(task.editors??[])))return {status:'benchmark-no-independent-comparison-draft'};
   const copy=task.revised||task.original, key=fingerprint(copy), outcomes=native.comparisons?.[key]??{};
   for(const id of ['gemini','gemini-lite']){
     if(!config[id]||outcomes[id])continue;

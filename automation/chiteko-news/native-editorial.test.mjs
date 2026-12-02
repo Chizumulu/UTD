@@ -29,11 +29,24 @@ const native={
     '이번 결과가 반영된 대회는 NRFA 리그 원이다. 이 기록은 두 팀의 대회 맞대결 결과로 남는다.'
   ]
 };
+assert.equal(nativeQuality(native,plan).reason,'under-length');
+const longParagraphs=[
+  '등록된 경기 결과에서 가장 먼저 살필 대목은 두 팀의 득점과 승패다. 같은 경기라도 어느 팀을 먼저 읽느냐에 따라 스코어 표기는 뒤집힌다. 이 기사에서는 대진표에 맞춰 홈팀과 원정팀의 순서를 따른다.',
+  '승패는 이 경기에서 두 팀이 기록한 점수의 차이로 읽을 수 있다. 경기 결과표는 그 차이까지 보여 주지만, 네모 칸에 적힌 숫자로 경기의 세부 진행이나 경기장 안의 장면을 모두 설명할 수는 없다.',
+  '팀 이름은 다른 대진에 붙은 기록과 혼동하지 않도록 여기서는 등록된 이름을 사용했다. 결과표의 홈과 원정 구분은 해당 팀이 얻거나 내준 골을 비교할 때 기준이 된다. 이 기준을 따른 결과가 첫 문단의 스코어다.',
+  '경기 결과를 리그 성적으로 읽을 때에는 우선 이 경기가 속한 대회를 확인해야 한다. 두 팀은 리그 원에서 맞붙었다. 다음 일정이나 다른 대회 성적을 놓고 이 대결의 기록을 다르게 해석할 근거는 없다.',
+  '공식 스코어는 결과 해석의 출발점이다. 이 기록에서 확인할 수 있는 것은 두 팀에 각각 등록된 골과 승패다. 그 차이는 이 경기의 결과에 대한 정보이고, 다른 대진의 결과까지 설명하는 자료는 아니다.',
+  '이 대결의 기록을 볼 때는 상대가 누구인지도 중요하다. 대진표에는 홈과 원정의 팀 이름이 각각 붙어 있다. 어느 쪽에 어떤 수치가 붙었는지 구분해야 이 경기 결과를 그대로 읽을 수 있다.',
+  '개별 경기 결과와 대회 전체의 순위는 서로 다른 기록이다. 이번 경기에서 누가 이겼는지는 경기 결과표에서 확인된다. 경기 하나의 점수에서 대회의 마지막 순위까지 단정할 수는 없다.',
+  '같은 리그의 다른 대결과 함께 볼 때에도 이 경기의 공식 결과는 바뀌지 않는다. 홈팀과 원정팀의 순서를 기사 앞부분과 같은 기준으로 맞추면 대진별 스코어를 직접 비교할 수 있다.',
+  '이번 대결은 리그 원에 남는 개별 경기 결과다. 등록된 팀과 스코어가 그 기록을 구별한다. 경기 중 세부 장면이나 다음 대진은 각각의 기록이 확인될 때 별도로 살펴볼 사안이다.'
+];
+native.paragraphs.push(...longParagraphs);
 assert.ok(!nativeQuality(native,plan).reason);
 const env={
   GROQ_API_KEY:'mock-groq',CLOUDFLARE_AI_TOKEN:'mock-cloudflare',CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),GEMINI_API_KEY:'mock-gemini',
   CHITEKO_EDITORIAL_FREE_LIMITS:JSON.stringify(Object.fromEntries(Object.entries(models).map(([id,model])=>[id,
-    {model,free:true,exclusive:true,expiresAt:'2026-12-20T00:00:00Z',rpm:30,rpd:1000,tpm:8000,tpd:200000,neurons:10000}])))
+    {model,free:true,exclusive:true,expiresAt:'2026-12-20T00:00:00Z',rpm:30,rpd:1000,tpm:id.startsWith('gemini')?250000:8000,tpd:200000,neurons:10000}])))
 };
 const config=providerConfig(env,now);
 const ok=draft=>({status:'ok',draft,tokens:80});
@@ -110,7 +123,7 @@ test('cross-checks wrong numeric claims even when the independent verifier appro
 });
 test('corrects only the rejected sentence and independently rechecks the complete revised article',async()=>{
   const {store,next}=setup(), calls=[];
-  const wrong={...native,paragraphs:[native.paragraphs[0].replace(scoreHomeAway.join('-'),'99-98'),native.paragraphs[1]]};
+  const wrong={...native,paragraphs:[native.paragraphs[0].replace(scoreHomeAway.join('-'),'99-98'),...native.paragraphs.slice(1)]};
   const disputed='p0s0';
   const correct=articleUnits(native).find(u=>u.id===disputed).text;
   let ms=now;
@@ -126,7 +139,7 @@ test('corrects only the rejected sentence and independently rechecks the complet
   assert.deepEqual(next.ledger.articles[0].article.ko,native);
   const {retention,models}=next.ledger.articles[0].hybrid;
   assert.equal(retention.sentencePreservation,1);
-  assert.equal(retention.paragraphPreservation,0.5);
+  assert.equal(retention.paragraphPreservation,(native.paragraphs.length-1)/native.paragraphs.length);
   assert.notEqual(retention.draft,retention.final);
   assert.notEqual(models.editor,models.verifier);
   assert.notEqual(models.writer,models.verifier);
@@ -152,7 +165,7 @@ test('keeps baseline after final rejected audit and does not call a writer as it
 test('free quota can defer a recheck, resume without a repeated draft, and preserve the archive',async()=>{
   const {store,next,initial}=setup(),calls=[];
   const only={groq:config.groq,gemini:config.gemini};
-  only.gemini={...only.gemini,limits:{...only.gemini.limits,tpm:9000}};
+  only.gemini={...only.gemini,limits:{...only.gemini.limits,tpm:Math.ceil((reserveUnits(only.gemini,auditPrompt(native,plan,{keyed:true}),0).input+1000)/0.8)}};
   const fixtureReservation={id:fingerprint('external free reservation'),provider:'gemini',at:now-10,pauseUntil:0,
     units:{input:5300,output:300,tokens:5600,neurons:50}};
   initial.hybridEditorial={version:1,usage:[fixtureReservation],jobs:{},benchmark:{}};
@@ -201,22 +214,19 @@ test('benchmark stores the native copy and audit in the private state only',asyn
   assert.equal(record.retention.final,fingerprint(native));
 });
 
-test('a failed live-comparison rehearsal can retry its pinned evidence after cooldown',async()=>{
+test('an exhausted benchmark does not reopen on a timer with the same version and evidence',async()=>{
   const {store}=setup();
   const isolated={groq:config.groq,gemini:config.gemini};
   const failed=await runNativeBenchmark({old:await store.read(),store,kind:'result',config:isolated,clock:()=>now,
     generate:async()=>({status:'invalid-request'})});
   assert.equal(failed.status,'benchmark-fallback');
   const pinned=(await store.read()).state.hybridEditorial.native.benchmarks.result;
-  const cooldown=await runNativeBenchmark({old:await store.read(),store,kind:'result',config:isolated,clock:()=>now+500,
-    generate:async()=>assert.fail('cooldown sent a request')});
-  assert.equal(cooldown.status,'benchmark-retry-cooldown');
-  const retry=await runNativeBenchmark({old:await store.read(),store,kind:'result',config:isolated,clock:()=>now+70000,
-    generate:async(_provider,prompt)=>ok(modelPromptPhase(prompt)==='draft'?native:audit())});
-  assert.equal(retry.status,'benchmark-accepted');
-  const accepted=(await store.read()).state.hybridEditorial.native.benchmarks.result;
-  assert.equal(accepted.key,pinned.key);
-  assert.equal(accepted.previousFailures.length,1);
+  for(const later of [now+500,now+70000]){
+    const outcome=await runNativeBenchmark({old:await store.read(),store,kind:'result',config:isolated,clock:()=>later,
+      generate:async()=>assert.fail('sent request for terminal case')});
+    assert.equal(outcome.status,'benchmark-fallback');
+  }
+  assert.deepEqual((await store.read()).state.hybridEditorial.native.benchmarks.result,pinned);
 });
 
 test('requires the forfeited score and both clubs, recognizes named competition, and rejects made-up match details',()=>{
@@ -807,7 +817,7 @@ test('archives the previous evaluation without changing its article or provider 
   const next=await runNativeSuite({old:await store.read(),store,config,clock:()=>now,start:true,
     generate:async(_provider,prompt)=>ok(modelPromptPhase(prompt)==='draft'?native:audit())});
   const state=(await store.read()).state.hybridEditorial.native;
-  assert.equal(state.evaluation,'3.3');
+  assert.equal(state.evaluation,RELIABILITY_VERSION);
   assert.deepEqual(state.previousEvaluation.benchmarks,previous);
   assert.equal(state.previousEvaluation.suite.round,6);
   assert.equal(next.outcomes.result.status,'benchmark-accepted');
@@ -821,6 +831,66 @@ test('monthly report compressed writer evidence leaves output capacity under the
   const prompt=nativeDraftPrompt(source,{compact:true});
   const compact=JSON.parse(prompt.data).facts.find(f=>f.kind==='report-matches');
   assert.equal(compact.data.matchCount,22);
-  assert.equal(compact.data.sample.length,12);
+  assert.equal(compact.data.games.length,6);
   assert.ok(reserveUnits({id:'groq'},prompt,2600).tokens<=6400);
+});
+
+test('real rank draft: accept a verified three-point increase and reject incorrect or uncited arithmetic',()=>{
+  const facts=[{id:'E1',kind:'story',required:true,data:{competition:'NRFA 리그 원'}},
+    {id:'E2',kind:'standings',required:true,data:{
+      team:{club:'치주물루 유나이티드 FC',rank:2,points:34},previous:{club:'치주물루 유나이티드 FC',rank:6,points:31}
+    }}];
+  const copy={title:'NRFA 리그 원 순위 변동',subtitle:'',
+    paragraphs:['치주물루 유나이티드 FC의 승점은 31점에서 34점으로 3점 증가했다. 순위는 6위에서 2위로 4계단 올랐다.']};
+  const verify=(draft,refs=['E2'])=>verifyNativeAudit(draft,{facts},{units:articleUnits(draft).map(({id})=>
+    ({id,status:'supported',refs:id==='title'?['E1']:refs})),missing:[]});
+  assert.equal(verify(copy).status,'accepted');
+  for(const bad of ['31점에서 34점으로 4점 증가','31점에서 34점으로 3점 감소','34점에서 31점으로 3점 증가']){
+    const altered={...copy,paragraphs:[copy.paragraphs[0].replace('31점에서 34점으로 3점 증가',bad)]};
+    assert.equal(verify(altered).status,'rejected');
+  }
+  assert.equal(verify(copy,['E1']).status,'rejected');
+});
+test('real result and FA Cup patterns: require a qualified forecast and permit removing an unsupported claim',()=>{
+  const {result,cup}=liveRepro;
+  const unqualified={...result.copy,subtitle:'승격 확률은 2.9%로 산출됐다.'};
+  assert.ok(localNativeIssues(unqualified,result.plan).some(i=>i.id==='subtitle'&&i.reason==='unqualified-model-claim'));
+  const corrected={...unqualified,subtitle:'승격 모형은 승격 가능성을 2.9%로 추정했다.'};
+  assert.ok(!localNativeIssues(corrected,result.plan).some(i=>i.id==='subtitle'));
+  const original={...cup.copy,paragraphs:[...cup.copy.paragraphs,'후속 라운드에서 승리를 확신한다.']};
+  const id=articleUnits(original).at(-1).id;
+  const repaired=applyNativeEdits(original,[{id}],{edits:[{id,text:null}]});
+  assert.deepEqual(repaired,cup.copy);
+  assert.equal(verifyNativeAudit(repaired,cup.plan,cup.review).status,'accepted');
+  assert.equal(applyNativeEdits(original,[{id:'title'}],{edits:[{id:'title',text:null}]}),null);
+});
+test('monthly report writes in two bounded stages and only audits the complete original',async()=>{
+  const {store,initial}=setup();
+  const paragraphs=Array.from({length:12},(_,index)=>
+    Array.from({length:265},(_,offset)=>String.fromCodePoint(0xac00+((index*379+offset*13)%11172))).join('')+'이다.');
+  const first={title:'NRFA 리그 원 월간 결산',subtitle:'한 달간 등록된 결과를 돌아봤다',paragraphs:paragraphs.slice(0,6)};
+  const full={...first,paragraphs};
+  const monthly={...plan,type:'monthly-report',id:'league:monthly-report-2026-11',minimum:3000,maximum:5000,desired:[3000,5000],
+    facts:[{id:'E1',kind:'story',required:true,data:{competition:'NRFA 리그 원'}},
+      {id:'E2',kind:'report-matches',required:true,data:{month:'2026-11',matches:[]}}]};
+  initial.hybridEditorial={version:1,usage:[],jobs:{},benchmark:{},native:{version:NATIVE_VERSION,jobs:{},
+    evaluation:RELIABILITY_VERSION,benchmarks:{report:{edition:NATIVE_VERSION,policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION,
+      phase:'draft',key:monthly.key,plan:monthly,calls:[]}}}};
+  assert.equal(nativeQuality(first,monthly).reason,'under-length');
+  const calls=[];
+  let ms=now;
+  const result=await runNativeBenchmark({old:await store.read(),store,kind:'report',config,clock:()=>ms,
+    generate:async(provider,prompt)=>{
+      const data=JSON.parse(prompt.data);
+      ms+=61000;
+      const phase=data.units?'audit':data.alreadyCovered?'expand':'draft';
+      calls.push([provider.id,phase]);
+      if(phase==='draft')return ok(first);
+      if(phase==='expand')return ok({paragraphs:full.paragraphs.slice(6)});
+      assert.equal(data.units.length,articleUnits(full).length);
+      return ok({units:articleUnits(full).map(({id})=>({id,status:'supported',refs:['E1','E2']})),missing:[]});
+    }});
+  assert.deepEqual(calls,[['groq','draft'],['groq','expand'],['gemini-lite','audit']]);
+  assert.equal(result.status,'benchmark-accepted');
+  assert.deepEqual((await store.read()).state.hybridEditorial.native.benchmarks.report.original,full);
 });
