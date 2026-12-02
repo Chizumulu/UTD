@@ -7,7 +7,7 @@ import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POL
 import {measureCopy} from './hybrid-copy.mjs';
 
 const DAY=86400000;
-export const RELIABILITY_VERSION='3.3.1';
+export const RELIABILITY_VERSION='3.3.2';
 const AUDIT_PROTOCOL='keyed-verdicts-1';
 const MAX_CALLS_PER_RUN=4;
 const usesCurrentModels=task=>['writer','continuation','editor','verifier'].every(role=>!task[role] || task.models?.[role]===models[task[role]]);

@@ -1,9 +1,9 @@
 import {CLUB,fingerprint} from './engine.mjs';
-import {contextFixtures,fixtureRows,matchStatus,nameKey,normalizedMatchText,statusIssue} from './native-facts.mjs';
+import {confirmedForfeitCause,confirmedWithdrawalClaim,contextFixtures,fixtureRows,matchStatus,nameKey,normalizedMatchText,statusIssue} from './native-facts.mjs';
 import {measureCopy,planArticle} from './hybrid-copy.mjs';
 
 export const NATIVE_VERSION = 'chiteko-native-3.1';
-export const NATIVE_POLICY = 'factual-precision-3.3.1';
+export const NATIVE_POLICY = 'factual-precision-3.3.2';
 const count = value => Array.from(value).length;
 const shortTypes = new Set(['schedule','schedule-roundup','correction','lineup','video','video-update','highlight']);
 const reports = new Set(['weekly-report','monthly-report']);
@@ -37,7 +37,7 @@ function matchData(f){
     status:matchStatus({postponed:f.postponed,cancelled:f.cancelled,kind:result?.kind,shootoutHomeAway:result?.pso}),
     ...(result?{kind:result.kind,winner:result.winner?sides[result.winner==='home'?0:1]:null,scoreHomeAway:result.score,
       ...(result.pso?{shootoutHomeAway:result.pso}: {}),
-      ...(result.kind==='forfeit'?{causeKnown:false,playStatusKnown:false,decisionTimeKnown:false}: {})}: {})};
+      ...(result.kind==='forfeit'?{...confirmedForfeitCause(f),playStatusKnown:false,decisionTimeKnown:false}: {})}: {})};
 }
 function tableData(row){
   if(!row||typeof row!=='object'||typeof row.id!=='string')return null;
@@ -180,7 +180,7 @@ export function nativeDraftPrompt(plan,{compact=false,partial=false,opening,feed
   const system=[
     opening?'한국 스포츠 심층 기사 후반부. 제공 근거만 쓴다.':'한국 스포츠 기사. 근거만 사용. JSON {title,subtitle,paragraphs:[string]}. LLM이 제목·부제·리드·분석·마무리를 직접 쓴다.',
     '했다체. 문단마다 다른 근거와 의미를 설명한다. 통계 반복·번역투·상투어 금지. 숫자, 승패, 경기장은 근거의 정확한 대상에 붙인다.',
-    '판정 사유·실제 진행 여부·확정 시각을 추측하지 않는다. 승격 확률이 들어간 문장마다 모형 추정치라고 명시하고, 필요 승점은 조건부 시나리오로 표현한다.',
+    '몰수 사유는 causeKnown=true일 때 해당 causeKo를 그대로 쓰고 causeSource가 user-confirmed이면 사용자 확인 정보임을 명시한다. 그 외 판정 사유·선수 자격·징계·실제 진행 여부·확정 시각을 추측하지 않는다. 이전 맞대결이 있으면 첫 맞대결이라 쓰지 않는다. 최근 경기 통계는 근거에 포함된 경기만 집계하고 정상 경기와 행정 결과를 구분한다. 승격 확률이 들어간 문장마다 모형 추정치라고 명시하고, 필요 승점은 조건부 시나리오로 표현한다.',
     '경기 요약 뒤 근거가 허용하는 범위에서 상대 전적·최근 흐름·순위·후속 일정의 의미를 연결한다. 부제는 리드의 반복을 피한다.',
     partial||opening?'리포트 표 games는 월-일, 라운드, 홈 ID, 원정 ID, 상태, 홈·원정 점수 순서다. byRound는 실제 경기 수, 골 수다.':'',
     opening?'JSON은 {paragraphs:[string]}만 반환. 처음에 사용한 사실을 되풀이하지 말고 새로운 비교와 합계·라운드 흐름을 분석해 결론을 맺는다. 제목·부제는 제외한다.':
@@ -226,14 +226,16 @@ export function auditPrompt(copy,plan,{keyed=false}={}){
     'Inspect every numbered headline, subtitle, sentence and heading. Check each factual assertion against the cited evidence, including entity ownership, score orientation, standings, points, scorer, date, venue, head-to-head, tournament status and forecasts.',
     keyed?'Return {units:{unitID:{status,refs}},missing:[evidence IDs]}. Put every given ID in the units object once. Never add an ID field inside a verdict.':'Return {units:[{id,status,refs}],missing:[evidence IDs]}.',
     'Status supported requires one or more evidence IDs and every claim supported. Style is exclusively non-factual prose with zero refs. Reject unsupported, ambiguous or inferential claims.',
-    'Check dates, rounds and kickoff hours in equivalent Korean and numeric formats. Record unknown forfeit details as unknown, and distinguish postponement, cancellation and forfeit. Cite the previous fixture for head-to-head scores and all relevant facts for mixed claims. A forfeit does not establish withdrawal, play status, shootout, decision time or goals. Identify model estimates and conditional points scenarios as such.',
+    'Check dates, rounds and kickoff hours in equivalent Korean and numeric formats. Record unknown forfeit details as unknown, and distinguish postponement, cancellation and forfeit. Cite the previous fixture for head-to-head scores and all relevant facts for mixed claims. A forfeit alone does not establish withdrawal, disciplinary offences, play status, shootout, decision time or goals. Accept an explicitly registered cause only for its exact fixture and losing team; reject fabricated allegations, first-meeting contradictions and unsupported aggregate records. Identify model estimates and conditional points scenarios as such.',
     'A difference is supported if it follows from the same club and metric in before and after rows. Preserve the sign and direction. Do not infer a cause or promote a committed fixture into a played result.',
     'List truly missing required IDs. A named competition in the headline counts toward story; fixture coverage means the teams and the core outcome, excluding unrelated metadata. Never repair text.'
   ].join(' '),data:JSON.stringify({facts:plan.facts,units}),...(schema?{schema}:{})};
 }
 const repairAdvice={
   'fixture-status-conflict':'Keep the registered match status. Never change a postponement into cancellation or forfeit.',
-  'unsupported-forfeit-detail':'Remove claims of withdrawal, undisclosed cause, play or ruling time. State only what the source confirms.',
+  'unsupported-forfeit-detail':'Use only the explicit causeKo with its source, if causeKnown is true. Delete all unsupported withdrawal, play or ruling time claims.',
+  'unsupported-sensitive-detail':'Delete unverified allegations about ineligible players, sanctions or misconduct; never invent a replacement cause.',
+  'head-to-head-conflict':'A prior registered meeting exists. Delete the first-meeting claim or accurately describe the prior meeting.',
   'deterministic-conflict':'Check the exact fixture, entity, score order, calendar date and local time.',
   'missing-required-evidence':'Add the identified missing evidence concisely to this unit.',
   'factual-content-labeled-style':'Replace filler with a relevant verified fact or factual context.',
@@ -398,6 +400,9 @@ export function verifyNativeAudit(copy,plan,review){
       addIssue(unit.id,'factual-content-labeled-style');
     }
     if(row.status==='supported'){
+      const knownCause=fixtureRows(plan.facts).find(f=>confirmedWithdrawalClaim(unit.text,f));
+      if(knownCause&&!fixtureRows(cited).some(f=>f.evidence===knownCause.evidence&&confirmedWithdrawalClaim(unit.text,f)))
+        addIssue(unit.id,'unsupported-forfeit-detail');
       if(conflicts(unit.text,checks(cited)))addIssue(unit.id,'deterministic-conflict',{cited:row.refs});
       const model=cited.find(f=>f.kind==='promotion-model')?.data;
       if(/승격.{0,35}\d+(?:\.\d+)?\s*%/u.test(unit.text)&&!model)

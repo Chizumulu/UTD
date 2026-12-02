@@ -894,3 +894,43 @@ test('monthly report writes in two bounded stages and only audits the complete o
   assert.equal(result.status,'benchmark-accepted');
   assert.deepEqual((await store.read()).state.hybridEditorial.native.benchmarks.report.original,full);
 });
+
+test('checkpoint 264: user-confirmed cause is fixture-bound and false allegations cannot pass even a supporting audit',()=>{
+  const f=snap.facts.find(f=>f.id==='league:utd-2026.chizumulu-united-fc.lube-masters-fc');
+  assert.ok(f);
+  const a=renderArticle({id:f.id,type:'result',fact:f,level:'high',points:100}).article;
+  const p=nativePlan({...registered,id:f.id,sourceFactId:f.id,sourceFact:f,article:a},snap,{historical:true});
+  assert.ok(p);
+  const primary=p.facts.find(r=>r.kind==='fixture');
+  assert.equal(primary.data.causeCode,'away-participation-withdrawal');
+  assert.equal(primary.data.causeKnown,true);
+  assert.equal(primary.data.causeSource,'user-confirmed');
+  assert.equal(primary.data.playStatusKnown,false);
+  assert.equal(primary.data.decisionTimeKnown,false);
+  const known={title:'NRFA 리그 원 치주물루 유나이티드, 루베 마스터즈전 몰수승',subtitle:'',
+    paragraphs:['치주물루 유나이티드와 루베 마스터즈의 경기 결과는 3-0 몰수승으로 기록됐다.',
+      '사용자 확인에 따르면 루베 마스터즈의 원정 참가 포기가 몰수 사유다.']};
+  const review=(c,refs=[primary.id])=>({missing:[],units:articleUnits(c).map(u=>({id:u.id,status:'supported',refs:u.id==='title'?['E1',primary.id]:refs}))});
+  assert.equal(localNativeIssues(known,p).length,0);
+  assert.equal(verifyNativeAudit(known,p,review(known)).status,'accepted');
+  assert.equal(verifyNativeAudit(known,p,review(known,['E1'])).status,'rejected');
+  for(const [claim,reason] of [
+    ['NRFA 리그 원 20라운드, 상대 부적격 선수 출전으로 패배 선언','unsupported-sensitive-detail'],
+    ['루베 마스터즈 측의 부적격 선수 출전으로 인해 경기 시작 전 몰수승으로 처리되었다.','unsupported-sensitive-detail'],
+    ['실제 경기는 진행되지 않았다.','unsupported-forfeit-detail'],
+    ['치주물루 유나이티드의 원정 참가 포기로 몰수 처리됐다.','unsupported-forfeit-detail'],
+    ['루베 마스터즈의 원정 참가 포기와 부적격 선수 출전으로 몰수 처리됐다.','unsupported-sensitive-detail'],
+    ['이번 경기는 두 팀의 첫 번째 맞대결이었다.','head-to-head-conflict']
+  ]){
+    const c={...known,subtitle:claim};
+    assert.ok(localNativeIssues(c,p).some(i=>i.id==='subtitle'&&i.reason===reason),claim);
+    assert.equal(verifyNativeAudit(c,p,review(c)).status,'rejected',claim);
+  }
+  const noCause={...p,facts:p.facts.map(r=>r.id===primary.id?{...r,data:{...r.data,causeKnown:false}}:r)};
+  assert.ok(localNativeIssues(known,noCause).some(i=>i.reason==='unsupported-forfeit-detail'));
+  const another=snap.facts.find(x=>x.id!==f.id&&x.result?.kind==='forfeit');
+  assert.ok(another);
+  const otherArticle=renderArticle({id:another.id,type:'result',fact:another,level:'high',points:100}).article;
+  const otherPlan=nativePlan({...registered,id:another.id,sourceFactId:another.id,sourceFact:another,article:otherArticle},snap,{historical:true});
+  assert.equal(otherPlan.facts.find(r=>r.kind==='fixture').data.causeKnown,false);
+});
