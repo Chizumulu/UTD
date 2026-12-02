@@ -909,7 +909,7 @@ test('checkpoint 264: user-confirmed cause is fixture-bound and false allegation
   assert.equal(primary.data.decisionTimeKnown,false);
   const known={title:'NRFA 리그 원 치주물루 유나이티드, 루베 마스터즈전 몰수승',subtitle:'',
     paragraphs:['치주물루 유나이티드와 루베 마스터즈의 경기 결과는 3-0 몰수승으로 기록됐다.',
-      '사용자 확인에 따르면 루베 마스터즈의 원정 참가 포기가 몰수 사유다.']};
+      '루베 마스터즈의 원정 참가 포기가 몰수 사유다.']};
   const review=(c,refs=[primary.id])=>({missing:[],units:articleUnits(c).map(u=>({id:u.id,status:'supported',refs:u.id==='title'?['E1',primary.id]:refs}))});
   assert.equal(localNativeIssues(known,p).length,0);
   assert.equal(verifyNativeAudit(known,p,review(known)).status,'accepted');
@@ -962,4 +962,30 @@ test('full rollout still rejects a fabricated disciplinary allegation despite a 
   assert.ok(calls.includes('audit'));
   assert.deepEqual(next.ledger.articles[0].article.ko,base.ko);
   assert.notEqual(next.hybridEditorial.native.jobs[fixture.id].phase,'published');
+});
+
+test('3.4 checks confirmed cause in headline but rejects unknown play status and internal instructions',()=>{
+  const f=snap.facts.find(f=>f.id==='league:utd-2026.chizumulu-united-fc.lube-masters-fc');
+  const a=renderArticle({id:f.id,type:'result',fact:f,level:'high',points:100}).article;
+  const p=nativePlan({...registered,id:f.id,sourceFactId:f.id,sourceFact:f,article:a},snap,{historical:true});
+  const copy={title:'치주물루, 루베 마스터즈 원정 참가 포기 속 3-0 몰수승',subtitle:'',paragraphs:['NRFA 리그 원에서 루베 마스터즈의 원정 참가 포기가 몰수 사유다.']};
+  assert.equal(localNativeIssues(copy,p).length,0);
+  for(const claim of ['루베 마스터즈의 원정 참가 포기로 실제 경기가 치러지지 않았다.','치주물루 유나이티드의 원정 참가 포기','해당 사유는 사용자 확인 정보로 제공되었다.','승격 확률 문장은 반드시 모형 추정치임을 명시해야 하며 실제 승격 여부는 달라진다.']){
+    assert.ok(localNativeIssues({...copy,subtitle:claim},p).some(i=>i.id==='subtitle'),claim);
+  }
+});
+test('3.4 queue advances another eligible article in a bounded pass without publishing unverified drafts',async()=>{
+  const {store,next,initial}=setup();
+  const other=snap.facts.find(f=>f.id!==fixture.id&&f.club&&f.competition==='league'&&f.result?.kind==='score'&&f.result.winner);
+  assert.ok(other);
+  const a=renderArticle({id:other.id,type:'result',fact:other,level:'high',points:94}).article;
+  const entry={...structuredClone(registered),id:other.id,sourceFactId:other.id,sourceFact:other,article:a};
+  initial.ledger.articles.push(entry);initial.firstPublished[entry.id]=at;
+  next.ledger.articles.push(structuredClone(entry));next.firstPublished[entry.id]=at;
+  let ms=now;const events=[];
+  await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,report:e=>events.push(e),generate:async()=>{ms+=61000;return {status:'unavailable'};}});
+  const queue=events.find(e=>e.event==='chiteko-native-queue');
+  assert.ok(queue.calls<=8);
+  assert.ok(events.some(e=>e.id===fixture.id)&&events.some(e=>e.id===other.id));
+  assert.deepEqual(next.ledger.articles.map(e=>e.article.ko),initial.ledger.articles.map(e=>e.article.ko));
 });
