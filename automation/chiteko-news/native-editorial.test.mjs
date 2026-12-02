@@ -224,7 +224,7 @@ test('requires the forfeited score and both clubs, recognizes named competition,
   const facts=[
     {id:'E1',kind:'story',required:true,data:{competition:'NRFA 리그 원'}},
     {id:'E2',kind:'fixture',required:true,data:primary},
-    {id:'E3',kind:'head-to-head',required:false,data:[{...primary,kind:'score',date:'2026-08-02',scoreHomeAway:[0,0]}]},
+    {id:'E3',kind:'head-to-head',required:false,data:[{...primary,kind:'score',round:'round4',date:'2026-08-02',scoreHomeAway:[0,0]}]},
     {id:'E4',kind:'promotion-model',required:false,data:{club:'치주물루 유나이티드',probabilityPercent:2.9,favourableScenarioAdditionalPoints:10}}
   ];
   const clean={title:'NRFA 리그 원 치주물루, 루베전 몰수승',subtitle:'',
@@ -232,7 +232,7 @@ test('requires the forfeited score and both clubs, recognizes named competition,
     '두 팀은 2026년 8월 2일 열린 맞대결에서 0-0으로 비겼다. 당시 경기는 득점 없이 진행됐으나, 이번 20라운드에서는 몰수 승리로 결과가 갈렸다.',
     '남은 일정을 반영한 모형에서 치주물루의 승격 확률은 2.9%였다. 다른 팀 결과가 맞물린 경우 추가 승점 10점으로 승격하는 조합이 나왔다.']};
   const review=copy=>({missing:['E1'],units:articleUnits(copy).map(u=>({id:u.id,status:'supported',
-    refs:[u.id.startsWith('p1')?'E3':u.id.startsWith('p2')?'E4':'E2']}))});
+    refs:u.id.startsWith('p1')?['E2','E3']:u.id.startsWith('p2')?['E4']:['E2']}))});
   assert.equal(verifyNativeAudit(clean,{facts},review(clean)).status,'accepted');
   for(const [phrase,expected] of [
     ['루베의 기권으로 3-0 몰수승을 거뒀다.','unsupported-forfeit-detail'],
