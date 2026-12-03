@@ -58,6 +58,9 @@ test('current release is fully assessed and reruns are deterministic without net
  assert.deepEqual(compileHeadlineProjection(real,source,digest),audit);
  assert.equal(audit.total,new Set([...real.articles,...real.archive].map(a=>a.id)).size);
  assert.equal(audit.changed+audit.kept,audit.total);
+ // Emit the actual before/after review for the complete frozen public feed in CI.
+ for(const row of audit.audit)console.log('HEADLINE_REVIEW '+JSON.stringify(row));
+ console.log('HEADLINE_REVIEW_TOTAL '+JSON.stringify({total:audit.total,changed:audit.changed,kept:audit.kept}));
  const adjusted=applyHeadlineProjection(real,digest,audit.projection);
  assert.equal(JSON.stringify(real),before);
  assert.equal(adjusted.revision,real.revision);
