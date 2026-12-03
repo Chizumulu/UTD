@@ -1223,3 +1223,32 @@ test('compact audit schema books less prompt input and still requires complete u
  invalid.units[1].id=invalid.units[0].id;
  assert.equal(verifyNativeAudit(native,plan,invalid).reason,'duplicate-unit-id');
 });
+
+test('a resumed final repair accounts for cumulative shrinkage even when every issue is factual',async()=>{
+ const {store,next,initial}=setup();
+ const original=structuredClone(native);
+ while(original.paragraphs.length>1&&!nativeQuality({...original,paragraphs:original.paragraphs.slice(0,-1)},plan).reason){
+   original.paragraphs.pop();
+ }
+ const body=articleUnits(original).filter(unit=>unit.paragraph!==undefined).sort((a,b)=>b.text.length-a.text.length);
+ const final=body.slice(0,2).map(({id})=>({id,reason:'editorial-instruction-leak'}));
+ const accepted=[{id:'subtitle',reason:'deterministic-conflict'}];
+ const savedPatch=[{id:'subtitle',text:null}];
+ const partial=applyNativeEdits(original,accepted,{edits:savedPatch});
+ assert.equal(nativeQuality(partial,plan).reason,undefined);
+ const removed=applyNativeEdits(original,[...accepted,...final],{edits:[...savedPatch,...final.map(({id})=>({id,text:null}))]});
+ const result=nativeQuality(removed,plan);
+ assert.equal(result.reason,'under-length');
+ initial.hybridEditorial={version:1,usage:[],jobs:{},benchmark:{},native:{version:NATIVE_VERSION,benchmarks:{},jobs:{
+   [fixture.id]:{key:plan.key,policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION,phase:'repair',
+    original,writer:'groq',models:{writer:models.groq},calls:[],issues:[...accepted,...final],repairPatch:savedPatch}
+ }}};
+ const payloads=[];
+ await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>now,generate:async(p,prompt)=>{
+   payloads.push(JSON.parse(prompt.data));return {status:'unavailable'};
+ }});
+ assert.ok(payloads.length);
+ assert.ok(payloads.every(data=>data.minimumAdded===plan.minimum-result.characters));
+ assert.deepEqual(next.hybridEditorial.native.jobs[fixture.id].repairPatch,savedPatch);
+ assert.deepEqual(next.ledger.articles[0].article.ko,base.ko);
+});
