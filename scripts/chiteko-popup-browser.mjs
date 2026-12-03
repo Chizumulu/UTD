@@ -875,7 +875,11 @@ try{
    return {data,beforeExpiry:freshPopupStories([edge],[],false,now).length,
     expire:freshPopupStories([edge],[],false,now+1).length,
     preview:freshPopupStories([fresh],[],true,now).length,
-    unverified:freshPopupStories([unverified,legacy,future],[],false,now).length,
+    input:freshPopupStories([input,legacy,future],[],false,now).length,
+    inputExpiry:newBadgeUntil(input,false,now+1),
+    invalid:[null,'invalid','2026-02-30T12:00:00.000Z',times(now+1)].map(acceptedAt=>
+     newBadgeUntil({...input,acceptedAt,publishedAt:null},false,now)),
+    edited:newBadgeUntil(stale,false,now),
     todayBefore:newsHideUntil('today',now-1),todayAt:newsHideUntil('today',now),now};
   });
   for(const [bits,row] of matrix.data.entries()){
@@ -887,7 +891,7 @@ try{
    if(bits&1)assert.deepEqual(row.states.slice(-3),['예정','진행 중','종료']);
   }
   assert.equal(matrix.beforeExpiry,1);assert.equal(matrix.expire,0);assert.equal(matrix.preview,0);assert.equal(matrix.input,2);
-   assert.equal(matrix.inputExpiry,0);assert.deepEqual(matrix.invalid,[0,0,0,0]);assert.equal(matrix.edited,0);
+  assert.equal(matrix.inputExpiry,0);assert.deepEqual(matrix.invalid,[0,0,0,0]);assert.equal(matrix.edited,0);
   assert.equal(matrix.todayBefore,matrix.now);assert.equal(matrix.todayAt,matrix.now+86400000);
   await page.close();results.push({automaticCombinations:8,publicationBoundary:true,kstMidnight:true});
  }
