@@ -22539,7 +22539,7 @@
     activeLinkedFixture = {
       comp: 'cup', cupId: cup.id, notchNameKo: cup.notchNameKo || cup.chipKo || cup.nameKo,
       notchNameEn: cup.notchNameEn || cup.chipEn || cup.nameEn,
-      cupFixture: matchCompareCupFixture(cup.id, cup.rounds.indexOf(r), r.matches.indexOf(m)),
+      cupFixture: matchCompareCupFixture(cup.id, cup.rounds?.indexOf(r) ?? -1, r.matches?.indexOf(m) ?? -1),
       roundLabelKo: r.labelKo, roundLabelEn: r.labelEn,
       homeEn: m.home, homeKo: m.homeKo || home?.nameKo || m.home,
       awayEn: m.away, awayKo: m.awayKo || away?.nameKo || m.away,
@@ -23167,6 +23167,7 @@
 
   function matchCompareCupFixture(cupId, roundIndex, matchIndex) {
     // Use the recorded kickoff, before getDisplayCups supplies its display-only default.
+    if (roundIndex < 0 || matchIndex < 0) return null;
     const cup = getCups().find(entry => entry.id === cupId);
     const round = cup?.rounds?.[roundIndex];
     const fixture = round?.matches?.[matchIndex];
