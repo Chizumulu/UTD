@@ -188,24 +188,64 @@ try{
   await finish(s,'standings figures in '+theme+' at '+width+'px ('+language+')');
  }
 
- // First verified publication, not updatedAt, drives both article and nav badges.
- for(const width of [390,1440]){
-  const end=Date.parse(date+'T10:00:00.000Z')+2000;
-  const sample=projection.articles[0];
-  const fresh={...sample,firstPublishedAt:new Date(end-86400000).toISOString()};
-  const stale={...projection.articles[1],firstPublishedAt:new Date(end-86400000-10000).toISOString(),updatedAt:new Date(end-2000).toISOString()};
-  const s=await appPage({width,feed:{...appPreview,preview:false,articles:[fresh,stale],archive:[fresh,stale]},hash:'#/news'});
+ // Snapshot the original public feed timestamps so new publications cannot reset the test dates.
+ const actualNewsTimes={
+  video:'2026-12-03T17:25:36.887Z',
+  roundup:'2026-12-03T21:37:00.545Z'
+ };
+ const badgeArticle=(id,title,acceptedAt,firstPublishedAt)=>({
+  ...projection.articles[0],id,status:'active',acceptedAt,firstPublishedAt,updatedAt:acceptedAt,
+  competition:id==='video-case'?'video':'league',type:id==='video-case'?'video':'schedule-roundup',
+  ko:{...projection.articles[0].ko,title}
+ });
+ const badgeVideo=badgeArticle('video-case','치주물루 구단 채널, 새로운 영상 공개','2026-12-03T17:22:49.579Z',actualNewsTimes.video);
+ const badgeRoundup=badgeArticle('roundup-case','리그 일정 종합',actualNewsTimes.roundup,null);
+ const badgeFeed={...appPreview,preview:false,articles:[badgeVideo,badgeRoundup],archive:[badgeVideo,badgeRoundup]};
+ const badgeDeadline=iso=>Date.parse(iso)+86400000;
+ for(const [width,shown,other,iso,label] of [
+  [390,badgeVideo,badgeRoundup,actualNewsTimes.video,'공개 확인 2026.12.04 02:25 KST'],
+  [1440,badgeRoundup,badgeVideo,actualNewsTimes.roundup,'입력 2026.12.04 06:37 KST']
+ ]){
+  const end=badgeDeadline(iso);
+  const s=await appPage({width,feed:badgeFeed,hash:'#/news',clockDate:'2026-12-04',
+   setup:page=>page.clock.setFixedTime(new Date(end-2000))});
   const {page,hub}=s;
-  await hub.locator('.ctn-new-badge').waitFor({state:'attached'});
-  assert.equal(await hub.locator('.ctn-new-badge').count(),1);
-  assert.equal(await page.locator('#viewReportBtn .ctn-nav-new').count(),1);
-  assert.equal(await page.locator('#moreSheetModal [data-view="report"] .ctn-nav-new').count(),1);
-  assert.equal(await hub.locator('.ctn-new-badge').evaluate(e=>getComputedStyle(e).animationName),'none');
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),true);
+  const card=article=>hub.locator('.ctn-story').filter({hasText:article.ko.title});
+  const nav=page.locator('#viewReportBtn .ctn-nav-new');
+  const mobileNav=page.locator('#moreSheetModal [data-view="report"] .ctn-nav-new');
+  await card(shown).locator('.ctn-new-badge').waitFor({state:'attached'});
+  await nav.waitFor({state:'attached'});
+  assert.equal(await mobileNav.count(),1);
+  assert.equal(await card(shown).locator('time').first().getAttribute('datetime'),iso);
+  assert.equal(await card(shown).locator('time').first().textContent(),label);
+  assert.equal(await card(shown).locator('.ctn-new-badge').getAttribute('data-new-until'),String(end));
+  assert.equal(await card(shown).locator('.ctn-new-badge').evaluate(e=>getComputedStyle(e).animationName),'none');
+  assert.equal(await card(other).locator('.ctn-new-badge').count(),width===390?1:0);
+  // Opening the story re-renders the badge without replacing the original deadline.
+  await card(shown).locator('.ctn-read').click();
+  assert.equal(await hub.locator('.ctn-detail .ctn-new-badge').getAttribute('data-new-until'),String(end));
+  await hub.locator('.ctn-back').click();
   await page.clock.setFixedTime(new Date(end));
-  await page.waitForFunction(()=>!document.querySelector('.ctn-new-badge,.ctn-nav-new'),null,{timeout:10000});
-  assert.deepEqual(s.faults,[]);
-  await s.context.close();results.push({newBadgeExpiry:width});
+  await card(shown).locator('.ctn-new-badge').waitFor({state:'detached',timeout:10000});
+  if(width===390){
+   assert.equal(await card(other).locator('.ctn-new-badge').count(),1);
+   assert.equal(await nav.count(),1);
+   assert.equal(await mobileNav.count(),1);
+  }else{
+   await nav.waitFor({state:'detached',timeout:10000});
+   assert.equal(await mobileNav.count(),0);
+  }
+  await finish(s,'actual displayed timestamp and automatic expiry at '+width+'px');
+ }
+ {
+  const roundupOnly={...badgeFeed,articles:[badgeRoundup],archive:[badgeRoundup]};
+  const s=await appPage({feed:roundupOnly,width:390,notice:true,freshPosts:false,clockDate:'2026-12-04'});
+  const popup=s.page.locator('.ctn-dialog');
+  const row=popup.locator('.ctn-popup-story').filter({hasText:badgeRoundup.ko.title});
+  await row.locator('.ctn-popup-mobile-meta .ctn-new-badge').waitFor();
+  assert.equal(await row.locator('.ctn-popup-mobile-meta time').getAttribute('datetime'),actualNewsTimes.roundup);
+  assert.equal(await row.locator('.ctn-popup-mobile-meta time').getAttribute('aria-label'),'입력 2026.12.04 06:37 KST');
+  await finish(s,'input-only article qualifies for the automatic mobile popup');
  }
  // Weekly-report story links use the existing independent report route.
  {
@@ -807,14 +847,14 @@ try{
   const page=await browser.newPage();await page.goto(url);await page.waitForFunction(()=>!!window.news);
   const matrix=await page.evaluate(async()=>{
    window.news.destroy();
-   const {createChitekoNewsPopup,freshPopupStories,newsHideUntil}=await import('./chiteko-news-popup.js');
+   const {createChitekoNewsPopup,freshPopupStories,newsHideUntil,newBadgeUntil}=await import('./chiteko-news-popup.js');
    const now=Date.parse('2026-12-03T15:00:00.000Z');
    Date.now=()=>now;
    const times=ms=>new Date(ms).toISOString();
    const fresh={...window.props.articles[0],firstPublishedAt:times(now-3600000)};
    const edge={...fresh,firstPublishedAt:times(now-86400000+1)};
    const stale={...fresh,id:'older-story',firstPublishedAt:times(now-86400000),updatedAt:times(now)};
-   const unverified={...fresh,id:'unverified-story',firstPublishedAt:null,publishedAt:times(now)};
+   const input={...fresh,id:'input-story',firstPublishedAt:null,acceptedAt:times(now-86400000+1),updatedAt:times(now)};
    const legacy={...fresh,id:'legacy-story',publishedAt:times(now),updatedAt:times(now)};
    delete legacy.firstPublishedAt;
    const future={...fresh,id:'future-story',firstPublishedAt:times(now+1)};
@@ -835,7 +875,11 @@ try{
    return {data,beforeExpiry:freshPopupStories([edge],[],false,now).length,
     expire:freshPopupStories([edge],[],false,now+1).length,
     preview:freshPopupStories([fresh],[],true,now).length,
-    unverified:freshPopupStories([unverified,legacy,future],[],false,now).length,
+    input:freshPopupStories([input,legacy,future],[],false,now).length,
+    inputExpiry:newBadgeUntil(input,false,now+1),
+    invalid:[null,'invalid','2026-02-30T12:00:00.000Z',times(now+1)].map(acceptedAt=>
+     newBadgeUntil({...input,acceptedAt,publishedAt:null},false,now)),
+    edited:newBadgeUntil(stale,false,now),
     todayBefore:newsHideUntil('today',now-1),todayAt:newsHideUntil('today',now),now};
   });
   for(const [bits,row] of matrix.data.entries()){
@@ -846,7 +890,8 @@ try{
    assert.equal(row.heading,bits!==0);
    if(bits&1)assert.deepEqual(row.states.slice(-3),['예정','진행 중','종료']);
   }
-  assert.equal(matrix.beforeExpiry,1);assert.equal(matrix.expire,0);assert.equal(matrix.preview,0);assert.equal(matrix.unverified,0);
+  assert.equal(matrix.beforeExpiry,1);assert.equal(matrix.expire,0);assert.equal(matrix.preview,0);assert.equal(matrix.input,2);
+  assert.equal(matrix.inputExpiry,0);assert.deepEqual(matrix.invalid,[0,0,0,0]);assert.equal(matrix.edited,0);
   assert.equal(matrix.todayBefore,matrix.now);assert.equal(matrix.todayAt,matrix.now+86400000);
   await page.close();results.push({automaticCombinations:8,publicationBoundary:true,kstMidnight:true});
  }

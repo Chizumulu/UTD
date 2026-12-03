@@ -9,6 +9,23 @@ const str=(v,n)=>typeof v==='string'&&v.length<=n;
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const permitted=(v,keys)=>record(v)&&Object.keys(v).every(k=>keys.includes(k));
 const fields=['id','status','type','competition','club','importance','points','acceptedAt','firstPublishedAt','updatedAt','visibleSince','ko','en','links','teams','eventDate','videoUploadedAt','figures','hybridCopy'];
+// Use the same primary timestamp for the article label and its NEW window.
+export function chitekoArticleTimestamp(article,preview=false){
+ if(!article)return null;
+ const publication=Object.hasOwn(article,'firstPublishedAt')?article.firstPublishedAt:article.publishedAt;
+ if(!preview&&utc(publication))return {kind:'published',value:publication};
+ const input=article.acceptedAt??article.publishedAt;
+ return utc(input)?{kind:'input',value:input}:null;
+}
+const NEW_WINDOW_MS=24*60*60*1000;
+export function newBadgeUntil(article,preview=false,now=Date.now()){
+ if(preview||!article||(article.status&&article.status!=='active'&&article.status!=='archived'))return 0;
+ const timestamp=chitekoArticleTimestamp(article);
+ if(!timestamp)return 0;
+ const begins=Date.parse(timestamp.value),ends=begins+NEW_WINDOW_MS;
+ return begins<=now&&now<ends?ends:0;
+}
+
 export function validFigures(value){
  return Array.isArray(value)&&value.length<=2&&new Set(value.map(f=>f?.kind)).size===value.length&&
   value.every(f=>permitted(f,['kind','before','after'])&&['rank','points'].includes(f.kind)&&
