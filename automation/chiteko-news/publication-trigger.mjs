@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {inspectPublicationSchedule} from './schedule-monitor.mjs';
 const repo='Chizumulu/UTD',workflow='.github/workflows/deploy-pages.yml';
 const monitor='.github/workflows/chiteko-news-schedule-monitor.yml';
+const recoveryEventWindowMs=45*60000;
 const recoverySources=new Set(['.github/workflows/mmbelwa-discovery.yml']);
 const sha=s=>typeof s==='string'&&/^[a-f0-9]{40}$/.test(s);
 const skip=reason=>({mode:'skip',reason});
@@ -20,7 +21,9 @@ export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON
  if(run.path===monitor||recoverySources.has(run.path)){
   const completed=Date.parse(run.updated_at);
   const validConclusion=run.path===monitor?run.conclusion==='failure':['success','failure'].includes(run.conclusion);
-  if(run.event!=='schedule'||!validConclusion||!(now-completed>=0&&now-completed<15*60000))return skip('untrusted-schedule-monitor');
+  // Recovery jobs can wait behind other publication jobs. Check current primary
+  // health below so a delayed completion cannot displace a recovered schedule.
+  if(run.event!=='schedule'||!validConclusion||!(now-completed>=0&&now-completed<recoveryEventWindowMs))return skip('untrusted-schedule-monitor');
   const health=await inspectPublicationSchedule({token:env.GITHUB_TOKEN,fetcher,now});
   // Do not recover from unavailable/unverified API evidence or an active primary schedule.
   return ['delayed','failed'].includes(health.status)

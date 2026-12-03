@@ -46,7 +46,12 @@ test('default disabled does not read or write, production mode not supported',as
  await assert.rejects(runPublicationCycle({mode:'production'}),/rehearsal/);
 });
 test('real isolated Git publication and repeated scan suppress duplicate commits',async()=>fixture(async({options,state,site,sourceCommit,counts})=>{
- const first=await runPublicationCycle(options);assert.equal(first.status,'confirmed');
+ const events=[];
+ const first=await runPublicationCycle({...options,report:e=>events.push(e)});assert.equal(first.status,'confirmed');
+ const receipt=events.find(e=>e.event==='chiteko-publication-confirmed');
+ assert.equal(receipt.digest,first.digest);
+ assert.equal(receipt.publicationId,first.sequence-1);
+ assert.equal(receipt.nativeFirstPublished,0);
  const published=site.git(['rev-parse',REHEARSAL_REF]);
  assert.notEqual(published,sourceCommit);assert.equal(site.git(['rev-parse','refs/heads/main']),sourceCommit);
  assert.equal(site.git(['show',published+':data.js']),site.git(['show',sourceCommit+':data.js']));
@@ -185,6 +190,11 @@ test('3.4 trusted independent cup schedule provides recovery, but cannot self-tr
  const delayed=[{event:'schedule',head_branch:'main',created_at:new Date(now-3600000).toISOString(),status:'completed',conclusion:'success'}];
  const invoke=(patch={},workflow_runs=delayed)=>publicationTrigger({GITHUB_EVENT_NAME:'workflow_run',GITHUB_TOKEN:'test-token'},{now,readEvent:()=>({action:'completed',repository:{full_name:deployRepo},workflow_run:{...run,...patch}}),fetcher:async()=>Response.json({workflow_runs})});
  assert.equal((await invoke()).reason,'schedule-recovery');
+ const lateMonitor={path:'.github/workflows/chiteko-news-schedule-monitor.yml',conclusion:'failure',
+  updated_at:new Date(now-20*60000).toISOString()};
+ assert.equal((await invoke(lateMonitor)).reason,'schedule-recovery');
+ assert.equal((await invoke(lateMonitor,[{event:'schedule',head_branch:'main',
+  created_at:new Date(now-60000).toISOString(),status:'completed',conclusion:'success'}])).mode,'skip');
  assert.equal((await invoke({},[])).mode,'skip');
  assert.equal((await invoke({event:'pull_request'})).mode,'skip');
  assert.equal((await invoke({path:'.github/workflows/chiteko-news-production.yml'})).mode,'skip');

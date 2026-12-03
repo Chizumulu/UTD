@@ -228,9 +228,9 @@ export function articleUnits(copy){
 export function auditPrompt(copy,plan,{keyed=false}={}){
   const units=articleUnits(copy).map(({id,text})=>({id,text}));
   const closed=(properties)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
-  const evidenceIDs=plan.facts.map(f=>f.id);
   const rule=closed({status:{type:'string',enum:['supported','reject','style']},
-    refs:{type:'array',items:{type:'string',enum:evidenceIDs}}});
+    // Evidence membership is checked against the current plan by verifyNativeAudit.
+    refs:{type:'array',items:{type:'string'}}});
   const schema=keyed?closed({units:closed(Object.fromEntries(units.map(({id})=>[id,rule]))),
     missing:{type:'array',items:{type:'string',enum:plan.facts.filter(f=>f.required).map(f=>f.id)}}}):null;
   return {system:[

@@ -1,12 +1,26 @@
 // 4-D orchestration. Disabled by default; only an explicit isolated rehearsal is supported.
 // No scheduler, production credentials, remote creation or deployment in this module.
 import {prepare,reservePublication,pendingPublication,validateCheckpoint,stageFeed} from './publication.mjs';
+import {fingerprint} from './engine.mjs';
 import {publicationHealth} from './recovery-health.mjs';
 import {publicationFailureDiagnostic,receiptDiagnostic} from './recovery-diagnostics.mjs';
 import {CheckpointConflict} from './git-checkpoint.mjs';
 const owned=(s,mode)=>s.stage?.automation?.mode===mode+'-v1'&&s.stage.automation.digest===s.stage.digest;
 const expected=old=>({expectedHead:old.head,expectedSequence:old.state.sequence});
 const outcome=(status,state,pending)=>({status,sequence:state.sequence,digest:pending?.digest??null});
+function reportConfirmed(state,pending,report){
+ const feed=JSON.parse(pending.body);
+ const available=new Map([...feed.articles,...feed.archive].map(article=>[article.id,article]));
+ const first=[...available.values()].filter(article=>article.firstPublishedAt===null);
+ const native=state.ledger.articles.filter(entry=>entry.hybrid?.edition?.startsWith('chiteko-native-')&&
+  available.has(entry.id)&&entry.hybrid.output===fingerprint(available.get(entry.id).ko));
+ const nativeNew=native.filter(entry=>available.get(entry.id).firstPublishedAt===null);
+ report({event:'chiteko-publication-confirmed',publicationId:feed.publicationId,
+  digest:pending.digest,pagesCommit:state.publicationReceipt.pagesCommit,runId:state.publicationReceipt.runId,
+  active:feed.articles.length,archive:feed.archive.length,firstPublished:first.length,
+  nativeAvailable:native.length,nativeFirstPublished:nativeNew.length});
+ return outcome('confirmed',state,pending);
+}
 async function recover(store,verify,pending,report,phase){
  try{
   const observed=await verify(store);
@@ -30,7 +44,7 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
     if(!owned(old.state,mode))throw Error('Unowned publication reservation; explicit operator review required');
     report({event:'chiteko-pending-health',...publicationHealth(pending)});
     const observed=await recover(store,verify,pending,report,'before-publish');
-    return observed?outcome('confirmed',observed.state,pending):outcome('waiting-receipt',old.state,pending);
+    return observed?reportConfirmed(observed.state,pending,report):outcome('waiting-receipt',old.state,pending);
    }
    if(!pending){
     // A crash between prepare and reserve is resumable only for this engine's own stage.
@@ -65,11 +79,11 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
    report({event:'chiteko-pending-health',...publicationHealth(pending)});
    // Try authoritative observation before any repeat write.
    const recovered=await recover(store,verify,pending,report,'before-publish');
-   if(recovered)return outcome('confirmed',recovered.state,pending);
+   if(recovered)return reportConfirmed(recovered.state,pending,report);
    phase='pending-write-check';
    const latest=await store.read();
    if(pendingPublication(latest.state)?.digest!==pending.digest){
-    if(latest.state.publicationReceipt?.digest===pending.digest)return outcome('confirmed',latest.state,pending);
+    if(latest.state.publicationReceipt?.digest===pending.digest)return reportConfirmed(latest.state,pending,report);
     return outcome('superseded',latest.state,pending);
    }
    // Publisher MUST implement exact-byte idempotency and reject old publication IDs.
@@ -77,10 +91,10 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
    try{await publish(Object.freeze({...pending}));}catch(error){
     report(receiptDiagnostic(error,'publish'));
     const observed=await recover(store,verify,pending,report,'after-publish-error');
-    return observed?outcome('confirmed',observed.state,pending):outcome('waiting-receipt',latest.state,pending);
+    return observed?reportConfirmed(observed.state,pending,report):outcome('waiting-receipt',latest.state,pending);
    }
    const observed=await recover(store,verify,pending,report,'after-publish');
-   return observed?outcome('confirmed',observed.state,pending):outcome('waiting-receipt',latest.state,pending);
+   return observed?reportConfirmed(observed.state,pending,report):outcome('waiting-receipt',latest.state,pending);
   }catch(error){
    if(!(error instanceof CheckpointConflict)||attempt===2){
     report(publicationFailureDiagnostic(error,phase));
