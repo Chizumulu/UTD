@@ -43,7 +43,7 @@ const cases=[
  ['player',()=>openPlayerModal(topScorersData[0].key),'#playerModal','#playerTimeline > *',['players']],
  ['squad-player',()=>openSquadPlayerModal(squadData.find(x=>x.number!=null).number),'#squadPlayerModal','#squadPlayerModalName',['players']],
  ['match-detail',()=>{const k=Object.keys(matchLineups).find(k=>matchLineups[k]?.starters?.length);openMatchDetail(k,roundKeyPos(k))},'#matchDetailModal','#matchDetailBody .match-detail-layout',['matchdetail']],
- ['match-compare',()=>{const [a,b]=getRankedTeams('all').map(t=>t.nameEn);openMatchCompareModal(a,a,b,b,'round1',{homeScore:1,awayScore:0})},'#matchCompareModal','#matchCompareBody .mc-teams-row',['matchcompare']],
+ ['match-compare',()=>{const [a,b]=getRankedTeams('all').map(t=>t.nameEn);openMatchCompareModal(a,a,b,b,'round1',{homeScore:1,awayScore:0})},'#matchCompareModal','#matchCompareBody .mc-broadcast-board',['matchcompare']],
  ['full-record',()=>openFullRecordModal(Object.keys(FULL_RECORD_META)[0]),'#fullRecordModal','#fullRecordBody > *',['fullrecord']],
  ['postponed',()=>openPostponedMatchesModal(),'#postponedMatchesModal','#postponedMatchesBody > *',[]]
 ];
@@ -135,7 +135,7 @@ try{
     await page.waitForFunction(()=>clubDetailCssReady.has('prediction'));
     await page.evaluate(()=>{const [a,b]=getRankedTeams('all').map(t=>t.nameEn);openMatchCompareModal(a,a,b,b,'round1',{homeScore:1,awayScore:0})});
     await page.waitForFunction(()=>clubDetailCssReady.has('matchcompare'));
-    await page.locator('#matchCompareBody .mc-teams-row').first().waitFor({state:'visible'});
+    await page.locator('#matchCompareBody .mc-broadcast-board').first().waitFor({state:'visible'});
     await page.evaluate(()=>{closeMatchCompareModal(false);showView('teamCompare')});
     await page.locator('.tc-card').first().waitFor({state:'visible'});
     await page.waitForTimeout(300);

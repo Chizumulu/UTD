@@ -1682,11 +1682,11 @@ try{
    await p.evaluate(([a,b])=>openMatchCompareModal(a,a,b,b,'round1',{homeScore:1,awayScore:0}),[a,b]);
    await visible(p,'#matchCompareBody button');
    await p.locator('#matchCompareBody button').first().click();
-   await visible(p,'#matchCompareBody .mc-teams-row');
+   await visible(p,'#matchCompareBody .mc-broadcast-board');
    assert.equal(matches,2);
    await p.evaluate(()=>closeMatchCompareModal());
    await p.evaluate(([a,b])=>openMatchCompareModal(a,a,b,b,'round1',{homeScore:1,awayScore:0}),[a,b]);
-   await visible(p,'#matchCompareBody .mc-teams-row');
+   await visible(p,'#matchCompareBody .mc-broadcast-board');
    assert.equal(matches,2);
    assert.deepEqual(faults,[]);
   }finally{await ctx.close()}
