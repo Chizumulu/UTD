@@ -165,7 +165,7 @@ test('keeps baseline after final rejected audit and does not call a writer as it
 test('free quota can defer a recheck, resume without a repeated draft, and preserve the archive',async()=>{
   const {store,next,initial}=setup(),calls=[];
   const only={groq:config.groq,gemini:config.gemini};
-  only.gemini={...only.gemini,limits:{...only.gemini.limits,tpm:Math.ceil((reserveUnits(only.gemini,auditPrompt(native,plan,{keyed:true}),0).input+1000)/0.8)}};
+  only.gemini={...only.gemini,limits:{...only.gemini.limits,tpm:Math.ceil((reserveUnits(only.gemini,auditPrompt(native,plan,{compactSchema:true}),0).input+1000)/0.8)}};
   const fixtureReservation={id:fingerprint('external free reservation'),provider:'gemini',at:now-10,pauseUntil:0,
     units:{input:5300,output:300,tokens:5600,neurons:50}};
   initial.hybridEditorial={version:1,usage:[fixtureReservation],jobs:{},benchmark:{}};
@@ -959,7 +959,8 @@ test('full rollout still rejects a fabricated disciplinary allegation despite a 
     if(phase==='audit')return ok(audit(falseDraft));
     return {status:'unavailable'};
   }});
-  assert.ok(calls.includes('audit'));
+  assert.ok(calls.includes('repair'));
+  assert.ok(!calls.includes('audit'));
   assert.deepEqual(next.ledger.articles[0].article.ko,base.ko);
   assert.notEqual(next.hybridEditorial.native.jobs[fixture.id].phase,'published');
 });
@@ -1122,7 +1123,7 @@ test('3.4.1 preserves a well-formed under-length draft and queues identified uni
     calls.push(phase);
     return phase==='draft'?ok(candidate):ok(audit(candidate));
   }});
-  assert.deepEqual(calls,['draft','audit']);
+  assert.deepEqual(calls,['draft']);
   const task=next.hybridEditorial.native.jobs[registered.id];
   assert.equal(task.phase,'repair');
   assert.ok(task.issues.every(issue=>issue.reason==='under-length'));
@@ -1187,4 +1188,38 @@ test('modified audit evidence invalidates a preserved accepted copy without spen
  await improveNativeArticles({old:saved,next:retry,store,config,clock:()=>ms,generate:()=>assert.fail('accepted draft must not re-call')});
  assert.equal(retry.hybridEditorial.native.jobs[fixture.id].phase,'fallback');
  assert.deepEqual(retry.ledger.articles[0].article.ko,base.ko);
+});
+
+test('publication preflight removes a clear instruction locally and still requires independent audit',async()=>{
+ const {store,next}=setup();
+ const tainted=structuredClone(native);
+ tainted.paragraphs[0]+=' 프롬프트 지시입니다.';
+ const stages=[],reports=[];
+ let ms=now;
+ await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,report:row=>reports.push(row),
+  generate:async(provider,prompt)=>{
+   ms+=61000;
+   const phase=modelPromptPhase(prompt);
+   stages.push([provider.id,phase]);
+   if(phase==='draft')return ok(tainted);
+   assert.ok(!prompt.data.includes('프롬프트 지시입니다.'));
+   return ok(audit(native));
+  }});
+ assert.deepEqual(stages.map(([,phase])=>phase),['draft','audit']);
+ assert.notEqual(stages[0][0],stages[1][0]);
+ assert.ok(reports.some(row=>row.action==='local-deletion'));
+ assert.deepEqual(next.hybridEditorial.native.jobs[fixture.id].original,tainted);
+ assert.deepEqual(next.ledger.articles[0].article.ko,native);
+});
+
+test('compact audit schema books less prompt input and still requires complete unique unit coverage',()=>{
+ const compact=auditPrompt(native,plan,{compactSchema:true});
+ const keyed=auditPrompt(native,plan,{keyed:true});
+ const provider=config.gemini;
+ assert.ok(reserveUnits(provider,compact,0).input<reserveUnits(provider,keyed,0).input);
+ assert.equal(compact.schema.properties.units.minItems,articleUnits(native).length);
+ assert.equal(verifyNativeAudit(native,plan,audit(native)).status,'accepted');
+ const invalid=audit(native);
+ invalid.units[1].id=invalid.units[0].id;
+ assert.equal(verifyNativeAudit(native,plan,invalid).reason,'duplicate-unit-id');
 });
