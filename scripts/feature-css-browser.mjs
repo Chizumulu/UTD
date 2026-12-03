@@ -22,7 +22,7 @@ const scenarios=[
  ['cup',()=>showCupView(),'#cupViewContent button'],
  ['players',()=>{showView('rank');openPlayerModal(topScorersData[0].key)},'#playerTimeline > *',()=>closePlayerModal()],
  ['matchdetail',()=>{const k=Object.keys(matchLineups).find(k=>matchLineups[k]?.starters?.length);openMatchDetail(k,roundKeyPos(k))},'#matchDetailBody .match-detail-layout',()=>closeMatchDetail()],
- ['matchcompare',()=>{const [a,b]=getRankedTeams('all').map(t=>t.nameEn);openMatchCompareModal(a,a,b,b,'round1',{homeScore:1,awayScore:0})},'#matchCompareBody .mc-teams-row',()=>closeMatchCompareModal()],
+ ['matchcompare',()=>{const [a,b]=getRankedTeams('all').map(t=>t.nameEn);openMatchCompareModal(a,a,b,b,'round1',{homeScore:1,awayScore:0})},'#matchCompareBody .mc-broadcast-board',()=>closeMatchCompareModal()],
  ['fullrecord',()=>openFullRecordModal(Object.keys(FULL_RECORD_META)[0]),'#fullRecordModal',()=>closeFullRecordModal()],
 ];
 assert.deepEqual(scenarios.map(s=>s[0]).sort(),Object.keys(policies).sort());
