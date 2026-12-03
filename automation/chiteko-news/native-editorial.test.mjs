@@ -4,7 +4,7 @@ import {readSiteFile} from './site-source.mjs';
 import {fingerprint,snapshot} from './engine.mjs';
 import {renderArticle} from './article.mjs';
 import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,localNativeIssues,NATIVE_POLICY,NATIVE_VERSION,nativeDraftPrompt,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
-import {improveNativeArticles,rankNativeRoutes,restorePublicationTask,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
+import {improveNativeArticles,rankNativeRoutes,restoreMissingRepairBoundary,restorePublicationTask,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
 import {models,providerConfig,reserveUnits} from './hybrid-providers.mjs';
 import {benchmarkCases,maintainHybridRevisions} from './hybrid-runner.mjs';
 import {emptyCheckpoint,pendingPublication,reservePublication,stageFeed,validateCheckpoint} from './publication.mjs';
@@ -1251,4 +1251,34 @@ test('a resumed final repair accounts for cumulative shrinkage even when every i
  assert.ok(payloads.every(data=>data.minimumAdded===plan.minimum-result.characters));
  assert.deepEqual(next.hybridEditorial.native.jobs[fixture.id].repairPatch,savedPatch);
  assert.deepEqual(next.ledger.articles[0].article.ko,base.ko);
+});
+
+test('forfeit correction distinguishes recorded withdrawal from play and scopes prior meetings',()=>{
+ const current=plan.facts.find(f=>f.kind==='fixture');
+ const f={...current,data:{...current.data,kind:'forfeit',status:'forfeit',causeKnown:false}};
+ const context={...plan,facts:plan.facts.map(row=>row.id===f.id?f:row)};
+ const inspect=title=>localNativeIssues({title,subtitle:'',paragraphs:[]},context).map(i=>i.reason);
+ assert.deepEqual(inspect('이번 경기는 공식 몰수승으로 기록됐다.'),[]);
+ assert.ok(inspect('이번 경기는 상대 구단의 원정 참가 포기로 인해 치러지지 않았다.').includes('unsupported-forfeit-detail'));
+ assert.ok(inspect('상대 전적에서 실제 경기로 치러진 경기는 4라운드 1경기에 불과하다.').length);
+ assert.ok(inspect('승점 10점을 확보하면 승격 확률은 모형 추정치 2.9%다.').includes('unqualified-model-claim'));
+});
+test('targeted sentence punctuation protects adjacent prose, numbers and paragraph boundaries',()=>{
+ const original={title:'경기',subtitle:'',paragraphs:['첫 경기다. 모형 값은 2.9%였다.','F.C.의 결과는 확정됐다。 다음 문장이다.']};
+ const issues=[{id:'p0s0'},{id:'p1s0'}];
+ const revised=applyNativeEdits(original,issues,{edits:[{id:'p0s0',text:'경기 내용이다'},{id:'p1s0',text:null}]});
+ assert.deepEqual(revised.paragraphs,['경기 내용이다. 모형 값은 2.9%였다.','다음 문장이다.']);
+ assert.equal(compareNativeCopies(original,revised,issues).sentencePreservation,1);
+ assert.ok(compareNativeCopies(original,{...revised,paragraphs:['경기 내용이다. 모형 값은 3.9%였다.','다음 문장이다.']},issues).sentencePreservation<1);
+});
+test('retention fallback resumes only when the old protected sentence can be recovered exactly',()=>{
+ const original=structuredClone(native);
+ const first=articleUnits(original).find(u=>u.id==='p0s0');
+ const paragraph=original.paragraphs[0];
+ const revised={...original,paragraphs:['등록된 맞대결 결과였다'+paragraph.slice(first.to),...original.paragraphs.slice(1)]};
+ const task={phase:'fallback',reason:'unaffected-copy-changed',original,revised,originalIssues:[{id:first.id}]};
+ const recovered=restoreMissingRepairBoundary(task,plan);
+ assert.equal(recovered?.phase,'reaudit');
+ assert.equal(recovered?.boundaryPrevious.revised,revised);
+ assert.equal(restoreMissingRepairBoundary({...task,revised:{...revised,paragraphs:[revised.paragraphs[0].replace('승자는','패자는'),...revised.paragraphs.slice(1)]}},plan),null);
 });
