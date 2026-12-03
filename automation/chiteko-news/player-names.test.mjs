@@ -16,12 +16,15 @@ test('registered Korean names and exact aliases only',()=>{
  assert.equal(b.ko.title,'데이비 응고마 2골');assert.equal(b.ko.paragraphs[0],'데이비 응고마: 3.8% → 2.6%');assert.deepEqual(b.en,a.en);assert.equal(b.points,a.points);
  assert.deepEqual(localizeArticleNames(b,tr),b);
 });
-test('24h exact expiry, future timestamp, edits, unverified and preview',()=>{
+test('24h exact expiry from the displayed publication or input timestamp',()=>{
  const now=Date.parse('2026-12-02T00:00:00Z'),at=t=>new Date(t).toISOString();
  const a={firstPublishedAt:at(now-86400000+1),updatedAt:at(now),status:'active'};
  assert.equal(newBadgeUntil(a,false,now),now+1);
  assert.equal(newBadgeUntil(a,false,now+1),0);
- assert.equal(newBadgeUntil({...a,firstPublishedAt:null,publishedAt:at(now)},false,now),0);
+ const input={...a,firstPublishedAt:null,acceptedAt:at(now-3600000)};
+ assert.equal(newBadgeUntil(input,false,now),now+23*3600000);
+ assert.equal(newBadgeUntil({...input,visibleSince:at(now),updatedAt:at(now)},false,now+23*3600000),0);
+ assert.equal(newBadgeUntil({...input,acceptedAt:'2026-02-30T00:00:00.000Z'},false,now),0);
  assert.equal(newBadgeUntil({...a,firstPublishedAt:at(now+1)},false,now),0);
  assert.equal(newBadgeUntil(a,true,now),0);
  assert.equal(newBadgeUntil({...a,status:'held'},false,now),0);
