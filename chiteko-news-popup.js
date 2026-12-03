@@ -20,6 +20,7 @@ const isTime=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.
 const idOK=v=>typeof v==='string'&&/^[\w:.-][\w: .’'-]{0,299}$/.test(v);
 const ytID=v=>{try{const u=new URL(v);const id=u.searchParams.get('v');return u.protocol==='https:'&&u.hostname==='www.youtube.com'&&!u.username&&!u.password&&!u.port&&u.pathname==='/watch'&&u.searchParams.getAll('v').length===1&&/^[\w-]{11}$/.test(id||'')?id:null;}catch{return null;}};
 const valid=a=>a&&idOK(a.id)&&['league','faCup2627','mmbelwaCup','video'].includes(a.competition)&&['high','medium','low'].includes(a.importance)&&isTime(a.acceptedAt??a.publishedAt)&&isTime(a.updatedAt)&&a.updatedAt>=(a.acceptedAt??a.publishedAt)&&(a.firstPublishedAt==null||(isTime(a.firstPublishedAt)&&a.firstPublishedAt>=(a.acceptedAt??a.publishedAt)))&&['ko','en'].every(l=>typeof a[l]?.title==='string'&&a[l].title.trim()&&typeof a[l].subtitle==='string'&&Array.isArray(a[l].paragraphs)&&a[l].paragraphs.every(p=>typeof p==='string'))&&(!a.status||a.status==='active'||a.status==='archived');
+const articleVideoId=a=>(Array.isArray(a.links)?a.links:[]).map(l=>ytID(l?.url)).find(Boolean);
 function crestURL(value){
  try{if(typeof value!=='string'||!value||/[\\?#]/.test(value))return null;const u=new URL(value,document.baseURI),base=new URL('.',document.baseURI);if(u.origin!==base.origin||!u.pathname.startsWith(base.pathname)||!/\.([a-z]+)$/i.test(u.pathname)||!/\.(webp|png|svg|jpe?g)$/i.test(u.pathname))return null;return u.href;}catch{return null;}
 }
@@ -175,9 +176,8 @@ function popupTitle(article,lang,shortNames){
 
 export function createChitekoStoryRenderer({language:lang,preview=false,crestByTeam={},clubCrest='./dd.svg',allowThumbnails=true,shortNames=new Map()}){
  const label=a=>a.competition==='video'?(lang==='ko'?'영상':'Video'):NEWS_LABELS[lang][a.competition];
- function visual(a,large=false){
+ function visual(a,large=false,video=articleVideoId(a)){
   const wrap=newsText('div','ctn-visual'+(large?' ctn-visual-large':''));
-  const video=(Array.isArray(a.links)?a.links:[]).map(l=>ytID(l?.url)).find(Boolean);
   const crests=(Array.isArray(a.teams)?a.teams:[]).slice(0,2).map(t=>({name:t,src:crestURL(Object.hasOwn(crestByTeam,t)?crestByTeam[t]:null)})).filter(t=>t.src);
   if(!crests.length&&a.club&&crestURL(clubCrest))crests.push({name:NEWS_LABELS[lang].club,src:crestURL(clubCrest)});
   const fallback=newsText('div','ctn-crests');for(const c of crests){const e=img(c.src,c.name,'ctn-crest');e.addEventListener('error',()=>e.remove(),{once:true});fallback.append(e);}
@@ -185,6 +185,35 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   wrap.append(fallback);
   if(video&&allowThumbnails){const thumb=img('https://i.ytimg.com/vi/'+video+'/hqdefault.jpg','', 'ctn-thumb');thumb.referrerPolicy='no-referrer';thumb.addEventListener('load',()=>{fallback.hidden=true;thumb.classList.add('ctn-thumb-ready');},{once:true});thumb.addEventListener('error',()=>thumb.remove(),{once:true});wrap.append(thumb);}
   if(video){const play=newsText('span','ctn-play','▶');play.setAttribute('aria-hidden','true');wrap.append(play);}
+  return wrap;
+ }
+ function detailVisual(a,video){
+  const wrap=visual(a,true,video);
+  if(!video)return wrap;
+  const title=`${NEWS_LABELS[lang].video}: ${a[lang].title}`;
+  const trigger=newsButton('ctn-video-trigger',null,()=>{
+   const player=document.createElement('iframe');
+   player.className='ctn-video-player';
+   player.title=title;
+   player.src=`https://www.youtube-nocookie.com/embed/${video}?autoplay=1&playsinline=1`;
+   player.referrerPolicy='strict-origin-when-cross-origin';
+   player.allow='autoplay; encrypted-media; picture-in-picture';
+   player.allowFullscreen=true;
+   trigger.hidden=true;
+   wrap.classList.add('ctn-video-playing');
+   wrap.append(player);
+   player.focus();
+   const observer=new ResizeObserver(()=>{
+    if(wrap.getClientRects().length)return;
+    observer.disconnect();
+    player.remove();
+    wrap.classList.remove('ctn-video-playing');
+    trigger.hidden=false;
+   });
+   observer.observe(wrap);
+  });
+  trigger.setAttribute('aria-label',title);
+  wrap.append(trigger);
   return wrap;
  }
  function meta(a){
@@ -238,7 +267,8 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
  function detail(a,headingTag='h2'){
   const t=NEWS_LABELS[lang],d=newsText('article','ctn-detail');
   const title=newsText(headingTag,'ctn-detail-title',a[lang].title);title.tabIndex=-1;
-  d.append(tags(a),title,newsText('p','ctn-subtitle',a[lang].subtitle),meta(a),visual(a,true));
+  const video=articleVideoId(a);
+  d.append(tags(a),title,newsText('p','ctn-subtitle',a[lang].subtitle),meta(a),detailVisual(a,video));
   for(const p of a[lang].paragraphs)d.append(newsText('p','ctn-paragraph',p));
   if(a.figures?.length&&validFigures(a.figures)){
    const table=newsText('table','ctn-stat-context');
@@ -255,10 +285,9 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
    }
    d.append(table);
   }
-  const v=(Array.isArray(a.links)?a.links:[]).map(l=>ytID(l?.url)).find(Boolean);
-  if(v){
+  if(video){
    const link=newsText('a','ctn-watch',t.video+' ↗');
-   link.href='https://www.youtube.com/watch?v='+v;link.target='_blank';link.rel='noopener noreferrer';d.append(link);
+   link.href='https://www.youtube.com/watch?v='+video;link.target='_blank';link.rel='noopener noreferrer';d.append(link);
   }
   if(a.type==='weekly-report'&&a.links?.some(l=>l.kind==='report'&&l.url==='#/report')){
    const link=newsText('a','ctn-watch',lang==='ko'?'현재 주차별 리포트 보기 →':'View current weekly report →');

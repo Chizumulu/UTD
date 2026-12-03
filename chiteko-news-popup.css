@@ -280,6 +280,10 @@
 .ctn-hub .ctn-detail .ctn-subtitle{font-size:clamp(16px,1.65cqi,20px)}
 .ctn-hub .ctn-detail .ctn-meta{width:100%;border-bottom:1px solid var(--ctn-rule);padding-bottom:13px}
 .ctn-hub .ctn-detail .ctn-visual{max-width:100%;min-height:82px;max-height:160px;aspect-ratio:3;border-radius:0}
+.ctn-detail .ctn-visual .ctn-video-trigger{position:absolute;inset:0;padding:0;border-radius:inherit;background:transparent}
+.ctn-detail .ctn-visual .ctn-video-trigger:focus-visible{outline-offset:-4px}
+.ctn-detail .ctn-visual.ctn-video-playing{aspect-ratio:16/9;min-height:200px;max-height:none}
+.ctn-video-player{position:absolute;inset:0;width:100%;height:100%;border:0}
 .ctn-hub .ctn-detail .ctn-paragraph{font-size:clamp(16px,1.5cqi,19px);line-height:1.75}
 .ctn-hub .ctn-detail .ctn-watch{min-height:44px;border-radius:2px}
 .ctn-related-links{margin:0;padding:0;list-style:none}
