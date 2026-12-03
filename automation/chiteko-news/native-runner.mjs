@@ -443,12 +443,21 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
         (jobs[entry.id].phase==='published'||jobs[entry.id].phase==='fallback'&&
           (!jobs[entry.id].reopenAt||jobs[entry.id].reopenAt>now))));
   const queues={publication:[],deterministic:[],correction:[],'independent-audit':[],writing:[]};
+  const readyQueues=Object.fromEntries(Object.keys(queues).map(stage=>[stage,[]]));
   for(const row of work){
-    row.task=restorePublicationTask(jobs[row.entry.id],row.plan,now);
-    queues[queueStage(row.task.phase)??'writing'].push(row);
+    const existing=jobs[row.entry.id];
+    row.task=restorePublicationTask(existing,row.plan,now);
+    const stage=queueStage(row.task.phase)??'writing';
+    queues[stage].push(row);
+    // After all routes have been inspected, respect the saved retry time.
+    // A task restored against new evidence still gets a fresh evaluation.
+    const wait=row.task.wait;
+    if(row.task===existing&&wait?.reason==='provider-or-quota-deferred'&&
+      Math.min(wait.retryAt,(row.task.lastScannedAt??0)+30*60000)>now)continue;
+    readyQueues[stage].push(row);
   }
   const last=task=>Math.max(task.lastScannedAt??0,task.calls.at(-1)?.at??0);
-  for(const queue of Object.values(queues))queue.sort((a,b)=>{
+  for(const queue of Object.values(readyQueues))queue.sort((a,b)=>{
     const overdue=row=>now-(row.task.queuedAt??Date.parse(row.entry.publishedAt))>=DAY;
     return Number(overdue(b))-Number(overdue(a))||
       (overdue(a)?last(a.task)-last(b.task):0)||
@@ -456,14 +465,15 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
       b.entry.article.points-a.entry.article.points||a.entry.id.localeCompare(b.entry.id);
   });
   const queueDepth=Object.fromEntries(Object.entries(queues).map(([stage,rows])=>[stage,rows.length]));
-  const {publication,deterministic,correction,writing}=queues;
-  const audits=queues['independent-audit'];
+  const {publication,deterministic,correction,writing}=readyQueues;
+  const audits=readyQueues['independent-audit'];
+  const readyDepth=publication.length+deterministic.length+correction.length+audits.length+writing.length;
   // Keep one opportunity per model-backed stage when all three are waiting.
   const reserved=correction.length+audits.length>=MAX_ARTICLES_PER_RUN?writing.shift():null;
   const modelReady=[...correction.slice(0,1),...audits.slice(0,1),...correction.slice(1),...audits.slice(1)];
   if(reserved)modelReady.splice(MAX_ARTICLES_PER_RUN-1,0,reserved);
   const ready=[...publication,...deterministic,...modelReady,...writing];
-  let used=0, served=0, scanned=0;
+  let used=0, served=0, scanned=0, failed=0;
   const staged=[];
   for(const {entry,plan,task:plannedTask} of ready){
     if(scanned>=MAX_SCAN)break;
@@ -506,13 +516,21 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
       finished.calls.some(call=>['quota','unavailable','reserved','deferred'].includes(call.status)))){
       finished.reopenAt=Math.max(now+DAY,...finished.calls.map(call=>call.retryAt??0));
     }
-    if(finished.phase==='fallback')old=await commitEditorialState(store,old,state);
+    if(finished.phase==='fallback'){
+      failed++;
+      old=await commitEditorialState(store,old,state);
+    }
   }
   if(scanned){
     for(const id of staged)jobs[id].phase='published';
     next.hybridEditorial=state;
-    report({event:'chiteko-native-queue',scanned,served,calls:used,staged:staged.length,remaining:work.length-scanned,queueDepth});
   }
+  const deferred=work.filter(({entry,task})=>{
+    const current=jobs[entry.id]??task;
+    return !terminal.has(current.phase)&&current.wait?.retryAt>now;
+  }).length;
+  report({event:'chiteko-native-queue',scanned,served,calls:used,staged:staged.length,failed,
+    remaining:work.length-staged.length-failed,deferred,ready:readyDepth,queueDepth});
   return old;
 }
 

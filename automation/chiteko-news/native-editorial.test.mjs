@@ -990,6 +990,28 @@ test('3.4 queue advances another eligible article in a bounded pass without publ
   assert.deepEqual(next.ledger.articles.map(e=>e.article.ko),initial.ledger.articles.map(e=>e.article.ko));
 });
 
+test('3.4.2 leaves a checkpointed backoff in the queue without spending an attempt',async()=>{
+  const {store,next}=setup();
+  const routes={groq:config.groq,cloudflare:config.cloudflare};
+  let ms=now;
+  await improveNativeArticles({old:await store.read(),next,store,config:routes,clock:()=>ms,
+    generate:async()=>({status:'unavailable',retryAfterMs:600000})});
+  const old=await store.read();
+  const checkpoint={...old.state,sequence:old.state.sequence+1,hybridEditorial:next.hybridEditorial};
+  await store.commit(checkpoint,{expectedHead:old.head,expectedSequence:old.state.sequence});
+  const saved=await store.read();
+  const initial=saved.state.hybridEditorial.native.jobs[fixture.id];
+  assert.ok(initial.wait.retryAt>ms+60000);
+  ms+=60000;
+  const second=[];
+  await improveNativeArticles({old:saved,next:setup().next,store,config:routes,clock:()=>ms,
+    report:e=>second.push(e),generate:()=>assert.fail('backoff must be respected')});
+  const queue=second.find(e=>e.event==='chiteko-native-queue');
+  assert.equal(queue.remaining,1);
+  assert.equal(queue.deferred,1);
+  assert.equal(queue.scanned,0);
+});
+
 test('3.4 persists a verified copy before the atomic ledger commit and resumes it without another model call',async()=>{
   const {store,next}=setup();let ms=now;
   await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,generate:async(p,prompt)=>{

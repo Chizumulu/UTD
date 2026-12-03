@@ -9,6 +9,7 @@ import {collectNewsInputs} from './collect-inputs.mjs';
 import {createProductionPublisher} from './production-publisher.mjs';
 import {publicationTrigger,nativeSuiteResumeKey} from './publication-trigger.mjs';
 import {runBoundedPublication} from './publication-cycle.mjs';
+import {pendingPublication} from './publication.mjs';
 import {snapshot} from './engine.mjs';
 import {reviewedRecoveryRequests,missingClubEvents} from './match-backfill.mjs';
 import {inspectPublicationSchedule} from './schedule-monitor.mjs';
@@ -42,7 +43,19 @@ export async function runProduction(env=process.env){
   process.env.GIT_CONFIG_VALUE_0='AUTHORIZATION: basic '+Buffer.from('x-access-token:'+cfg.stateToken).toString('base64');
   execFileSync('git',['init','-q','--bare',dir],{stdio:'ignore'});
   const store=await openPrivateCheckpoint(dir,{repository:cfg.repository,repositoryId:cfg.repositoryId,token:cfg.stateToken});
-  const writeLog=event=>console.log(JSON.stringify(event));
+  let queue=null,pendingHealth=null;
+  const usage={};
+  const writeLog=event=>{
+   if(event.event==='chiteko-native-queue')queue=event;
+   if(event.event==='chiteko-pending-health')pendingHealth=event.status;
+   if(event.event==='chiteko-native-attempt'&&event.scope==='jobs'){
+    const counts=usage[event.provider]??={calls:0,reportedTokens:0,unreportedCalls:0};
+    counts.calls++;
+    if(Number.isFinite(event.tokens))counts.reportedTokens+=event.tokens;
+    else counts.unreportedCalls++;
+   }
+   console.log(JSON.stringify(event));
+  };
   const providers=providerConfig(env);
   if(trigger.mode==='full' && env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.CHITEKO_EDITORIAL_BENCHMARK){
    const kind=env.CHITEKO_EDITORIAL_BENCHMARK;
@@ -56,8 +69,16 @@ export async function runProduction(env=process.env){
   const rollbackHybrid=env.CHITEKO_EDITORIAL_ROLLBACK==='true';
   const native=env.CHITEKO_EDITORIAL_NATIVE_ENABLED==='true';
   const releaseState=await store.read();
+  const scanAge=Date.now()-Date.parse(releaseState.state.ledger.snapshot?.observedAt);
+  const stage=releaseState.state.stage;
+  if(trigger.reason==='schedule-recovery'&&scanAge>=0&&scanAge<9*60000&&
+   (!stage||stage.publication)&&!pendingPublication(releaseState.state)){
+   writeLog({event:'chiteko-recovery-suppressed',reason:'recent-full-scan',sourceRunId:trigger.sourceRunId});
+   return {status:'skipped'};
+  }
   writeLog({event:'chiteko-native-release',enabled:native,mode:env.CHITEKO_EDITORIAL_NATIVE_RELEASE_MODE||'reviewed-suite',
-    rollback:rollbackHybrid,eligible:!rollbackHybrid&&nativeApproved(env,releaseState.state.hybridEditorial,providers)});
+    rollback:rollbackHybrid,providers:Object.keys(providers),freeLimitPercent:80,
+    eligible:!rollbackHybrid&&nativeApproved(env,releaseState.state.hybridEditorial,providers)});
   const editorial=!rollbackHybrid && (native?Object.keys(providers).length>=2:
    env.CHITEKO_EDITORIAL_HYBRID_ENABLED==='true'&&Object.keys(providers).length>0)
    ? args=>{
@@ -86,7 +107,13 @@ export async function runProduction(env=process.env){
    verify:s=>reconcilePagesPublication(s,{token:cfg.readToken}),
    report:writeLog};
   const outcome=await runBoundedPublication(options);
-  console.log(JSON.stringify({event:'chiteko-publication-outcome',...outcome}));
+  const stalled=outcome.status==='waiting-receipt'&&pendingHealth==='stalled';
+  const editorialStatus=trigger.mode==='receipt-only'?'receipt-only':queue
+   ?queue.failed?'failed-items':queue.remaining?'queued':queue.staged?'staged':'no-eligible-work'
+   :editorial?'not-scanned':native&&!rollbackHybrid?'routes-unavailable':'inactive';
+  console.log(JSON.stringify({event:'chiteko-publication-outcome',...outcome,schedule:schedule.status,
+   editorialStatus,usage,receiptHealth:outcome.status==='waiting-receipt'?pendingHealth:null}));
+  if(stalled)throw Error('Reserved publication has no verified public receipt after 30 minutes');
   if(outcome.status==='waiting-receipt')console.log('::warning::Chiteko publication reserved without a verified public receipt');
   const suiteKey=nativeSuiteResumeKey(trigger,env);
   // Reserve the initial run time and provider capacity for actual publication.
