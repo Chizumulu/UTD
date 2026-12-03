@@ -38,10 +38,10 @@ try{
    assert.ok(Math.abs(b.width-width)<=1);
    await page.waitForFunction(()=>Math.abs(document.querySelector('.ctn-dialog').getBoundingClientRect().bottom-innerHeight)<=1);
    assert.equal(await d.locator('.ctn-sheet-handle').isVisible(),true);
-   assert.equal(await d.locator('.ctn-popup-mobile-meta:visible').count(),projection.articles.length);
-   const titles=await d.locator('.ctn-popup-title-text').evaluateAll(rows=>rows.map(row=>getComputedStyle(row).webkitLineClamp));
+   assert.equal(await d.locator('.ctn-popup-mobile-meta:visible').count(),await d.locator('.ctn-popup-story:not(.ctn-video-story)').count());
+   const titles=await d.locator('.ctn-popup-story:not(.ctn-video-story) .ctn-popup-title-text').evaluateAll(rows=>rows.map(row=>getComputedStyle(row).webkitLineClamp));
    assert.ok(titles.every(lines=>lines==='2'));
-   assert.equal(await d.locator('.ctn-popup-crests:visible,.ctn-tags:visible').count(),0);
+   assert.equal(await d.locator('.ctn-popup-crests:visible,.ctn-popup-story:not(.ctn-video-story) .ctn-tags:visible').count(),0);
   }else{
    assert.ok(b.width<=width*.9+1);
    assert.equal(await d.locator('.ctn-sheet-handle').isVisible(),false);
@@ -52,8 +52,10 @@ try{
   assert.equal(await d.getAttribute('lang'),lang);assert.equal(await d.locator('.ctn-priority').count(),projection.articles.length);assert.equal(await d.locator('.ctn-story').count(),projection.articles.length);
   assert.ok(await d.locator('.ctn-crest').count()>0);
   if(!sheet)await page.waitForFunction(()=>[...document.querySelectorAll('.ctn-crest')].some(i=>i.complete&&i.naturalWidth>0));
-  assert.equal(await d.locator('.ctn-visual,.ctn-subtitle,.ctn-meta,.ctn-excerpt').count(),0);
-  assert.ok(await d.locator('.ctn-crest').first().evaluate(e=>e.getBoundingClientRect().width<=28));
+  assert.equal(await d.locator('.ctn-popup-story:not(.ctn-video-story) :is(.ctn-visual,.ctn-subtitle,.ctn-meta,.ctn-excerpt)').count(),0);
+   assert.equal(await d.locator('.ctn-popup-story.ctn-video-story .ctn-video-visual').count(),await d.locator('.ctn-popup-story.ctn-video-story').count());
+   assert.equal(await d.locator('iframe').count(),0);
+  assert.ok(await d.locator('.ctn-popup-crests .ctn-crest').first().evaluate(e=>e.getBoundingClientRect().width<=28));
   assert.equal(await d.locator('.ctn-popup-leads .ctn-story').count(),2);
   assert.equal(await d.getByRole('button',{name:lang==='ko'?'자세히 보기':'Read more',exact:true}).count(),0);
   assert.equal(await d.locator('.ctn-story-title button').count(),projection.articles.length);
@@ -71,7 +73,7 @@ try{
  }
  // Injection, metadata edit, thumbnail success and external callback (no invented hub route).
  const page=await browser.newPage({viewport:{width:1440,height:900}});await page.route('https://i.ytimg.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="blue"/></svg>'}));await page.goto(url);await page.waitForFunction(()=>!!window.news);
- await page.evaluate(()=>{const a=structuredClone(window.props.articles.find(a=>a.competition==='video'));a.ko.title='<img src=x onerror=alert(1)>';a.updatedAt='2026-11-30T09:15:00.000Z';window.news.setArticles([a]);});await page.locator('#open').click();assert.match(await page.locator('.ctn-story-title').innerText(),/<img/);assert.equal(await page.locator('.ctn-story-title img').count(),0);assert.equal(await page.locator('time').count(),0);await page.locator('.ctn-read').click();assert.equal(await page.locator('time').count(),2);await page.waitForFunction(()=>!!document.querySelector('.ctn-thumb-ready'));assert.match(await page.locator('.ctn-watch').getAttribute('href'),/^https:\/\/www.youtube.com\/watch\?v=/);await page.close();
+ await page.evaluate(()=>{const a=structuredClone(window.props.articles.find(a=>a.competition==='video'));a.ko.title='<img src=x onerror=alert(1)>';a.updatedAt='2026-11-30T09:15:00.000Z';window.news.setArticles([a]);});await page.locator('#open').click();assert.match(await page.locator('.ctn-story-title').innerText(),/<img/);assert.equal(await page.locator('.ctn-story-title img').count(),0);assert.equal(await page.locator('.ctn-popup-story time').count(),2);await page.locator('.ctn-read').click();assert.equal(await page.locator('.ctn-detail time').count(),2);await page.waitForFunction(()=>!!document.querySelector('.ctn-thumb-ready'));assert.match(await page.locator('.ctn-watch').getAttribute('href'),/^https:\/\/www.youtube.com\/watch\?v=/);await page.close();
  results.push({injection:true,thumbnail:true,videoLink:true});
  for(const lang of ['ko','en']){
   const p=await browser.newPage({viewport:{width:1440,height:900}});await p.goto(url);await p.waitForFunction(()=>!!window.news);
@@ -429,6 +431,85 @@ try{
    titles([tieHigh,tieLow,video,earlier,expired,indirect,edited,unconfirmed]));
   await finish(s,'recent club lead, publication order, importance ties and inline YouTube player');
  }
+ for(const width of [390,1440]){
+  const make=(id,title,competition,links)=>({
+   ...projection.articles[0],id,status:'active',competition,type:competition==='video'?'video':'result',
+   club:true,teams:['Chizumulu United FC'],links,
+   firstPublishedAt:'2026-12-02T08:00:00.000Z',updatedAt:'2026-12-02T08:00:00.000Z',
+   ko:{title,subtitle:'영상 뉴스 미리보기',paragraphs:['본문']},
+   en:{title,subtitle:'Video story preview',paragraphs:['Story text']}
+  });
+  const featured=make('fixture-video','구단 영상 미리보기','video',[{kind:'video',url:'https://www.youtube.com/shorts/h2xBSNZxSSw'}]);
+  const related=make('fixture-related','관련 구단 영상','video',[{kind:'video',url:'https://youtu.be/PL1cSweH95Y?t=1'}]);
+  const broken=make('fixture-broken','썸네일 없는 구단 영상','video',[{kind:'video',url:'https://m.youtube.com/watch?v=zA_9akefq5M'}]);
+  const ordinary=make('fixture-normal','일반 리그 기사','league',[]);
+  const feed={...appPreview,preview:false,articles:[featured,ordinary,related,broken],archive:[]};
+  const s=await appPage({width,theme:width===390?'dark':'light',feed,clockDate:'2026-12-02'});
+  const {page,hub}=s;
+  const requested=[];
+  let release;
+  const pending=new Promise(resolve=>{release=resolve;});
+  let hold=true;
+  const svg=(w,h)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><rect width="100%" height="100%"/></svg>';
+  await page.route('https://i.ytimg.com/**',async route=>{
+   const path=new URL(route.request().url()).pathname;
+   requested.push(path);
+   if(path.includes('zA_9akefq5M')||path.includes('hqdefault'))return route.fulfill({status:404,body:''});
+   const low=path.includes('h2xBSNZxSSw/maxresdefault');
+   if(low&&hold)await pending;
+   return route.fulfill({contentType:'image/svg+xml',body:low?svg(120,90):path.includes('mqdefault')?svg(320,180):svg(1280,720)});
+  });
+  const videoUrl='https://www.youtube-nocookie.com/embed/h2xBSNZxSSw?autoplay=1&playsinline=1';
+  await page.route(url=>url.href===videoUrl,route=>route.fulfill({contentType:'text/html',body:'<title>Video embed fixture</title>'}));
+  await page.evaluate(()=>{location.hash='#/news';});
+  const card=hub.locator('.ctn-editorial-lead.ctn-video-story');
+  const poster=card.locator('.ctn-video-visual');
+  const geometry=locator=>locator.evaluate(e=>{const b=e.getBoundingClientRect();return [b.width,b.height];});
+  const ratio=([w,h])=>Math.abs(w/h-16/9)<0.02;
+  await poster.waitFor();
+  assert.equal(await poster.locator('.ctn-crests').getAttribute('hidden'),'');
+  assert.equal(await poster.locator('.ctn-thumb-ready').count(),0);
+  const before=await geometry(poster);
+  assert.ok(ratio(before));
+  assert.equal(await hub.locator('iframe').count(),0);
+  hold=false;
+  release();
+  await poster.locator('.ctn-thumb-ready').waitFor();
+  assert.deepEqual(await geometry(poster),before);
+  assert.match(await poster.locator('.ctn-thumb-ready').getAttribute('src'),/mqdefault\.jpg$/);
+  assert.deepEqual(requested.filter(path=>path.includes('h2xBSNZxSSw')).slice(0,3),[
+   '/vi/h2xBSNZxSSw/maxresdefault.jpg','/vi/h2xBSNZxSSw/hqdefault.jpg','/vi/h2xBSNZxSSw/mqdefault.jpg'
+  ]);
+  assert.equal(await card.locator('.ctn-new-badge').count(),1);
+  assert.ok(await card.locator('time').first().isVisible());
+  assert.match(await card.locator('time').first().innerText(),/공개 확인/);
+  assert.equal(await hub.locator('.ctn-editorial-story').filter({hasText:ordinary.ko.title}).locator('.ctn-thumb').count(),0);
+  await card.locator('.ctn-read').click();
+  const detailPoster=hub.locator('.ctn-detail .ctn-video-visual');
+  await detailPoster.locator('.ctn-thumb-ready').waitFor();
+  const detailBefore=await geometry(detailPoster);
+  assert.ok(ratio(detailBefore));
+  assert.equal(await detailPoster.locator('iframe').count(),0);
+  const relatedPoster=hub.locator('.ctn-related .ctn-video-story').filter({hasText:related.ko.title});
+  await relatedPoster.scrollIntoViewIfNeeded();
+  await relatedPoster.locator('.ctn-thumb-ready').waitFor();
+  assert.match(await relatedPoster.locator('.ctn-thumb-ready').getAttribute('src'),/maxresdefault\.jpg$/);
+  assert.equal(await hub.locator('.ctn-related iframe').count(),0);
+  await detailPoster.locator('.ctn-video-trigger').click();
+  assert.equal(await detailPoster.locator('iframe').getAttribute('src'),videoUrl);
+  assert.deepEqual(await geometry(detailPoster),detailBefore);
+  assert.equal(await hub.locator('.ctn-watch').innerText(),'유튜브에서 보기 ↗');
+  await hub.locator('.ctn-back').click();
+  await hub.locator('[data-category="video"]').click();
+  const noThumbnail=hub.locator('.ctn-story').filter({hasText:broken.ko.title});
+  await noThumbnail.scrollIntoViewIfNeeded();
+  await noThumbnail.locator('.ctn-crests').waitFor({state:'visible'});
+  assert.equal(await noThumbnail.locator('.ctn-thumb').count(),0);
+  assert.equal(await hub.locator('iframe').count(),0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await finish(s,'video poster quality fallback, related stories and stable 16:9 playback at '+width+'px');
+ }
+
  {
   let release,intercept;
   const waiting=new Promise(resolve=>{intercept=resolve;});
@@ -949,7 +1030,8 @@ try{
   const teamNames=await dialog.locator('.ctn-matchday-team span').allTextContents();
   assert.ok(teamNames.includes(language==='ko'?'루베':'Lube'));
   assert.ok(teamNames.includes(language==='ko'?'치주물루':'Chizumulu'));
-  assert.equal(await dialog.locator('.ctn-story .ctn-visual').count(),0);
+  assert.equal(await dialog.locator('.ctn-story:not(.ctn-video-story) .ctn-visual').count(),0);
+  assert.equal(await dialog.locator('.ctn-story iframe').count(),0);
   const actions=dialog.locator('.ctn-header .ctn-header-actions');
   assert.equal(await actions.locator('.ctn-snooze').count(),2);
   assert.equal(await dialog.locator('.ctn-footer .ctn-snooze').count(),0);
