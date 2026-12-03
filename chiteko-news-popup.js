@@ -1,4 +1,5 @@
-import {validFigures} from './chiteko-public-feed.js';
+import {chitekoArticleTimestamp,newBadgeUntil,validFigures} from './chiteko-public-feed.js';
+export {newBadgeUntil};
 // 3-F standalone news dialog. Explicit opt-in mount/open only; no startup or notice hooks.
 export const NEWS_LABELS={ko:{brand:'치테코 뉴스',tag:'CHITEKO NEWS',intro:'북부 축구의 모든 순간',top:'오늘의 주요 뉴스',latest:'최신 소식',all:'크게 보기',detail:'자세히 보기',back:'목록으로',close:'닫기',empty:'현재 새로 등록된 뉴스가 없어요.',input:'입력',published:'공개 확인',edit:'수정',video:'영상 시청',preview:'개발 미리보기 · 실제 발행 아님',club:'치주물루',league:'리그',faCup2627:'FA컵',mmbelwaCup:'음벨와컵',high:'주요 뉴스',medium:'일반 뉴스',low:'기타 소식',archive:'전체 뉴스'},en:{brand:'Chiteko News',tag:'CHITEKO NEWS',intro:'Every moment of Northern football',top:'Top stories',latest:'Latest news',all:'View larger',detail:'Read more',back:'Back to news',close:'Close',empty:'No new stories at the moment.',input:'Accepted',published:'Published',edit:'Updated',video:'Watch video',preview:'Development preview · not published',club:'Chizumulu',league:'League',faCup2627:'FA Cup',mmbelwaCup:'M’mbelwa Cup',high:'Top story',medium:'News',low:'Brief',archive:'All news'}};
 export const newsText=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!=null)e.textContent=String(value);return e;};
@@ -16,7 +17,7 @@ export function isNewsHidden(storage,now=Date.now()){
   return Number.isSafeInteger(until)&&until>now&&until<=now+7*DAY;
  }catch{return false;}
 }
-const isTime=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v));
+const isTime=v=>typeof v==='string'&&v.length===24&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
 const idOK=v=>typeof v==='string'&&/^[\w:.-][\w: .’'-]{0,299}$/.test(v);
 const ytID=v=>{try{const u=new URL(v);const id=u.searchParams.get('v');return u.protocol==='https:'&&u.hostname==='www.youtube.com'&&!u.username&&!u.password&&!u.port&&u.pathname==='/watch'&&u.searchParams.getAll('v').length===1&&/^[\w-]{11}$/.test(id||'')?id:null;}catch{return null;}};
 const valid=a=>a&&idOK(a.id)&&['league','faCup2627','mmbelwaCup','video'].includes(a.competition)&&['high','medium','low'].includes(a.importance)&&isTime(a.acceptedAt??a.publishedAt)&&isTime(a.updatedAt)&&a.updatedAt>=(a.acceptedAt??a.publishedAt)&&(a.firstPublishedAt==null||(isTime(a.firstPublishedAt)&&a.firstPublishedAt>=(a.acceptedAt??a.publishedAt)))&&['ko','en'].every(l=>typeof a[l]?.title==='string'&&a[l].title.trim()&&typeof a[l].subtitle==='string'&&Array.isArray(a[l].paragraphs)&&a[l].paragraphs.every(p=>typeof p==='string'))&&(!a.status||a.status==='active'||a.status==='archived');
@@ -127,7 +128,7 @@ function firstPublication(a){
  return a.firstPublishedAt??(!Object.hasOwn(a,'firstPublishedAt')?a.publishedAt:null);
 }
 export function chitekoDisplayDate(a,preview){
- return (!preview&&firstPublication(a))||(a.acceptedAt??a.publishedAt);
+ return chitekoArticleTimestamp(a,preview)?.value??'';
 }
 const importancePoints=a=>Number.isFinite(a.points)?a.points:0;
 
@@ -153,32 +154,28 @@ export function rankChitekoTopStories(rows,preview=false,now=Date.now()){
  return recent.concat(other);
 }
 
-// A NEW mark is tied to verified first publication, not edits or visibility.
-let newBadgeTimer=null,newBadgeDeadline=Infinity;
-export function newBadgeUntil(a,preview=false,now=Date.now()){
- if(preview||!a||a.status==='held'||a.status==='withdrawn')return 0;
- const stamp=firstPublication(a);
- const time=stamp?Date.parse(stamp):NaN;
- return Number.isFinite(time)&&time<=now&&now-time<DAY?time+DAY:0;
-}
-// Published feed records have a verified first-publication field. A draft,
-// an edit, or a legacy input timestamp cannot make an automatic notice fresh.
 export function freshPopupStories(articles,archive,preview,now=Date.now()){
  if(preview)return [];
- return chitekoStories([...articles,...archive]).filter(a=>a.firstPublishedAt&&newBadgeUntil(a,false,now));
+ return chitekoStories([...articles,...archive]).filter(a=>newBadgeUntil(a,false,now));
+}
+
+let newBadgeTimer=null,newBadgeDeadline=Infinity;
+function expireNewsBadges(){
+ clearTimeout(newBadgeTimer);newBadgeTimer=null;newBadgeDeadline=Infinity;
+ const now=Date.now();
+ for(const node of document.querySelectorAll('.ctn-new-badge[data-new-until]')){
+  const end=Number(node.dataset.newUntil);
+  if(end<=now)node.remove();else scheduleBadgeExpiry(end);
+ }
 }
 function scheduleBadgeExpiry(deadline){
  if(deadline>=newBadgeDeadline)return;
  clearTimeout(newBadgeTimer);newBadgeDeadline=deadline;
- newBadgeTimer=setTimeout(()=>{
-  newBadgeDeadline=Infinity;newBadgeTimer=null;
-  const now=Date.now();
-  for(const node of document.querySelectorAll('.ctn-new-badge[data-new-until]')){
-   const end=Number(node.dataset.newUntil);
-   if(end<=now)node.remove();else scheduleBadgeExpiry(end);
-  }
- },Math.max(0,deadline-Date.now()));
+ newBadgeTimer=setTimeout(expireNewsBadges,Math.max(0,deadline-Date.now()));
 }
+if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)expireNewsBadges();
+});
 export function newsNewBadge(a,preview=false){
  const end=newBadgeUntil(a,preview);if(!end)return null;
  const badge=newsText('span','ctn-new-badge','NEW');badge.dataset.newUntil=String(end);
@@ -248,11 +245,11 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
  }
  function meta(a){
   const t=NEWS_LABELS[lang],el=newsText('div','ctn-meta'),acceptedAt=a.acceptedAt??a.publishedAt;
-  const publicAt=preview?null:firstPublication(a);
+  const primary=chitekoArticleTimestamp(a,preview);
   function add(label,value){
    const time=newsText('time','',label+' '+stamp(value,lang));time.dateTime=value;el.append(time);
   }
-  add(publicAt?t.published:t.input,publicAt??acceptedAt);
+  if(primary)add(t[primary.kind],primary.value);
   if(a.updatedAt!==acceptedAt)add(t.edit,a.updatedAt);
   return el;
  }
@@ -283,9 +280,12 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   open.append(newsText('span','ctn-popup-title-text',popupTitle(a,lang,shortNames)));title.append(open);
   const mobileMeta=newsText('div','ctn-popup-mobile-meta');
   mobileMeta.append(newsText('span','',label(a)));
-  if(!preview&&a.firstPublishedAt){
-   const time=newsText('time','',stamp(a.firstPublishedAt,lang));
-   time.dateTime=a.firstPublishedAt;
+  const primary=chitekoArticleTimestamp(a,preview);
+  if(!preview&&primary){
+   const time=newsText('time','',stamp(primary.value,lang));
+   time.dateTime=primary.value;
+   time.title=NEWS_LABELS[lang][primary.kind]+' '+time.textContent;
+   time.setAttribute('aria-label',time.title);
    mobileMeta.append(time);
   }
   const badge=newsNewBadge(a,preview);
