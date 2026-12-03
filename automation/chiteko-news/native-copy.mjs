@@ -267,7 +267,7 @@ const repairAdvice={
 export function repairPrompt(copy,plan,issues,{minimumAdded=0}={}){
   return {system:'교정 대상만 고친다. JSON {edits:[{id,text}]}. 지적된 ID 모두 한 번, 나머지 ID 금지. 제목은 유지하되 잘못된 사실을 고친다. 근거가 없는 부제나 본문 문장은 text:null로 삭제할 수 있다. 몰수 경기 설명을 과거 정상 경기 문장에 붙이지 않는다. 같은 수치를 단어만 바꿔 반복하지 않는다.',
     data:JSON.stringify({facts:compactDraftFacts(plan),bodyRange:[plan.minimum,plan.maximum],
-      bodyCharacters:measureCopy(copy).characters,...(minimumAdded?{minimumAdded,expansion:'부족 글자 수만큼 이 교정 묶음의 본문을 제공된 독립 근거로 보강한다. 근거가 없으면 사실을 지어내지 않는다.'}:{}),issues:issues.map(issue=>({...issue,advice:(issue.reasons??[issue.reason])
+      bodyCharacters:measureCopy(copy).characters,...(minimumAdded?{minimumAdded,expansion:'교정 대상 본문 문장을 모두 빼고 계산한 최소 분량이다. 이 묶음에서 교체하는 본문 문장들의 합이 minimumAdded자 이상이 되게 쓴다. 서로 다른 제공 근거로 채우고, 사실을 지어내거나 다른 문단을 반복하지 않는다.'}:{}),issues:issues.map(issue=>({...issue,advice:(issue.reasons??[issue.reason])
       .map(reason=>repairAdvice[reason]).filter(Boolean)})),units:articleUnits(copy)
       .filter(({id})=>issues.some(issue=>issue.id===id)).map(({id,text})=>({id,text}))})};
 }

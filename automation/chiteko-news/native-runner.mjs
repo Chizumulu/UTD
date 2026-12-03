@@ -107,11 +107,15 @@ function promptFor(task,plan,id,publication=false){
 }
 function minimumRepairExpansion(task,plan){
   const batch=repairBatch(task);
-  if(!batch.some(issue=>[issue.reason,...(issue.reasons??[])].includes('under-length')))return 0;
-  const base=task.repairBase??task.original;
   const patch=task.repairPatch??[];
-  const partial=patch.length?applyNativeEdits(base,task.issues.slice(0,patch.length),{edits:patch}):base;
-  return Math.max(0,plan.minimum-measureCopy(partial??base).characters);
+  const finalBatch=patch.length+batch.length===task.issues.length;
+  if(!finalBatch&&!batch.some(issue=>[issue.reason,...(issue.reasons??[])].includes('under-length')))return 0;
+  const base=task.repairBase??task.original;
+  // Size this batch against the retained body after earlier edits and the
+  // removal of the sentences it replaces. A valid original can become short.
+  const remove=batch.filter(issue=>issue.id.startsWith('p')).map(({id})=>({id,text:null}));
+  const retained=applyNativeEdits(base,[...task.issues.slice(0,patch.length),...remove],{edits:[...patch,...remove]});
+  return Math.max(0,plan.minimum-measureCopy(retained??base).characters);
 }
 function outputLimit(task,plan,id,publication=false){
   if(task.phase==='draft'||task.phase==='expand'){
@@ -557,13 +561,20 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
   };
   const prepared=audits.filter(cleanAudit);
   const preparedSet=new Set(prepared);
+  const priority=row=>row.entry.article.club?
+    (row.entry.article.type==='result'?2:1):0;
   const existing=[...prepared,...correction,...audits.filter(row=>!preparedSet.has(row))]
-    .sort((a,b)=>Number(b.entry.article.club)-Number(a.entry.article.club));
+    .sort((a,b)=>priority(b)-priority(a));
   // Keep a single slow club repair from exhausting the pass before ready audits.
   const prioritizeCompletions=existing.length>=3;
   // A stalled existing job consumes only its own bounded attempt. If no existing
   // work can be served, the scan can still reach an eligible writer.
-  const ready=[...publication,...deterministic,...existing,...writing];
+  const competingClubResult=existing.some(row=>priority(row)===2)||
+    writing.some(row=>priority(row)===2);
+  const isVideo=row=>row.entry.article.type==='video-update';
+  const ready=[...publication,...deterministic,...existing,...writing]
+    .filter(row=>!competingClubResult||!isVideo(row)||['accepted','deterministic','reaudit'].includes(row.task.phase));
+  if(ready.length<readyDepth)report({event:'chiteko-low-priority-deferred',videoJobs:readyDepth-ready.length});
   let used=0, served=0, scanned=0, failed=0;
   const staged=[];
   for(const {entry,plan,task:plannedTask} of ready){
