@@ -298,7 +298,10 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
         output=Math.max(350,Math.min(output,headroom));
       }
       const units=reserveUnits(config[provider],prompt,output);
-      if(!fitsFreeLimit(config[provider],[],units,now))continue;
+      if(!fitsFreeLimit(config[provider],[],units,now)){
+        report({event:'chiteko-route-skipped',provider,phase,reason:'request-exceeds-free-budget',input:units.input,output:units.output});
+        continue;
+      }
       fitsAccount=true;
       const batch=phase==='repair'?(task.repairPatch?.length??0):0;
       const attempts=task.calls.filter(c=>c.phase===phase&&c.provider===provider&&(c.round??0)===(task.repairRound??0)&&(c.batch??0)===batch);
@@ -306,6 +309,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       eligible=true;
       const circuit=routeDelay(state.usage,provider);
       if(circuit>now){
+        report({event:'chiteko-route-skipped',provider,phase,reason:'circuit-open',retryAt:circuit});
         retryAt=Math.min(retryAt??circuit,circuit);
         continue;
       }
@@ -323,6 +327,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
         const relevant=state.usage.filter(row=>providerFamily(row.provider)===providerFamily(provider));
         const next=Math.min(...relevant.flatMap(row=>[row.at+60000,row.at+DAY,row.at+DAY+3600000,row.pauseUntil,row.sharedPauseUntil??0]).filter(at=>at>now));
         if(Number.isFinite(next))retryAt=Math.min(retryAt??next,next);
+        report({event:'chiteko-route-skipped',provider,phase,reason:'free-budget-deferred',retryAt:Number.isFinite(next)?next:null});
         continue;
       }
       const result=await reservedEditorialCall({old,store,state,provider:config[provider],
@@ -432,11 +437,23 @@ const queueStage=phase=>({
   audit:'independent-audit',reaudit:'independent-audit',draft:'writing',expand:'writing'
 })[phase];
 
-export async function improveNativeArticles({old,next,store,config,clock=Date.now,generate=generateDraft,report=()=>{},clubResultsOnly=false}){
+export async function improveNativeArticles({old,next,store,config,clock=Date.now,generate=generateDraft,report=()=>{},clubResultsOnly=false,recoveryScheduling=false}){
   const at=next.stage.generatedAt;
   const now=clock();
   let state=stateOf(old), jobs=editorialState(state).jobs;
-  const work=next.ledger.articles.filter(entry=>!clubResultsOnly || (entry.article.club && entry.article.type==='result')).map(entry=>({entry,plan:nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at})}))
+  const work=next.ledger.articles.filter(entry=>!clubResultsOnly || (entry.article.club && entry.article.type==='result')).map(entry=>{
+      const plan=nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at});
+      // Keep the original evidence, identity and the existing acceptance checks.
+      // Derive the same brief after a restart from the identical evidence.
+      if(recoveryScheduling && plan &&
+         ['result','schedule'].includes(plan.type) && !plan.club && !plan.facts.some(f=>
+           !['fixture','story','recorded-context','calculated-and-reported-context'].includes(f.kind))){
+        plan.sparse=true;
+        plan.minimum=Math.min(plan.minimum,200);
+        if(!jobs[entry.id]?.original || jobs[entry.id].original.paragraphs.join(' ').length<=400)plan.maximum=Math.min(plan.maximum,400);
+      }
+      return {entry,plan};
+    })
     .filter(({entry,plan})=>plan&&entry.hybrid?.edition!==NATIVE_VERSION&&
       !(jobs[entry.id]?.key===plan.key&&jobs[entry.id]?.policy===NATIVE_POLICY&&
         jobs[entry.id]?.reliability===RELIABILITY_VERSION&&
@@ -472,7 +489,9 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
   const audits=readyQueues['independent-audit'];
   const readyDepth=publication.length+deterministic.length+correction.length+audits.length+writing.length;
   // Keep one opportunity per model-backed stage when all three are waiting.
-  const reserved=correction.length+audits.length>=MAX_ARTICLES_PER_RUN?writing.shift():null;
+  const oldestWriter=writing[0];
+  const writerDue=oldestWriter && now-(oldestWriter.task.queuedAt??Date.parse(oldestWriter.entry.publishedAt))>=DAY;
+  const reserved=correction.length+audits.length>=MAX_ARTICLES_PER_RUN && (!recoveryScheduling||writerDue)?writing.shift():null;
   const modelReady=[...correction.slice(0,1),...audits.slice(0,1),...correction.slice(1),...audits.slice(1)];
   if(reserved)modelReady.splice(MAX_ARTICLES_PER_RUN-1,0,reserved);
   const ready=[...publication,...deterministic,...modelReady,...writing];
@@ -532,7 +551,8 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
     const current=jobs[entry.id]??task;
     return !terminal.has(current.phase)&&current.wait?.retryAt>now;
   }).length;
-  report({event:'chiteko-native-queue',scanned,served,calls:used,staged:staged.length,failed,
+  const retryTimes=work.map(({entry,task})=>(jobs[entry.id]??task).wait?.retryAt).filter(at=>Number.isFinite(at)&&at>now);
+  report({event:'chiteko-native-queue',retryAt:retryTimes.length?Math.min(...retryTimes):null,scanned,served,calls:used,staged:staged.length,failed,
     remaining:work.length-staged.length-failed,deferred,ready:readyDepth,queueDepth,queueAgeMs});
   return old;
 }

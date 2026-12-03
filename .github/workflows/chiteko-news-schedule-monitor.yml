@@ -20,5 +20,6 @@ jobs:
           node-version: '22'
       - name: Observe publication schedule without writes
         env:
+          CHITEKO_EXTERNAL_TICK_ENABLED: ${{ vars.CHITEKO_EXTERNAL_TICK_ENABLED }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node automation/chiteko-news/run-schedule-monitor.mjs

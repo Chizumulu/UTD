@@ -14,6 +14,7 @@ const caps = {
 };
 const cloudflareNeuronRates = {input:5500,output:36400};
 const DAY = 86400000;
+const pacificDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'});
 const nonempty = value => typeof value === 'string' && /^[\w.-]+$/.test(value);
 export function providerConfig(env, now = Date.now()) {
   let confirmed;
@@ -105,7 +106,7 @@ export function fitsFreeLimit(provider, records, units, now) {
   const minuteToken=gemini?'input':'tokens';
   const fits=(rows,limits)=>{
     const sum=(window,key)=>rows.filter(item=>item.at>now-window).reduce((n,item)=>n+(key?item.units[key]:1),0);
-    const dimensions={rpm:sum(60000)+1,rpd:sum(dayWindow)+1,tpm:sum(60000,minuteToken)+units[minuteToken],
+    const dimensions={rpm:sum(60000)+1,rpd:(gemini&&provider.measuredUsage?rows.filter(row=>row.at>now-25*3600000&&pacificDate.format(row.at)===pacificDate.format(now)).length:sum(dayWindow))+1,tpm:sum(60000,minuteToken)+units[minuteToken],
       tpd:sum(dayWindow,'tokens')+units.tokens,neurons:sum(DAY,'neurons')+units.neurons};
     return Object.entries(limits).every(([key,limit])=>dimensions[key]<=Math.floor(limit*0.8));
   };

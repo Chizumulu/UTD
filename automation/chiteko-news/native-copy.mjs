@@ -187,6 +187,8 @@ export function nativeDraftPrompt(plan,{compact=false,partial=false,opening,feed
     fixture?.kind==='forfeit'?'causeKnown이면 causeKo를 그대로 쓰되 내부 확인을 공식 발표로 바꾸지 않는다. 실제 진행 여부·판정 시각·징계·자격은 추측하지 않는다.':'',
     plan.facts.some(row=>row.kind==='promotion-model')?'승격 확률마다 모형 추정치임을 밝힌다. 필요 승점은 조건부다.':'',
     partial||opening?'games는 월-일, 라운드, 홈 ID, 원정 ID, 상태, 홈·원정 점수 순서다. byRound는 실제 경기 수와 골 수다.':'',
+    plan.type==='rank-change'||plan.type.endsWith('-report')?'근거에 있는 집계 기간과 기준 경기를 첫 분석 문단에서 밝힌다. 기준일이 없으면 날짜를 지어내지 않는다. 순위·승점은 확정 기록, 승격 전망은 모형 추정치로 쓴다.':'',
+    fixture?.kind==='forfeit'?'리드는 판정과 공식 스코어로 시작한다. 골 장면이나 경기 흐름을 재구성하지 않는다.':'',
     opening?'새로운 비교·합계·라운드 흐름과 결론을 쓴다.':
       partial?'전반은 치주물루 결과와 흐름에 집중하고 리그 전체 분석과 결론은 후반에 남긴다.':
       plan.maximum<=400?'단신은 등록된 상태와 후속 정보만 1~2문단에 쓴다.':'',

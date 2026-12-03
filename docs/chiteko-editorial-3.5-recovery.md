@@ -15,3 +15,13 @@ All switches below default off. Changing production variables requires owner app
 - CHITEKO_EDITORIAL_MEASURED_USAGE charges completed requests with a consistent input/output/total breakdown against the local ledger. Missing or contradictory usage, uncertain delivery, and overruns keep the conservative reservation. Existing reservations are never recomputed.
 
 Inspect chiteko-free-limit-health on trusted runs. Renew the existing CHITEKO_EDITORIAL_FREE_LIMITS only after checking the actual account's free status, exclusive usage, model ID, and limits. The existing parser accepts a future expiresAt no more than 30 days away. It now warns within seven days. For Gemini Lite, both project and model eligibility matter. Keep credentials out of logs and PRs.
+
+## External schedule setup after approval
+
+Use a free cron-job.org job every ten minutes. Compared with a separate Cloudflare Cron Worker, this route adds no Worker deployment, KV namespace or provider-side code. A separate Worker could keep the credential in a Worker secret but would require another account deployment and maintenance.
+
+Enable the repository variable CHITEKO_EXTERNAL_TICK_ENABLED only after approval. Use a fine-grained GitHub token restricted to this repository with Actions write and a short, recorded expiry. Configure HTTP POST to https://api.github.com/repos/Chizumulu/UTD/actions/workflows/chiteko-external-tick.yml/dispatches with a JSON body `{"ref":"main"}`. In the scheduler's private header settings set Authorization to Bearer followed by the token, Content-Type to application/json and Accept to application/vnd.github+json. Enable failure notifications and automatic deactivation on repeated failure. Check the token expiry separately before renewal. Treat an accepted POST as a request only. Verify the production run and its durable publication step in Actions. Disable the external job and clear the variable to roll back. The original GitHub schedule remains available.
+
+The preflight serializes overlapping ticks, checks pending and active production runs, and suppresses a recent dispatch. A GitHub schedule can still arrive between check and dispatch. Production concurrency, receipt validation and checkpoint CAS remain authoritative in this race. No job is forcibly cancelled.
+
+CHITEKO_EDITORIAL_RECOVERY_SCHEDULING gives existing audits and corrections priority, retaining a slot for a writer waiting at least one day. Together with baseline-first it permits one short rescan after a zero-call pass. Measured accounting also uses Pacific calendar dates for Gemini daily request counts. The 80% ceilings apply separately to the model and shared limit.

@@ -88,7 +88,7 @@ export async function runProduction(env=process.env){
    env.CHITEKO_EDITORIAL_HYBRID_ENABLED==='true'&&Object.keys(providers).length>0)
    ? args=>{
     const state=args.old.state.hybridEditorial;
-    if(native)return nativeApproved(env,state,providers)?improveNativeArticles({...args,config:providers,clubResultsOnly:env.CHITEKO_EDITORIAL_CLUB_RESULT_CANARY==='true'}):args.old;
+    if(native)return nativeApproved(env,state,providers)?improveNativeArticles({...args,config:providers,recoveryScheduling:env.CHITEKO_EDITORIAL_RECOVERY_SCHEDULING==='true',clubResultsOnly:env.CHITEKO_EDITORIAL_CLUB_RESULT_CANARY==='true'}):args.old;
     const approval=reviewedRouting(env,state);
     return approval?improveArticles({...args,config:providers,approval}):args.old;
    }:null;
@@ -112,7 +112,14 @@ export async function runProduction(env=process.env){
    publish:createProductionPublisher({enabled:true,token:cfg.publishToken}),
    verify:s=>reconcilePagesPublication(s,{token:cfg.readToken}),
    report:writeLog};
-  const outcome=await runBoundedPublication(options);
+  let outcome=await runBoundedPublication(options);
+  const delay=queue?.retryAt-Date.now();
+  if(env.CHITEKO_EDITORIAL_RECOVERY_SCHEDULING==='true' && options.baselineFirst && outcome.status==='unchanged' &&
+     queue?.calls===0 && delay>0 && delay<=15000 && Date.now()-startedAt<4*60000){
+   writeLog({event:'chiteko-editorial-rescan',delayMs:delay});
+   await new Promise(resolve=>setTimeout(resolve,delay+100));
+   outcome=await runBoundedPublication(options);
+  }
   const stalled=outcome.status==='waiting-receipt'&&pendingHealth==='stalled';
   const editorialStatus=trigger.mode==='receipt-only'?'receipt-only':queue
    ?queue.failed?'failed-items':queue.remaining?'queued':queue.staged?'staged':'no-eligible-work'

@@ -1157,3 +1157,17 @@ test('3.4.1 short-news prompts omit optional historical analysis and retain ever
   assert.ok(plan.facts.filter(f=>f.required).every(f=>data.facts.some(r=>r.id===f.id)));
   assert.ok(!data.facts.some(f=>f.kind==='recent-results'));
 });
+
+test('twenty registered matches retain canonical facts and plan keys across prompt generation',()=>{
+ const games=snap.facts.filter(f=>f.kind===fixture.kind && f.result?.kind==='score' && f.result.winner).slice(0,20);
+ assert.equal(games.length,20);
+ for(const fact of games){
+  const article=renderArticle({id:fact.id,type:'result',fact,level:'high',points:95}).article;
+  const entry={...registered,id:fact.id,sourceFactId:fact.id,sourceFact:fact,article};
+  const plan=nativePlan(entry,snap);
+  const before=fingerprint(plan.facts);
+  for(const compact of [true,false])nativeDraftPrompt(plan,{compact});
+  assert.equal(fingerprint(plan.facts),before);
+  assert.equal(plan.key,fingerprint([NATIVE_VERSION,NATIVE_POLICY,entry.id,article.evidenceHash,article.ko,plan.facts]));
+ }
+});
