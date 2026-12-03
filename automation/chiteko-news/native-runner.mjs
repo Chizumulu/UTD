@@ -96,19 +96,29 @@ export function rankNativeRoutes(route,config,usage,now){
   return route.map((id,index)=>({id,index,pressure:pressure(id)})).sort((a,b)=>
     Number(a.pressure>=0.85)-Number(b.pressure>=0.85)||a.index-b.index).map(row=>row.id);
 }
-function promptFor(task,plan,id){
+function promptFor(task,plan,id,publication=false){
   if(task.phase==='draft'||task.phase==='expand')return nativeDraftPrompt(plan,{
     compact:true,partial:task.phase==='draft'&&splitReport(plan),opening:task.phase==='expand'?task.opening:undefined,
     feedback:task.lengthFeedback?.phase===task.phase?task.lengthFeedback:undefined});
-  if(task.phase==='repair')return repairPrompt(task.repairBase??task.original,plan,repairBatch(task));
-  return auditPrompt(task.revised||task.original,plan,{keyed:id!=='groq'});
+  if(task.phase==='repair')return repairPrompt(task.repairBase??task.original,plan,repairBatch(task),
+    {minimumAdded:publication?minimumRepairExpansion(task,plan):0});
+  const compactSchema=publication&&providerFamily(id)==='gemini';
+  return auditPrompt(task.revised||task.original,plan,{keyed:id!=='groq'&&!compactSchema,compactSchema});
 }
-function outputLimit(task,plan,id){
+function minimumRepairExpansion(task,plan){
+  const batch=repairBatch(task);
+  if(!batch.some(issue=>[issue.reason,...(issue.reasons??[])].includes('under-length')))return 0;
+  const base=task.repairBase??task.original;
+  const patch=task.repairPatch??[];
+  const partial=patch.length?applyNativeEdits(base,task.issues.slice(0,patch.length),{edits:patch}):base;
+  return Math.max(0,plan.minimum-measureCopy(partial??base).characters);
+}
+function outputLimit(task,plan,id,publication=false){
   if(task.phase==='draft'||task.phase==='expand'){
     const target=splitReport(plan)?Math.ceil(plan.maximum/2):plan.maximum;
     return Math.min(id==='groq'?3500:6100,Math.max(850,Math.ceil(target*1.15)+300));
   }
-  if(task.phase==='repair')return Math.min(2200,Math.max(550,repairBatch(task).length*300));
+  if(task.phase==='repair')return Math.min(2200,Math.max(550,repairBatch(task).length*300)+(publication?Math.ceil(minimumRepairExpansion(task,plan)*1.3):0));
   return Math.min(4500,Math.max(providerFamily(id)==='gemini'?1300:850,articleUnits(task.revised||task.original).length*48+350));
 }
 function acceptResponse(task,phase,id,response,plan,{salvage=false}={}){
@@ -187,7 +197,7 @@ function acceptResponse(task,phase,id,response,plan,{salvage=false}={}){
     task.editors=[...new Set([...(task.editors??[]),id])];
     task.models.editor=models[id];
     task.editsAccepted=(task.editsAccepted??0)+1;
-    task.phase='reaudit';
+    task.phase=task.preAuditCorrection?'audit':'reaudit';
     return 'accepted';
   }
   const copy=task.revised||task.original;
@@ -211,11 +221,24 @@ function acceptResponse(task,phase,id,response,plan,{salvage=false}={}){
       finishTask(task,'unaffected-copy-changed');
       return 'rejected';
     }
+    delete task.preAuditCorrection;
     task.audit=response.draft;
     task.auditBinding=auditBinding(task,plan,copy);
     return 'accepted';
   }
-  if(task.phase==='reaudit'){
+  if(task.preAuditCorrection){
+    const challenged=new Map(task.originalIssues.map(issue=>[issue.id,issue]));
+    const originals=new Map(articleUnits(task.original).map(unit=>[unit.text,unit.id]));
+    const current=new Map(articleUnits(copy).map(unit=>[unit.id,unit.text]));
+    for(const issue of checked.issues??[]){
+      const originalId=originals.get(current.get(issue.id));
+      if(originalId)challenged.set(originalId,{...issue,id:originalId});
+    }
+    task.originalIssues=[...challenged.values()];
+    task.repairBase=copy;
+    task.issues=checked.issues;
+    delete task.preAuditCorrection;
+  }else if(task.phase==='reaudit'){
     if((task.editsAccepted??0)>=2 || !checked.issues.every(issue=>task.originalIssues?.some(first=>first.id===issue.id))){
       finishTask(task,'reverification-failed');
       return 'rejected';
@@ -243,6 +266,35 @@ function finishTask(task,reason){
   task.phase='fallback';
   task.reason=reason;
   delete task.wait;
+}
+
+function prepareFirstAudit(task,plan){
+  if(task.phase!=='audit'||!task.original||task.revised)return null;
+  const local=localNativeIssues(task.original,plan);
+  const defects=new Map(local.map(issue=>[issue.id,issue]));
+  if(task.draftQuality){
+    for(const issue of draftQualityIssues(task.original,task.draftQuality)){
+      const prior=defects.get(issue.id);
+      defects.set(issue.id,prior?{...prior,reasons:[prior.reason,issue.reason]}:issue);
+    }
+  }
+  if(!defects.size)return null;
+  task.issues=[...defects.values()];
+  task.originalIssues=task.issues;
+  task.preAuditCorrection=true;
+  task.repairRound=task.editsAccepted??0;
+  delete task.wait;
+  delete task.draftQuality;
+  // A local deletion can only remove an explicit editorial instruction.
+  const edits=task.issues.every(issue=>issue.id!=='title'&&issue.reason==='editorial-instruction-leak'&&!issue.reasons)
+    ?task.issues.map(({id})=>({id,text:null})):null;
+  const clean=edits&&applyNativeEdits(task.original,task.issues,{edits});
+  if(clean&&clean.paragraphs.length===task.original.paragraphs.length&&!nativeQuality(clean,plan).reason){
+    task.revised=clean;
+    return 'local-deletion';
+  }
+  task.phase='repair';
+  return 'targeted-repair';
 }
 
 async function execute({old,store,config,plan,scope,id,clock,generate,report,maxCalls=MAX_CALLS_PER_RUN,preparedArticles=[]}){
@@ -275,6 +327,12 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       old=await commitEditorialState(store,old,state);
       continue;
     }
+    const publication=scope==='jobs';
+    const preflight=publication&&prepareFirstAudit(task,plan);
+    if(preflight){
+      old=await commitEditorialState(store,old,state);
+      report({event:'chiteko-preaudit-correction',id,action:preflight,reasons:task.issues.map(issue=>issue.reason)});
+    }
     const phase=task.phase;
     let route=providersFor(task).filter(provider=>config[provider] &&
       (!['draft','expand'].includes(phase) || Object.keys(config).some(other=>independent(other,provider,task.writer))) &&
@@ -290,8 +348,8 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
     let retryAt=null;
     for(const provider of route){
       const now=clock();
-      const prompt=promptFor(task,plan,provider);
-      let output=outputLimit(task,plan,provider);
+      const prompt=promptFor(task,plan,provider,publication);
+      let output=outputLimit(task,plan,provider,publication);
       if(provider==='groq'&&['draft','expand'].includes(phase)){
         const headroom=Math.floor(config[provider].limits.tpm*0.8)-reserveUnits(config[provider],prompt,0).input;
         const floor=splitReport(plan)?Math.ceil(plan.minimum*0.61):550;
@@ -335,7 +393,8 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
         continue;
       }
       const result=await reservedEditorialCall({old,store,state,provider:config[provider],
-        key:fingerprint([NATIVE_VERSION,scope,plan.key,phase,batch]),prompt,output,clock,generate:async(...args)=>{
+        key:fingerprint([NATIVE_VERSION,scope,plan.key,phase,batch]),prompt,output,clock,
+        settleMeasured:publication||config[provider].measuredUsage,generate:async(...args)=>{
           const answer=await generate(...args);
           if(!retryable.has(answer.status))return answer;
           const pauseMs=Math.max(retryDelay(attempts.length+1),answer.retryAfterMs??0,answer.pauseMs??0);
@@ -419,7 +478,7 @@ export function restorePublicationTask(existing,plan,now){
   task.calls=[];
   task.startedAt=now;
   for(const key of ['reason','wait','reopenAt','pendingAudit','repairPatch','audit','verification','reverification','responseIssue',
-    'repairBase','repairRound','auditBinding','originalIssues','issues','retention','quality','editsAccepted'])delete task[key];
+    'repairBase','repairRound','preAuditCorrection','auditBinding','originalIssues','issues','retention','quality','editsAccepted'])delete task[key];
   // A revised copy carries the original edit history. Resume its review on a
   // reliability-only upgrade; an evidence refresh must recheck the preserved original.
   const evidenceMatch=sameEvidence||
@@ -492,13 +551,19 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
   const {publication,deterministic,correction,writing}=readyQueues;
   const audits=readyQueues['independent-audit'];
   const readyDepth=publication.length+deterministic.length+correction.length+audits.length+writing.length;
-  // Keep one opportunity per model-backed stage when all three are waiting.
-  const oldestWriter=writing[0];
-  const writerDue=oldestWriter && now-(oldestWriter.task.queuedAt??Date.parse(oldestWriter.entry.publishedAt))>=DAY;
-  const reserved=correction.length+audits.length>=MAX_ARTICLES_PER_RUN && (!recoveryScheduling||writerDue)?writing.shift():null;
-  const modelReady=[...correction.slice(0,1),...audits.slice(0,1),...correction.slice(1),...audits.slice(1)];
-  if(reserved)modelReady.splice(MAX_ARTICLES_PER_RUN-1,0,reserved);
-  const ready=[...publication,...deterministic,...modelReady,...writing];
+  const cleanAudit=row=>{
+    const copy=row.task.revised||row.task.original;
+    return copy&&!row.task.draftQuality&&!localNativeIssues(copy,row.plan).length;
+  };
+  const prepared=audits.filter(cleanAudit);
+  const preparedSet=new Set(prepared);
+  const existing=[...prepared,...correction,...audits.filter(row=>!preparedSet.has(row))]
+    .sort((a,b)=>Number(b.entry.article.club)-Number(a.entry.article.club));
+  // Keep a single slow club repair from exhausting the pass before ready audits.
+  const prioritizeCompletions=existing.length>=3;
+  // A stalled existing job consumes only its own bounded attempt. If no existing
+  // work can be served, the scan can still reach an eligible writer.
+  const ready=[...publication,...deterministic,...existing,...writing];
   let used=0, served=0, scanned=0, failed=0;
   const staged=[];
   for(const {entry,plan,task:plannedTask} of ready){
@@ -508,9 +573,9 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
     const task=jobs[entry.id]=plannedTask;
     task.queuedAt??=now;
     task.lastScannedAt=clock();
-    const held=reserved&&reserved.entry.id!==entry.id&&served<MAX_ARTICLES_PER_RUN-1?1:0;
     const output=await execute({old:{...old,state:{...old.state,hybridEditorial:state}},store,config,plan,scope:'jobs',
-      id:entry.id,clock,generate,report,maxCalls:Math.min(MAX_CALLS_PER_RUN,MAX_PUBLICATION_CALLS-used-held),preparedArticles:next.ledger.articles});
+      id:entry.id,clock,generate,report,maxCalls:Math.min(prioritizeCompletions?2:MAX_CALLS_PER_RUN,MAX_PUBLICATION_CALLS-used),
+      preparedArticles:next.ledger.articles});
     old=output.old;state=output.state;jobs=editorialState(state).jobs;
     used+=output.used;
     if(output.used)served++;

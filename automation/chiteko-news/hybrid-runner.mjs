@@ -120,14 +120,14 @@ function attemptState(state,provider,key,prompt,output,now) {
   state.usage.push(reservation);
   return reservation;
 }
-export async function reservedEditorialCall({old,store,state,provider,key,prompt,output,clock,generate,onReserve}) {
+export async function reservedEditorialCall({old,store,state,provider,key,prompt,output,clock,generate,onReserve,settleMeasured=provider.measuredUsage}) {
   const reservation=attemptState(state,provider,key,prompt,output,clock());
   if(!reservation)return null;
   onReserve(reservation.at);
   const saved=await commitEditorialState(store,old,state);
   const response=await generate(provider,prompt,output);
   const updated=stateOf(saved);
-  finishReservation(updated,reservation,response,clock(),provider.limits,provider.measuredUsage);
+  finishReservation(updated,reservation,response,clock(),provider.limits,settleMeasured);
   return {old:saved,state:updated,response,charged:updated.usage.find(row=>row.id===reservation.id).units};
 }
 
