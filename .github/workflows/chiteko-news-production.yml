@@ -1,9 +1,14 @@
 name: Chiteko News production publication
+run-name: ${{ inputs.source == 'external' && github.actor == 'github-actions[bot]' && 'Chiteko external schedule' || 'Chiteko News production publication' }}
 on:
   schedule:
     - cron: '5,15,25,35,45,55 * * * *'
   workflow_dispatch:
     inputs:
+      source:
+        type: choice
+        default: manual
+        options: [manual, external]
       editorial_benchmark:
         description: Run only this editorial comparison case
         type: choice
@@ -67,6 +72,7 @@ jobs:
       - name: Verify activation marker
         run: node -e "const c=require('./chiteko-news-enabled.json');if(c.version!==1||c.enabled!==true||Object.keys(c).length!==2)process.exit(1)"
       - name: Run durable publication cycle
+        id: publication
         env:
           CHITEKO_NEWS_ENABLED: ${{ vars.CHITEKO_NEWS_ENABLED }}
           CHITEKO_STATE_REPO: ${{ vars.CHITEKO_STATE_REPO }}
@@ -83,10 +89,18 @@ jobs:
           CHITEKO_EDITORIAL_HYBRID_ENABLED: ${{ vars.CHITEKO_EDITORIAL_HYBRID_ENABLED }}
           CHITEKO_EDITORIAL_FREE_LIMITS: ${{ vars.CHITEKO_EDITORIAL_FREE_LIMITS }}
           CHITEKO_EDITORIAL_REVIEW: ${{ vars.CHITEKO_EDITORIAL_REVIEW }}
+          CHITEKO_EDITORIAL_MEASURED_USAGE: ${{ vars.CHITEKO_EDITORIAL_MEASURED_USAGE }}
+          CHITEKO_EDITORIAL_RECOVERY_SCHEDULING: ${{ vars.CHITEKO_EDITORIAL_RECOVERY_SCHEDULING }}
+          CHITEKO_EDITORIAL_BASELINE_FIRST: ${{ vars.CHITEKO_EDITORIAL_BASELINE_FIRST }}
+          CHITEKO_EDITORIAL_CLUB_RESULT_CANARY: ${{ vars.CHITEKO_EDITORIAL_CLUB_RESULT_CANARY }}
           CHITEKO_EDITORIAL_ROLLBACK: ${{ vars.CHITEKO_EDITORIAL_ROLLBACK }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CHITEKO_EXTERNAL_TICK_ENABLED: ${{ vars.CHITEKO_EXTERNAL_TICK_ENABLED }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node automation/chiteko-news/run-production.mjs
+      - name: Confirm external publication cycle completed
+        if: inputs.source == 'external' && github.actor == 'github-actions[bot]' && steps.publication.outputs.cycle_complete == 'true'
+        run: node -e "console.log('External publication cycle completed')"

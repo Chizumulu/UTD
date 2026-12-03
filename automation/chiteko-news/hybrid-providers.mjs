@@ -14,6 +14,7 @@ const caps = {
 };
 const cloudflareNeuronRates = {input:5500,output:36400};
 const DAY = 86400000;
+const pacificDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'});
 const nonempty = value => typeof value === 'string' && /^[\w.-]+$/.test(value);
 export function providerConfig(env, now = Date.now()) {
   let confirmed;
@@ -28,7 +29,7 @@ export function providerConfig(env, now = Date.now()) {
       {...project,...Object.fromEntries(Object.entries(caps.gemini).map(([key,max])=>[key,Math.min(max,project[key])])),
         model:editorialModels[id]} : null)) : confirmed?.[id];
     const family=providerFamily(id);
-    const shared=confirmed?.geminiShared??geminiSharedCaps;
+    const shared=confirmed?.geminiShared??(env.CHITEKO_EDITORIAL_MEASURED_USAGE==='true'?project:geminiSharedCaps);
     if(family==='gemini'&&(project?.model!==models.gemini||project?.free!==true||project?.exclusive!==true||
       !(Date.parse(project.expiresAt)>now&&Date.parse(project.expiresAt)<=now+30*DAY)||
       Object.keys(geminiSharedCaps).some(k=>!Number.isSafeInteger(shared[k])||shared[k]<1)))return [];
@@ -40,9 +41,27 @@ export function providerConfig(env, now = Date.now()) {
     const limits = Object.entries(dimensions).map(([key, max]) => [key, Math.min(max, proof[key])]);
     if (limits.some(([key, limit]) => !Number.isSafeInteger(proof[key]) || !Number.isSafeInteger(limit) || limit < 1)) return [];
     return [[id,{id,model:editorialModels[id],key:keys[family],limits:Object.fromEntries(limits),expiresAt:expiry,
+      measuredUsage:env.CHITEKO_EDITORIAL_MEASURED_USAGE==='true',
       ...(id === 'cloudflare' ? {account:env.CLOUDFLARE_ACCOUNT_ID} : {}),
       ...(family==='gemini'?{sharedLimits:Object.fromEntries(Object.entries(geminiSharedCaps).map(([k,max])=>[k,Math.min(max,shared[k])]))}:{})}]];
   }));
+}
+
+// Emit only fixed reason codes and model IDs. Configuration values can contain credentials.
+export function freeLimitHealth(env, providers, now = Date.now()) {
+  let proof;
+  try { proof = JSON.parse(env.CHITEKO_EDITORIAL_FREE_LIMITS || 'null'); }
+  catch { return {status:'invalid-json', routes:{}}; }
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return {status:'missing-or-invalid',routes:{}};
+  const routes = {};
+  for (const id of Object.keys(editorialModels)) {
+    const attestation = proof[id] ?? (id === 'gemini-lite' ? proof.gemini : undefined);
+    const expiry = Date.parse(attestation?.expiresAt);
+    const effectiveExpiry = providerFamily(id) === 'gemini' ? Math.min(expiry, Date.parse(proof.gemini?.expiresAt)) : expiry;
+    routes[id] = !attestation ? 'unconfigured' : effectiveExpiry <= now ? 'expired' :
+      !providers[id] ? 'unavailable' : effectiveExpiry <= now + 7 * DAY ? 'expires-within-seven-days' : 'available';
+  }
+  return {status:Object.keys(providers).length ? 'configured' : 'no-eligible-providers', routes};
 }
 
 function request(provider, prompt, output) {
@@ -87,7 +106,7 @@ export function fitsFreeLimit(provider, records, units, now) {
   const minuteToken=gemini?'input':'tokens';
   const fits=(rows,limits)=>{
     const sum=(window,key)=>rows.filter(item=>item.at>now-window).reduce((n,item)=>n+(key?item.units[key]:1),0);
-    const dimensions={rpm:sum(60000)+1,rpd:sum(dayWindow)+1,tpm:sum(60000,minuteToken)+units[minuteToken],
+    const dimensions={rpm:sum(60000)+1,rpd:(gemini&&provider.measuredUsage?rows.filter(row=>row.at>now-25*3600000&&pacificDate.format(row.at)===pacificDate.format(now)).length:sum(dayWindow))+1,tpm:sum(60000,minuteToken)+units[minuteToken],
       tpd:sum(dayWindow,'tokens')+units.tokens,neurons:sum(DAY,'neurons')+units.neurons};
     return Object.entries(limits).every(([key,limit])=>dimensions[key]<=Math.floor(limit*0.8));
   };

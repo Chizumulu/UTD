@@ -30,6 +30,9 @@ const repairBatch=task=>task.issues.slice(task.repairPatch?.length??0,(task.repa
 const usesCurrentModels=task=>['writer','continuation','editor','verifier'].every(role=>!task[role] || task.models?.[role]===models[task[role]]);
 const makeTask=plan=>({key:plan.key,phase:'draft',calls:[],policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION});
 const terminal=new Set(['published','fallback','accepted']);
+const auditBinding=(task,plan,copy)=>fingerprint([
+  plan.key,NATIVE_POLICY,AUDIT_PROTOCOL,copy,plan.facts,task.models?.verifier,task.audit
+]);
 const retryable=new Set(['unavailable','quota','reserved','deferred','invalid-response']);
 const maxAttempts=3;
 const retryDelay=attempt=>120000*2**Math.min(attempt-1,3);
@@ -209,6 +212,7 @@ function acceptResponse(task,phase,id,response,plan,{salvage=false}={}){
       return 'rejected';
     }
     task.audit=response.draft;
+    task.auditBinding=auditBinding(task,plan,copy);
     return 'accepted';
   }
   if(task.phase==='reaudit'){
@@ -298,7 +302,10 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
         output=Math.max(350,Math.min(output,headroom));
       }
       const units=reserveUnits(config[provider],prompt,output);
-      if(!fitsFreeLimit(config[provider],[],units,now))continue;
+      if(!fitsFreeLimit(config[provider],[],units,now)){
+        report({event:'chiteko-route-skipped',provider,phase,reason:'request-exceeds-free-budget',input:units.input,output:units.output});
+        continue;
+      }
       fitsAccount=true;
       const batch=phase==='repair'?(task.repairPatch?.length??0):0;
       const attempts=task.calls.filter(c=>c.phase===phase&&c.provider===provider&&(c.round??0)===(task.repairRound??0)&&(c.batch??0)===batch);
@@ -306,6 +313,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       eligible=true;
       const circuit=routeDelay(state.usage,provider);
       if(circuit>now){
+        report({event:'chiteko-route-skipped',provider,phase,reason:'circuit-open',retryAt:circuit});
         retryAt=Math.min(retryAt??circuit,circuit);
         continue;
       }
@@ -323,6 +331,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
         const relevant=state.usage.filter(row=>providerFamily(row.provider)===providerFamily(provider));
         const next=Math.min(...relevant.flatMap(row=>[row.at+60000,row.at+DAY,row.at+DAY+3600000,row.pauseUntil,row.sharedPauseUntil??0]).filter(at=>at>now));
         if(Number.isFinite(next))retryAt=Math.min(retryAt??next,next);
+        report({event:'chiteko-route-skipped',provider,phase,reason:'free-budget-deferred',retryAt:Number.isFinite(next)?next:null});
         continue;
       }
       const result=await reservedEditorialCall({old,store,state,provider:config[provider],
@@ -357,7 +366,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       old=await commitEditorialState(store,old,state);
       report({event:'chiteko-native-attempt',scope,id,phase,provider,status:isAudit?'awaiting-deterministic':status,
         retryAt:call.retryAt??null,tokens:result.response.tokens??null,inputTokens:result.response.input??null,
-        outputTokens:result.response.output??null,
+        outputTokens:result.response.output??null,reserved:units,charged:result.charged,
         promptBytes:Buffer.byteLength(prompt.system)+Buffer.byteLength(prompt.data)+
           (prompt.schema?Buffer.byteLength(JSON.stringify(prompt.schema)):0),
         diagnostic:call.diagnostic??null,validation:call.validation??task.draftQuality??null});
@@ -410,7 +419,7 @@ export function restorePublicationTask(existing,plan,now){
   task.calls=[];
   task.startedAt=now;
   for(const key of ['reason','wait','reopenAt','pendingAudit','repairPatch','audit','verification','reverification','responseIssue',
-    'repairBase','repairRound','originalIssues','issues','retention','quality','editsAccepted'])delete task[key];
+    'repairBase','repairRound','auditBinding','originalIssues','issues','retention','quality','editsAccepted'])delete task[key];
   // A revised copy carries the original edit history. Resume its review on a
   // reliability-only upgrade; an evidence refresh must recheck the preserved original.
   const evidenceMatch=sameEvidence||
@@ -432,11 +441,23 @@ const queueStage=phase=>({
   audit:'independent-audit',reaudit:'independent-audit',draft:'writing',expand:'writing'
 })[phase];
 
-export async function improveNativeArticles({old,next,store,config,clock=Date.now,generate=generateDraft,report=()=>{}}){
+export async function improveNativeArticles({old,next,store,config,clock=Date.now,generate=generateDraft,report=()=>{},clubResultsOnly=false,recoveryScheduling=false}){
   const at=next.stage.generatedAt;
   const now=clock();
   let state=stateOf(old), jobs=editorialState(state).jobs;
-  const work=next.ledger.articles.map(entry=>({entry,plan:nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at})}))
+  const work=next.ledger.articles.filter(entry=>!clubResultsOnly || (entry.article.club && entry.article.type==='result')).map(entry=>{
+      const plan=nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at});
+      // Keep the original evidence, identity and the existing acceptance checks.
+      // Derive the same brief after a restart from the identical evidence.
+      if(recoveryScheduling && plan &&
+         ['result','schedule'].includes(plan.type) && !plan.club && !plan.facts.some(f=>
+           !['fixture','story','recorded-context','calculated-and-reported-context'].includes(f.kind))){
+        plan.sparse=true;
+        plan.minimum=Math.min(plan.minimum,200);
+        if(!jobs[entry.id]?.original || jobs[entry.id].original.paragraphs.join(' ').length<=400)plan.maximum=Math.min(plan.maximum,400);
+      }
+      return {entry,plan};
+    })
     .filter(({entry,plan})=>plan&&entry.hybrid?.edition!==NATIVE_VERSION&&
       !(jobs[entry.id]?.key===plan.key&&jobs[entry.id]?.policy===NATIVE_POLICY&&
         jobs[entry.id]?.reliability===RELIABILITY_VERSION&&
@@ -465,11 +486,16 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
       b.entry.article.points-a.entry.article.points||a.entry.id.localeCompare(b.entry.id);
   });
   const queueDepth=Object.fromEntries(Object.entries(queues).map(([stage,rows])=>[stage,rows.length]));
+  const ages=work.map(({task})=>task.queuedAt).filter(Number.isFinite).map(at=>Math.max(0,now-at)).sort((a,b)=>a-b);
+  const age=q=>ages.length?ages[Math.ceil(ages.length*q)-1]:null;
+  const queueAgeMs={sampled:ages.length,unknown:work.length-ages.length,p50:age(.5),p95:age(.95)};
   const {publication,deterministic,correction,writing}=readyQueues;
   const audits=readyQueues['independent-audit'];
   const readyDepth=publication.length+deterministic.length+correction.length+audits.length+writing.length;
   // Keep one opportunity per model-backed stage when all three are waiting.
-  const reserved=correction.length+audits.length>=MAX_ARTICLES_PER_RUN?writing.shift():null;
+  const oldestWriter=writing[0];
+  const writerDue=oldestWriter && now-(oldestWriter.task.queuedAt??Date.parse(oldestWriter.entry.publishedAt))>=DAY;
+  const reserved=correction.length+audits.length>=MAX_ARTICLES_PER_RUN && (!recoveryScheduling||writerDue)?writing.shift():null;
   const modelReady=[...correction.slice(0,1),...audits.slice(0,1),...correction.slice(1),...audits.slice(1)];
   if(reserved)modelReady.splice(MAX_ARTICLES_PER_RUN-1,0,reserved);
   const ready=[...publication,...deterministic,...modelReady,...writing];
@@ -493,6 +519,7 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
       const copy=finished.revised||finished.original;
       // The deterministic check is replayed at the publication boundary.
       if(finished.key!==plan.key||finished.policy!==NATIVE_POLICY||finished.reliability!==RELIABILITY_VERSION||
+        (finished.auditBinding&&finished.auditBinding!==auditBinding(finished,plan,copy))||
         !finished.verifier||!finished.writer||!independent(finished.verifier,finished.writer,...(finished.writers??[]),finished.editor,
           ...(finished.editors??[]),finished.continuation)||
         finished.models?.verifier!==models[finished.verifier]||!finished.models?.writer||nativeQuality(copy,plan).reason||
@@ -522,15 +549,16 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
     }
   }
   if(scanned){
-    for(const id of staged)jobs[id].phase='published';
+    if(!recoveryScheduling)for(const id of staged)jobs[id].phase='published';
     next.hybridEditorial=state;
   }
   const deferred=work.filter(({entry,task})=>{
     const current=jobs[entry.id]??task;
     return !terminal.has(current.phase)&&current.wait?.retryAt>now;
   }).length;
-  report({event:'chiteko-native-queue',scanned,served,calls:used,staged:staged.length,failed,
-    remaining:work.length-staged.length-failed,deferred,ready:readyDepth,queueDepth});
+  const retryTimes=work.map(({entry,task})=>(jobs[entry.id]??task).wait?.retryAt).filter(at=>Number.isFinite(at)&&at>now);
+  report({event:'chiteko-native-queue',retryAt:retryTimes.length?Math.min(...retryTimes):null,scanned,served,calls:used,staged:staged.length,failed,
+    remaining:work.length-staged.length-failed,deferred,ready:readyDepth,queueDepth,queueAgeMs});
   return old;
 }
 

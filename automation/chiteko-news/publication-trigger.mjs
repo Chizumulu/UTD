@@ -11,6 +11,10 @@ const sha=s=>typeof s==='string'&&/^[a-f0-9]{40}$/.test(s);
 const skip=reason=>({mode:'skip',reason});
 export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON.parse(readFileSync(path,'utf8')),now=Date.now()}={}){
  const event=env.GITHUB_EVENT_NAME;
+ if(event==='workflow_dispatch' && env.GITHUB_ACTOR==='github-actions[bot]' && env.GITHUB_EVENT_PATH){
+  const payload=readEvent(env.GITHUB_EVENT_PATH);
+  if(payload?.inputs?.source==='external')return {mode:'full',reason:'external-schedule'};
+ }
  if(['schedule','workflow_dispatch'].includes(event))return {mode:'full',reason:event};
  if(event!=='workflow_run')return skip('unsupported-event');
  let payload;

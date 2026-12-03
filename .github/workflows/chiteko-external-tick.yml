@@ -1,0 +1,24 @@
+name: Chiteko external scheduler preflight
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: chiteko-external-preflight
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'Chizumulu/UTD' && github.ref == 'refs/heads/main' && vars.CHITEKO_EXTERNAL_TICK_ENABLED == 'true' && vars.CHITEKO_NEWS_ENABLED == 'true'
+    environment: chiteko-news-production
+    permissions:
+      actions: write
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node automation/chiteko-news/external-tick.mjs

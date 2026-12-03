@@ -14,7 +14,7 @@ import {snapshot} from './engine.mjs';
 import {reviewedRecoveryRequests,missingClubEvents} from './match-backfill.mjs';
 import {inspectPublicationSchedule} from './schedule-monitor.mjs';
 import {reconcilePagesPublication} from './pages-receipt.mjs';
-import {providerConfig} from './hybrid-providers.mjs';
+import {providerConfig,freeLimitHealth} from './hybrid-providers.mjs';
 import {compareGeminiAudits,improveNativeArticles,nativeApproved,runNativeBenchmark,runNativeSuite} from './native-runner.mjs';
 import {improveArticles,reviewedRouting,runHybridBenchmark} from './hybrid-runner.mjs';
 export function productionConfig(env){
@@ -57,6 +57,11 @@ export async function runProduction(env=process.env){
    console.log(JSON.stringify(event));
   };
   const providers=providerConfig(env);
+  const limits=freeLimitHealth(env,providers);
+  writeLog({event:'chiteko-free-limit-health',...limits});
+  if(limits.status!=='configured'||Object.values(limits.routes).some(status=>['expired','expires-within-seven-days','unavailable'].includes(status))){
+   console.log('::warning::Check chiteko-free-limit-health for unavailable or expiring free routes');
+  }
   if(trigger.mode==='full' && env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.CHITEKO_EDITORIAL_BENCHMARK){
    const kind=env.CHITEKO_EDITORIAL_BENCHMARK;
    if(env.CHITEKO_EDITORIAL_BENCHMARK_EDITION!=='legacy'){
@@ -83,7 +88,7 @@ export async function runProduction(env=process.env){
    env.CHITEKO_EDITORIAL_HYBRID_ENABLED==='true'&&Object.keys(providers).length>0)
    ? args=>{
     const state=args.old.state.hybridEditorial;
-    if(native)return nativeApproved(env,state,providers)?improveNativeArticles({...args,config:providers}):args.old;
+    if(native)return nativeApproved(env,state,providers)?improveNativeArticles({...args,config:providers,recoveryScheduling:env.CHITEKO_EDITORIAL_RECOVERY_SCHEDULING==='true',clubResultsOnly:env.CHITEKO_EDITORIAL_CLUB_RESULT_CANARY==='true'}):args.old;
     const approval=reviewedRouting(env,state);
     return approval?improveArticles({...args,config:providers,approval}):args.old;
    }:null;
@@ -91,6 +96,7 @@ export async function runProduction(env=process.env){
   console.log(JSON.stringify({event:'chiteko-schedule-health',...schedule}));
   if(['delayed','no-evidence','unavailable','failed'].includes(schedule.status))console.log('::warning::Chiteko scheduled execution evidence '+schedule.status);
   const options={mode:'production',store,receiptOnly:trigger.mode==='receipt-only',editorial,rollbackHybrid,
+   baselineFirst:env.CHITEKO_EDITORIAL_BASELINE_FIRST==='true',
    collect:async({checkpoint})=>{
     const input=await collectNewsInputs({checkpoint,token:cfg.readToken,includePredictionSource:true});
     let promotionEngines=null;
@@ -106,7 +112,14 @@ export async function runProduction(env=process.env){
    publish:createProductionPublisher({enabled:true,token:cfg.publishToken}),
    verify:s=>reconcilePagesPublication(s,{token:cfg.readToken}),
    report:writeLog};
-  const outcome=await runBoundedPublication(options);
+  let outcome=await runBoundedPublication(options);
+  const delay=queue?.retryAt-Date.now();
+  if(env.CHITEKO_EDITORIAL_RECOVERY_SCHEDULING==='true' && options.baselineFirst && outcome.status==='unchanged' &&
+     queue?.calls===0 && delay>0 && delay<=15000 && Date.now()-startedAt<4*60000){
+   writeLog({event:'chiteko-editorial-rescan',delayMs:delay});
+   await new Promise(resolve=>setTimeout(resolve,delay+100));
+   outcome=await runBoundedPublication(options);
+  }
   const stalled=outcome.status==='waiting-receipt'&&pendingHealth==='stalled';
   const editorialStatus=trigger.mode==='receipt-only'?'receipt-only':queue
    ?queue.failed?'failed-items':queue.remaining?'queued':queue.staged?'staged':'no-eligible-work'

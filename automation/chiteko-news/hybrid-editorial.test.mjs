@@ -330,3 +330,28 @@ test('strict Cloudflare parsing rejects duplicate verdicts and only repairs a wh
   assert.equal(retryAfterMs('3.25',now),3250);
   assert.equal(retryAfterMs(new Date(now+34000).toUTCString(),now),34000);
 });
+
+test('measured accounting settles complete responses only, after durable reservation',async()=>{
+ const provider={...providerConfig(env,now).cloudflare,measuredUsage:true};
+ for(const answer of [{status:'ok',tokens:70,input:50,output:20},{status:'ok',tokens:70},
+  {status:'unavailable'},{status:'ok',tokens:70,input:15,output:20},{status:'ok',tokens:70,input:70,output:0}]){
+  const {store}=setup();
+  const result=await reservedEditorialCall({old:await store.read(),store,state:{version:1,usage:[],jobs:{},benchmark:{}},
+   provider,key:'usage',prompt:{system:'',data:''},output:100,clock:()=>now,onReserve:()=>{},generate:async()=>{
+    assert.equal((await store.read()).state.hybridEditorial.usage[0].units.input,768);
+    return answer;
+   }});
+  const units=result.state.usage[0].units;
+  assert.equal(units.input,answer.input===50?50:768);
+  assert.equal(units.output,answer.input===50?20:100);
+ }
+});
+
+test('Gemini uses the Pacific calendar day for RPD across both DST transitions, retaining minute limits',()=>{
+ for(const midnight of ['2026-03-09T07:00:00Z','2026-11-02T08:00:00Z']){
+  const t=Date.parse(midnight),units={input:1,output:1,tokens:2,neurons:1};
+  const provider={id:'gemini',measuredUsage:true,expiresAt:t+3600000,limits:{rpd:2,rpm:5}};
+  assert.equal(fitsFreeLimit(provider,[{provider:'gemini',units,at:t-1}],units,t+1),true);
+  assert.equal(fitsFreeLimit(provider,[{provider:'gemini',units,at:t}],units,t+1),false);
+ }
+});

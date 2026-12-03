@@ -1,4 +1,5 @@
 import {MAX_FEED_BYTES} from '../../chiteko-public-feed.js';
+import {fingerprint} from './engine.mjs';
 import {randomUUID} from 'node:crypto';
 import {CheckpointConflict} from './git-checkpoint.mjs';
 import {pendingPublication,validateCheckpoint} from './publication.mjs';
@@ -141,7 +142,14 @@ export async function reconcilePagesPublication(store,options){
  next.publicationReceipt=receipt;
  next.firstPublished??={};
  const {articles,archive}=JSON.parse(pending.body);
- for(const {id} of [...articles,...archive])next.firstPublished[id]??=receipt.availableAt;
+ const entries=new Map(next.ledger.articles.map(entry=>[entry.id,entry]));
+ for(const {id,ko} of [...articles,...archive]){
+  next.firstPublished[id]??=receipt.availableAt;
+  const task=next.hybridEditorial?.native?.jobs?.[id];
+  const revision=entries.get(id)?.hybrid;
+  if(task?.phase==='accepted' && revision?.key===task.key && revision.output===fingerprint(ko) &&
+     revision.output===fingerprint(task.revised||task.original))task.phase='published';
+ }
  next.sequence++;
  validateCheckpoint(next);
  try{return await store.commit(next,{expectedHead:old.head,expectedSequence:old.state.sequence});}

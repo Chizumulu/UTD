@@ -15,6 +15,15 @@ function reportConfirmed(state,pending,report){
  const native=state.ledger.articles.filter(entry=>entry.hybrid?.edition?.startsWith('chiteko-native-')&&
   available.has(entry.id)&&entry.hybrid.output===fingerprint(available.get(entry.id).ko));
  const nativeNew=native.filter(entry=>available.get(entry.id).firstPublishedAt===null);
+ const confirmedAt=Date.parse(state.publicationReceipt.availableAt);
+ for(const entry of native.filter(entry=>entry.updatedAt===pending.generatedAt)){
+  const task=state.hybridEditorial?.native?.jobs?.[entry.id];
+  const first=Date.parse(state.firstPublished?.[entry.id]);
+  report({event:'chiteko-public-copy',id:entry.id,origin:'llm',copyHash:entry.hybrid.output,
+   writer:entry.hybrid.provider,auditor:task?.verifier??null,firstPublishedAt:state.firstPublished?.[entry.id]??null,
+   publicationId:feed.publicationId,receiptAt:state.publicationReceipt.availableAt,
+   sinceBaselineMs:Number.isFinite(first)&&Number.isFinite(confirmedAt)?Math.max(0,confirmedAt-first):null});
+ }
  report({event:'chiteko-publication-confirmed',publicationId:feed.publicationId,
   digest:pending.digest,pagesCommit:state.publicationReceipt.pagesCommit,runId:state.publicationReceipt.runId,
   active:feed.articles.length,archive:feed.archive.length,firstPublished:first.length,
@@ -29,7 +38,7 @@ async function recover(store,verify,pending,report,phase){
  }catch(error){report(receiptDiagnostic(error,phase));}
  return null;
 }
-export async function runPublicationCycle({mode='disabled',store,collect,publish,verify,report=()=>{},receiptOnly=false,editorial=null,rollbackHybrid=false}={}){
+export async function runPublicationCycle({mode='disabled',store,collect,publish,verify,report=()=>{},receiptOnly=false,editorial=null,rollbackHybrid=false,baselineFirst=false}={}){
  if(mode==='disabled')return {status:'disabled'};
  if(!['rehearsal','production'].includes(mode)||typeof store?.read!=='function'||typeof store?.commit!=='function'||
   typeof collect!=='function'||typeof publish!=='function'||typeof verify!=='function')throw Error('Explicit rehearsal or production adapters required');
@@ -56,7 +65,9 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
      if(input.verifiedPreviousCommit!==(old.state.sourceCommit??null))throw Error('Collected predecessor mismatch');
      phase='prepare';
      const next=prepare(old.state,{...input,rollbackHybrid,verifyAncestry:(a,b)=>a===input.verifiedPreviousCommit&&b===input.sourceCommit});
-     if(editorial && old.state.sourceCommit){
+     const baselineDue=baselineFirst && fingerprint(JSON.parse(next.stage.body))!==old.state.publicationReceipt?.revision;
+     if(baselineDue && editorial)report({event:'chiteko-baseline-first',reason:'changed-public-feed'});
+     if(editorial && old.state.sourceCommit && !baselineDue){
       phase='editorial';
       old=await editorial({old,next,store,report});
       next.sequence=old.state.sequence+1;

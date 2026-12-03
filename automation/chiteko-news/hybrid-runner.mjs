@@ -127,11 +127,11 @@ export async function reservedEditorialCall({old,store,state,provider,key,prompt
   const saved=await commitEditorialState(store,old,state);
   const response=await generate(provider,prompt,output);
   const updated=stateOf(saved);
-  finishReservation(updated,reservation,response,clock(),provider.limits);
-  return {old:saved,state:updated,response};
+  finishReservation(updated,reservation,response,clock(),provider.limits,provider.measuredUsage);
+  return {old:saved,state:updated,response,charged:updated.usage.find(row=>row.id===reservation.id).units};
 }
 
-function finishReservation(state,reservation,response,now,limits) {
+function finishReservation(state,reservation,response,now,limits,measuredUsage=false) {
   const row = state.usage.find(item=>item.id===reservation.id);
   row.pauseUntil = response.pauseMs ? Math.min(Number.MAX_SAFE_INTEGER,now+response.pauseMs) : 0;
   if(providerFamily(row.provider)==='gemini'&&response.status==='quota')row.sharedPauseUntil=row.pauseUntil;
@@ -146,6 +146,14 @@ function finishReservation(state,reservation,response,now,limits) {
     // If only an over-budget total is available, charge its excess at the output rate.
     const excess = row.units.tokens-row.units.input-row.units.output;
     row.units.neurons = Math.max(row.units.neurons,cloudflareNeurons(row.units.input,row.units.output+excess));
+  }
+  // A partial or uncertain response keeps its entire reservation. Charging an
+  // overrun also keeps the existing provider pause, even with complete usage.
+  if (measuredUsage && !usageExceeded && response.status==='ok' &&
+      [response.input,response.output,response.tokens].every(n=>Number.isSafeInteger(n)&&n>0) &&
+      response.tokens>0 && response.input+response.output===response.tokens) {
+    row.units={input:response.input,output:response.output,tokens:response.tokens,
+      neurons:row.provider==='cloudflare'?cloudflareNeurons(response.input,response.output):1};
   }
   const reported = response.reported;
   if (reported?.requests!=null && reported.requestsLeft!=null &&
