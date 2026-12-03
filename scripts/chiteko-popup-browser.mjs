@@ -481,7 +481,8 @@ try{
    '/vi/h2xBSNZxSSw/maxresdefault.jpg','/vi/h2xBSNZxSSw/hqdefault.jpg','/vi/h2xBSNZxSSw/mqdefault.jpg'
   ]);
   assert.equal(await card.locator('.ctn-new-badge').count(),1);
-  assert.ok(await card.locator('time').isVisible());
+  assert.ok(await card.locator('time').first().isVisible());
+  assert.match(await card.locator('time').first().innerText(),/공개 확인/);
   assert.equal(await hub.locator('.ctn-editorial-story').filter({hasText:ordinary.ko.title}).locator('.ctn-thumb').count(),0);
   await card.locator('.ctn-read').click();
   const detailPoster=hub.locator('.ctn-detail .ctn-video-visual');
