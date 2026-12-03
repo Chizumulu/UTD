@@ -1,0 +1,32 @@
+name: Match comparison browser parity
+on:
+  pull_request:
+    paths: ['app.js', 'style.css', 'scripts/match-comparison-browser.mjs', '.github/workflows/match-comparison-browser.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: sudo python3 scripts/playwright-ci-apt.py
+      - run: bash scripts/playwright-ci-install.sh compare-results/install
+      - env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/comparison-base" "$BASE_SHA"
+          python3 -m http.server 8091 --directory "$RUNNER_TEMP/comparison-base" > /tmp/compare-base.log 2>&1 &
+          python3 -m http.server 8092 > /tmp/compare-head.log 2>&1 &
+          node scripts/match-comparison-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: match-comparison-screenshots
+          path: compare-results/
