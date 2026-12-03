@@ -25066,7 +25066,7 @@
         (src[key] || []).forEach(function(m) {
           if (!m || m.byeKo || m.byeEn) return;
           const hasScore = typeof m.homeScore === 'number' && typeof m.awayScore === 'number';
-          if (m.postponed && !hasScore) return;
+          if ((m.postponed && !hasScore) || (scoreboard && (m.cancelled || m.canceled))) return;
           const ms = kickoffUTCMillis(m.kickoffDate, m.kickoffTime);
           if (ms ? kstDateKey(ms) !== dateKey : !scoreboard || m.kickoffDate !== dateKey) return;
           const id = m.homeEn + '|' + m.awayEn + '|' + m.kickoffDate;
@@ -25087,7 +25087,7 @@
             if (scoreboard && [cm.home,cm.away].some(name=>name.includes(' / '))) return;
             if (!scoreboard && !isMatchdayCupTeam(cm.home, cm.homeKo) && !isMatchdayCupTeam(cm.away, cm.awayKo)) return;
             const hasScore = typeof cm.homeScore === 'number' && typeof cm.awayScore === 'number';
-            if (cm.postponed && !hasScore) return;
+            if ((cm.postponed && !hasScore) || (scoreboard && (cm.cancelled || cm.canceled))) return;
             const ms = kickoffUTCMillis(cm.date, cm.time);
             if ((ms ? kstDateKey(ms) : cm.date) !== dateKey) return;
             const id = 'cup|' + cup.id + '|' + cm.home + '|' + cm.away + '|' + cm.date;
@@ -25288,11 +25288,14 @@
     });
   }
 
-  function chitekoMatchdayRows(list) {
+  function chitekoMatchdayRows(list, liveMatches = []) {
     const leagueLabel = it => [wkKo(it.pos), wkEn(it.pos, 'Week', ' ')];
     return list.map(it => {
       const m = it.m, label = it.cup ? [[it.cup.compKo,it.cup.roundKo].filter(Boolean).join(' · '),[it.cup.compEn,it.cup.roundEn].filter(Boolean).join(' · ')] : leagueLabel(it);
       const hasScore = [m.homeScore,m.awayScore].every(x=>Number.isInteger(x)&&x>=0);
+      const live = !it.cup && !hasScore && !m.winnerSide && !m.forfeit &&
+        liveMatches.find(row=>(row.homeEn===m.homeEn&&row.awayEn===m.awayEn) || (row.homeEn===m.awayEn&&row.awayEn===m.homeEn));
+      const liveScore = live && (live.homeEn===m.homeEn ? [live.hs,live.as] : [live.as,live.hs]);
       const kst = it.ms ? new Date(it.ms + KST_OFFSET_MS) : null;
       const kt = kst ? String(kst.getUTCHours()).padStart(2,'0')+':'+String(kst.getUTCMinutes()).padStart(2,'0') : '';
       const cat = m.kickoffTime || '';
@@ -25300,7 +25303,7 @@
         homeCrest:getTeamLogo(m.homeEn),awayCrest:getTeamLogo(m.awayEn),
         club:isMyTeamName(m.homeEn,m.homeKo)||isMyTeamName(m.awayEn,m.awayKo),
         labelKo:label[0],labelEn:label[1],timeKo:cat&&kt?kt+' KST ('+cat+' CAT)':'시간 미정',
-        timeEn:cat?cat+' CAT':'Time TBD',score:hasScore?[m.homeScore,m.awayScore]:null,
+        timeEn:cat?cat+' CAT':'Time TBD',score:hasScore?[m.homeScore,m.awayScore]:liveScore||null,live:!!live&&!live.ended,
         winnerSide:m.winnerSide||null,forfeit:!!m.forfeit,pso:m.pso||null};
     });
   }
@@ -25311,8 +25314,7 @@
     const finished = m => !!(m.score || m.winnerSide);
     const results = chitekoMatchdayRows(collectMatchesOnKstDate(yesterday, true))
       .filter(finished).sort((a,b) => Number(b.club) - Number(a.club));
-    const matches = chitekoMatchdayRows(collectMatchesOnKstDate(date, true))
-      .filter(m => !finished(m));
+    const matches = chitekoMatchdayRows(collectMatchesOnKstDate(date, true),getMiniLiveMatches());
     return {date,yesterday,results,matches};
   }
 
@@ -25341,7 +25343,8 @@
     const getHidden = key => { try { return localStorage.getItem(key); } catch { return null; } };
     const until=Number(getHidden('nrfa-chiteko-news-hidden-until-v1'));
     if(Number.isSafeInteger(until)&&until>now&&until<=now+168*3600000)return false;
-    if (!feed.articles.length && !matchday.matches.length && !matchday.results.length) return false;
+    const hasMatches=!!(matchday.matches.length||matchday.results.length);
+    if (!hasMatches&&(feed.preview===true||!feed.articles.length&&!feed.archive.length)) return false;
     const retry = () => {
       if (chitekoNoticeSuppressed()) return false;
       completedAutomaticNotices.delete('matchday');
@@ -25359,9 +25362,9 @@
         if (chitekoNoticeSuppressed()) return false;
         if (automaticModalBusy() || document.hidden) return retry();
         if (kstDateKey(Date.now())!==today) return retry();
-        if (chitekoNewsHidden(mod)) return false;
+        if (chitekoNewsHidden(mod)||!hasMatches&&!mod.freshPopupStories(feed.articles,feed.archive,feed.preview).length) return false;
         popup=mod.createChitekoNewsPopup({
-          articles:feed.articles,archive:feed.archive,language:isKorean?'ko':'en',
+          automatic:true,articles:feed.articles,archive:feed.archive,language:isKorean?'ko':'en',
           crestByTeam:feed.crestByTeam||{},preview:feed.preview===true,
           teamNames: Object.entries(buildShortNameToTeamMap()).map(([shortKo, team]) => ({
             ko:team.nameKo,en:team.nameEn,shortKo,shortEn:team.nameEn.split(' ')[0]
@@ -25378,7 +25381,10 @@
           }
         });
         const opened=await Promise.race([popup.open(),timeout]);
-        if (!opened) {popup.destroy();return fallback();}
+        if (!opened) {
+          popup.destroy();
+          return kstDateKey(Date.now())!==today||automaticModalBusy()||document.hidden ? retry() : false;
+        }
         return true;
       } catch(error) {
         if(popup)popup.destroy();

@@ -48,6 +48,7 @@ function matchdayTeam(m,side,lang,shortNames){
  wrap.append(newsText('span','',display));return wrap;
 }
 const matchScore=m=>Array.isArray(m.score)&&m.score.length===2&&m.score.every(n=>Number.isInteger(n)&&n>=0)?m.score.join(' : '):null;
+const finishedMatch=m=>!m.live&&(!!matchScore(m)||['home','away'].includes(m.winnerSide));
 
 export function renderChitekoMatchday(matchday,lang,{editorial=false,shortNames=null}={}){
   const dayRows=validMatchdayRows(matchday);
@@ -84,9 +85,10 @@ export function renderChitekoMatchday(matchday,lang,{editorial=false,shortNames=
 function renderPopupScoreboard(matchday,results,fixtures,lang,shortNames){
  const ko=lang==='ko',section=newsText('section','ctn-matchday ctn-scoreboard');
  section.append(newsText('h3','ctn-matchday-title',ko?'오늘의 주요 경기':'Featured matches'));
- for(const {rows,title,date,finished} of [
-  {rows:results,title:ko?'어제 결과':'Yesterday’s results',date:matchday.yesterday,finished:true},
-  {rows:fixtures,title:ko?'오늘 일정':'Today’s fixtures',date:matchday.date,finished:false}
+ const todayHasPlay=fixtures.some(m=>m.live||finishedMatch(m));
+ for(const {rows,title,date} of [
+  {rows:results,title:ko?'어제 결과':'Yesterday’s results',date:matchday.yesterday},
+  {rows:fixtures,title:todayHasPlay?(ko?'오늘 경기':'Today’s matches'):(ko?'오늘 일정':'Today’s fixtures'),date:matchday.date}
  ]){
   if(!rows.length)continue;
   const group=newsText('section','ctn-score-group'),heading=newsText('h4','ctn-score-heading',title);
@@ -97,11 +99,12 @@ function renderPopupScoreboard(matchday,results,fixtures,lang,shortNames){
   const line=m=>{
    const row=newsText('div','ctn-score-row');
    if(m.club)row.dataset.club='true';
-   const score=matchScore(m),middle=newsText('div','ctn-score-mid');
+   const finished=finishedMatch(m),score=matchScore(m),middle=newsText('div','ctn-score-mid');
    const time=(ko?m.timeKo:m.timeEn)?.split(' (')[0];
    const winner=m.winnerSide==='home'?(ko?'홈 승리':'Home win'):(ko?'원정 승리':'Away win');
-   middle.append(newsText('strong','ctn-score-value',finished?(score||winner):time),
-    newsText('span','ctn-score-status',finished?(m.forfeit?(ko?'몰수':'Forfeit'):(ko?'종료':'FT')):(ko?'예정':'Scheduled')));
+   const state=finished?(m.forfeit?(ko?'몰수':'Forfeit'):(ko?'종료':'FT')):m.live?(ko?'진행 중':'Live'):(ko?'예정':'Scheduled');
+   middle.append(newsText('strong','ctn-score-value',finished?(score||winner):m.live?(score||'VS'):time),
+    newsText('span','ctn-score-status',state));
    if(finished&&typeof m.pso==='string'&&/^\d+:\d+$/.test(m.pso))middle.append(newsText('span','', (ko?'승부차기 ':'Pens ')+m.pso));
    row.append(matchdayTeam(m,'home',lang,shortNames),middle,matchdayTeam(m,'away',lang,shortNames),
     newsText('span','ctn-score-round',ko?m.labelKo:m.labelEn));
@@ -126,6 +129,12 @@ export function newBadgeUntil(a,preview=false,now=Date.now()){
  const stamp=a.firstPublishedAt??(!Object.hasOwn(a,'firstPublishedAt')?a.publishedAt:null);
  const time=stamp?Date.parse(stamp):NaN;
  return Number.isFinite(time)&&time<=now&&now-time<86400000?time+86400000:0;
+}
+// Published feed records have a verified first-publication field. A draft,
+// an edit, or a legacy input timestamp cannot make an automatic notice fresh.
+export function freshPopupStories(articles,archive,preview,now=Date.now()){
+ if(preview)return [];
+ return chitekoStories([...articles,...archive]).filter(a=>a.firstPublishedAt&&newBadgeUntil(a,false,now));
 }
 function scheduleBadgeExpiry(deadline){
  if(deadline>=newBadgeDeadline)return;
@@ -212,7 +221,16 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   const body=newsText('div','ctn-story-body');
   const title=newsText('h4','ctn-story-title');
   title.append(newsButton('ctn-read',popupTitle(a,lang,shortNames),()=>onOpen(a.id)));
-  body.append(tags(a),title);
+  const mobileMeta=newsText('div','ctn-popup-mobile-meta');
+  mobileMeta.append(newsText('span','',label(a)));
+  if(!preview&&a.firstPublishedAt){
+   const time=newsText('time','',stamp(a.firstPublishedAt,lang));
+   time.dateTime=a.firstPublishedAt;
+   mobileMeta.append(time);
+  }
+  const badge=newsNewBadge(a,preview);
+  if(badge)mobileMeta.append(badge);
+  body.append(tags(a),title,mobileMeta);
   item.append(body);
   return item;
  }
@@ -278,7 +296,33 @@ export function appendNewsPages(rows,grid,more,render,start=NEWS_PAGE_SIZE){
  }
  return ()=>{observer?.disconnect();more.removeEventListener('click',click);};
 }
-export function createChitekoNewsPopup({articles=[],archive=articles,language='ko',preview=false,onNavigate=null,crestByTeam={},clubCrest='./dd.svg',allowThumbnails=true,matchday=null,teamNames=[],canOpen=null,onClose=null,onSnooze=null}={}){
+function enableSheetSwipe(handle,dialog){
+ let drag=null;
+ function reset(){
+  drag=null;
+  dialog.removeAttribute('data-dragging');
+  dialog.style.removeProperty('--ctn-sheet-drag');
+ }
+ handle.addEventListener('pointerdown',event=>{
+  if(!event.isPrimary||event.button!==0||drag)return;
+  drag={id:event.pointerId,y:event.clientY};
+  handle.setPointerCapture(event.pointerId);
+  dialog.dataset.dragging='';
+ });
+ handle.addEventListener('pointermove',event=>{
+  if(drag?.id===event.pointerId)dialog.style.setProperty('--ctn-sheet-drag',Math.max(0,event.clientY-drag.y)+'px');
+ });
+ handle.addEventListener('pointerup',event=>{
+  if(drag?.id!==event.pointerId)return;
+  const close=event.clientY-drag.y>=88;
+  reset();
+  if(close&&dialog.open)dialog.close();
+ });
+ handle.addEventListener('lostpointercapture',reset);
+ handle.addEventListener('pointercancel',reset);
+ dialog.addEventListener('close',reset);
+}
+export function createChitekoNewsPopup({articles=[],archive=articles,language='ko',preview=false,automatic=false,onNavigate=null,crestByTeam={},clubCrest='./dd.svg',allowThumbnails=true,matchday=null,teamNames=[],canOpen=null,onClose=null,onSnooze=null}={}){
  let lang=language==='en'?'en':'ko',mode='feed',selected=null,opener=null,disposed=false,navigation=0,focusHandoff=false;
  const dialog=newsText('dialog','ctn-dialog');dialog.setAttribute('aria-labelledby','ctn-title');dialog.setAttribute('aria-modal','true');
  const root=newsText('div','ctn-shell');dialog.append(root);
@@ -291,11 +335,13 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
  const contentOptions=()=>createChitekoStoryRenderer({language:lang,preview,crestByTeam,clubCrest,allowThumbnails,shortNames});
  const dayRows=validMatchdayRows(matchday);
  const results=validMatchdayRows({matches:matchday?.results})
-  .filter(m=>matchScore(m)||['home','away'].includes(m.winnerSide))
+  .filter(finishedMatch)
   .sort((a,b)=>Number(!!b.club)-Number(!!a.club));
  const scoreboard=Array.isArray(matchday?.results);
- const fixtures=scoreboard?dayRows.filter(m=>!matchScore(m)&&!m.winnerSide):dayRows;
- const hasMatchday=results.length>0||fixtures.length>0;
+ const hasMatchday=results.length>0||dayRows.length>0;
+ const featured=()=>automatic?freshPopupStories(feed,history,preview):feed;
+ const handle=newsText('div','ctn-sheet-handle');handle.setAttribute('aria-hidden','true');
+ enableSheetSwipe(handle,dialog);
  let stopPaging;
  function todaySection(compact=false){return renderChitekoMatchday(matchday,lang,{shortNames:compact?shortNames:null});}
  async function navigate(type,id){
@@ -314,6 +360,7 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
  }
  function render(){
   const t=NEWS_LABELS[lang],{row,popupRow,detail}=contentOptions();dialog.lang=lang;stopPaging?.();root.replaceChildren();
+  root.append(handle);
   const header=newsText('header','ctn-header'),brand=newsText('div','ctn-brand');brand.append(newsText('span','ctn-kicker',t.tag),newsText('h2','ctn-brand-title',t.brand));brand.lastChild.id='ctn-title';brand.append(newsText('p','ctn-intro',t.intro));header.append(brand);
   const actions=newsText('div','ctn-header-actions');
   if(mode==='feed'&&onSnooze){
@@ -327,18 +374,18 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
   if(preview)root.append(newsText('p','ctn-preview',t.preview));
   const content=newsText('main','ctn-content'),heading=newsText('h3','ctn-content-title',mode==='feed'?t.top:mode==='all'?t.archive:t.detail);heading.tabIndex=-1;
   if(mode==='feed'&&hasMatchday){
-   content.append(scoreboard?renderPopupScoreboard(matchday,results,fixtures,lang,shortNames):todaySection(true));
+   content.append(scoreboard?renderPopupScoreboard(matchday,results,dayRows,lang,shortNames):todaySection(true));
   }
-  content.append(heading);
+  const list=mode==='all'?chitekoStories([...feed,...history]):featured().slice(0,8);
+  if(mode!=='feed'||list.length||!hasMatchday)content.append(heading);
   if(mode==='detail'){
    content.prepend(newsButton('ctn-back','‹ '+t.back,()=>{mode='feed';selected=null;render();root.querySelector('.ctn-content-title')?.focus();}));
    const a=[...feed,...history].find(a=>a.id===selected);
    if(a)content.append(detail(a,'h3'));
    else content.append(newsText('p','ctn-empty',t.empty));
   }else{
-   const list=mode==='all'?chitekoStories([...feed,...history]):feed.slice(0,8);
    if(!list.length&&!(mode==='feed'?hasMatchday:dayRows.length))content.append(newsText('p','ctn-empty',t.empty));
-   else{
+   else if(list.length||mode==='all'){
     const grid=newsText('div',mode==='feed'?'ctn-popup-stories':'ctn-grid');content.append(grid);
     if(mode==='feed'){
      const leads=newsText('div','ctn-popup-leads');
@@ -359,7 +406,7 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
  return {dialog,async open(){if(disposed)throw Error('Disposed');if(!ready)await loaded;if(disposed)throw Error('Disposed');if(dialog.open)return true;
   // Native modal handles inert background, Tab and Escape. Never stack over existing notices.
-  if((typeof canOpen==='function'&&!canOpen())||(!feed.length&&!hasMatchday&&matchday!==null)||document.querySelector('dialog[open]')||[...document.querySelectorAll('.modal-overlay')].some(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'))return false;
+  if((typeof canOpen==='function'&&!canOpen())||(!featured().length&&!hasMatchday&&(automatic||matchday!==null))||document.querySelector('dialog[open]')||[...document.querySelectorAll('.modal-overlay')].some(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'))return false;
   opener=document.activeElement;mode='feed';selected=null;render();if(!dialog.isConnected)document.body.append(dialog);dialog.showModal();root.querySelector('.ctn-close').focus();return true;},
   close(){if(dialog.open)dialog.close();},setLanguage(value){lang=value==='en'?'en':'ko';if(dialog.open){render();root.querySelector('.ctn-close').focus();}},
   setArticles(next,nextArchive=next){feed=chitekoStories(next).filter(a=>a.status!=='archived');history=chitekoStories(nextArchive);if(dialog.open){render();root.querySelector('.ctn-close').focus();}},
