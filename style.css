@@ -22916,3 +22916,15 @@ button.match-status:focus-visible {
   #matchCompareBody .mc-form-dot { width: 12px; height: 12px; font-size: 9px; }
   #matchCompareBody .mc-form-side { gap: 1px; }
 }
+
+#matchCompareBody .mc-ai-block { height: auto; }
+#matchCompareBody .mc-col-ai { align-self: start; }
+#matchCompareBody .mc-h2h-row, #matchCompareBody .mc-prior-row {
+  border: 0;
+  border-bottom: 1px solid var(--color-border-light);
+  border-radius: 0;
+  padding-block: 7px;
+  background: transparent;
+}
+#matchCompareBody .mc-stat-label { white-space: normal; }
+#matchCompareBody .mc-ai-prob-label { overflow-wrap: anywhere; }

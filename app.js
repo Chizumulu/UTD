@@ -22844,7 +22844,7 @@
       </div>`;
   }
 
-  function cupMatchPredictionHtml({ homeEn, homeKo, awayEn, awayKo }, cupVenue) {
+  function cupMatchPredictionHtml({ homeEn, homeKo, awayEn, awayKo }, cupVenue, fixtureOrder = false) {
     if (typeof predictSingleMatch !== 'function') return '';
     const [mine, opponent] = isMyTeamName(homeEn, homeKo)
       ? [{ en: homeEn, ko: homeKo }, { en: awayEn, ko: awayKo }]
@@ -22875,12 +22875,16 @@
       const firstGoals = isNeutral ? pred.bestH : pred.predictedHomeGoals;
       const secondGoals = isNeutral ? pred.bestA : pred.predictedAwayGoals;
       const [mineGoals, opponentGoals] = mineFirst ? [firstGoals, secondGoals] : [secondGoals, firstGoals];
+      const reverse = fixtureOrder && !isMyTeamName(homeEn, homeKo);
+      const displayOdds = reverse ? { homeWinPct: wdl.awayWinPct, drawPct: wdl.drawPct, awayWinPct: wdl.homeWinPct } : wdl;
+      const leftName = fixtureOrder ? (isKorean ? homeKo : homeEn) : (isKorean ? '승' : 'Win');
+      const rightName = fixtureOrder ? (isKorean ? awayKo : awayEn) : (isKorean ? '패' : 'Loss');
       const label = isNeutral ? (isKorean ? '중립구장' : 'Neutral venue')
         : mineFirst ? (isKorean ? '치주물루 홈' : 'Chizumulu at home')
         : (isKorean ? '치주물루 원정' : 'Chizumulu away');
       return `<div class="cup-prediction-scenario" data-cup-prediction-side="${side}">
-        <div class="cup-prediction-label">${label} · ${isKorean ? '예상' : 'Predicted'} ${mineGoals}–${opponentGoals}</div>
-        ${mcAiProbBarHtml(wdl, isKorean ? '승' : 'Win', isKorean ? '패' : 'Loss', true)}
+        <div class="cup-prediction-label">${label} · ${isKorean ? '예상' : 'Predicted'} ${reverse ? opponentGoals : mineGoals}–${reverse ? mineGoals : opponentGoals}</div>
+        ${mcAiProbBarHtml(displayOdds, leftName, rightName, true)}
       </div>`;
     }).join('');
     return `<div class="cup-match-prediction" role="group" aria-label="${title}">
@@ -23230,7 +23234,7 @@
           ${aiPredictionBlockHtml(homeEn, homeKo, awayEn, awayKo, home, away, true)}
           ${mcTitleImpactContainerHtml(homeEn, awayEn, played)}
         </div>` : ''}
-        ${cupVenue && !played && bothKnown ? cupMatchPredictionHtml({ homeEn, homeKo, awayEn, awayKo }, cupVenue) : ''}
+        ${cupVenue && !played && bothKnown ? cupMatchPredictionHtml({ homeEn, homeKo, awayEn, awayKo }, cupVenue, true) : ''}
         <div class="mc-compare-meet mc-col-meet">
           <div class="mc-h2h-block">
             <div class="mc-form-title">${meetingsLabel[isKorean ? 0 : 1]}</div>
