@@ -56,7 +56,18 @@ try{
    assert.equal(await d.locator('.ctn-popup-story.ctn-video-story .ctn-video-visual').count(),await d.locator('.ctn-popup-story.ctn-video-story').count());
    assert.equal(await d.locator('iframe').count(),0);
   assert.ok(await d.locator('.ctn-popup-crests .ctn-crest').first().evaluate(e=>e.getBoundingClientRect().width<=28));
-  assert.equal(await d.locator('.ctn-popup-leads .ctn-story').count(),2);
+  assert.equal(await d.locator('.ctn-popup-leads .ctn-story').count(),3);
+   assert.equal(await d.locator('.ctn-popup-desktop-time:visible').count(),width>=961?await d.locator('.ctn-popup-leads .ctn-story:not(.ctn-video-story)').count():0);
+   if(width>=961){
+    const geometry=await d.locator('.ctn-popup-leads').evaluate(el=>{
+     const [lead,second,third]=[...el.children].map(e=>e.getBoundingClientRect());
+     const media=el.firstElementChild.querySelector('.ctn-video-visual')?.getBoundingClientRect();
+     return {stacked:second.left>lead.left&&Math.abs(second.left-third.left)<1&&third.top>=second.bottom-1,
+      aligned:Math.abs(lead.top-second.top)<1&&Math.abs(lead.bottom-third.bottom)<1,
+      media:!media||media.height<=211};
+    });
+    assert.deepEqual(geometry,{stacked:true,aligned:true,media:true});
+   }
   assert.equal(await d.getByRole('button',{name:lang==='ko'?'자세히 보기':'Read more',exact:true}).count(),0);
   assert.equal(await d.locator('.ctn-story-title button').count(),projection.articles.length);
   const colors=await d.evaluate(e=>({bg:getComputedStyle(e).backgroundColor,text:getComputedStyle(e).color}));assert.equal(colors.bg,theme==='dark'?'rgb(20, 24, 33)':'rgb(243, 245, 248)');
@@ -70,6 +81,46 @@ try{
   await page.evaluate(()=>document.querySelector('#existing').style.display='block');assert.equal(await page.evaluate(()=>window.news.open()),false);
   await page.evaluate(()=>{document.querySelector('#existing').style.display='none';window.news.setArticles([]);});await page.locator('#open').click();assert.ok(await d.locator('.ctn-empty').isVisible());await d.locator('.ctn-close').click();
   assert.deepEqual(faults,[]);results.push({width,theme,lang,ok:true});await page.close();
+ }
+ // Desktop approved layout: video lead, administrative result, postponed match.
+ {
+  const page=await browser.newPage({viewport:{width:1440,height:720}});
+  await page.route('https://i.ytimg.com/**',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="blue"/></svg>'}));
+  await page.goto(url);await page.waitForFunction(()=>!!window.news);
+  const expected=await page.evaluate(()=>{
+   const video=structuredClone(window.props.articles.find(a=>a.competition==='video'));
+   const base=window.props.articles.find(a=>a.competition==='league');
+   const result={...base,id:'popup-forfeit-demo',type:'result',competition:'league',teams:['Chizumulu United FC','Mafu Stars FC'],
+    ko:{title:'치주물루, 마푸전 3-0 몰수승',subtitle:'NRFA 리그 원 · 2026-11-27 | 몰수 경기',paragraphs:['공식 결과는 3-0 몰수승이다.']},
+    en:{title:'Chizumulu United awarded 3-0 forfeit win against Mafu Stars',subtitle:'NRFA League One · 2026-11-27 | Administrative result',paragraphs:['Administrative result.']}};
+   const delayed={...base,id:'popup-delay-demo',type:'schedule',competition:'league',teams:['Mafu Stars FC','Chizumulu United FC'],
+    ko:{title:'마푸·치주물루전 연기… 새 일정 미정',subtitle:'NRFA 리그 원 · 2026-12-06',paragraphs:['경기가 연기됐다.']},
+    en:{title:'Mafu Stars vs Chizumulu United postponed',subtitle:'NRFA League One · 2026-12-06',paragraphs:['The fixture is marked as postponed.']}};
+   window.news.setArticles([video,result,delayed]);window.desktopPopupFixture=[video,result,delayed];return [video,result,delayed].map(a=>a.ko.title);
+  });
+  await page.locator('#open').click();const d=page.locator('.ctn-dialog');
+  await d.locator('.ctn-thumb-ready').waitFor();
+  const leads=d.locator('.ctn-popup-leads');
+  assert.deepEqual(await leads.locator('.ctn-popup-title-text').allTextContents(),expected);
+  assert.equal(await leads.locator('[data-kind="forfeit"] strong').textContent(),'3 : 0');
+  assert.equal(await leads.locator('[data-kind="postponed"] strong').textContent(),'연기');
+  const placement=await leads.evaluate(el=>{
+   const lead=el.firstElementChild,title=lead.querySelector('.ctn-story-title').getBoundingClientRect(),content=el.closest('.ctn-content').getBoundingClientRect();
+   return {headlineVisible:title.bottom<=content.bottom+1,posterHeight:lead.querySelector('.ctn-video-visual').getBoundingClientRect().height};
+  });
+  assert.equal(placement.headlineVisible,true);assert.ok(placement.posterHeight<=211);
+  await d.screenshot({path:out+'/desktop-popup-balanced-1440.png',animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await leads.locator('.ctn-popup-match-summary:visible,.ctn-popup-desktop-time:visible').count(),0);
+  assert.equal(await d.locator('.ctn-popup-story').count(),3);
+  await page.setViewportSize({width:1440,height:720});
+  await page.evaluate(()=>window.news.setArticles(window.desktopPopupFixture.slice(0,2)));
+  assert.equal(await leads.locator('.ctn-story').count(),2);
+  assert.equal(await leads.locator('.ctn-story').last().evaluate(el=>getComputedStyle(el).alignSelf),'start');
+  await page.evaluate(()=>window.news.setArticles(window.desktopPopupFixture.slice(0,1)));
+  assert.equal(await leads.locator('.ctn-story').count(),1);
+  assert.equal(await leads.locator('.ctn-story').first().evaluate(el=>getComputedStyle(el).gridColumnEnd),'-1');
+  results.push({desktopPopupBalanced:true});await page.close();
  }
  // Injection, metadata edit, thumbnail success and external callback (no invented hub route).
  const page=await browser.newPage({viewport:{width:1440,height:900}});await page.route('https://i.ytimg.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="blue"/></svg>'}));await page.goto(url);await page.waitForFunction(()=>!!window.news);
@@ -410,7 +461,7 @@ try{
   const popup=page.locator('.ctn-dialog');
   await popup.waitFor();
   const titles=articles=>articles.map(a=>a.ko.title);
-  assert.deepEqual(await popup.locator('.ctn-popup-leads .ctn-popup-title-text').allTextContents(),titles([video,earlier]));
+  assert.deepEqual(await popup.locator('.ctn-popup-leads .ctn-popup-title-text').evaluateAll(rows=>rows.slice(0,2).map(row=>row.textContent)),titles([video,earlier]));
   assert.equal(await popup.locator('.ctn-popup-leads .ctn-story').first().locator('.ctn-priority').textContent(),'일반 뉴스');
   await popup.locator('.ctn-popup-leads .ctn-read').first().click();
   await hub.locator('.ctn-detail-title').waitFor();
