@@ -35,6 +35,7 @@ function searchText(a){
  for(const lang of ['ko','en']){
   values.push(a[lang].title,a[lang].subtitle,...a[lang].paragraphs,NEWS_LABELS[lang][a.competition]);
   if(a.club)values.push(NEWS_LABELS[lang].club);
+ if(a.headlineOriginal)values.push(a.headlineOriginal.title,a.headlineOriginal.subtitle);
  }
  if(a.competition==='video')values.push('영상','Video','YouTube','유튜브');
  return normalizeSearch(values.join(' '));

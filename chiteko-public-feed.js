@@ -1,6 +1,7 @@
 // 4-E: opt-in public feed reader. No background polling or persistent cache.
 export const MAX_FEED_BYTES=4*1024*1024;
 const MAX_MANIFEST=32*1024;
+const builtHeadlines=null;
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const utc=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
@@ -58,6 +59,26 @@ export function validatePublicFeed(f){
  for(const a of f.articles){const other=past.get(a.id);if(other&&JSON.stringify(a)!==JSON.stringify(other))throw Error('Conflicting article copies');}
  return f;
 }
+export function applyHeadlineProjection(feed,digest,projection=builtHeadlines){
+ if(feed.preview||projection?.version!==1||projection.feedSha256!==digest||!Array.isArray(projection.edits))return feed;
+ try{
+  const edits=new Map();
+  for(const edit of projection.edits){
+   if(!id(edit.id)||!str(edit.title,1024)||!edit.title.trim()||!str(edit.subtitle,2048)||edits.has(edit.id))return feed;
+   edits.set(edit.id,edit);
+  }
+  if(!edits.size)return feed;
+  function decorate(article){
+   const edit=edits.get(article.id);
+   if(!edit)return article;
+   const {title,subtitle}=edit;
+   return {...article,ko:{...article.ko,title,subtitle},
+    headlineOriginal:{title:article.ko.title,subtitle:article.ko.subtitle}};
+  }
+  return {...feed,articles:feed.articles.map(decorate),archive:feed.archive.map(decorate)};
+ }catch{return feed;}
+}
+
 async function read(fetcher,url,limit,signal){
  const response=await fetcher(url,{cache:'no-store',credentials:'same-origin',redirect:'error',signal});
  if(!response.ok)throw Error('Feed HTTP '+response.status);
@@ -94,7 +115,7 @@ export function createPublicFeedLoader({base=globalThis.document?.baseURI,fetche
     return {f,hash};
    };
    const {f,hash}=await Promise.race([work(),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Feed timeout'));},timeoutMs);})]);
-   highest=f.publicationId;lastDigest=hash;cached=f;expires=now()+ttlMs;return f;
+   highest=f.publicationId;lastDigest=hash;cached=applyHeadlineProjection(f,hash);expires=now()+ttlMs;return cached;
   }catch{cached=null;expires=0;return null;}
   finally{clearTimeout(timer);controller.abort();}
  }

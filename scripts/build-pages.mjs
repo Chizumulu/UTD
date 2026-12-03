@@ -159,7 +159,26 @@ writeFileSync(join(output,splitExport.file),splitExport.code);
 // Version the hub's static popup dependency as well as its dynamic entry points.
 const newsHubPath=join(output,'chiteko-news-hub.js');
 const newsPopupPath=join(output,'chiteko-news-popup.js');
-const feedVersion=createHash('sha256').update(readFileSync(join(output,'chiteko-public-feed.js'))).digest('hex').slice(0,16);
+const newsFeedPath=join(output,'chiteko-public-feed.js');
+if(publishedFiles.has('chiteko-news-feed.json')){
+  try {
+    const {compileHeadlineProjection}=await import('../automation/chiteko-news/headline-engine.mjs');
+    const {readSiteSource}=await import('../automation/chiteko-news/site-source.mjs');
+    const {validatePublicFeed}=await import('../chiteko-public-feed.js');
+    const bytes=readFileSync(join(output,'chiteko-news-feed.json'));
+    const digest=createHash('sha256').update(bytes).digest('hex');
+    const feed=validatePublicFeed(JSON.parse(bytes));
+    const {projection,total,changed,kept}=compileHeadlineProjection(feed,readSiteSource(rawData),digest);
+    const module=readFileSync(newsFeedPath,'utf8');
+    const marker='const builtHeadlines=null;';
+    if(!module.includes(marker))throw new Error('Headline projection marker missing');
+    writeFileSync(newsFeedPath,module.replace(marker,()=>'const builtHeadlines='+JSON.stringify(projection)+';'));
+    console.log('Chiteko headline engine: '+total+' assessed, '+changed+' improved, '+kept+' preserved.');
+  } catch (error) {
+    console.warn('Chiteko headline projection unavailable. Serving the original public titles.',error.message);
+  }
+}
+const feedVersion=createHash('sha256').update(readFileSync(newsFeedPath)).digest('hex').slice(0,16);
 writeFileSync(newsPopupPath,readFileSync(newsPopupPath,'utf8').replace("'./chiteko-public-feed.js'","'./chiteko-public-feed.js?v="+feedVersion+"'"));
 const popupVersion=createHash('sha256').update(readFileSync(join(output,'chiteko-news-popup.js'))).digest('hex').slice(0,16);
 writeFileSync(newsHubPath,readFileSync(newsHubPath,'utf8').replace("'./chiteko-news-popup.js'","'./chiteko-news-popup.js?v="+popupVersion+"'"));

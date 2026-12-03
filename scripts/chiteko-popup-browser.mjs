@@ -882,6 +882,38 @@ try{
   assert.equal(disabled.requests.filter(u=>u.includes('chiteko-news-feed.json')).length,0);
   await finish(disabled,'production flag absent no feed request');
  }
+ if(process.env.CHITEKO_ASSET_ROOT&&existsSync(resolve(root,'chiteko-news-feed.json'))){
+  const {compileHeadlineProjection}=await import('../automation/chiteko-news/headline-engine.mjs');
+  const bytes=readFileSync(resolve(root,'chiteko-news-feed.json'));
+  const publicFeed=JSON.parse(bytes);
+  const hash=createHash('sha256').update(bytes).digest('hex');
+  const {projection:{edits}}=compileHeadlineProjection(publicFeed,actual,hash);
+  const changes=new Map(edits.map(a=>[a.id,a]));
+  const article=publicFeed.articles.find(a=>changes.has(a.id)&&a.type==='video')||
+   publicFeed.articles.find(a=>changes.has(a.id));
+  if(article){
+   const revised=changes.get(article.id);
+   const articlePath='#/news/article/'+encodeURIComponent(article.id);
+   const clockDate=publicFeed.generatedAt.slice(0,10);
+   const setup=page=>page.addInitScript(()=>{window.UTD_CHITEKO_PUBLIC_FEED_ENABLED=true;});
+   for(const width of [390,1440]){
+    const s=await appPage({feed:null,width,hash:'#/news',clockDate,setup});
+    const {page,hub}=s;
+    const search=hub.locator('#chitekoArticleSearch');
+    await search.waitFor();
+    await search.fill(article.ko.title);
+    const link=hub.locator('.ctn-editorial-rows .ctn-read[href="'+articlePath+'"]');
+    assert.equal(await link.innerText(),revised.title);
+    await link.click();
+    assert.equal(await hub.locator('.ctn-detail-title').innerText(),revised.title);
+    assert.equal(await hub.locator('.ctn-detail time').first().getAttribute('datetime'),article.firstPublishedAt??article.acceptedAt);
+    assert.deepEqual(await hub.locator('.ctn-detail .ctn-paragraph').allTextContents(),article.ko.paragraphs);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    await finish(s,'built headline presentation, original search, paragraph and date parity at '+width+'px');
+   }
+  }
+ }
+
  {
   const base=projection.articles[0],headline='검증된 하이브리드 주간 리포트';
   const archive=Array.from({length:30},(_,i)=>({
