@@ -193,6 +193,10 @@ test('3.4 trusted independent cup schedule provides recovery, but cannot self-tr
  const lateMonitor={path:'.github/workflows/chiteko-news-schedule-monitor.yml',conclusion:'failure',
   updated_at:new Date(now-20*60000).toISOString()};
  assert.equal((await invoke(lateMonitor)).reason,'schedule-recovery');
+ const fixtureSync={path:'.github/workflows/fixture-date-sync.yml'};
+ assert.equal((await invoke(fixtureSync)).reason,'schedule-recovery');
+ assert.equal((await invoke({...fixtureSync,conclusion:'failure'})).mode,'skip');
+ assert.equal((await invoke({...fixtureSync,event:'workflow_dispatch'})).mode,'skip');
  assert.equal((await invoke(lateMonitor,[{event:'schedule',head_branch:'main',
   created_at:new Date(now-60000).toISOString(),status:'completed',conclusion:'success'}])).mode,'skip');
  assert.equal((await invoke({},[])).mode,'skip');

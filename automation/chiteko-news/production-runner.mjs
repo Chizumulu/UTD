@@ -9,6 +9,7 @@ import {collectNewsInputs} from './collect-inputs.mjs';
 import {createProductionPublisher} from './production-publisher.mjs';
 import {publicationTrigger,nativeSuiteResumeKey} from './publication-trigger.mjs';
 import {runBoundedPublication} from './publication-cycle.mjs';
+import {pendingPublication} from './publication.mjs';
 import {snapshot} from './engine.mjs';
 import {reviewedRecoveryRequests,missingClubEvents} from './match-backfill.mjs';
 import {inspectPublicationSchedule} from './schedule-monitor.mjs';
@@ -68,6 +69,13 @@ export async function runProduction(env=process.env){
   const rollbackHybrid=env.CHITEKO_EDITORIAL_ROLLBACK==='true';
   const native=env.CHITEKO_EDITORIAL_NATIVE_ENABLED==='true';
   const releaseState=await store.read();
+  const scanAge=Date.now()-Date.parse(releaseState.state.ledger.snapshot?.observedAt);
+  const stage=releaseState.state.stage;
+  if(trigger.reason==='schedule-recovery'&&scanAge>=0&&scanAge<9*60000&&
+   (!stage||stage.publication)&&!pendingPublication(releaseState.state)){
+   writeLog({event:'chiteko-recovery-suppressed',reason:'recent-full-scan',sourceRunId:trigger.sourceRunId});
+   return {status:'skipped'};
+  }
   writeLog({event:'chiteko-native-release',enabled:native,mode:env.CHITEKO_EDITORIAL_NATIVE_RELEASE_MODE||'reviewed-suite',
     rollback:rollbackHybrid,providers:Object.keys(providers),freeLimitPercent:80,
     eligible:!rollbackHybrid&&nativeApproved(env,releaseState.state.hybridEditorial,providers)});

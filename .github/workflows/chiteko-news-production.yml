@@ -26,7 +26,7 @@ on:
           - native
           - legacy
   workflow_run:
-    workflows: ['Validate and deploy GitHub Pages', 'Chiteko News independent schedule monitor', 'Mmbelwa Cup discovery']
+    workflows: ['Validate and deploy GitHub Pages', 'Chiteko News independent schedule monitor', 'Mmbelwa Cup discovery', 'Sync league fixture dates']
     types: [completed]
     branches: [main]
 permissions:
@@ -35,7 +35,7 @@ permissions:
   deployments: read
 concurrency:
   group: chiteko-news-publication
-  cancel-in-progress: false
+  queue: max
 jobs:
   publish:
     if: >-
@@ -50,7 +50,9 @@ jobs:
       github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'failure') ||
       (github.event.workflow_run.path == '.github/workflows/mmbelwa-discovery.yml' &&
       github.event.workflow_run.event == 'schedule' &&
-      contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion)))))
+      contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion)) ||
+      (github.event.workflow_run.path == '.github/workflows/fixture-date-sync.yml' &&
+      github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'success'))))
     runs-on: ubuntu-latest
     timeout-minutes: 18
     environment: chiteko-news-production
