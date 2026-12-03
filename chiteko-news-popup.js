@@ -268,6 +268,7 @@ export function newsNewBadge(a,preview=false){
 const quotePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function popupTitle(article,lang,shortNames){
  const title=article[lang].title;
+ if(article.headlineOriginal)return title;
  const names=new Map();
  for(const name of Array.isArray(article.teams)?article.teams:[]){
   const team=shortNames.get(name);
