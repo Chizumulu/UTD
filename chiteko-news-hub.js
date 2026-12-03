@@ -1,6 +1,7 @@
 // The hub shares news rendering with the popup and mounts the existing weekly report.
 import {
- NEWS_LABELS,chitekoStories,createChitekoStoryRenderer,newsButton,newsText,renderChitekoMatchday,appendNewsPages,NEWS_PAGE_SIZE,newsNewBadge
+ NEWS_LABELS,chitekoStories,chitekoDisplayDate,rankChitekoTopStories,sortChitekoLatest,
+ createChitekoStoryRenderer,newsButton,newsText,renderChitekoMatchday,appendNewsPages,NEWS_PAGE_SIZE,newsNewBadge
 } from './chiteko-news-popup.js';
 
 const categories=['all','club','league','faCup2627','mmbelwaCup','video'];
@@ -23,11 +24,10 @@ const comparable=value=>String(value??'').normalize('NFKC').replace(/[^\p{L}\p{N
 // Match only public article text and public team/category labels, never private evidence.
 const pageSize=NEWS_PAGE_SIZE;
 const normalizeSearch=value=>String(value??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-function displayDate(a,preview){return (!preview&&(a.firstPublishedAt??(!Object.hasOwn(a,'firstPublishedAt')?a.publishedAt:null)))||(a.acceptedAt??a.publishedAt);}
 const monthFormatters=new Map();
 function monthKey(a,language,preview){
  if(!monthFormatters.has(language))monthFormatters.set(language,new Intl.DateTimeFormat('en-CA',{timeZone:language==='ko'?'Asia/Seoul':'Africa/Blantyre',year:'numeric',month:'2-digit'}));
- const p=monthFormatters.get(language).formatToParts(new Date(displayDate(a,preview)));
+ const p=monthFormatters.get(language).formatToParts(new Date(chitekoDisplayDate(a,preview)));
  return p.find(x=>x.type==='year').value+'-'+p.find(x=>x.type==='month').value;
 }
 function searchText(a){
@@ -46,7 +46,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
  let stories=[],byId=new Map(),catalog=null,query='',month='',includeArchive=false,visibleLimit=pageSize;
  const searchable=new Map(),monthCache=new Map(),availableMonths=new Map();
  function sortedCatalog(){
-  if(!catalog)catalog=[...byId.values()].sort((a,b)=>displayDate(b,feed.preview===true).localeCompare(displayDate(a,feed.preview===true))||a.id.localeCompare(b.id));
+  if(!catalog)catalog=sortChitekoLatest(byId.values(),feed.preview===true);
   return catalog;
  }
  function getMonth(a){
@@ -174,7 +174,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   if(key==='report'){
    reportPanel.lang=reportLanguage;
    reportPanel.append(reportView);
-  }else if(newsDirty)renderNews();
+  }else if(newsDirty||(!feed.preview&&selection===null))renderNews();
  }
 
  function renderNews(){
@@ -332,18 +332,20 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
     empty.setAttribute('role','status');results.append(empty);return;
    }
    const grid=newsText('div','ctn-grid ctn-editorial-front');
-   let remaining=visible;
+   const preview=feed.preview===true;
+   let remaining=featured||expanded||preview?visible:sortChitekoLatest(visible);
    if(featured&&visible.length){
+    const top=rankChitekoTopStories(visible,preview);
     const lead=newsText('div','ctn-lead-layout');
-    lead.append(card(visible[0],'lead'));
-    const followups=visible.slice(1,4);
+    lead.append(card(top[0],'lead'));
+    const followups=top.slice(1,4);
     if(followups.length){
      const stack=newsText('div','ctn-followups');
      for(const a of followups)stack.append(card(a,'followup'));
      lead.append(stack);
     }
     grid.append(lead);
-    remaining=visible.slice(1+followups.length).sort((a,b)=>displayDate(b,feed.preview===true).localeCompare(displayDate(a,feed.preview===true))||a.id.localeCompare(b.id));
+    remaining=sortChitekoLatest(top.slice(1+followups.length),preview);
    }
    if(today)grid.append(today);
    if(grid.childElementCount)results.append(grid);
@@ -432,7 +434,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    stories=chitekoStories(nextFeed.articles).filter(a=>a.status!=='archived'&&!blocked.has(a.id));
    byId=new Map(chitekoStories([...stories,...nextFeed.archive]).filter(a=>!blocked.has(a.id)).map(a=>[a.id,a]));
    const projected=new Set(stories.map(a=>a.id));
-   stories.push(...[...byId.values()].filter(a=>a.status!=='archived'&&!projected.has(a.id)).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id)));
+   stories.push(...sortChitekoLatest([...byId.values()].filter(a=>a.status!=='archived'&&!projected.has(a.id)),nextFeed.preview===true));
    catalog=null;
    searchable.clear();monthCache.clear();availableMonths.clear();
    selection=null;
