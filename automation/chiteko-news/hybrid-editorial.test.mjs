@@ -334,7 +334,7 @@ test('strict Cloudflare parsing rejects duplicate verdicts and only repairs a wh
 test('measured accounting settles complete responses only, after durable reservation',async()=>{
  const provider={...providerConfig(env,now).cloudflare,measuredUsage:true};
  for(const answer of [{status:'ok',tokens:70,input:50,output:20},{status:'ok',tokens:70},
-  {status:'unavailable'},{status:'ok',tokens:70,input:15,output:20}]){
+  {status:'unavailable'},{status:'ok',tokens:70,input:15,output:20},{status:'ok',tokens:70,input:70,output:0}]){
   const {store}=setup();
   const result=await reservedEditorialCall({old:await store.read(),store,state:{version:1,usage:[],jobs:{},benchmark:{}},
    provider,key:'usage',prompt:{system:'',data:''},output:100,clock:()=>now,onReserve:()=>{},generate:async()=>{

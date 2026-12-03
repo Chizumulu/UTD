@@ -1171,3 +1171,20 @@ test('twenty registered matches retain canonical facts and plan keys across prom
   assert.equal(plan.key,fingerprint([NATIVE_VERSION,NATIVE_POLICY,entry.id,article.evidenceHash,article.ko,plan.facts]));
  }
 });
+
+test('modified audit evidence invalidates a preserved accepted copy without spending another request',async()=>{
+ const {store,next}=setup();
+ let ms=now;
+ await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,generate:async(p,prompt)=>{
+  ms+=61000;return ok(modelPromptPhase(prompt)==='draft'?native:audit());
+ }});
+ const saved=await store.read();
+ const task=saved.state.hybridEditorial.native.jobs[fixture.id];
+ assert.equal(task.phase,'accepted');
+ assert.match(task.auditBinding,/^[a-f0-9]{64}$/u);
+ task.audit.units[0].refs.reverse();
+ const retry=setup().next;
+ await improveNativeArticles({old:saved,next:retry,store,config,clock:()=>ms,generate:()=>assert.fail('accepted draft must not re-call')});
+ assert.equal(retry.hybridEditorial.native.jobs[fixture.id].phase,'fallback');
+ assert.deepEqual(retry.ledger.articles[0].article.ko,base.ko);
+});

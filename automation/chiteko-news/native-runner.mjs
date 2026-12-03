@@ -30,6 +30,9 @@ const repairBatch=task=>task.issues.slice(task.repairPatch?.length??0,(task.repa
 const usesCurrentModels=task=>['writer','continuation','editor','verifier'].every(role=>!task[role] || task.models?.[role]===models[task[role]]);
 const makeTask=plan=>({key:plan.key,phase:'draft',calls:[],policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION});
 const terminal=new Set(['published','fallback','accepted']);
+const auditBinding=(task,plan,copy)=>fingerprint([
+  plan.key,NATIVE_POLICY,AUDIT_PROTOCOL,copy,plan.facts,task.models?.verifier,task.audit
+]);
 const retryable=new Set(['unavailable','quota','reserved','deferred','invalid-response']);
 const maxAttempts=3;
 const retryDelay=attempt=>120000*2**Math.min(attempt-1,3);
@@ -209,6 +212,7 @@ function acceptResponse(task,phase,id,response,plan,{salvage=false}={}){
       return 'rejected';
     }
     task.audit=response.draft;
+    task.auditBinding=auditBinding(task,plan,copy);
     return 'accepted';
   }
   if(task.phase==='reaudit'){
@@ -362,7 +366,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       old=await commitEditorialState(store,old,state);
       report({event:'chiteko-native-attempt',scope,id,phase,provider,status:isAudit?'awaiting-deterministic':status,
         retryAt:call.retryAt??null,tokens:result.response.tokens??null,inputTokens:result.response.input??null,
-        outputTokens:result.response.output??null,
+        outputTokens:result.response.output??null,reserved:units,charged:result.charged,
         promptBytes:Buffer.byteLength(prompt.system)+Buffer.byteLength(prompt.data)+
           (prompt.schema?Buffer.byteLength(JSON.stringify(prompt.schema)):0),
         diagnostic:call.diagnostic??null,validation:call.validation??task.draftQuality??null});
@@ -415,7 +419,7 @@ export function restorePublicationTask(existing,plan,now){
   task.calls=[];
   task.startedAt=now;
   for(const key of ['reason','wait','reopenAt','pendingAudit','repairPatch','audit','verification','reverification','responseIssue',
-    'repairBase','repairRound','originalIssues','issues','retention','quality','editsAccepted'])delete task[key];
+    'repairBase','repairRound','auditBinding','originalIssues','issues','retention','quality','editsAccepted'])delete task[key];
   // A revised copy carries the original edit history. Resume its review on a
   // reliability-only upgrade; an evidence refresh must recheck the preserved original.
   const evidenceMatch=sameEvidence||
@@ -515,6 +519,7 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
       const copy=finished.revised||finished.original;
       // The deterministic check is replayed at the publication boundary.
       if(finished.key!==plan.key||finished.policy!==NATIVE_POLICY||finished.reliability!==RELIABILITY_VERSION||
+        (finished.auditBinding&&finished.auditBinding!==auditBinding(finished,plan,copy))||
         !finished.verifier||!finished.writer||!independent(finished.verifier,finished.writer,...(finished.writers??[]),finished.editor,
           ...(finished.editors??[]),finished.continuation)||
         finished.models?.verifier!==models[finished.verifier]||!finished.models?.writer||nativeQuality(copy,plan).reason||

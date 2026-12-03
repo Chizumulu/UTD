@@ -128,7 +128,7 @@ export async function reservedEditorialCall({old,store,state,provider,key,prompt
   const response=await generate(provider,prompt,output);
   const updated=stateOf(saved);
   finishReservation(updated,reservation,response,clock(),provider.limits,provider.measuredUsage);
-  return {old:saved,state:updated,response};
+  return {old:saved,state:updated,response,charged:updated.usage.find(row=>row.id===reservation.id).units};
 }
 
 function finishReservation(state,reservation,response,now,limits,measuredUsage=false) {
@@ -150,7 +150,7 @@ function finishReservation(state,reservation,response,now,limits,measuredUsage=f
   // A partial or uncertain response keeps its entire reservation. Charging an
   // overrun also keeps the existing provider pause, even with complete usage.
   if (measuredUsage && !usageExceeded && response.status==='ok' &&
-      [response.input,response.output,response.tokens].every(n=>Number.isSafeInteger(n)&&n>=0) &&
+      [response.input,response.output,response.tokens].every(n=>Number.isSafeInteger(n)&&n>0) &&
       response.tokens>0 && response.input+response.output===response.tokens) {
     row.units={input:response.input,output:response.output,tokens:response.tokens,
       neurons:row.provider==='cloudflare'?cloudflareNeurons(response.input,response.output):1};
