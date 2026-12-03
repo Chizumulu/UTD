@@ -25349,13 +25349,24 @@
   // Explicit opt-in only; no production flag is shipped in this PR.
   let chitekoPublicFeed=null, chitekoPublicLoader=null, chitekoPublicRequest=null;
   function publicChitekoEnabled() { return window.UTD_CHITEKO_PUBLIC_FEED_ENABLED===true; }
+  let chitekoPublicModule=null;
+  function loadChitekoPublicModule() {
+    if (!chitekoPublicModule) {
+      const version=ASSET_VERSIONS.chitekoNews||ASSET_VERSIONS.app||'preview';
+      chitekoPublicModule=import('./chiteko-public-feed.js?v='+encodeURIComponent(version)).catch(error=>{
+        chitekoPublicModule=null;
+        throw error;
+      });
+    }
+    return chitekoPublicModule;
+  }
   async function ensurePublicChitekoFeed() {
     if (!publicChitekoEnabled() || window.UTD_CHITEKO_NEWS_FEED) return;
     if (!chitekoPublicRequest) {
       chitekoPublicRequest=(async()=>{
         try {
           if (!chitekoPublicLoader) {
-            const {createPublicFeedLoader}=await import('./chiteko-public-feed.js?v='+encodeURIComponent(ASSET_VERSIONS.chitekoNews||ASSET_VERSIONS.app||'preview'));
+            const {createPublicFeedLoader}=await loadChitekoPublicModule();
             chitekoPublicLoader=createPublicFeedLoader();
           }
           chitekoPublicFeed=await chitekoPublicLoader.get();
@@ -25381,16 +25392,19 @@
     return chitekoPublicFeed.archive.find(a => a.id === id && a.hybridCopy === true) || null;
   }
 
-  let chitekoNewTimer=null;
-  function syncChitekoNewBadge(feed) {
+  let chitekoNewTimer=null,chitekoNewSync=0;
+  async function syncChitekoNewBadge(feed) {
+    const sync=++chitekoNewSync;
     clearTimeout(chitekoNewTimer);chitekoNewTimer=null;
-    const now=Date.now();let latest=0;
+    let latest=0;
     if(feed&&!feed.preview){
-      for(const a of [...feed.articles,...feed.archive]){
-        if(!a||a.status==='held'||a.status==='withdrawn')continue;
-        const stamp=a.firstPublishedAt??(!Object.hasOwn(a,'firstPublishedAt')?a.publishedAt:null);
-        const time=stamp?Date.parse(stamp):NaN;
-        if(Number.isFinite(time)&&time<=now&&now-time<86400000)latest=Math.max(latest,time+86400000);
+      const news=await loadChitekoPublicModule().catch(()=>null);
+      if(sync!==chitekoNewSync)return;
+      if(news){
+        const now=Date.now();
+        for(const article of [...feed.articles,...feed.archive]){
+          latest=Math.max(latest,news.newBadgeUntil(article,false,now));
+        }
       }
     }
     for(const button of document.querySelectorAll('#viewReportBtn,#moreSheetModal [data-view="report"]')){
@@ -25398,12 +25412,12 @@
       if(latest&&!badge){badge=document.createElement('span');badge.className='ctn-nav-new';badge.textContent='NEW';button.append(badge);}
       else if(!latest&&badge)badge.remove();
     }
-    if(latest)chitekoNewTimer=setTimeout(()=>syncChitekoNewBadge(readChitekoFeed()),Math.max(0,latest-now));
+    if(latest)chitekoNewTimer=setTimeout(()=>void syncChitekoNewBadge(readChitekoFeed()),Math.max(0,latest-Date.now()));
   }
   function syncChitekoNavigation() {
     const button = document.getElementById('viewReportBtn');
     const feed=readChitekoFeed();
-    syncChitekoNewBadge(feed);
+    void syncChitekoNewBadge(feed);
     const news = !!feed;
     const labels = news ? ['치테코 뉴스', 'Chiteko News'] : ['주차별 리포트', 'Weekly Report'];
     if (!button || button.dataset.ko === labels[0]) return;
