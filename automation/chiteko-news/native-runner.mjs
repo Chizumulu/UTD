@@ -128,6 +128,7 @@ function outputLimit(task,plan,id,publication=false){
 function acceptResponse(task,phase,id,response,plan,{salvage=false}={}){
   if(response.status!=='ok')return response.status;
   delete task.responseIssue;
+  delete task.repairLength;
   if(phase==='draft'||phase==='expand'){
     const partial=phase==='draft'&&splitReport(plan);
     const draft=phase==='expand'&&response.draft&&Object.keys(response.draft).length===1&&Array.isArray(response.draft.paragraphs)
@@ -163,36 +164,31 @@ function acceptResponse(task,phase,id,response,plan,{salvage=false}={}){
   }
   if(phase==='repair'){
     const baseCopy=task.repairBase??task.original, batch=repairBatch(task);
-    const partial=applyNativeEdits(baseCopy,batch,response.draft);
+    const accumulated=[...(task.repairPatch??[]),...(Array.isArray(response.draft?.edits)?response.draft.edits:[])];
+    const applied=task.issues.slice(0,accumulated.length);
+    const partial=applyNativeEdits(baseCopy,batch,response.draft)&&applyNativeEdits(baseCopy,applied,{edits:accumulated});
     if(!partial){
       task.responseIssue='invalid-targeted-edit';return 'invalid-response';
     }
     const priorUnits=new Map(articleUnits(baseCopy).map(u=>[u.id,u.text]));
-    const untouchedIssues=new Set(localNativeIssues(baseCopy,plan).filter(i=>!batch.some(b=>b.id===i.id)).map(i=>priorUnits.get(i.id)));
+    const untouchedIssues=new Set(localNativeIssues(baseCopy,plan).filter(i=>!applied.some(b=>b.id===i.id)).map(i=>priorUnits.get(i.id)));
     const partialUnits=new Map(articleUnits(partial).map(u=>[u.id,u.text]));
     if(localNativeIssues(partial,plan).some(i=>!untouchedIssues.has(partialUnits.get(i.id)))){
       task.responseIssue='edit-factual-conflict';return 'invalid-response';
     }
-    const accumulated=[...(task.repairPatch??[]),...response.draft.edits];
     if(accumulated.length<task.issues.length){
       task.repairPatch=accumulated;
       task.editors=[...new Set([...(task.editors??[]),id])];
       return 'accepted';
     }
-    const revised=applyNativeEdits(baseCopy,task.issues,{edits:accumulated});
+    const revised=partial;
     const quality=revised&&nativeQuality(revised,plan);
     if(!revised||quality.reason){
       task.responseIssue=quality?.reason??'invalid-targeted-edit';
-      return 'invalid-response';
-    }
-    const amendedIds=new Set(task.issues.map(issue=>issue.id));
-    const base=task.repairBase??task.original;
-    const before=new Map(articleUnits(base).map(unit=>[unit.id,unit.text]));
-    const remaining=new Set(localNativeIssues(base,plan)
-      .filter(issue=>!amendedIds.has(issue.id)).map(issue=>before.get(issue.id)));
-    const after=new Map(articleUnits(revised).map(unit=>[unit.id,unit.text]));
-    if(localNativeIssues(revised,plan).some(issue=>!remaining.has(after.get(issue.id)))){
-      task.responseIssue='edit-factual-conflict';
+      if(quality?.reason==='under-length'||quality?.reason==='over-length'){
+        task.repairLength={minimum:plan.minimum,maximum:plan.maximum,actual:quality.characters,
+          shortBy:Math.max(0,plan.minimum-quality.characters)};
+      }
       return 'invalid-response';
     }
     delete task.repairPatch;
@@ -365,7 +361,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       }
       const units=reserveUnits(config[provider],prompt,output);
       if(!fitsFreeLimit(config[provider],[],units,now)){
-        report({event:'chiteko-route-skipped',provider,phase,reason:'request-exceeds-free-budget',input:units.input,output:units.output});
+        report({event:'chiteko-route-skipped',id,provider,phase,reason:'request-exceeds-free-budget',reserved:units});
         continue;
       }
       fitsAccount=true;
@@ -393,7 +389,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
         const relevant=state.usage.filter(row=>providerFamily(row.provider)===providerFamily(provider));
         const next=Math.min(...relevant.flatMap(row=>[row.at+60000,row.at+DAY,row.at+DAY+3600000,row.pauseUntil,row.sharedPauseUntil??0]).filter(at=>at>now));
         if(Number.isFinite(next))retryAt=Math.min(retryAt??next,next);
-        report({event:'chiteko-route-skipped',provider,phase,reason:'free-budget-deferred',retryAt:Number.isFinite(next)?next:null});
+        report({event:'chiteko-route-skipped',id,provider,phase,reason:'free-budget-deferred',reserved:units,retryAt:Number.isFinite(next)?next:null});
         continue;
       }
       const result=await reservedEditorialCall({old,store,state,provider:config[provider],
@@ -429,7 +425,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       old=await commitEditorialState(store,old,state);
       report({event:'chiteko-native-attempt',scope,id,phase,provider,status:isAudit?'awaiting-deterministic':status,
         retryAt:call.retryAt??null,tokens:result.response.tokens??null,inputTokens:result.response.input??null,
-        outputTokens:result.response.output??null,reserved:units,charged:result.charged,
+        outputTokens:result.response.output??null,reserved:units,charged:result.charged,repairLength:task.repairLength??null,
         promptBytes:Buffer.byteLength(prompt.system)+Buffer.byteLength(prompt.data)+
           (prompt.schema?Buffer.byteLength(JSON.stringify(prompt.schema)):0),
         diagnostic:call.diagnostic??null,validation:call.validation??task.draftQuality??null});
@@ -469,10 +465,51 @@ export function rewriteSummary(rows){
     qualifiedShortCurrent:rate(qualified,'current'),majorEvidenceExceptions:major.length-qualified.length};
 }
 
+// Repair only a missing boundary immediately before an unchanged, protected unit.
+export function restoreMissingRepairBoundary(task,plan){
+  if(task.phase!=='fallback'||task.reason!=='unaffected-copy-changed'||task.boundaryRestored||
+    !task.original||!task.revised||!task.originalIssues?.length)return null;
+  const disputed=new Set(task.originalIssues.map(issue=>issue.id));
+  const original=articleUnits(task.original);
+  const revised=structuredClone(task.revised);
+  const present=new Set(articleUnits(revised).map(unit=>unit.text));
+  let changed=false;
+  for(let i=1;i<original.length;i++){
+    const unit=original[i],prior=original[i-1];
+    if(unit.paragraph===undefined||unit.paragraph!==prior.paragraph||disputed.has(unit.id)||
+      !disputed.has(prior.id)||present.has(unit.text))continue;
+    const paragraph=revised.paragraphs[unit.paragraph];
+    const index=paragraph?.indexOf(unit.text)??-1;
+    if(index<2||paragraph.indexOf(unit.text,index+1)!==-1||!/\s/u.test(paragraph[index-1]))continue;
+    const left=paragraph.slice(0,index).trimEnd();
+    if(/[.!?。！？]$/u.test(left))continue;
+    revised.paragraphs[unit.paragraph]=left+'.'+paragraph.slice(left.length);
+    changed=true;
+  }
+  if(!changed||nativeQuality(revised,plan).reason||localNativeIssues(revised,plan).length)return null;
+  const retention=compareNativeCopies(task.original,revised,task.originalIssues);
+  if(retention.preserved!==retention.unchallenged||retention.paragraphsBefore!==retention.paragraphsAfter)return null;
+  return {...task,phase:'reaudit',reason:null,wait:undefined,revised,boundaryRestored:true,
+    boundaryPrevious:{revised:task.revised,reverification:task.reverification??null},auditBinding:undefined};
+}
+
+function recheckSavedRepairs(task,plan){
+  if(task.phase!=='repair'||!task.repairPatch?.length||task.supersededRepairPatch)return task;
+  const invalid=new Set();
+  for(const edit of task.repairPatch){
+    if(edit.text!==null&&localNativeIssues({title:edit.text,subtitle:'',paragraphs:[]},plan).length)invalid.add(edit.id);
+  }
+  if(!invalid.size)return task;
+  const kept=task.repairPatch.filter(edit=>!invalid.has(edit.id));
+  const completed=new Set(kept.map(edit=>edit.id));
+  return {...task,issues:[...task.issues.filter(issue=>completed.has(issue.id)),...task.issues.filter(issue=>!completed.has(issue.id))],
+    supersededRepairPatch:task.repairPatch,repairPatch:kept,wait:undefined};
+}
+
 export function restorePublicationTask(existing,plan,now){
   if(!existing)return makeTask(plan);
   const sameEvidence=existing.key===plan.key&&existing.policy===NATIVE_POLICY;
-  if(sameEvidence&&existing.reliability===RELIABILITY_VERSION&&existing.phase!=='fallback')return existing;
+  if(sameEvidence&&existing.reliability===RELIABILITY_VERSION&&existing.phase!=='fallback')return recheckSavedRepairs(existing,plan);
   const task={...existing,key:plan.key,policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION};
   if(sameEvidence&&usesCurrentModels(task)&&task.phase!=='fallback')return task;
   // The previous copy remains the repair base even when evidence or the model route changes.
@@ -521,16 +558,18 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
       }
       return {entry,plan};
     })
-    .filter(({entry,plan})=>plan&&entry.hybrid?.edition!==NATIVE_VERSION&&
+    .map(row=>({...row,boundaryRecovery:row.plan&&jobs[row.entry.id]?.key===row.plan.key&&
+      jobs[row.entry.id]?.policy===NATIVE_POLICY?restoreMissingRepairBoundary(jobs[row.entry.id],row.plan):null}))
+    .filter(({entry,plan,boundaryRecovery})=>plan&&entry.hybrid?.edition!==NATIVE_VERSION&&
       !(jobs[entry.id]?.key===plan.key&&jobs[entry.id]?.policy===NATIVE_POLICY&&
         jobs[entry.id]?.reliability===RELIABILITY_VERSION&&
-        (jobs[entry.id].phase==='published'||jobs[entry.id].phase==='fallback'&&
+        (jobs[entry.id].phase==='published'||!boundaryRecovery&&jobs[entry.id].phase==='fallback'&&
           (!jobs[entry.id].reopenAt||jobs[entry.id].reopenAt>now))));
   const queues={publication:[],deterministic:[],correction:[],'independent-audit':[],writing:[]};
   const readyQueues=Object.fromEntries(Object.keys(queues).map(stage=>[stage,[]]));
   for(const row of work){
     const existing=jobs[row.entry.id];
-    row.task=restorePublicationTask(existing,row.plan,now);
+    row.task=row.boundaryRecovery??restorePublicationTask(existing,row.plan,now);
     const stage=queueStage(row.task.phase)??'writing';
     queues[stage].push(row);
     // After all routes have been inspected, respect the saved retry time.
