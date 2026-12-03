@@ -72,6 +72,7 @@ jobs:
       - name: Verify activation marker
         run: node -e "const c=require('./chiteko-news-enabled.json');if(c.version!==1||c.enabled!==true||Object.keys(c).length!==2)process.exit(1)"
       - name: Run durable publication cycle
+        id: publication
         env:
           CHITEKO_NEWS_ENABLED: ${{ vars.CHITEKO_NEWS_ENABLED }}
           CHITEKO_STATE_REPO: ${{ vars.CHITEKO_STATE_REPO }}
@@ -100,3 +101,6 @@ jobs:
           CHITEKO_EXTERNAL_TICK_ENABLED: ${{ vars.CHITEKO_EXTERNAL_TICK_ENABLED }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node automation/chiteko-news/run-production.mjs
+      - name: Confirm external publication cycle completed
+        if: inputs.source == 'external' && github.actor == 'github-actions[bot]' && steps.publication.outputs.cycle_complete == 'true'
+        run: node -e "console.log('External publication cycle completed')"

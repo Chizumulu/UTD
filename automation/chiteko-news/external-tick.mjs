@@ -4,7 +4,7 @@ const classify=status=>({401:'authentication',403:'permission-or-rate-limit',404
 
 export async function externalTick(token,{fetcher=fetch,now=Date.now()}={}){
  if(!token)return {status:'authentication'};
- const init={headers:{accept:'application/vnd.github+json',authorization:'Bearer '+token},redirect:'error'};
+ const init={headers:{accept:'application/vnd.github+json','content-type':'application/json',authorization:'Bearer '+token},redirect:'error'};
  const request=(path,extra={})=>fetcher(workflow+path,{...init,...extra,signal:AbortSignal.timeout(10000)});
  try{
   const breakerUrl=workflow.replace('chiteko-news-production.yml','chiteko-external-tick.yml')+'/runs?branch=main&event=workflow_dispatch&status=completed&per_page=6';
@@ -14,7 +14,7 @@ export async function externalTick(token,{fetcher=fetch,now=Date.now()}={}){
   if(!Array.isArray(recentTicks))return {status:'incomplete-evidence'};
   const failures=recentTicks.filter(run=>['success','failure'].includes(run.conclusion)).slice(0,3);
   if(failures.length===3&&failures.every(run=>run.conclusion==='failure')&&
-     Math.floor(now/3600000)===Math.floor(Date.parse(failures[2].updated_at)/3600000) && new Date(now).getUTCMinutes()>=10)return {status:'circuit-open'};
+     Math.floor(now/3600000)===Math.floor(Date.parse(failures[2].updated_at)/3600000))return {status:'circuit-open'};
   // Query active states individually so that long-running jobs cannot disappear behind a page of completions.
   for(const status of ['in_progress','queued','waiting','pending','requested']){
    const response=await request('/runs?branch=main&per_page=1&status='+status);
