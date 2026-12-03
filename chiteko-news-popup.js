@@ -340,7 +340,17 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
   .sort((a,b)=>Number(!!b.club)-Number(!!a.club));
  const scoreboard=Array.isArray(matchday?.results);
  const hasMatchday=results.length>0||dayRows.length>0;
- const featured=()=>automatic?freshPopupStories(feed,history,preview):feed;
+ const freshStories=()=>freshPopupStories(feed,history,preview);
+ function popupStories(){
+  const rows=feed.slice(0,8);
+  if(!automatic)return rows;
+  const fresh=freshStories();
+  // Keep the feed ranking and leave one slot for a new story if none made the cut.
+  if(fresh.length&&!fresh.some(article=>rows.includes(article))){
+   return [...rows.slice(0,7),fresh[0]];
+  }
+  return rows;
+ }
  const handle=newsText('div','ctn-sheet-handle');handle.setAttribute('aria-hidden','true');
  enableSheetSwipe(handle,dialog);
  let stopPaging;
@@ -377,7 +387,7 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
   if(mode==='feed'&&hasMatchday){
    content.append(scoreboard?renderPopupScoreboard(matchday,results,dayRows,lang,shortNames):todaySection(true));
   }
-  const list=mode==='all'?chitekoStories([...feed,...history]):featured().slice(0,8);
+  const list=mode==='all'?chitekoStories([...feed,...history]):popupStories();
   if(mode!=='feed'||list.length||!hasMatchday)content.append(heading);
   if(mode==='detail'){
    content.prepend(newsButton('ctn-back','‹ '+t.back,()=>{mode='feed';selected=null;render();root.querySelector('.ctn-content-title')?.focus();}));
@@ -407,7 +417,7 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
  return {dialog,async open(){if(disposed)throw Error('Disposed');if(!ready)await loaded;if(disposed)throw Error('Disposed');if(dialog.open)return true;
   // Native modal handles inert background, Tab and Escape. Never stack over existing notices.
-  if((typeof canOpen==='function'&&!canOpen())||(!featured().length&&!hasMatchday&&(automatic||matchday!==null))||document.querySelector('dialog[open]')||[...document.querySelectorAll('.modal-overlay')].some(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'))return false;
+  if((typeof canOpen==='function'&&!canOpen())||(!hasMatchday&&(automatic?!freshStories().length:matchday!==null&&!feed.length))||document.querySelector('dialog[open]')||[...document.querySelectorAll('.modal-overlay')].some(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'))return false;
   opener=document.activeElement;mode='feed';selected=null;render();if(!dialog.isConnected)document.body.append(dialog);dialog.showModal();root.querySelector('.ctn-close').focus();return true;},
   close(){if(dialog.open)dialog.close();},setLanguage(value){lang=value==='en'?'en':'ko';if(dialog.open){render();root.querySelector('.ctn-close').focus();}},
   setArticles(next,nextArchive=next){feed=chitekoStories(next).filter(a=>a.status!=='archived');history=chitekoStories(nextArchive);if(dialog.open){render();root.querySelector('.ctn-close').focus();}},

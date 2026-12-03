@@ -777,28 +777,32 @@ try{
    const row={homeEn:'Raiply FC',awayEn:'Jenda United FC',labelKo:'리그',labelEn:'League',timeKo:'22:00 KST',timeEn:'15:00 CAT'};
    const result={...row,score:[2,1]};
    const live={...row,score:[1,0],live:true};
+   const ranked=[stale,...Array.from({length:8},(_,index)=>({...stale,id:'ranked:'+index}))];
    const data=[];
    for(let bits=0;bits<8;bits++){
-    const popup=createChitekoNewsPopup({automatic:true,articles:[stale,unverified,legacy,future],archive:bits&4?[fresh]:[],
+    const popup=createChitekoNewsPopup({automatic:true,articles:ranked,archive:bits&4?[fresh]:[],
      matchday:{date:'2026-12-04',yesterday:'2026-12-03',matches:bits&1?[row,live,result]:[],results:bits&2?[result]:[]}});
     const open=await popup.open(),d=popup.dialog;
     data.push({open,groups:d.querySelectorAll('.ctn-score-group').length,stories:d.querySelectorAll('.ctn-popup-story').length,
+     older:d.querySelectorAll('.ctn-popup-story:not(:has(.ctn-new-badge))').length,
      heading:!!d.querySelector('.ctn-content-title'),states:[...d.querySelectorAll('.ctn-score-status')].map(el=>el.textContent)});
     popup.destroy();
    }
    return {data,beforeExpiry:freshPopupStories([edge],[],false,now).length,
     expire:freshPopupStories([edge],[],false,now+1).length,
     preview:freshPopupStories([fresh],[],true,now).length,
+    unverified:freshPopupStories([unverified,legacy,future],[],false,now).length,
     todayBefore:newsHideUntil('today',now-1),todayAt:newsHideUntil('today',now),now};
   });
   for(const [bits,row] of matrix.data.entries()){
    assert.equal(row.open,bits!==0);
    assert.equal(row.groups,Number(!!(bits&1))+Number(!!(bits&2)));
-   assert.equal(row.stories,Number(!!(bits&4)));
-   assert.equal(row.heading,!!(bits&4));
+   assert.equal(row.stories,bits?8:0);
+   assert.equal(row.older,bits?(bits&4?7:8):0);
+   assert.equal(row.heading,bits!==0);
    if(bits&1)assert.deepEqual(row.states.slice(-3),['예정','진행 중','종료']);
   }
-  assert.equal(matrix.beforeExpiry,1);assert.equal(matrix.expire,0);assert.equal(matrix.preview,0);
+  assert.equal(matrix.beforeExpiry,1);assert.equal(matrix.expire,0);assert.equal(matrix.preview,0);assert.equal(matrix.unverified,0);
   assert.equal(matrix.todayBefore,matrix.now);assert.equal(matrix.todayAt,matrix.now+86400000);
   await page.close();results.push({automaticCombinations:8,publicationBoundary:true,kstMidnight:true});
  }
