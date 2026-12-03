@@ -544,7 +544,7 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
     }
   }
   if(scanned){
-    for(const id of staged)jobs[id].phase='published';
+    if(!recoveryScheduling)for(const id of staged)jobs[id].phase='published';
     next.hybridEditorial=state;
   }
   const deferred=work.filter(({entry,task})=>{

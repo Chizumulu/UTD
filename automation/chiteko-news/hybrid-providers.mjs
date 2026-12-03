@@ -29,7 +29,7 @@ export function providerConfig(env, now = Date.now()) {
       {...project,...Object.fromEntries(Object.entries(caps.gemini).map(([key,max])=>[key,Math.min(max,project[key])])),
         model:editorialModels[id]} : null)) : confirmed?.[id];
     const family=providerFamily(id);
-    const shared=confirmed?.geminiShared??geminiSharedCaps;
+    const shared=confirmed?.geminiShared??(env.CHITEKO_EDITORIAL_MEASURED_USAGE==='true'?project:geminiSharedCaps);
     if(family==='gemini'&&(project?.model!==models.gemini||project?.free!==true||project?.exclusive!==true||
       !(Date.parse(project.expiresAt)>now&&Date.parse(project.expiresAt)<=now+30*DAY)||
       Object.keys(geminiSharedCaps).some(k=>!Number.isSafeInteger(shared[k])||shared[k]<1)))return [];

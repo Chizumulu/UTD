@@ -9,6 +9,7 @@ export async function inspectPublicationSchedule({token,fetcher=fetch,now=Date.n
   if(!Array.isArray(result.workflow_runs))return {status:'unavailable'};
   const primary=scheduleHealth(result.workflow_runs,now);
   if(process.env.CHITEKO_EXTERNAL_TICK_ENABLED!=='true')return primary;
+  try{
   const externalResponse=await fetcher(url.replace('event=schedule','event=workflow_dispatch'),{headers:{accept:'application/vnd.github+json',authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(10000),cache:'no-store'});
   if(!externalResponse.ok)return {...primary,external:'unavailable'};
   const externalRuns=(await externalResponse.json()).workflow_runs;
@@ -32,5 +33,6 @@ export async function inspectPublicationSchedule({token,fetcher=fetch,now=Date.n
   return {...primary,status:recent?'recent':primary.status,primary:primary.status,
    external:recent?'recent':external.length?'stale-or-failed':'no-evidence',
    lastVerifiedExternalCompletion:recent?last.updated_at:null,consecutiveExternalFailures:failures<0?external.length:failures};
+  }catch{return {...primary,external:'unavailable'};}
  }catch{return {status:'unavailable'};}
 }
