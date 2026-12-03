@@ -421,6 +421,10 @@
       "Show less": "Onetsani zochepa", "Show all": "Onetsani zonse", "Hide": "Bisani", "Details": "Zambiri", "View Details": "Onani Zambiri",
       "Reset": "Yambanso", "Reset all": "Yambitsaninso zonse", "None": "Palibe", "None yet": "Palibe panobe", "TBD": "ISANAMVEKE", "TBA": "ISANAMVEKE", "TBC": "ISANATSIMIKIZIKE",
       "Date TBD": "Tsiku silinadziwike", "Upcoming": "Akubwera", "Current": "Pano", "NOW": "TSOPANO", "TODAY": "LERO", "KICK-OFF!": "ZAYAMBA!", "D-DAY": "TSIKU LOFUNIKA",
+      "Kickoff": "Nthawi yoyambira", "Time TBD": "Nthawi sinadziwike", "Venue": "Bwalo", "Venue TBD": "Bwalo silinadziwike",
+      "Venue type TBD": "Mtundu wa bwalo sunadziwike", "Neutral venue": "Bwalo losakondera", "Home & away": "Kwawo ndi kunja",
+      "HOME": "KWAWO", "AWAY": "KUNJA", "Match weather": "Nyengo ya masewera", "Unconfirmed": "Sizinatsimikizike", "At kickoff": "Poyambira masewera",
+      "FT": "Athatha", "Live": "Akuchitika", "Postponed": "Aimitsidwa kaye", "Forfeit": "Wasiya", "Awaiting result": "Tikudikira zotsatira", "Last known": "Zomwe zinadziwika komaliza",
       // --- 예측 / 시뮬레이션 ---
       "Middle 80% of simulated outcomes": "Pakati pa 80% ya zotsatira zoyerekeza", "Simulations:": "Kuyerekeza:", "Remaining fixtures:": "Masewera otsala:",
       "already above the safety line": "ali kale pamwamba pa mzere wa chitetezo", "Chizumulu": "Chizumulu", "(vs. median)": "(poyerekeza ndi pakati)",
