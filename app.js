@@ -22787,7 +22787,30 @@
   }
 
   // 위에서 찾은 이전 맞대결 목록을 예쁜 카드 목록 + 승무패 요약으로 렌더링합니다(항상 펼쳐진 상태).
-  function priorMeetingsSectionHtml(prior) {
+  // Presentation only: preserve the full text and use a known short name when available.
+  function mcBroadcastTeamHtml(name, teamEn = '') {
+    const full = String(name || '');
+    const aliases = Object.entries(HIST_TEAM_EN).map(([ko, en]) => isKorean ? ko : en)
+      .sort((a, b) => b.length - a.length);
+    const short = aliases.find(a => full === a || full.startsWith(a + ' ')) || full;
+    const matches = leagueData.filter(t => {
+      const n = isKorean ? t.nameKo : t.nameEn;
+      return n === full || n === short || n.startsWith(short + ' ');
+    });
+    const logo = getTeamLogo(teamEn || (matches.length === 1 ? matches[0].nameEn : ''));
+    return `<span class="mc-record-team" title="${escapeHtml(full)}">${logo ? `<img class="mc-record-crest" src="${escapeHtml(logo)}" alt="" loading="lazy">` : ""}<span>${escapeHtml(short)}${short !== full ? `<span class="mc-record-long">${escapeHtml(full.slice(short.length))}</span>` : ""}</span></span>`;
+  }
+
+  function mcBroadcastHistoricalScoreHtml(score) {
+    const text = String(score || '');
+    // Only separate a clearly recorded numeric score. Preserve all other
+    // result strings, including winner-only and unresolved results, verbatim.
+    const m = text.match(/^(.+?) (\d+ *: *\d+) (.+?)( \(.+\))?$/u);
+    if (!m) return escapeHtml(text);
+    return `<span class="mc-record-line">${mcBroadcastTeamHtml(m[1])} <strong class="mc-record-score">${escapeHtml(m[2])}</strong> ${mcBroadcastTeamHtml(m[3])}</span>${m[4] ? `<span class="mc-record-status">${escapeHtml(m[4])}</span>` : ""}`;
+  }
+
+  function priorMeetingsSectionHtml(prior, broadcast = false) {
     if (!prior || !prior.list || !prior.list.length) return '';
     const list = prior.list;
     const wdlLabel = { W: isKorean ? '승' : 'W', D: isKorean ? '무' : 'D', L: isKorean ? '패' : 'L' };
@@ -22805,7 +22828,7 @@
           <span class="mc-prior-badge mc-prior-badge-${r.toLowerCase()}">${wdlLabel[r]}</span>
           <div class="mc-prior-row-main">
             <span class="mc-prior-comp">${escapeHtml(!isKorean && h.compEn ? h.compEn : formatCompLabel(h.comp))}</span>
-            <span class="mc-prior-score">${escapeHtml(!isKorean && h.scoreEn ? h.scoreEn : translateHistScore(h.score))}${forfeitTag}</span>
+            <span class="mc-prior-score">${broadcast ? mcBroadcastHistoricalScoreHtml(!isKorean && h.scoreEn ? h.scoreEn : translateHistScore(h.score)) : escapeHtml(!isKorean && h.scoreEn ? h.scoreEn : translateHistScore(h.score))}${forfeitTag}</span>
           </div>
         </div>`;
     }).join('');
@@ -22823,6 +22846,10 @@
           <span class="mc-prior-wdl-item mc-prior-wdl-d"><b>${d}</b>${wdlLabel.D}</span>
           <span class="mc-prior-wdl-item mc-prior-wdl-l"><b>${l}</b>${wdlLabel.L}</span>
         </div>
+        ${broadcast ? `<div class="mc-record-basis">${isKorean ? '치주물루 기준' : 'Chizumulu perspective'}</div>
+        <div class="mc-record-wdl-bar" aria-hidden="true">
+          <span class="mc-record-w" style="flex:${w}"></span><span class="mc-record-d" style="flex:${d}"></span><span class="mc-record-l" style="flex:${l}"></span>
+        </div>` : ''}
         <div class="mc-prior-list">${rows}</div>
       </div>`;
   }
@@ -22883,7 +22910,7 @@
         : mineFirst ? (isKorean ? '치주물루 홈' : 'Chizumulu at home')
         : (isKorean ? '치주물루 원정' : 'Chizumulu away');
       return `<div class="cup-prediction-scenario" data-cup-prediction-side="${side}">
-        <div class="cup-prediction-label">${label} · ${isKorean ? '예상' : 'Predicted'} ${reverse ? opponentGoals : mineGoals}–${reverse ? mineGoals : opponentGoals}</div>
+        <div class="cup-prediction-label">${label} · ${isKorean ? '예상' : 'Predicted'} ${fixtureOrder ? `<span class="mc-cup-forecast-score">${reverse ? opponentGoals : mineGoals}–${reverse ? mineGoals : opponentGoals}</span>` : `${reverse ? opponentGoals : mineGoals}–${reverse ? mineGoals : opponentGoals}`}</div>
         ${mcAiProbBarHtml(displayOdds, leftName, rightName, true)}
       </div>`;
     }).join('');
@@ -22939,11 +22966,13 @@
       <div class="mc-ai-block">
         <div class="mc-ai-header">
           <span class="mc-ai-badge lbl" data-en="AI Prediction" data-ko="AI 예측">${isKorean ? 'AI 예측' : 'AI Prediction'}</span>
-          <span class="mc-ai-score">${scoreTxt}</span>
+          ${collapsible ? '' : `<span class="mc-ai-score">${scoreTxt}</span>`}
         </div>
+        ${collapsible ? `<div class="mc-forecast-caption">${isKorean ? '예상 스코어' : 'Predicted score'}</div>
+        <div class="mc-forecast-score">${mcBroadcastTeamHtml(homeName, homeEn)} <span class="mc-ai-score">${scoreTxt}</span> ${mcBroadcastTeamHtml(awayName, awayEn)}</div>` : ''}
         ${mcAiProbBarHtml(pred, homeShort, awayShort)}
         <div class="mc-ai-xg">${xgTxt}</div>
-        ${collapsible ? `<details><summary>${isKorean ? "상세 예측 분석" : "Prediction analysis"}</summary>` : ""}
+        ${collapsible ? `<details class="mc-forecast-details"><summary>${isKorean ? "상세 예측 분석" : "Prediction analysis"}</summary>` : ""}
         <ul class="mc-ai-text">
           ${narrative.map(l => `<li>${l}</li>`).join('')}
         </ul>
@@ -23159,8 +23188,6 @@
       h2hHtml = '<div class="mc-h2h-list">' + meetings.map(mt => {
         const isThis = !leagueReference && mt.roundKey === roundKey;
         const wkLbl = isKorean ? wkKo(mt.weekNum) : wkEn(mt.weekNum, 'Week', ' ');
-        const hName = escapeHtml(isKorean ? mt.homeKo : mt.homeEn);
-        const aName = escapeHtml(isKorean ? mt.awayKo : mt.awayEn);
         const mid = mt.played
           ? `${mt.homeScore} : ${mt.awayScore}`
           : (mt.postponed ? (isKorean ? '일정 미정' : 'TBC') : (isKorean ? '예정' : 'Upcoming'));
@@ -23169,7 +23196,7 @@
           : '';
         const inner = `
           <span class="mc-h2h-week">${wkLbl}${hereTag}</span>
-          <span class="mc-h2h-score">${hName} ${mid} ${aName}</span>`;
+          <span class="mc-h2h-score mc-record-line">${mcBroadcastTeamHtml(isKorean ? mt.homeKo : mt.homeEn, mt.homeEn)} <strong class="mc-record-score">${mid}</strong> ${mcBroadcastTeamHtml(isKorean ? mt.awayKo : mt.awayEn, mt.awayEn)}</span>`;
         return isThis
           ? `<div class="mc-h2h-note mc-h2h-row is-current">${inner}</div>`
           : `<button type="button" class="mc-h2h-note mc-h2h-row" data-rel="week" data-week="${mt.weekNum}">${inner}</button>`;
@@ -23240,7 +23267,7 @@
             <div class="mc-form-title">${meetingsLabel[isKorean ? 0 : 1]}</div>
             ${h2hHtml}
           </div>
-          ${priorMeetingsSectionHtml(getPastSeasonMeetingsForMatch(homeEn, homeKo, awayEn, awayKo, roundKey))}
+          ${priorMeetingsSectionHtml(getPastSeasonMeetingsForMatch(homeEn, homeKo, awayEn, awayKo, roundKey), true)}
 
         </div>
       </div>
@@ -23289,7 +23316,7 @@
     if (!el || !mcTitleImpactStillShown(homeEn, awayEn)) return;
     const id = whatIfFixtureId(homeEn, awayEn);
     const entry = matchTitleImpactCache[id];
-    const titleKo = '이 경기 결과별 우승 확률', titleEn = 'Title Chance by Result';
+    const titleKo = '경기 결과별 우승 확률', titleEn = 'Title Chance by Result';
     const head = `<div class="mc-form-title lbl" data-en="${titleEn}" data-ko="${titleKo}">${isKorean ? titleKo : titleEn}</div>`;
     const isMineMatch = homeEn === WHATIF_MY_TEAM_EN || awayEn === WHATIF_MY_TEAM_EN;
     const msg = (ko, en, spin) => `${head}<div class="mc-ti-msg">${spin ? '<span class="predict-spinner"></span>' : ''}<span>${isKorean ? ko : en}</span></div>`;
@@ -23297,7 +23324,7 @@
     const runBtn = (ko, en) => `<button type="button" class="wi-run mc-ti-run" id="mcTitleImpactRun">${isKorean ? ko : en}</button>`;
     // 아직 계산 전(모달을 열기만 한 상태): 시뮬레이션은 버튼을 눌렀을 때만 시작합니다.
     if (!entry) {
-      el.innerHTML = `${head}<p class="mc-ti-idle">${isKorean ? (isMineMatch ? '이 경기의 승/무/패와 점수차(1골 차·2골 차 이상)에 따라 치주물루 우승 확률이 얼마나 달라지는지 계산해 볼 수 있어요.' : '이 경기의 승/무/패에 따라 치주물루 우승 확률이 얼마나 달라지는지 계산해 볼 수 있어요.') : (isMineMatch ? "See how the result and goal margin of this match change Chizumulu's title chance." : "See how each result of this match changes Chizumulu's title chance.")}</p>${runBtn('결과 예측하기', 'Predict outcomes')}`;
+      el.innerHTML = `${head}<p class="mc-ti-idle">${isKorean ? (isMineMatch ? '승·무·패와 점수차(1골 차·2골 차 이상)별 치주물루 우승 확률 변화' : '승·무·패별 치주물루 우승 확률 변화') : (isMineMatch ? "See how the result and goal margin of this match change Chizumulu's title chance." : "See how each result of this match changes Chizumulu's title chance.")}</p>${runBtn('결과 예측하기', 'Predict outcomes')}`;
       return;
     }
     if (entry.failed) {

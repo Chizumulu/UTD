@@ -22928,3 +22928,78 @@ button.match-status:focus-visible {
 }
 #matchCompareBody .mc-stat-label { white-space: normal; }
 #matchCompareBody .mc-ai-prob-label { overflow-wrap: anywhere; }
+
+/* Sports Broadcast 1.1: lower panels only, preserve shared renderers. */
+#matchCompareBody .mc-broadcast-records { align-items: start; gap: 14px; }
+#matchCompareBody .mc-broadcast-records > .mc-col-ai,
+#matchCompareBody .mc-broadcast-records > .mc-compare-meet,
+#matchCompareBody .mc-broadcast-records > .cup-match-prediction {
+  min-width: 0; background: var(--color-surface); border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md); padding: 10px; margin: 0;
+}
+#matchCompareBody .mc-col-ai > .mc-ai-block { background: transparent; border: 0; padding: 0; margin: 0; }
+#matchCompareBody .mc-col-ai .mc-ai-header,
+#matchCompareBody .mc-compare-meet .mc-h2h-block > .mc-form-title,
+#matchCompareBody .mc-broadcast-records > .cup-match-prediction .cup-prediction-head {
+  background: var(--color-navy); color: #fff; border-radius: 5px;
+  min-height: 32px; padding: 7px 9px; margin: 0 0 10px; text-align: center;
+  justify-content: center; font-weight: 700;
+}
+#matchCompareBody .mc-col-ai .mc-ai-badge,
+#matchCompareBody .mc-broadcast-records > .cup-match-prediction .cup-prediction-head strong,
+#matchCompareBody .mc-broadcast-records > .cup-match-prediction .cup-prediction-head span { color: #fff; }
+#matchCompareBody .mc-forecast-caption { text-align:center; font-size:var(--fs-xs); color:var(--color-text-muted); }
+#matchCompareBody .mc-forecast-score, #matchCompareBody .mc-record-line {
+  display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  gap: 6px; align-items: center; width: 100%; text-align: center; min-width: 0;
+}
+#matchCompareBody .mc-forecast-score { margin: 5px 0 12px; }
+#matchCompareBody .mc-forecast-score .mc-ai-score { background: transparent; padding: 2px 4px; white-space: nowrap; }
+#matchCompareBody .mc-record-team { display:flex; align-items:center; justify-content:center; gap:4px; min-width:0; font-size:var(--fs-xs); font-weight:700; overflow-wrap:anywhere; }
+#matchCompareBody .mc-record-crest { width:20px; height:20px; object-fit:contain; flex:0 0 20px; }
+#matchCompareBody .mc-forecast-score .mc-record-team { flex-direction: column; }
+#matchCompareBody .mc-forecast-score .mc-record-crest { width:38px; height:38px; flex-basis:38px; }
+#matchCompareBody .mc-record-long { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+#matchCompareBody .mc-record-score { font-size:var(--fs-md); font-weight:800; font-variant-numeric:tabular-nums; color:var(--color-text-darkest); text-align:center; }
+#matchCompareBody .mc-record-status { display:block; text-align:center; font-size:var(--fs-2xs); color:var(--color-text-muted); }
+#matchCompareBody .mc-ai-prob-labels { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; }
+#matchCompareBody .mc-ai-prob-label { min-width:0; }
+#matchCompareBody .mc-ai-prob-label b { display:block; font-size:var(--fs-md); margin:0; font-variant-numeric:tabular-nums; }
+#matchCompareBody .mc-ai-prob-label-home b { color:var(--color-teal-dark); }
+#matchCompareBody .mc-ai-prob-label-away b { color:var(--color-red-text); }
+#matchCompareBody .mc-forecast-details { border-top:1px solid var(--color-border-light); margin-top:10px; }
+#matchCompareBody .mc-forecast-details summary { list-style:none; display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:40px; color:var(--color-brand-text); padding:8px 2px; font-size:var(--fs-sm); }
+#matchCompareBody .mc-forecast-details summary::-webkit-details-marker { display:none; }
+#matchCompareBody .mc-forecast-details summary::after { content:""; width:8px; height:8px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); margin-right:5px; flex-shrink:0; }
+#matchCompareBody .mc-forecast-details[open] summary::after { transform:rotate(225deg); }
+#matchCompareBody .mc-forecast-details summary:focus-visible { outline:2px solid var(--color-teal); outline-offset:2px; }
+#matchCompareBody .mc-title-impact { border-top:1px solid var(--color-border-light); padding-top:10px; margin-top:6px; min-width:0; }
+#matchCompareBody .mc-title-impact .mc-ti-idle { line-height:1.45; text-align:center; }
+#matchCompareBody .mc-title-impact .mc-ti-run { min-height:40px; }
+#matchCompareBody .mc-h2h-list { gap:4px; }
+#matchCompareBody .mc-h2h-row { background:var(--color-bg-stripe); border:0; border-radius:5px; padding:7px 6px; min-height:44px; }
+#matchCompareBody .mc-h2h-row.is-current { box-shadow:inset 0 0 0 1.5px var(--color-teal-dark); }
+#matchCompareBody .mc-prior-block { margin-top:12px; padding-top:10px; }
+#matchCompareBody .mc-prior-header { flex-wrap:wrap; margin-bottom:4px; }
+#matchCompareBody .mc-prior-wdl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin-bottom:4px; }
+#matchCompareBody .mc-prior-wdl-item { flex-direction:column; align-items:center; gap:0; }
+#matchCompareBody .mc-prior-wdl-item b { font-size:clamp(22px,3vw,30px); line-height:1.1; font-variant-numeric:tabular-nums; }
+#matchCompareBody .mc-record-basis { font-size:var(--fs-2xs); color:var(--color-text-muted); text-align:center; margin-bottom:6px; }
+#matchCompareBody .mc-record-wdl-bar { display:flex; height:7px; border-radius:5px; overflow:hidden; margin:0 4px 10px; }
+#matchCompareBody .mc-record-w { background:var(--color-teal); }
+#matchCompareBody .mc-record-d { background:var(--color-neutral-mid); }
+#matchCompareBody .mc-record-l { background:var(--color-red); }
+#matchCompareBody .mc-prior-list { gap:0; }
+#matchCompareBody .mc-prior-row { gap:6px; padding:8px 2px; }
+#matchCompareBody .mc-prior-score { display:block; min-width:0; }
+#matchCompareBody .mc-prior-forfeit-tag { display:block; text-align:center; margin-left:0; }
+#matchCompareBody .mc-prior-comp { overflow-wrap:anywhere; }
+#matchCompareBody .mc-cup-forecast-score { font-size:var(--fs-md); font-weight:800; font-variant-numeric:tabular-nums; }
+#matchCompareBody .mc-related { margin-top:12px; padding-top:10px; }
+@media (max-width:600px) {
+  #matchCompareBody .mc-broadcast-records { gap:10px; }
+  #matchCompareBody .mc-record-crest { width:16px; height:16px; flex-basis:16px; }
+  #matchCompareBody .mc-record-line { gap:4px; }
+  #matchCompareBody .mc-record-team { gap:3px; }
+  #matchCompareBody .mc-prior-row .mc-prior-badge { width:20px; height:20px; }
+}

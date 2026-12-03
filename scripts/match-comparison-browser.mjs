@@ -30,13 +30,36 @@ try {
         const modal = page.locator('#matchCompareModal');
         await modal.waitFor();
         await page.evaluate(()=>document.fonts.ready);
-        const values = await modal.locator('.mc-team-name,.mc-team-rank,.mc-stat-row,.mc-form-dot,.mc-ai-score,.mc-ai-xg,.mc-ai-prob-label,.mc-h2h-row,.mc-played-note').evaluateAll(nodes=>nodes.map(n=>[n.className,n.textContent.trim()]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+        const values = await modal.locator('.mc-team-name,.mc-team-rank,.mc-stat-row,.mc-form-dot,.mc-ai-score,.mc-ai-xg,.mc-ai-prob-label,.mc-h2h-row,.mc-played-note,.mc-prior-score,.mc-prior-wdl-item,.mc-prior-comp').evaluateAll(nodes=>nodes.map(n=>[n.className,n.textContent.trim()]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
         if (version === 'before') baseline = values;
         else {
           assert.deepEqual(values,baseline);
           const board=modal.locator('.mc-broadcast-board');
           assert.equal(await board.locator('.mc-team-col').count(),2);
           assert.ok(await board.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Board overflow at '+width);
+          const records=modal.locator('.mc-broadcast-records');
+          assert.ok(await records.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Lower panels overflow at '+width);
+          const details=records.locator('.mc-forecast-details');
+          if(await details.count()){
+            assert.equal(await details.evaluate(n=>n.open),false);
+            const summary=details.locator('summary');
+            await summary.focus();
+            await summary.press('Enter');
+            assert.equal(await details.evaluate(n=>n.open),true);
+            await summary.press('Enter');
+            assert.equal(await details.evaluate(n=>n.open),false);
+            assert.equal(await records.locator('.mc-forecast-score .mc-record-team').count(),2);
+          }
+          const prior=records.locator('.mc-prior-block');
+          if(await prior.count()){
+            assert.equal(await prior.locator('.mc-record-wdl-bar > span').count(),3);
+            const counts=await prior.locator('.mc-prior-wdl-item b').allTextContents();
+            assert.equal(counts.reduce((sum,x)=>sum+Number(x),0),await prior.locator('.mc-prior-row').count());
+          }
+          for(const row of await records.locator('.mc-h2h-row .mc-record-line').all()){
+            assert.equal(await row.locator('.mc-record-team').count(),2);
+            assert.equal(await row.locator('.mc-record-score').count(),1);
+          }
         }
         await modal.screenshot({path:'compare-results/'+competition+'-'+width+'-'+version+'.png',animations:'disabled'});
         await page.close();
