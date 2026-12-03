@@ -220,7 +220,8 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   }
   const body=newsText('div','ctn-story-body');
   const title=newsText('h4','ctn-story-title');
-  title.append(newsButton('ctn-read',popupTitle(a,lang,shortNames),()=>onOpen(a.id)));
+  const open=newsButton('ctn-read',null,()=>onOpen(a.id));
+  open.append(newsText('span','ctn-popup-title-text',popupTitle(a,lang,shortNames)));title.append(open);
   const mobileMeta=newsText('div','ctn-popup-mobile-meta');
   mobileMeta.append(newsText('span','',label(a)));
   if(!preview&&a.firstPublishedAt){

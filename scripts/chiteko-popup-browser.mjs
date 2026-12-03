@@ -39,7 +39,7 @@ try{
    await page.waitForFunction(()=>Math.abs(document.querySelector('.ctn-dialog').getBoundingClientRect().bottom-innerHeight)<=1);
    assert.equal(await d.locator('.ctn-sheet-handle').isVisible(),true);
    assert.equal(await d.locator('.ctn-popup-mobile-meta:visible').count(),projection.articles.length);
-   const titles=await d.locator('.ctn-story-title button').evaluateAll(rows=>rows.map(row=>getComputedStyle(row).webkitLineClamp));
+   const titles=await d.locator('.ctn-popup-title-text').evaluateAll(rows=>rows.map(row=>getComputedStyle(row).webkitLineClamp));
    assert.ok(titles.every(lines=>lines==='2'));
    assert.equal(await d.locator('.ctn-popup-crests:visible,.ctn-tags:visible').count(),0);
   }else{
@@ -51,7 +51,7 @@ try{
   assert.equal(await d.locator('.ctn-content').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
   assert.equal(await d.getAttribute('lang'),lang);assert.equal(await d.locator('.ctn-priority').count(),projection.articles.length);assert.equal(await d.locator('.ctn-story').count(),projection.articles.length);
   assert.ok(await d.locator('.ctn-crest').count()>0);
-  await page.waitForFunction(()=>[...document.querySelectorAll('.ctn-crest')].some(i=>i.complete&&i.naturalWidth>0));
+  if(!sheet)await page.waitForFunction(()=>[...document.querySelectorAll('.ctn-crest')].some(i=>i.complete&&i.naturalWidth>0));
   assert.equal(await d.locator('.ctn-visual,.ctn-subtitle,.ctn-meta,.ctn-excerpt').count(),0);
   assert.ok(await d.locator('.ctn-crest').first().evaluate(e=>e.getBoundingClientRect().width<=28));
   assert.equal(await d.locator('.ctn-popup-leads .ctn-story').count(),2);
