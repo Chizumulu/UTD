@@ -231,3 +231,13 @@ test('unrecognized write failures never expose their message, stack, or Git argu
  assert.equal(state.read().head,null);
  assert.equal(counts().publications,0);
 }));
+
+test('baseline-first publishes changed feed before editorial and resumes editorial on the stable feed',async()=>fixture(async({options,counts})=>{
+ let calls=0;
+ const run=()=>runPublicationCycle({...options,baselineFirst:true,editorial:async({old})=>{calls++;return old;}});
+ assert.equal((await run()).status,'confirmed');
+ assert.equal(calls,0);
+ assert.equal((await run()).status,'unchanged');
+ assert.equal(calls,1);
+ assert.equal(counts().publications,1);
+}));

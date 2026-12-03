@@ -40,9 +40,27 @@ export function providerConfig(env, now = Date.now()) {
     const limits = Object.entries(dimensions).map(([key, max]) => [key, Math.min(max, proof[key])]);
     if (limits.some(([key, limit]) => !Number.isSafeInteger(proof[key]) || !Number.isSafeInteger(limit) || limit < 1)) return [];
     return [[id,{id,model:editorialModels[id],key:keys[family],limits:Object.fromEntries(limits),expiresAt:expiry,
+      measuredUsage:env.CHITEKO_EDITORIAL_MEASURED_USAGE==='true',
       ...(id === 'cloudflare' ? {account:env.CLOUDFLARE_ACCOUNT_ID} : {}),
       ...(family==='gemini'?{sharedLimits:Object.fromEntries(Object.entries(geminiSharedCaps).map(([k,max])=>[k,Math.min(max,shared[k])]))}:{})}]];
   }));
+}
+
+// Emit only fixed reason codes and model IDs. Configuration values can contain credentials.
+export function freeLimitHealth(env, providers, now = Date.now()) {
+  let proof;
+  try { proof = JSON.parse(env.CHITEKO_EDITORIAL_FREE_LIMITS || 'null'); }
+  catch { return {status:'invalid-json', routes:{}}; }
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return {status:'missing-or-invalid',routes:{}};
+  const routes = {};
+  for (const id of Object.keys(editorialModels)) {
+    const attestation = proof[id] ?? (id === 'gemini-lite' ? proof.gemini : undefined);
+    const expiry = Date.parse(attestation?.expiresAt);
+    const effectiveExpiry = providerFamily(id) === 'gemini' ? Math.min(expiry, Date.parse(proof.gemini?.expiresAt)) : expiry;
+    routes[id] = !attestation ? 'unconfigured' : effectiveExpiry <= now ? 'expired' :
+      !providers[id] ? 'unavailable' : effectiveExpiry <= now + 7 * DAY ? 'expires-within-seven-days' : 'available';
+  }
+  return {status:Object.keys(providers).length ? 'configured' : 'no-eligible-providers', routes};
 }
 
 function request(provider, prompt, output) {

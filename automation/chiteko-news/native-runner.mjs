@@ -432,11 +432,11 @@ const queueStage=phase=>({
   audit:'independent-audit',reaudit:'independent-audit',draft:'writing',expand:'writing'
 })[phase];
 
-export async function improveNativeArticles({old,next,store,config,clock=Date.now,generate=generateDraft,report=()=>{}}){
+export async function improveNativeArticles({old,next,store,config,clock=Date.now,generate=generateDraft,report=()=>{},clubResultsOnly=false}){
   const at=next.stage.generatedAt;
   const now=clock();
   let state=stateOf(old), jobs=editorialState(state).jobs;
-  const work=next.ledger.articles.map(entry=>({entry,plan:nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at})}))
+  const work=next.ledger.articles.filter(entry=>!clubResultsOnly || (entry.article.club && entry.article.type==='result')).map(entry=>({entry,plan:nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at})}))
     .filter(({entry,plan})=>plan&&entry.hybrid?.edition!==NATIVE_VERSION&&
       !(jobs[entry.id]?.key===plan.key&&jobs[entry.id]?.policy===NATIVE_POLICY&&
         jobs[entry.id]?.reliability===RELIABILITY_VERSION&&
@@ -465,6 +465,9 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
       b.entry.article.points-a.entry.article.points||a.entry.id.localeCompare(b.entry.id);
   });
   const queueDepth=Object.fromEntries(Object.entries(queues).map(([stage,rows])=>[stage,rows.length]));
+  const ages=work.map(({task})=>task.queuedAt).filter(Number.isFinite).map(at=>Math.max(0,now-at)).sort((a,b)=>a-b);
+  const age=q=>ages.length?ages[Math.ceil(ages.length*q)-1]:null;
+  const queueAgeMs={sampled:ages.length,unknown:work.length-ages.length,p50:age(.5),p95:age(.95)};
   const {publication,deterministic,correction,writing}=readyQueues;
   const audits=readyQueues['independent-audit'];
   const readyDepth=publication.length+deterministic.length+correction.length+audits.length+writing.length;
@@ -530,7 +533,7 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
     return !terminal.has(current.phase)&&current.wait?.retryAt>now;
   }).length;
   report({event:'chiteko-native-queue',scanned,served,calls:used,staged:staged.length,failed,
-    remaining:work.length-staged.length-failed,deferred,ready:readyDepth,queueDepth});
+    remaining:work.length-staged.length-failed,deferred,ready:readyDepth,queueDepth,queueAgeMs});
   return old;
 }
 
