@@ -904,14 +904,6 @@
     return { cls: home ? 'home' : 'away', label: home ? (isKorean ? '홈' : en[0]) : (isKorean ? '원정' : en[1]) };
   }
 
-  function venueKey(value) {
-    return String(value || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
-  }
-
-  function registeredVenues() {
-    return leagueData.flatMap(team => [team.venue, ...(team.venueHistory || []).map(h => h.venue)]).filter(Boolean);
-  }
-
   // Display-only cup defaults. Keep registered facts (including news automation) unchanged.
   function getDisplayCups() {
     const venues = new Map();
@@ -935,6 +927,14 @@
         })
       }))
     }));
+  }
+
+  function venueKey(value) {
+    return String(value || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  function registeredVenues() {
+    return leagueData.flatMap(team => [team.venue, ...(team.venueHistory || []).map(h => h.venue)]).filter(Boolean);
   }
 
   function getSelectedCup() {
@@ -23278,8 +23278,13 @@
       (isKorean ? wkKo(roundKeyPos(roundKey)) : wkEn(roundKeyPos(roundKey)));
     const state = matchCompareStatus(fixture, isCup);
     const venueName = venue?.[isKorean ? 'nameKo' : 'nameEn'] || (isKorean ? '구장 미정' : 'Venue TBD');
-    const venueType = { home: ['홈·원정', 'Home & away'], away: ['홈·원정', 'Home & away'], neutral: ['중립구장', 'Neutral venue'], unknown: ['장소 구분 미정', 'Venue type TBD'] };
     const text = (ko, en) => isKorean ? ko : en;
+    const clubHome = isMyTeamName(fixture.homeEn || fixture.home, fixture.homeKo);
+    const clubAway = isMyTeamName(fixture.awayEn || fixture.away, fixture.awayKo);
+    const knownSides = clubHome || clubAway
+      ? ((side === 'home') === clubHome ? text('홈경기', 'Home match') : text('원정경기', 'Away match'))
+      : text('홈·원정', 'Home & away');
+    const venueType = { home: knownSides, away: knownSides, neutral: text('중립구장', 'Neutral venue'), unknown: text('장소 구분 미정', 'Venue type TBD') };
     const postponed = state === 'postponed';
     return `<section class="mc-info" aria-labelledby="matchCompareCompetition">
       <header class="mc-info-header">
@@ -23288,7 +23293,7 @@
       </header>
       <dl class="mc-info-grid">
         <div><dt>${svgIcon('calendar')}<span>${text('경기일시', 'Kickoff')}</span></dt>${matchCompareDateHtml(postponed ? '' : fixture.kickoffDate, fixture.kickoffTime)}</div>
-        <div><dt>${svgIcon('stadium')}<span>${text('경기장', 'Venue')}</span></dt><dd><span class="mc-info-value">${escapeHtml(venueName)}</span><span class="mc-info-sub">${text(...venueType[side])}</span></dd></div>
+        <div><dt>${svgIcon('stadium')}<span>${text('경기장', 'Venue')}</span></dt><dd><span class="mc-info-value">${escapeHtml(venueName)}</span><span class="mc-info-sub">${venueType[side]}</span></dd></div>
         <div class="mc-info-weather"><dt>${svgIcon('cloud')}<span>${text('경기 날씨', 'Match weather')}</span></dt><dd><span class="mc-info-value" data-match-forecast aria-live="polite">${text('미확인', 'Unconfirmed')}</span><span class="mc-info-sub">${text('킥오프 기준', 'At kickoff')}</span></dd></div>
       </dl>
     </section>`;
@@ -23302,8 +23307,11 @@
     fetchKickoffWeather(venue.lat, venue.lng, fixture.kickoffDate, fixture.kickoffTime).then(weather => {
       if (!value.isConnected || !Number.isFinite(weather?.temp)) return;
       const condition = weatherCodeInfo(weather.code);
-      const label = Number.isFinite(weather.code) ? (isKorean ? condition.ko : condition.en) : '';
-      value.textContent = [`${Math.round(weather.temp)}°C`, label].filter(Boolean).join(' · ');
+      value.textContent = `${Math.round(weather.temp)}°C`;
+      if (!Number.isFinite(weather.code)) return;
+      const label = document.createElement('span');
+      label.textContent = isKorean ? condition.ko : condition.en;
+      value.append(' · ', label);
     });
   }
 

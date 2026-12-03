@@ -165,7 +165,7 @@ try {
     for (const competition of language === 'ny' ? ['league'] : ['league','fa','mbelwa']) {
       await openFixture(page, competition);
       const modal = page.locator('#matchCompareModal');
-      const information = modal.getByRole('region').filter({has:modal.locator('#matchCompareCompetition')});
+      const information = modal.getByRole('region', {name:/NRFA|Presidential/});
       await information.waitFor({state:'visible'});
       if (language === 'ny') {
         await page.waitForFunction(() => document.querySelector('.mc-info-weather dt')?.textContent.includes('Nyengo ya masewera'));
