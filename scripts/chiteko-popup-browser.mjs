@@ -346,6 +346,50 @@ try{
   await finish(s,'popup handoff '+operation);
  }
  {
+  const article=(id,title,{published,accepted=published,updated=accepted,club=false,points=70,video=false})=>({
+   ...projection.articles[0],id,status:'active',club,points,
+   type:video?'video':'result',competition:video?'video':'league',
+   importance:video?'medium':'high',teams:[],links:video?[{kind:'video',url:'https://www.youtube.com/watch?v=h2xBSNZxSSw'}]:[],
+   acceptedAt:accepted,firstPublishedAt:published,updatedAt:updated,
+   ko:{title,subtitle:'정렬 확인',paragraphs:['기사 본문']},
+   en:{title,subtitle:'Sorting fixture',paragraphs:['Article body']}
+  });
+  const indirect=article('indirect','타 구단 경기',{published:'2026-11-30T15:00:00.000Z',points:100});
+  const expired=article('expired','24시간 지난 구단 소식',{published:'2026-12-01T10:00:00.000Z',club:true,points:100});
+  const earlier=article('earlier','먼저 공개된 구단 소식',{published:'2026-12-01T12:00:00.000Z',club:true,points:95});
+  const video=article('new-video','새 구단 영상',{published:'2026-12-02T09:00:00.000Z',club:true,points:53,video:true});
+  const edited=article('edited','최근 수정한 기사',{published:'2026-11-27T10:00:00.000Z',updated:'2026-12-02T09:55:00.000Z',points:99});
+  const tieLow=article('tie-a','같은 시각 낮은 점수',{published:'2026-12-02T09:40:00.000Z',points:70});
+  const tieHigh=article('tie-z','같은 시각 높은 점수',{published:'2026-12-02T09:40:00.000Z',points:90});
+  const unconfirmed=article('unconfirmed','공개 시각 미확인',{published:null,accepted:'2026-12-02T09:58:00.000Z',club:true,points:100});
+  const feed={...appPreview,preview:false,articles:[indirect,expired,earlier,edited,tieLow,tieHigh,unconfirmed],archive:[video]};
+  const s=await appPage({feed,notice:true,freshPosts:false,clockDate:'2026-12-02'});
+  const {page,hub}=s;
+  const popup=page.locator('.ctn-dialog');
+  await popup.waitFor();
+  const titles=articles=>articles.map(a=>a.ko.title);
+  assert.deepEqual(await popup.locator('.ctn-popup-leads .ctn-popup-title-text').allTextContents(),titles([video,earlier]));
+  assert.equal(await popup.locator('.ctn-popup-leads .ctn-story').first().locator('.ctn-priority').textContent(),'일반 뉴스');
+  await popup.locator('.ctn-popup-leads .ctn-read').first().click();
+  await hub.locator('.ctn-detail-title').waitFor();
+  assert.equal(await hub.locator('.ctn-detail-title').textContent(),video.ko.title);
+  const embedded='https://www.youtube-nocookie.com/embed/h2xBSNZxSSw?autoplay=1&playsinline=1';
+  await page.route(url=>url.href===embedded,route=>route.fulfill({contentType:'text/html',body:'<title>Video embed fixture</title>'}));
+  assert.equal(await hub.locator('.ctn-video-player').count(),0);
+  await hub.getByRole('button',{name:'영상 시청: '+video.ko.title}).click();
+  assert.equal(await hub.locator('.ctn-video-player').getAttribute('src'),embedded);
+  assert.equal(await hub.locator('.ctn-watch').getAttribute('href'),video.links[0].url);
+  await hub.locator('.ctn-back').click();
+  assert.equal(await hub.locator('.ctn-video-player').count(),0);
+  assert.deepEqual(await hub.locator('.ctn-lead-layout .ctn-story-title').allTextContents(),titles([video,earlier,indirect,expired]));
+  assert.deepEqual(await hub.locator('.ctn-editorial-rows .ctn-story-title').allTextContents(),titles([tieHigh,tieLow,edited,unconfirmed]));
+  await hub.locator('.ctn-search-toggle').click();
+  await hub.locator('#chitekoIncludeArchive').check();
+  assert.deepEqual(await hub.locator('.ctn-editorial-rows .ctn-story-title').allTextContents(),
+   titles([tieHigh,tieLow,video,earlier,expired,indirect,edited,unconfirmed]));
+  await finish(s,'recent club lead, publication order, importance ties and inline YouTube player');
+ }
+ {
   let release,intercept;
   const waiting=new Promise(resolve=>{intercept=resolve;});
   const delay=new Promise(resolve=>{release=resolve;});
