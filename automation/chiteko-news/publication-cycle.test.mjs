@@ -192,3 +192,28 @@ test('3.4 trusted independent cup schedule provides recovery, but cannot self-tr
  assert.equal((await invoke({head_repository:{full_name:'fork/UTD'}})).mode,'skip');
  assert.equal((await invoke({},[{event:'schedule',head_branch:'main',created_at:new Date(now-60000).toISOString(),status:'in_progress'}])).mode,'skip');
 });
+
+test('failed editorial checkpoint emits only a fixed phase and reason, and still fails closed',async()=>fixture(async({options,state,counts})=>{
+ await runPublicationCycle(options);
+ const before=state.read();
+ const reports=[];
+ const fault=Error('Invalid native editorial job');
+ fault.stack='private draft and scoped credential';
+ await assert.rejects(runPublicationCycle({...options,mode:'production',
+  report:row=>reports.push(row),editorial:async()=>{throw fault;}}),error=>error===fault);
+ assert.deepEqual(reports,[{event:'chiteko-publication-failure',phase:'editorial',code:'editorial-job-invalid'}]);
+ assert.doesNotMatch(JSON.stringify(reports),/private draft|credential/);
+ assert.equal(state.read().head,before.head);
+ assert.equal(counts().publications,1);
+}));
+
+test('unrecognized write failures never expose their message, stack, or Git arguments',async()=>fixture(async({options,state,counts})=>{
+ const reports=[];
+ const fault=Object.assign(Error('private credential'),{cmd:'git push https://sensitive.example/state',stderr:'private draft'});
+ const store={read:()=>state.read(),commit:()=>{throw fault;}};
+ await assert.rejects(runPublicationCycle({...options,mode:'production',store,
+  report:row=>reports.push(row)}),error=>error===fault);
+ assert.deepEqual(reports,[{event:'chiteko-publication-failure',phase:'stage-write',code:'git-command-failed'}]);
+ assert.equal(state.read().head,null);
+ assert.equal(counts().publications,0);
+}));

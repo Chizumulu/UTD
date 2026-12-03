@@ -20,3 +20,34 @@ export function receiptDiagnostic(error,phase){
  if(code==='evidence-http'||code==='publish-http')event.status=Number(message.slice(-3));
  return event;
 }
+
+const failureCodes=new Map([
+ ['Invalid native editorial job','editorial-job-invalid'],
+ ['Invalid pending independent audit','pending-audit-invalid'],
+ ['Invalid native editorial state','editorial-state-invalid'],
+ ['Invalid quota reservation','quota-reservation-invalid'],
+ ['Invalid checkpoint','checkpoint-invalid'],
+ ['Checkpoint checksum mismatch','checkpoint-checksum'],
+ ['Invalid remote checkpoint ref','checkpoint-ref-invalid'],
+ ['Dedicated private writable repository required','checkpoint-repository-unverified'],
+ ['Repository renamed during operation','checkpoint-repository-changed'],
+ ['Storage safety limit reached: checkpoint','checkpoint-storage-limit'],
+ ['Storage safety limit reached: repository','repository-storage-limit'],
+ ['Invalid staged feed','staged-feed-invalid'],
+ ['Invalid article ledger entry','ledger-entry-invalid'],
+ ['Public archive exceeds byte budget','feed-byte-budget']
+]);
+const failurePhases=new Set(['checkpoint-read','source-collection','prepare','editorial','stage-feed',
+ 'stage-write','reserve','reserve-write','pending-write-check']);
+
+export function publicationFailureDiagnostic(error,phase){
+ const message=typeof error?.message==='string'?error.message:'';
+ const code=failureCodes.get(message)??
+  (/^Private repository verification failed: HTTP [1-5][0-9]{2}$/u.test(message)?'checkpoint-metadata-http':
+   error?.name==='TimeoutError'?'timeout':
+   error instanceof TypeError?'type-error':
+   error instanceof ReferenceError?'reference-error':
+   error instanceof RangeError?'range-error':
+   typeof error?.cmd==='string'&&error.cmd.startsWith('git ')?'git-command-failed':'unclassified');
+ return {event:'chiteko-publication-failure',phase:failurePhases.has(phase)?phase:'unknown',code};
+}
