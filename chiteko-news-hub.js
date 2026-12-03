@@ -1,6 +1,6 @@
 // The hub shares news rendering with the popup and mounts the existing weekly report.
 import {
- NEWS_LABELS,chitekoStories,chitekoDisplayDate,rankChitekoTopStories,sortChitekoLatest,
+ NEWS_LABELS,chitekoStories,chitekoDisplayDate,rankChitekoTopStories,sortChitekoLatest,chitekoVideoMedia,
  createChitekoStoryRenderer,newsButton,newsText,renderChitekoMatchday,appendNewsPages,NEWS_PAGE_SIZE,newsNewBadge
 } from './chiteko-news-popup.js';
 
@@ -181,7 +181,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   const t=NEWS_LABELS[language],labels=HUB[language];
   const edition=EDITION[language];
   const {detail,visual,meta}=createChitekoStoryRenderer({
-   language,preview:feed.preview===true,crestByTeam:feed.crestByTeam??{},allowThumbnails:false
+   language,preview:feed.preview===true,crestByTeam:feed.crestByTeam??{}
   });
   stopPaging?.();
   content.replaceChildren();
@@ -225,7 +225,8 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
       const links=newsText('ul','ctn-related-links');
       for(const a of related.slice(0,3)){
        const item=newsText('li');
-       item.append(storyLink(a));
+       const video=chitekoVideoMedia(a);
+       item.append(video?card(a,'related',video):storyLink(a));
        links.append(item);
       }
       section.append(heading,links);
@@ -289,10 +290,10 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   listHeading=newsText('h2','ctn-content-title');listHeading.tabIndex=-1;
   const count=newsText('p','ctn-search-count');count.setAttribute('role','status');
   const results=newsText('div','ctn-search-results');content.append(listHeading,count,results);
-  function card(a,placement){
+  function card(a,placement,video=chitekoVideoMedia(a)){
    const hero=placement==='lead';
-   const node=newsText('article','ctn-story ctn-editorial-story ctn-editorial-'+placement+(hero?' ctn-hero':''));
-   const graphic=visual(a,hero);
+   const node=newsText('article','ctn-story ctn-editorial-story ctn-editorial-'+placement+(hero?' ctn-hero':'')+(video?' ctn-video-story':''));
+   const graphic=visual(a,hero,video);
    if(graphic.querySelector('.ctn-crest,.ctn-play')){
     graphic.setAttribute('aria-hidden','true');
     node.append(graphic);
@@ -302,15 +303,15 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    const link=storyLink(a);
    heading.append(link);
    body.append(storyLabel(a),heading);
-   if(hero){
+   if((hero||video)&&hasDeck(a))body.append(newsText('p','ctn-subtitle',a[language].subtitle));
+   if(hero&&!video){
     const copy=a[language];
-    if(hasDeck(a))body.append(newsText('p','ctn-subtitle',copy.subtitle));
     const excerpt=copy.paragraphs.find(p=>comparable(p)&&![comparable(copy.title),comparable(copy.subtitle)].includes(comparable(p)));
     if(excerpt)body.append(newsText('p','ctn-excerpt',excerpt));
    }
    body.append(meta(a));
    node.append(body);
-   if(a.id===returnId)selectedButton={id:a.id,button:link};
+   if(placement!=='related'&&a.id===returnId)selectedButton={id:a.id,button:link};
    return node;
   }
   function drawResults(){
