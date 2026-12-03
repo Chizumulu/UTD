@@ -123,13 +123,43 @@ function renderPopupScoreboard(matchday,results,fixtures,lang,shortNames){
  return section;
 }
 
+function firstPublication(a){
+ return a.firstPublishedAt??(!Object.hasOwn(a,'firstPublishedAt')?a.publishedAt:null);
+}
+export function chitekoDisplayDate(a,preview){
+ return (!preview&&firstPublication(a))||(a.acceptedAt??a.publishedAt);
+}
+const importancePoints=a=>Number.isFinite(a.points)?a.points:0;
+
+export function sortChitekoLatest(rows,preview=false){
+ return [...rows].sort((a,b)=>{
+  if(!preview){
+   const publishedOrder=(firstPublication(b)??'').localeCompare(firstPublication(a)??'');
+   if(publishedOrder)return publishedOrder;
+  }
+  return chitekoDisplayDate(b,preview).localeCompare(chitekoDisplayDate(a,preview))||
+   (!preview&&importancePoints(b)-importancePoints(a))||a.id.localeCompare(b.id);
+ });
+}
+
+function isRecentClubStory(a,preview,now){
+ return a.club===true&&a.status!=='archived'&&a.firstPublishedAt&&newBadgeUntil(a,preview,now);
+}
+export function rankChitekoTopStories(rows,preview=false,now=Date.now()){
+ if(preview)return rows;
+ const recent=[],other=[];
+ for(const a of rows)(isRecentClubStory(a,preview,now)?recent:other).push(a);
+ recent.sort((a,b)=>b.firstPublishedAt.localeCompare(a.firstPublishedAt)||importancePoints(b)-importancePoints(a));
+ return recent.concat(other);
+}
+
 // A NEW mark is tied to verified first publication, not edits or visibility.
 let newBadgeTimer=null,newBadgeDeadline=Infinity;
 export function newBadgeUntil(a,preview=false,now=Date.now()){
  if(preview||!a||a.status==='held'||a.status==='withdrawn')return 0;
- const stamp=a.firstPublishedAt??(!Object.hasOwn(a,'firstPublishedAt')?a.publishedAt:null);
+ const stamp=firstPublication(a);
  const time=stamp?Date.parse(stamp):NaN;
- return Number.isFinite(time)&&time<=now&&now-time<86400000?time+86400000:0;
+ return Number.isFinite(time)&&time<=now&&now-time<DAY?time+DAY:0;
 }
 // Published feed records have a verified first-publication field. A draft,
 // an edit, or a legacy input timestamp cannot make an automatic notice fresh.
@@ -218,7 +248,7 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
  }
  function meta(a){
   const t=NEWS_LABELS[lang],el=newsText('div','ctn-meta'),acceptedAt=a.acceptedAt??a.publishedAt;
-  const publicAt=preview?null:(a.firstPublishedAt??(!Object.hasOwn(a,'firstPublishedAt')?a.publishedAt:null));
+  const publicAt=preview?null:firstPublication(a);
   function add(label,value){
    const time=newsText('time','',label+' '+stamp(value,lang));time.dateTime=value;el.append(time);
   }
@@ -371,12 +401,13 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
  const hasMatchday=results.length>0||dayRows.length>0;
  const freshStories=()=>freshPopupStories(feed,history,preview);
  function popupStories(){
-  const rows=feed.slice(0,8);
-  if(!automatic)return rows;
-  const fresh=freshStories();
-  // Keep the feed ranking and leave one slot for a new story if none made the cut.
-  if(fresh.length&&!fresh.some(article=>rows.includes(article))){
-   return [...rows.slice(0,7),fresh[0]];
+  const now=Date.now();
+  const fresh=freshPopupStories(feed,history,preview,now);
+  const recentClub=fresh.filter(a=>isRecentClubStory(a,preview,now));
+  const candidates=chitekoStories([...feed,...recentClub]);
+  const rows=rankChitekoTopStories(candidates,preview,now).slice(0,8);
+  if(automatic&&fresh.length&&!fresh.some(a=>rows.some(row=>row.id===a.id))){
+   return [...rows.slice(0,7),sortChitekoLatest(fresh)[0]];
   }
   return rows;
  }
@@ -416,7 +447,12 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
   if(mode==='feed'&&hasMatchday){
    content.append(scoreboard?renderPopupScoreboard(matchday,results,dayRows,lang,shortNames):todaySection(true));
   }
-  const list=mode==='all'?chitekoStories([...feed,...history]):popupStories();
+  let list=[];
+  if(mode==='feed')list=popupStories();
+  if(mode==='all'){
+   const catalog=chitekoStories([...feed,...history]);
+   list=preview?catalog:sortChitekoLatest(catalog);
+  }
   if(mode!=='feed'||list.length||!hasMatchday)content.append(heading);
   if(mode==='detail'){
    content.prepend(newsButton('ctn-back','‹ '+t.back,()=>{mode='feed';selected=null;render();root.querySelector('.ctn-content-title')?.focus();}));
