@@ -5,11 +5,17 @@ import {chromium} from 'playwright';
 // Dismiss unrelated automatic notices through their real controls, not by
 // hiding DOM. Captures must show the comparison rather than an overlay.
 const notices=[['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close']];
+async function watchNotices(page) {
+  for (const [selector, button] of notices) {
+    const notice = page.locator(selector);
+    await page.addLocatorHandler(notice, () => notice.locator(button).evaluate(element => element.click()));
+  }
+}
 async function dismiss(page){
   for(let i=0;i<4;i++){
     for(const [modal,button] of notices){
       const root=page.locator(modal);
-      if(await root.isVisible()) await root.locator(button).click({timeout:5000});
+      if(await root.isVisible()) await root.locator(button).evaluate(element => element.click());
     }
     await page.waitForTimeout(250);
   }
@@ -23,46 +29,84 @@ async function unobscured(page){
     return el.contains(document.elementFromPoint(x,y));
   }),'Comparison modal is not topmost');
 }
+
+async function openFixture(page, competition) {
+  await page.evaluate(kind => {
+    if (kind === 'league') {
+      const [round, matches] = Object.entries(scheduledRounds).find(([, ms]) => ms.some(m =>
+        m.homeEn === 'Chizumulu United FC' && m.awayEn === 'Euthini Veterans FC' && !m.postponed));
+      const match = matches.find(m => m.homeEn === 'Chizumulu United FC' && m.awayEn === 'Euthini Veterans FC');
+      openLinkedFixture({...match, roundKey: round}, true);
+      return;
+    }
+    const cup = getDisplayCups().find(c => c.id === (kind === 'fa' ? 'faCup2627' : 'mmbelwaCup'));
+    const isFixture = m => kind === 'fa'
+      ? m.home === 'Chizumulu United FC' && m.away === 'Chilumba Barracks FC'
+      : m.id === 'mmbelwa-r1-14';
+    const round = cup.rounds.find(r => r.matches?.some(isFixture));
+    openCupLinkedFixture(cup, round, round.matches.find(isFixture));
+  }, competition);
+  await page.locator('#matchDetailBody [data-fixture-action="compare"]').click();
+}
+
+async function checkPanel(modal, competition, width, language = 'ko') {
+  const panel = modal.locator('.mc-info');
+  const text = await panel.innerText();
+  const ko = language === 'ko';
+  const sides = await modal.locator('.mc-info-side').allTextContents();
+  assert.deepEqual(sides, competition === 'league' ? (ko ? ['홈','원정'] : ['HOME','AWAY']) : []);
+  assert.equal(await panel.locator('[data-match-status]').getAttribute('data-match-status'), competition === 'fa' ? 'date-pending' : 'upcoming');
+  assert.deepEqual(await panel.locator('.mc-info-times time').allTextContents(), competition === 'fa' ? [] : ['15:00 CAT', '22:00 KST']);
+  assert.equal(await panel.locator('time[datetime$="+02:00"]').count(), competition === 'fa' ? 0 : 1);
+  if (competition === 'league') assert.match(text, ko ? /NRFA 리그 원 2026\/27.*21주차/s : /NRFA League One 2026\/27.*Week 21/s);
+  if (competition === 'fa') assert.match(text, ko ? /대통령배 FA컵.*날짜 미정.*구장 미정/s : /Presidential FA Cup.*Date TBD.*Venue TBD/s);
+  if (competition === 'mbelwa') assert.match(text, ko ? /음벨와컵 2026.*1라운드.*므콘데지 그라운드.*중립구장/s : /M'mbelwa Cup 2026.*Round 1.*Mkondezi Ground.*Neutral venue/s);
+  if (competition !== 'league') assert.match(text, ko ? /미확인/ : /Unconfirmed/);
+  const geometry = await panel.evaluate(el => {
+    const grid = el.querySelector('dl');
+    const header = el.querySelector('header');
+    return {
+      height: el.offsetHeight, header: header.offsetHeight, columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+      shadow: getComputedStyle(el).boxShadow, radius: parseFloat(getComputedStyle(el).borderRadius),
+      overflow: [el, header, ...grid.children, el.closest('.modal-body')].some(n => n.scrollWidth > n.clientWidth + 1)
+    };
+  });
+  assert.equal(geometry.columns, width <= 600 ? 2 : 3);
+  assert.equal(geometry.shadow, 'none');
+  assert.ok(geometry.radius >= 6 && geometry.radius <= 8);
+  assert.ok(geometry.header >= 28 && geometry.header <= (width <= 412 ? 48 : 32), JSON.stringify(geometry));
+  assert.ok(geometry.height >= (width <= 600 ? 100 : 85) && geometry.height <= (width <= 412 ? 136 : width <= 600 ? 120 : 105), JSON.stringify(geometry));
+  assert.ok(!geometry.overflow, JSON.stringify(geometry));
+  return geometry;
+}
+
 mkdirSync('compare-results', {recursive:true});
 const browser = await chromium.launch({args:['--no-sandbox']});
+const afterUrl = `http://127.0.0.1:${process.env.COMPARE_AFTER_PORT || 8092}/index.html`;
 try {
   for (const width of [320,360,375,390,412,768,1440]) {
     for (const competition of ['league','fa','mbelwa']) {
       let baseline;
-      for (const [version,port] of [['before',8091],['after',8092]]) {
-        const page = await browser.newPage({viewport:{width,height:900}});
+      for (const [version,port] of [['before',process.env.COMPARE_BEFORE_PORT || 8091],['after',process.env.COMPARE_AFTER_PORT || 8092]]) {
+        const page = await browser.newPage({viewport:{width,height:900}, timezoneId:'Asia/Seoul', serviceWorkers:'block', reducedMotion:'reduce'});
+        await watchNotices(page);
+        await page.clock.setFixedTime(new Date('2026-12-03T08:00:00Z'));
+        await page.route('https://api.open-meteo.com/**', route=>route.abort());
         await page.goto('http://127.0.0.1:'+port+'/index.html',{waitUntil:'domcontentloaded'});
         await page.waitForFunction(() => typeof openMatchCompareModal === 'function' && typeof leagueData !== 'undefined');
         await dismiss(page);
-        await page.evaluate(kind => {
-          const mine = 'Chizumulu United FC';
-          const myLeague = m=>m.homeEn===mine||m.awayEn===mine;
-          const myCup = m=>m.home===mine||m.away===mine;
-          if (kind === 'league') {
-            const eligible = Object.entries(scheduledRounds).flatMap(([round,ms])=>ms.filter(m=>m.homeEn&&m.awayEn&&myLeague(m)&&!Number.isFinite(m.homeScore)&&!Number.isFinite(m.awayScore)).map(m=>({round,m})));
-            const chosen=eligible.find(({m})=>[m.homeEn,m.awayEn].includes('Euthini Veterans FC')) || eligible[0];
-            if(!chosen) throw Error('No upcoming Chizumulu league fixture');
-            const {round,m}=chosen;
-            openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,round,null);
-          } else {
-            const cup = getDisplayCups().find(c => kind === 'fa' ? c.id === 'faCup2627' : /mbelwa/i.test(c.id));
-            const round = cup.rounds.find(r=>r.matches?.some(m=>m.home&&m.away&&myCup(m)));
-            if(!round)throw Error('No confirmed Chizumulu cup pairing: '+kind);
-            const m = round.matches.find(m=>m.home&&m.away&&myCup(m));
-            const fixture = {compKo:cup.nameKo,compEn:cup.nameEn,roundLabelKo:round.labelKo,roundLabelEn:round.labelEn,kickoffDate:m.date,kickoffTime:m.time,venueKo:m.venueKo,venueEn:m.venueEn};
-            openMatchCompareModal(m.home,m.homeKo||m.home,m.away,m.awayKo||m.away,null,null,{cupVenue:m.venueType||'unknown',cupFixture:fixture});
-          }
-        },competition);
+        await openFixture(page, competition);
         const modal = page.locator('#matchCompareModal');
         await modal.waitFor();
         await modal.locator('.mc-broadcast-records').waitFor({state:'visible'});
         await page.evaluate(()=>document.fonts.ready);
         await dismiss(page);
         await unobscured(page);
-        const values = await modal.locator('.mc-team-name,.mc-team-rank,.mc-stat-row,.mc-form-dot,.mc-ai-score,.mc-ai-xg,.mc-ai-prob-label,.mc-h2h-row,.mc-played-note,.mc-prior-score,.mc-prior-wdl-item,.mc-prior-comp').evaluateAll(nodes=>nodes.map(n=>[n.className,n.textContent.trim()]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+        const values = await modal.locator('.mc-team-name,.mc-team-rank,.mc-stat-row,.mc-form-dot,.mc-ai-score,.mc-ai-xg,.mc-ai-prob-label,.cup-match-prediction,.mc-h2h-row,.mc-played-note,.mc-prior-score,.mc-prior-wdl-item,.mc-prior-comp').evaluateAll(nodes=>nodes.map(n=>[n.className,n.textContent.trim()]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
         if (version === 'before') baseline = values;
         else {
           assert.deepEqual(values,baseline);
+          console.log('Panel geometry', competition, width, await checkPanel(modal, competition, width));
           const board=modal.locator('.mc-broadcast-board');
           assert.equal(await board.locator('.mc-team-col').count(),2);
           assert.ok(await board.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Board overflow at '+width);
@@ -110,4 +154,88 @@ try {
       }
     }
   }
+  for (const [width, language] of [[390, 'en'], [1440, 'en'], [390, 'ny']]) {
+    const page = await browser.newPage({viewport:{width,height:900},timezoneId:'America/Los_Angeles',serviceWorkers:'block',reducedMotion:'reduce'});
+    await watchNotices(page);
+    await page.clock.setFixedTime(new Date('2026-12-03T08:00:00Z'));
+    await page.route('https://api.open-meteo.com/**', route=>route.abort());
+    await page.goto(`${afterUrl}?lang=${language}`, {waitUntil:'domcontentloaded'});
+    await page.waitForFunction(() => typeof openMatchCompareModal === 'function');
+    await page.evaluate(() => applyTheme('dark'));
+    for (const competition of language === 'ny' ? ['league'] : ['league','fa','mbelwa']) {
+      await openFixture(page, competition);
+      const modal = page.locator('#matchCompareModal');
+      const information = modal.getByRole('region', {name:/NRFA|Presidential/});
+      await information.waitFor({state:'visible'});
+      if (language === 'ny') {
+        await page.waitForFunction(() => document.querySelector('.mc-info-weather dt')?.textContent.includes('Nyengo ya masewera'));
+        assert.match(await information.innerText(), /Nthawi yoyambira.*15:00 CAT.*22:00 KST.*Nyengo ya masewera/s);
+      } else {
+        await checkPanel(modal, competition, width, language);
+      }
+      assert.equal(await information.locator('header').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(23, 46, 78)');
+      await dismiss(page);
+      await unobscured(page);
+      await modal.screenshot({path:`compare-results/${competition}-${width}-${language}-dark.png`, animations:'disabled'});
+      await modal.locator('.close-btn').click();
+      await page.locator('#matchDetailModal .close-btn').click();
+    }
+    await page.close();
+  }
+
+  const page = await browser.newPage({timezoneId:'America/Los_Angeles',serviceWorkers:'block',reducedMotion:'reduce'});
+  await watchNotices(page);
+  await page.clock.setFixedTime(new Date('2026-12-03T08:00:00Z'));
+  await page.goto(`${afterUrl}?lang=en`, {waitUntil:'domcontentloaded'});
+  const rollover = await page.evaluate(() => matchCompareDateHtml('2026-12-31', '19:45'));
+  assert.match(rollover, /2026-12-31T19:45\+02:00.*2027-01-01T02:45\+09:00.*02:45 KST/s);
+  const dateOnly = await page.evaluate(() => matchCompareDateHtml('2026-12-31', ''));
+  assert.match(dateOnly, /Time TBD/);
+  assert.doesNotMatch(dateOnly, /CAT|KST/);
+
+  const homeVenue = await page.evaluate(() => getTeamVenue('Chizumulu United FC'));
+  let forecasts = 0;
+  await page.route('https://api.open-meteo.com/**', route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('start_date') !== '2026-12-15' || Number(url.searchParams.get('latitude')) !== homeVenue.lat ||
+        Number(url.searchParams.get('longitude')) !== homeVenue.lng) return route.abort();
+    forecasts++;
+    return route.fulfill({json:{hourly:{time:['2026-12-15T15:00'],temperature_2m:[24],precipitation_probability:[0],weathercode:[0]}}});
+  });
+  await page.evaluate(({lat,lng}) => fetchKickoffWeather(lat,lng,'2026-12-15','15:00'), homeVenue);
+  await openFixture(page, 'league');
+  await page.waitForFunction(() => document.querySelector('[data-match-forecast]')?.textContent === '24°C · Clear');
+  assert.equal(forecasts, 1, 'Comparison should reuse the existing forecast cache');
+  await page.locator('#matchCompareModal .close-btn').click();
+  await page.locator('#matchDetailModal .close-btn').click();
+
+  for (const [fragment, expected] of [
+    ['chizumulu-united-fc.mafu-stars-fc', 'forfeit'],
+    ['m-mbelwa-warriors-fc.luviri-fc', 'finished'],
+    ['ekwendeni-fc.chizumulu-united-fc', 'postponed']
+  ]) {
+    await page.evaluate(id => {
+      const [round, rows] = Object.entries(scheduledRounds).find(([, fixtures]) => fixtures.some(m => m.fixtureId?.endsWith(id)));
+      const match = rows.find(m => m.fixtureId?.endsWith(id));
+      openMatchCompareModal(match.homeEn, match.homeKo, match.awayEn, match.awayKo, round,
+        Number.isInteger(match.homeScore) ? {homeScore:match.homeScore,awayScore:match.awayScore} : undefined);
+    }, fragment);
+    assert.equal(await page.locator('.mc-info [data-match-status]').getAttribute('data-match-status'), expected);
+  }
+
+  await page.clock.setFixedTime(new Date('2026-12-15T13:20:00Z'));
+  const live = await page.evaluate(() => {
+    const [round, rows] = Object.entries(scheduledRounds).find(([, fixtures]) => fixtures.some(m => m.fixtureId?.endsWith('chizumulu-united-fc.euthini-veterans-fc')));
+    const m = rows.find(m => m.fixtureId?.endsWith('chizumulu-united-fc.euthini-veterans-fc'));
+    leagueLiveRenderedCache = [{homeTeam:{name:m.homeEn},awayTeam:{name:m.awayEn},status:'live',score:{home:0,away:0}}];
+    leagueLiveRefreshFailed = false;
+    openMatchCompareModal(m.homeEn, m.homeKo, m.awayEn, m.awayKo, round);
+    const badge = () => document.querySelector('.mc-info [data-match-status]').dataset.matchStatus;
+    const status = badge();
+    leagueLiveRefreshFailed = true;
+    updateMatchCompareInfoStatus();
+    return [status, badge()];
+  });
+  assert.deepEqual(live, ['live', 'last-known']);
+  await page.close();
 } finally { await browser.close(); }

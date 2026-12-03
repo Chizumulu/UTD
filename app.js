@@ -98,6 +98,7 @@
     burst: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/>',
     user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c1.2-3.8 3.9-5.8 7.2-5.8s6 2 7.2 5.8"/>',
     calendar: '<rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+    cloud: '<path d="M6 18a4 4 0 0 1-.6-8 6.5 6.5 0 0 1 12.4 1.2A3.4 3.4 0 1 1 18 18H6Z"/>',
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
     injury: '<path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/>',
     chat: '<path d="M4 5.5h16v11H10l-4.5 3.5v-3.5H4z"/>',
@@ -905,15 +906,12 @@
 
   // Display-only cup defaults. Keep registered facts (including news automation) unchanged.
   function getDisplayCups() {
-    const venueKey = value => String(value || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
     const venues = new Map();
-    for (const team of leagueData) {
-      for (const v of [team.venue, ...(team.venueHistory || []).map(h => h.venue)]) {
-        const key = venueKey(v?.nameEn);
-        if (!key || !v?.nameKo) continue;
-        if (venues.has(key) && venues.get(key) !== v.nameKo) venues.set(key, null);
-        else venues.set(key, v.nameKo);
-      }
+    for (const v of registeredVenues()) {
+      const key = venueKey(v.nameEn);
+      if (!key || !v.nameKo) continue;
+      if (venues.has(key) && venues.get(key) !== v.nameKo) venues.set(key, null);
+      else venues.set(key, v.nameKo);
     }
     return getCups().map(cup => ({
       ...cup,
@@ -929,6 +927,14 @@
         })
       }))
     }));
+  }
+
+  function venueKey(value) {
+    return String(value || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  function registeredVenues() {
+    return leagueData.flatMap(team => [team.venue, ...(team.venueHistory || []).map(h => h.venue)]).filter(Boolean);
   }
 
   function getSelectedCup() {
@@ -1435,10 +1441,10 @@
     const leagueAway = leagueData.find(t => t.nameEn === m.away || (m.awayKo && t.nameKo === m.awayKo));
     const canCompare = leagueHome && leagueAway && leagueHome !== leagueAway && (leagueHome.played > 0 || leagueAway.played > 0);
     const hasPreview = canCompare && !finished;
-    const leagueAttrs = canCompare
-      ? ` data-cup-league-home="${cupEsc(leagueHome.nameEn)}" data-cup-league-away="${cupEsc(leagueAway.nameEn)}" data-cup-venue="${cupVenue}"` : '';
     const roundIndex = cup?.rounds?.indexOf(r) ?? -1;
     const matchIndex = r.matches?.indexOf(m) ?? -1;
+    const leagueAttrs = canCompare
+      ? ` data-cup-league-home="${cupEsc(leagueHome.nameEn)}" data-cup-league-away="${cupEsc(leagueAway.nameEn)}" data-cup-venue="${cupVenue}" data-cup-id="${cupEsc(cup?.id || '')}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}"` : '';
     let btns = cup && roundIndex >= 0 && matchIndex >= 0 ? `<button type="button" class="rmd-btn" data-cup-league-action="info" data-cup-id="${cupEsc(cup.id)}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}" aria-haspopup="dialog">${ko ? '경기 정보' : 'Match info'}</button>` : '';
     if (hasPreview) btns += '<button type="button" class="rmd-pvbtn" data-cup-league-action="preview" aria-expanded="false"><span>' +
       (ko ? '프리뷰' : 'Preview') + '</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
@@ -1566,6 +1572,7 @@
     const homeScore = row.querySelector('.rmd-num-home')?.textContent;
     const awayScore = row.querySelector('.rmd-num-away')?.textContent;
     const result = homeScore != null && awayScore != null ? { homeScore: Number(homeScore), awayScore: Number(awayScore) } : undefined;
+    options.cupFixture = matchCompareCupFixture(row.dataset.cupId, Number(row.dataset.cupRound), Number(row.dataset.cupMatch));
     openMatchCompareModal(home.nameEn, home.nameKo, away.nameEn, away.nameKo, null, result, options);
   });
   // 말라위(CAT, UTC+2) 현지 시간 → KST(UTC+9): +7시간. 자정을 넘기면 '다음날'/'+1d'를 붙입니다. 날짜·시간이 없으면 ''.
@@ -4502,6 +4509,7 @@
         const oppTeam = leagueData.find(function (x) { return x.nameEn === oppEn; });
         out.push({
           isBye: false, comp: 'cup', homeAway: iAmHome ? 'H' : 'A',
+          cupId: cup.id, cupRoundIndex: cup.rounds.indexOf(r), cupMatchIndex: r.matches.indexOf(m),
           venueType: cupMyVenueType(cup.id === 'faCup2627', m, iAmHome, cup.id),
           oppEn: oppEn, oppKo: (iAmHome ? m.awayKo : m.homeKo) || (oppTeam && oppTeam.nameKo) || oppEn,
           oppLogo: oppTeam ? oppTeam.logoSrc : undefined,
@@ -5585,7 +5593,8 @@
   function openUpcomingCupCompare(index) {
     const m = getMyUpcomingMatches(5)[index]?.cupFixture;
     if (!m) return;
-    openMatchCompareModal(m.homeEn, m.homeKo, m.awayEn, m.awayKo, null, null, { cupVenue: m.venueType || 'unknown', cupFixture: m });
+    const cupFixture = matchCompareCupFixture(m.cupId, m.cupRoundIndex, m.cupMatchIndex);
+    openMatchCompareModal(m.homeEn, m.homeKo, m.awayEn, m.awayKo, null, null, { cupVenue: m.venueType || 'unknown', cupFixture });
   }
   function getMyUpcomingMatches(n) {
     const info = getMyRankedTeam();
@@ -10574,6 +10583,7 @@
     renderLeagueLiveTicker(matches);
     if (pendingChanged && currentView === 'rounds') renderRoundsView();
     renderLinkedFixtureSummary();
+    updateMatchCompareInfoStatus();
   }
 
   // force: 페이지를 연 직후 첫 호출처럼 창과 상관없이 한 번은 불러서 현재 상태를 그려야 할 때 true.
@@ -13035,7 +13045,9 @@
       postponed: ['연기', 'Postponed'],
       live: ['진행 중', 'Live'],
       'date-pending': ['일정 미정', 'TBD'],
-      'result-pending': ['결과 대기', 'Awaiting result']
+      'result-pending': ['결과 대기', 'Awaiting result'],
+      forfeit: ['몰수', 'Forfeit'],
+      'last-known': ['마지막 확인', 'Last known']
     };
     const [textKo, textEn] = labels[state];
     return `<span class="match-status lbl ${classes}" data-match-status="${state}" data-ko="${textKo}" data-en="${textEn}">${ko ? textKo : textEn}</span>`;
@@ -22527,6 +22539,7 @@
     activeLinkedFixture = {
       comp: 'cup', cupId: cup.id, notchNameKo: cup.notchNameKo || cup.chipKo || cup.nameKo,
       notchNameEn: cup.notchNameEn || cup.chipEn || cup.nameEn,
+      cupFixture: matchCompareCupFixture(cup.id, cup.rounds?.indexOf(r) ?? -1, r.matches?.indexOf(m) ?? -1),
       roundLabelKo: r.labelKo, roundLabelEn: r.labelEn,
       homeEn: m.home, homeKo: m.homeKo || home?.nameKo || m.home,
       awayEn: m.away, awayKo: m.awayKo || away?.nameKo || m.away,
@@ -22617,7 +22630,8 @@
       matchCompareFromFixture = true;
       openMatchCompareModal(match.homeEn, match.homeKo, match.awayEn, match.awayKo, match.roundKey,
         played ? { homeScore: match.homeScore, awayScore: match.awayScore }
-          : pending ? { homeScore: pending.home, awayScore: pending.away } : undefined, cup ? { cupVenue: match.cupVenue } : undefined);
+          : pending ? { homeScore: pending.home, awayScore: pending.away } : undefined,
+        cup ? { cupVenue: match.cupVenue, cupFixture: match.cupFixture } : undefined);
     });
     body.querySelector('[data-fixture-action="lineup"]')?.addEventListener('click', () => {
       openMatchDetail(match.roundKey, roundKeyPos(match.roundKey));
@@ -23151,6 +23165,157 @@
   let matchCompareFromFixture = false;
   let mcRerendering = false;       // 언어 전환으로 다시 그리는 중에는 '열기' 이벤트를 세지 않기 위한 플래그
 
+  function matchCompareCupFixture(cupId, roundIndex, matchIndex) {
+    // Use the recorded kickoff, before getDisplayCups supplies its display-only default.
+    if (roundIndex < 0 || matchIndex < 0) return null;
+    const cup = getCups().find(entry => entry.id === cupId);
+    const round = cup?.rounds?.[roundIndex];
+    const fixture = round?.matches?.[matchIndex];
+    if (!fixture) return null;
+    return {
+      ...fixture, cupId, compKo: cup.nameKo, compEn: cup.nameEn,
+      roundLabelKo: round.labelKo, roundLabelEn: round.labelEn,
+      kickoffDate: fixture.date, kickoffTime: fixture.time
+    };
+  }
+
+  function matchCompareLeagueFixture(homeEn, awayEn, roundKey) {
+    return roundKey && buildRoundMatches(roundKey).find(match => match.homeEn === homeEn && match.awayEn === awayEn);
+  }
+
+  function matchCompareStatus(fixture, isCup) {
+    if (fixture.forfeit) return 'forfeit';
+    if (fixture.postponed || fixture.movedToWeek) return 'postponed';
+    if (validLeagueResultScore(fixture.homeScore, fixture.awayScore)) return 'finished';
+    if (isCup && cupWinnerSide(fixture)) return 'finished';
+    if (!isCup && pendingLeagueResultForFixture(fixture)) return 'finished';
+    if (!isCup && fixture.pendingResult) return 'result-pending';
+    const now = Date.now();
+    const kickoff = kickoffUTCMillis(fixture.kickoffDate, fixture.kickoffTime);
+    if (!isCup && kickoff && now >= kickoff && now < kickoff + LEAGUE_LIVE_WINDOW_AFTER_MS) {
+      const live = leagueLiveRenderedCache.find(item =>
+        resolveLeagueTeamNameEn(item.homeTeam) === fixture.homeEn &&
+        resolveLeagueTeamNameEn(item.awayTeam) === fixture.awayEn && isLeagueMatchInLiveWindow(item));
+      if (live?.ended || live?.status === 'full_time') return 'finished';
+      if (live) return leagueLiveRefreshFailed ? 'last-known' : 'live';
+    }
+    if (!fixture.kickoffDate) return 'date-pending';
+    if (!isCup) return seasonFixtureStatus(fixture, now);
+    const resultDue = kickoff ? kickoff + LEAGUE_LIVE_WINDOW_AFTER_MS : kickoffUTCMillis(fixture.kickoffDate, '23:59') + 60000;
+    return now >= resultDue ? 'result-pending' : 'upcoming';
+  }
+
+  function updateMatchCompareInfoStatus() {
+    const status = document.querySelector('#matchCompareBody .mc-info-status');
+    if (!status || !lastMatchCompareArgs) return;
+    const [homeEn, , awayEn, , roundKey, , options] = lastMatchCompareArgs;
+    if (options.cupFixture) return;
+    const fixture = matchCompareLeagueFixture(homeEn, awayEn, roundKey);
+    if (!fixture) return;
+    const state = matchCompareStatus(fixture, false);
+    if (status.firstElementChild.dataset.matchStatus !== (state === 'pending' ? 'result-pending' : state)) {
+      status.innerHTML = matchStatusBadge(state, '');
+    }
+  }
+
+  function matchCompareVenue(fixture, roundKey) {
+    if (!fixture.cupId) return getTeamVenue(fixture.homeEn, roundKeyPos(roundKey));
+    const cleanName = name => /^(?:TBD|TBC|미정|[-–—])$/i.test(String(name || '').trim()) ? '' : name;
+    const nameEn = cleanName(fixture.venueEn);
+    const nameKo = cleanName(fixture.venueKo);
+    if (!nameEn && !nameKo) return null;
+    const names = new Set([venueKey(nameEn), venueKey(nameKo)].filter(Boolean));
+    const matches = registeredVenues().filter(v => names.has(venueKey(v.nameEn)) || names.has(venueKey(v.nameKo)));
+    const translations = new Set(matches.map(v => v.nameKo).filter(Boolean));
+    const coordinates = new Map(matches.filter(v => Number.isFinite(v.lat) && Number.isFinite(v.lng))
+      .map(v => [`${v.lat},${v.lng}`, v]));
+    const location = coordinates.size === 1 ? coordinates.values().next().value : null;
+    const cupNamesKo = { 'mkondezi ground': '므콘데지 그라운드' };
+    return {
+      nameEn: nameEn || nameKo,
+      nameKo: nameKo || (translations.size === 1 && translations.values().next().value) || cupNamesKo[venueKey(nameEn)] || nameEn,
+      lat: location?.lat, lng: location?.lng
+    };
+  }
+
+  function matchCompareVenueSide(fixture) {
+    if (!fixture.cupId) return 'home';
+    if (fixture.venueType === 'neutral') return 'neutral';
+    const isClubHome = isMyTeamName(fixture.home, fixture.homeKo);
+    const isClubMatch = isClubHome || isMyTeamName(fixture.away, fixture.awayKo);
+    if (isClubMatch && ['home', 'away'].includes(fixture.venueType)) {
+      return (fixture.venueType === 'home') === isClubHome ? 'home' : 'away';
+    }
+    if (!isClubMatch && ['home', 'away'].includes(fixture.venueType)) return fixture.venueType;
+    return fixture.haConfirmed === true && cupHomeAwayKnown(fixture) ? 'home' : 'unknown';
+  }
+
+  function matchCompareDateHtml(date, time) {
+    const label = (value, day) => isKorean ? `${shortDateLabel(value)} (${WEEKDAY_KO[day]})` :
+      `${value.slice(8)} <span>${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(value.slice(5, 7)) - 1]}</span> (<span>${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][day]}</span>)`;
+    const dateOnly = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
+    if (!dateOnly || !Number.isFinite(dateOnly.getTime()) || dateOnly.toISOString().slice(0, 10) !== date) {
+      return `<dd>${isKorean ? '날짜 미정' : 'Date TBD'}</dd>`;
+    }
+    const dateHtml = `<time class="mc-info-value" datetime="${date}">${label(date, dateOnly.getUTCDay())}</time>`;
+    if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(time || '')) {
+      return `<dd>${dateHtml}<span class="mc-info-sub">${isKorean ? '시간 미정' : 'Time TBD'}</span></dd>`;
+    }
+    const cat = time.padStart(5, '0');
+    const kstDate = new Date(kickoffUTCMillis(date, cat) + KST_OFFSET_MS);
+    const kstIso = kstDate.toISOString();
+    const kstDay = kstIso.slice(0, 10);
+    const kst = kstIso.slice(11, 16);
+    const nextDate = kstDay === date ? '' : `${label(kstDay, kstDate.getUTCDay())} `;
+    return `<dd>${dateHtml}<span class="mc-info-sub mc-info-times"><time datetime="${date}T${cat}+02:00">${cat} CAT</time><time datetime="${kstDay}T${kst}+09:00">${nextDate}${kst} KST</time></span></dd>`;
+  }
+
+  function matchCompareInfoHtml(fixture, roundKey, venue, side) {
+    const isCup = !!fixture.cupId;
+    const seasonYear = Number(SEASON_START.slice(0, 4));
+    const title = isCup ? (isKorean ? fixture.compKo : fixture.compEn) :
+      `${isKorean ? 'NRFA 리그 원' : 'NRFA League One'} ${seasonYear}/${String(seasonYear + 1).slice(-2)}`;
+    const round = isCup ? (isKorean ? fixture.roundLabelKo || fixture.roundLabelEn : fixture.roundLabelEn || fixture.roundLabelKo) :
+      (isKorean ? wkKo(roundKeyPos(roundKey)) : wkEn(roundKeyPos(roundKey)));
+    const state = matchCompareStatus(fixture, isCup);
+    const venueName = venue?.[isKorean ? 'nameKo' : 'nameEn'] || (isKorean ? '구장 미정' : 'Venue TBD');
+    const text = (ko, en) => isKorean ? ko : en;
+    const clubHome = isMyTeamName(fixture.homeEn || fixture.home, fixture.homeKo);
+    const clubAway = isMyTeamName(fixture.awayEn || fixture.away, fixture.awayKo);
+    const knownSides = clubHome || clubAway
+      ? ((side === 'home') === clubHome ? text('홈경기', 'Home match') : text('원정경기', 'Away match'))
+      : text('홈·원정', 'Home & away');
+    const venueType = { home: knownSides, away: knownSides, neutral: text('중립구장', 'Neutral venue'), unknown: text('장소 구분 미정', 'Venue type TBD') };
+    const postponed = state === 'postponed';
+    return `<section class="mc-info" aria-labelledby="matchCompareCompetition">
+      <header class="mc-info-header">
+        <h3 id="matchCompareCompetition"><span>${escapeHtml(title)}</span>${round ? ` <span class="mc-info-round">${escapeHtml(round)}</span>` : ''}</h3>
+        <span class="mc-info-status" aria-live="polite">${matchStatusBadge(state, '')}</span>
+      </header>
+      <dl class="mc-info-grid">
+        <div><dt>${svgIcon('calendar')}<span>${text('경기일시', 'Kickoff')}</span></dt>${matchCompareDateHtml(postponed ? '' : fixture.kickoffDate, fixture.kickoffTime)}</div>
+        <div><dt>${svgIcon('stadium')}<span>${text('경기장', 'Venue')}</span></dt><dd><span class="mc-info-value">${escapeHtml(venueName)}</span><span class="mc-info-sub">${venueType[side]}</span></dd></div>
+        <div class="mc-info-weather"><dt>${svgIcon('cloud')}<span>${text('경기 날씨', 'Match weather')}</span></dt><dd><span class="mc-info-value" data-match-forecast aria-live="polite">${text('미확인', 'Unconfirmed')}</span><span class="mc-info-sub">${text('킥오프 기준', 'At kickoff')}</span></dd></div>
+      </dl>
+    </section>`;
+  }
+
+  function matchCompareForecast(body, fixture, venue) {
+    const value = body.querySelector('[data-match-forecast]');
+    const state = matchCompareStatus(fixture, !!fixture.cupId);
+    const kickoff = kickoffUTCMillis(fixture.kickoffDate, fixture.kickoffTime);
+    if (state !== 'upcoming' || !kickoff || kickoff <= Date.now() || !Number.isFinite(venue?.lat) || !Number.isFinite(venue?.lng)) return;
+    fetchKickoffWeather(venue.lat, venue.lng, fixture.kickoffDate, fixture.kickoffTime).then(weather => {
+      if (!value.isConnected || !Number.isFinite(weather?.temp)) return;
+      const condition = weatherCodeInfo(weather.code);
+      value.textContent = `${Math.round(weather.temp)}°C`;
+      if (!Number.isFinite(weather.code)) return;
+      const label = document.createElement('span');
+      label.textContent = isKorean ? condition.ko : condition.en;
+      value.append(' · ', label);
+    });
+  }
+
   function openMatchCompareModal(homeEn, homeKo, awayEn, awayKo, roundKey, played, { cupVenue, cupFixture } = {}) {
     const home = getTeamCompareSnapshot(homeEn, homeKo);
     const away = getTeamCompareSnapshot(awayEn, awayKo);
@@ -23219,12 +23384,18 @@
     const meetingsLabel = leagueReference ? ['이번 시즌 리그 맞대결', 'League Head-to-Head This Season'] : ['이번 시즌 맞대결', 'Season Head-to-Head'];
     const bodyEl = document.getElementById('matchCompareBody');
     const clubColor = name => (typeof TEAM_COLORS !== 'undefined' && TEAM_COLORS[name]?.main) || 'var(--primary, #164f91)';
+    const fixture = cupFixture || (!cupVenue && matchCompareLeagueFixture(homeEn, awayEn, roundKey));
+    const venue = fixture ? matchCompareVenue(fixture, roundKey) : null;
+    const side = fixture ? matchCompareVenueSide(fixture) : 'unknown';
+    const teamVenueTag = isHome => `<span class="mc-info-side">${isHome ? (isKorean ? '홈' : 'HOME') : (isKorean ? '원정' : 'AWAY')}</span>`;
+    const hasSides = side === 'home' || side === 'away';
     bodyEl.innerHTML = `
-      ${cupFixture ? '<div class="mc-played-note">' + [isKorean ? cupFixture.compKo : cupFixture.compEn, isKorean ? cupFixture.roundLabelKo : cupFixture.roundLabelEn, cupFixture.kickoffDate || (isKorean ? '날짜 미정' : 'Date TBD'), cupFixture.kickoffTime ? formatKickoff(cupFixture, true).replace(/<br\s*\/?\s*>/gi, ' · ') : (isKorean ? '시간 미정' : 'Time TBD'), (isKorean ? cupFixture.venueKo || cupFixture.venueEn : cupFixture.venueEn || cupFixture.venueKo) || (isKorean ? '구장 미정' : 'Venue TBD'), ({home:isKorean?'홈':'Home',away:isKorean?'원정':'Away',neutral:isKorean?'중립':'Neutral',unknown:isKorean?'장소 구분 미정':'Venue type TBD'})[cupVenue]].filter(Boolean).map(escapeHtml).join(' · ') + '</div>' : ''}
+      ${fixture ? matchCompareInfoHtml(fixture, roundKey, venue, side) : ''}
       ${sixPointer ? `<div class="mc-six-banner"><span class="six-tag">${isKorean ? '6점짜리 경기' : '6-pointer'}</span><span class="mc-six-text">${sixNoteText(sixPointer)}</span></div>` : ''}
       <div class="mc-vs${played ? ' mc-vs-score' : ''}">${played ? `${played.homeScore} : ${played.awayScore}` : 'VS'}</div>
       <div class="mc-broadcast-board">
         <div class="mc-team-col" style="--club-color:${clubColor(homeEn)}">
+          ${hasSides ? teamVenueTag(side === 'home') : ''}
           ${homeLogo ? `<img class="team-logo mc-team-logo" src="${homeLogo}" alt="${homeEn}">` : ''}
           <span class="mc-team-name lbl" data-en="${homeEn}" data-ko="${homeKo}">${homeName}</span>
           <span class="mc-team-rank">${rankTxt(home.rank)}</span>
@@ -23251,6 +23422,7 @@
 
         </div>
         <div class="mc-team-col" style="--club-color:${clubColor(awayEn)}">
+          ${hasSides ? teamVenueTag(side === 'away') : ''}
           ${awayLogo ? `<img class="team-logo mc-team-logo" src="${awayLogo}" alt="${awayEn}">` : ''}
           <span class="mc-team-name lbl" data-en="${awayEn}" data-ko="${awayKo}">${awayName}</span>
           <span class="mc-team-rank">${rankTxt(away.rank)}</span>
@@ -23277,6 +23449,7 @@
     const mcModalBox = document.querySelector('#matchCompareModal .match-compare-modal-content');
     if (mcModalBox) mcModalBox.classList.toggle('mc-modal-played', !showPrediction);
     showModalAnimated(document.getElementById('matchCompareModal'));
+    if (fixture) matchCompareForecast(bodyEl, fixture, venue);
     if (showPrediction) mcLoadTitleImpact(homeEn, awayEn);
   }
 
