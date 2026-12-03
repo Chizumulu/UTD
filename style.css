@@ -22878,3 +22878,41 @@ button.match-status:focus-visible {
 #moreSheetModal [data-view="report"] .ctn-nav-new{position:absolute;inset-inline-end:4px;top:4px}
 @keyframes ctn-nav-new-pulse{0%,100%{opacity:1}50%{opacity:.65}}
 @media(prefers-reduced-motion:reduce){.ctn-nav-new{animation:none}}
+
+/* Match comparison broadcast board */
+#matchCompareBody .mc-broadcast-board {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);
+  align-items: stretch;
+  margin-block: 8px 16px;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+}
+#matchCompareBody .mc-team-col {
+  justify-content: center;
+  padding: clamp(4px,1vw,16px);
+  gap: 10px;
+  border-top: 5px solid var(--club-color);
+  background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb,var(--club-color) 6%,transparent) 14px 15px), color-mix(in srgb,var(--club-color) 9%,var(--color-white));
+}
+#matchCompareBody .mc-team-logo { width: min(90%,96px); height: auto; aspect-ratio: 1; }
+#matchCompareBody .mc-team-name { font-size: clamp(12px,2vw,22px); font-weight: 800; overflow-wrap: anywhere; }
+#matchCompareBody .mc-team-rank { font-size: var(--fs-sm); }
+#matchCompareBody .mc-broadcast-stats { min-width: 0; padding: 6px clamp(3px,1vw,14px); }
+#matchCompareBody .mc-vs { text-align: center; }
+#matchCompareBody .mc-vs:not(.mc-vs-score) { display: none; }
+#matchCompareBody .mc-form-block { margin: 0; }
+#matchCompareBody .mc-form-side { flex-wrap: wrap; min-width: 0; }
+#matchCompareBody .mc-broadcast-records { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,290px),1fr)); gap: 12px; }
+#matchCompareBody .mc-broadcast-records > * { min-width: 0; grid-area: auto; }
+#matchCompareBody .mc-ai-block { background: var(--color-bg-stripe); }
+#matchCompareBody .mc-ai-score { font-size: clamp(20px,3vw,32px); font-variant-numeric: tabular-nums; }
+#matchCompareBody summary { cursor: pointer; padding-block: 12px; font-weight: 700; }
+@media (max-width: 600px) {
+  #matchCompareBody .mc-broadcast-board { grid-template-columns: minmax(0,1fr) minmax(0,2.65fr) minmax(0,1fr); }
+  #matchCompareBody .mc-broadcast-records { grid-template-columns: minmax(0,1fr); }
+  #matchCompareBody .mc-stat-row { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 1px; }
+  #matchCompareBody .mc-stat-val, #matchCompareBody .mc-stat-label { min-width: 0; text-align: center; font-size: 11px; }
+  #matchCompareBody .mc-form-dot { width: 12px; height: 12px; font-size: 9px; }
+  #matchCompareBody .mc-form-side { gap: 1px; }
+}

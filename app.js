@@ -22894,7 +22894,7 @@
   // "AI 예측" 블록 전체(제목 배지 + 확률바 + 예상스코어 + 자동 코멘트).
   // 아직 결과가 안 나온 경기라면 팀/폼/순위 데이터를 모아 predictSingleMatch +
   // buildAiPredictionNarrative(둘 다 data.js)로 확률과 코멘트를 계산합니다.
-  function aiPredictionBlockHtml(homeEn, homeKo, awayEn, awayKo, home, away) {
+  function aiPredictionBlockHtml(homeEn, homeKo, awayEn, awayKo, home, away, collapsible = false) {
     if (typeof predictSingleMatch !== 'function') return '';
     const pred = predictSingleMatch(homeEn, homeKo, awayEn, awayKo);
     if (!pred) return '';
@@ -22939,6 +22939,7 @@
         </div>
         ${mcAiProbBarHtml(pred, homeShort, awayShort)}
         <div class="mc-ai-xg">${xgTxt}</div>
+        ${collapsible ? `<details><summary>${isKorean ? "상세 예측 분석" : "Prediction analysis"}</summary>` : ""}
         <ul class="mc-ai-text">
           ${narrative.map(l => `<li>${l}</li>`).join('')}
         </ul>
@@ -22946,6 +22947,7 @@
         <div class="mc-ai-disclaimer lbl" data-en="Auto-generated from this season's stats (Poisson model). For fun, not a guarantee." data-ko="이번 시즌 스탯 기반 자동 계산(포아송 모델)이며, 참고용 예측일 뿐 결과를 보장하지 않아요.">
           ${isKorean ? '이번 시즌 스탯 기반 자동 계산(포아송 모델)이며, 참고용 예측일 뿐 결과를 보장하지 않아요.' : "Auto-generated from this season's stats (Poisson model). For fun, not a guarantee."}
         </div>
+        ${collapsible ? "</details>" : ""}
       </div>`;
   }
 
@@ -23185,29 +23187,18 @@
     const formLabel = leagueReference ? ['최근 5경기', 'Last 5 matches'] : ['최근 폼', 'Recent Form'];
     const meetingsLabel = leagueReference ? ['이번 시즌 리그 맞대결', 'League Head-to-Head This Season'] : ['이번 시즌 맞대결', 'Season Head-to-Head'];
     const bodyEl = document.getElementById('matchCompareBody');
+    const clubColor = name => (typeof TEAM_COLORS !== 'undefined' && TEAM_COLORS[name]?.main) || 'var(--primary, #164f91)';
     bodyEl.innerHTML = `
-      <div class="mc-teams-row">
-        <div class="mc-team-col">
+      ${cupFixture ? '<div class="mc-played-note">' + [isKorean ? cupFixture.compKo : cupFixture.compEn, isKorean ? cupFixture.roundLabelKo : cupFixture.roundLabelEn, cupFixture.kickoffDate || (isKorean ? '날짜 미정' : 'Date TBD'), cupFixture.kickoffTime ? formatKickoff(cupFixture, true).replace(/<br\s*\/?\s*>/gi, ' · ') : (isKorean ? '시간 미정' : 'Time TBD'), (isKorean ? cupFixture.venueKo || cupFixture.venueEn : cupFixture.venueEn || cupFixture.venueKo) || (isKorean ? '구장 미정' : 'Venue TBD'), ({home:isKorean?'홈':'Home',away:isKorean?'원정':'Away',neutral:isKorean?'중립':'Neutral',unknown:isKorean?'장소 구분 미정':'Venue type TBD'})[cupVenue]].filter(Boolean).map(escapeHtml).join(' · ') + '</div>' : ''}
+      ${sixPointer ? `<div class="mc-six-banner"><span class="six-tag">${isKorean ? '6점짜리 경기' : '6-pointer'}</span><span class="mc-six-text">${sixNoteText(sixPointer)}</span></div>` : ''}
+      <div class="mc-vs${played ? ' mc-vs-score' : ''}">${played ? `${played.homeScore} : ${played.awayScore}` : 'VS'}</div>
+      <div class="mc-broadcast-board">
+        <div class="mc-team-col" style="--club-color:${clubColor(homeEn)}">
           ${homeLogo ? `<img class="team-logo mc-team-logo" src="${homeLogo}" alt="${homeEn}">` : ''}
           <span class="mc-team-name lbl" data-en="${homeEn}" data-ko="${homeKo}">${homeName}</span>
           <span class="mc-team-rank">${rankTxt(home.rank)}</span>
         </div>
-        <div class="mc-vs${played ? ' mc-vs-score' : ''}">${played ? `${played.homeScore} : ${played.awayScore}` : 'VS'}</div>
-        <div class="mc-team-col">
-          ${awayLogo ? `<img class="team-logo mc-team-logo" src="${awayLogo}" alt="${awayEn}">` : ''}
-          <span class="mc-team-name lbl" data-en="${awayEn}" data-ko="${awayKo}">${awayName}</span>
-          <span class="mc-team-rank">${rankTxt(away.rank)}</span>
-        </div>
-      </div>
-      ${cupFixture ? '<div class="mc-played-note">' + [isKorean ? cupFixture.compKo : cupFixture.compEn, isKorean ? cupFixture.roundLabelKo : cupFixture.roundLabelEn, cupFixture.kickoffDate || (isKorean ? '날짜 미정' : 'Date TBD'), cupFixture.kickoffTime ? formatKickoff(cupFixture, true).replace(/<br\s*\/?\s*>/gi, ' · ') : (isKorean ? '시간 미정' : 'Time TBD'), (isKorean ? cupFixture.venueKo || cupFixture.venueEn : cupFixture.venueEn || cupFixture.venueKo) || (isKorean ? '구장 미정' : 'Venue TBD'), ({home:isKorean?'홈':'Home',away:isKorean?'원정':'Away',neutral:isKorean?'중립':'Neutral',unknown:isKorean?'장소 구분 미정':'Venue type TBD'})[cupVenue]].filter(Boolean).map(escapeHtml).join(' · ') + '</div>' : ''}
-      ${sixPointer ? `<div class="mc-six-banner"><span class="six-tag">${isKorean ? '6점짜리 경기' : '6-pointer'}</span><span class="mc-six-text">${sixNoteText(sixPointer)}</span></div>` : ''}
-      ${cupVenue && !played && bothKnown ? cupMatchPredictionHtml({ homeEn, homeKo, awayEn, awayKo }, cupVenue) : ''}
-      <div class="mc-compare-layout${showPrediction ? '' : ' mc-layout-played'}">
-        ${showPrediction ? `<div class="mc-compare-right mc-col-ai">
-          ${aiPredictionBlockHtml(homeEn, homeKo, awayEn, awayKo, home, away)}
-          ${mcTitleImpactContainerHtml(homeEn, awayEn, played)}
-        </div>` : ''}
-        <div class="mc-compare-left mc-col-stats">
+        <div class="mc-broadcast-stats">
           ${compareNote ? `<div class="mc-played-note">${compareNote}</div>` : ''}
           ${bothKnown ? `<div class="mc-stats-block">
             ${mcStatRow('Points', '승점', home.team.pts, away.team.pts, true)}
@@ -23226,16 +23217,30 @@
               <div class="mc-form-side">${mcFormDotsHtml(away.form)}</div>
             </div>
           </div>
+
         </div>
+        <div class="mc-team-col" style="--club-color:${clubColor(awayEn)}">
+          ${awayLogo ? `<img class="team-logo mc-team-logo" src="${awayLogo}" alt="${awayEn}">` : ''}
+          <span class="mc-team-name lbl" data-en="${awayEn}" data-ko="${awayKo}">${awayName}</span>
+          <span class="mc-team-rank">${rankTxt(away.rank)}</span>
+        </div>
+      </div>
+      <div class="mc-broadcast-records">
+        ${showPrediction ? `<div class="mc-col-ai">
+          ${aiPredictionBlockHtml(homeEn, homeKo, awayEn, awayKo, home, away, true)}
+          ${mcTitleImpactContainerHtml(homeEn, awayEn, played)}
+        </div>` : ''}
+        ${cupVenue && !played && bothKnown ? cupMatchPredictionHtml({ homeEn, homeKo, awayEn, awayKo }, cupVenue) : ''}
         <div class="mc-compare-meet mc-col-meet">
           <div class="mc-h2h-block">
             <div class="mc-form-title">${meetingsLabel[isKorean ? 0 : 1]}</div>
             ${h2hHtml}
           </div>
           ${priorMeetingsSectionHtml(getPastSeasonMeetingsForMatch(homeEn, homeKo, awayEn, awayKo, roundKey))}
-          ${bothKnown ? matchRelatedHtml(homeEn, homeKo, awayEn, awayKo, roundKey) : ""}
+
         </div>
       </div>
+      ${bothKnown ? matchRelatedHtml(homeEn, homeKo, awayEn, awayKo, roundKey) : ""}
     `;
 
     const mcModalBox = document.querySelector('#matchCompareModal .match-compare-modal-content');
