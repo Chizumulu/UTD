@@ -185,6 +185,64 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   :root[data-theme="dark"] .match-alert-confirm-actions .match-alert-confirm-off { border-color: #b94a4a; background: #b94a4a; }
   :root[data-theme="dark"] .match-alert-confirm-actions .match-alert-confirm-repair { border-color: #426fcd; background: #426fcd; }
 </style>
+<style id="utdEditorialHeaderStyles">
+/* Mobile Sports Editorial header; legacy sidebar remains the fallback. */
+.utd-editorial-header{display:none}
+.utd-editorial-pc-inbox{display:none}
+.utd-editorial-inbox{color:var(--color-text-darkest,#17251e);background:var(--color-surface,#fff);border:1px solid var(--color-border-light,#d4dcd6);padding:18px;width:min(420px,calc(100% - 24px));max-height:78dvh;overflow:auto;border-radius:14px;box-sizing:border-box}
+.utd-editorial-inbox::backdrop{background:rgba(0,0,0,.35)}
+.utd-editorial-inbox button,.utd-editorial-header button,.utd-editorial-pc-inbox{font:inherit;cursor:pointer}
+.utd-editorial-inbox h2{font-size:18px;margin:0}
+.ue-dialog-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.ue-dialog-top button,.ue-read-all{border:0;background:transparent;color:var(--color-brand-text,#355f47);padding:8px;min-height:44px}
+.ue-dialog-list{display:grid;gap:0}
+.ue-dialog-list button{display:flex;flex-direction:column;text-align:start;gap:3px;background:transparent;border:0;border-top:1px solid var(--color-border-light,#ddd);padding:12px 2px;color:inherit;min-height:44px}
+.ue-dialog-list button small{color:var(--color-text-muted,#66746b)}
+.ue-dialog-list button strong{font-weight:650}
+.ue-dialog-list button[data-read=true] strong{font-weight:400}
+.ue-dialog-list button[data-read=true]{opacity:.72}
+.ue-dialog-list button:focus-visible,.utd-editorial-header button:focus-visible,.utd-editorial-header a:focus-visible,.utd-editorial-pc-inbox:focus-visible{outline:2px solid #57936c;outline-offset:-2px}
+.ue-dot{position:relative;display:inline-block;width:6px;height:6px;flex:0 0 6px;background:#b58a39;border-radius:50%;margin-inline-start:4px}
+.ue-dot[hidden]{display:none!important}
+.ue-dot[data-state=opening]{background:#428860}
+.ue-dot[data-state=live]{background:#d84444}
+.ue-dot[data-state=new]{background:#c84a4a}
+.ue-dot:not([data-state=new])::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;animation:ue-pulse 2.2s ease-out infinite;pointer-events:none}
+@keyframes ue-pulse{0%{transform:scale(1);opacity:.4}75%,100%{transform:scale(2.8);opacity:0}}
+@media(prefers-reduced-motion:reduce){.ue-dot::after{animation:none!important}}
+@media(min-width:881px){.utd-editorial-pc-inbox{display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid rgba(255,255,255,.16);background:transparent;color:inherit;border-radius:8px;padding:8px 10px;margin-top:7px}.utd-editorial-inbox{position:fixed;top:16px;left:clamp(12px,255px,calc(100vw - 430px));right:auto;bottom:auto;margin:0}}
+@media(max-width:880px){
+ body:not(.season-archive) .app-sidebar.ue-ready>.side-crest-row,body:not(.season-archive) .app-sidebar.ue-ready>.side-season-wrap{display:none!important}
+ body:not(.season-archive) .app-sidebar.ue-ready>.utd-editorial-header{display:block}
+ .utd-editorial-header{background:#fff;color:#17251e;border-radius:9px;overflow:hidden;box-shadow:none;min-width:0;margin:0}
+ .ue-top{display:flex;align-items:center;gap:6px;padding:7px 8px;min-height:52px;box-sizing:border-box}
+ .ue-logo{width:33px;height:33px;object-fit:contain;flex:none}
+ .ue-brand{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px}
+ .ue-brand-name{font-size:clamp(14px,4.2vw,19px);font-weight:750;letter-spacing:-.045em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .ue-season{display:flex;align-items:center;gap:3px;text-align:start;border:0;background:none;padding:0;color:#68736d;font-size:10px!important;min-height:22px;max-width:100%;line-height:1.15}
+ .ue-season span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .ue-actions{display:flex;align-items:center;gap:0;flex:none}
+ .ue-actions button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:2px;border:0;background:none;color:inherit;min-width:36px;min-height:44px;padding:0 3px;font-size:11px;font-weight:650}
+ .ue-actions svg{width:19px;height:19px;flex:none}
+ .ue-count{font-size:10px;font-weight:750;color:#355f47}
+ .ue-count[hidden]{display:none}
+ .ue-strip{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,2fr));height:42px;background:#edf1ee;align-items:stretch;color:#254737}
+ .ue-strip>*{min-width:0;position:relative;display:flex;align-items:center;justify-content:center;gap:0;border:0;background:none;color:inherit;font-size:clamp(11px,3.2vw,14px);font-weight:600;white-space:nowrap;padding:0 2px;box-sizing:border-box}
+ .ue-strip>*+*::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);height:17px;width:1px;background:#d4dcd6}
+ .ue-week strong{font-size:clamp(15px,4vw,20px);font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.05em}
+ .ue-week small{font-size:10px;font-weight:500;color:#65756b}
+ .ue-strip button[aria-current=true]{text-decoration:underline;text-underline-offset:4px}
+ .ue-live{display:none;padding:2px 8px;color:#bd3737;font-size:10px;font-weight:700}
+ .ue-live[data-live=true]{display:block}
+ .utd-editorial-inbox{position:fixed;top:auto;left:0;right:0;bottom:0;margin:0;width:100%;border-radius:16px 16px 0 0;padding-bottom:max(18px,env(safe-area-inset-bottom));max-height:80dvh}
+ html[data-theme=dark] .utd-editorial-header{background:#1c1e1d;color:#f1f3f2}
+ html[data-theme=dark] .ue-strip{background:#252b27;color:#e4e9e5}
+ html[data-theme=dark] .ue-strip>*+*::before{background:#414941}
+ html[data-theme=dark] .ue-season,html[data-theme=dark] .ue-week small{color:#a2a7a3}
+ html[data-theme=dark] .ue-count{color:#9bc4a7}
+ html[data-lang=en] .ue-strip button,html[data-lang=ny] .ue-strip button{font-size:clamp(9px,2.9vw,12px)}
+}
+</style>
 </head>
 <body>
 <a class="skip-link lbl" href="#mainContent" data-ko="본문으로 바로가기" data-en="Skip to main content">본문으로 바로가기</a>
@@ -1934,6 +1992,175 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   document.write('<script src="app.js?v=' + window.ASSET_VERSIONS.app + '"><\/script>');
   document.write('<script src="lang-ny.js?v=002"><\/script>');
   document.write('<script src="a11y.js?v=' + window.ASSET_VERSIONS.a11y + '"><\/script>');
+</script>
+<script>
+(function () {
+ 'use strict';
+ const sidebar=document.getElementById('appSidebar');
+ if(!sidebar||typeof nmcOpenCup!=='function'||typeof openMoreSheet!=='function')return;
+ const storageKey='utd:editorial-updates:v1';
+ let state={snap:{},pending:{}};
+ try{const v=JSON.parse(localStorage.getItem(storageKey)||'null');if(v&&v.snap&&v.pending)state=v;}catch{}
+ const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(state));}catch{}};
+ const lang=()=>document.documentElement.dataset.lang==='ny'?'ny':document.documentElement.dataset.lang==='en'?'en':'ko';
+ const tr=(ko,en,ny)=>lang()==='ko'?ko:lang()==='ny'?(ny||en):en;
+ const $=(id)=>document.getElementById(id);
+ const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;};
+ const btn=(cls,txt,fn)=>{const b=make('button',cls,txt);b.type='button';b.addEventListener('click',fn);return b;};
+ const header=make('div','utd-editorial-header');
+ header.innerHTML='<div class="ue-top"><img class="ue-logo" src="./dd.svg" alt=""><div class="ue-brand"><strong class="ue-brand-name"></strong><button type="button" class="ue-season"><span></span><span aria-hidden="true">⌄</span></button></div><div class="ue-actions"><button type="button" class="ue-search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m15.5 15.5 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button><button type="button" class="ue-inbox"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5L4 5Z M2 14h6l2 3h4l2-3h6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="ue-count" hidden></span></button><button type="button" class="ue-language">EN</button></div></div><div class="ue-strip"><button type="button" class="ue-week"><strong></strong><small></small></button><button type="button" data-ue-cup="faCup2627"><span></span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" data-ue-cup="mmbelwaCup"><span></span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" class="ue-news"><span></span><i class="ue-dot" data-state="new" hidden aria-hidden="true"></i></button></div><div class="ue-live" aria-live="polite"></div>';
+ const q=(s)=>header.querySelector(s);
+ const dialog=make('dialog','utd-editorial-inbox');dialog.id='utdEditorialInbox';
+ dialog.setAttribute('aria-labelledby','ueInboxTitle');
+ const top=make('div','ue-dialog-top'),title=make('h2');title.id='ueInboxTitle';
+ const close=btn('','×',()=>dialog.close());top.append(title,close);
+ const readAll=btn('ue-read-all','',()=>{for(const e of Object.values(state.pending))e.read=true;save();render();});
+ const list=make('div','ue-dialog-list');dialog.append(top,readAll,list);
+ document.body.append(dialog);
+ let lastTrigger=null;
+ dialog.addEventListener('close',()=>lastTrigger?.focus?.());
+ const open=(trigger)=>{lastTrigger=trigger;render();if(!dialog.open)dialog.showModal();};
+ const pc=btn('utd-editorial-pc-inbox','',()=>open(pc));
+ const pcHost=sidebar.querySelector('.side-foot');if(pcHost)pcHost.append(pc);
+ q('.ue-search').onclick=()=>openMoreSheet(q('.ue-search'));
+ q('.ue-inbox').onclick=()=>open(q('.ue-inbox'));
+ q('.ue-news').onclick=()=>openReportOrChitekoNews();
+ q('.ue-week').onclick=()=>showView('rank');
+ for(const b of header.querySelectorAll('[data-ue-cup]'))b.onclick=()=>nmcOpenCup(b.dataset.ueCup);
+ const chooser=make('dialog','utd-editorial-inbox');document.body.append(chooser);
+ let chooserTrigger=null;
+ chooser.addEventListener('close',()=>chooserTrigger?.focus?.());
+ function choose(trigger,heading,choices){
+  chooserTrigger=trigger;chooser.replaceChildren();
+  const h=make('h2','',heading);h.id='ueChooserTitle';chooser.setAttribute('aria-labelledby',h.id);
+  const row=make('div','ue-dialog-top');row.append(h,btn('','×',()=>chooser.close()));chooser.append(row);
+  const group=make('div','ue-dialog-list');for(const [label,act] of choices)group.append(btn('',label,()=>{chooser.close();act();}));chooser.append(group);chooser.showModal();
+ }
+ function switchLang(target){
+  if(lang()===target)return;
+  if(target==='ny'){goChichewa();return;}
+  if(lang()==='ny'){const url=new URL(location.href);if(target==='ko')url.searchParams.delete('lang');else url.searchParams.set('lang','en');location.href=url.href;return;}
+  toggleLang();
+ }
+ q('.ue-language').onclick=()=>choose(q('.ue-language'),'언어 / Language',[['한국어',()=>switchLang('ko')],['English',()=>switchLang('en')],['Chichewa',()=>switchLang('ny')]]);
+ q('.ue-season').onclick=()=>choose(q('.ue-season'),tr('시즌 선택','Select season','Sankhani nyengo'),[['26/27',()=>{if(document.body.classList.contains('season-archive'))exitSeasonArchive();}],['25/26',()=>openSeasonArchive()]]);
+ function fixtureEntry(m,comp){
+  const home=m.homeEn||m.home,away=m.awayEn||m.away;
+  if(!home||!away)return null;
+  const id=m.fixtureId||m.id||[home,away].join('|');
+  const signature=JSON.stringify([m.kickoffDate||m.date||'',m.kickoffTime||m.time||'',!!m.postponed,!!(m.cancelled||m.canceled),m.homeScore??null,m.awayScore??null,m.winnerSide??null,m.forfeit??null,m.pso??null]);
+  const scored=Number.isFinite(m.homeScore)&&Number.isFinite(m.awayScore);
+  const result=scored?' '+m.homeScore+':'+m.awayScore:'';
+  const suffixKo=scored?result:m.postponed?' · 연기':m.cancelled||m.canceled?' · 취소':m.winnerSide?' · 승패 확정':' · '+[m.kickoffDate||m.date||'일정 미정',m.kickoffTime||m.time||''].filter(Boolean).join(' ');
+  const suffixEn=scored?result:m.postponed?' · Postponed':m.cancelled||m.canceled?' · Cancelled':m.winnerSide?' · Result confirmed':' · '+[m.kickoffDate||m.date||'Date TBA',m.kickoffTime||m.time||''].filter(Boolean).join(' ');
+  return {id:comp+':'+id,sig:signature,ko:(m.homeKo||home)+' – '+(m.awayKo||away)+suffixKo,en:home+' – '+away+suffixEn,kind:scored||m.winnerSide?'result':'fixture',target:comp};
+ }
+ function snapshotFixtures(){
+  const map={};
+  // Prefer the current confirmed record; a stale postponed row must not replace a result.
+  for(const src of [typeof scheduledRounds==='undefined'?{}:scheduledRounds,typeof roundsData==='undefined'?{}:roundsData]){
+   for(const rows of Object.values(src||{}))for(const m of rows||[]){
+    if(!m)continue;const e=fixtureEntry(m,'league');if(!e)continue;
+    if(map[e.id]&&map[e.id].kind==='result'&&e.kind!=='result')continue;
+    if(map[e.id]&&m.postponed&&map[e.id].sig!==e.sig&&!JSON.parse(map[e.id].sig)[2])continue;
+    map[e.id]=e;
+   }
+  }
+  if(typeof getCups==='function')for(const cup of getCups())for(const round of cup.rounds||[])for(const m of round.matches||[]){if(!m)continue;const e=fixtureEntry(m,cup.id);if(e)map[e.id]=e;}
+  return map;
+ }
+ function ingest(category,entries){
+  const prev=state.snap[category];const next={};
+  for(const e of Object.values(entries)){
+   next[e.id]=e.sig;
+   if(prev&&prev[e.id]!==e.sig){
+    state.pending[e.id]={...e,read:false,seenAt:Date.now()};
+   }
+  }
+  state.snap[category]=next;
+  // Keep the most recent 200 updates, including unread items first.
+  const all=Object.values(state.pending).sort((a,b)=>Number(a.read)-Number(b.read)||b.seenAt-a.seenAt);
+  state.pending=Object.fromEntries(all.slice(0,200).map(e=>[e.id,e]));
+  save();
+ }
+ function refreshData(){
+  try{ingest('fixtures',snapshotFixtures());}catch{}
+  try{const feed=readChitekoFeed();if(feed&&!feed.preview){
+   const entries={};
+   for(const a of [...feed.articles,...feed.archive]){
+    if(!a.firstPublishedAt)continue;
+    const id='news:'+a.id;
+    entries[id]={id,sig:a.firstPublishedAt,ko:a.ko.title,en:a.en.title,kind:'news',target:a.id};
+   }
+   ingest('news',entries);
+  }}catch{}
+ }
+ function setDot(el,status){el.hidden=!status;el.dataset.state=status||'';}
+ function cupState(id){
+  const cup=typeof getCups==='function'?getCups().find(c=>c.id===id):null;if(!cup||cup.status==='finished')return '';
+  // Reuse existing registered status; do not infer live play from kickoff time.
+  if(cup.status==='live')return 'opening';
+  const matches=(cup.rounds||[]).flatMap(r=>r.matches||[]).filter(m=>m&&!m.postponed&&!m.cancelled&&!m.canceled);
+  if(matches.some(m=>['live','in_play','in_progress','half_time'].includes(m.status)))return 'live';
+  const now=Date.now();
+  const dates=matches.filter(m=>!Number.isFinite(m.homeScore)&&!m.winnerSide&&m.date).map(m=>Date.parse(m.date+'T00:00:00+02:00')).filter(Number.isFinite).sort((a,b)=>a-b);
+  if(dates.some(d=>now>=d&&now<d+86400000))return 'opening';
+  if(dates.some(d=>d>now&&d-now<=3*86400000))return 'soon';
+  return '';
+ }
+ function render(){
+  const unread=Object.values(state.pending).filter(e=>!e.read).length;
+  q('.ue-brand-name').textContent=tr('치주물루 UTD','Chizumulu UTD');
+  const season=q('.ue-season span:first-child');season.textContent=tr('NRFA 리그 원 · 26/27','NRFA League One · 26/27','NRFA League One · 26/27');
+  q('.ue-season').title=tr('치웨미 인베스트먼트 NRFA 리그 원 · 시즌 선택','CHIWEMI INVESTMENT NRFA LEAGUE ONE · Select season');
+  q('.ue-search').setAttribute('aria-label',tr('사이트 검색','Search site','Sakani'));
+  q('.ue-inbox').setAttribute('aria-label',tr('새로운 소식 '+unread+'건','What’s new, '+unread+' unread'));
+  q('.ue-language').textContent=lang()==='ko'?'EN':lang()==='ny'?'NY':'KO';
+  q('.ue-language').setAttribute('aria-label','언어 / Language');
+  const count=q('.ue-count');count.hidden=!unread;count.textContent=unread>99?'99+':String(unread);
+  pc.textContent=tr('새로운 소식','What’s new')+(unread?' · '+unread:'');
+  q('.ue-week strong').textContent=$('weekBadgeNum')?.textContent||'';
+  q('.ue-week small').textContent=tr('주차','WK','WK');
+  q('.ue-week').setAttribute('aria-label',tr('리그 메인 · ','League home · ')+q('.ue-week strong').textContent+tr('주차',' week'));
+  for(const b of header.querySelectorAll('[data-ue-cup]')){
+   const id=b.dataset.ueCup;const name=id==='faCup2627'?tr('FA컵','FA Cup'):tr('음벨와컵',"M’mbelwa Cup");
+   b.querySelector('span').textContent=name;const status=cupState(id);setDot(b.querySelector('i'),status);
+   const label=status==='soon'?tr('개막 임박','Opening soon'):status==='opening'?tr('대회 진행 중','Competition in progress'):status==='live'?tr('실시간 경기','Live match'):'';
+   b.setAttribute('aria-label',name+(label?' · '+label:''));b.title=b.getAttribute('aria-label');
+   b.setAttribute('aria-current',String(document.body.dataset.view==='cup'&&typeof cupSelectedId!=='undefined'&&cupSelectedId===id));
+  }
+  q('.ue-news span').textContent=tr('치테코 뉴스','Chiteko News','Chiteko News');
+  const hasNew=!!document.querySelector('#viewReportBtn .ctn-nav-new,#moreSheetModal .ctn-nav-new');
+  setDot(q('.ue-news i'),hasNew?'new':'');
+  q('.ue-news').setAttribute('aria-label',tr('치테코 뉴스','Chiteko News')+(hasNew?tr(' · 새 기사',' · New articles'):''));
+  const oldLive=$('sideLiveBadge');const isLive=oldLive&&getComputedStyle(oldLive).display!=='none'&&oldLive.classList.contains('is-on');
+  q('.ue-live').dataset.live=String(!!isLive);q('.ue-live').textContent='LIVE';
+  title.textContent=tr('지난 방문 이후 새 소식','What’s new since your last visit');
+  close.setAttribute('aria-label',tr('닫기','Close'));readAll.textContent=tr('모두 읽음','Mark all read');readAll.disabled=!unread;
+  if(dialog.open){
+   list.replaceChildren();
+   const rows=Object.values(state.pending).sort((a,b)=>b.seenAt-a.seenAt);
+   if(!rows.length)list.append(make('p','',tr('새로운 소식이 없어요.','You’re all caught up.')));
+   for(const e of rows){
+    const row=btn('',null,()=>{e.read=true;save();dialog.close();render();if(e.kind==='news'){location.hash='#/news/article/'+encodeURIComponent(e.target);}else if(e.target==='league'){showView('rounds');}else nmcOpenCup(e.target);});
+    row.dataset.read=String(e.read);row.append(make('small','',e.kind==='news'?tr('치테코 뉴스','News'):e.kind==='result'?tr('경기 결과','Result'):tr('일정 변경','Fixture update')),make('strong','',lang()==='ko'?e.ko:e.en));list.append(row);
+   }
+  }
+ }
+ // Open before rendering dialog rows, so the first click always populates the inbox.
+ q('.ue-inbox').onclick=()=>{open(q('.ue-inbox'));render();};
+ pc.onclick=null;pc.replaceWith(pc); // keep the single registered click listener
+ pc.addEventListener('click',()=>render());
+ sidebar.prepend(header);sidebar.classList.add('ue-ready');
+ refreshData();render();
+ const observer=new MutationObserver(()=>{refreshData();render();});
+ for(const el of [$('weekBadgeNum'),$('sideLiveBadge'),$('viewReportBtn')])if(el)observer.observe(el,{childList:true,subtree:true,attributes:true,characterData:true});
+ new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang','data-theme']});
+ new MutationObserver(render).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshData();render();}});
+ window.addEventListener('focus',()=>{refreshData();render();});
+ setInterval(()=>{if(!document.hidden){refreshData();render();}},60000);
+})();
 </script>
 </body>
 </html>
