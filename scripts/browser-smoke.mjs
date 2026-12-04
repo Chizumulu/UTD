@@ -783,6 +783,27 @@ try{
     await p.clock.setFixedTime(new Date('2026-12-05T12:00:00+09:00'));
     await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
     assert.equal(await cup.locator('.ue-dot').getAttribute('data-state'),'opening');
+    // Both header dialogs must fill the visual viewport horizontally, not just their CSS width.
+    const checkSheet=async(selector,kind)=>{
+     const sheet=p.locator(selector);await visible(p,selector);
+     const g=await sheet.evaluate(el=>{const r=el.getBoundingClientRect(),list=el.querySelector('.ue-dialog-list'),cs=getComputedStyle(el);return {left:r.left,right:r.right,bottom:r.bottom,top:r.top,width:r.width,height:r.height,viewport:document.documentElement.clientWidth,viewportHeight:window.innerHeight,background:cs.backgroundColor,maxWidth:cs.maxWidth,listOverflow:getComputedStyle(list).overflowY,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth};});
+     assert.ok(Math.abs(g.left)<=1&&Math.abs(g.right-g.viewport)<=1&&Math.abs(g.width-g.viewport)<=1,'sheet does not span viewport '+JSON.stringify(g));
+     assert.ok(Math.abs(g.bottom-g.viewportHeight)<=1&&g.top>=0&&g.height<=g.viewportHeight*.8+2,'sheet not bottom anchored '+JSON.stringify(g));
+     assert.equal(g.maxWidth,'none');assert.equal(g.listOverflow,'auto');assert.ok(g.scrollWidth<=g.clientWidth+1,'sheet horizontal overflow');
+     await sheet.screenshot({path:join(out,'editorial-'+kind+'-sheet-'+width+'-'+lang+'.png'),animations:'disabled'});
+     console.log('Editorial bottom sheet '+kind+' '+width+' '+lang+' '+JSON.stringify(g));
+     return sheet;
+    };
+    await p.locator('.ue-language').click();
+    const languageSheet=await checkSheet('dialog[data-ue-sheet="language"][open]','language');
+    assert.equal(await languageSheet.locator('.ue-dialog-list button').count(),3);
+    assert.equal(await languageSheet.locator('.ue-dialog-list button[aria-current=true]').count(),1);
+    assert.equal(await languageSheet.locator('.ue-dialog-list button[aria-current=true]').innerText(),({ko:'한국어',en:'English',ny:'Chichewa'})[lang]);
+    await p.keyboard.press('Escape');await languageSheet.waitFor({state:'hidden'});
+    await p.waitForFunction(()=>document.activeElement?.classList.contains('ue-language'));
+    await p.locator('.ue-inbox').click();const inboxSheet=await checkSheet('#utdEditorialInbox[open]','inbox');
+    await p.mouse.click(10,10);await inboxSheet.waitFor({state:'hidden'});
+    await p.waitForFunction(()=>document.activeElement?.classList.contains('ue-inbox'));
     if(width===390&&lang==='ko'){
      await p.locator('.ue-inbox').click();await visible(p,'#utdEditorialInbox[open]');assert.match(await p.locator('.ue-dialog-list').innerText(),/새로운 소식이 없어요/);
      await p.locator('#utdEditorialInbox .ue-dialog-top button').click();
