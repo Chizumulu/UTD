@@ -14771,32 +14771,6 @@ body.season-archive .cup-toggle-mobile { display: none !important; }
 .cup-cl-table td:first-child { width: 36px; color: var(--color-text-secondary); font-weight: 700; }
 .cup-cl-table .cup-cl-pts { font-weight: 900; color: var(--color-text-darkest); }
 .cup-cl-table tr.is-extra { opacity: .5; }
-/* 최근 7일 안에 업데이트된 컵 탭의 NEW 뱃지: 빛이 훑고 지나가고, 테두리가 은은히 빛나고, 별빛이 깜빡여요 */
-.cup-chip .cup-new-badge {
-  position: relative; flex-shrink: 0; overflow: visible; text-overflow: clip;
-  padding: 2px 7px; font-size: 11px; font-weight: 900; line-height: 1.4; letter-spacing: .04em;
-  color: #fff; border-radius: 999px;
-  background: linear-gradient(110deg, #ff2e57 0%, #ff2e57 38%, #ffb3c0 50%, #ff2e57 62%, #ff2e57 100%);
-  background-size: 250% 100%;
-  animation: cupNewShimmer 1.8s linear infinite, cupNewGlow 1.8s ease-in-out infinite;
-}
-.cup-chip .cup-new-badge::before,
-.cup-chip .cup-new-badge::after {
-  content: '✦'; position: absolute; font-size: 10px; line-height: 1; color: #ffd84d; pointer-events: none;
-  opacity: 0; animation: cupNewTwinkle 1.6s ease-in-out infinite;
-}
-.cup-chip .cup-new-badge::before { top: -6px; right: -4px; }
-.cup-chip .cup-new-badge::after { bottom: -5px; left: -5px; animation-delay: .8s; }
-@keyframes cupNewShimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-@keyframes cupNewGlow { 0%, 100% { box-shadow: 0 0 0 rgba(255, 46, 87, 0); } 50% { box-shadow: 0 0 9px rgba(255, 46, 87, .75); } }
-@keyframes cupNewTwinkle {
-  0%, 100% { opacity: 0; transform: scale(.4) rotate(0deg); }
-  50% { opacity: 1; transform: scale(1.15) rotate(45deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cup-chip .cup-new-badge, .cup-chip .cup-new-badge::before, .cup-chip .cup-new-badge::after { animation: none; }
-  .cup-chip .cup-new-badge::before, .cup-chip .cup-new-badge::after { opacity: 1; }
-}
 .cup-info { margin-bottom: 18px; }
 .cup-kv {
   margin: 0; padding: 4px 14px; background: var(--color-surface); border-radius: var(--radius-lg);

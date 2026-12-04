@@ -653,8 +653,14 @@ try{
     await dismiss(p);
     await p.evaluate(()=>{location.hash='#/cup'});
     await visible(p,'#cupTabsWrap');
-    await p.locator('#cupViewContent .cup-chip[onclick*="mmbelwaCup"]').click();
     const root=p.locator('#cupViewContent');
+    for(const cupId of ['faCup2627','mmbelwaCup']){
+     await root.locator('.cup-chip[onclick*="'+cupId+'"]').click();
+     const status=await p.evaluate(id=>getCups().find(cup=>cup.id===id)?.status,cupId);
+     const labels=lang==='ko'?{upcoming:'개막',live:'진행 중',finished:'종료'}:{upcoming:'Coming soon',live:'In progress',finished:'Finished'};
+     assert.equal(await root.locator('.cup-status').textContent(),labels[status]??labels.upcoming);
+     assert.equal(await root.locator('.cup-chip').getByText('NEW',{exact:true}).count(),0);
+    }
     report.tabs=await p.locator('#cupTabsWrap [data-cup-tab]').evaluateAll(nodes=>nodes.map(n=>({key:n.dataset.cupTab,text:n.textContent.trim()})));
     for(const tab of report.tabs.filter(t=>['about','teams','prize','schedule'].includes(t.key))){
      await p.locator('#cupTabsWrap [data-cup-tab="'+tab.key+'"]').click();
@@ -707,7 +713,7 @@ try{
     await p.clock.setFixedTime(new Date('2026-11-29T21:59:59+09:00'));
     await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
     await dismiss(p);
-    assert.equal(await p.locator('#cupSoonBadge').textContent(),lang==='ko'?'개막 전(前)':'Coming Soon');
+    assert.equal(await p.locator('#cupSoonBadge').textContent(),lang==='ko'?'개막':'Coming Soon');
     assert.equal(await p.locator('#cupOpenMobileBadge').isVisible(),false);
     await p.locator(width<881?'#cupToggleMobile':'#cupToggleSide').screenshot({path:join(out,'cup-opening-before-'+width+'-'+lang+'.png'),animations:'disabled'});
     if(width<881)await p.locator('.side-crest-row').screenshot({path:join(out,'cup-opening-header-before-'+width+'-'+lang+'.png'),animations:'disabled'});

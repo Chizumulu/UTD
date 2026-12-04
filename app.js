@@ -1249,14 +1249,6 @@
       '<p class="cup-rq-note">' + (ko ? '클러스터 순위표는 NRFA 리그 기준이에요.' : 'Cluster tables follow the NRFA league standings.') +
       (hasExtra ? (ko ? ' 흐리게 표시된 팀은 참가 명단에는 없는 팀이에요.' : ' Greyed-out teams are not on the entry list.') : '') + '</p>';
   }
-  // 컵의 updatedAt(YYYY-MM-DD, 한국 날짜 기준)이 오늘로부터 7일이 안 됐으면 true → 컵 탭에 NEW 뱃지를 보여줍니다.
-  function cupIsNew(c) {
-    if (!c || !c.updatedAt) return false;
-    const t = Date.parse(c.updatedAt + 'T00:00:00Z');
-    const n = Date.parse(kstDateKey(Date.now()) + 'T00:00:00Z');
-    if (isNaN(t) || isNaN(n)) return false;
-    return (n - t) / 86400000 < 7;
-  }
   function cupTeamHtml(nameEn, nameKoOverride, away, rankHtml = '') {
     const t = leagueData.find(function (x) { return x.nameEn === nameEn; });
     const name = isKorean ? (nameKoOverride || (t && t.nameKo) || nameEn) : nameEn;
@@ -1809,7 +1801,7 @@
     if (!root || !c) return;
     const ko = isKorean;
     const statusMap = {
-      upcoming: ['개막 전', 'Coming soon'], live: ['진행 중', 'In progress'], finished: ['종료', 'Finished']
+      upcoming: ['개막', 'Coming soon'], live: ['진행 중', 'In progress'], finished: ['종료', 'Finished']
     };
     const st = statusMap[c.status] || statusMap.upcoming;
     let html = '';
@@ -1821,8 +1813,7 @@
         html += '<button type="button" role="tab" class="cup-chip' + (on ? ' is-on' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '"' +
           ' onclick="selectCup(\'' + cupEsc(x.id) + '\')">' +
           (x.logoSrc ? '<img src="' + cupEsc(x.logoSrc) + '" alt="">' : '') +
-          '<span>' + cupEsc(ko ? (x.chipKo || x.nameKo) : (x.chipEn || x.nameEn)) + '</span>' +
-          (cupIsNew(x) ? '<span class="cup-new-badge" title="' + (ko ? '최근 업데이트' : 'Recently updated') + '">NEW</span>' : '') + '</button>';
+          '<span>' + cupEsc(ko ? (x.chipKo || x.nameKo) : (x.chipEn || x.nameEn)) + '</span></button>';
       });
       html += '</div>';
     }
