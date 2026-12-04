@@ -286,6 +286,34 @@ function popupTitle(article,lang,shortNames){
  return title.replace(pattern,name=>names.get(name.toLowerCase()));
 }
 
+// Display-only match facts from the frozen article, never a guessed score.
+function popupMatchSummary(a,lang){
+ const ko=lang==='ko',teams=a.teams;
+ if(!Array.isArray(teams)||teams.length!==2||!teams.every(t=>typeof t==='string')||a.competition==='video')return null;
+ const names=teams.map(t=>t.replace(/\s+FC$/i,'').trim());
+ const en=a.en.title,kr=a.headlineOriginal?.title??a.ko.title;
+ const sub=a.en.subtitle,koSub=a.headlineOriginal?.subtitle??a.ko.subtitle;
+ const text=a.ko.paragraphs.join(' ');
+ if(['schedule','fixture'].includes(a.type)&&/\bpostponed\b/i.test(en)&&/연기/.test(kr)){
+  const pending=/일정\s*미정/.test(a.ko.title);
+  return {value:ko?'연기':'Postponed',status:pending?(ko?'일정 미정':'Date TBD'):'',kind:'postponed'};
+ }
+ if(!['result','scorers'].includes(a.type))return null;
+ // Administrative result is winner-first in the published English title.
+ if(/\| Administrative result$/.test(sub)&&/몰수 경기$/.test(koSub)){
+  const match=en.match(/^(.+) awarded (\d{1,2})-(\d{1,2}) forfeit win against (.+)$/i);
+  if(!match||!text.includes(match[2]+'-'+match[3]+' 몰수승'))return null;
+  const winner=names.findIndex(n=>n.toLowerCase()===match[1].toLowerCase());
+  const loser=names.findIndex(n=>n.toLowerCase()===match[4].toLowerCase());
+  if(winner<0||loser<0||winner===loser||Number(match[2])<=Number(match[3]))return null;
+  const score=winner===0?[match[2],match[3]]:[match[3],match[2]];
+  return {value:score.join(' : '),status:ko?'몰수':'Forfeit',kind:'forfeit'};
+ }
+ // Normal results only when the published home-first score names both teams.
+ const score=sub.split(' | ').at(-1)?.match(new RegExp('^'+quotePattern(names[0])+' (\\d{1,2})-(\\d{1,2}) '+quotePattern(names[1])+'$','i'));
+ if(!score||!koSub.includes(score[1]+'-'+score[2]))return null;
+ return {value:score[1]+' : '+score[2],status:ko?'경기 결과':'Result',kind:'result'};
+}
 export function createChitekoStoryRenderer({language:lang,preview=false,crestByTeam={},clubCrest='./dd.svg',allowThumbnails=true,shortNames=new Map()}){
  const label=a=>a.competition==='video'?(lang==='ko'?'영상':'Video'):NEWS_LABELS[lang][a.competition];
  function visual(a,large=false,video=chitekoVideoMedia(a)){
@@ -350,6 +378,7 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   const video=chitekoVideoMedia(a);
   const item=newsText('article','ctn-story ctn-popup-story'+(index===0?' ctn-hero':'')+(video?' ctn-video-story':''));
   if(index<2)item.classList.add('ctn-popup-lead');
+  if(index===2)item.classList.add('ctn-popup-secondary');
   if(video){
    const graphic=visual(a,false,video);
    graphic.setAttribute('aria-hidden','true');
@@ -360,10 +389,18 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
    if(!logos.length&&a.club&&crestURL(clubCrest))logos.push(crestURL(clubCrest));
    if(logos.length){
     const strip=newsText('div','ctn-popup-crests');
-    for(const src of logos){
+    const summary=index<3&&logos.length===2?popupMatchSummary(a,lang):null;
+    for(const [i,src] of logos.entries()){
      const crest=img(src,'','ctn-crest');
-     crest.addEventListener('error',()=>crest.remove(),{once:true});
+     crest.addEventListener('error',()=>{crest.remove();strip.querySelector('.ctn-popup-match-summary')?.remove();},{once:true});
      strip.append(crest);
+     if(i===0&&summary){
+      const middle=newsText('span','ctn-popup-match-summary');
+      middle.dataset.kind=summary.kind;
+      middle.append(newsText('strong','',summary.value));
+      if(summary.status)middle.append(newsText('small','',summary.status));
+      strip.append(middle);
+     }
     }
     item.append(strip);
    }
@@ -392,6 +429,10 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   const badge=newsNewBadge(a,preview);
   if(badge)mobileMeta.append(badge);
   body.append(tags(a),title,mobileMeta);
+  if(index<3&&primary){
+   const time=newsText('time','ctn-popup-desktop-time',NEWS_LABELS[lang][primary.kind]+' '+stamp(primary.value,lang));
+   time.dateTime=primary.value;body.append(time);
+  }
   item.append(body);
   return item;
  }
@@ -567,7 +608,7 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
     if(mode==='feed'){
      const leads=newsText('div','ctn-popup-leads');
      if(list.length)grid.append(leads);
-     list.forEach((a,index)=>(index<2?leads:grid).append(popupRow(a,index,id=>navigate('article',id))));
+     list.forEach((a,index)=>(index<3?leads:grid).append(popupRow(a,index,id=>navigate('article',id))));
     }else{
      const today=todaySection();if(today)grid.prepend(today);
      const more=newsText('button','ctn-search-more',lang==='ko'?'더 보기':'Show more');more.type='button';
