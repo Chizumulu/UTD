@@ -1227,14 +1227,17 @@ try{
     const main=container.getBoundingClientRect(),style=getComputedStyle(container);
     const left=main.left+parseFloat(style.paddingLeft)+parseFloat(style.borderLeftWidth);
     const right=main.right-parseFloat(style.paddingRight)-parseFloat(style.borderRightWidth);
-    const sidebar=document.querySelector('.app-sidebar').getBoundingClientRect();
+    const sidebarNode=document.querySelector('.app-sidebar'),sidebar=sidebarNode.getBoundingClientRect();
     const equal=(a,b)=>Math.abs(a-b)<=1;
+    const fullBleed=innerWidth<=880&&!document.body.classList.contains('season-archive')&&sidebarNode.classList.contains('ue-ready')&&!!document.getElementById('utdEditorialFullBleedStyles');
     return {hub:equal(brand.left,root.left)&&equal(brand.right,root.right),
      main:equal(brand.left,left)&&equal(brand.right,right),
      toolbar:[...view.querySelectorAll('.ctn-hub-toolbar,.ctn-hub-content')].every(el=>{
       const rect=el.getBoundingClientRect();return equal(rect.left,brand.left)&&equal(rect.right,brand.right);
      }),
-     sidebar:innerWidth>880||sidebar.width===0||equal(brand.left,sidebar.left)&&equal(brand.right,sidebar.right)};
+     sidebar:fullBleed
+      ? equal(sidebar.left,0)&&equal(sidebar.right,document.documentElement.clientWidth)&&brand.left>=sidebar.left&&brand.right<=sidebar.right&&equal(brand.left,left)&&equal(brand.right,right)
+      : innerWidth>880||sidebar.width===0||equal(brand.left,sidebar.left)&&equal(brand.right,sidebar.right)};
    });
    assert.deepEqual(edges,{hub:true,main:true,toolbar:true,sidebar:true});
    const version=await page.evaluate(()=>window.ASSET_VERSIONS.chitekoNews);
