@@ -777,6 +777,56 @@ try{
    }finally{await ctx.close();}
   });
  }
+
+ // More sheet: fixed geometry across search counts, actual input node, focus, viewport changes and background scroll restoration.
+ for(const width of [320,390,430,768])for(const lang of ['ko','en','ny']){
+  await run('Personal Experience More '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);const p=await ctx.newPage();
+   try{
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});await filled(p,'#mainMiniTableBody');await dismiss(p);
+    await p.evaluate(()=>{window.scrollTo(0,180);});
+    const before=await p.evaluate(()=>window.scrollY);
+    await p.evaluate(()=>openMoreSheet());await visible(p,'#moreSheetModal.pe-ready');
+    const input=p.locator('#moreSearchInput'),sheet=p.locator('#moreSheetModal .more-sheet-content');
+    assert.equal(await input.evaluate(e=>document.activeElement===e),false,'unexpected auto focus');
+    const metrics=()=>p.evaluate(()=>{const b=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};return {sheet:b('#moreSheetModal .more-sheet-content'),field:b('#moreSearchInput'),scroll:b('#moreSheetModal .pe-scroll'),inputSize:parseFloat(getComputedStyle(document.querySelector('#moreSearchInput')).fontSize),width:document.documentElement.clientWidth,overflow:document.documentElement.scrollWidth};});
+    const normal=await metrics();assert.ok(normal.sheet.h>=400&&normal.sheet.h<=460,JSON.stringify(normal));assert.ok(normal.inputSize>=16);assert.ok(normal.overflow<=normal.width+8);
+    assert.ok(await p.locator('#moreSearchResults button').count()<=3);assert.equal(await p.locator('#moreSheetModal .more-sheet-list').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),4);
+    await sheet.screenshot({path:join(out,'pe-more-'+width+'-'+lang+'.png'),animations:'disabled'});
+    await p.locator('.pe-tabs [role=tab]').nth(1).click();assert.equal(await p.locator('.pe-tabs [role=tab]').nth(1).getAttribute('aria-selected'),'true');await p.locator('.pe-tabs [role=tab]').first().click();
+    await p.locator('.pe-settings-toggle').click();assert.equal(await p.locator('#moreSheetSettings').getAttribute('hidden'),null);await p.locator('.pe-settings-toggle').click();
+    await input.focus();await input.evaluate(e=>window.__peInput=e);
+    const samples=[];for(const query of ['a','Chizumulu','zzzzzzzzzzzz','치주','']){
+     await input.fill(query);const m=await metrics();samples.push({query,...m});
+     assert.ok(Math.abs(m.sheet.y-normal.sheet.y)<=1&&Math.abs(m.sheet.h-normal.sheet.h)<=1,'sheet shifted '+JSON.stringify(m));
+     assert.ok(Math.abs(m.field.y-normal.field.y)<=1&&Math.abs(m.field.w-normal.field.w)<=1,'search moved '+JSON.stringify(m));
+     assert.equal(await input.evaluate(e=>document.activeElement===e&&window.__peInput===e),true,'input node/focus lost');
+    }
+    await input.fill('Chizumulu');await p.setViewportSize({width,height:380});await p.waitForFunction(()=>document.querySelector('#moreSheetModal .more-sheet-content').getBoundingClientRect().bottom<=window.innerHeight+1);
+    const keyboard=await metrics();assert.ok(keyboard.field.y>=0&&keyboard.field.y+keyboard.field.h<=380);await input.fill('zzzzzzzzzzzz');const empty=await metrics();assert.ok(Math.abs(empty.field.y-keyboard.field.y)<=1&&Math.abs(empty.sheet.h-keyboard.sheet.h)<=1);
+    await p.setViewportSize({width,height:844});await p.waitForFunction(()=>document.querySelector('#moreSheetModal .more-sheet-content').getBoundingClientRect().height>=400);
+    await input.fill('Chizumulu');await sheet.screenshot({path:join(out,'pe-search-'+width+'-'+lang+'.png'),animations:'disabled'});
+    await p.evaluate(()=>closeMoreSheet());await p.locator('#moreSheetModal').waitFor({state:'hidden'});assert.ok(Math.abs(await p.evaluate(()=>window.scrollY)-before)<=2,'background position lost');
+    writeFileSync(join(out,'pe-geometry-'+width+'-'+lang+'.json'),JSON.stringify({normal,samples,keyboard,empty},null,2));console.log('PE geometry '+width+' '+lang+' '+JSON.stringify({normal,keyboard}));
+   }finally{await ctx.close();}
+  });
+ }
+ // Verify usage-driven history and changed standings without modifying the checked-in data.
+ await run('Personal Experience local recommendation and inbox change',async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+  await blockAnalytics(ctx);const p=await ctx.newPage();
+  try{
+   await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});await filled(p,'#mainMiniTableBody');await dismiss(p);
+   await p.evaluate(()=>showView('leagueRank'));await p.waitForFunction(()=>JSON.parse(localStorage.getItem('utd:personal-experience:v1')||'{}')['feature:standings']?.count>0);
+   await p.evaluate(()=>openMoreSheet());await visible(p,'#moreSheetModal');await p.locator('.pe-tabs [role=tab]').nth(1).click();assert.match(await p.locator('#moreSearchResults').innerText(),/리그 순위|League Standings/);await p.evaluate(()=>closeMoreSheet());
+   await p.evaluate(()=>{const t=leagueData.find(t=>isMyTeamName(t.nameEn,t.nameKo));t.won+=1;window.dispatchEvent(new Event('focus'));});
+   await p.waitForFunction(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')||'{}').pending?.['standings:our-club']?.read===false);
+   await p.locator('.ue-inbox').click();await visible(p,'#utdEditorialInbox[open]');assert.match(await p.locator('.ue-dialog-list').innerText(),/순위·승점|Standings/);await p.locator('.ue-read-all').click();
+   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
+   await p.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
+  }finally{await ctx.close();}
+ });
  // Next-fixture notch: real renderer with data-driven league, cup and new cup fixtures.
  if(base.hostname==='127.0.0.1')for(const width of [320,390,1440])for(const lang of ['ko','en']){
   await run('Next fixture competition notch '+width+' '+lang,async()=>{
