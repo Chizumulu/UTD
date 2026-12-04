@@ -247,6 +247,57 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  @media(max-width:359px){.utd-editorial-header .ue-strip>button{font-size:10px;letter-spacing:-.02em;padding-inline:1px}.utd-editorial-header .ue-strip .ue-dot{margin-inline-start:2px;flex-basis:5px;width:5px;height:5px}}
 }
 </style>
+
+<style id="utdPersonalExperienceStyles">
+#moreSheetModal.pe-ready .pe-body{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#moreSheetModal.pe-ready .pe-scroll{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;-webkit-overflow-scrolling:touch}
+#moreSheetModal.pe-ready .more-search{display:contents}
+#moreSheetModal.pe-ready .more-search-field{flex:none;margin:4px 0 8px}
+#moreSheetModal.pe-ready .more-search-field input{min-height:44px;font-size:16px;padding-right:64px}
+#moreSheetModal.pe-ready #moreSearchClear{position:absolute;right:4px;top:0;bottom:0;min-height:0}
+#moreSheetModal.pe-ready .pe-tabs{display:flex;align-items:center;gap:16px;margin:4px 2px 8px}
+#moreSheetModal.pe-ready .pe-tabs button{border:0;border-bottom:2px solid transparent;background:none;color:var(--color-text-muted);font:inherit;font-size:13px;padding:8px 2px;min-height:36px;cursor:pointer}
+#moreSheetModal.pe-ready .pe-tabs button[aria-selected=true]{border-color:var(--color-brand-text);color:var(--color-text-dark);font-weight:700}
+#moreSheetModal.pe-ready .pe-tabs .pe-clear{margin-left:auto;font-size:11px}
+#moreSheetModal.pe-ready .pe-section-title{font-size:14px;font-weight:700;margin:12px 2px 6px;color:var(--color-text-dark)}
+#moreSheetModal.pe-ready .pe-settings-toggle{margin-left:auto;border:0;background:transparent;color:inherit;display:grid;place-items:center;width:42px;height:42px;cursor:pointer}
+#moreSheetModal.pe-ready .pe-settings-toggle svg{width:22px;height:22px}
+#moreSheetModal.pe-ready .pe-recent-empty{font-size:13px;text-align:center;color:var(--color-text-muted);padding:18px 4px}
+#moreSheetModal.pe-ready [hidden]{display:none!important}
+#moreSheetModal.pe-ready .more-search-recent{display:none}
+#moreSheetModal.pe-ready #moreSearchHints:not([hidden]){flex-wrap:nowrap;overflow-x:auto;margin:4px 0}
+#moreSheetModal.pe-ready #moreSearchHints button{flex:none}
+#moreSheetModal.pe-ready #moreSearchResults:not([hidden]){align-content:start;overflow:visible;margin:0}
+#moreSheetModal.pe-ready.is-search-only .pe-section-title,#moreSheetModal.pe-ready.is-search-only .pe-settings-toggle{display:none}
+@media(max-width:880px){
+ #moreSheetModal.pe-ready{position:fixed;inset:auto 0 auto 0;top:var(--pe-vv-top,0px);height:var(--pe-vv-height,100dvh);max-height:none;align-items:flex-end;justify-content:center;padding:0;overflow:hidden;overscroll-behavior:contain}
+ #moreSheetModal.pe-ready .more-sheet-content{display:flex;flex-direction:column;width:100%;max-width:100%;height:min(450px,100%);max-height:100%;margin:0;border-radius:20px 20px 0 0;box-sizing:border-box;overflow:hidden;transition:none}
+ #moreSheetModal.pe-ready .modal-header{flex:none;position:relative;display:flex;align-items:center;gap:4px;padding:15px 16px 4px;background:var(--color-surface);color:var(--color-text-darkest)}
+ #moreSheetModal.pe-ready .modal-header:before{content:"";position:absolute;top:5px;left:calc(50% - 16px);width:32px;height:4px;border-radius:4px;background:var(--color-border-chip)}
+ #moreSheetModal.pe-ready .modal-header h2{font-size:20px;line-height:1.3;margin:0}
+ #moreSheetModal.pe-ready .modal-header .close-btn{flex:none;display:grid;place-items:center;width:40px;height:40px;color:var(--color-text-muted);background:none;border:0;opacity:1;font-size:24px;margin:0}
+ #moreSheetModal.pe-ready.is-search-only .modal-header .close-btn{margin-left:auto}
+ #moreSheetModal.pe-ready .modal-body{padding:0 14px max(10px,env(safe-area-inset-bottom,0px));flex:1;min-height:0}
+ #moreSheetModal.pe-ready .pe-scroll{padding:0 1px 2px}
+ #moreSheetModal.pe-ready:not(.pe-query) #moreSearchResults:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #moreSheetModal.pe-ready:not(.pe-query) #moreSearchResults .more-sheet-item{display:flex;flex-direction:column;justify-content:center;text-align:center;gap:4px;min-height:64px;padding:6px 3px;border-radius:10px;font-size:11px;line-height:1.25}
+ #moreSheetModal.pe-ready:not(.pe-query) #moreSearchResults .more-sheet-item::after,#moreSheetModal.pe-ready:not(.pe-query) #moreSearchResults small{display:none}
+ #moreSheetModal.pe-ready:not(.pe-query) .more-search-avatar{width:26px;height:26px;flex:0 0 26px;border:0;background:none;font-weight:700}
+ #moreSheetModal.pe-ready:not(.pe-query) .more-search-avatar img{width:24px;height:24px}
+ #moreSheetModal.pe-ready .more-sheet-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ #moreSheetModal.pe-ready .more-sheet-list .more-sheet-item{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-width:0;min-height:56px;padding:5px 2px;gap:4px;font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+ #moreSheetModal.pe-ready .more-sheet-list .more-sheet-ico{width:22px;height:22px}
+ #moreSheetModal.pe-ready .more-sheet-list .ctn-nav-new{font-size:8px;top:0;right:0}
+ #moreSheetModal.pe-ready .more-sheet-settings .side-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin:0;padding:0;border:0}
+ #moreSheetModal.pe-ready .more-sheet-settings .side-controls button{min-width:0;min-height:44px;padding:6px;font-size:12px;white-space:normal;gap:6px}
+ #moreSheetModal.pe-ready.pe-query #moreSearchResults .more-sheet-item{min-height:52px}
+ #moreSheetModal.pe-ready.pe-query #moreSearchStatus{margin:4px 2px;font-size:12px}
+}
+@media(min-width:881px){
+ #moreSheetModal.pe-ready .pe-scroll{max-height:65vh}
+ #moreSheetModal.pe-ready.is-search-only .pe-scroll{max-height:none}
+}
+</style>
 </head>
 <body>
 <a class="skip-link lbl" href="#mainContent" data-ko="본문으로 바로가기" data-en="Skip to main content">본문으로 바로가기</a>
@@ -2159,6 +2210,85 @@ document.addEventListener('DOMContentLoaded',function () {
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshData();render();}});
  window.addEventListener('focus',()=>{refreshData();render();});
  setInterval(()=>{if(!document.hidden){refreshData();render();}},60000);
+},{once:true});
+</script>
+<script id="utdPersonalExperience">
+document.addEventListener('DOMContentLoaded',function(){
+ 'use strict';
+ const modal=document.getElementById('moreSheetModal'),input=document.getElementById('moreSearchInput');
+ if(!modal||!input||typeof renderMoreSearch!=='function')return;
+ const body=modal.querySelector('.modal-body'),header=modal.querySelector('.modal-header'),menu=modal.querySelector('.more-sheet-list'),settings=document.getElementById('moreSheetSettings'),search=modal.querySelector('.more-search'),results=document.getElementById('moreSearchResults');
+ const $=id=>document.getElementById(id),make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e;};
+ const label=(ko,en,ny)=>document.documentElement.dataset.lang==='ko'?ko:document.documentElement.dataset.lang==='ny'?(ny||en):en;
+ const mobile=matchMedia('(max-width:880px)'),key='utd:personal-experience:v1',maxAge=90*86400000;
+ const viewKeys={rank:'feature:fixtures',leagueRank:'feature:standings',rounds:'feature:fixtures',stats:'feature:stats',scorers:'feature:scorers',squad:'feature:players',teamCompare:'feature:teamCompare',predict:'feature:predict',venues:'feature:venues',report:'feature:report',news:'feature:news',cup:'feature:cup'};
+ const allowed=new Set(Object.values(viewKeys).concat(['feature:scenarios','feature:faCup','feature:mmbelwaCup','feature:archive']));
+ let history={};try{const x=JSON.parse(localStorage.getItem(key)||'{}');if(x&&typeof x==='object'&&!Array.isArray(x))for(const [id,v] of Object.entries(x))if(allowed.has(id)&&Number.isFinite(v?.last)&&Number.isFinite(v?.count)&&Number.isFinite(v?.seconds)&&Date.now()-v.last<maxAge)history[id]={last:v.last,count:Math.min(500,Math.max(0,v.count)),seconds:Math.min(36000,Math.max(0,v.seconds))};}catch{}
+ function save(){try{localStorage.setItem(key,JSON.stringify(history));}catch{}}
+ let active='',since=0;function activeKey(){if(document.body.classList.contains('season-archive'))return 'feature:archive';if(document.body.dataset.view==='cup'&&typeof cupSelectedId!=='undefined')return cupSelectedId==='mmbelwaCup'?'feature:mmbelwaCup':'feature:faCup';return viewKeys[document.body.dataset.view]||'';}
+ function flush(){if(active&&since&&!document.hidden){const t=Date.now(),v=history[active];if(v){v.seconds=Math.min(36000,v.seconds+Math.min(60,Math.max(0,(t-since)/1000)));save();}}since=0;}
+ function observeView(){const next=activeKey();if(next===active)return;flush();active=next;if(next&&!document.hidden){const v=history[next]||{count:0,seconds:0,last:0};v.count=Math.min(500,v.count+1);v.last=Date.now();history[next]=v;since=Date.now();save();}}
+ new MutationObserver(observeView).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(active&&since){const v=history[active];if(v)v.seconds=Math.min(36000,v.seconds+Math.min(60,Math.max(0,(Date.now()-since)/1000)));save();}since=0;}else if(active)since=Date.now();});
+ window.addEventListener('pagehide',flush);setInterval(()=>{if(!document.hidden&&active){flush();since=Date.now();}},60000);observeView();
+ const originalFeatures=moreSearchFeatures;
+ moreSearchFeatures=function(club){const rows=originalFeatures(club);
+  const add=(id,ko,en,open)=>rows.push({key:'feature:'+id,names:[ko,en],detail:label('기능 바로가기','Feature shortcut'),open});
+  add('faCup','FA컵','FA Cup',()=>nmcOpenCup('faCup2627'));
+  add('mmbelwaCup','음벨와컵','M’mbelwa Cup',()=>nmcOpenCup('mmbelwaCup'));
+  add('cup','컵대회','Cup competitions',()=>nmcOpenCup('faCup2627'));
+  add('archive','지난 시즌','Previous season',()=>openSeasonArchive());
+  add('news','치테코 뉴스','Chiteko News',()=>openReportOrChitekoNews());
+  return rows;
+ };
+ const baseRecommend=recommendedMoreSearchEntries;
+ const affinity={'feature:standings':['feature:predict','feature:scenarios'],'feature:fixtures':['feature:teamCompare','feature:report'],'feature:players':['feature:scorers'],'feature:stats':['feature:scorers','feature:teamCompare'],'feature:faCup':['feature:teamCompare'],'feature:mmbelwaCup':['feature:teamCompare'],'feature:predict':['feature:scenarios','feature:standings']};
+ function score(id,now,unread){const v=history[id]||{},age=Math.max(0,(now-(v.last||0))/86400000);const direct=25*Math.min(1,Math.log1p(v.count||0)/Math.log(16))+20*(v.last?Math.exp(-age/14):0)+15*Math.min(1,(v.seconds||0)/600);let relation=0;for(const [from,targets] of Object.entries(affinity))if(targets.includes(id)&&history[from])relation=Math.max(relation,15*Math.min(1,history[from].count/3)*Math.exp(-Math.max(0,(now-history[from].last)/86400000)/14));return direct+relation+(unread.has(id)?20:0);}
+ function recommended(entries,club){const now=Date.now(),unread=new Set();try{const p=JSON.parse(localStorage.getItem('utd:editorial-updates:v1')||'{}').pending||{};for(const e of Object.values(p))if(!e.read)unread.add(e.kind==='news'?'feature:news':e.target==='league'?'feature:fixtures':e.target==='predict'?'feature:predict':e.target==='scorers'?'feature:scorers':e.target==='faCup2627'?'feature:faCup':e.target==='mmbelwaCup'?'feature:mmbelwaCup':'feature:standings');}catch{}
+  const candidates=entries.filter(e=>allowed.has(e.key)&&e.key!=='feature:cup').map(e=>({e,score:score(e.key,now,unread)})).sort((a,b)=>b.score-a.score||a.e.key.localeCompare(b.e.key));
+  if(!candidates.some(x=>x.score>0))return baseRecommend(entries,club).slice(0,3);
+  const picked=[],groups={predict:'analysis',scenarios:'analysis',standings:'league',fixtures:'league',faCup:'cup',mmbelwaCup:'cup',players:'club',scorers:'club',news:'media',report:'media',teamCompare:'analysis',stats:'league'};
+  while(picked.length<3&&candidates.length){candidates.sort((a,b)=>(b.score-5*picked.filter(e=>groups[e.key.split(':')[1]]===groups[b.e.key.split(':')[1]]).length)-(a.score-5*picked.filter(e=>groups[e.key.split(':')[1]]===groups[a.e.key.split(':')[1]]).length)||a.e.key.localeCompare(b.e.key));picked.push(candidates.shift().e);}
+  return picked;
+ }
+ recommendedMoreSearchEntries=recommended;
+ const scroll=make('div','pe-scroll'),field=search.querySelector('.more-search-field');body.classList.add('pe-body');
+ const tabs=make('div','pe-tabs');tabs.setAttribute('role','tablist');const rec=make('button'),recent=make('button'),clear=make('button','pe-clear');for(const b of [rec,recent,clear])b.type='button';for(const b of [rec,recent]){b.setAttribute('role','tab');b.setAttribute('aria-controls','moreSearchResults');}tabs.append(rec,recent,clear);
+ const section=make('h3','pe-section-title'),empty=make('p','pe-recent-empty');
+ const gear=make('button','pe-settings-toggle');gear.type='button';gear.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';gear.setAttribute('aria-controls','moreSheetSettings');header.insertBefore(gear,header.querySelector('.close-btn'));
+ search.append(scroll);scroll.append(tabs,$('moreSearchHints'),$('moreSearchStatus'),$('moreSearchRecent'),$('moreSearchRecommended'),results,empty,section,menu,settings);
+ let tab='recommended',showSettings=false;
+ function syncSettings(){settings.hidden=!showSettings||!!input.value.trim()||modal.classList.contains('is-search-only');gear.setAttribute('aria-expanded',String(showSettings));}
+ gear.onclick=()=>{showSettings=!showSettings;syncSettings();if(showSettings)settings.scrollIntoView({block:'nearest',behavior:'instant'});};
+ rec.onclick=()=>{tab='recommended';renderMoreSearch();};recent.onclick=()=>{tab='recent';renderMoreSearch();};
+ clear.onclick=()=>{moreSearchRecent=[];saveMoreSearchRecent();history={};active='';since=0;save();renderMoreSearch();};
+ const origRender=renderMoreSearch;let composing=false;
+ renderMoreSearch=function(){
+  if(composing)return;
+  const q=!!normalizeRoundSearch(input.value),old=moreSearchRecent;
+  if(!q)moreSearchRecent=tab==='recommended'?[]:[...new Set([...old,...Object.keys(history).sort((a,b)=>history[b].last-history[a].last)])].slice(0,3);
+  const fallback=tab==='recent'&&!q&&moreSearchRecent.length===0;
+  try{origRender();}finally{moreSearchRecent=old;}
+  modal.classList.toggle('pe-query',q);
+  const searchOnly=modal.classList.contains('is-search-only');
+  tabs.hidden=q;rec.textContent=label('맞춤 추천','For you','Zokukondani');recent.textContent=label('최근 방문','Recent','Posachedwa');clear.textContent=label('기록 지우기','Clear history');clear.hidden=tab!=='recent';
+  rec.setAttribute('aria-selected',String(tab==='recommended'));recent.setAttribute('aria-selected',String(tab==='recent'));
+  section.textContent=label('전체 메뉴','All menus','Menyu yonse');section.hidden=q||searchOnly;empty.hidden=!fallback;empty.textContent=label('최근 방문 기록이 없어요.','No recent visits yet.');if(fallback)results.hidden=true;
+  gear.setAttribute('aria-label',label('설정','Settings','Zokonda'));syncSettings();
+  if(!q&&tab==='recommended')for(const b of [...results.children].slice(3))b.remove();
+ };
+ input.addEventListener('compositionstart',()=>{composing=true;});input.addEventListener('compositionend',()=>{composing=false;renderMoreSearch();});
+ // A single stable sheet frame; only the inner content scrolls. Track actual visible viewport during keyboard changes.
+ let locked=null,frame=0;function viewport(){frame=0;if(!locked)return;const vv=window.visualViewport;const h=Math.round(vv?.height||window.innerHeight),top=Math.round(vv?.offsetTop||0);if(modal.style.getPropertyValue('--pe-vv-height')!==h+'px')modal.style.setProperty('--pe-vv-height',h+'px');if(modal.style.getPropertyValue('--pe-vv-top')!==top+'px')modal.style.setProperty('--pe-vv-top',top+'px');}
+ function schedule(){if(!frame)frame=requestAnimationFrame(viewport);}
+ function lock(){if(!mobile.matches||locked)return;const b=document.body;locked={y:window.scrollY,x:window.scrollX,position:b.style.position,top:b.style.top,left:b.style.left,width:b.style.width,overflow:b.style.overflow};b.style.position='fixed';b.style.top=-locked.y+'px';b.style.left=-locked.x+'px';b.style.width='100%';b.style.overflow='hidden';viewport();window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);window.addEventListener('resize',schedule);}
+ function unlock(){if(!locked)return;const v=locked;locked=null;window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);if(frame)cancelAnimationFrame(frame);frame=0;for(const p of ['position','top','left','width','overflow'])document.body.style[p]=v[p];modal.style.removeProperty('--pe-vv-height');modal.style.removeProperty('--pe-vv-top');window.scrollTo(v.x,v.y);}
+ const origOpen=openMoreSheet,origClose=closeMoreSheet;openMoreSheet=function(trigger=null){tab='recommended';showSettings=false;composing=false;input.value='';scroll.scrollTop=0;lock();origOpen(trigger);};
+ closeMoreSheet=function(restore=true){input.blur();unlock();origClose(restore);};
+ mobile.addEventListener?.('change',()=>{if(modal.style.display!=='none'){if(mobile.matches)lock();else unlock();}});
+ new MutationObserver(()=>{if(modal.style.display==='none')unlock();}).observe(modal,{attributes:true,attributeFilter:['style']});
+ new MutationObserver(()=>{if(modal.style.display!=='none')renderMoreSearch();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
+ modal.classList.add('pe-ready');renderMoreSearch();
 },{once:true});
 </script>
 <script>
