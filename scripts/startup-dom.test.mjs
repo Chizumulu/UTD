@@ -24,12 +24,12 @@ test('B1/B2 keep the normal render path, use guarded early markup and retain liv
   assert.match(app,/if \(cup2 && !nmcRotateTimer\) nmcRotateTimer = setInterval/);
   assert.match(app,/try \{ nmsSyncPanelLive\(\); \}/);
   const calls=[];
-  const context={nmpDetachCard:()=>calls.push('detach'),renderNextMatchStripInner:()=>calls.push('inner'),nmpPlaceCard:()=>calls.push('place'),renderCupHeroPanel:mode=>calls.push('cup:'+mode),nmcPlacePromo:()=>calls.push('promo-place'),renderPromoRaceStrip:()=>calls.push('promo')};
+  const context={nmpDetachCard:()=>calls.push('detach'),renderNextMatchStripInner:()=>calls.push('inner'),nmpPlaceCard:()=>calls.push('place'),renderCupHeroPanel:mode=>calls.push('cup:'+mode),nmcPlaceLiveBar:()=>calls.push('live-place'),renderPromoRaceStrip:()=>calls.push('promo')};
   runInNewContext(functionSource('renderNextMatchStrip')+';renderNextMatchStrip(true);',context);
-  assert.deepEqual(calls,['place','cup:reuse','promo-place','promo']);
+  assert.deepEqual(calls,['place','cup:reuse','live-place','promo']);
   calls.length=0;
   runInNewContext('renderNextMatchStrip(false);',context);
-  assert.deepEqual(calls,['detach','inner','place','cup:undefined','promo-place','promo']);
+  assert.deepEqual(calls,['detach','inner','place','cup:undefined','live-place','promo']);
 });
 
 test('B3 ranking remains fresh on subsequent calls and optional input avoids a second calculation',()=>{

@@ -5636,7 +5636,7 @@
     return out.sort(compareUpcomingKickoff).slice(0, n);
   }
 
-  // ===== 메인: 승격 레이스 슬림 스트립 (PC 전용 · 한 줄) =====
+  // ===== 메인 순위표: 승격 레이스 =====
   // 새 계산 로직은 없습니다. 기존 getTeamMagicNumbers / runMonteCarloSimulation(Async) /
   // ensureTitleProbabilityHistory 결과를 이어 붙여서 보여줍니다.
   //  - 1위와의 승점 차, 남은 경기 : 즉시 계산(동기)
@@ -5706,18 +5706,7 @@
         //   "▼35%p" 같은 엉뚱한 값이 나옵니다. 그래서 간이 모델 안에서의 변화율(직전 라운드 → 최근 라운드)만
         //   가져와 정식 값에 적용합니다: 직전 정식값(추정) = 직전 간이값 × (정식 현재값 / 간이 현재값).
         let delta = null;
-        let spark = null;
         const hist = await ensureTitleProbabilityHistory();
-        if (hist && hist.length >= 2) {
-          // 티커의 미니 그래프: 간이 모델 추이를 정식 값 스케일로 맞춰서(마지막 점 = 현재 정식 값) 최근 8개 라운드만 씁니다.
-          const raw = hist.map(h => h.championPct[myEn]).filter(v => typeof v === 'number');
-          const lastRaw = raw.length ? raw[raw.length - 1] : 0;
-          if (raw.length >= 2) {
-            const k = lastRaw >= 1 ? (basePct / lastRaw) : 1;
-            spark = raw.slice(-8).map(v => Math.min(100, v * k));
-            if (lastRaw < 1) spark[spark.length - 1] = basePct;
-          }
-        }
         if (hist && hist.length >= 2) {
           const prev = hist[hist.length - 2].championPct[myEn];
           const last = hist[hist.length - 1].championPct[myEn];
@@ -5734,7 +5723,7 @@
 
         // 다음 경기 승/무/패별 우승 확률 (내 팀 기준 W/D/L → 홈/원정 H/D/A로 변환)
         const scen = fx ? await wiLoadTitleScenarios(fx, wiTitleScenarioState(sig)) : null;
-        prsState.model = { sig, base: basePct, delta, scen, spark };
+        prsState.model = { sig, base: basePct, delta, scen };
         prsSaveCache(prsState.model);
       } catch (err) {
         console.warn('승격 레이스 계산 실패', err);
@@ -5788,22 +5777,6 @@
       };
       n._prsRaf = requestAnimationFrame(step);
     });
-  }
-
-  // 우승 확률 추이 미니 그래프 (최근 라운드들, 마지막 점 = 현재 값)
-  function prsSparkSvg(vals, trend) {
-    if (!vals || vals.length < 2) return '';
-    const w = 64, h = 20, pad = 3;
-    const mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
-    const span = (mx - mn) || 1;
-    const pts = vals.map((v, i) => [
-      pad + (w - pad * 2) * (i / (vals.length - 1)),
-      mx === mn ? h / 2 : h - pad - (h - pad * 2) * ((v - mn) / span)
-    ]);
-    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-    const last = pts[pts.length - 1];
-    const cls = trend > 0.05 ? 'up' : (trend < -0.05 ? 'down' : 'flat');
-    return `<svg class="prs-spark is-${cls}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${d}" pathLength="1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.3" fill="currentColor"/></svg>`;
   }
 
   function prsGoTo(idx) {
@@ -5996,15 +5969,14 @@
       const countB = (v, cls) => `<b class="prs-v prs-count ${cls || ''}" data-count="${v}" data-dec="1" data-suf="%">${v.toFixed(1)}%</b>`;
       const slides = [];
 
-      // --- 슬라이드 1) 우승 확률 + 지난주 대비 + 미니 그래프 ---
+      // --- 슬라이드 1) 우승 확률 + 지난주 대비 ---
       let probHtml;
       if (mn.title.status === 'clinched') {
         probHtml = `<b class="prs-v is-lead">${isKorean ? '우승 확정' : 'Clinched'}</b>`;
       } else if (mn.title.status === 'eliminated') {
         probHtml = `<b class="prs-v is-out">${isKorean ? '탈락' : 'Out'}</b>`;
       } else if (model) {
-        const hasDelta = model.delta !== null && model.delta !== undefined;
-        probHtml = `${countB(model.base)}${prsDeltaHtml(model.delta)}${hasDelta ? `<span class="prs-sub">${isKorean ? '지난주보다' : 'vs last wk'}</span>` : ''}${prsSparkSvg(model.spark, model.delta)}`;
+        probHtml = `${countB(model.base)}${prsDeltaHtml(model.delta)}`;
       } else {
         probHtml = noWorker ? '<b class="prs-v">–</b>' : pendingHtml;
       }
@@ -6941,34 +6913,30 @@
   }
 
 
-  // 1199px 이하: 컵 바 바로 아래(= 실시간 라이브 바·티커보다 위)로 승격 레이스(뉴스) 바를 옮기고, 넓은 화면에서는 원래 자리(#rankView 맨 위)로 되돌립니다.
+  // 좁은 화면은 문자중계 바를 컵 바 앞에, 넓은 화면은 다음경기 영역 뒤에 둡니다.
   const NMC_NARROW_MQ = window.matchMedia ? window.matchMedia('(max-width: 1199px)') : null;
-  function nmcPlacePromo() {
-    const promo = document.getElementById('promoRaceStrip');
-    const panel = document.getElementById('nmCupPanel');
-    const rank = document.getElementById('rankView');
-    if (!promo || !panel || !rank || !panel.parentNode) return;
-    const live = document.getElementById('nextMatchLiveBar');   // 문자중계 탭: 다음 경기 카드 바로 아래에 붙어 있어야 해서 카드 다음에 둠
-    const hero = document.getElementById('nmHero');
+  function nmcPlaceLiveBar() {
+    const live = document.getElementById('nextMatchLiveBar');
+    if (!live) return;
     if (NMC_NARROW_MQ && NMC_NARROW_MQ.matches) {
-      if (live && live.nextElementSibling !== panel) panel.parentNode.insertBefore(live, panel);
-      if (promo.previousElementSibling !== panel) panel.parentNode.insertBefore(promo, panel.nextSibling);
+      const panel = document.getElementById('nmCupPanel');
+      if (panel?.parentNode && live.nextElementSibling !== panel) panel.parentNode.insertBefore(live, panel);
     } else {
-      if (promo.parentNode !== rank) rank.insertBefore(promo, rank.firstChild);
-      if (live && hero && hero.parentNode && live.previousElementSibling !== hero) hero.parentNode.insertBefore(live, hero.nextSibling);
+      const hero = document.getElementById('nmHero');
+      if (hero?.parentNode && live.previousElementSibling !== hero) hero.parentNode.insertBefore(live, hero.nextSibling);
     }
   }
   if (NMC_NARROW_MQ) {
-    if (NMC_NARROW_MQ.addEventListener) NMC_NARROW_MQ.addEventListener('change', nmcPlacePromo);
-    else if (NMC_NARROW_MQ.addListener) NMC_NARROW_MQ.addListener(nmcPlacePromo);
+    if (NMC_NARROW_MQ.addEventListener) NMC_NARROW_MQ.addEventListener('change', nmcPlaceLiveBar);
+    else if (NMC_NARROW_MQ.addListener) NMC_NARROW_MQ.addListener(nmcPlaceLiveBar);
   }
 
   function renderNextMatchStrip() {
     nmpDetachCard();
     try { renderNextMatchStripInner(); } finally { nmpPlaceCard(); }
     try { renderCupHeroPanel(); } catch (e) { console.warn('cup hero panel', e); }
-    try { nmcPlacePromo(); } catch (e) {}
-    try { renderPromoRaceStrip(); } catch (e) {}   // 다음경기 카드 하단의 '결과별 우승 확률'은 이 함수가 채웁니다
+    try { nmcPlaceLiveBar(); } catch (e) {}
+    try { renderPromoRaceStrip(); } catch (e) {}
   }
   function renderNextMatchPreviewCard() {
     try { renderNextMatchPreviewCardInner(); } finally { nmpPlaceCard(); }

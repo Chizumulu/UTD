@@ -21,7 +21,7 @@ export function reuseEarlyCupMarkup(app) {
     return replaceOnce(s,'    if (cup2 && !nmcRotateTimer)', '    const reuse = earlyMode === "reuse" && earlyCup && earlyCup.markup === cupMarkup && earlyCup.first === el.firstElementChild && earlyCup.serialized === el.innerHTML;\n    if (!reuse) el.innerHTML = cupMarkup;\n    if (earlyMode === "record") el._utdEarlyCup = {markup:cupMarkup,first:el.firstElementChild,serialized:el.innerHTML};\n    if (cup2 && !nmcRotateTimer)');
   });
   app=replaceOnce(app,'try { renderCupHeroPanel(); } catch (e) { console.warn(\'cup hero panel\', e); }','try { renderCupHeroPanel(reuseEarlyHero ? "reuse" : undefined); } catch (e) { console.warn(\'cup hero panel\', e); }');
-  return replaceOnce(app,'if (NMC_NARROW_MQ && NMC_NARROW_MQ.matches) {\n        renderCupHeroPanel();\n        nmcPlacePromo();','if (NMC_NARROW_MQ && NMC_NARROW_MQ.matches) {\n        renderCupHeroPanel("record");\n        nmcPlacePromo();');
+  return replaceOnce(app,'if (NMC_NARROW_MQ && NMC_NARROW_MQ.matches) {\n        renderCupHeroPanel();\n        nmcPlaceLiveBar();','if (NMC_NARROW_MQ && NMC_NARROW_MQ.matches) {\n        renderCupHeroPanel("record");\n        nmcPlaceLiveBar();');
 }
 
 // The preview is already a child of the reused hero. Detach it only
