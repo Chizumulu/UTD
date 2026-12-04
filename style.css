@@ -18750,18 +18750,10 @@ button.mc-h2h-row:active,
   .prs-sep { margin: 0 8px; }
   .prs-form { gap: 2px; }
   .prs-form .nmp-form-dot { width: 16px; height: 16px; font-size: var(--fs-2xs); }
-  .prs-arrow { display: none; }
-  .promo-race-strip .prs-ctrl { padding-inline: 4px 8px; }
-  .prs-dots { gap: 4px; }
-  .prs-dot.is-on { width: 12px; }
+  .prs-ctrl { display: none; }
+  .prs-sub-strong, .prs-wdl { font-size: var(--fs-sm); }
   .prs-note-tag { display: none; }
   .prs-note { white-space: normal; line-height: 1.25; text-align: center; font-size: var(--fs-xs); }
-}
-@media (max-width: 360px) {
-  .promo-race-strip .prs-ctrl { padding-inline: 0 6px; }
-  .prs-dots { gap: 3px; }
-  .prs-dot { width: 4px; }
-  .prs-dot.is-on { width: 8px; }
 }
 @media (max-width: 720px) { .next-match-strip.nms-merged { margin-bottom: 0; } }
 
@@ -18775,11 +18767,7 @@ button.mc-h2h-row:active,
 .prs-sub-strong { font-size: var(--fs-sm); font-weight: 700; color: var(--color-text-darkest); }
 .prs-rankchg { align-items: baseline; }
 
-/* 모바일: 우측 점(페이지 표시)은 숨기고 좌우 스와이프로만 넘깁니다 */
-@media (max-width: 720px) {
-  .prs-ctrl { display: none; }
-  .prs-sub-strong, .prs-wdl { font-size: var(--fs-sm); }
-}
+
 
 
 /* =====================================================

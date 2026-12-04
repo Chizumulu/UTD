@@ -742,10 +742,24 @@ try{
     const card=p.locator('#mainMiniRankWrap .mini-rank-card');
     const strip=card.locator('#promoRaceStrip');
     await strip.waitFor({state:'visible'});
-    const odds=strip.locator('[data-key="odds"]');
+    await card.locator('#promoRaceStrip[aria-busy="false"]').waitFor({state:'visible',timeout:30000});
+    const odds=strip.locator('[data-key="odds"].is-active');
     const dot=strip.getByRole('button',{name:lang==='ko'?'우승 확률':'Title odds',exact:true});
-    await dot.click();
-    await odds.waitFor({state:'visible'});
+    const dots=strip.locator('.prs-dot');
+    const swipe=()=>strip.evaluate(el=>{
+     const touch=x=>new Touch({identifier:1,target:el,clientX:x,clientY:24});
+     el.dispatchEvent(new TouchEvent('touchstart',{touches:[touch(106)],bubbles:true}));
+     el.dispatchEvent(new TouchEvent('touchend',{changedTouches:[touch(32)],bubbles:true}));
+    });
+    const selectOdds=async()=>{
+     if(width>720)await dot.click();
+     else{
+      const count=await dots.count();
+      for(let i=0;i<count&&!await odds.isVisible();i++)await swipe();
+     }
+     await odds.waitFor({state:'visible'});
+    };
+    await selectOdds();
     const placement=async()=>card.evaluate(e=>{
      const box=s=>e.querySelector(s).getBoundingClientRect();
      const strip=box('#promoRaceStrip'), head=box('thead'), title=box('.prs-title');
@@ -756,12 +770,11 @@ try{
     const geometry=await placement();
     for(const field of ['centerOffset','edgeOffset','sizeOffset','verticalGap'])assert.ok(Math.abs(geometry[field])<=1,JSON.stringify(geometry));
     assert.ok(geometry.oddsFits,JSON.stringify(geometry));
-    const dots=strip.locator('.prs-dot');
     if(await dots.count()>1){
-     await dots.nth(1).click();
+     if(width<=720)await swipe();
+     else await dots.nth(1).click();
      await p.waitForFunction(()=>document.querySelector('#promoRaceStrip .prs-slide.is-active')?.dataset.key!=='odds');
-     await dot.click();
-     await odds.waitFor({state:'visible'});
+     await selectOdds();
     }
     await card.screenshot({path:join(out,'standings-promotion-'+width+'-'+lang+'.png'),animations:'disabled'});
     console.log('Standings promotion geometry '+width+' '+lang+' '+JSON.stringify(geometry));
