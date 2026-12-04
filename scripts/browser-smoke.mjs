@@ -49,7 +49,7 @@ async function dismiss(page){
  }
 }
 // Unrelated navigation checks must tolerate a late asynchronous news notice.
-async function clickArchiveNav(page,selector){
+async function clickPastNewsNotice(page,selector){
  for(let attempt=0;attempt<3;attempt++){
   const notice=page.locator('dialog.ctn-dialog[open]');
   if(await notice.isVisible())await notice.locator('.ctn-snooze').first().click({timeout:5000});
@@ -387,14 +387,14 @@ try{
      await dismiss(archive);
      await visible(archive,'#archiveWeeklyPane');
      await analyticsScreen(archive,'archive');
-     await clickArchiveNav(archive,'#archiveNavClubs');
+     await clickPastNewsNotice(archive,'#archiveNavClubs');
      await visible(archive,'#archiveClubsPane');
      await archive.waitForFunction(()=>location.hash.includes('archive/clubs'));
      await archive.goBack();
      await visible(archive,'#archiveWeeklyPane');
      await archive.goForward();
      await visible(archive,'#archiveClubsPane');
-     await clickArchiveNav(archive,'#archiveNavMain');
+     await clickPastNewsNotice(archive,'#archiveNavMain');
      await visible(archive,'#archiveMainPane');
      await archive.evaluate(()=>window.exitSeasonArchive());
      await visible(archive,'#rankView');
@@ -861,23 +861,23 @@ try{
      console.log('Editorial bottom sheet '+kind+' '+width+' '+lang+' '+JSON.stringify(g));
      return sheet;
     };
-    await p.locator('.ue-language').click();
+    await clickPastNewsNotice(p,'.ue-language');
     const languageSheet=await checkSheet('dialog[data-ue-sheet="language"][open]','language');
     assert.equal(await languageSheet.locator('.ue-dialog-list button').count(),3);
     assert.equal(await languageSheet.locator('.ue-dialog-list button[aria-current=true]').count(),1);
     assert.equal(await languageSheet.locator('.ue-dialog-list button[aria-current=true]').innerText(),({ko:'한국어',en:'English',ny:'Chichewa'})[lang]);
     await p.keyboard.press('Escape');await languageSheet.waitFor({state:'hidden'});
     await p.waitForFunction(()=>document.activeElement?.classList.contains('ue-language'));
-    await p.locator('.ue-inbox').click();const inboxSheet=await checkSheet('#utdEditorialInbox[open]','inbox');
+    await clickPastNewsNotice(p,'.ue-inbox');const inboxSheet=await checkSheet('#utdEditorialInbox[open]','inbox');
     await p.mouse.click(10,10);await inboxSheet.waitFor({state:'hidden'});
     await p.waitForFunction(()=>document.activeElement?.classList.contains('ue-inbox'));
     if(width===390&&lang==='ko'){
-     await p.locator('.ue-inbox').click();await visible(p,'#utdEditorialInbox[open]');assert.match(await p.locator('#utdEditorialInbox .ue-dialog-list').innerText(),/새로운 소식이 없어요/);
+     await clickPastNewsNotice(p,'.ue-inbox');await visible(p,'#utdEditorialInbox[open]');assert.match(await p.locator('#utdEditorialInbox .ue-dialog-list').innerText(),/새로운 소식이 없어요/);
      await p.locator('#utdEditorialInbox .ue-dialog-top button').click();
-     await p.locator('.ue-search').click();await visible(p,'#moreSheetModal');await p.evaluate(()=>closeMoreSheet());
-     await p.locator('.ue-language').click();await visible(p,'dialog[aria-labelledby="ueChooserTitle"][open]');await p.getByRole('button',{name:'English',exact:true}).click();await p.waitForFunction(()=>document.documentElement.dataset.lang==='en');
-     await p.locator('[data-ue-cup="faCup2627"]').click();await filled(p,'#cupViewContent');await analyticsScreen(p,'cup',{competition_id:'faCup2627'});
-     await p.locator('[data-ue-cup="mmbelwaCup"]').click();await analyticsScreen(p,'cup',{competition_id:'mmbelwaCup'});
+     await clickPastNewsNotice(p,'.ue-search');await visible(p,'#moreSheetModal');await p.evaluate(()=>closeMoreSheet());
+     await clickPastNewsNotice(p,'.ue-language');await visible(p,'dialog[aria-labelledby="ueChooserTitle"][open]');await p.getByRole('button',{name:'English',exact:true}).click();await p.waitForFunction(()=>document.documentElement.dataset.lang==='en');
+     await clickPastNewsNotice(p,'[data-ue-cup="faCup2627"]');await filled(p,'#cupViewContent');await analyticsScreen(p,'cup',{competition_id:'faCup2627'});
+     await clickPastNewsNotice(p,'[data-ue-cup="mmbelwaCup"]');await analyticsScreen(p,'cup',{competition_id:'mmbelwaCup'});
     }
    }finally{await ctx.close();}
   });
