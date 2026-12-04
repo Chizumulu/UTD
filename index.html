@@ -271,7 +271,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 #moreSheetModal.pe-ready.is-search-only .pe-section-title,#moreSheetModal.pe-ready.is-search-only .pe-settings-toggle{display:none}
 @media(max-width:880px){
  #moreSheetModal.pe-ready{position:fixed;inset:auto 0 auto 0;top:var(--pe-vv-top,0px);height:var(--pe-vv-height,100dvh);max-height:none;align-items:flex-end;justify-content:center;padding:0;overflow:hidden;overscroll-behavior:contain}
- #moreSheetModal.pe-ready .more-sheet-content{display:flex;flex-direction:column;width:100%;max-width:100%;height:min(450px,100%);max-height:100%;margin:0;border-radius:20px 20px 0 0;box-sizing:border-box;overflow:hidden;transition:none}
+ #moreSheetModal.pe-ready .more-sheet-content{display:flex;flex-direction:column;width:100%;max-width:100%;height:min(450px,var(--pe-vv-height,100dvh))!important;max-height:min(450px,var(--pe-vv-height,100dvh))!important;min-height:0;flex:0 0 auto;margin:0;border-radius:20px 20px 0 0;box-sizing:border-box;overflow:hidden;transition:none}
  #moreSheetModal.pe-ready .modal-header{flex:none;position:relative;display:flex;align-items:center;gap:4px;padding:15px 16px 4px;background:var(--color-surface);color:var(--color-text-darkest)}
  #moreSheetModal.pe-ready .modal-header:before{content:"";position:absolute;top:5px;left:calc(50% - 16px);width:32px;height:4px;border-radius:4px;background:var(--color-border-chip)}
  #moreSheetModal.pe-ready .modal-header h2{font-size:20px;line-height:1.3;margin:0}
@@ -2138,7 +2138,7 @@ document.addEventListener('DOMContentLoaded',function () {
  let state={snap:{},pending:{}};
  try{const v=JSON.parse(localStorage.getItem(storageKey)||'null');if(v&&v.snap&&v.pending&&!Array.isArray(v.snap)&&!Array.isArray(v.pending)&&typeof v.snap==='object'&&typeof v.pending==='object'){state={snap:v.snap,pending:Object.fromEntries(Object.entries(v.pending).filter(([id,e])=>e&&typeof e==='object'&&e.id===id&&typeof e.ko==='string'&&typeof e.en==='string'&&Number.isFinite(e.seenAt))) };}}catch{}
  const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(state));}catch{}};
- const lang=()=>document.documentElement.dataset.lang==='ny'?'ny':document.documentElement.dataset.lang==='en'?'en':'ko';
+ const lang=()=>['ny','chichewa'].includes((new URLSearchParams(location.search).get('lang')||'').toLowerCase())?'ny':document.documentElement.dataset.lang==='en'?'en':'ko';
  const tr=(ko,en,ny)=>lang()==='ko'?ko:lang()==='ny'?(ny||en):en;
  const $=(id)=>document.getElementById(id);
  const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;};
@@ -2323,7 +2323,7 @@ document.addEventListener('DOMContentLoaded',function(){
  if(!modal||!input||typeof renderMoreSearch!=='function')return;
  const body=modal.querySelector('.modal-body'),header=modal.querySelector('.modal-header'),menu=modal.querySelector('.more-sheet-list'),settings=document.getElementById('moreSheetSettings'),search=modal.querySelector('.more-search'),results=document.getElementById('moreSearchResults');
  const $=id=>document.getElementById(id),make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e;};
- const label=(ko,en,ny)=>document.documentElement.dataset.lang==='ko'?ko:document.documentElement.dataset.lang==='ny'?(ny||en):en;
+ const label=(ko,en,ny)=>['ny','chichewa'].includes((new URLSearchParams(location.search).get('lang')||'').toLowerCase())?(ny||en):document.documentElement.dataset.lang==='ko'?ko:en;
  const mobile=matchMedia('(max-width:880px)'),key='utd:personal-experience:v1',maxAge=90*86400000;
  const viewKeys={rank:'feature:fixtures',leagueRank:'feature:standings',rounds:'feature:fixtures',stats:'feature:stats',scorers:'feature:scorers',squad:'feature:players',teamCompare:'feature:teamCompare',predict:'feature:predict',venues:'feature:venues',report:'feature:report',news:'feature:news',cup:'feature:cup'};
  const allowed=new Set(Object.values(viewKeys).concat(['feature:scenarios','feature:faCup','feature:mmbelwaCup','feature:archive']));
