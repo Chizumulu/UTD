@@ -2390,7 +2390,7 @@ document.addEventListener('DOMContentLoaded',function(){
   tabs.hidden=q;rec.textContent=label('맞춤 추천','For you','Zokukondani');recent.textContent=label('최근 방문','Recent','Posachedwa');clear.textContent=label('기록 지우기','Clear history');clear.hidden=tab!=='recent';
   rec.setAttribute('aria-selected',String(tab==='recommended'));recent.setAttribute('aria-selected',String(tab==='recent'));
   section.textContent=label('전체 메뉴','All menus','Menyu yonse');section.hidden=q||searchOnly;empty.hidden=!fallback;empty.textContent=label('최근 방문 기록이 없어요.','No recent visits yet.');if(fallback)results.hidden=true;
-  settings.hidden=q||searchOnly||!mobile.matches;
+  settings.hidden=searchOnly||!mobile.matches;
   if(!q&&tab==='recommended')for(const b of [...results.children].slice(3))b.remove();
  };
  input.addEventListener('compositionstart',()=>{composing=true;});input.addEventListener('compositionend',()=>{composing=false;renderMoreSearch();});

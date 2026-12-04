@@ -936,11 +936,13 @@ try{
      assert.ok(Math.abs(m.sheet.y-normal.sheet.y)<=1&&Math.abs(m.sheet.h-normal.sheet.h)<=1,'sheet shifted '+JSON.stringify(m));
      assert.ok(Math.abs(m.field.y-normal.field.y)<=1&&Math.abs(m.field.w-normal.field.w)<=1,'search moved '+JSON.stringify(m));
      assert.equal(await input.evaluate(e=>document.activeElement===e&&window.__peInput===e),true,'input node/focus lost');
-     assert.equal(await settings.isVisible(),!query);
+     assert.equal(await settings.isVisible(),true);
      assert.equal(await tabs.isVisible(),!query);
     }
     await input.fill('Chizumulu');await p.setViewportSize({width,height:380});await p.waitForFunction(()=>document.querySelector('#moreSheetModal .more-sheet-content').getBoundingClientRect().bottom<=window.innerHeight+1);
     const keyboard=await metrics();assert.ok(keyboard.field.y>=0&&keyboard.field.y+keyboard.field.h<=380);await input.fill('zzzzzzzzzzzz');const empty=await metrics();assert.ok(Math.abs(empty.field.y-keyboard.field.y)<=1&&Math.abs(empty.sheet.h-keyboard.sheet.h)<=1);
+    const keyboardFooter=await settings.boundingBox();
+    assert.ok(keyboardFooter&&keyboard.scroll.h>0&&keyboard.scroll.y+keyboard.scroll.h<=keyboardFooter.y&&keyboardFooter.y+keyboardFooter.height<=380,'search results or settings clipped by the keyboard');
     await p.setViewportSize({width,height:844});await p.waitForFunction(()=>document.querySelector('#moreSheetModal .more-sheet-content').getBoundingClientRect().height>=400);
     await input.fill('Chizumulu');await sheet.screenshot({path:join(out,'pe-search-'+width+'-'+lang+'.png'),animations:'disabled'});
     await p.evaluate(()=>closeMoreSheet());await p.locator('#moreSheetModal').waitFor({state:'hidden'});assert.ok(Math.abs(await p.evaluate(()=>window.scrollY)-before)<=2,'background position lost');
