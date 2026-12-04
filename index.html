@@ -247,6 +247,144 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  @media(max-width:359px){.utd-editorial-header .ue-strip>button{font-size:10px;letter-spacing:-.02em;padding-inline:1px}.utd-editorial-header .ue-strip .ue-dot{margin-inline-start:2px;flex-basis:5px;width:5px;height:5px}}
 }
 </style>
+
+<style id="utdPersonalExperienceStyles">
+#moreSheetModal.pe-ready .pe-body{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#moreSheetModal.pe-ready .pe-scroll{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;-webkit-overflow-scrolling:touch}
+#moreSheetModal.pe-ready .more-search{display:contents}
+#moreSheetModal.pe-ready .more-search-field{flex:none;margin:4px 0 8px}
+#moreSheetModal.pe-ready .more-search-field input{min-height:44px;font-size:16px;padding-right:64px}
+#moreSheetModal.pe-ready #moreSearchClear{position:absolute;right:4px;top:0;bottom:0;min-height:0}
+#moreSheetModal.pe-ready .pe-tabs{display:flex;align-items:center;gap:16px;margin:4px 2px 8px}
+#moreSheetModal.pe-ready .pe-tabs button{border:0;border-bottom:2px solid transparent;background:none;color:var(--color-text-muted);font:inherit;font-size:13px;padding:8px 2px;min-height:36px;cursor:pointer}
+#moreSheetModal.pe-ready .pe-tabs button[aria-selected=true]{border-color:var(--color-brand-text);color:var(--color-text-dark);font-weight:700}
+#moreSheetModal.pe-ready .pe-tabs .pe-clear{margin-left:auto;font-size:11px}
+#moreSheetModal.pe-ready .pe-section-title{font-size:14px;font-weight:700;margin:12px 2px 6px;color:var(--color-text-dark)}
+#moreSheetModal.pe-ready .pe-settings-toggle{margin-left:auto;border:0;background:transparent;color:inherit;display:grid;place-items:center;width:42px;height:42px;cursor:pointer}
+#moreSheetModal.pe-ready .pe-settings-toggle svg{width:22px;height:22px}
+#moreSheetModal.pe-ready .pe-recent-empty{font-size:13px;text-align:center;color:var(--color-text-muted);padding:18px 4px}
+#moreSheetModal.pe-ready [hidden]{display:none!important}
+#moreSheetModal.pe-ready .more-search-recent{display:none}
+#moreSheetModal.pe-ready #moreSearchHints:not([hidden]){flex-wrap:nowrap;overflow-x:auto;margin:4px 0}
+#moreSheetModal.pe-ready #moreSearchHints button{flex:none}
+#moreSheetModal.pe-ready #moreSearchResults:not([hidden]){align-content:start;overflow:visible;margin:0}
+#moreSheetModal.pe-ready.is-search-only .pe-section-title,#moreSheetModal.pe-ready.is-search-only .pe-settings-toggle{display:none}
+@media(max-width:880px){
+ #moreSheetModal.pe-ready{position:fixed;inset:auto 0 auto 0;top:var(--pe-vv-top,0px);height:var(--pe-vv-height,100dvh);max-height:none;align-items:flex-end;justify-content:center;padding:0;overflow:hidden;overscroll-behavior:contain}
+ #moreSheetModal.pe-ready .more-sheet-content{display:flex;flex-direction:column;width:100%;max-width:100%;height:min(450px,var(--pe-vv-height,100dvh))!important;max-height:min(450px,var(--pe-vv-height,100dvh))!important;min-height:0;flex:0 0 auto;margin:0;border-radius:20px 20px 0 0;box-sizing:border-box;overflow:hidden;transition:none}
+ #moreSheetModal.pe-ready .modal-header{flex:none;position:relative;display:flex;align-items:center;gap:4px;padding:15px 16px 4px;background:var(--color-surface);color:var(--color-text-darkest)}
+ #moreSheetModal.pe-ready .modal-header:before{content:"";position:absolute;top:5px;left:calc(50% - 16px);width:32px;height:4px;border-radius:4px;background:var(--color-border-chip)}
+ #moreSheetModal.pe-ready .modal-header h2{font-size:20px;line-height:1.3;margin:0}
+ #moreSheetModal.pe-ready .modal-header .close-btn{flex:none;display:grid;place-items:center;width:40px;height:40px;color:var(--color-text-muted);background:none;border:0;opacity:1;font-size:24px;margin:0}
+ #moreSheetModal.pe-ready.is-search-only .modal-header .close-btn{margin-left:auto}
+ #moreSheetModal.pe-ready .modal-body{padding:0 14px max(10px,env(safe-area-inset-bottom,0px));flex:1;min-height:0}
+ #moreSheetModal.pe-ready .pe-scroll{padding:0 1px 2px}
+ #moreSheetModal.pe-ready:not(.pe-query) #moreSearchResults:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #moreSheetModal.pe-ready:not(.pe-query) #moreSearchResults .more-sheet-item{display:flex;flex-direction:column;justify-content:center;text-align:center;gap:4px;min-height:64px;padding:6px 3px;border-radius:10px;font-size:11px;line-height:1.25}
+ #moreSheetModal.pe-ready:not(.pe-query) #moreSearchResults .more-sheet-item::after,#moreSheetModal.pe-ready:not(.pe-query) #moreSearchResults small{display:none}
+ #moreSheetModal.pe-ready:not(.pe-query) .more-search-avatar{width:26px;height:26px;flex:0 0 26px;border:0;background:none;font-weight:700}
+ #moreSheetModal.pe-ready:not(.pe-query) .more-search-avatar img{width:24px;height:24px}
+ #moreSheetModal.pe-ready .more-sheet-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ #moreSheetModal.pe-ready .more-sheet-list .more-sheet-item{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-width:0;min-height:56px;padding:5px 2px;gap:4px;font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+ #moreSheetModal.pe-ready .more-sheet-list .more-sheet-ico{width:22px;height:22px}
+ #moreSheetModal.pe-ready .more-sheet-list .ctn-nav-new{font-size:8px;top:0;right:0}
+ #moreSheetModal.pe-ready .more-sheet-settings .side-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin:0;padding:0;border:0}
+ #moreSheetModal.pe-ready .more-sheet-settings .side-controls button{min-width:0;min-height:44px;padding:6px;font-size:12px;white-space:normal;gap:6px}
+ #moreSheetModal.pe-ready.pe-query #moreSearchResults .more-sheet-item{min-height:52px}
+ #moreSheetModal.pe-ready.pe-query #moreSearchStatus{margin:4px 2px;font-size:12px}
+}
+@media(min-width:881px){
+ #moreSheetModal.pe-ready .pe-scroll{max-height:65vh}
+ #moreSheetModal.pe-ready.is-search-only .pe-scroll{max-height:none}
+}
+</style>
+
+<style id="utdEditorialFullBleedStyles">
+/* Remove the old mobile sidebar shell, not the editorial header's internal structure.
+   Keep normal content gutters, the PC sidebar and the archive fallback intact. */
+@media(max-width:880px){
+ body:not(.season-archive):has(#appSidebar.ue-ready){
+  --ue-gutter-left:max(10px,env(safe-area-inset-left,0px));
+  --ue-gutter-right:max(10px,env(safe-area-inset-right,0px));
+  padding-top:env(safe-area-inset-top,0px);
+ }
+ @media(max-width:600px){
+  body:not(.season-archive):has(#appSidebar.ue-ready){
+   --ue-gutter-left:max(8px,env(safe-area-inset-left,0px));
+   --ue-gutter-right:max(8px,env(safe-area-inset-right,0px));
+  }
+ }
+ body:not(.season-archive) .app-shell:has(>.app-sidebar.ue-ready){gap:4px}
+ body:not(.season-archive) #appSidebar.ue-ready{
+  width:calc(100% + var(--ue-gutter-left,0px) + var(--ue-gutter-right,0px));
+  max-width:none;min-width:0;
+  margin:0 calc(-1 * var(--ue-gutter-right,0px)) 0 calc(-1 * var(--ue-gutter-left,0px));
+  padding:0;border:0;border-radius:0;box-shadow:none;
+  background:var(--color-surface,#fff);color:var(--color-text-darkest,#17251e);
+ }
+ body:not(.season-archive) #appSidebar.ue-ready::before{content:none;background:none;animation:none}
+ body:not(.season-archive) #appSidebar.ue-ready>.utd-editorial-header{width:100%;border-radius:0;margin:0;box-shadow:none}
+ body:not(.season-archive) #appSidebar.ue-ready .ue-top{
+  padding-inline:max(10px,env(safe-area-inset-left,0px)) max(10px,env(safe-area-inset-right,0px));
+ }
+ body:not(.season-archive) #appSidebar.ue-ready .ue-strip{
+  padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px);
+ }
+ /* Wide mobile/tablet retains the existing navigation and controls (no hidden routes). */
+ @media(min-width:721px){
+  body:not(.season-archive) #appSidebar.ue-ready #viewToggleFade{width:auto;margin:4px 10px}
+  body:not(.season-archive) #appSidebar.ue-ready .view-toggle-wrap{gap:4px}
+  body:not(.season-archive) #appSidebar.ue-ready :is(.view-toggle-btn,.view-toggle-community){
+   color:var(--color-text-dark);background:var(--color-bg-stripe);border-color:var(--color-border-light);box-shadow:none;min-height:44px;
+  }
+  body:not(.season-archive) #appSidebar.ue-ready .view-toggle-btn.active{
+   color:var(--color-brand-text);border-color:var(--color-brand-text);
+  }
+  body:not(.season-archive) #appSidebar.ue-ready .side-controls{margin:0 10px 4px;padding:4px 0 0;border-color:var(--color-border-light)}
+  body:not(.season-archive) #appSidebar.ue-ready .side-controls :is(button,a){color:var(--color-text-dark);background:var(--color-bg-stripe);border-color:var(--color-border-light);box-shadow:none}
+ }
+}
+</style>
+
+<style id="utdEditorialBottomSheetStyles">
+/* Native dialog has a UA max-width smaller than the viewport; explicitly reset it on mobile. */
+@media(max-width:880px){
+ .utd-editorial-inbox.ue-mobile-sheet[open]{
+  position:fixed;inset:auto 0 0 0;margin:0;box-sizing:border-box;
+  width:100%;min-width:0;max-width:none;
+  height:auto;max-height:80vh;max-height:80dvh;
+  border:0;border-radius:20px 20px 0 0;
+  background:var(--color-surface,#fff);color:var(--color-text-darkest,#17251e);
+  padding:22px max(16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  display:flex;flex-direction:column;gap:0;overflow:hidden;
+  overscroll-behavior:contain;box-shadow:0 -6px 26px rgba(0,0,0,.13);
+  animation:ue-sheet-enter .20s cubic-bezier(.22,1,.36,1) both;
+ }
+ .utd-editorial-inbox.ue-mobile-sheet[open]::before{
+  content:"";position:absolute;top:7px;left:calc(50% - 16px);width:32px;height:4px;
+  border-radius:4px;background:var(--color-border-chip,#d4dcd6);pointer-events:none;
+ }
+ .ue-mobile-sheet::backdrop{background:rgba(0,0,0,.38)}
+ .ue-mobile-sheet .ue-dialog-top{flex:none;margin:0 0 6px;gap:8px}
+ .ue-mobile-sheet .ue-dialog-top h2{font-size:19px;line-height:1.3;font-weight:700}
+ .ue-mobile-sheet .ue-dialog-top button{width:44px;min-width:44px;height:44px;font-size:25px;padding:0;color:var(--color-text-muted,#66746b)}
+ .ue-mobile-sheet .ue-read-all{align-self:flex-end;flex:none;min-height:36px;padding:4px 2px;font-size:13px}
+ .ue-mobile-sheet .ue-dialog-list{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;align-content:start;scrollbar-width:thin}
+ .ue-mobile-sheet .ue-dialog-list button{width:100%;min-width:0;min-height:52px;padding:12px 4px;overflow-wrap:anywhere}
+ .ue-mobile-sheet .ue-dialog-list p{margin:0;min-height:100px;display:grid;place-items:center;color:var(--color-text-muted,#66746b);font-size:14px;text-align:center}
+ #utdEditorialInbox.ue-mobile-sheet[open]{min-height:min(218px,80dvh)}
+ .ue-mobile-sheet[data-ue-sheet=language] .ue-dialog-list button{
+  flex-direction:row;align-items:center;justify-content:space-between;min-height:54px;font-size:16px;font-weight:500;
+ }
+ .ue-mobile-sheet[data-ue-sheet=language] .ue-dialog-list button[aria-current=true]{font-weight:700;color:var(--color-brand-text,#355f47)}
+ .ue-mobile-sheet[data-ue-sheet=language] .ue-dialog-list button[aria-current=true]::after{
+  content:"";width:12px;height:6px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:8px;
+ }
+ html:has(.ue-mobile-sheet[open]){overflow:hidden;overscroll-behavior:none}
+ @keyframes ue-sheet-enter{from{transform:translateY(100%)}to{transform:translateY(0)}}
+ @media(prefers-reduced-motion:reduce){.ue-mobile-sheet[open]{animation:none!important}}
+}
+</style>
 </head>
 <body>
 <a class="skip-link lbl" href="#mainContent" data-ko="본문으로 바로가기" data-en="Skip to main content">본문으로 바로가기</a>
@@ -1998,9 +2136,9 @@ document.addEventListener('DOMContentLoaded',function () {
  if(!sidebar||typeof nmcOpenCup!=='function'||typeof openMoreSheet!=='function')return;
  const storageKey='utd:editorial-updates:v1';
  let state={snap:{},pending:{}};
- try{const v=JSON.parse(localStorage.getItem(storageKey)||'null');if(v&&v.snap&&v.pending)state=v;}catch{}
+ try{const v=JSON.parse(localStorage.getItem(storageKey)||'null');if(v&&v.snap&&v.pending&&!Array.isArray(v.snap)&&!Array.isArray(v.pending)&&typeof v.snap==='object'&&typeof v.pending==='object'){state={snap:v.snap,pending:Object.fromEntries(Object.entries(v.pending).filter(([id,e])=>e&&typeof e==='object'&&e.id===id&&typeof e.ko==='string'&&typeof e.en==='string'&&Number.isFinite(e.seenAt))) };}}catch{}
  const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(state));}catch{}};
- const lang=()=>document.documentElement.dataset.lang==='ny'?'ny':document.documentElement.dataset.lang==='en'?'en':'ko';
+ const lang=()=>['ny','chichewa'].includes((new URLSearchParams(location.search).get('lang')||'').toLowerCase())?'ny':document.documentElement.dataset.lang==='en'?'en':'ko';
  const tr=(ko,en,ny)=>lang()==='ko'?ko:lang()==='ny'?(ny||en):en;
  const $=(id)=>document.getElementById(id);
  const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;};
@@ -2008,7 +2146,7 @@ document.addEventListener('DOMContentLoaded',function () {
  const header=make('div','utd-editorial-header');
  header.innerHTML='<div class="ue-top"><img class="ue-logo" src="./dd.svg" alt=""><div class="ue-brand"><strong class="ue-brand-name"></strong><button type="button" class="ue-season"><span></span><span aria-hidden="true">⌄</span></button></div><div class="ue-actions"><button type="button" class="ue-search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m15.5 15.5 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button><button type="button" class="ue-inbox"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5L4 5Z M2 14h6l2 3h4l2-3h6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="ue-count" hidden></span></button><button type="button" class="ue-language">EN</button></div></div><div class="ue-strip"><button type="button" class="ue-week"><strong></strong><small></small></button><button type="button" data-ue-cup="faCup2627"><span></span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" data-ue-cup="mmbelwaCup"><span></span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" class="ue-news"><span></span><i class="ue-dot" data-state="new" hidden aria-hidden="true"></i></button></div><div class="ue-live" aria-live="polite"></div>';
  const q=(s)=>header.querySelector(s);
- const dialog=make('dialog','utd-editorial-inbox');dialog.id='utdEditorialInbox';
+ const dialog=make('dialog','utd-editorial-inbox ue-mobile-sheet');dialog.id='utdEditorialInbox';dialog.dataset.ueSheet='inbox';
  dialog.setAttribute('aria-labelledby','ueInboxTitle');
  const top=make('div','ue-dialog-top'),title=make('h2');title.id='ueInboxTitle';
  const close=btn('','×',()=>dialog.close());top.append(title,close);
@@ -2016,7 +2154,7 @@ document.addEventListener('DOMContentLoaded',function () {
  const list=make('div','ue-dialog-list');dialog.append(top,readAll,list);
  document.body.append(dialog);
  let lastTrigger=null;
- dialog.addEventListener('close',()=>lastTrigger?.focus?.());
+ dialog.addEventListener('close',()=>lastTrigger?.focus?.({preventScroll:true}));
  const open=(trigger)=>{lastTrigger=trigger;if(!dialog.open)dialog.showModal();render();};
  const pc=btn('utd-editorial-pc-inbox','',()=>open(pc));
  const pcHost=sidebar.querySelector('.side-foot');if(pcHost)pcHost.append(pc);
@@ -2026,13 +2164,16 @@ document.addEventListener('DOMContentLoaded',function () {
  q('.ue-week').onclick=()=>showView('rank');
  for(const b of header.querySelectorAll('[data-ue-cup]'))b.onclick=()=>nmcOpenCup(b.dataset.ueCup);
  const chooser=make('dialog','utd-editorial-inbox');document.body.append(chooser);
+ function closeOnBackdrop(sheet){let outside=false;const isOutside=e=>{const r=sheet.getBoundingClientRect();return e.target===sheet&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};sheet.addEventListener('pointerdown',e=>{outside=isOutside(e);});sheet.addEventListener('click',e=>{if(outside&&isOutside(e)&&sheet.open)sheet.close();outside=false;});}
+ closeOnBackdrop(dialog);closeOnBackdrop(chooser);
  let chooserTrigger=null;
- chooser.addEventListener('close',()=>chooserTrigger?.focus?.());
+ chooser.addEventListener('close',()=>chooserTrigger?.focus?.({preventScroll:true}));
  function choose(trigger,heading,choices){
   chooserTrigger=trigger;chooser.replaceChildren();
+  const isLanguage=trigger===q('.ue-language');chooser.classList.toggle('ue-mobile-sheet',isLanguage);chooser.dataset.ueSheet=isLanguage?'language':'season';
   const h=make('h2','',heading);h.id='ueChooserTitle';chooser.setAttribute('aria-labelledby',h.id);
-  const row=make('div','ue-dialog-top');row.append(h,btn('','×',()=>chooser.close()));chooser.append(row);
-  const group=make('div','ue-dialog-list');for(const [label,act] of choices)group.append(btn('',label,()=>{chooser.close();act();}));chooser.append(group);chooser.showModal();
+  const row=make('div','ue-dialog-top'),dismiss=btn('','×',()=>chooser.close());dismiss.setAttribute('aria-label',tr('닫기','Close','Tsekani'));row.append(h,dismiss);chooser.append(row);
+  const group=make('div','ue-dialog-list');for(const [label,act,code] of choices){const choice=btn('',label,()=>{chooser.close();act();});if(isLanguage&&code)choice.setAttribute('aria-current',String(lang()===code));group.append(choice);}chooser.append(group);chooser.showModal();
  }
  function switchLang(target){
   if(lang()===target)return;
@@ -2040,18 +2181,18 @@ document.addEventListener('DOMContentLoaded',function () {
   if(lang()==='ny'){const url=new URL(location.href);if(target==='ko')url.searchParams.delete('lang');else url.searchParams.set('lang','en');location.href=url.href;return;}
   toggleLang();
  }
- q('.ue-language').onclick=()=>choose(q('.ue-language'),'언어 / Language',[['한국어',()=>switchLang('ko')],['English',()=>switchLang('en')],['Chichewa',()=>switchLang('ny')]]);
+ q('.ue-language').onclick=()=>choose(q('.ue-language'),tr('언어 선택','Select language','Sankhani chinenero'),[['한국어',()=>switchLang('ko'),'ko'],['English',()=>switchLang('en'),'en'],['Chichewa',()=>switchLang('ny'),'ny']]);
  q('.ue-season').onclick=()=>choose(q('.ue-season'),tr('시즌 선택','Select season','Sankhani nyengo'),[['26/27',()=>{if(document.body.classList.contains('season-archive'))exitSeasonArchive();}],['25/26',()=>openSeasonArchive()]]);
  function fixtureEntry(m,comp){
   const home=m.homeEn||m.home,away=m.awayEn||m.away;
   if(!home||!away)return null;
   const id=m.fixtureId||m.id||[home,away].join('|');
   const signature=JSON.stringify([m.kickoffDate||m.date||'',m.kickoffTime||m.time||'',!!m.postponed,!!(m.cancelled||m.canceled),m.homeScore??null,m.awayScore??null,m.winnerSide??null,m.forfeit??null,m.pso??null]);
-  const scored=Number.isFinite(m.homeScore)&&Number.isFinite(m.awayScore);
+  const scored=Number.isFinite(m.homeScore)&&Number.isFinite(m.awayScore);const mine=isMyTeamName(home,m.homeKo)||isMyTeamName(away,m.awayKo);
   const result=scored?' '+m.homeScore+':'+m.awayScore:'';
   const suffixKo=scored?result:m.postponed?' · 연기':m.cancelled||m.canceled?' · 취소':m.winnerSide?' · 승패 확정':' · '+[m.kickoffDate||m.date||'일정 미정',m.kickoffTime||m.time||''].filter(Boolean).join(' ');
   const suffixEn=scored?result:m.postponed?' · Postponed':m.cancelled||m.canceled?' · Cancelled':m.winnerSide?' · Result confirmed':' · '+[m.kickoffDate||m.date||'Date TBA',m.kickoffTime||m.time||''].filter(Boolean).join(' ');
-  return {id:comp+':'+id,sig:signature,ko:(m.homeKo||home)+' – '+(m.awayKo||away)+suffixKo,en:home+' – '+away+suffixEn,kind:scored||m.winnerSide?'result':'fixture',target:comp};
+  return {id:comp+':'+id,sig:signature,ko:(m.homeKo||home)+' – '+(m.awayKo||away)+suffixKo,en:home+' – '+away+suffixEn,kind:scored||m.winnerSide?'result':'fixture',target:comp,priority:mine?100:comp==='league'?35:65,mine,fixtureId:String(id)};
  }
  function snapshotFixtures(){
   const map={};
@@ -2072,6 +2213,7 @@ document.addEventListener('DOMContentLoaded',function () {
   for(const e of Object.values(entries)){
    next[e.id]=e.sig;
    if(prev&&prev[e.id]!==e.sig){
+    if(category==='prediction'&&prev[e.id]!==undefined&&Math.abs(Number(prev[e.id])-Number(e.sig))<1){next[e.id]=prev[e.id];continue;}
     state.pending[e.id]={...e,read:false,seenAt:Date.now()};
    }
   }
@@ -2084,15 +2226,20 @@ document.addEventListener('DOMContentLoaded',function () {
   save();
  }
  function refreshData(){
-  try{ingest('fixtures',snapshotFixtures());}catch{}
+  try{const fixtures=snapshotFixtures();if(Object.keys(fixtures).length)ingest('fixtures',fixtures);}catch{}
+  try{const info=getMyRankedTeam();if(info&&Number.isFinite(info.team.pts)&&Number.isInteger(info.rank)){const id='standings:our-club';ingest('standings',{[id]:{id,sig:JSON.stringify([info.rank,info.team.pts]),ko:'치주물루 '+info.rank+'위 · 승점 '+info.team.pts+'점',en:'Chizumulu #'+info.rank+' · '+info.team.pts+' pts',kind:'standings',target:'standings',priority:90}});}}catch{}
+  try{const rows=topScorersData.filter(p=>isMyTeamName(p.teamEn,p.teamKo));const entries={};for(const p of rows){const goals=p.goals;if(!Number.isFinite(goals)||!p.key)continue;const id='scorer:'+p.key;entries[id]={id,sig:String(goals),ko:(p.nameKo||p.nameEn)+' · '+goals+'골',en:p.nameEn+' · '+goals+' goals',kind:'scorer',target:'scorers',priority:55};}if(Object.keys(entries).length)ingest('scorers',entries);}catch{}
+  try{const p=typeof predictionCache!=='undefined'&&predictionCache?.results?.find(x=>isMyTeamName(x.nameEn,x.nameKo));if(p&&Number.isFinite(p.promotePct)&&p.promotePct>=0&&p.promotePct<=100){const id='prediction:our-club',value=p.promotePct.toFixed(1);ingest('prediction',{[id]:{id,sig:value,ko:'치주물루 승격 확률 '+value+'%',en:'Chizumulu promotion chance '+value+'%',kind:'prediction',target:'predict',priority:85}});}}catch{}
   try{const feed=readChitekoFeed();if(feed&&!feed.preview){
    const entries={};
    for(const a of [...feed.articles,...feed.archive]){
     if(!a.firstPublishedAt)continue;
     const id='news:'+a.id;
-    entries[id]={id,sig:a.firstPublishedAt,ko:a.ko.title,en:a.en.title,kind:'news',target:a.id};
+    if(!a.ko?.title||!a.en?.title)continue;
+    const fixtureId=typeof a.fixtureId==='string'?a.fixtureId:typeof a.matchId==='string'?a.matchId:null;
+    entries[id]={id,sig:a.firstPublishedAt,ko:a.ko.title,en:a.en.title,kind:'news',target:a.id,priority:60,fixtureId};
    }
-   ingest('news',entries);
+   if(Object.keys(entries).length)ingest('news',entries);
   }}catch{}
  }
  function setDot(el,status){el.hidden=!status;el.dataset.state=status||'';}
@@ -2108,8 +2255,12 @@ document.addEventListener('DOMContentLoaded',function () {
   if(dates.some(d=>d>now&&d-now<=3*86400000))return 'soon';
   return '';
  }
+ function groupUpdates(entries){
+  const sorted=entries.slice().sort((a,b)=>Number(a.read)-Number(b.read)||(b.priority||0)-(a.priority||0)||b.seenAt-a.seenAt||a.id.localeCompare(b.id));
+  const byFixture=new Map(),groups=[];for(const e of sorted){const fid=e.fixtureId||(e.kind!=='news'&&['fixture','result'].includes(e.kind)?e.id.slice(e.id.indexOf(':')+1):null);if(fid&&byFixture.has(fid)){byFixture.get(fid).push(e);continue;}const g=[e];groups.push(g);if(fid)byFixture.set(fid,g);}return groups;
+ }
  function render(){
-  const unread=Object.values(state.pending).filter(e=>!e.read).length;
+  const groups=groupUpdates(Object.values(state.pending));const unread=groups.filter(g=>g.some(e=>!e.read)).length;
   q('.ue-brand-name').textContent=tr('치주물루 UTD','Chizumulu UTD');
   const season=q('.ue-season span:first-child');season.textContent=tr('NRFA 리그 원 · 26/27','NRFA League One · 26/27','NRFA League One · 26/27');
   q('.ue-season').title=tr('치웨미 인베스트먼트 NRFA 리그 원 · 시즌 선택','CHIWEMI INVESTMENT NRFA LEAGUE ONE · Select season');
@@ -2139,11 +2290,14 @@ document.addEventListener('DOMContentLoaded',function () {
   close.setAttribute('aria-label',tr('닫기','Close'));readAll.textContent=tr('모두 읽음','Mark all read');readAll.disabled=!unread;
   if(dialog.open){
    list.replaceChildren();
-   const rows=Object.values(state.pending).sort((a,b)=>b.seenAt-a.seenAt);
+   const rows=groups;
    if(!rows.length)list.append(make('p','',tr('새로운 소식이 없어요.','You’re all caught up.')));
-   for(const e of rows){
-    const row=btn('',null,()=>{e.read=true;save();dialog.close();render();if(e.kind==='news'){location.hash='#/news/article/'+encodeURIComponent(e.target);}else if(e.target==='league'){showView('rounds');}else nmcOpenCup(e.target);});
-    row.dataset.read=String(e.read);row.append(make('small','',e.kind==='news'?tr('치테코 뉴스','News'):e.kind==='result'?tr('경기 결과','Result'):tr('일정 변경','Fixture update')),make('strong','',lang()==='ko'?e.ko:e.en));list.append(row);
+   for(const group of rows){
+    const e=group.find(x=>x.kind!=='news')||group[0];
+    function mark(item){item.read=true;save();dialog.close();render();if(item.kind==='news'){location.hash='#/news/article/'+encodeURIComponent(item.target);}else if(item.target==='league'){showView('rounds');}else if(item.target==='standings'){showView('leagueRank');}else if(item.target==='predict'){showView('predict');}else if(item.target==='scorers'){showView('scorers');}else nmcOpenCup(item.target);}
+    const category=e.kind==='news'?tr('치테코 뉴스','News'):e.kind==='result'?tr('경기 결과','Result'):e.kind==='standings'?tr('순위·승점','Standings'):e.kind==='prediction'?tr('승격 확률','Promotion chance'):e.kind==='scorer'?tr('선수 기록','Player record'):tr('일정 변경','Fixture update');
+    const row=btn('',null,()=>mark(e));row.dataset.read=String(group.every(x=>x.read));row.append(make('small','',category),make('strong','',lang()==='ko'?e.ko:e.en));list.append(row);
+    for(const other of group.filter(x=>x!==e)){const link=btn('',null,()=>mark(other));link.dataset.read=String(!!other.read);link.append(make('small','','↳ '+tr('관련 소식','Related update')),make('strong','',lang()==='ko'?other.ko:other.en));list.append(link);}
    }
   }
  }
@@ -2155,10 +2309,90 @@ document.addEventListener('DOMContentLoaded',function () {
  const observer=new MutationObserver(()=>{if(syncQueued)return;syncQueued=true;queueMicrotask(()=>{syncQueued=false;refreshData();render();});});
  for(const el of [$('weekBadgeNum'),$('sideLiveBadge'),$('viewReportBtn')])if(el)observer.observe(el,{childList:true,subtree:true,attributes:true,characterData:true});
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang','data-theme']});
- new MutationObserver(render).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
+ new MutationObserver(()=>{refreshData();render();}).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
+ const predictionHost=$('predictMySummary');if(predictionHost)new MutationObserver(()=>{refreshData();render();}).observe(predictionHost,{childList:true,subtree:true});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshData();render();}});
  window.addEventListener('focus',()=>{refreshData();render();});
  setInterval(()=>{if(!document.hidden){refreshData();render();}},60000);
+},{once:true});
+</script>
+<script id="utdPersonalExperience">
+document.addEventListener('DOMContentLoaded',function(){
+ 'use strict';
+ const modal=document.getElementById('moreSheetModal'),input=document.getElementById('moreSearchInput');
+ if(!modal||!input||typeof renderMoreSearch!=='function')return;
+ const body=modal.querySelector('.modal-body'),header=modal.querySelector('.modal-header'),menu=modal.querySelector('.more-sheet-list'),settings=document.getElementById('moreSheetSettings'),search=modal.querySelector('.more-search'),results=document.getElementById('moreSearchResults');
+ const $=id=>document.getElementById(id),make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e;};
+ const label=(ko,en,ny)=>['ny','chichewa'].includes((new URLSearchParams(location.search).get('lang')||'').toLowerCase())?(ny||en):document.documentElement.dataset.lang==='ko'?ko:en;
+ const mobile=matchMedia('(max-width:880px)'),key='utd:personal-experience:v1',maxAge=90*86400000;
+ const viewKeys={rank:'feature:fixtures',leagueRank:'feature:standings',rounds:'feature:fixtures',stats:'feature:stats',scorers:'feature:scorers',squad:'feature:players',teamCompare:'feature:teamCompare',predict:'feature:predict',venues:'feature:venues',report:'feature:report',news:'feature:news',cup:'feature:cup'};
+ const allowed=new Set(Object.values(viewKeys).concat(['feature:scenarios','feature:faCup','feature:mmbelwaCup','feature:archive']));
+ let history={};try{const x=JSON.parse(localStorage.getItem(key)||'{}');if(x&&typeof x==='object'&&!Array.isArray(x))for(const [id,v] of Object.entries(x))if(allowed.has(id)&&Number.isFinite(v?.last)&&Number.isFinite(v?.count)&&Number.isFinite(v?.seconds)&&Date.now()-v.last<maxAge)history[id]={last:v.last,count:Math.min(500,Math.max(0,v.count)),seconds:Math.min(36000,Math.max(0,v.seconds))};}catch{}
+ function save(){try{localStorage.setItem(key,JSON.stringify(history));}catch{}}
+ let active='',since=0;function activeKey(){if(document.body.classList.contains('season-archive'))return 'feature:archive';if(document.body.dataset.view==='cup'&&typeof cupSelectedId!=='undefined')return cupSelectedId==='mmbelwaCup'?'feature:mmbelwaCup':'feature:faCup';return viewKeys[document.body.dataset.view]||'';}
+ function flush(){if(active&&since&&!document.hidden){const t=Date.now(),v=history[active];if(v){v.seconds=Math.min(36000,v.seconds+Math.min(60,Math.max(0,(t-since)/1000)));save();}}since=0;}
+ function observeView(){const next=activeKey();if(next===active)return;flush();active=next;if(next&&!document.hidden){const v=history[next]||{count:0,seconds:0,last:0};v.count=Math.min(500,v.count+1);v.last=Date.now();history[next]=v;since=Date.now();save();}}
+ new MutationObserver(observeView).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(active&&since){const v=history[active];if(v)v.seconds=Math.min(36000,v.seconds+Math.min(60,Math.max(0,(Date.now()-since)/1000)));save();}since=0;}else if(active)since=Date.now();});
+ window.addEventListener('pagehide',flush);setInterval(()=>{if(!document.hidden&&active){flush();since=Date.now();}},60000);observeView();
+ const originalFeatures=moreSearchFeatures;
+ moreSearchFeatures=function(club){const rows=originalFeatures(club);
+  const add=(id,ko,en,open)=>rows.push({key:'feature:'+id,names:[ko,en],detail:label('기능 바로가기','Feature shortcut'),open});
+  add('faCup','FA컵','FA Cup',()=>nmcOpenCup('faCup2627'));
+  add('mmbelwaCup','음벨와컵','M’mbelwa Cup',()=>nmcOpenCup('mmbelwaCup'));
+  add('cup','컵대회','Cup competitions',()=>nmcOpenCup('faCup2627'));
+  add('archive','지난 시즌','Previous season',()=>openSeasonArchive());
+  add('news','치테코 뉴스','Chiteko News',()=>openReportOrChitekoNews());
+  return rows;
+ };
+ const baseRecommend=recommendedMoreSearchEntries;
+ const affinity={'feature:standings':['feature:predict','feature:scenarios'],'feature:fixtures':['feature:teamCompare','feature:report'],'feature:players':['feature:scorers'],'feature:stats':['feature:scorers','feature:teamCompare'],'feature:faCup':['feature:teamCompare'],'feature:mmbelwaCup':['feature:teamCompare'],'feature:predict':['feature:scenarios','feature:standings']};
+ function score(id,now,unread){const v=history[id]||{},age=Math.max(0,(now-(v.last||0))/86400000);const direct=25*Math.min(1,Math.log1p(v.count||0)/Math.log(16))+20*(v.last?Math.exp(-age/14):0)+15*Math.min(1,(v.seconds||0)/600);let relation=0;for(const [from,targets] of Object.entries(affinity))if(targets.includes(id)&&history[from])relation=Math.max(relation,15*Math.min(1,history[from].count/3)*Math.exp(-Math.max(0,(now-history[from].last)/86400000)/14));return direct+relation+(unread.has(id)?20:0);}
+ function recommended(entries,club){const now=Date.now(),unread=new Set();try{const p=JSON.parse(localStorage.getItem('utd:editorial-updates:v1')||'{}').pending||{};for(const e of Object.values(p))if(!e.read)unread.add(e.kind==='news'?'feature:news':e.target==='league'?'feature:fixtures':e.target==='predict'?'feature:predict':e.target==='scorers'?'feature:scorers':e.target==='faCup2627'?'feature:faCup':e.target==='mmbelwaCup'?'feature:mmbelwaCup':'feature:standings');}catch{}
+  const candidates=entries.filter(e=>allowed.has(e.key)&&e.key!=='feature:cup').map(e=>({e,score:score(e.key,now,unread)})).sort((a,b)=>b.score-a.score||a.e.key.localeCompare(b.e.key));
+  if(!candidates.some(x=>x.score>0))return baseRecommend(entries,club).slice(0,3);
+  const picked=[],groups={predict:'analysis',scenarios:'analysis',standings:'league',fixtures:'league',faCup:'cup',mmbelwaCup:'cup',players:'club',scorers:'club',news:'media',report:'media',teamCompare:'analysis',stats:'league'};
+  while(picked.length<3&&candidates.length){candidates.sort((a,b)=>(b.score-5*picked.filter(e=>groups[e.key.split(':')[1]]===groups[b.e.key.split(':')[1]]).length)-(a.score-5*picked.filter(e=>groups[e.key.split(':')[1]]===groups[a.e.key.split(':')[1]]).length)||a.e.key.localeCompare(b.e.key));picked.push(candidates.shift().e);}
+  return picked;
+ }
+ recommendedMoreSearchEntries=recommended;
+ const scroll=make('div','pe-scroll'),field=search.querySelector('.more-search-field');body.classList.add('pe-body');
+ const tabs=make('div','pe-tabs');tabs.setAttribute('role','tablist');const rec=make('button'),recent=make('button'),clear=make('button','pe-clear');for(const b of [rec,recent,clear])b.type='button';for(const b of [rec,recent]){b.setAttribute('role','tab');b.setAttribute('aria-controls','moreSearchResults');}tabs.append(rec,recent,clear);
+ const section=make('h3','pe-section-title'),empty=make('p','pe-recent-empty');
+ const gear=make('button','pe-settings-toggle');gear.type='button';gear.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';gear.setAttribute('aria-controls','moreSheetSettings');header.insertBefore(gear,header.querySelector('.close-btn'));
+ search.append(scroll);scroll.append(tabs,$('moreSearchHints'),$('moreSearchStatus'),$('moreSearchRecent'),$('moreSearchRecommended'),results,empty,section,menu,settings);
+ let tab='recommended',showSettings=false;
+ function syncSettings(){settings.hidden=!showSettings||!!input.value.trim()||modal.classList.contains('is-search-only');gear.setAttribute('aria-expanded',String(showSettings));}
+ gear.onclick=()=>{showSettings=!showSettings;syncSettings();if(showSettings)settings.scrollIntoView({block:'nearest',behavior:'instant'});};
+ rec.onclick=()=>{tab='recommended';renderMoreSearch();};recent.onclick=()=>{tab='recent';renderMoreSearch();};
+ clear.onclick=()=>{moreSearchRecent=[];saveMoreSearchRecent();history={};active='';since=0;save();renderMoreSearch();};
+ const origRender=renderMoreSearch;let composing=false;
+ renderMoreSearch=function(){
+  if(composing)return;
+  const q=!!normalizeRoundSearch(input.value),old=moreSearchRecent;
+  if(!q)moreSearchRecent=tab==='recommended'?[]:[...new Set([...old,...Object.keys(history).sort((a,b)=>history[b].last-history[a].last)])].slice(0,3);
+  const fallback=tab==='recent'&&!q&&moreSearchRecent.length===0;
+  try{origRender();}finally{moreSearchRecent=old;}
+  modal.classList.toggle('pe-query',q);
+  const searchOnly=modal.classList.contains('is-search-only');
+  tabs.hidden=q;rec.textContent=label('맞춤 추천','For you','Zokukondani');recent.textContent=label('최근 방문','Recent','Posachedwa');clear.textContent=label('기록 지우기','Clear history');clear.hidden=tab!=='recent';
+  rec.setAttribute('aria-selected',String(tab==='recommended'));recent.setAttribute('aria-selected',String(tab==='recent'));
+  section.textContent=label('전체 메뉴','All menus','Menyu yonse');section.hidden=q||searchOnly;empty.hidden=!fallback;empty.textContent=label('최근 방문 기록이 없어요.','No recent visits yet.');if(fallback)results.hidden=true;
+  gear.setAttribute('aria-label',label('설정','Settings','Zokonda'));syncSettings();
+  if(!q&&tab==='recommended')for(const b of [...results.children].slice(3))b.remove();
+ };
+ input.addEventListener('compositionstart',()=>{composing=true;});input.addEventListener('compositionend',()=>{composing=false;renderMoreSearch();});
+ // A single stable sheet frame; only the inner content scrolls. Track actual visible viewport during keyboard changes.
+ let locked=null,frame=0;function viewport(){frame=0;if(!locked)return;const vv=window.visualViewport;const h=Math.round(vv?.height||window.innerHeight),top=Math.round(vv?.offsetTop||0);if(modal.style.getPropertyValue('--pe-vv-height')!==h+'px')modal.style.setProperty('--pe-vv-height',h+'px');if(modal.style.getPropertyValue('--pe-vv-top')!==top+'px')modal.style.setProperty('--pe-vv-top',top+'px');}
+ function schedule(){if(!frame)frame=requestAnimationFrame(viewport);}
+ function lock(){if(!mobile.matches||locked)return;const b=document.body;locked={y:window.scrollY,x:window.scrollX,position:b.style.position,top:b.style.top,left:b.style.left,width:b.style.width,overflow:b.style.overflow};b.style.position='fixed';b.style.top=-locked.y+'px';b.style.left=-locked.x+'px';b.style.width='100%';b.style.overflow='hidden';viewport();window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);window.addEventListener('resize',schedule);}
+ function unlock(){if(!locked)return;const v=locked;locked=null;window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);if(frame)cancelAnimationFrame(frame);frame=0;for(const p of ['position','top','left','width','overflow'])document.body.style[p]=v[p];modal.style.removeProperty('--pe-vv-height');modal.style.removeProperty('--pe-vv-top');window.scrollTo(v.x,v.y);}
+ const origOpen=openMoreSheet,origClose=closeMoreSheet;openMoreSheet=function(trigger=null){tab='recommended';showSettings=false;composing=false;input.value='';scroll.scrollTop=0;lock();origOpen(trigger);};
+ closeMoreSheet=function(restore=true){input.blur();unlock();origClose(restore);};
+ mobile.addEventListener?.('change',()=>{if(modal.style.display!=='none'){if(mobile.matches)lock();else unlock();}});
+ new MutationObserver(()=>{if(modal.style.display==='none')unlock();}).observe(modal,{attributes:true,attributeFilter:['style']});
+ new MutationObserver(()=>{if(modal.style.display!=='none')renderMoreSearch();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
+ modal.classList.add('pe-ready');renderMoreSearch();
 },{once:true});
 </script>
 <script>
