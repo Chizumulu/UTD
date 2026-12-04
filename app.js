@@ -254,7 +254,7 @@
     };
   }
 
-  const THEME_META_COLORS = { light: '#033990', dark: '#12141d' };
+  const THEME_META_COLORS = { light: '#FFFFFF', dark: '#12141d' };
   const THEME_MQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   function getSavedTheme() {

@@ -723,8 +723,8 @@ try{
   });
  }
 
- // Replacement mobile geometry test: real header, independent cup state, same overlap negative control.
- for(const width of [320,360,390,430,768])for(const lang of ['ko','en','ny']){
+ // Mobile header geometry and responsive navigation.
+ for(const width of [320,360,390,412,430,768])for(const lang of ['ko','en','ny']){
   await run('Editorial header '+width+' '+lang,async()=>{
    const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
    await blockAnalytics(ctx);
@@ -753,7 +753,7 @@ try{
     assert.deepEqual(geometry.normal.violations,[],JSON.stringify(geometry));
     assert.ok(geometry.negative.includes('top overlap'),'negative control failed');
     assert.deepEqual(geometry.restored,geometry.normal);
-    const g=geometry.normal;assert.ok(g.height>=80&&g.height<=125,'header height: '+g.height);
+    const g=geometry.normal;assert.equal(g.height,94,'default mobile header height');
     const shell=await p.evaluate(()=>{
      const style=document.getElementById('utdEditorialFullBleedStyles'),side=document.getElementById('appSidebar'),header=side.querySelector('.utd-editorial-header'),main=document.getElementById('mainContent');
      const box=e=>{const b=e.getBoundingClientRect();return {top:b.top,left:b.left,right:b.right,bottom:b.bottom,height:b.height,width:b.width};};
@@ -772,7 +772,7 @@ try{
     console.log('Editorial full bleed '+width+' '+lang+' '+JSON.stringify(shell));
 
     assert.ok(g.scroll<=g.viewport+8,'horizontal overflow');
-    g.ratio.forEach((v,i)=>assert.ok(Math.abs(v-(i===0?1:2)/7)<.012,'grid ratio'));
+    g.ratio.forEach((v,i)=>assert.ok(Math.abs(v-(i===0?1.2:2)/7.2)<.005,'grid ratio'));
     assert.equal(await p.locator('.ue-week strong').textContent(),await p.locator('#weekBadgeNum').textContent());
     const cup=p.locator('[data-ue-cup="mmbelwaCup"]');
     assert.equal(await cup.locator('.ue-dot').getAttribute('data-state'),'soon');
