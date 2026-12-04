@@ -1990,13 +1990,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   })();
 </script>
 <script>
-  document.write('<script src="data.js?v=' + window.ASSET_VERSIONS.data + '"><\/script>');
-  document.write('<script src="app.js?v=' + window.ASSET_VERSIONS.app + '"><\/script>');
-  document.write('<script src="lang-ny.js?v=002"><\/script>');
-  document.write('<script src="a11y.js?v=' + window.ASSET_VERSIONS.a11y + '"><\/script>');
-</script>
-<script>
-(function () {
+document.addEventListener('DOMContentLoaded',function () {
  'use strict';
  const sidebar=document.getElementById('appSidebar');
  if(!sidebar||typeof nmcOpenCup!=='function'||typeof openMoreSheet!=='function')return;
@@ -2163,7 +2157,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshData();render();}});
  window.addEventListener('focus',()=>{refreshData();render();});
  setInterval(()=>{if(!document.hidden){refreshData();render();}},60000);
-})();
+},{once:true});
+</script>
+<script>
+  document.write('<script src="data.js?v=' + window.ASSET_VERSIONS.data + '"><\/script>');
+  document.write('<script src="app.js?v=' + window.ASSET_VERSIONS.app + '"><\/script>');
+  document.write('<script src="lang-ny.js?v=002"><\/script>');
+  document.write('<script src="a11y.js?v=' + window.ASSET_VERSIONS.a11y + '"><\/script>');
 </script>
 </body>
 </html>
