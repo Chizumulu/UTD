@@ -26366,11 +26366,10 @@
 
 // ===== 모바일: 언어·다크모드·경기 알림·앱 저장 버튼을 더보기 시트로 이동 =====
 // 버튼을 복제하지 않고 .side-controls 노드를 통째로 옮기므로 id·이벤트·상태(알림 켜짐 등)가 그대로 유지됩니다.
-// 좁은 모바일에서는 더보기로 이동하고, 태블릿에서는 더보기를 열 때만 이동합니다.
+// 모바일과 태블릿(880px 이하)에서는 더보기 시트에 둡니다.
 // 25/26 아카이브 화면에서는 원래 사이드바에 둡니다.
 (function () {
   var host = document.getElementById('moreSheetSettings');
-  var sheet = document.getElementById('moreSheetModal');
   var controls = document.querySelector('.app-sidebar .side-controls') || (host && host.querySelector('.side-controls'));
   if (!controls || !host) return;
   var marker = controls._sideControlsHome;
@@ -26378,12 +26377,10 @@
     marker = document.createComment('side-controls-home');
     controls.parentNode.insertBefore(marker, controls);
   }
-  var mq = window.matchMedia('(max-width: 720px)');
-  var tablet = window.matchMedia('(max-width: 880px)');
+  var mq = window.matchMedia('(max-width: 880px)');
 
   function place() {
-    var tabletMoreOpen = tablet.matches && sheet.style.display !== 'none' && !sheet.classList.contains('is-search-only');
-    var toSheet = (mq.matches || tabletMoreOpen) && !document.body.classList.contains('season-archive');
+    var toSheet = mq.matches && !document.body.classList.contains('season-archive');
     if (toSheet) {
       if (controls.parentNode !== host) host.appendChild(controls);
     } else if (controls.parentNode === host) {
@@ -26391,8 +26388,6 @@
     }
   }
   if (mq.addEventListener) mq.addEventListener('change', place); else mq.addListener(place);
-  if (tablet.addEventListener) tablet.addEventListener('change', place); else tablet.addListener(place);
-  new MutationObserver(place).observe(sheet, { attributes: true, attributeFilter: ['style', 'class'] });
   new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   place();
 })();

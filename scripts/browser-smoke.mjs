@@ -724,7 +724,7 @@ try{
  }
 
  // Mobile header geometry and responsive navigation.
- for(const width of [320,360,390,412,430,768])for(const lang of ['ko','en','ny']){
+ for(const width of [320,360,390,412,430,768,880])for(const lang of ['ko','en','ny']){
   await run('Editorial header '+width+' '+lang,async()=>{
    const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
    await blockAnalytics(ctx);
@@ -767,13 +767,21 @@ try{
     assert.ok(shell.after.side.bottom<shell.baseline.side.bottom-8,'outer header did not shrink '+JSON.stringify(shell));
     assert.ok(Math.abs(shell.after.main.left-shell.baseline.main.left)<=1&&Math.abs(shell.after.main.right-shell.baseline.main.right)<=1,'main content gutters changed');
     assert.deepEqual(shell.restored,shell.after);
-    if(width<=720)assert.ok(Math.abs(shell.after.side.height-shell.after.header.height)<=1,'unexpected space outside header');
+    assert.ok(Math.abs(shell.after.side.height-shell.after.header.height)<=1,'unexpected space outside header');
+    assert.equal(await p.locator('#viewToggleFade').isVisible(),false,'duplicate menu above main content');
+    await visible(p,'#mTabbar');
     writeFileSync(join(out,'editorial-fullbleed-'+width+'-'+lang+'.json'),JSON.stringify(shell,null,2));
     console.log('Editorial full bleed '+width+' '+lang+' '+JSON.stringify(shell));
 
     assert.ok(g.scroll<=g.viewport+8,'horizontal overflow');
     g.ratio.forEach((v,i)=>assert.ok(Math.abs(v-(i===0?1.2:2)/7.2)<.005,'grid ratio'));
     assert.equal(await p.locator('.ue-week strong').textContent(),await p.locator('#weekBadgeNum').textContent());
+    const weekGap=await p.locator('.ue-week').evaluate(e=>{
+     const number=e.querySelector('strong').getBoundingClientRect();
+     const unit=e.querySelector('small').getBoundingClientRect();
+     return unit.left-number.right;
+    });
+    assert.ok(Math.abs(weekGap-3)<0.25,'week label gap: '+weekGap);
     const cup=p.locator('[data-ue-cup="mmbelwaCup"]');
     assert.equal(await cup.locator('.ue-dot').getAttribute('data-state'),'soon');
     assert.equal(await cup.locator('.ue-dot').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');
@@ -946,12 +954,25 @@ try{
     await p.setViewportSize({width,height:844});await p.waitForFunction(()=>document.querySelector('#moreSheetModal .more-sheet-content').getBoundingClientRect().height>=400);
     await input.fill('Chizumulu');await sheet.screenshot({path:join(out,'pe-search-'+width+'-'+lang+'.png'),animations:'disabled'});
     await p.evaluate(()=>closeMoreSheet());await p.locator('#moreSheetModal').waitFor({state:'hidden'});assert.ok(Math.abs(await p.evaluate(()=>window.scrollY)-before)<=2,'background position lost');
-    if(width>720)assert.equal(await p.locator('#appSidebar #themeBtn').count(),1,'tablet controls were not restored');
+    assert.equal(await p.locator('#moreSheetSettings #themeBtn').count(),1,'compact settings left More');
     await p.locator('.ue-search').click();await sheet.waitFor({state:'visible'});
     assert.equal(await settings.isVisible(),false,'settings leaked into header search');
     assert.equal(await input.evaluate(e=>document.activeElement===e),true);
     await sheet.locator('.close-btn').click();await sheet.waitFor({state:'hidden'});
     assert.equal(await p.evaluate(()=>document.activeElement.classList.contains('ue-search')),true);
+    if(width===768&&lang==='ko'){
+     await p.setViewportSize({width:881,height:844});
+     await visible(p,'#viewToggleFade');
+     await p.locator('#mTabbar').waitFor({state:'hidden'});
+     await p.locator('#appSidebar #themeBtn').waitFor({state:'visible'});
+     await p.setViewportSize({width:880,height:844});
+     await p.locator('#viewToggleFade').waitFor({state:'hidden'});
+     await navigate(p,'rounds',true);
+     await p.locator('#mTabbar [data-view="more"]').click();
+     await visible(p,'#moreSheetSettings #themeBtn');
+     await visible(p,'#moreSheetSettings #pushAlertBtn');
+     await sheet.locator('.close-btn').click();
+    }
     writeFileSync(join(out,'pe-geometry-'+width+'-'+lang+'.json'),JSON.stringify({normal,samples,keyboard,empty},null,2));console.log('PE geometry '+width+' '+lang+' '+JSON.stringify({normal,keyboard}));
    }finally{await ctx.close();}
   });

@@ -30,9 +30,9 @@
      data.js 버전까지 전부 이 객체 하나에서만 나옵니다 — 다른 곳은 고칠 필요 없습니다. -->
 <script>
   window.ASSET_VERSIONS = {
-    style: '076',
+    style: '077',
     data: '020',
-    app: '071',
+    app: '072',
     chitekoNews: '071',
     report: '003',
     archive: '200',
@@ -237,6 +237,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  .ue-strip{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,2fr));height:42px;background:#edf1ee;align-items:stretch;color:#254737}
  .ue-strip>*{min-width:0;position:relative;display:flex;align-items:center;justify-content:center;gap:0;border:0;background:none;color:inherit;font-size:clamp(11px,3.2vw,14px);font-weight:600;white-space:nowrap;padding:0 2px;box-sizing:border-box}
  .ue-strip>*+*::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);height:17px;width:1px;background:#d4dcd6}
+ .ue-strip>.ue-week{gap:3px}
  .ue-week strong{font-size:clamp(15px,4vw,20px);font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.05em}
  .ue-week small{font-size:10px;font-weight:500;color:#65756b}
  .ue-strip button[aria-current=true]{text-decoration:underline;text-underline-offset:4px}
@@ -343,19 +344,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  }
  body:not(.season-archive) #appSidebar.ue-ready .ue-strip{
   padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px);
- }
- /* Wide mobile/tablet retains the existing navigation and controls (no hidden routes). */
- @media(min-width:721px){
-  body:not(.season-archive) #appSidebar.ue-ready #viewToggleFade{width:auto;margin:4px 10px}
-  body:not(.season-archive) #appSidebar.ue-ready .view-toggle-wrap{gap:4px}
-  body:not(.season-archive) #appSidebar.ue-ready :is(.view-toggle-btn,.view-toggle-community){
-   color:var(--color-text-dark);background:var(--color-bg-stripe);border-color:var(--color-border-light);box-shadow:none;min-height:44px;
-  }
-  body:not(.season-archive) #appSidebar.ue-ready .view-toggle-btn.active{
-   color:var(--color-brand-text);border-color:var(--color-brand-text);
-  }
-  body:not(.season-archive) #appSidebar.ue-ready .side-controls{margin:0 10px 4px;padding:4px 0 0;border-color:var(--color-border-light)}
-  body:not(.season-archive) #appSidebar.ue-ready .side-controls :is(button,a){color:var(--color-text-dark);background:var(--color-bg-stripe);border-color:var(--color-border-light);box-shadow:none}
  }
 }
 </style>
@@ -2001,7 +1989,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8.6 13.5L15.4 17.5M15.4 6.5L8.6 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="18" cy="5" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="2.6" stroke="currentColor" stroke-width="1.8"/></svg>
 </button>
 
-<!-- 모바일 하단 탭바 (≤720px, 25/26 아카이브 화면에서는 숨김) -->
+<!-- 모바일·태블릿 하단 탭바 (≤880px, 25/26 아카이브 화면에서는 숨김) -->
 <nav class="m-tabbar" id="mTabbar" aria-label="Main navigation">
     <button type="button" class="m-tab" data-view="rank" onclick="mobileTabGo('rank')">
       <svg class="m-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4 11L12 4L20 11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9.5V19C6 19.552 6.448 20 7 20H17C17.552 20 18 19.552 18 19V9.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -2129,7 +2117,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   (function () {
     var controls = document.querySelector('.app-sidebar .side-controls');
     var host = document.getElementById('moreSheetSettings');
-    if (controls && host && window.matchMedia('(max-width: 720px)').matches) {
+    if (controls && host && window.matchMedia('(max-width: 880px)').matches) {
       var marker = document.createComment('side-controls-home');
       controls.parentNode.insertBefore(marker, controls);
       controls._sideControlsHome = marker;
