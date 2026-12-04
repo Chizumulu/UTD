@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12141d" media="(prefers-color-scheme: dark)">
 <script>
   // 페이지 렌더링 전에 저장된 테마(또는 시스템 설정)를 즉시 적용해 깜빡임(FOUC)을 방지합니다.
   // (CDN 스크립트 로딩보다 먼저 실행되도록 <head> 맨 위에 둡니다.)
@@ -10,6 +14,11 @@
       const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
       const theme = saved || (prefersDark ? 'dark' : 'light');
       if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+      if (saved === 'light' || saved === 'dark') {
+        const colors = document.querySelectorAll('meta[name="theme-color"]');
+        const color = colors[saved === 'dark' ? 1 : 0].content;
+        colors.forEach(meta => { meta.content = color; });
+      }
     } catch (e) {}
   })();
 </script>
@@ -23,7 +32,7 @@
   window.ASSET_VERSIONS = {
     style: '076',
     data: '020',
-    app: '070',
+    app: '071',
     chitekoNews: '071',
     report: '003',
     archive: '200',
@@ -44,10 +53,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
 })(window,document,'script','dataLayer','GTM-T7RRHPMN');</script>
 <!-- End Google Tag Manager -->
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#033990" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#12141d" media="(prefers-color-scheme: dark)">
 <meta name="google-site-verification" content="ioECsbzVwqxDJY8T1TJjL2QPqJ0AwIo9J3_HtC1OZME">
 <meta name="naver-site-verification" content="fa665b7ccd571b0210bc154ea11d6a96580d6e8e" />
 
@@ -116,7 +121,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta id="appleWebAppTitle" name="apple-mobile-web-app-title" content="치주물루 UTD">
 <!-- 한글 웹폰트 (Noto Sans KR) - 기기별 시스템 폰트 차이 없이 통일된 디자인을 위해 로드 -->
 <!-- 본문·숫자 서체 Pretendard (직접 호스팅, SIL OFL 1.1). 동적 서브셋이라 화면에 쓰인 글자 범위의 파일만 내려받습니다. -->
@@ -217,9 +222,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  .utd-editorial-header{background:#fff;color:#17251e;border-radius:9px;overflow:hidden;box-shadow:none;min-width:0;margin:0}
  .ue-top{display:flex;align-items:center;gap:6px;padding:4px 8px;min-height:52px;box-sizing:border-box}
  .ue-logo{width:33px;height:33px;object-fit:contain;flex:none}
- .ue-brand{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px}
+ .ue-brand{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
  .ue-brand-name{font-size:clamp(14px,4.2vw,19px);font-weight:750;letter-spacing:-.045em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .ue-season{display:flex;align-items:center;gap:3px;text-align:start;border:0;background:none;padding:0;color:#68736d;font-size:10px!important;min-height:22px;max-width:100%;line-height:1.15}
+ /* Keep the season button's 22px hit area below the two text lines. */
+ .ue-season{display:flex;align-items:flex-start;gap:3px;text-align:start;border:0;background:none;padding:0;margin-block-end:-8px;color:#68736d;font-size:10px!important;min-height:22px;max-width:100%;line-height:1.15}
  .ue-season span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .ue-actions{display:flex;align-items:center;gap:0;flex:none}
  .ue-actions button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:2px;border:0;background:none;color:inherit;min-width:36px;min-height:44px;padding:0 3px;font-size:11px;font-weight:650}
@@ -228,7 +234,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  .ue-actions svg{width:19px;height:19px;flex:none}
  .ue-count{font-size:10px;font-weight:750;color:#355f47}
  .ue-count[hidden]{display:none}
- .ue-strip{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,2fr));height:42px;background:#edf1ee;align-items:stretch;color:#254737}
+ .ue-strip{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,2fr));height:42px;background:#edf1ee;align-items:stretch;color:#254737}
  .ue-strip>*{min-width:0;position:relative;display:flex;align-items:center;justify-content:center;gap:0;border:0;background:none;color:inherit;font-size:clamp(11px,3.2vw,14px);font-weight:600;white-space:nowrap;padding:0 2px;box-sizing:border-box}
  .ue-strip>*+*::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);height:17px;width:1px;background:#d4dcd6}
  .ue-week strong{font-size:clamp(15px,4vw,20px);font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.05em}
