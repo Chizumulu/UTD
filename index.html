@@ -298,6 +298,53 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  #moreSheetModal.pe-ready.is-search-only .pe-scroll{max-height:none}
 }
 </style>
+
+<style id="utdEditorialFullBleedStyles">
+/* Remove the old mobile sidebar shell, not the editorial header's internal structure.
+   Keep normal content gutters, the PC sidebar and the archive fallback intact. */
+@media(max-width:880px){
+ body:not(.season-archive):has(#appSidebar.ue-ready){
+  --ue-gutter-left:max(10px,env(safe-area-inset-left,0px));
+  --ue-gutter-right:max(10px,env(safe-area-inset-right,0px));
+  padding-top:env(safe-area-inset-top,0px);
+ }
+ @media(max-width:600px){
+  body:not(.season-archive):has(#appSidebar.ue-ready){
+   --ue-gutter-left:max(8px,env(safe-area-inset-left,0px));
+   --ue-gutter-right:max(8px,env(safe-area-inset-right,0px));
+  }
+ }
+ body:not(.season-archive) .app-shell:has(>.app-sidebar.ue-ready){gap:4px}
+ body:not(.season-archive) #appSidebar.ue-ready{
+  width:calc(100% + var(--ue-gutter-left,0px) + var(--ue-gutter-right,0px));
+  max-width:none;min-width:0;
+  margin:0 calc(-1 * var(--ue-gutter-right,0px)) 0 calc(-1 * var(--ue-gutter-left,0px));
+  padding:0;border:0;border-radius:0;box-shadow:none;
+  background:var(--color-surface,#fff);color:var(--color-text-darkest,#17251e);
+ }
+ body:not(.season-archive) #appSidebar.ue-ready::before{content:none;background:none;animation:none}
+ body:not(.season-archive) #appSidebar.ue-ready>.utd-editorial-header{width:100%;border-radius:0;margin:0;box-shadow:none}
+ body:not(.season-archive) #appSidebar.ue-ready .ue-top{
+  padding-inline:max(10px,env(safe-area-inset-left,0px)) max(10px,env(safe-area-inset-right,0px));
+ }
+ body:not(.season-archive) #appSidebar.ue-ready .ue-strip{
+  padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px);
+ }
+ /* Wide mobile/tablet retains the existing navigation and controls (no hidden routes). */
+ @media(min-width:721px){
+  body:not(.season-archive) #appSidebar.ue-ready #viewToggleFade{width:auto;margin:4px 10px}
+  body:not(.season-archive) #appSidebar.ue-ready .view-toggle-wrap{gap:4px}
+  body:not(.season-archive) #appSidebar.ue-ready :is(.view-toggle-btn,.view-toggle-community){
+   color:var(--color-text-dark);background:var(--color-bg-stripe);border-color:var(--color-border-light);box-shadow:none;min-height:44px;
+  }
+  body:not(.season-archive) #appSidebar.ue-ready .view-toggle-btn.active{
+   color:var(--color-brand-text);border-color:var(--color-brand-text);
+  }
+  body:not(.season-archive) #appSidebar.ue-ready .side-controls{margin:0 10px 4px;padding:4px 0 0;border-color:var(--color-border-light)}
+  body:not(.season-archive) #appSidebar.ue-ready .side-controls :is(button,a){color:var(--color-text-dark);background:var(--color-bg-stripe);border-color:var(--color-border-light);box-shadow:none}
+ }
+}
+</style>
 </head>
 <body>
 <a class="skip-link lbl" href="#mainContent" data-ko="본문으로 바로가기" data-en="Skip to main content">본문으로 바로가기</a>
