@@ -346,7 +346,7 @@ try{
    }
    await run(label+' FA Cup',async()=>{
     await dismiss(page);
-    await page.locator(mobile?'#cupToggleMobile':'#cupToggleSide').click({timeout:10000});
+    await page.locator(mobile?'[data-ue-cup="faCup2627"]':'#cupToggleSide').click({timeout:10000});
     await filled(page,'#cupViewContent');
     await visible(page,'#cupView');
     const first=await analyticsScreen(page,'cup');
@@ -697,59 +697,8 @@ try{
  }
 
 
- // Inspect actual text glyph rectangles, not just document scrollWidth: nowrap text can
- // escape a shrinking flex item even when all element boxes fit the viewport.
- async function openingHeaderGeometry(page, injectOverlap=false){
-  return page.evaluate(inject=>{
-   const row=document.querySelector('.side-crest-row');
-   const cup=row.querySelector('.cup-toggle-mobile');
-   const previous=cup.style.transform, previousTransition=cup.style.transition;
-   try{
-    const visible=e=>e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
-    const rect=r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height});
-    const box=e=>rect(e.getBoundingClientRect());
-    const textRects=e=>{const r=document.createRange();r.selectNodeContents(e);return [...r.getClientRects()].filter(b=>b.width>0&&b.height>0).map(rect);};
-    const title=row.querySelector('.side-crest-text');
-    const week=row.querySelector('.side-week-badge');
-    const logo=row.querySelector('.club-logo');
-    const label=cup.querySelector('.cup-toggle-text');
-    const badge=cup.querySelector('.mobile-cup-open');
-    const titleRects=[...title.querySelectorAll('.sponsor-line,.main-line')].flatMap(textRects);
-    let injection=null;
-    if(inject){
-     // Align the button center with the largest real title text rectangle.
-     // This guarantees a real intersection regardless of spare space or language.
-     const target=titleRects.filter(r=>r.width>2&&r.height>2).sort((a,b)=>b.width*b.height-a.width*a.height)[0];
-     const before=box(cup);
-     if(!target||before.width<=2||before.height<=2)throw Error('Negative control requires measurable title and button');
-     const dx=(target.left+target.right-before.left-before.right)/2;
-     const dy=(target.top+target.bottom-before.top-before.bottom)/2;
-     cup.style.transition='none';
-     cup.style.transform='translate('+dx+'px, '+dy+'px)';
-     const after=box(cup);
-     const overlapWidth=Math.min(target.right,after.right)-Math.max(target.left,after.left);
-     const overlapHeight=Math.min(target.bottom,after.bottom)-Math.max(target.top,after.top);
-     injection={dx,dy,target,before,after,overlapWidth,overlapHeight};
-    }
-    const cupRect=box(cup),weekRect=box(week),logoRect=box(logo),titleRect=box(title),rowRect=box(row);
-    const labelRects=textRects(label),badgeRects=visible(badge)?textRects(badge):[];
-    const overlaps=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
-    const inside=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
-    const violations=[];
-    for(const a of titleRects){
-     if(!inside(a,titleRect))violations.push('title text outside its flex item');
-     for(const [name,b] of [['cup button',cupRect],['week badge',weekRect],['logo',logoRect]])if(overlaps(a,b))violations.push('title text overlaps '+name);
-    }
-    for(const [name,a,b] of [['logo/title',logoRect,titleRect],['title/cup',titleRect,cupRect],['cup/week',cupRect,weekRect]])if(overlaps(a,b))violations.push(name+' boxes overlap');
-    for(const a of [...labelRects,...badgeRects])if(!inside(a,cupRect))violations.push('cup text outside button');
-    for(const a of labelRects)for(const b of badgeRects)if(overlaps(a,b))violations.push('cup label overlaps opening badge');
-    if(!inside(cupRect,rowRect)||!inside(weekRect,rowRect))violations.push('cup or week outside header row');
-    return {violations:[...new Set(violations)],titleRects,cupRect,weekRect,logoRect,titleRect,rowRect,labelRects,badgeRects,injection};
-   }finally{if(inject){cup.style.transform=previous;cup.getBoundingClientRect();cup.style.transition=previousTransition;}}
-  },injectOverlap);
- }
  // Opening badge changes at exactly 22:00 KST without reloading.
- if(base.hostname==='127.0.0.1')for(const width of [320,390,1440])for(const lang of ['ko','en']){
+ if(base.hostname==='127.0.0.1')for(const width of [1440])for(const lang of ['ko','en']){
   await run('Cup opening badge '+width+' '+lang,async()=>{
    const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<881,hasTouch:width<881,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
    await blockAnalytics(ctx);
@@ -769,16 +718,61 @@ try{
     assert.equal(await badge.textContent(),lang==='ko'?'개막':'Open');
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+8),'opening badge overflows document');
     await p.locator(width<881?'#cupToggleMobile':'#cupToggleSide').screenshot({path:join(out,'cup-opening-'+width+'-'+lang+'.png'),animations:'disabled'});
-    if(width<881){
-     await p.locator('.side-crest-row').screenshot({path:join(out,'cup-opening-header-'+width+'-'+lang+'.png'),animations:'disabled'});
-     const geometry=await openingHeaderGeometry(p);
-     const injected=await openingHeaderGeometry(p,true);
-     const restored=await openingHeaderGeometry(p);
-     writeFileSync(join(out,'cup-opening-geometry-'+width+'-'+lang+'.json'),JSON.stringify({width,lang,geometry,negativeControl:injected.violations,injection:injected.injection,restored},null,2));
-     assert.ok(injected.injection?.overlapWidth>1&&injected.injection?.overlapHeight>1,'negative control did not produce a real intersection');
-     assert.ok(injected.violations.includes('title text overlaps cup button'),'overlap detector failed to detect deliberately overlapping title and button');
-     assert.deepEqual(geometry.violations,[],'opening header geometry: '+JSON.stringify(geometry));
-     assert.deepEqual(restored,geometry,'negative control did not restore original geometry');
+
+   }finally{await ctx.close();}
+  });
+ }
+
+ // Replacement mobile geometry test: real header, independent cup state, same overlap negative control.
+ for(const width of [320,360,390,430,768])for(const lang of ['ko','en','ny']){
+  await run('Editorial header '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage();
+   try{
+    await p.clock.setFixedTime(new Date('2026-12-04T12:00:00+09:00'));
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await filled(p,'#mainMiniTableBody');await dismiss(p);await visible(p,'.utd-editorial-header');
+    const geometry=await p.locator('.utd-editorial-header').evaluate(h=>{
+     const b=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+     const strip=h.querySelector('.ue-strip'),cells=[...strip.children],parts=[...h.querySelector('.ue-top').children];
+     const inside=(a,c)=>a.left>=c.left-1&&a.right<=c.right+1&&a.top>=c.top-1&&a.bottom<=c.bottom+1;
+     const overlaps=(a,c)=>Math.min(a.right,c.right)-Math.max(a.left,c.left)>1&&Math.min(a.bottom,c.bottom)-Math.max(a.top,c.top)>1;
+     function measure(){
+      const violations=[];
+      for(const e of [...cells,...parts])if(!inside(b(e),b(h)))violations.push('element outside header: '+e.className);
+      for(const e of [...cells,...h.querySelectorAll('.ue-actions button')]){for(const child of e.children)if(child.getClientRects().length&&!inside(b(child),b(e)))violations.push('child overflow: '+e.textContent);const range=document.createRange();range.selectNodeContents(e);for(const rect of range.getClientRects())if(rect.width&&rect.height&&!inside(rect,b(e)))violations.push('text overflow: '+e.textContent);}
+      for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length;j++)if(overlaps(b(parts[i]),b(parts[j])))violations.push('top overlap');
+      return {height:b(h).height,width:b(h).width,ratio:cells.map(e=>b(e).width/b(strip).width),violations,scroll:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth};
+     }
+     const normal=measure(),last=parts.at(-1),before=b(last),title=b(parts[1]),old=last.style.transform;
+     last.style.transform='translateX('+((title.left+title.right-before.left-before.right)/2)+'px)';
+     const negative=measure();last.style.transform=old;
+     return {normal,negative:negative.violations,restored:measure()};
+    });
+    assert.deepEqual(geometry.normal.violations,[],JSON.stringify(geometry));
+    assert.ok(geometry.negative.includes('top overlap'),'negative control failed');
+    assert.deepEqual(geometry.restored,geometry.normal);
+    const g=geometry.normal;assert.ok(g.height>=80&&g.height<=125,'header height: '+g.height);
+    assert.ok(g.scroll<=g.viewport+8,'horizontal overflow');
+    g.ratio.forEach((v,i)=>assert.ok(Math.abs(v-(i===0?1:2)/7)<.012,'grid ratio'));
+    assert.equal(await p.locator('.ue-week strong').textContent(),await p.locator('#weekBadgeNum').textContent());
+    const cup=p.locator('[data-ue-cup="mmbelwaCup"]');
+    assert.equal(await cup.locator('.ue-dot').getAttribute('data-state'),'soon');
+    assert.equal(await cup.locator('.ue-dot').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');
+    await p.locator('.utd-editorial-header').screenshot({path:join(out,'editorial-header-'+width+'-'+lang+'.png'),animations:'disabled'});
+    writeFileSync(join(out,'editorial-header-'+width+'-'+lang+'.json'),JSON.stringify(geometry,null,2));
+    console.log('Editorial geometry '+width+' '+lang+' '+JSON.stringify(g));
+    await p.clock.setFixedTime(new Date('2026-12-05T12:00:00+09:00'));
+    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    assert.equal(await cup.locator('.ue-dot').getAttribute('data-state'),'opening');
+    if(width===390&&lang==='ko'){
+     await p.locator('.ue-inbox').click();await visible(p,'#utdEditorialInbox[open]');assert.match(await p.locator('.ue-dialog-list').innerText(),/새로운 소식이 없어요/);
+     await p.locator('#utdEditorialInbox .ue-dialog-top button').click();
+     await p.locator('.ue-search').click();await visible(p,'#moreSheetModal');await p.evaluate(()=>closeMoreSheet());
+     await p.locator('.ue-language').click();await visible(p,'dialog[aria-labelledby="ueChooserTitle"][open]');await p.getByRole('button',{name:'English',exact:true}).click();await p.waitForFunction(()=>document.documentElement.dataset.lang==='en');
+     await p.locator('[data-ue-cup="faCup2627"]').click();await filled(p,'#cupViewContent');await analyticsScreen(p,'cup',{competition_id:'faCup2627'});
+     await p.locator('[data-ue-cup="mmbelwaCup"]').click();await analyticsScreen(p,'cup',{competition_id:'mmbelwaCup'});
     }
    }finally{await ctx.close();}
   });
@@ -1248,7 +1242,7 @@ try{
     await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
     await dismiss(p);
     await filled(p,'#mainMiniTableBody');
-    await p.locator(mobile?'#cupToggleMobile':'#cupToggleSide').click({timeout:10000});
+    await p.locator(mobile?'[data-ue-cup="faCup2627"]':'#cupToggleSide').click({timeout:10000});
     await filled(p,root);
     await select('faCup2627');
     await settle();
