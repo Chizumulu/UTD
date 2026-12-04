@@ -345,6 +345,46 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  }
 }
 </style>
+
+<style id="utdEditorialBottomSheetStyles">
+/* Native dialog has a UA max-width smaller than the viewport; explicitly reset it on mobile. */
+@media(max-width:880px){
+ .utd-editorial-inbox.ue-mobile-sheet[open]{
+  position:fixed;inset:auto 0 0 0;margin:0;box-sizing:border-box;
+  width:100%;min-width:0;max-width:none;
+  height:auto;max-height:80vh;max-height:80dvh;
+  border:0;border-radius:20px 20px 0 0;
+  background:var(--color-surface,#fff);color:var(--color-text-darkest,#17251e);
+  padding:22px max(16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  display:flex;flex-direction:column;gap:0;overflow:hidden;
+  overscroll-behavior:contain;box-shadow:0 -6px 26px rgba(0,0,0,.13);
+  animation:ue-sheet-enter .20s cubic-bezier(.22,1,.36,1) both;
+ }
+ .utd-editorial-inbox.ue-mobile-sheet[open]::before{
+  content:"";position:absolute;top:7px;left:calc(50% - 16px);width:32px;height:4px;
+  border-radius:4px;background:var(--color-border-chip,#d4dcd6);pointer-events:none;
+ }
+ .ue-mobile-sheet::backdrop{background:rgba(0,0,0,.38)}
+ .ue-mobile-sheet .ue-dialog-top{flex:none;margin:0 0 6px;gap:8px}
+ .ue-mobile-sheet .ue-dialog-top h2{font-size:19px;line-height:1.3;font-weight:700}
+ .ue-mobile-sheet .ue-dialog-top button{width:44px;min-width:44px;height:44px;font-size:25px;padding:0;color:var(--color-text-muted,#66746b)}
+ .ue-mobile-sheet .ue-read-all{align-self:flex-end;flex:none;min-height:36px;padding:4px 2px;font-size:13px}
+ .ue-mobile-sheet .ue-dialog-list{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;align-content:start;scrollbar-width:thin}
+ .ue-mobile-sheet .ue-dialog-list button{width:100%;min-width:0;min-height:52px;padding:12px 4px;overflow-wrap:anywhere}
+ .ue-mobile-sheet .ue-dialog-list p{margin:0;min-height:100px;display:grid;place-items:center;color:var(--color-text-muted,#66746b);font-size:14px;text-align:center}
+ #utdEditorialInbox.ue-mobile-sheet[open]{min-height:min(218px,80dvh)}
+ .ue-mobile-sheet[data-ue-sheet=language] .ue-dialog-list button{
+  flex-direction:row;align-items:center;justify-content:space-between;min-height:54px;font-size:16px;font-weight:500;
+ }
+ .ue-mobile-sheet[data-ue-sheet=language] .ue-dialog-list button[aria-current=true]{font-weight:700;color:var(--color-brand-text,#355f47)}
+ .ue-mobile-sheet[data-ue-sheet=language] .ue-dialog-list button[aria-current=true]::after{
+  content:"";width:12px;height:6px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:8px;
+ }
+ html:has(.ue-mobile-sheet[open]){overflow:hidden;overscroll-behavior:none}
+ @keyframes ue-sheet-enter{from{transform:translateY(100%)}to{transform:translateY(0)}}
+ @media(prefers-reduced-motion:reduce){.ue-mobile-sheet[open]{animation:none!important}}
+}
+</style>
 </head>
 <body>
 <a class="skip-link lbl" href="#mainContent" data-ko="본문으로 바로가기" data-en="Skip to main content">본문으로 바로가기</a>
@@ -2106,7 +2146,7 @@ document.addEventListener('DOMContentLoaded',function () {
  const header=make('div','utd-editorial-header');
  header.innerHTML='<div class="ue-top"><img class="ue-logo" src="./dd.svg" alt=""><div class="ue-brand"><strong class="ue-brand-name"></strong><button type="button" class="ue-season"><span></span><span aria-hidden="true">⌄</span></button></div><div class="ue-actions"><button type="button" class="ue-search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m15.5 15.5 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button><button type="button" class="ue-inbox"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5L4 5Z M2 14h6l2 3h4l2-3h6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="ue-count" hidden></span></button><button type="button" class="ue-language">EN</button></div></div><div class="ue-strip"><button type="button" class="ue-week"><strong></strong><small></small></button><button type="button" data-ue-cup="faCup2627"><span></span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" data-ue-cup="mmbelwaCup"><span></span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" class="ue-news"><span></span><i class="ue-dot" data-state="new" hidden aria-hidden="true"></i></button></div><div class="ue-live" aria-live="polite"></div>';
  const q=(s)=>header.querySelector(s);
- const dialog=make('dialog','utd-editorial-inbox');dialog.id='utdEditorialInbox';
+ const dialog=make('dialog','utd-editorial-inbox ue-mobile-sheet');dialog.id='utdEditorialInbox';dialog.dataset.ueSheet='inbox';
  dialog.setAttribute('aria-labelledby','ueInboxTitle');
  const top=make('div','ue-dialog-top'),title=make('h2');title.id='ueInboxTitle';
  const close=btn('','×',()=>dialog.close());top.append(title,close);
@@ -2114,7 +2154,7 @@ document.addEventListener('DOMContentLoaded',function () {
  const list=make('div','ue-dialog-list');dialog.append(top,readAll,list);
  document.body.append(dialog);
  let lastTrigger=null;
- dialog.addEventListener('close',()=>lastTrigger?.focus?.());
+ dialog.addEventListener('close',()=>lastTrigger?.focus?.({preventScroll:true}));
  const open=(trigger)=>{lastTrigger=trigger;if(!dialog.open)dialog.showModal();render();};
  const pc=btn('utd-editorial-pc-inbox','',()=>open(pc));
  const pcHost=sidebar.querySelector('.side-foot');if(pcHost)pcHost.append(pc);
@@ -2124,13 +2164,16 @@ document.addEventListener('DOMContentLoaded',function () {
  q('.ue-week').onclick=()=>showView('rank');
  for(const b of header.querySelectorAll('[data-ue-cup]'))b.onclick=()=>nmcOpenCup(b.dataset.ueCup);
  const chooser=make('dialog','utd-editorial-inbox');document.body.append(chooser);
+ function closeOnBackdrop(sheet){let outside=false;const isOutside=e=>{const r=sheet.getBoundingClientRect();return e.target===sheet&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};sheet.addEventListener('pointerdown',e=>{outside=isOutside(e);});sheet.addEventListener('click',e=>{if(outside&&isOutside(e)&&sheet.open)sheet.close();outside=false;});}
+ closeOnBackdrop(dialog);closeOnBackdrop(chooser);
  let chooserTrigger=null;
- chooser.addEventListener('close',()=>chooserTrigger?.focus?.());
+ chooser.addEventListener('close',()=>chooserTrigger?.focus?.({preventScroll:true}));
  function choose(trigger,heading,choices){
   chooserTrigger=trigger;chooser.replaceChildren();
+  const isLanguage=trigger===q('.ue-language');chooser.classList.toggle('ue-mobile-sheet',isLanguage);chooser.dataset.ueSheet=isLanguage?'language':'season';
   const h=make('h2','',heading);h.id='ueChooserTitle';chooser.setAttribute('aria-labelledby',h.id);
-  const row=make('div','ue-dialog-top');row.append(h,btn('','×',()=>chooser.close()));chooser.append(row);
-  const group=make('div','ue-dialog-list');for(const [label,act] of choices)group.append(btn('',label,()=>{chooser.close();act();}));chooser.append(group);chooser.showModal();
+  const row=make('div','ue-dialog-top'),dismiss=btn('','×',()=>chooser.close());dismiss.setAttribute('aria-label',tr('닫기','Close','Tsekani'));row.append(h,dismiss);chooser.append(row);
+  const group=make('div','ue-dialog-list');for(const [label,act,code] of choices){const choice=btn('',label,()=>{chooser.close();act();});if(isLanguage&&code)choice.setAttribute('aria-current',String(lang()===code));group.append(choice);}chooser.append(group);chooser.showModal();
  }
  function switchLang(target){
   if(lang()===target)return;
@@ -2138,7 +2181,7 @@ document.addEventListener('DOMContentLoaded',function () {
   if(lang()==='ny'){const url=new URL(location.href);if(target==='ko')url.searchParams.delete('lang');else url.searchParams.set('lang','en');location.href=url.href;return;}
   toggleLang();
  }
- q('.ue-language').onclick=()=>choose(q('.ue-language'),'언어 / Language',[['한국어',()=>switchLang('ko')],['English',()=>switchLang('en')],['Chichewa',()=>switchLang('ny')]]);
+ q('.ue-language').onclick=()=>choose(q('.ue-language'),tr('언어 선택','Select language','Sankhani chinenero'),[['한국어',()=>switchLang('ko'),'ko'],['English',()=>switchLang('en'),'en'],['Chichewa',()=>switchLang('ny'),'ny']]);
  q('.ue-season').onclick=()=>choose(q('.ue-season'),tr('시즌 선택','Select season','Sankhani nyengo'),[['26/27',()=>{if(document.body.classList.contains('season-archive'))exitSeasonArchive();}],['25/26',()=>openSeasonArchive()]]);
  function fixtureEntry(m,comp){
   const home=m.homeEn||m.home,away=m.awayEn||m.away;
