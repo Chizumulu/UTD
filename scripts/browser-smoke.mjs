@@ -754,6 +754,23 @@ try{
     assert.ok(geometry.negative.includes('top overlap'),'negative control failed');
     assert.deepEqual(geometry.restored,geometry.normal);
     const g=geometry.normal;assert.ok(g.height>=80&&g.height<=125,'header height: '+g.height);
+    const shell=await p.evaluate(()=>{
+     const style=document.getElementById('utdEditorialFullBleedStyles'),side=document.getElementById('appSidebar'),header=side.querySelector('.utd-editorial-header'),main=document.getElementById('mainContent');
+     const box=e=>{const b=e.getBoundingClientRect();return {top:b.top,left:b.left,right:b.right,bottom:b.bottom,height:b.height,width:b.width};};
+     const read=()=>({side:box(side),header:box(header),main:box(main),background:getComputedStyle(side).backgroundImage,radius:getComputedStyle(side).borderRadius,padding:getComputedStyle(side).padding,shadow:getComputedStyle(side).boxShadow,viewport:document.documentElement.clientWidth});
+     const after=read();if(!style)return {after,baseline:null};style.disabled=true;const baseline=read();style.disabled=false;return {after,baseline,restored:read()};
+    });
+    assert.ok(shell.baseline,'full bleed styles missing');
+    assert.ok(Math.abs(shell.after.side.left)<=1&&Math.abs(shell.after.side.right-shell.after.viewport)<=1,JSON.stringify(shell));
+    assert.ok(Math.abs(shell.after.side.top)<=1,'unexpected top gutter '+JSON.stringify(shell));
+    assert.equal(shell.after.background,'none');assert.equal(shell.after.radius,'0px');assert.equal(shell.after.padding,'0px');assert.equal(shell.after.shadow,'none');
+    assert.ok(shell.after.side.bottom<shell.baseline.side.bottom-8,'outer header did not shrink '+JSON.stringify(shell));
+    assert.ok(Math.abs(shell.after.main.left-shell.baseline.main.left)<=1&&Math.abs(shell.after.main.right-shell.baseline.main.right)<=1,'main content gutters changed');
+    assert.deepEqual(shell.restored,shell.after);
+    if(width<=720)assert.ok(Math.abs(shell.after.side.height-shell.after.header.height)<=1,'unexpected space outside header');
+    writeFileSync(join(out,'editorial-fullbleed-'+width+'-'+lang+'.json'),JSON.stringify(shell,null,2));
+    console.log('Editorial full bleed '+width+' '+lang+' '+JSON.stringify(shell));
+
     assert.ok(g.scroll<=g.viewport+8,'horizontal overflow');
     g.ratio.forEach((v,i)=>assert.ok(Math.abs(v-(i===0?1:2)/7)<.012,'grid ratio'));
     assert.equal(await p.locator('.ue-week strong').textContent(),await p.locator('#weekBadgeNum').textContent());
