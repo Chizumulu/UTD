@@ -160,11 +160,17 @@
     void refreshButton();
   }
 
+  function supportsMatchAlerts() {
+    return !!API_BASE && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  }
+
   function renderButton(on, error) {
     var button = document.getElementById("pushAlertBtn");
     var label = document.getElementById("pushAlertLbl");
     if (!button || !label) return;
-    if (!API_BASE || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    if (!supportsMatchAlerts()) {
+      setLabel(label, "경기 알림 사용 불가", "Match alerts unavailable");
+      button.disabled = true;
       button.style.display = "none";
       return;
     }
@@ -189,8 +195,10 @@
   }
 
   async function refreshButton() {
-    if (!API_BASE || !("Notification" in window) ||
-        !("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    if (!supportsMatchAlerts()) {
+      renderButton(false, null);
+      return;
+    }
     var request = ++buttonStatusRequest;
     try {
       var status = await readMatchAlertStatus();

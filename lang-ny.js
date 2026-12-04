@@ -296,6 +296,12 @@
       'If alerts are not arriving, refresh this device\'s push registration. Turning alerts off will stop match notifications.':
         'Ngati zidziwitso zikusowa, yambitsaninso chipangizochi. Mukazimitsa, simudzalandiranso zidziwitso za masewera.',
       'Match alerts': 'Zidziwitso za masewera', 'Dark Mode': 'Mdima',
+      'Language settings': 'Zokonda za chinenero',
+      'Match alerts on': 'Zidziwitso za masewera zatsegulidwa',
+      'Match alerts paused': 'Zidziwitso za masewera zaimitsidwa kaye',
+      'Match alerts unavailable': 'Zidziwitso za masewera sizikupezeka',
+      'Push server unavailable': 'Seva ya zidziwitso sikupezeka',
+      'Blocked in browser settings': 'Zaletsedwa mu zokonda za msakatuli',
       'Faster access, works like an app': 'Kutsegula mwachangu, imagwira ngati app', 'Install': 'Ikani',
       'Tap the': 'Dinani batani la', 'button in Safari': 'mu Safari', 'Scroll down and tap': 'Tsikani pansi ndikudina',
       'Tap': 'Dinani', 'to finish': 'kuti mumalize',

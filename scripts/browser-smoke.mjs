@@ -816,36 +816,140 @@ try{
   });
  }
 
- // More sheet: fixed geometry across search counts, actual input node, focus, viewport changes and background scroll restoration.
+ // More sheet: fixed controls and tabs, stable search geometry and focus, viewport changes and background scroll restoration.
  for(const width of [320,390,430,768])for(const lang of ['ko','en','ny']){
   await run('Personal Experience More '+width+' '+lang,async()=>{
-   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
-   await blockAnalytics(ctx);const p=await ctx.newPage();
+   const alertState=({ '320-ny':'blocked','390-ko':'on','390-en':'paused','430-en':'error','768-ny':'unsupported' })[width+'-'+lang]||'off';
+   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce',colorScheme:'light',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   await ctx.addInitScript(state=>{
+    if(state==='unsupported'){
+     delete window.PushManager;
+     return;
+    }
+    Object.defineProperty(Notification,'permission',{value:state==='blocked'?'denied':'default'});
+    const getRegistration=navigator.serviceWorker.getRegistration.bind(navigator.serviceWorker);
+    const registered=state==='on'||state==='paused';
+    navigator.serviceWorker.getRegistration=scope=>scope==='/UTD/'&&registered
+     ?Promise.resolve({pushManager:{getSubscription:async()=>({
+      options:{applicationServerKey:new Uint8Array([1,2,3])},
+      toJSON:()=>({endpoint:'https://example.invalid/utd-smoke'})
+     })}})
+     :getRegistration(scope);
+    const fetchPage=window.fetch.bind(window);
+    window.fetch=(url,options)=>{
+     const path=typeof url==='string'?new URL(url,location.href).pathname:'';
+     if(path==='/api/push/config')return Promise.resolve(state==='error'
+      ?Response.json({error:'Test service unavailable'},{status:503})
+      :Response.json({publicKey:'AQID'}));
+     if(path==='/api/push/subscriptions/status')return Promise.resolve(Response.json({
+      registered,notificationTypes:state==='paused'?[]:['live']
+     }));
+     return fetchPage(url,options);
+    };
+   },alertState);
+   const p=await ctx.newPage();
    try{
     await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});await filled(p,'#mainMiniTableBody');await dismiss(p);
     await p.evaluate(()=>{window.scrollTo(0,180);});
     const before=await p.evaluate(()=>window.scrollY);
     await p.evaluate(()=>openMoreSheet());await visible(p,'#moreSheetModal.pe-ready');
     const input=p.locator('#moreSearchInput'),sheet=p.locator('#moreSheetModal .more-sheet-content');
+    const settings=sheet.locator('#moreSheetSettings'),tabs=sheet.locator('.pe-tabs'),scroll=sheet.locator('.pe-scroll');
+    const language=settings.locator('#moreLanguageBtn'),theme=settings.locator('#themeBtn'),alerts=settings.locator('#pushAlertBtn'),install=settings.locator('#installAppBtn');
     assert.equal(await input.evaluate(e=>document.activeElement===e),false,'unexpected auto focus');
     const metrics=()=>p.evaluate(()=>{const b=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};return {sheet:b('#moreSheetModal .more-sheet-content'),field:b('#moreSearchInput'),scroll:b('#moreSheetModal .pe-scroll'),inputSize:parseFloat(getComputedStyle(document.querySelector('#moreSearchInput')).fontSize),width:document.documentElement.clientWidth,overflow:document.documentElement.scrollWidth};});
-    const normal=await metrics();assert.ok(normal.sheet.h>=400&&normal.sheet.h<=460,JSON.stringify(normal));assert.ok(normal.inputSize>=16);assert.ok(normal.overflow<=normal.width+8);
+    const normal=await metrics();assert.ok(Math.abs(normal.sheet.h-450)<=1,JSON.stringify(normal));assert.ok(normal.inputSize>=16);assert.ok(normal.overflow<=normal.width+8);
     assert.ok(await p.locator('#moreSearchResults button').count()<=3);assert.equal(await p.locator('#moreSheetModal .more-sheet-list').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),4);
+    assert.equal(await sheet.locator('.pe-settings-toggle').count(),0);
+    for(const button of [language,theme,alerts])await button.waitFor({state:'visible'});
+    const labelByState={
+     off:{ko:'경기 알림 받기',en:'Match alerts',ny:'Zidziwitso za masewera'},
+     on:{ko:'경기 알림 켜짐'},
+     paused:{en:'Match alerts paused'},
+     blocked:{ny:'Zaletsedwa mu zokonda za msakatuli'},
+     error:{en:'Push server unavailable'},
+     unsupported:{ny:'Zidziwitso za masewera sizikupezeka'}
+    };
+    const alertLabel=labelByState[alertState][lang];
+    await p.waitForFunction(label=>document.getElementById('pushAlertLbl').textContent===label,alertLabel);
+    const subscribed=alertState==='on'||alertState==='paused';
+    assert.equal(await alerts.getAttribute('aria-pressed'),String(subscribed));
+    assert.equal(await alerts.isDisabled(),['blocked','error','unsupported'].includes(alertState));
+    assert.equal(await language.innerText(),({ko:'언어 설정',en:'Language settings',ny:'Zokonda za chinenero'})[lang]);
+    const fixedBoxes=async()=>Promise.all([tabs,settings,language,theme,alerts].map(locator=>locator.boundingBox()));
+    const [tabBox,footerBox,...buttons]=await fixedBoxes();
+    assert.ok(buttons.every(b=>b&&b.height>=44&&Math.abs(b.y-buttons[0].y)<=1),'settings are not on one row');
+    assert.ok(buttons[0].x<buttons[1].x&&buttons[1].x<buttons[2].x,'settings order');
+    assert.ok(tabBox.y+tabBox.height<=normal.scroll.y&&normal.scroll.y+normal.scroll.h<=footerBox.y,'tabs or settings overlap scrolling content');
+    assert.ok(footerBox.y+footerBox.height<=normal.sheet.y+normal.sheet.h,'footer clipped');
+    await p.setViewportSize({width,height:310});
+    await p.waitForFunction(()=>document.querySelector('#moreSheetModal .more-sheet-content').getBoundingClientRect().height<=310);
+    const compactBoxes=await fixedBoxes();
+    await scroll.evaluate(e=>{e.scrollTop=e.scrollHeight;});
+    assert.ok(await scroll.evaluate(e=>e.scrollTop>0),'menu cannot be scrolled in the reduced viewport');
+    assert.deepEqual(await fixedBoxes(),compactBoxes,'tabs or settings moved during scroll');
+    await p.setViewportSize({width,height:844});
+    await p.waitForFunction(()=>document.querySelector('#moreSheetModal .more-sheet-content').getBoundingClientRect().height===450);
+    assert.deepEqual(await fixedBoxes(),[tabBox,footerBox,...buttons],'tabs or settings moved during scroll');
+    await scroll.evaluate(e=>{e.scrollTop=0;});
+
+    await language.click();
+    const chooser=p.locator('dialog[data-ue-sheet="language"][open]');
+    await chooser.waitFor({state:'visible'});
+    assert.deepEqual(await chooser.locator('.ue-dialog-list button').allTextContents(),['한국어','English','Chichewa']);
+    assert.equal(await chooser.locator('[aria-current=true]').innerText(),({ko:'한국어',en:'English',ny:'Chichewa'})[lang]);
+    await p.keyboard.press('Escape');await chooser.waitFor({state:'hidden'});
+    await p.waitForFunction(()=>document.activeElement?.id==='moreLanguageBtn');
+    if(width===390&&lang==='ko'){
+     await language.click();await chooser.getByRole('button',{name:'English',exact:true}).click();await chooser.waitFor({state:'hidden'});
+     await p.waitForFunction(()=>document.documentElement.dataset.lang==='en');
+     await language.click();await chooser.getByRole('button',{name:'한국어',exact:true}).click();await chooser.waitFor({state:'hidden'});
+     await p.waitForFunction(()=>document.documentElement.dataset.lang==='ko');
+    }
+    await theme.click();
+    assert.equal(await theme.getAttribute('aria-pressed'),'true');
+    assert.equal(await p.locator('html').getAttribute('data-theme'),'dark');
+    await sheet.screenshot({path:join(out,'pe-more-dark-'+width+'-'+lang+'.png'),animations:'disabled'});
+    await theme.click();
+    assert.equal(await theme.getAttribute('aria-pressed'),'false');
+    assert.equal(await p.locator('html').getAttribute('data-theme'),null);
+    if(!await alerts.isDisabled()){
+     await alerts.click();
+     const alertDialog=p.locator(subscribed?'#disableMatchAlertsDialog':'#enableMatchAlertsDialog');
+     await alertDialog.waitFor({state:'visible'});
+     await p.keyboard.press('Escape');await alertDialog.waitFor({state:'hidden'});
+    }
+    assert.equal(await install.isVisible(),false);
+    if(width===390&&lang==='en'){
+     await p.evaluate(()=>window.dispatchEvent(new Event('beforeinstallprompt',{cancelable:true})));
+     await install.waitFor({state:'visible'});
+     assert.equal(await install.evaluate(e=>getComputedStyle(e).gridColumn),'1 / -1');
+     await p.evaluate(()=>window.dispatchEvent(new Event('appinstalled')));
+     await install.waitFor({state:'hidden'});
+    }
     await sheet.screenshot({path:join(out,'pe-more-'+width+'-'+lang+'.png'),animations:'disabled'});
-    await p.locator('.pe-tabs [role=tab]').nth(1).click();assert.equal(await p.locator('.pe-tabs [role=tab]').nth(1).getAttribute('aria-selected'),'true');await p.locator('.pe-tabs [role=tab]').first().click();
-    await p.locator('.pe-settings-toggle').click();assert.equal(await p.locator('#moreSheetSettings').getAttribute('hidden'),null);await p.locator('.pe-settings-toggle').click();
+    await tabs.getByRole('tab').nth(1).click();assert.equal(await tabs.getByRole('tab').nth(1).getAttribute('aria-selected'),'true');await tabs.getByRole('tab').first().click();
     await input.focus();await input.evaluate(e=>window.__peInput=e);
     const samples=[];for(const query of ['a','Chizumulu','zzzzzzzzzzzz','치주','']){
      await input.fill(query);const m=await metrics();samples.push({query,...m});
      assert.ok(Math.abs(m.sheet.y-normal.sheet.y)<=1&&Math.abs(m.sheet.h-normal.sheet.h)<=1,'sheet shifted '+JSON.stringify(m));
      assert.ok(Math.abs(m.field.y-normal.field.y)<=1&&Math.abs(m.field.w-normal.field.w)<=1,'search moved '+JSON.stringify(m));
      assert.equal(await input.evaluate(e=>document.activeElement===e&&window.__peInput===e),true,'input node/focus lost');
+     assert.equal(await settings.isVisible(),!query);
+     assert.equal(await tabs.isVisible(),!query);
     }
     await input.fill('Chizumulu');await p.setViewportSize({width,height:380});await p.waitForFunction(()=>document.querySelector('#moreSheetModal .more-sheet-content').getBoundingClientRect().bottom<=window.innerHeight+1);
     const keyboard=await metrics();assert.ok(keyboard.field.y>=0&&keyboard.field.y+keyboard.field.h<=380);await input.fill('zzzzzzzzzzzz');const empty=await metrics();assert.ok(Math.abs(empty.field.y-keyboard.field.y)<=1&&Math.abs(empty.sheet.h-keyboard.sheet.h)<=1);
     await p.setViewportSize({width,height:844});await p.waitForFunction(()=>document.querySelector('#moreSheetModal .more-sheet-content').getBoundingClientRect().height>=400);
     await input.fill('Chizumulu');await sheet.screenshot({path:join(out,'pe-search-'+width+'-'+lang+'.png'),animations:'disabled'});
     await p.evaluate(()=>closeMoreSheet());await p.locator('#moreSheetModal').waitFor({state:'hidden'});assert.ok(Math.abs(await p.evaluate(()=>window.scrollY)-before)<=2,'background position lost');
+    if(width>720)assert.equal(await p.locator('#appSidebar #themeBtn').count(),1,'tablet controls were not restored');
+    await p.locator('.ue-search').click();await sheet.waitFor({state:'visible'});
+    assert.equal(await settings.isVisible(),false,'settings leaked into header search');
+    assert.equal(await input.evaluate(e=>document.activeElement===e),true);
+    await sheet.locator('.close-btn').click();await sheet.waitFor({state:'hidden'});
+    assert.equal(await p.evaluate(()=>document.activeElement.classList.contains('ue-search')),true);
     writeFileSync(join(out,'pe-geometry-'+width+'-'+lang+'.json'),JSON.stringify({normal,samples,keyboard,empty},null,2));console.log('PE geometry '+width+' '+lang+' '+JSON.stringify({normal,keyboard}));
    }finally{await ctx.close();}
   });
