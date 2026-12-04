@@ -424,6 +424,8 @@
     const modal = document.getElementById('moreSheetModal');
     if (!modal) return;
     moreSearchTrigger = searchTrigger;
+    const input = document.getElementById('moreSearchInput');
+    input.toggleAttribute('autofocus', Boolean(searchTrigger));
     modal.classList.toggle('is-search-only', Boolean(searchTrigger));
     const title = document.getElementById('moreSheetTitle');
     title.dataset.ko = searchTrigger ? '사이트 검색' : '더보기';
@@ -431,7 +433,7 @@
     title.textContent = isKorean ? title.dataset.ko : title.dataset.en;
     renderMoreSearch();
     showModalAnimated(modal);
-    if (searchTrigger) document.getElementById('moreSearchInput').focus({ preventScroll: true });
+    if (searchTrigger) input.focus({ preventScroll: true });
   }
 
   function renderMoreSearch() {
@@ -685,9 +687,9 @@
   }
   function closeMoreSheet(restoreFocus = true) {
     const modal = document.getElementById('moreSheetModal');
-    if (modal) closeModalAnimated(modal);
-    if (restoreFocus) moreSearchTrigger?.focus({ preventScroll: true });
+    const trigger = restoreFocus ? moreSearchTrigger : null;
     moreSearchTrigger = null;
+    if (modal) closeModalAnimated(modal, trigger && (() => trigger.focus({ preventScroll: true })));
   }
   function openViewFromMore(view) {
     closeMoreSheet();
@@ -21516,6 +21518,7 @@
 
   document.addEventListener('keydown', function(event) {
     if (event.key !== 'Escape') return;
+    if (document.querySelector('dialog:modal')) return;
     for (const { id, close } of DETAIL_MODAL_IDS) {
       const modal = document.getElementById(id);
       if (modal && modal.style.display !== 'none') {
@@ -25029,12 +25032,17 @@
     modal.style.display = 'flex';
   }
 
-  function closeModalAnimated(modal) {
+  function closeModalAnimated(modal, afterClose) {
     if (!modal || modal.style.display === 'none') return;
     const token = ++modalAnimSeq;
     modalAnimTokens.set(modal, token);
-    if (!window.anime || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    const hide = () => {
       modal.style.display = 'none';
+      // Restore focus after the accessibility observer removes inert from the background.
+      if (afterClose) queueMicrotask(afterClose);
+    };
+    if (!window.anime || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      hide();
       return;
     }
     const content = modal.querySelector('.modal-content');
@@ -25042,7 +25050,7 @@
       // 애니메이션이 도는 사이 이 모달이 다시 열렸다면(토큰이 바뀌었다면) 방금 새로
       // 연 내용을 숨기지 않도록 아무 것도 하지 않고 멈춥니다.
       if (modalAnimTokens.get(modal) !== token) return;
-      modal.style.display = 'none';
+      hide();
       modal.style.opacity = '';
       if (content) { content.style.opacity = ''; content.style.transform = ''; }
     };
@@ -26358,9 +26366,11 @@
 
 // ===== 모바일: 언어·다크모드·경기 알림·앱 저장 버튼을 더보기 시트로 이동 =====
 // 버튼을 복제하지 않고 .side-controls 노드를 통째로 옮기므로 id·이벤트·상태(알림 켜짐 등)가 그대로 유지됩니다.
-// 폭이 넓어지거나 25/26 아카이브 화면(탭바가 없음)으로 가면 원래 사이드바 자리로 되돌립니다.
+// 좁은 모바일에서는 더보기로 이동하고, 태블릿에서는 더보기를 열 때만 이동합니다.
+// 25/26 아카이브 화면에서는 원래 사이드바에 둡니다.
 (function () {
   var host = document.getElementById('moreSheetSettings');
+  var sheet = document.getElementById('moreSheetModal');
   var controls = document.querySelector('.app-sidebar .side-controls') || (host && host.querySelector('.side-controls'));
   if (!controls || !host) return;
   var marker = controls._sideControlsHome;
@@ -26369,9 +26379,11 @@
     controls.parentNode.insertBefore(marker, controls);
   }
   var mq = window.matchMedia('(max-width: 720px)');
+  var tablet = window.matchMedia('(max-width: 880px)');
 
   function place() {
-    var toSheet = mq.matches && !document.body.classList.contains('season-archive');
+    var tabletMoreOpen = tablet.matches && sheet.style.display !== 'none' && !sheet.classList.contains('is-search-only');
+    var toSheet = (mq.matches || tabletMoreOpen) && !document.body.classList.contains('season-archive');
     if (toSheet) {
       if (controls.parentNode !== host) host.appendChild(controls);
     } else if (controls.parentNode === host) {
@@ -26379,6 +26391,8 @@
     }
   }
   if (mq.addEventListener) mq.addEventListener('change', place); else mq.addListener(place);
+  if (tablet.addEventListener) tablet.addEventListener('change', place); else tablet.addListener(place);
+  new MutationObserver(place).observe(sheet, { attributes: true, attributeFilter: ['style', 'class'] });
   new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   place();
 })();
