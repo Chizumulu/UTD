@@ -1051,7 +1051,7 @@ try{
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
   }finally{await ctx.close();}
  });
- // Next-fixture notch: real renderer with data-driven league, cup and new cup fixtures.
+ // Next-fixture notch and venue: real renderer with league, cup and new cup fixtures.
  if(base.hostname==='127.0.0.1')for(const width of [320,390,1440])for(const lang of ['ko','en']){
   await run('Next fixture competition notch '+width+' '+lang,async()=>{
    const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<881,hasTouch:width<881,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
@@ -1073,10 +1073,12 @@ try{
     });
     const cases=[
      {id:'league'},
-     {id:'fa-r1',cup:'fa',ko:'지역 1라운드',en:'First Round – Regional',expectedKo:'FA컵 · 지역 1R',expectedEn:'FA Cup · First Round – Regional'},
+     {id:'fa-r1',cup:'fa',ko:'지역 1라운드',en:'First Round – Regional',expectedKo:'FA컵 · 지역 1R',expectedEn:'FA Cup · First Round – Regional',
+      venueEn:'Chibavi Ground',expectedVenueKo:'치바비 그라운드'},
      {id:'fa-r2',cup:'fa',ko:'지역 2라운드',en:'Second Round – Regional',expectedKo:'FA컵 · 지역 2R',expectedEn:'FA Cup · Second Round – Regional'},
      {id:'fa-r32',cup:'fa',ko:'32강',en:'Round of 32',expectedKo:'FA컵 · 32강',expectedEn:'FA Cup · Round of 32'},
-     {id:'mmbelwa-r1',cup:'mmb',ko:'1라운드',en:'Round 1',expectedKo:'음벨와컵 · 1라운드',expectedEn:"M'mbelwa Cup · Round 1"},
+     {id:'mmbelwa-r1',cup:'mmb',ko:'1라운드',en:'Round 1',expectedKo:'음벨와컵 · 1라운드',expectedEn:"M'mbelwa Cup · Round 1",
+      venueEn:'Mkondezi Ground',expectedVenueKo:'므콘데지 구장'},
      {id:'new-cup',cup:'new',ko:'준결승',en:'Semifinal',expectedKo:'신규컵 · 준결승',expectedEn:'New Cup · Semifinal'}
     ];
     for(const theme of ['light','dark']){
@@ -1087,7 +1089,10 @@ try{
        cupTournaments.splice(0,cupTournaments.length);
        if(scenario.cup){
         const source=scenario.cup==='fa'?fa:scenario.cup==='mmb'?mmb:{id:'notch-test-new',nameKo:'신규컵',nameEn:'New Cup'};
-        cupTournaments.push({...source,rounds:[{labelKo:scenario.ko,labelEn:scenario.en,matches:[{id:'notch-test-match',home:me.nameEn,homeKo:me.nameKo,away:opp.nameEn,awayKo:opp.nameKo,date:'2026-12-01',time:'15:00'}]}]});
+        cupTournaments.push({...source,rounds:[{labelKo:scenario.ko,labelEn:scenario.en,matches:[{
+         id:'notch-test-match',home:me.nameEn,homeKo:me.nameKo,away:opp.nameEn,awayKo:opp.nameKo,
+         date:'2026-12-01',time:'15:00',venueEn:scenario.venueEn
+        }]}]});
        }
        renderNextMatchStripInner();
       },scenario);
@@ -1101,6 +1106,14 @@ try{
       }
       assert.equal(actual.text,actual[lang]);
       assert.ok(actual.within&&!actual.clipped,'notch label clipped: '+JSON.stringify(actual));
+      const venue=p.locator('#nextMatchStrip .nmh-venue');
+      if(scenario.venueEn){
+       const expected=lang==='ko'?scenario.expectedVenueKo:scenario.venueEn;
+       assert.equal((await venue.innerText()).trim(),expected);
+       assert.ok(await venue.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'venue label clipped: '+expected);
+      }else if(scenario.cup){
+       assert.equal(await venue.count(),0);
+      }
       await p.locator('#nextMatchStrip').screenshot({path:join(out,'next-notch-'+width+'-'+lang+'-'+theme+'-'+scenario.id+'.png'),animations:'disabled'});
      }
     }

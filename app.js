@@ -4544,6 +4544,23 @@
     };
   }
 
+  // 다음 경기 카드에서만 쓰는, 등록 구장에 없는 컵대회 장소의 한글 표기.
+  const nextMatchVenueNamesKo = new Map([
+    ['chisumbu', '치숨부'],
+    ['kakuyu ground', '카쿠유 구장'],
+    ['kapando primary school ground', '카판도 초등학교 구장'],
+    ['kazomba ground', '카좀바 구장'],
+    ['lupaso ground', '루파소 구장'],
+    ['masamba asiyana', '마삼바 아시야나'],
+    ['masamba asiyana ground', '마삼바 아시야나 구장'],
+    ['mkondezi ground', '므콘데지 구장'],
+    ['mpamba ground', '음팜바 구장'],
+    ['rumphi', '룸피'],
+    ['rumphi stadium', '룸피 스타디움'],
+    ['thazima ground', '타지마 구장'],
+    ['thumbi ground', '툼비 구장']
+  ]);
+
   // PC 전용 실황 합치기: 위 카드가 지금 보여주는 "리그 다음 경기"의 홈/원정/킥오프 정보.
   // 카드를 통째로 다시 그릴 때마다 갱신되고, 컵 경기이거나 경기가 없으면 null입니다.
   let nmsStripLiveCtx = null;
@@ -4638,10 +4655,14 @@
     const nmEscAttr = (h) => h.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const kickoffTxt = formatKickoff(nmx);
     const nextMatchHomeEn = nmx.homeAway === 'H' ? t.nameEn : nmx.oppEn;
-    const nextMatchVenue = isCupNext ? null : getTeamVenue(nextMatchHomeEn, nextWeek);
-    const nextMatchVenueName = isCupNext
-      ? ((isKorean ? (nmx.venueKo || nmx.venueEn) : (nmx.venueEn || nmx.venueKo)) || '')
-      : (nextMatchVenue ? (isKorean ? nextMatchVenue.nameKo : nextMatchVenue.nameEn) : '');
+    const nextMatchVenue = isCupNext
+      ? { nameKo: nmx.venueKo, nameEn: nmx.venueEn }
+      : getTeamVenue(nextMatchHomeEn, nextWeek);
+    const { nameKo: venueKo, nameEn: venueEn } = nextMatchVenue || {};
+    const venueAliasKo = nextMatchVenueNamesKo.get(venueKey(venueEn || venueKo));
+    const nextMatchVenueName = isKorean
+      ? (/[가-힣]/.test(venueKo || '') ? venueKo : venueAliasKo || venueKo || venueEn)
+      : venueEn || (isCupNext ? venueKo : '');
     const weatherHtml = matchWeatherPlaceholderHtml(
       nextMatchHomeEn,
       nmx.kickoffDate, nmx.kickoffTime,
@@ -4705,7 +4726,7 @@
             <div class="nmh-meta">${kickoffTxt || ''}</div>
             ${inlineWeatherHtml}
           </div>
-          ${nextMatchVenueName ? `<div class="nmh-venue">${svgIcon('stadium')} ${nextMatchVenueName}</div>` : ''}
+          ${nextMatchVenueName ? `<div class="nmh-venue">${svgIcon('stadium')} ${escapeHtml(nextMatchVenueName)}</div>` : ''}
         </div>
         ${rightTeamHtml}
       </div>
