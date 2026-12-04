@@ -215,7 +215,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  body:not(.season-archive) .app-sidebar.ue-ready>.side-crest-row,body:not(.season-archive) .app-sidebar.ue-ready>.side-season-wrap{display:none!important}
  body:not(.season-archive) .app-sidebar.ue-ready>.utd-editorial-header{display:block}
  .utd-editorial-header{background:#fff;color:#17251e;border-radius:9px;overflow:hidden;box-shadow:none;min-width:0;margin:0}
- .ue-top{display:flex;align-items:center;gap:6px;padding:7px 8px;min-height:52px;box-sizing:border-box}
+ .ue-top{display:flex;align-items:center;gap:6px;padding:4px 8px;min-height:52px;box-sizing:border-box}
  .ue-logo{width:33px;height:33px;object-fit:contain;flex:none}
  .ue-brand{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px}
  .ue-brand-name{font-size:clamp(14px,4.2vw,19px);font-weight:750;letter-spacing:-.045em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -223,6 +223,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  .ue-season span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .ue-actions{display:flex;align-items:center;gap:0;flex:none}
  .ue-actions button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:2px;border:0;background:none;color:inherit;min-width:36px;min-height:44px;padding:0 3px;font-size:11px;font-weight:650}
+ .ue-strip button{min-height:42px}
+ @media(max-width:359px){.ue-top{gap:4px;padding-inline:4px}.ue-logo{width:28px;height:28px}.ue-actions button{min-width:32px}.ue-strip>*{font-size:10px}.ue-week small{font-size:9px}.ue-dot{margin-inline-start:2px}}
  .ue-actions svg{width:19px;height:19px;flex:none}
  .ue-count{font-size:10px;font-weight:750;color:#355f47}
  .ue-count[hidden]{display:none}
@@ -2019,7 +2021,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
  document.body.append(dialog);
  let lastTrigger=null;
  dialog.addEventListener('close',()=>lastTrigger?.focus?.());
- const open=(trigger)=>{lastTrigger=trigger;render();if(!dialog.open)dialog.showModal();};
+ const open=(trigger)=>{lastTrigger=trigger;if(!dialog.open)dialog.showModal();render();};
  const pc=btn('utd-editorial-pc-inbox','',()=>open(pc));
  const pcHost=sidebar.querySelector('.side-foot');if(pcHost)pcHost.append(pc);
  q('.ue-search').onclick=()=>openMoreSheet(q('.ue-search'));
@@ -2077,6 +2079,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     state.pending[e.id]={...e,read:false,seenAt:Date.now()};
    }
   }
+  const changed=!prev||Object.keys(prev).length!==Object.keys(next).length||Object.entries(next).some(([id,sig])=>prev[id]!==sig);
+  if(!changed)return;
   state.snap[category]=next;
   // Keep the most recent 200 updates, including unread items first.
   const all=Object.values(state.pending).sort((a,b)=>Number(a.read)-Number(b.read)||b.seenAt-a.seenAt);
@@ -2099,11 +2103,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
  function cupState(id){
   const cup=typeof getCups==='function'?getCups().find(c=>c.id===id):null;if(!cup||cup.status==='finished')return '';
   // Reuse existing registered status; do not infer live play from kickoff time.
-  if(cup.status==='live')return 'opening';
   const matches=(cup.rounds||[]).flatMap(r=>r.matches||[]).filter(m=>m&&!m.postponed&&!m.cancelled&&!m.canceled);
-  if(matches.some(m=>['live','in_play','in_progress','half_time'].includes(m.status)))return 'live';
+  if(matches.some(m=>!cupWinnerSide(m)&&['live','in_play','in_progress','half_time'].includes(m.status)))return 'live';
+  if(cup.status==='live')return 'opening';
   const now=Date.now();
-  const dates=matches.filter(m=>!Number.isFinite(m.homeScore)&&!m.winnerSide&&m.date).map(m=>Date.parse(m.date+'T00:00:00+02:00')).filter(Number.isFinite).sort((a,b)=>a-b);
+  const dates=matches.filter(m=>!(Number.isFinite(m.homeScore)&&Number.isFinite(m.awayScore))&&!cupWinnerSide(m)&&m.date).map(m=>Date.parse(m.date+'T00:00:00+02:00')).filter(Number.isFinite).sort((a,b)=>a-b);
   if(dates.some(d=>now>=d&&now<d+86400000))return 'opening';
   if(dates.some(d=>d>now&&d-now<=3*86400000))return 'soon';
   return '';
@@ -2133,7 +2137,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   const hasNew=!!document.querySelector('#viewReportBtn .ctn-nav-new,#moreSheetModal .ctn-nav-new');
   setDot(q('.ue-news i'),hasNew?'new':'');
   q('.ue-news').setAttribute('aria-label',tr('치테코 뉴스','Chiteko News')+(hasNew?tr(' · 새 기사',' · New articles'):''));
-  const oldLive=$('sideLiveBadge');const isLive=oldLive&&getComputedStyle(oldLive).display!=='none'&&oldLive.classList.contains('is-on');
+  const oldLive=$('sideLiveBadge');const isLive=oldLive&&oldLive.classList.contains('is-visible');
   q('.ue-live').dataset.live=String(!!isLive);q('.ue-live').textContent='LIVE';
   title.textContent=tr('지난 방문 이후 새 소식','What’s new since your last visit');
   close.setAttribute('aria-label',tr('닫기','Close'));readAll.textContent=tr('모두 읽음','Mark all read');readAll.disabled=!unread;
@@ -2148,12 +2152,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   }
  }
  // Open before rendering dialog rows, so the first click always populates the inbox.
- q('.ue-inbox').onclick=()=>{open(q('.ue-inbox'));render();};
- pc.onclick=null;pc.replaceWith(pc); // keep the single registered click listener
- pc.addEventListener('click',()=>render());
+ 
  sidebar.prepend(header);sidebar.classList.add('ue-ready');
  refreshData();render();
- const observer=new MutationObserver(()=>{refreshData();render();});
+ let syncQueued=false;
+ const observer=new MutationObserver(()=>{if(syncQueued)return;syncQueued=true;queueMicrotask(()=>{syncQueued=false;refreshData();render();});});
  for(const el of [$('weekBadgeNum'),$('sideLiveBadge'),$('viewReportBtn')])if(el)observer.observe(el,{childList:true,subtree:true,attributes:true,characterData:true});
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang','data-theme']});
  new MutationObserver(render).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
