@@ -30,9 +30,9 @@
      data.js 버전까지 전부 이 객체 하나에서만 나옵니다 — 다른 곳은 고칠 필요 없습니다. -->
 <script>
   window.ASSET_VERSIONS = {
-    style: '078',
+    style: '079',
     data: '020',
-    app: '073',
+    app: '074',
     chitekoNews: '071',
     report: '003',
     archive: '200',
@@ -759,8 +759,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
 </div>
 <div id="rankView">
-<!-- 승격 레이스: 1위와 승점 차 · 남은 경기 · 우승 확률(지난주 대비) (다음 경기 승/무/패별 우승 확률은 다음경기 카드 하단 #nmsImpact에 표시). PC 전용 슬림 한 줄. app.js의 renderPromoRaceStrip()이 채웁니다. -->
-<section class="promo-race-strip" id="promoRaceStrip" aria-label="승격 레이스" data-aria-ko="승격 레이스" data-aria-en="Promotion race" aria-live="polite" hidden></section>
 <div class="home-matches-row">
   <div class="home-match-card">
     <div class="home-match-card-title lbl" data-en="Previous Matches" data-ko="이전 경기">이전 경기</div>
@@ -781,6 +779,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <span class="mini-live-dot"></span>
   <span class="lbl" data-en="LIVE standings · includes current scores of matches in progress" data-ko="실시간 순위 · 진행 중인 경기의 현재 스코어를 반영한 임시 순위예요">실시간 순위 · 진행 중인 경기의 현재 스코어를 반영한 임시 순위예요</span>
 </div>
+<div class="mini-rank-card">
+<section class="promo-race-strip" id="promoRaceStrip" aria-label="승격 레이스" data-aria-ko="승격 레이스" data-aria-en="Promotion race" aria-live="polite" hidden></section>
 <table id="mainMiniTable" class="mini-rank-table">
   <thead>
     <tr>
@@ -940,6 +940,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </tr>
   </tbody>
 </table>
+</div>
 <div class="mini-rank-more-wrap">
   <button type="button" class="mini-rank-more-btn lbl" data-en="View full standings" data-ko="순위표 자세히 보기" onclick="showView('leagueRank')">순위표 자세히 보기</button>
 </div>
@@ -2124,12 +2125,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     }
     if (window.matchMedia('(max-width: 1199px)').matches) {
       var panel = document.getElementById('nmCupPanel');
-      var promo = document.getElementById('promoRaceStrip');
       var live = document.getElementById('nextMatchLiveBar');
-      if (panel && panel.parentNode && promo) {
-        if (live) panel.parentNode.insertBefore(live, panel);
-        panel.parentNode.insertBefore(promo, panel.nextSibling);
-      }
+      if (panel && panel.parentNode && live) panel.parentNode.insertBefore(live, panel);
     }
   })();
 </script>

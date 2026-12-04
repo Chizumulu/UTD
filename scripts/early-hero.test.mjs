@@ -24,7 +24,7 @@ test('narrow panels use the single deployment early hero path and existing condi
  const marker='// Early home hero: deep links retain the original startup path.';
  assert.equal(updated.split(marker).length,2);
  const tail=updated.slice(updated.indexOf(marker));
- assert.match(tail,/if \(NMC_NARROW_MQ && NMC_NARROW_MQ\.matches\) \{\s*renderCupHeroPanel\(\);\s*nmcPlacePromo\(\);\s*renderPromoRaceStrip\(\);/);
+ assert.match(tail,/if \(NMC_NARROW_MQ && NMC_NARROW_MQ\.matches\) \{\s*renderCupHeroPanel\(\);\s*nmcPlaceLiveBar\(\);\s*renderPromoRaceStrip\(\);/);
  assert.match(tail,/document.readyState === 'loading' && !location.hash/);
  assert.match(updated,/renderNextMatchStrip\(reuseEarlyHero\);/);
 });

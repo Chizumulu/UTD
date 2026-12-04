@@ -729,6 +729,59 @@ try{
   });
  }
 
+ // The promotion ticker shares the ranking card while its odds stay centered.
+ for(const [width,lang] of [[320,'ko'],[852,'ko'],[1440,'en']]){
+  await run('Integrated standings promotion header '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<721,hasTouch:width<721,reducedMotion:'reduce',serviceWorkers:'block',locale:lang==='ko'?'ko-KR':'en-US'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage();
+   try{
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await filled(p,'#mainMiniTableBody');
+    await dismiss(p);
+    const card=p.locator('#mainMiniRankWrap .mini-rank-card');
+    const strip=card.locator('#promoRaceStrip');
+    await strip.waitFor({state:'visible'});
+    await card.locator('#promoRaceStrip[aria-busy="false"]').waitFor({state:'visible',timeout:30000});
+    const odds=strip.locator('[data-key="odds"].is-active');
+    const dot=strip.getByRole('button',{name:lang==='ko'?'우승 확률':'Title odds',exact:true});
+    const dots=strip.locator('.prs-dot');
+    const swipe=()=>strip.evaluate(el=>{
+     const touch=x=>new Touch({identifier:1,target:el,clientX:x,clientY:24});
+     el.dispatchEvent(new TouchEvent('touchstart',{touches:[touch(106)],bubbles:true}));
+     el.dispatchEvent(new TouchEvent('touchend',{changedTouches:[touch(32)],bubbles:true}));
+    });
+    const selectOdds=async()=>{
+     if(width>720)await dot.click();
+     else{
+      const count=await dots.count();
+      for(let i=0;i<count&&!await odds.isVisible();i++)await swipe();
+     }
+     await odds.waitFor({state:'visible'});
+    };
+    await selectOdds();
+    const placement=async()=>card.evaluate(e=>{
+     const box=s=>e.querySelector(s).getBoundingClientRect();
+     const strip=box('#promoRaceStrip'), head=box('thead'), title=box('.prs-title');
+     const odds=box('.prs-slide[data-key="odds"] .prs-slide-in'), controls=box('.prs-ctrl');
+     return {centerOffset:(odds.left+odds.right-head.left-head.right)/2, edgeOffset:strip.left-head.left,
+       sizeOffset:strip.width-head.width, verticalGap:head.top-strip.bottom, oddsFits:title.right<=odds.left+1&&(!controls.width||odds.right<=controls.left+1)};
+    });
+    const geometry=await placement();
+    for(const field of ['centerOffset','edgeOffset','sizeOffset','verticalGap'])assert.ok(Math.abs(geometry[field])<=1,JSON.stringify(geometry));
+    assert.ok(geometry.oddsFits,JSON.stringify(geometry));
+    if(await dots.count()>1){
+     if(width<=720)await swipe();
+     else await dots.nth(1).click();
+     await p.waitForFunction(()=>document.querySelector('#promoRaceStrip .prs-slide.is-active')?.dataset.key!=='odds');
+     await selectOdds();
+    }
+    await card.screenshot({path:join(out,'standings-promotion-'+width+'-'+lang+'.png'),animations:'disabled'});
+    console.log('Standings promotion geometry '+width+' '+lang+' '+JSON.stringify(geometry));
+   }finally{await ctx.close();}
+  });
+ }
+
  // Mobile header geometry and responsive navigation.
  for(const width of [320,360,390,412,430,768,880])for(const lang of ['ko','en','ny']){
   await run('Editorial header '+width+' '+lang,async()=>{
