@@ -2049,7 +2049,7 @@ document.addEventListener('DOMContentLoaded',function () {
  if(!sidebar||typeof nmcOpenCup!=='function'||typeof openMoreSheet!=='function')return;
  const storageKey='utd:editorial-updates:v1';
  let state={snap:{},pending:{}};
- try{const v=JSON.parse(localStorage.getItem(storageKey)||'null');if(v&&v.snap&&v.pending)state=v;}catch{}
+ try{const v=JSON.parse(localStorage.getItem(storageKey)||'null');if(v&&v.snap&&v.pending&&!Array.isArray(v.snap)&&!Array.isArray(v.pending)&&typeof v.snap==='object'&&typeof v.pending==='object'){state={snap:v.snap,pending:Object.fromEntries(Object.entries(v.pending).filter(([id,e])=>e&&typeof e==='object'&&e.id===id&&typeof e.ko==='string'&&typeof e.en==='string'&&Number.isFinite(e.seenAt))) };}}catch{}
  const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(state));}catch{}};
  const lang=()=>document.documentElement.dataset.lang==='ny'?'ny':document.documentElement.dataset.lang==='en'?'en':'ko';
  const tr=(ko,en,ny)=>lang()==='ko'?ko:lang()==='ny'?(ny||en):en;
@@ -2098,11 +2098,11 @@ document.addEventListener('DOMContentLoaded',function () {
   if(!home||!away)return null;
   const id=m.fixtureId||m.id||[home,away].join('|');
   const signature=JSON.stringify([m.kickoffDate||m.date||'',m.kickoffTime||m.time||'',!!m.postponed,!!(m.cancelled||m.canceled),m.homeScore??null,m.awayScore??null,m.winnerSide??null,m.forfeit??null,m.pso??null]);
-  const scored=Number.isFinite(m.homeScore)&&Number.isFinite(m.awayScore);
+  const scored=Number.isFinite(m.homeScore)&&Number.isFinite(m.awayScore);const mine=isMyTeamName(home,m.homeKo)||isMyTeamName(away,m.awayKo);
   const result=scored?' '+m.homeScore+':'+m.awayScore:'';
   const suffixKo=scored?result:m.postponed?' · 연기':m.cancelled||m.canceled?' · 취소':m.winnerSide?' · 승패 확정':' · '+[m.kickoffDate||m.date||'일정 미정',m.kickoffTime||m.time||''].filter(Boolean).join(' ');
   const suffixEn=scored?result:m.postponed?' · Postponed':m.cancelled||m.canceled?' · Cancelled':m.winnerSide?' · Result confirmed':' · '+[m.kickoffDate||m.date||'Date TBA',m.kickoffTime||m.time||''].filter(Boolean).join(' ');
-  return {id:comp+':'+id,sig:signature,ko:(m.homeKo||home)+' – '+(m.awayKo||away)+suffixKo,en:home+' – '+away+suffixEn,kind:scored||m.winnerSide?'result':'fixture',target:comp};
+  return {id:comp+':'+id,sig:signature,ko:(m.homeKo||home)+' – '+(m.awayKo||away)+suffixKo,en:home+' – '+away+suffixEn,kind:scored||m.winnerSide?'result':'fixture',target:comp,priority:mine?100:comp==='league'?35:65,mine,fixtureId:String(id)};
  }
  function snapshotFixtures(){
   const map={};
@@ -2123,6 +2123,7 @@ document.addEventListener('DOMContentLoaded',function () {
   for(const e of Object.values(entries)){
    next[e.id]=e.sig;
    if(prev&&prev[e.id]!==e.sig){
+    if(category==='prediction'&&prev[e.id]!==undefined&&Math.abs(Number(prev[e.id])-Number(e.sig))<1){next[e.id]=prev[e.id];continue;}
     state.pending[e.id]={...e,read:false,seenAt:Date.now()};
    }
   }
@@ -2135,15 +2136,20 @@ document.addEventListener('DOMContentLoaded',function () {
   save();
  }
  function refreshData(){
-  try{ingest('fixtures',snapshotFixtures());}catch{}
+  try{const fixtures=snapshotFixtures();if(Object.keys(fixtures).length)ingest('fixtures',fixtures);}catch{}
+  try{const info=getMyRankedTeam();if(info&&Number.isFinite(info.team.pts)&&Number.isInteger(info.rank)){const id='standings:our-club';ingest('standings',{[id]:{id,sig:JSON.stringify([info.rank,info.team.pts]),ko:'치주물루 '+info.rank+'위 · 승점 '+info.team.pts+'점',en:'Chizumulu #'+info.rank+' · '+info.team.pts+' pts',kind:'standings',target:'standings',priority:90}});}}catch{}
+  try{const rows=topScorersData.filter(p=>isMyTeamName(p.teamEn,p.teamKo));const entries={};for(const p of rows){const goals=p.goals;if(!Number.isFinite(goals)||!p.key)continue;const id='scorer:'+p.key;entries[id]={id,sig:String(goals),ko:(p.nameKo||p.nameEn)+' · '+goals+'골',en:p.nameEn+' · '+goals+' goals',kind:'scorer',target:'scorers',priority:55};}if(Object.keys(entries).length)ingest('scorers',entries);}catch{}
+  try{const p=typeof predictionCache!=='undefined'&&predictionCache?.results?.find(x=>isMyTeamName(x.nameEn,x.nameKo));if(p&&Number.isFinite(p.promotePct)&&p.promotePct>=0&&p.promotePct<=100){const id='prediction:our-club',value=p.promotePct.toFixed(1);ingest('prediction',{[id]:{id,sig:value,ko:'치주물루 승격 확률 '+value+'%',en:'Chizumulu promotion chance '+value+'%',kind:'prediction',target:'predict',priority:85}});}}catch{}
   try{const feed=readChitekoFeed();if(feed&&!feed.preview){
    const entries={};
    for(const a of [...feed.articles,...feed.archive]){
     if(!a.firstPublishedAt)continue;
     const id='news:'+a.id;
-    entries[id]={id,sig:a.firstPublishedAt,ko:a.ko.title,en:a.en.title,kind:'news',target:a.id};
+    if(!a.ko?.title||!a.en?.title)continue;
+    const fixtureId=typeof a.fixtureId==='string'?a.fixtureId:typeof a.matchId==='string'?a.matchId:null;
+    entries[id]={id,sig:a.firstPublishedAt,ko:a.ko.title,en:a.en.title,kind:'news',target:a.id,priority:60,fixtureId};
    }
-   ingest('news',entries);
+   if(Object.keys(entries).length)ingest('news',entries);
   }}catch{}
  }
  function setDot(el,status){el.hidden=!status;el.dataset.state=status||'';}
@@ -2159,8 +2165,12 @@ document.addEventListener('DOMContentLoaded',function () {
   if(dates.some(d=>d>now&&d-now<=3*86400000))return 'soon';
   return '';
  }
+ function groupUpdates(entries){
+  const sorted=entries.slice().sort((a,b)=>Number(a.read)-Number(b.read)||(b.priority||0)-(a.priority||0)||b.seenAt-a.seenAt||a.id.localeCompare(b.id));
+  const byFixture=new Map(),groups=[];for(const e of sorted){const fid=e.fixtureId||(e.kind!=='news'&&['fixture','result'].includes(e.kind)?e.id.slice(e.id.indexOf(':')+1):null);if(fid&&byFixture.has(fid)){byFixture.get(fid).push(e);continue;}const g=[e];groups.push(g);if(fid)byFixture.set(fid,g);}return groups;
+ }
  function render(){
-  const unread=Object.values(state.pending).filter(e=>!e.read).length;
+  const groups=groupUpdates(Object.values(state.pending));const unread=groups.filter(g=>g.some(e=>!e.read)).length;
   q('.ue-brand-name').textContent=tr('치주물루 UTD','Chizumulu UTD');
   const season=q('.ue-season span:first-child');season.textContent=tr('NRFA 리그 원 · 26/27','NRFA League One · 26/27','NRFA League One · 26/27');
   q('.ue-season').title=tr('치웨미 인베스트먼트 NRFA 리그 원 · 시즌 선택','CHIWEMI INVESTMENT NRFA LEAGUE ONE · Select season');
@@ -2190,11 +2200,14 @@ document.addEventListener('DOMContentLoaded',function () {
   close.setAttribute('aria-label',tr('닫기','Close'));readAll.textContent=tr('모두 읽음','Mark all read');readAll.disabled=!unread;
   if(dialog.open){
    list.replaceChildren();
-   const rows=Object.values(state.pending).sort((a,b)=>b.seenAt-a.seenAt);
+   const rows=groups;
    if(!rows.length)list.append(make('p','',tr('새로운 소식이 없어요.','You’re all caught up.')));
-   for(const e of rows){
-    const row=btn('',null,()=>{e.read=true;save();dialog.close();render();if(e.kind==='news'){location.hash='#/news/article/'+encodeURIComponent(e.target);}else if(e.target==='league'){showView('rounds');}else nmcOpenCup(e.target);});
-    row.dataset.read=String(e.read);row.append(make('small','',e.kind==='news'?tr('치테코 뉴스','News'):e.kind==='result'?tr('경기 결과','Result'):tr('일정 변경','Fixture update')),make('strong','',lang()==='ko'?e.ko:e.en));list.append(row);
+   for(const group of rows){
+    const e=group.find(x=>x.kind!=='news')||group[0];
+    function mark(item){item.read=true;save();dialog.close();render();if(item.kind==='news'){location.hash='#/news/article/'+encodeURIComponent(item.target);}else if(item.target==='league'){showView('rounds');}else if(item.target==='standings'){showView('leagueRank');}else if(item.target==='predict'){showView('predict');}else if(item.target==='scorers'){showView('scorers');}else nmcOpenCup(item.target);}
+    const category=e.kind==='news'?tr('치테코 뉴스','News'):e.kind==='result'?tr('경기 결과','Result'):e.kind==='standings'?tr('순위·승점','Standings'):e.kind==='prediction'?tr('승격 확률','Promotion chance'):e.kind==='scorer'?tr('선수 기록','Player record'):tr('일정 변경','Fixture update');
+    const row=btn('',null,()=>mark(e));row.dataset.read=String(group.every(x=>x.read));row.append(make('small','',category),make('strong','',lang()==='ko'?e.ko:e.en));list.append(row);
+    for(const other of group.filter(x=>x!==e)){const link=btn('',null,()=>mark(other));link.dataset.read=String(!!other.read);link.append(make('small','','↳ '+tr('관련 소식','Related update')),make('strong','',lang()==='ko'?other.ko:other.en));list.append(link);}
    }
   }
  }
@@ -2206,7 +2219,8 @@ document.addEventListener('DOMContentLoaded',function () {
  const observer=new MutationObserver(()=>{if(syncQueued)return;syncQueued=true;queueMicrotask(()=>{syncQueued=false;refreshData();render();});});
  for(const el of [$('weekBadgeNum'),$('sideLiveBadge'),$('viewReportBtn')])if(el)observer.observe(el,{childList:true,subtree:true,attributes:true,characterData:true});
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang','data-theme']});
- new MutationObserver(render).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
+ new MutationObserver(()=>{refreshData();render();}).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
+ const predictionHost=$('predictMySummary');if(predictionHost)new MutationObserver(()=>{refreshData();render();}).observe(predictionHost,{childList:true,subtree:true});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshData();render();}});
  window.addEventListener('focus',()=>{refreshData();render();});
  setInterval(()=>{if(!document.hidden){refreshData();render();}},60000);
