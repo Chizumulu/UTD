@@ -16500,14 +16500,14 @@ button.rmc-pending-badge:active {
 
 
 /* =====================================================================
-   모바일 하단 탭바 + 더보기 시트 (≤720px)
+   모바일·태블릿 하단 탭바 + 더보기 시트 (≤880px)
    - 메인/순위/일정/기록 4개 + 더보기. 나머지 화면은 더보기 바텀시트에 있습니다.
    - 상단의 11개 메뉴 버튼은 이 폭에서 숨깁니다. 25/26 아카이브 화면은 전용 메뉴가
      상단에 있으므로 그때는 탭바를 숨기고 상단 메뉴를 그대로 둡니다.
    - 되돌리고 싶으면 이 블록만 지우면 됩니다 (상단 메뉴가 다시 보입니다).
    ===================================================================== */
 .m-tabbar { display: none; }
-@media (max-width: 720px) {
+@media (max-width: 880px) {
   .m-tabbar {
     display: flex;
     position: fixed;
@@ -17259,7 +17259,7 @@ html.celebrate-lock { overflow: hidden; }
 /* =====================================================================
    모바일 하단 탭바 자동 숨김: 아래로 스크롤하면 내려가 숨고, 위로 스크롤하면 올라옵니다.
    ===================================================================== */
-@media (max-width: 720px) {
+@media (max-width: 880px) {
   .m-tabbar { transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
   .m-tabbar.is-hidden { transform: translateY(100%); }
   /* 탭바가 숨으면 그 위에 띄워 두던 토스트/설치 배너도 같이 내려옵니다 */
@@ -19600,19 +19600,18 @@ body:has(.share-toast.show) .coffee-fab-wrap.show,
   opacity: 0; transform: translateY(10px); pointer-events: none;
 }
 
+@media (max-width: 880px) {
+  .coffee-fab-wrap { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  body.tabbar-hidden .coffee-fab-wrap,
+  body.season-archive .coffee-fab-wrap { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+}
 @media (max-width: 720px) {
-  .coffee-fab-wrap {
-    right: calc(12px + env(safe-area-inset-right, 0px));
-    bottom: calc(80px + env(safe-area-inset-bottom, 0px)); /* 탭바(68px) 바로 위 */
-  }
+  .coffee-fab-wrap { right: calc(12px + env(safe-area-inset-right, 0px)); }
   .coffee-fab-wrap.show { opacity: 0.92; }
   .coffee-fab { width: 42px; height: 42px; }
   .coffee-fab svg { width: 22px; height: 22px; }
   .coffee-fab-close { width: 20px; height: 20px; top: -7px; right: -7px; font-size: 14px; }
   .coffee-fab-label { display: none; }
-  /* 탭바가 스크롤로 숨거나 25/26 아카이브(탭바 없음)면 같이 내려갑니다 */
-  body.tabbar-hidden .coffee-fab-wrap,
-  body.season-archive .coffee-fab-wrap { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .coffee-fab-float { animation: none; }
