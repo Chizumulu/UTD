@@ -805,7 +805,7 @@ try{
     await p.mouse.click(10,10);await inboxSheet.waitFor({state:'hidden'});
     await p.waitForFunction(()=>document.activeElement?.classList.contains('ue-inbox'));
     if(width===390&&lang==='ko'){
-     await p.locator('.ue-inbox').click();await visible(p,'#utdEditorialInbox[open]');assert.match(await p.locator('.ue-dialog-list').innerText(),/새로운 소식이 없어요/);
+     await p.locator('.ue-inbox').click();await visible(p,'#utdEditorialInbox[open]');assert.match(await p.locator('#utdEditorialInbox .ue-dialog-list').innerText(),/새로운 소식이 없어요/);
      await p.locator('#utdEditorialInbox .ue-dialog-top button').click();
      await p.locator('.ue-search').click();await visible(p,'#moreSheetModal');await p.evaluate(()=>closeMoreSheet());
      await p.locator('.ue-language').click();await visible(p,'dialog[aria-labelledby="ueChooserTitle"][open]');await p.getByRole('button',{name:'English',exact:true}).click();await p.waitForFunction(()=>document.documentElement.dataset.lang==='en');
@@ -860,7 +860,7 @@ try{
    await p.evaluate(()=>openMoreSheet());await visible(p,'#moreSheetModal');await p.locator('.pe-tabs [role=tab]').nth(1).click();assert.match(await p.locator('#moreSearchResults').innerText(),/리그 순위|League Standings/);await p.evaluate(()=>closeMoreSheet());
    await p.evaluate(()=>{const t=leagueData.find(t=>isMyTeamName(t.nameEn,t.nameKo));t.won+=1;window.dispatchEvent(new Event('focus'));});
    await p.waitForFunction(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')||'{}').pending?.['standings:our-club']?.read===false);
-   await p.locator('.ue-inbox').click();await visible(p,'#utdEditorialInbox[open]');assert.match(await p.locator('.ue-dialog-list').innerText(),/순위·승점|Standings/);await p.locator('.ue-read-all').click();
+   await p.locator('.ue-inbox').click();await visible(p,'#utdEditorialInbox[open]');assert.match(await p.locator('#utdEditorialInbox .ue-dialog-list').innerText(),/순위·승점|Standings/);await p.locator('.ue-read-all').click();
    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
   }finally{await ctx.close();}
