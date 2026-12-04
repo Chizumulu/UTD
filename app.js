@@ -21516,6 +21516,7 @@
 
   document.addEventListener('keydown', function(event) {
     if (event.key !== 'Escape') return;
+    if (document.querySelector('dialog:modal')) return;
     for (const { id, close } of DETAIL_MODAL_IDS) {
       const modal = document.getElementById(id);
       if (modal && modal.style.display !== 'none') {
