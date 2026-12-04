@@ -424,6 +424,8 @@
     const modal = document.getElementById('moreSheetModal');
     if (!modal) return;
     moreSearchTrigger = searchTrigger;
+    const input = document.getElementById('moreSearchInput');
+    input.toggleAttribute('autofocus', Boolean(searchTrigger));
     modal.classList.toggle('is-search-only', Boolean(searchTrigger));
     const title = document.getElementById('moreSheetTitle');
     title.dataset.ko = searchTrigger ? '사이트 검색' : '더보기';
@@ -431,7 +433,7 @@
     title.textContent = isKorean ? title.dataset.ko : title.dataset.en;
     renderMoreSearch();
     showModalAnimated(modal);
-    if (searchTrigger) document.getElementById('moreSearchInput').focus({ preventScroll: true });
+    if (searchTrigger) input.focus({ preventScroll: true });
   }
 
   function renderMoreSearch() {
@@ -685,9 +687,9 @@
   }
   function closeMoreSheet(restoreFocus = true) {
     const modal = document.getElementById('moreSheetModal');
-    if (modal) closeModalAnimated(modal);
-    if (restoreFocus) moreSearchTrigger?.focus({ preventScroll: true });
+    const trigger = restoreFocus ? moreSearchTrigger : null;
     moreSearchTrigger = null;
+    if (modal) closeModalAnimated(modal, trigger && (() => trigger.focus({ preventScroll: true })));
   }
   function openViewFromMore(view) {
     closeMoreSheet();
@@ -25030,12 +25032,17 @@
     modal.style.display = 'flex';
   }
 
-  function closeModalAnimated(modal) {
+  function closeModalAnimated(modal, afterClose) {
     if (!modal || modal.style.display === 'none') return;
     const token = ++modalAnimSeq;
     modalAnimTokens.set(modal, token);
-    if (!window.anime || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    const hide = () => {
       modal.style.display = 'none';
+      // Restore focus after the accessibility observer removes inert from the background.
+      if (afterClose) queueMicrotask(afterClose);
+    };
+    if (!window.anime || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      hide();
       return;
     }
     const content = modal.querySelector('.modal-content');
@@ -25043,7 +25050,7 @@
       // 애니메이션이 도는 사이 이 모달이 다시 열렸다면(토큰이 바뀌었다면) 방금 새로
       // 연 내용을 숨기지 않도록 아무 것도 하지 않고 멈춥니다.
       if (modalAnimTokens.get(modal) !== token) return;
-      modal.style.display = 'none';
+      hide();
       modal.style.opacity = '';
       if (content) { content.style.opacity = ''; content.style.transform = ''; }
     };

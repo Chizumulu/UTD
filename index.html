@@ -289,11 +289,13 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  #moreSheetModal.pe-ready .more-sheet-settings .side-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:0;padding:4px 0 0;border-top:1px solid var(--color-border-light)}
  #moreSheetModal.pe-ready .more-sheet-settings :is(.side-community-btn,#langBtn,#langBtnNy){display:none}
  #moreSheetModal.pe-ready .more-sheet-settings .side-controls button.theme-toggle-btn{align-items:center;justify-content:center;width:100%;height:auto;min-width:0;min-height:44px;padding:4px;gap:4px;border:0;border-radius:var(--radius-md);background:transparent;box-shadow:none;color:var(--color-text-dark);font:inherit;font-size:12px;font-weight:600;line-height:1.25;text-align:center;white-space:normal;overflow-wrap:anywhere}
- #moreSheetModal.pe-ready .more-sheet-settings .side-controls :is(#moreLanguageBtn,#pushAlertBtn){display:flex!important}
+ #moreSheetModal.pe-ready .more-sheet-settings #moreLanguageBtn{display:flex}
+ #moreSheetModal.pe-ready .more-sheet-settings #pushAlertBtn{display:flex!important}
  #moreSheetModal.pe-ready .more-sheet-settings .side-controls button:active:not(:disabled){background:var(--color-bg-stripe)}
  #moreSheetModal.pe-ready .more-sheet-settings .side-controls button:disabled{color:var(--color-text-muted);cursor:default}
  #moreSheetModal.pe-ready .more-sheet-settings .side-controls .push-alert-btn.is-on{color:var(--color-brand-text);font-weight:800}
- #moreSheetModal.pe-ready .more-sheet-settings .side-controls svg{flex:none;width:18px;height:18px}
+ #moreSheetModal.pe-ready .more-sheet-settings .side-controls svg{flex:none;width:18px;height:18px;color:var(--color-text-faint)}
+ #moreSheetModal.pe-ready .more-sheet-settings .side-controls .push-alert-btn.is-on svg{color:inherit}
  #moreSheetModal.pe-ready .more-sheet-settings .side-controls .lbl{display:inline;min-width:0}
  #moreSheetModal.pe-ready .more-sheet-settings .install-app-btn{grid-column:1/-1}
  #moreSheetModal.pe-ready.pe-query #moreSearchResults .more-sheet-item{min-height:52px}
