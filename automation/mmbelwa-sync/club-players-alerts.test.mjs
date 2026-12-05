@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {buildPlayerRegistry,planClubPlayers,planClubAlerts} from './club-players-alerts.mjs';
-const source=unplayedMmbelwaSource(readFileSync('data.js','utf8')),data=readSeoData(source),cup=data.cupTournaments.find(c=>c.id==='mmbelwaCup');
+const liveSource=readFileSync('data.js','utf8');
+const source=unplayedMmbelwaSource(liveSource),data=readSeoData(source),cup=data.cupTournaments.find(c=>c.id==='mmbelwaCup');
 const id='mmbelwa-r1-14',early=Date.parse('2026-12-05T10:00:00Z'),late=Date.parse('2026-12-05T16:00:00Z');
 const own='Chizumulu United FC',other='Chintheche United FC';
 const edit=(src,fixture,values)=>{
@@ -116,5 +117,5 @@ test('stored final on initial observation silent, stale or future snapshot rejec
  assert.throws(()=>planClubAlerts(completed,{now:late,observedAt:late-25*3600000}),/snapshot time/);
  const before=JSON.stringify(a.nextState),items=[item({events:standard})],raw=JSON.stringify(items);
  const b=run(items);assert.equal(b.mode,'dry_run');assert.equal(b.writeAllowed,false);assert.equal(b.requiresSchemaVerification,true);
- alert(completed,a.nextState,late+1000);assert.equal(JSON.stringify(a.nextState),before);assert.equal(JSON.stringify(items),raw);assert.equal(readFileSync('data.js','utf8'),source);
+ alert(completed,a.nextState,late+1000);assert.equal(JSON.stringify(a.nextState),before);assert.equal(JSON.stringify(items),raw);assert.equal(readFileSync('data.js','utf8'),liveSource);
 });
