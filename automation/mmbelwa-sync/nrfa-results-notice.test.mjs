@@ -1,7 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {previewNrfaResultsNotice} from './nrfa-results-notice.mjs';
+import {previewNrfaResultsNotice,reconcileNrfaNotice} from './nrfa-results-notice.mjs';
+import {preparePublication} from './publish-results.mjs';
+import {readSeoData} from '../../scripts/seo-pages.mjs';
+import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
 const source=readFileSync('data.js','utf8');
 // User-supplied NRFA channel notice, Dec 5 2026; not an API capture.
 export const notice="#NRFA M'MBELWA CUP\n#SAT 05-12-2026\n(Results)\n1. Bwabwa United 2️⃣ - 1️⃣ Madede FC @Kapando\nPrimary School Ground\n2. Chipolopolo Boys FC(0) 4️⃣ - 2️⃣(0)NAD\n@Thumbi Ground\n3. Kapotolora FC 3️⃣-1️⃣ Chilumba Barracks\n@Rumphi Stadium\n4. Tough Rangers (1)5️⃣ - 4️⃣(1)Chihame All Stars\n@Chibavi Ground\n5. Chipelembe FC (2)4️⃣ - 5️⃣(2)Lube Masters\n@Masamba Asiyana Ground\n6. Ekwendeni FC 0️⃣-3️⃣ Vision S Academy\n@Lupaso Ground\n7. Kazomba HK0️⃣-2️⃣ Mzimba United\n#NRFA-TransformingTheGame";
@@ -24,4 +27,44 @@ test('reject mismatched date, non-tied regulation, tied PK, other tournament and
  for(const text of [notice.replace('05-12-2026','06-12-2026'),notice.replace('FC(0) 4','FC(1) 4'),notice.replace('4️⃣ - 2️⃣(0)NAD','4️⃣ - 4️⃣(0)NAD'),notice.replace("NRFA M'MBELWA CUP",'Presidential FA Cup'),notice.replace('7. Kazomba HK0️⃣-2️⃣ Mzimba United','7. Kapotolora FC 3-1 Chilumba Barracks')]){
   assert.equal(previewNrfaResultsNotice(source,text).decision,'held');
  }
+});
+
+
+// Structured fields reflect actual observed API 707; text is transcribed
+// from the supplied screenshot, not a claim to archive exact API bytes.
+const api707=()=>({rawUpdateId:'707',sourceTimestamp:'2026-12-05T16:58:20Z',latestObservation:{text:notice},structured:{competition:{code:'nrfa_mmbelwa_cup'},matches:[
+ ['Bwabwa United','Madede FC',2,1],['Chipolopolo Boys FC','NAD',4,2],['Kapotolora FC','Chilumba Barracks',3,1],
+ ['Tough Rangers','Chihame All Stars',5,4],['Chipelembe FC','Lube Masters',4,5],['Ekwendeni FC','Vision S Academy',0,3],['Kazomba HK','Mzimba United',0,2]
+ ].map(([homeTeam,awayTeam,homeScore,awayScore])=>({homeTeam,awayTeam,homeScore,awayScore,dateText:'2026-12-05',status:'full_time'}))}});
+const get=(src,id)=>readSeoData(src).cupTournaments.find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches).find(f=>f.id===id);
+const before=unplayedMmbelwaSource(source),now=Date.parse('2026-12-06T00:00:00Z');
+test('API 707 structured PK-in-score regression: normalize all seven rows and publish through protected transaction',()=>{
+ const item=api707(),input=JSON.stringify(item),verified=reconcileNrfaNotice(before,item);
+ assert.equal(verified.decision,'verified',JSON.stringify(verified));
+ const out=preparePublication(before,[item],{now});
+ assert.equal(out.decision,'publishable',JSON.stringify({decision:out.decision,reason:out.reason}));
+ for(const [id,h,a,pso] of [['1',0,0,'4:2'],['11',1,1,'5:4'],['12',2,2,'4:5'],['13',0,3,undefined]]){
+  const f=get(out.source,'mmbelwa-r1-'+id);
+  assert.deepEqual([f.homeScore,f.awayScore,f.pso],[h,a,pso]);
+  assert.equal(f.forfeit,undefined);
+ }
+ const r2=get(out.source,'mmbelwa-r2-1');
+ assert.equal(r2.home,'Chipolopolo Boys FC');assert.equal(r2.away,'Kapotolora FC');
+ assert.equal(get(out.source,'mmbelwa-r2-3').away,'Bwabwa United');
+ assert.equal(get(out.source,'mmbelwa-r2-5').away,'Lube Masters FC');
+ assert.equal(get(out.source,'mmbelwa-r2-8').home,'Mzimba United FC');
+ assert.equal(get(out.source,'mmbelwa-r1-16').homeScore,undefined);
+ assert.equal(preparePublication(out.source,[item],{now,history:new Set(out.fields)}).source,out.source);
+ assert.equal(JSON.stringify(item),input);
+});
+test('official PK enrichment supersedes earlier matching regulation, protects existing result and rejects structured conflict',()=>{
+ const old={rawUpdateId:'704',sourceTimestamp:'2026-12-05T15:03:28Z',latestObservation:{text:'NRFA Mmbelwa Cup\nTough Rangers 1-1 Chihame All Stars'},structured:{competition:{code:'mmbelwa_cup'},matches:[{homeTeam:'Tough Rangers',awayTeam:'Chihame All Stars',homeScore:1,awayScore:1,status:'full_time',dateText:'2026-12-05',roundText:'Round 1'}]}};
+ const initial=preparePublication(before,[old],{now});
+ assert.equal(initial.decision,'publishable');
+ const out=preparePublication(initial.source,[api707(),old],{now,history:new Set(initial.fields)});
+ assert.equal(out.decision,'publishable',JSON.stringify({decision:out.decision,reason:out.reason}));
+ assert.equal(get(out.source,'mmbelwa-r1-11').pso,'5:4');
+ const bad=api707();bad.structured.matches.find(m=>m.homeTeam==='Tough Rangers').homeScore=6;
+ assert.equal(reconcileNrfaNotice(before,bad).decision,'held');
+ assert.equal(preparePublication(before,[bad],{now}).source,before);
 });
