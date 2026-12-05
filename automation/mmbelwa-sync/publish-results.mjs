@@ -23,19 +23,32 @@ function corroborationReason(item,match){
  // Observed single-match posts use a standalone competition hashtag footer.
  // Require the explicit tag AND structured cup code; never infer from a team name.
  const explicitCode=[item.structured?.competition?.code,match.competitionCode].some(v=>/^(?:nrfa )?mmbelwa cup$/.test(normalize(v)));
- const tagged=heading<0&&explicitCode&&item.structured?.matches?.filter(Boolean).length===1&&
-  rawText.split(/\r?\n/).some(line=>/^\s*#(?:nrfa[-_ ]?)?mmbelwa[-_ ]?cup\b/i.test(line));
+ // The live source also emits the normalized compound footer
+ // "nrfa-mmbelwacup ...", with punctuation/formatting varying by post.
+ const footer=raw.findIndex(line=>/^(?:nrfa-)?mmbelwacup(?:\s|$)/.test(line));
+ const tagged=heading<0&&explicitCode&&item.structured?.matches?.filter(Boolean).length===1&&footer>0;
  if(heading<0&&!tagged)return 'missing_exact_cup_heading';
  const home=normalize(match.homeTeam),away=normalize(match.awayTeam);
  const hs=match.homeScore,as=match.awayScore;
  if(!home||!away||![hs,as].every(n=>Number.isSafeInteger(n)&&n>=0))return 'invalid_final_score_or_team';
  const lines=[];
- for(const line of (tagged?raw:raw.slice(heading+1))){
+ for(const line of (tagged?raw.slice(0,footer):raw.slice(heading+1))){
   if(/\b(?:fa cup|league (?:one|two|1|2))\b/.test(line))break;
   lines.push(line.replace(/(\d)\s*[-:]\s*(?=\d)/g,'$1-'));
  }
  const expected=home+' '+hs+'-'+as+' '+away;
- if(match.pso==null||match.pso==='')return lines.includes(expected)?null:'raw_score_not_corroborated';
+ if(match.pso==null||match.pso===''){
+  if(lines.includes(expected))return null;
+  // Observed elimination report: losing club first, winning score first.
+  // Do not accept arbitrary narrative or a score whose orientation disagrees.
+  if(tagged&&hs!==as){
+   const loser=hs<as?home:away,winner=hs<as?away:home;
+   const phrase=loser+' bow out of the nrfa mmbelwa cup following a '+Math.max(hs,as)+'-'+Math.min(hs,as)+' defeat to '+winner;
+   const matching=lines.filter(line=>line===phrase||line.startsWith(phrase+' ')&&!/\b\d+\s*[-:]\s*\d+\b/.test(line.slice(phrase.length)));
+   if(matching.length===1)return null;
+  }
+  return 'raw_score_not_corroborated';
+ }
  const pens=String(match.pso).match(/^(\d+)\s*[-:]\s*(\d+)$/);
  if(hs!==as||!pens)return 'invalid_shootout';
  return (lines.includes(expected+' ('+pens[1]+'-'+pens[2]+' pens)')||
