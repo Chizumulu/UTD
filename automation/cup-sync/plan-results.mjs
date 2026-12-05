@@ -1,4 +1,4 @@
-import {explicitRescheduleEvidence,validRecoveryClock} from './delayed-fixture-recovery.mjs';
+import {explicitRescheduleEvidence,validRecoveryClock,recoveryStateChanges} from './delayed-fixture-recovery.mjs';
 import {matchCupItems,normalizeTeam} from './match-fixtures.mjs';
 import {parseDate} from './plan-schedule.mjs';
 const score=n=>Number.isSafeInteger(n)&&n>=0;
@@ -31,7 +31,7 @@ export function planResults(items,cup,{now=Date.now()}={}){
   const m=hit.match,f=cup.rounds[hit.roundIndex].matches[hit.matchIndex];
   const hold=reason=>held.push({source:hit.source,fixtureId:hit.fixtureId,reason});
   if(!finalStatus.has(m.status)){hold('not_final');continue;}
-  if(blocked(f)||blocked(m)){hold('non_completed_fixture');continue;}
+  if(blocked(m)){hold('non_completed_fixture');continue;}
   const date=parseDate(m.dateText);
   const item=items.find(i=>String(i.rawUpdateId)===String(hit.source));
   const dateChanged=!!f.date&&f.date!==date;
@@ -40,9 +40,10 @@ export function planResults(items,cup,{now=Date.now()}={}){
    const matching=matchCupItems([notice],cup).matched.filter(x=>x.fixtureId===f.id&&parseDate(x.match.dateText)===date);
    return matching.length===1&&explicitRescheduleEvidence(notice,f,date,{parseDate,normalizeTeam,now});
   });
+  if(blocked(f)&&!dateProof){hold('non_completed_fixture');continue;}
   if(!date||dateChanged&&!dateProof){hold('missing_or_conflicting_result_date');continue;}
   const [a,b]=hit.bracketScores;
-  const fields={...(!f.date||dateProof?{date}:{})};
+  const fields={...(!f.date||dateProof?{date}:{}),...(dateProof?recoveryStateChanges(f):{})};
   let winnerSide=null;
   // Cup scores do not depend on scorer availability or a forfeit classification.
   // Preserve existing explicit metadata, but never create a forfeit flag here.
@@ -79,7 +80,7 @@ export function planResults(items,cup,{now=Date.now()}={}){
   // any different score or winner remains a conflict.
   const first=[...g].sort((a,b)=>Number(!!b.fields.pso)-Number(!!a.fields.pso)||Number(!!b.winnerSide)-Number(!!a.winnerSide)||Object.keys(b.fields).length-Object.keys(a.fields).length)[0],{fields,f,winnerSide,hit,dateProof}=first;
   const incompatible=g.some(x=>Object.entries(x.fields).some(([k,v])=>present(fields[k])&&fields[k]!==v)||x.winnerSide&&x.winnerSide!==winnerSide||present(x.fields.homeScore)&&(!present(fields.homeScore)||!present(fields.awayScore)));
-  if(incompatible||Object.entries(fields).some(([k,v])=>present(f[k])&&f[k]!==v&&!(k==='date'&&dateProof))||present(f.pso)&&!fields.pso){
+  if(incompatible||Object.entries(fields).some(([k,v])=>present(f[k])&&f[k]!==v&&!(dateProof&&(k==='date'||Object.hasOwn(recoveryStateChanges(f),k))))||present(f.pso)&&!fields.pso){
    held.push({fixtureId,reason:'conflicting_result_requires_review'});continue;
   }
   const changes=Object.fromEntries(Object.entries(fields).filter(([k,v])=>f[k]!==v));
