@@ -1,3 +1,4 @@
+import {explicitRescheduleEvidence,validRecoveryClock} from './delayed-fixture-recovery.mjs';
 import {matchCupItems,normalizeTeam} from './match-fixtures.mjs';
 import {parseDate} from './plan-schedule.mjs';
 const score=n=>Number.isSafeInteger(n)&&n>=0;
@@ -22,7 +23,7 @@ function explicitWinner(item,m){
  const w=norm(m[m.winnerSide+'Team']),l=norm(m[m.winnerSide==='home'?'awayTeam':'homeTeam']);
  return linesOf(item).some(s=>s===w+' advances on penalties against '+l||s===w+' wins on penalties against '+l)?m.winnerSide:null;
 }
-export function planResults(items,cup){
+export function planResults(items,cup,{now=Date.now()}={}){
  const batches=(items??[]).map(item=>matchCupItems([item],cup));
  const matched=batches.flatMap(b=>b.matched),skipped=batches.flatMap(b=>b.skipped);
  const held=[...skipped],proposals=[],groups=new Map();
@@ -32,10 +33,16 @@ export function planResults(items,cup){
   if(!finalStatus.has(m.status)){hold('not_final');continue;}
   if(blocked(f)||blocked(m)){hold('non_completed_fixture');continue;}
   const date=parseDate(m.dateText);
-  if(!date||f.date&&f.date!==date){hold('missing_or_conflicting_result_date');continue;}
   const item=items.find(i=>String(i.rawUpdateId)===String(hit.source));
+  const dateChanged=!!f.date&&f.date!==date;
+  const dateProof=dateChanged&&date&&f.id&&validRecoveryClock(item,date,now)&&items.some(notice=>{
+   if(Date.parse(notice.sourceTimestamp??'')>Date.parse(item?.sourceTimestamp??''))return false;
+   const matching=matchCupItems([notice],cup).matched.filter(x=>x.fixtureId===f.id&&parseDate(x.match.dateText)===date);
+   return matching.length===1&&explicitRescheduleEvidence(notice,f,date,{parseDate,normalizeTeam,now});
+  });
+  if(!date||dateChanged&&!dateProof){hold('missing_or_conflicting_result_date');continue;}
   const [a,b]=hit.bracketScores;
-  const fields={...(!f.date?{date}:{})};
+  const fields={...(!f.date||dateProof?{date}:{})};
   let winnerSide=null;
   // Cup scores do not depend on scorer availability or a forfeit classification.
   // Preserve existing explicit metadata, but never create a forfeit flag here.
@@ -65,14 +72,14 @@ export function planResults(items,cup){
   if(winnerSide&&reportedSide&&winnerSide!==reportedSide){hold('reported_winner_conflict');continue;}
   if(winnerSide&&['home','away'].includes(f.winnerSide)&&f.winnerSide!==winnerSide){hold('stored_winner_conflict');continue;}
   if(!winnerSide&&['home','away'].includes(f.winnerSide)){hold('stored_winner_conflict');continue;}
-  const g=groups.get(hit.fixtureId)??[];g.push({hit,f,fields,winnerSide});groups.set(hit.fixtureId,g);
+  const g=groups.get(hit.fixtureId)??[];g.push({hit,f,fields,winnerSide,dateProof});groups.set(hit.fixtureId,g);
  }
  for(const [fixtureId,g] of groups){
   // A tied full-time snapshot and a matching later shootout are compatible;
   // any different score or winner remains a conflict.
-  const first=[...g].sort((a,b)=>Number(!!b.fields.pso)-Number(!!a.fields.pso)||Number(!!b.winnerSide)-Number(!!a.winnerSide)||Object.keys(b.fields).length-Object.keys(a.fields).length)[0],{fields,f,winnerSide,hit}=first;
+  const first=[...g].sort((a,b)=>Number(!!b.fields.pso)-Number(!!a.fields.pso)||Number(!!b.winnerSide)-Number(!!a.winnerSide)||Object.keys(b.fields).length-Object.keys(a.fields).length)[0],{fields,f,winnerSide,hit,dateProof}=first;
   const incompatible=g.some(x=>Object.entries(x.fields).some(([k,v])=>present(fields[k])&&fields[k]!==v)||x.winnerSide&&x.winnerSide!==winnerSide||present(x.fields.homeScore)&&(!present(fields.homeScore)||!present(fields.awayScore)));
-  if(incompatible||Object.entries(fields).some(([k,v])=>present(f[k])&&f[k]!==v)||present(f.pso)&&!fields.pso){
+  if(incompatible||Object.entries(fields).some(([k,v])=>present(f[k])&&f[k]!==v&&!(k==='date'&&dateProof))||present(f.pso)&&!fields.pso){
    held.push({fixtureId,reason:'conflicting_result_requires_review'});continue;
   }
   const changes=Object.fromEntries(Object.entries(fields).filter(([k,v])=>f[k]!==v));
@@ -85,7 +92,7 @@ export function planResults(items,cup){
    else if(normalizeTeam(next[side])!==normalizeTeam(winner)){held.push({fixtureId,reason:'confirmed_qualifier_conflict',roundIndex:ri,matchIndex:mi});conflict=true;}
   }
   if(conflict)continue;
-  proposals.push({fixtureId,roundIndex:hit.roundIndex,matchIndex:hit.matchIndex,changes,winner,regularOutcome:score(fields.homeScore)&&score(fields.awayScore)?fields.homeScore===fields.awayScore?'draw':winnerSide:null,advance,sources:g.map(x=>x.hit.source)});
+  proposals.push({fixtureId,roundIndex:hit.roundIndex,matchIndex:hit.matchIndex,changes,...(dateProof?{authorizedDateChange:true,previousDate:f.date}:{}),winner,regularOutcome:score(fields.homeScore)&&score(fields.awayScore)?fields.homeScore===fields.awayScore?'draw':winnerSide:null,advance,sources:g.map(x=>x.hit.source)});
  }
  return {proposals,held};
 }
