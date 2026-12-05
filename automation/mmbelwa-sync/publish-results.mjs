@@ -5,31 +5,163 @@ import {isDeepStrictEqual} from 'node:util';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {collectPagination} from './pagination-audit.mjs';
 import {competitionGate} from './competition-gate.mjs';
+import {matchMmbelwaFromSource,indexFixtures,roundKey} from './strict-match.mjs';
+import {buildTeamRegistry} from './team-registry.mjs';
+import {parseMmbelwaDate} from './plan-changes.mjs';
 import {planProtectedSync,validateQueueCandidate} from './protected-sync.mjs';
 
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
  .replace(/(\d)\uFE0F?\u20E3/g,'$1').replace(/[’']/g,'').replace(/[–—➖]/g,'-')
  .replace(/[^\p{L}\p{N}():-]+/gu,' ').replace(/\s+/g,' ').trim();
 const finals=new Set(['full_time','finished','ended']);
-function corroboratedFinal(item,match){
- if(!match||!finals.has(match.status)||competitionGate(item,match))return false;
- const raw=String(item.latestObservation?.text??'').split(/\r?\n/).map(normalize);
+function corroborationReason(item,match){
+ if(!match||!finals.has(match.status))return 'not_final';
+ const gate=competitionGate(item,match);if(gate)return gate;
+ const rawText=String(item.latestObservation?.text??'');
+ const raw=rawText.split(/\r?\n/).map(normalize);
  const heading=raw.findIndex(line=>/^(?:nrfa )?mmbelwa cup(?: 20\d\d)?(?: (?:final |full time )?results?)?$/.test(line));
- if(heading<0)return false;
+ // Observed single-match posts use a standalone competition hashtag footer.
+ // Require the explicit tag AND structured cup code; never infer from a team name.
+ const explicitCode=[item.structured?.competition?.code,match.competitionCode].some(v=>/^(?:nrfa )?mmbelwa cup$/.test(normalize(v)));
+ // The live source also emits the normalized compound footer
+ // "nrfa-mmbelwacup ...", with punctuation/formatting varying by post.
+ const footer=raw.findIndex(line=>/^(?:nrfa-)?mmbelwacup(?:\s|$)/.test(line));
+ const tagged=heading<0&&explicitCode&&item.structured?.matches?.filter(Boolean).length===1&&footer>0;
+ if(heading<0&&!tagged)return 'missing_exact_cup_heading';
  const home=normalize(match.homeTeam),away=normalize(match.awayTeam);
  const hs=match.homeScore,as=match.awayScore;
- if(!home||!away||![hs,as].every(n=>Number.isSafeInteger(n)&&n>=0))return false;
+ if(!home||!away||![hs,as].every(n=>Number.isSafeInteger(n)&&n>=0))return 'invalid_final_score_or_team';
  const lines=[];
- for(const line of raw.slice(heading+1)){
+ for(const line of (tagged?raw.slice(0,footer):raw.slice(heading+1))){
   if(/\b(?:fa cup|league (?:one|two|1|2))\b/.test(line))break;
   lines.push(line.replace(/(\d)\s*[-:]\s*(?=\d)/g,'$1-'));
  }
  const expected=home+' '+hs+'-'+as+' '+away;
- if(match.pso==null||match.pso==='')return lines.includes(expected);
+ if(match.pso==null||match.pso===''){
+  if(lines.includes(expected))return null;
+  // Observed elimination report: losing club first, winning score first.
+  // Do not accept arbitrary narrative or a score whose orientation disagrees.
+  if(tagged&&hs!==as){
+   const loser=hs<as?home:away,winner=hs<as?away:home;
+   const phrase=loser+' bow out of the nrfa mmbelwa cup following a '+Math.max(hs,as)+'-'+Math.min(hs,as)+' defeat to '+winner;
+   const matching=lines.filter(line=>line===phrase||line.startsWith(phrase+' ')&&!/\b\d+\s*[-:]\s*\d+\b/.test(line.slice(phrase.length)));
+   if(matching.length===1)return null;
+  }
+  return 'raw_score_not_corroborated';
+ }
  const pens=String(match.pso).match(/^(\d+)\s*[-:]\s*(\d+)$/);
- if(hs!==as||!pens)return false;
- return lines.includes(expected+' ('+pens[1]+'-'+pens[2]+' pens)')||
-  lines.includes(expected+' (pens '+pens[1]+'-'+pens[2]+')');
+ if(hs!==as||!pens)return 'invalid_shootout';
+ return (lines.includes(expected+' ('+pens[1]+'-'+pens[2]+' pens)')||
+  lines.includes(expected+' (pens '+pens[1]+'-'+pens[2]+')'))?null:'raw_shootout_not_corroborated';
+}
+function corroboratedFinal(item,match){return corroborationReason(item,match)===null;}
+
+// Diagnostic only. Preserve the exact publication gates and never log raw posts or player data.
+export function publicationDiagnostics(source,items){
+ const counts={},rows=[],eligible=[];
+ const reconciled=reconcileFinalIdentity(source,items).items;
+ const record=(sourceId,index,reason,fixtureId)=>{
+  counts[reason]=(counts[reason]??0)+1;
+  if(rows.length<200)rows.push({source:sourceId,index,reason,...(fixtureId?{fixtureId}:{})});
+ };
+ for(const item of reconciled){
+  const matches=item?.structured?.matches;
+  const sourceId=String(item?.rawUpdateId??'');
+  const cupHint=m=>[item?.structured?.competition?.code,item?.structured?.competition?.name,item?.latestObservation?.text,m?.competitionCode,m?.competition].some(v=>/mmbelwa cup/.test(normalize(v)));
+  if(!Array.isArray(matches)||!matches.length){if(cupHint(null))record(sourceId,null,'announcement_or_no_structured_matches');continue;}
+  const selected=matches.map((m,index)=>{
+   if(!m||!cupHint(m))return null;
+   const reason=corroborationReason(item,m);
+   record(sourceId,index,reason??'raw_corroborated_final');
+   return reason===null?m:null;
+  });
+  if(selected.some(Boolean))eligible.push({...item,structured:{...item.structured,matches:selected}});
+ }
+ if(eligible.length){
+  const matching=matchMmbelwaFromSource(source,eligible);
+  for(const h of matching.held){if(h.reason!=='invalid_match')record(h.source??null,h.index??null,h.reason,h.fixtureId);}
+  for(const m of matching.matched)for(const ref of m.sources)record(ref.source,ref.index,'strict_fixture_matched',m.fixtureId);
+ }
+ return {counts,rows,truncated:Object.values(counts).reduce((a,b)=>a+b,0)>rows.length};
+}
+// Recover only missing metadata, not a conflicting value. A unique registered
+// Round 1 pair, matching earlier API schedule and same CAT publication day are
+// required before a missing date can be supplied. No result or fixture is invented.
+export function reconcileFinalIdentity(source,items){
+ const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
+ const registry=buildTeamRegistry(),fixtures=indexFixtures(cup,registry);
+ const validTime=v=>typeof v==='string'&&/(?:Z|[+-]\d{2}:\d{2})$/.test(v)?Date.parse(v):NaN;
+ const localDay=ms=>new Date(ms+7200000).toISOString().slice(0,10);
+ const present=v=>v!==null&&v!==undefined&&v!=='';
+ const pair=m=>{const h=registry.resolve(m?.homeTeam)?.id,a=registry.resolve(m?.awayTeam)?.id;return h&&a&&h!==a?[h,a].sort().join('|'):null;};
+ const key=f=>f.homeId&&f.awayId?[f.homeId,f.awayId].sort().join('|'):null;
+ const schedules=new Map(),recovered=[];
+ for(const item of items)for(const m of item?.structured?.matches??[]){
+  if(!m||m.status!=='scheduled'||competitionGate(item,m))continue;
+  const p=pair(m),date=parseMmbelwaDate(m.dateText,cup.year),at=validTime(item.sourceTimestamp);
+  if(!p||!date||!Number.isFinite(at)||!item.rawUpdateId)continue;
+  const list=schedules.get(p)??[];list.push({date,at,source:String(item.rawUpdateId),round:m.roundText});schedules.set(p,list);
+ }
+ const output=items.map(item=>{
+  if(!Array.isArray(item?.structured?.matches))return item;
+  return {...item,structured:{...item.structured,matches:item.structured.matches.map((m,index)=>{
+   if(!m||!finals.has(m.status)||competitionGate(item,m))return m;
+   const p=pair(m),hits=p?fixtures.filter(f=>key(f)===p):[];
+   if(hits.length!==1)return m;
+   const f=hits[0],date=f.fixture.date,at=validTime(item.sourceTimestamp);
+   if(f.round!=='r1'||f.provisional||!date||!Number.isFinite(at)||!item.rawUpdateId)return m;
+   if(present(m.roundText)&&roundKey(m.roundText)!==f.round)return m;
+   if(present(m.dateText)&&parseMmbelwaDate(m.dateText,cup.year)!==date)return m;
+   const missingRound=!present(m.roundText),missingDate=!present(m.dateText);
+   if(!missingRound&&!missingDate)return m;
+   if(m.internalFixtureId&&m.internalFixtureId!==f.id)return m;
+   const prior=(schedules.get(p)??[]).filter(s=>s.at<at&&s.source!==String(item.rawUpdateId));
+   if(!prior.length||prior.some(s=>s.date!==date||present(s.round)&&roundKey(s.round)!==f.round))return m;
+   if(missingDate&&localDay(at)!==date)return m;
+   recovered.push({source:String(item.rawUpdateId),index,fixtureId:f.id,date,round:'Round 1',missingRound,missingDate,scheduleSources:[...new Set(prior.map(s=>s.source))]});
+   return {...m,...(missingRound?{roundText:'Round 1'}:{}),...(missingDate?{dateText:date}:{})};
+  })}};
+ });
+ return {items:output,recovered};
+}
+
+// A fixture-level audit includes only registered team IDs, structured scores,
+// source IDs and reason codes; no raw posts or player payloads are logged.
+export function auditRegisteredMatchday(source,items,now=Date.now()){
+ const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup'),registry=buildTeamRegistry();
+ const fixtures=indexFixtures(cup,registry),{items:reconciled,recovered}=reconcileFinalIdentity(source,items);
+ const rows=fixtures.filter(f=>f.round==='r1'&&f.fixture.date==='2026-12-05').map(f=>{
+  const matches=[];
+  for(const [i,item] of items.entries())for(const [index,m] of (item?.structured?.matches??[]).entries()){
+   if(!m||competitionGate(item,m))continue;
+   const h=registry.resolve(m.homeTeam)?.id,a=registry.resolve(m.awayTeam)?.id;
+   if(!(h===f.homeId&&a===f.awayId||h===f.awayId&&a===f.homeId))continue;
+   const mapped=reconciled[i].structured.matches[index],final=finals.has(m.status),reverse=h!==f.homeId;
+   const score=final&&[m.homeScore,m.awayScore].every(n=>Number.isSafeInteger(n)&&n>=0)?(reverse?[m.awayScore,m.homeScore]:[m.homeScore,m.awayScore]):null;
+   const info={source:String(item.rawUpdateId),index,status:typeof m.status==='string'?m.status:null,score,reportedScore:[m.homeScore,m.awayScore].every(n=>Number.isSafeInteger(n)&&n>=0)?(reverse?[m.awayScore,m.homeScore]:[m.homeScore,m.awayScore]):null,pso:typeof m.pso==='string'&&/^\d+\s*[-:]\s*\d+$/.test(m.pso)?m.pso:null,reason:corroborationReason(item,mapped),date:parseMmbelwaDate(mapped.dateText,cup.year),round:roundKey(mapped.roundText),sourceTimestamp:typeof item.sourceTimestamp==='string'?item.sourceTimestamp:null};
+   if(final){
+    // Preserve only structural tokens; replace team strings and all other
+    // words with placeholders. This reveals result formatting without raw posts.
+    const hName=normalize(m.homeTeam),aName=normalize(m.awayTeam);
+    // Emit only the bounded phrase between the two known teams on a line
+    // containing the cup name and score (no surrounding player/post text).
+    info.resultConnectors=String(item.latestObservation?.text??'').split(/\r?\n/).map(normalize).flatMap(l=>{
+     const a=l.indexOf(hName),b=l.indexOf(aName);
+     if(a<0||b<0||!hName||!aName||!/\bnrfa mmbelwa cup\b/.test(l))return [];
+     const between=a<b?l.slice(a+hName.length,b).trim():l.slice(b+aName.length,a).trim();
+     return between.length<=100&&/^\p{L}[\p{L}\s:0-9-]*$/u.test(between)?[between]:[];
+    }).slice(0,2);
+    info.rawLineShapes=String(item.latestObservation?.text??'').split(/\r?\n/).map(normalize)
+     .filter(l=>/mmbelwa\s*cup/.test(l)||hName&&aName&&l.includes(hName)&&l.includes(aName))
+     .slice(0,6).map(l=>l.split(hName).join(' home_team ').split(aName).join(' away_team ')
+      .replace(/[a-z_]+/g,w=>/^(?:home_team|away_team|nrfa|mmbelwa|cup|nrfammbelwacup|mmbelwacup|full|time|ft|final|result|results|score|scores|round|first|second|pens|penalties|vs|today|match|day|ended|finished)$/.test(w)?w:'x').slice(0,160));
+   }
+   matches.push(info);
+  }
+  const finalsFound=matches.filter(m=>m.score!==null);
+  return {fixtureId:f.id,homeId:f.homeId,awayId:f.awayId,date:f.fixture.date,storedScore:[f.fixture.homeScore??null,f.fixture.awayScore??null],finalsFound,nonFinalScores:matches.filter(m=>m.score===null&&m.reportedScore!==null),snapshots:matches.length,sourceIds:[...new Set(matches.map(m=>m.source))]};
+ });
+ return {observedAt:new Date(now).toISOString(),rows,recovered};
 }
 function patchFixtures(source,transaction){
  let updated=source;
@@ -48,7 +180,8 @@ function patchFixtures(source,transaction){
 }
 export function preparePublication(source,items,{history=new Set(),now=Date.now()}={}){
  const trusted=new Set();
- const filtered=items.flatMap(item=>{
+ const reconciled=reconcileFinalIdentity(source,items);
+ const filtered=reconciled.items.flatMap(item=>{
   const matches=item?.structured?.matches;
   if(!Array.isArray(matches))return [];
   const rows=matches.map((m,index)=>{
@@ -91,6 +224,15 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const items=[...new Map(collection.pages.flatMap(p=>p.items).map(i=>[String(i.rawUpdateId),i])).values()];
   const result=preparePublication(source,items,{history});
   console.log(JSON.stringify({decision:result.decision,reason:result.reason,pages:collection.pages.length,items:items.length,fields:result.fields}));
+  try{console.log(JSON.stringify({event:'mmbelwa_publication_diagnostics',...publicationDiagnostics(source,items)}));
+   console.log(JSON.stringify({event:'mmbelwa_registered_matchday_audit',...auditRegisteredMatchday(source,items)}));
+   if(result.decision==='publishable'){
+    const before=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup'),after=readSeoData(result.source).cupTournaments.find(c=>c.id==='mmbelwaCup');
+    const original=new Map(before.rounds.flatMap(r=>r.matches).map(f=>[f.id,f]));
+    const changes=after.rounds.flatMap(r=>r.matches).filter(f=>!isDeepStrictEqual(f,original.get(f.id))).map(f=>({fixtureId:f.id,score:[f.homeScore??null,f.awayScore??null],pso:f.pso??null,home:f.home,away:f.away}));
+    console.log(JSON.stringify({event:'mmbelwa_validated_publication_preview',changes}));
+   }}
+  catch{console.log(JSON.stringify({event:'mmbelwa_publication_diagnostics',error:'diagnostic_failed'}));}
   if(apply&&result.decision==='publishable'){
    if(readFileSync(dataPath,'utf8')!==source)throw Error('Local data changed during publication planning');
    writeFileSync(dataPath,result.source);
