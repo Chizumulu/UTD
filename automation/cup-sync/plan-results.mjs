@@ -23,7 +23,8 @@ function explicitWinner(item,m){
  return linesOf(item).some(s=>s===w+' advances on penalties against '+l||s===w+' wins on penalties against '+l)?m.winnerSide:null;
 }
 export function planResults(items,cup){
- const {matched,skipped}=matchCupItems(items,cup);
+ const batches=(items??[]).map(item=>matchCupItems([item],cup));
+ const matched=batches.flatMap(b=>b.matched),skipped=batches.flatMap(b=>b.skipped);
  const held=[...skipped],proposals=[],groups=new Map();
  for(const hit of matched){
   const m=hit.match,f=cup.rounds[hit.roundIndex].matches[hit.matchIndex];
@@ -60,6 +61,8 @@ export function planResults(items,cup){
    if(present(a)||present(b)||!w||present(m.pso)){hold('invalid_score');continue;}
    winnerSide=hit.reversed?(w==='home'?'away':'home'):w;fields.winnerSide=winnerSide;
   }
+  const reportedSide=['home','away'].includes(m.winnerSide)?(hit.reversed?(m.winnerSide==='home'?'away':'home'):m.winnerSide):null;
+  if(winnerSide&&reportedSide&&winnerSide!==reportedSide){hold('reported_winner_conflict');continue;}
   if(winnerSide&&['home','away'].includes(f.winnerSide)&&f.winnerSide!==winnerSide){hold('stored_winner_conflict');continue;}
   if(!winnerSide&&['home','away'].includes(f.winnerSide)){hold('stored_winner_conflict');continue;}
   const g=groups.get(hit.fixtureId)??[];g.push({hit,f,fields,winnerSide});groups.set(hit.fixtureId,g);
@@ -67,7 +70,7 @@ export function planResults(items,cup){
  for(const [fixtureId,g] of groups){
   // A tied full-time snapshot and a matching later shootout are compatible;
   // any different score or winner remains a conflict.
-  const rich=g.filter(x=>x.winnerSide),first=rich[0]??g[0],{fields,f,winnerSide,hit}=first;
+  const first=[...g].sort((a,b)=>Number(!!b.fields.pso)-Number(!!a.fields.pso)||Number(!!b.winnerSide)-Number(!!a.winnerSide)||Object.keys(b.fields).length-Object.keys(a.fields).length)[0],{fields,f,winnerSide,hit}=first;
   const incompatible=g.some(x=>Object.entries(x.fields).some(([k,v])=>present(fields[k])&&fields[k]!==v)||x.winnerSide&&x.winnerSide!==winnerSide||present(x.fields.homeScore)&&(!present(fields.homeScore)||!present(fields.awayScore)));
   if(incompatible||Object.entries(fields).some(([k,v])=>present(f[k])&&f[k]!==v)||present(f.pso)&&!fields.pso){
    held.push({fixtureId,reason:'conflicting_result_requires_review'});continue;
