@@ -29,10 +29,16 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: node --test automation/mmbelwa-sync/*.test.mjs
+      - name: Read-only live publication diagnosis
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          node automation/mmbelwa-sync/publish-results.mjs
+          git diff --exit-code -- data.js
 
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
