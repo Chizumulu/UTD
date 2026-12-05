@@ -21,6 +21,8 @@ export function explicitRescheduleEvidence(item,fixture,date,{parseDate,normaliz
  if(!/\b(?:fixture|match)\s+(?:re\s*[-–]?\s*schedul\w*|change|update)\b/i.test(raw))return false;
  const dates=raw.match(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[-/ ](?:\d{1,2}|[A-Za-z]{3,9})[-/ ,]+\d{4})\b/g)??[];
  if(!dates.some(d=>parseDate(d)===fixture.date)||!dates.some(d=>parseDate(d)===date))return false;
+ const exact=raw.split(/\r?\n/).map(l=>l.trim().match(/^(?:fixture|match)\s+(?:re\s*[-–]?\s*schedul\w*|change|update)\s*:\s*(.*?)\s+vs\.?\s+(.*?)\s+from\s+(.+?)\s+to\s+(.+?)\s*$/i)).filter(Boolean);
+ if(!exact.some(p=>[normalizeTeam(p[1]),normalizeTeam(p[2])].sort().join('|')===[normalizeTeam(fixture.home),normalizeTeam(fixture.away)].sort().join('|')&&parseDate(p[3])===fixture.date&&parseDate(p[4])===date))return false;
  const pair=[normalizeTeam(fixture.home),normalizeTeam(fixture.away)].sort().join('|');
  const facts=(item.structured?.facts??[]).filter(x=>{
   const n=x?.data;
