@@ -1,3 +1,4 @@
+import {matchesRecovery} from '../cup-sync/delayed-fixture-recovery.mjs';
 import {createHash} from 'node:crypto';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {planMmbelwaWithAdvancement} from './plan-advancement.mjs';
@@ -92,12 +93,12 @@ function verifyPatches(cup,patches,targetCup){
  if(digest(copy)!==targetCup)throw Error('Preview contains unapproved mutations');
  return copy;
 }
-export function planProtectedSync(source,items,{ledger,now=Date.now()}={}){
+export function planProtectedSync(source,items,{ledger,now=Date.now(),dateRecoveries}={}){
  if(typeof source!=='string'||!Array.isArray(items)||!Number.isFinite(now))throw Error('Invalid sync input');
  const cup=cupOf(source);if(!cup)throw Error('Missing Mmbelwa Cup');
  const l=checkedLedger(ledger,cup.year);
  reconcile(l,source,cup,now);
- const plan=planMmbelwaWithAdvancement(items,cup,{now});
+ const plan=planMmbelwaWithAdvancement(items,cup,{now,dateRecoveries});
  if(plan.blocked)return envelope(l,{decision:'held',reason:plan.reason,plan:null});
  const patches=collectPatches(plan,cup),held=[];
  if(!patches.length){
@@ -110,7 +111,7 @@ export function planProtectedSync(source,items,{ledger,now=Date.now()}={}){
   // With no verified provenance, every populated schedule value is manual.
   // Even a valid reschedule notice needs review; never claim ownership merely
   // because a previous candidate was observed in main.
-  if(RESULT_FIELDS.has(field)&&present(p.before[field])&&p.before[field]!==value)held.push({fixtureId:p.fixtureId,field,reason:'manual_existing_value_protected'});
+  if(RESULT_FIELDS.has(field)&&present(p.before[field])&&p.before[field]!==value&&!(field==='date'&&matchesRecovery(dateRecoveries,fixtureMap(cup).get(p.fixtureId),value)))held.push({fixtureId:p.fixtureId,field,reason:'manual_existing_value_protected'});
  }
  // A previously observed target is not proof of automated ownership. If
  // a human later clears or changes one of its fields, do not restore it.
