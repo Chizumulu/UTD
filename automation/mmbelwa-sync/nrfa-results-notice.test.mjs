@@ -15,7 +15,8 @@ test('Dec 5 official notice: seven results, three shootouts, exact winner mappin
   ['mmbelwa-r1-15',[0,2],null,'away']
  ]);
  assert.deepEqual(out.unreported,['mmbelwa-r1-16']);
- assert.equal(out.rows.find(r=>r.fixtureId==='mmbelwa-r1-13').review,'three_nil_requires_scorer_or_forfeit_check');
+ assert.deepEqual(out.rows.find(r=>r.fixtureId==='mmbelwa-r1-13'),{fixtureId:'mmbelwa-r1-13',date:'2026-12-05',regulation:[0,3],penalties:null,winnerSide:'away',winner:'Vision S Academy'});
+ assert.ok(out.rows.every(r=>!Object.hasOwn(r,'forfeit')&&!Object.hasOwn(r,'review')));
  assert.ok(out.advancement.some(a=>a.fixtureId==='mmbelwa-r2-1'&&a.team==='Chipolopolo Boys FC')||source.includes('"home":"Chipolopolo Boys FC","homeKo"'));
  assert.equal(out.writeAllowed,false);
 });
