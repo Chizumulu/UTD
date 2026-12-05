@@ -73,13 +73,13 @@ export function planResults(items,cup,{now=Date.now()}={}){
   if(winnerSide&&reportedSide&&winnerSide!==reportedSide){hold('reported_winner_conflict');continue;}
   if(winnerSide&&['home','away'].includes(f.winnerSide)&&f.winnerSide!==winnerSide){hold('stored_winner_conflict');continue;}
   if(!winnerSide&&['home','away'].includes(f.winnerSide)){hold('stored_winner_conflict');continue;}
-  const g=groups.get(hit.fixtureId)??[];g.push({hit,f,fields,winnerSide,dateProof});groups.set(hit.fixtureId,g);
+  const g=groups.get(hit.fixtureId)??[];g.push({hit,f,fields,winnerSide,dateProof,date});groups.set(hit.fixtureId,g);
  }
  for(const [fixtureId,g] of groups){
   // A tied full-time snapshot and a matching later shootout are compatible;
   // any different score or winner remains a conflict.
   const first=[...g].sort((a,b)=>Number(!!b.fields.pso)-Number(!!a.fields.pso)||Number(!!b.winnerSide)-Number(!!a.winnerSide)||Object.keys(b.fields).length-Object.keys(a.fields).length)[0],{fields,f,winnerSide,hit,dateProof}=first;
-  const incompatible=g.some(x=>Object.entries(x.fields).some(([k,v])=>present(fields[k])&&fields[k]!==v)||x.winnerSide&&x.winnerSide!==winnerSide||present(x.fields.homeScore)&&(!present(fields.homeScore)||!present(fields.awayScore)));
+  const incompatible=g.some(x=>x.date!==first.date||Object.entries(x.fields).some(([k,v])=>present(fields[k])&&fields[k]!==v)||x.winnerSide&&x.winnerSide!==winnerSide||present(x.fields.homeScore)&&(!present(fields.homeScore)||!present(fields.awayScore)));
   if(incompatible||Object.entries(fields).some(([k,v])=>present(f[k])&&f[k]!==v&&!(dateProof&&(k==='date'||Object.hasOwn(recoveryStateChanges(f),k))))||present(f.pso)&&!fields.pso){
    held.push({fixtureId,reason:'conflicting_result_requires_review'});continue;
   }
