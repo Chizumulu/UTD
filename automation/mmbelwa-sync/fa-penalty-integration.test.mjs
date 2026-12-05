@@ -1,0 +1,44 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {planResults} from '../cup-sync/plan-results.mjs';
+const cup=()=>({id:'faCup2627',year:2026,rounds:[{labelEn:'Play-off 1',matches:[{id:'north-test-1',home:'Alpha FC',away:'Beta FC',date:'2026-12-06'}]},{labelEn:'Play-off 2',matches:[{id:'north-test-2',home:'Gamma FC',away:'Alpha FC / Beta FC winner',awayWinnerOf:'north-test-1'}]}]});
+const item=(id,m={},text='Presidential FA Cup Northern Region')=>({rawUpdateId:id,latestObservation:{text},structured:{competition:{code:'presidential_fa_cup'},matches:[{homeTeam:'Alpha FC',awayTeam:'Beta FC',roundText:'Play-off 1',dateText:'2026-12-06',status:'finished',homeScore:0,awayScore:0,...m}]}});
+const preview=(rows,c=cup())=>planResults(rows,c);
+test('FA cup official 3:0 is a result without scorer or forfeit classification',()=>{
+ for(const extra of [{},{forfeit:true,resultType:'awarded'}]){
+  const out=preview([item('a',{homeScore:0,awayScore:3,...extra})]);
+  assert.equal(out.proposals.length,1);assert.deepEqual(out.proposals[0].changes,{homeScore:0,awayScore:3});
+  assert.equal(out.proposals[0].winner,'Beta FC');
+  assert.equal(out.proposals[0].advance[0].team,'Beta FC');
+ }
+});
+test('FA regulation draw waits for independently corroborated penalties, then advances only winner',()=>{
+ const draw=item('a');
+ const first=preview([draw]);assert.deepEqual(first.proposals[0].changes,{homeScore:0,awayScore:0});assert.equal(first.proposals[0].winner,null);assert.deepEqual(first.proposals[0].advance,[]);
+ const p=item('b',{pso:'4:2'},'Presidential FA Cup Northern Region\nAlpha FC 0-0 Beta FC (4-2 pens)');
+ const verified=preview([draw,p]);assert.deepEqual(verified.proposals[0].changes,{homeScore:0,awayScore:0,pso:'4:2'});assert.equal(verified.proposals[0].winner,'Alpha FC');
+ const stored=cup();Object.assign(stored.rounds[0].matches[0],first.proposals[0].changes);
+ assert.deepEqual(preview([draw,p],stored).proposals[0].changes,{pso:'4:2'});
+ Object.assign(stored.rounds[0].matches[0],verified.proposals[0].changes);
+ assert.equal(preview([draw,p],stored).proposals.length,0);
+ assert.equal(preview([item('x',{pso:'4:2'})]).proposals.length,0);
+});
+test('FA reversed penalty orientation and independently stated winner-only result are protected',()=>{
+ const reversed=item('a',{homeTeam:'Beta FC',awayTeam:'Alpha FC',pso:'5:4'},'Presidential FA Cup\nBeta FC 0-0 Alpha FC (5-4 pens)');
+ assert.deepEqual(preview([reversed]).proposals[0].changes,{homeScore:0,awayScore:0,pso:'4:5'});
+ const winner=item('b',{winnerSide:'away'},'Presidential FA Cup\nBeta FC advances on penalties against Alpha FC');
+ assert.deepEqual(preview([winner]).proposals[0].changes,{homeScore:0,awayScore:0,winnerSide:'away'});
+ const unknown=item('c',{winnerSide:'away',homeScore:null,awayScore:null},'Presidential FA Cup\nBeta FC wins on penalties against Alpha FC');
+ assert.deepEqual(preview([unknown]).proposals[0].changes,{winnerSide:'away'});
+ const bad=item('d',{winnerSide:'away',homeScore:null,awayScore:null});
+ assert.equal(preview([bad]).proposals.length,0);
+});
+test('FA holds conflicting scores, live scores, unverified bracket scores and cross-competition posts',()=>{
+ for(const rows of [
+  [item('a',{homeScore:1,awayScore:0}),item('b',{homeScore:0,awayScore:1})],
+  [item('a',{homeScore:4,awayScore:2},'Presidential FA Cup\nAlpha FC (0) 4-2 (0) Beta FC')],
+  [item('a',{status:'live',homeScore:1,awayScore:0})],
+  [item('a',{homeScore:1,awayScore:0},'Presidential FA Cup\nNRFA Mmbelwa Cup')],
+  [item('a',{pso:'4:4'},'Presidential FA Cup\nAlpha FC 0-0 Beta FC (4-4 pens)')]
+ ])assert.equal(preview(rows).proposals.length,0);
+});
