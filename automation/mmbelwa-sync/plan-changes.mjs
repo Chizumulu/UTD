@@ -1,4 +1,4 @@
-import {matchesRecovery} from '../cup-sync/delayed-fixture-recovery.mjs';
+import {matchesRecovery,recoveryStateChanges} from '../cup-sync/delayed-fixture-recovery.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {matchMmbelwa,indexFixtures} from './strict-match.mjs';
 import {buildTeamRegistry} from './team-registry.mjs';
@@ -42,7 +42,7 @@ export function parseMmbelwaVenue(value){
 }
 const valueParsers={date:parseMmbelwaDate,time:parseMmbelwaTime,venueEn:parseMmbelwaVenue};
 const special=v=>/^(?:forfeit|walk[ _-]?over|awarded|abandoned|cancelled|canceled)$/i.test(String(v??''));
-const fields=['date','time','venueEn','homeScore','awayScore','pso'];
+const fields=['date','time','venueEn','homeScore','awayScore','pso','postponed','status','resultType'];
 const same=(a,b)=>a===b;
 const completed=f=>['home','away'].includes(f.winnerSide)||present(f.homeScore)||present(f.awayScore)||present(f.pso)||['finished','full_time','ended','completed','ft'].includes(f.status);
 const protectedFixture=f=>f.postponed||f.forfeit||f.cancelled||f.canceled||f.status==='postponed'||special(f.status)||special(f.resultType);
@@ -113,7 +113,8 @@ export function planMmbelwaChanges(items,cup,{now=Date.now(),dateRecoveries}={})
  for(const hit of matches.matched){
   const f=indexed.get(hit.fixtureId).fixture;
   const hold=reason=>held.push({fixtureId:hit.fixtureId,reason,sources:hit.sources});
-  if(protectedFixture(f)){hold('existing_special_state_protected');continue;}
+  const recovery=matchesRecovery(dateRecoveries,f,hit.date);
+  if(protectedFixture(f)&&!recovery){hold('existing_special_state_protected');continue;}
   if(hit.status!=='scheduled'&&!hit.final){hold('not_scheduled_or_final');continue;}
   // No inferred forfeits. An explicit special result is left untouched,
   // rather than silently converted into an ordinary completed match.
@@ -123,7 +124,7 @@ export function planMmbelwaChanges(items,cup,{now=Date.now(),dateRecoveries}={})
   if(incoming.some(m=>m?.forfeit===true||special(m?.resultType))){hold('explicit_special_result_outside_scope');continue;}
   const date=parseMmbelwaDate(hit.date,year),time=parseMmbelwaTime(hit.time),venue=parseMmbelwaVenue(hit.venue);
   if(!date||present(hit.time)&&!time||present(hit.venue)&&!venue){hold('invalid_or_missing_schedule_evidence');continue;}
-  const planned={date,...(time?{time}:{}),...(venue?{venueEn:venue}:{})};
+  const planned={...(recovery?recoveryStateChanges(f):{}),date,...(time?{time}:{}),...(venue?{venueEn:venue}:{})};
   if(hit.final){
    if(date>localDate(now)||(time||f.time)&&localKickoff(date,time||f.time)>now){hold('future_final_result');continue;}
    if(!hit.bracketScores.every(score)){hold('invalid_final_score');continue;}
@@ -131,13 +132,13 @@ export function planMmbelwaChanges(items,cup,{now=Date.now(),dateRecoveries}={})
    if(hit.penalties)planned.pso=hit.penalties.join(':');
    if(present(f.date)&&f.date!==date&&!matchesRecovery(dateRecoveries,f,date)){hold('stored_result_date_conflict');continue;}
    // Do not rewrite an existing result or its established schedule.
-   if(Object.entries(planned).some(([k,v])=>present(f[k])&&!same(f[k],v)&&!(k==='date'&&matchesRecovery(dateRecoveries,f,date)))){hold('stored_result_or_schedule_conflict');continue;}
+   if(Object.entries(planned).some(([k,v])=>present(f[k])&&!same(f[k],v)&&!(recovery&&(k==='date'||Object.hasOwn(recoveryStateChanges(f),k))))){hold('stored_result_or_schedule_conflict');continue;}
   }else{
    if(completed(f)){hold('completed_fixture_protected');continue;}
    if(hit.bracketScores.some(present)||hit.penalties){hold('scheduled_snapshot_contains_score');continue;}
    if(!futureSchedule(date,time??f.time,now)){hold('past_or_unverified_kickoff');continue;}
    const overwritten=Object.fromEntries(Object.entries(planned).filter(([k,v])=>present(f[k])&&!same(f[k],v)));
-   if(Object.keys(overwritten).length&&!noticesAuthorize(hit,items,f,overwritten,registry,year,now)){
+   if(Object.keys(overwritten).length&&!(recovery&&Object.keys(overwritten).every(k=>k==='date'||Object.hasOwn(recoveryStateChanges(f),k)))&&!noticesAuthorize(hit,items,f,overwritten,registry,year,now)){
     hold('schedule_change_requires_exact_fresh_notice');continue;
    }
   }
