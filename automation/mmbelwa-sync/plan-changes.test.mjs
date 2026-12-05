@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {parseMmbelwaDate,parseMmbelwaTime,parseMmbelwaVenue,planMmbelwaChanges,planMmbelwaFromSource} from './plan-changes.mjs';
-const source=unplayedMmbelwaSource(readFileSync('data.js','utf8'));
+const liveSource=readFileSync('data.js','utf8');
+const source=unplayedMmbelwaSource(liveSource);
 const currentCup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
 // Isolated pre-schedule scenario: never edit or erase the confirmed production fixture.
 const cup=structuredClone(currentCup);
@@ -138,5 +139,5 @@ test('foreign competition and unresolved winners cannot enter preview; no file o
  const actual=item(row({dateText:get(currentCup).date}),'actual-first');
  assert.equal(planMmbelwaFromSource(source,[actual],{now:after}).proposals.length,1);
  held(planMmbelwaFromSource(source,[c],{now:after}),'result_date_requires_review');
- assert.equal(readFileSync('data.js','utf8'),source);
+ assert.equal(readFileSync('data.js','utf8'),liveSource);
 });
