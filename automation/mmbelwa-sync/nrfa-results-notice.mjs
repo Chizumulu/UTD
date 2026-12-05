@@ -1,5 +1,6 @@
 // Exact NRFA results-list grammar observed in user-supplied Dec 5 notice.
 // Parse the raw notice independently; production callers must also validate each structured API row.
+import {canRecoverDate,validRecoveryClock} from '../cup-sync/delayed-fixture-recovery.mjs';
 import {buildTeamRegistry} from './team-registry.mjs';
 import {competitionGate} from './competition-gate.mjs';
 import {roundKey} from './strict-match.mjs';
@@ -7,7 +8,7 @@ import {parseMmbelwaDate} from './plan-changes.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 const norm=v=>String(v??'').normalize('NFKC').replace(/(\d)\uFE0F?\u20E3/g,'$1').replace(/[’']/g,'').replace(/[–—➖]/g,'-').replace(/[\u200b-\u200d\u2060\ufeff]/g,'').replace(/[*_]/g,'').trim();
 export const isNrfaResultsNotice=text=>typeof text==='string'&&/^#?NRFA MMBELWA CUP$/i.test(norm(text.split(/\r?\n/).find(l=>norm(l))??''));
-export function previewNrfaResultsNotice(source,text){
+export function previewNrfaResultsNotice(source,text,{allowDelayedDate=false}={}){
  const safe={mode:'dry_run',writeAllowed:false};
  const reject=reason=>({...safe,decision:'held',reason,rows:[],advancement:[]});
  if(typeof text!=='string'||text.length>24000)return reject('invalid_notice');
@@ -39,7 +40,9 @@ export function previewNrfaResultsNotice(source,text){
   if(!pk&&!plain)return reject('unrecognized_score_format');
   const h=registry.resolve(pk?pk[1]:plain[1]),a=registry.resolve(pk?pk[6]:plain[4]);
   if(!h||!a||h.id===a.id)return reject('unknown_team');
-  const hits=fixtures.filter(f=>f.date===date&&!f.postponed&&!f.cancelled&&!f.canceled&&((registry.resolve(f.home)?.id===h.id&&registry.resolve(f.away)?.id===a.id)||(registry.resolve(f.home)?.id===a.id&&registry.resolve(f.away)?.id===h.id)));
+  const pairHits=fixtures.filter(f=>!f.postponed&&!f.cancelled&&!f.canceled&&((registry.resolve(f.home)?.id===h.id&&registry.resolve(f.away)?.id===a.id)||(registry.resolve(f.home)?.id===a.id&&registry.resolve(f.away)?.id===h.id)));
+  const exact=pairHits.filter(f=>f.date===date);
+  const hits=exact.length?exact:allowDelayedDate&&pairHits.length===1&&canRecoverDate(pairHits[0],date)?pairHits:[];
   if(hits.length!==1||seen.has(hits[0].id))return reject('ambiguous_or_duplicate_fixture');
   const f=hits[0],reverse=registry.resolve(f.home)?.id!==h.id,orient=p=>reverse?[p[1],p[0]]:p;
   const regulation=orient(pk?[Number(pk[2]),Number(pk[5])]:[Number(plain[2]),Number(plain[3])]);
@@ -69,8 +72,8 @@ export function previewNrfaResultsNotice(source,text){
 // Validate every row against the structured API observation. For source format
 // (regulation) PK-PK (regulation), the observed API currently puts PK in
 // homeScore/awayScore and omits pso. Never accept a third score interpretation.
-export function reconcileNrfaNotice(source,item){
- const preview=previewNrfaResultsNotice(source,item?.latestObservation?.text);
+export function reconcileNrfaNotice(source,item,{now=Date.now()}={}){
+ const preview=previewNrfaResultsNotice(source,item?.latestObservation?.text,{allowDelayedDate:true});
  const fail=reason=>({decision:'held',reason,rows:[]});
  if(preview.decision!=='preview')return fail(preview.reason);
  const matches=item?.structured?.matches;
@@ -91,6 +94,8 @@ export function reconcileNrfaNotice(source,item){
   if(round!=='Round 1'||m.internalFixtureId&&m.internalFixtureId!==f.id||m.roundText&&roundKey(m.roundText)!==roundKey(round)||m.dateText&&parseMmbelwaDate(m.dateText,cup.year)!==row.date)return fail('notice_structured_identity_mismatch');
   const at=Date.parse(item.sourceTimestamp??'');
   if(!Number.isFinite(at)||!/(?:Z|[+-]\d{2}:\d{2})$/.test(item.sourceTimestamp)||new Date(at+7200000).toISOString().slice(0,10)<row.date)return fail('notice_publication_date_unverified');
+  const changedDate=f.date!==row.date;
+  if(changedDate&&(!canRecoverDate(f,row.date)||parseMmbelwaDate(m.dateText,cup.year)!==row.date||!validRecoveryClock(item,row.date,now)))return fail('notice_delayed_date_unverified');
   const reverse=h!==registry.resolve(f.home)?.id,orient=p=>reverse?[p[1],p[0]]:p;
   const scores=orient(row.regulation),pk=row.penalties?orient(row.penalties):null;
   const same=p=>!!p&&m.homeScore===p[0]&&m.awayScore===p[1];
@@ -99,7 +104,7 @@ export function reconcileNrfaNotice(source,item){
   if(m.venue&&f.venueEn&&norm(m.venue).toLowerCase()!==norm(f.venueEn).toLowerCase())return fail('notice_structured_venue_conflict');
   used.add(f.id);
   // Only result identity and result fields, no player or guessed scheduling data.
-  rows.push({index,fixtureId:f.id,regulation:row.regulation,penalties:row.penalties,
+  rows.push({index,fixtureId:f.id,regulation:row.regulation,penalties:row.penalties,...(changedDate?{dateRecovery:{oldDate:f.date,newDate:row.date}}:{}),
    match:{homeTeam:m.homeTeam,awayTeam:m.awayTeam,competitionCode:m.competitionCode,competition:m.competition,status:'full_time',dateText:row.date,roundText:round,internalFixtureId:f.id,homeScore:scores[0],awayScore:scores[1],...(pk?{pso:pk.join(':')}:{})}});
  }
  return {decision:'verified',rows,preview};
