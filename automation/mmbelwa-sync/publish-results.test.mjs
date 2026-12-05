@@ -97,3 +97,31 @@ test('Dec 5 matchday audit uses registered fixture orientation and hides raw pos
  assert.ok(!JSON.stringify(audit).includes('PrivateExample'));
  assert.equal(audit.rows.filter(r=>r.finalsFound.length).length,1);
 });
+
+test('explicit Mmbelwa hashtag footer corroborates a single exact score line and preserves conflict gates',()=>{
+ const text='Chizumulu United FC 2-0 Chintheche United FC\n#NRFA-MMBELWACUP #Football';
+ const input=report({},text);
+ assert.equal(preparePublication(source,[input],{now}).decision,'publishable');
+ const winner=fixture(preparePublication(source,[input],{now}).source,'mmbelwa-r2-6');
+ assert.equal(winner.away,'Chizumulu United FC');
+ for(const wrong of [
+  report({},text.replace('#NRFA-MMBELWACUP','NRFA-MMBELWACUP')),
+  report({},text.replace('#NRFA-MMBELWACUP','#NRFA-MMBELWACUPother')),
+  report({},text.replace('2-0','3-0')),
+  report({competitionCode:'nrfa_league_one'},text),
+  {...input,structured:{...input.structured,competition:{},matches:input.structured.matches}},
+  {...input,structured:{...input.structured,matches:[...input.structured.matches,...input.structured.matches]}},
+ ])assert.equal(preparePublication(source,[wrong],{now}).source,source);
+});
+test('tagged tied result publishes score but leaves advancement unresolved until corroborated penalties',()=>{
+ const text='Chizumulu United FC 1-1 Chintheche United FC\n#NRFA-MMBELWACUP #Football';
+ const row=report({homeScore:1,awayScore:1},text);
+ const result=preparePublication(source,[row],{now});
+ assert.equal(result.decision,'publishable');
+ assert.deepEqual([fixture(result.source,'mmbelwa-r1-14').homeScore,fixture(result.source,'mmbelwa-r1-14').awayScore],[1,1]);
+ assert.equal(fixture(result.source,'mmbelwa-r2-6').away,fixture(source,'mmbelwa-r2-6').away);
+ const pso=report({homeScore:1,awayScore:1,pso:'4:3'},text.replace('1-1 Chintheche United FC','1-1 Chintheche United FC (4-3 pens)'),'1003');
+ const later=preparePublication(result.source,[pso],{now,history:new Set(result.fields)});
+ assert.equal(later.decision,'publishable');
+ assert.equal(fixture(later.source,'mmbelwa-r2-6').away,'Chizumulu United FC');
+});
