@@ -9,6 +9,7 @@ const cup=(id='mmbelwaCup')=>({id,year:2026,rounds:[{matches:[
 ]}]});
 const reg=(id='mmbelwaCup')=>({cupId:id,season:2026,fixtureId:'a',parentId:'match-1',date:'2026-12-05',home:'Alpha FC',away:'Beta FC',score:[2,2],phase:'regulation_final',sourceId:'reg-1',observedAt:'2026-12-05T14:00:00Z',verified:true});
 const session=(r,extra={})=>({...r,sessionId:'pk-1',sourceId:'p-1',observedAt:'2026-12-05T14:05:00Z',score:[1,0],phase:'shootout_live',...extra});
+const get=(c,id)=>c.rounds.flatMap(r=>r.matches).find(f=>f.id===id);
 const now=Date.parse('2026-12-05T16:00:00Z');
 const run=(c,r,rows)=>previewPenaltySession(c,r,rows,{now});
 for(const cupId of ['mmbelwaCup','faCup2627'])test(cupId+' canonical shootout previews live and final separately, preserves regulation and advances existing slot',()=>{
@@ -25,8 +26,8 @@ for(const cupId of ['mmbelwaCup','faCup2627'])test(cupId+' canonical shootout pr
  assert.deepEqual(out.advancement,[{fixtureId:'b',side:'away',team:'Alpha FC',teamKo:'알파'}]);
  assert.deepEqual(out.regulationScore,[2,2]);assert.equal(out.writeAllowed,false);assert.equal(out.apiAdapterVerified,false);
  assert.equal(JSON.stringify(c),before);
- Object.assign(c.rounds[0].matches[0],out.patch);
- Object.assign(c.rounds[0].matches[1],{away:'Alpha FC',awayKo:'알파'});
+ Object.assign(get(c,'a'),out.patch);
+ Object.assign(get(c,'b'),{away:'Alpha FC',awayKo:'알파'});
  assert.equal(run(c,r,[final]).decision,'no_change');
 });
 test('reversed participants and winner-only official evidence preserve orientation without inventing penalties',()=>{
@@ -56,14 +57,14 @@ test('live, conflicting final, repeated IDs, stale regressions and stored result
   [{...live,score:[3,0]},{...final,score:[2,1]}],
   [final,{...live,observedAt:'2026-12-05T14:16:00Z'}],
  ])assert.equal(run(c,r,rows).decision,'held');
- c.rounds[0].matches[0].pso='4:5';
+ get(c,'a').pso='4:5';
  assert.equal(run(c,r,[final]).decision,'held');
 });
 test('protected target and unregistered links never produce an invented fixture',()=>{
  const r=reg(),final=session(r,{phase:'shootout_final',score:[5,4]});
- const c=cup();c.rounds[0].matches[1].away='Other FC';
+ const c=cup();get(c,'b').away='Other FC';
  assert.equal(run(c,r,[final]).reason,'downstream_participant_conflict');
- c.rounds[0].matches.pop();
+ for(const round of c.rounds)round.matches=round.matches.filter(f=>f.id!=='b');
  assert.deepEqual(run(c,r,[final]).advancement,[]);
 });
 test('API schema inventory stays read-only and strips text and player payloads',()=>{
