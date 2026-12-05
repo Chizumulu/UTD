@@ -68,3 +68,17 @@ test('official PK enrichment supersedes earlier matching regulation, protects ex
  assert.equal(reconcileNrfaNotice(before,bad).decision,'held');
  assert.equal(preparePublication(before,[bad],{now}).source,before);
 });
+
+test('a delayed official result publication may enrich the registered matchday without altering its date',()=>{
+ const delayed=api707();
+ delayed.sourceTimestamp='2026-12-06T16:58:20Z';
+ const at=Date.parse('2026-12-06T17:00:00Z');
+ assert.equal(reconcileNrfaNotice(before,delayed).decision,'verified');
+ const out=preparePublication(before,[delayed],{now:at});
+ assert.equal(out.decision,'publishable');
+ assert.equal(get(out.source,'mmbelwa-r1-1').date,'2026-12-05');
+ assert.equal(get(out.source,'mmbelwa-r1-1').pso,'4:2');
+ assert.equal(get(out.source,'mmbelwa-r1-16').homeScore,undefined);
+ const early=api707();early.sourceTimestamp='2026-12-04T16:58:20Z';
+ assert.equal(reconcileNrfaNotice(before,early).decision,'held');
+});
