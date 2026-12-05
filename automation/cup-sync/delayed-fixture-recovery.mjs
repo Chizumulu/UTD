@@ -3,9 +3,9 @@ const present=v=>v!=null&&v!=='';
 const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString().slice(0,10)===v;
 export const canRecoverDate=(fixture,next)=>day(fixture?.date)&&day(next)&&next>fixture.date&&
  !['homeScore','awayScore','pso','winnerSide'].some(k=>present(fixture[k]))&&
- !fixture.postponed&&!fixture.forfeit&&!fixture.cancelled&&!fixture.canceled&&
- !/^(?:finished|full_time|ended|completed|ft|postponed|forfeit|cancelled|canceled|abandoned|awarded|walk[ _-]?over)$/i.test(fixture.status??'')&&
- !/^(?:postponed|forfeit|cancelled|canceled|abandoned|awarded|walk[ _-]?over)$/i.test(fixture.resultType??'');
+ !fixture.forfeit&&!fixture.cancelled&&!fixture.canceled&&
+ !/^(?:finished|full_time|ended|completed|ft|forfeit|cancelled|canceled|abandoned|awarded|walk[ _-]?over)$/i.test(fixture.status??'')&&
+ !/^(?:forfeit|cancelled|canceled|abandoned|awarded|walk[ _-]?over)$/i.test(fixture.resultType??'');
 export function validRecoveryClock(item,date,now=Date.now()){
  const ts=item?.sourceTimestamp;
  if(!day(date)||typeof ts!=='string'||!/(?:Z|[+-]\d{2}:\d{2})$/.test(ts))return false;
@@ -33,4 +33,19 @@ export function explicitRescheduleEvidence(item,fixture,date,{parseDate,normaliz
 export function matchesRecovery(map,fixture,date){
  const proof=map?.get(fixture.id);
  return canRecoverDate(fixture,date)&&proof?.oldDate===fixture.date&&proof?.newDate===date;
+}
+
+export function recoveryStateChanges(fixture){
+ const changes={};
+ if(fixture.postponed===true)changes.postponed=false;
+ if(/^postponed$/i.test(fixture.status??''))changes.status=null;
+ if(/^postponed$/i.test(fixture.resultType??''))changes.resultType=null;
+ return changes;
+}
+export function permitsRecoveryField(map,fixture,field,value){
+ const proof=map?.get(fixture.id);
+ if(!proof||!matchesRecovery(map,fixture,proof.newDate))return false;
+ if(field==='date')return value===proof.newDate;
+ const changes=recoveryStateChanges(fixture);
+ return Object.hasOwn(changes,field)&&changes[field]===value;
 }
