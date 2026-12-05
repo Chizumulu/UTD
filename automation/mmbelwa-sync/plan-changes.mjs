@@ -1,3 +1,4 @@
+import {matchesRecovery} from '../cup-sync/delayed-fixture-recovery.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {matchMmbelwa,indexFixtures} from './strict-match.mjs';
 import {buildTeamRegistry} from './team-registry.mjs';
@@ -101,12 +102,12 @@ function futureSchedule(date,time,now){
  const today=localDate(now);
  return date>today||date===today&&!!time&&localKickoff(date,time)>now;
 }
-export function planMmbelwaChanges(items,cup,{now=Date.now()}={}){
+export function planMmbelwaChanges(items,cup,{now=Date.now(),dateRecoveries}={}){
  if(!Array.isArray(items)||!Number.isFinite(now))throw Error('Invalid dry-run input');
  if(cup?.id!=='mmbelwaCup'||!Number.isSafeInteger(cup.year))throw Error('Expected year-specific Mmbelwa Cup');
  const year=cup.year,registry=buildTeamRegistry();
  const normalized=normalizeItems(items,year);
- const matches=matchMmbelwa(normalized,cup);
+ const matches=matchMmbelwa(normalized,cup,{dateRecoveries});
  const indexed=new Map(indexFixtures(cup,registry).map(x=>[x.id,x]));
  const proposals=[],held=[...matches.held],unchanged=[];
  for(const hit of matches.matched){
@@ -128,9 +129,9 @@ export function planMmbelwaChanges(items,cup,{now=Date.now()}={}){
    if(!hit.bracketScores.every(score)){hold('invalid_final_score');continue;}
    Object.assign(planned,{homeScore:hit.bracketScores[0],awayScore:hit.bracketScores[1]});
    if(hit.penalties)planned.pso=hit.penalties.join(':');
-   if(present(f.date)&&f.date!==date){hold('stored_result_date_conflict');continue;}
+   if(present(f.date)&&f.date!==date&&!matchesRecovery(dateRecoveries,f,date)){hold('stored_result_date_conflict');continue;}
    // Do not rewrite an existing result or its established schedule.
-   if(Object.entries(planned).some(([k,v])=>present(f[k])&&!same(f[k],v))){hold('stored_result_or_schedule_conflict');continue;}
+   if(Object.entries(planned).some(([k,v])=>present(f[k])&&!same(f[k],v)&&!(k==='date'&&matchesRecovery(dateRecoveries,f,date)))){hold('stored_result_or_schedule_conflict');continue;}
   }else{
    if(completed(f)){hold('completed_fixture_protected');continue;}
    if(hit.bracketScores.some(present)||hit.penalties){hold('scheduled_snapshot_contains_score');continue;}
