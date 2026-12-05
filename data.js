@@ -6638,12 +6638,12 @@ const cupTournaments = [
       { labelKo: "1라운드", labelEn: "Round 1", matches: [
         {"id":"mmbelwa-r1-5","home":"Bwabwa United","homeKo":"브와브와 유나이티드","away":"Madede FC","awayKo":"마데데 FC","date":"2026-12-05","venueEn":"Kapando Primary School Ground"},
         {"id":"mmbelwa-r1-1","home":"Chipolopolo Boys FC","homeKo":"치폴로폴로 보이즈 FC","away":"NAD FC","awayKo":"나드 FC","date":"2026-12-05","venueEn":"Thumbi Ground"},
-        {"id":"mmbelwa-r1-3","home":"Kapotolora FC","homeKo":"카포톨로라 FC","away":"Chilumba Barracks FC","awayKo":"칠룸바 배럭스 FC","date":"2026-12-05","venueEn":"Rumphi Stadium"},
-        {"id":"mmbelwa-r1-12","home":"Chipelembe FC","homeKo":"치펠렘베 FC","away":"Lube Masters FC","awayKo":"루베 마스터즈 FC","date":"2026-12-05","venueEn":"Masamba Asiyana Ground"},
+        {"id":"mmbelwa-r1-3","home":"Kapotolora FC","homeKo":"카포톨로라 FC","away":"Chilumba Barracks FC","awayKo":"칠룸바 배럭스 FC","date":"2026-12-05","venueEn":"Rumphi Stadium","homeScore":3,"awayScore":1},
+        {"id":"mmbelwa-r1-12","home":"Chipelembe FC","homeKo":"치펠렘베 FC","away":"Lube Masters FC","awayKo":"루베 마스터즈 FC","date":"2026-12-05","venueEn":"Masamba Asiyana Ground","homeScore":2,"awayScore":2},
         {"id":"mmbelwa-r1-13","home":"Ekwendeni FC","homeKo":"에크웬데니 FC","away":"Vision S Academy","awayKo":"비전 S 아카데미","date":"2026-12-05","venueEn":"Lupaso Ground"},
         {"id":"mmbelwa-r1-15","home":"Kazomba Hardknockers FC","homeKo":"카좀바 하드노커스 FC","away":"Mzimba United FC","awayKo":"음주바 유나이티드 FC","date":"2026-12-05","venueEn":"Kavitowo Primary School Ground"},
         {"id":"mmbelwa-r1-16","home":"Chikaya Rangers FC","homeKo":"치카야 레인저스 FC","away":"Jenda United FC","awayKo":"젠다 유나이티드 FC","date":"2026-12-05","venueEn":"Kazomba Ground"},
-        {"id":"mmbelwa-r1-11","home":"Tough Rangers FC","homeKo":"터프 레인저스 FC","away":"Chihame All Stars FC","awayKo":"치하메 올스타즈 FC","date":"2026-12-05","venueEn":"Chibavi Ground"},
+        {"id":"mmbelwa-r1-11","home":"Tough Rangers FC","homeKo":"터프 레인저스 FC","away":"Chihame All Stars FC","awayKo":"치하메 올스타즈 FC","date":"2026-12-05","venueEn":"Chibavi Ground","homeScore":1,"awayScore":1},
         {"id":"mmbelwa-r1-2","home":"Wovwe Vision FC","homeKo":"워브웨 비전 FC","away":"Thumbi FC","awayKo":"툼비 FC","date":"2026-12-06","venueEn":"Kakuyu Ground"},
         {"id":"mmbelwa-r1-7","home":"Euthini Arrows FC","homeKo":"에우티니 애로우즈 FC","away":"Euthini Veterans FC","awayKo":"에우티니 베테랑스 FC","date":"2026-12-06","venueEn":"Euthini CDSS Ground"},
         {"id":"mmbelwa-r1-8","home":"Chamaliwa FC","homeKo":"차말리와 FC","away":"Chipohlambo/Mpherembe","awayKo":"치폴람보/음페렘베","date":"2026-12-06","venueEn":"Kapando Primary School Ground"},
@@ -6657,7 +6657,7 @@ const cupTournaments = [
         {"id":"mmbelwa-r1-6","home":"Blue Spot FC","homeKo":"블루 스팟 FC","away":"Malidade FC","awayKo":"말리다데 FC"}
       ] },
       { labelKo: "2라운드", labelEn: "Round 2", matches: [
-        {"id":"mmbelwa-r2-1","home":"Chipolopolo Boys FC / NAD FC winner","homeKo":"치폴로폴로 보이즈 FC / 나드 FC 승자","away":"Kapotolora FC / Chilumba Barracks FC winner","awayKo":"카포톨로라 FC / 칠룸바 배럭스 FC 승자","homeWinnerOf":"mmbelwa-r1-1","awayWinnerOf":"mmbelwa-r1-3"},
+        {"id":"mmbelwa-r2-1","home":"Chipolopolo Boys FC / NAD FC winner","homeKo":"치폴로폴로 보이즈 FC / 나드 FC 승자","away":"Kapotolora FC","awayKo":"카포톨로라 FC","homeWinnerOf":"mmbelwa-r1-1","awayWinnerOf":"mmbelwa-r1-3"},
         {"id":"mmbelwa-r2-2","home":"Mzwawa FC / Air Sport FC winner","homeKo":"음즈와와 FC / 에어 스포츠 FC 승자","away":"Wovwe Vision FC / Thumbi FC winner","awayKo":"워브웨 비전 FC / 툼비 FC 승자","homeWinnerOf":"mmbelwa-r1-4","awayWinnerOf":"mmbelwa-r1-2"},
         {"id":"mmbelwa-r2-3","home":"Chamaliwa FC / Chipohlambo/Mpherembe winner","homeKo":"차말리와 FC / 치폴람보/음페렘베 승자","away":"Bwabwa United / Madede FC winner","awayKo":"브와브와 유나이티드 / 마데데 FC 승자","homeWinnerOf":"mmbelwa-r1-8","awayWinnerOf":"mmbelwa-r1-5"},
         {"id":"mmbelwa-r2-4","home":"Blue Spot FC / Malidade FC winner","homeKo":"블루 스팟 FC / 말리다데 FC 승자","away":"Euthini Arrows FC / Euthini Veterans FC winner","awayKo":"에우티니 애로우즈 FC / 에우티니 베테랑스 FC 승자","homeWinnerOf":"mmbelwa-r1-6","awayWinnerOf":"mmbelwa-r1-7"},
