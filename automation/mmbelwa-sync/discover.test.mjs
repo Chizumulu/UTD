@@ -115,10 +115,10 @@ test('confirmed draw has 29 unique fixtures and eight non-overlapping Round 2 ti
   'mmbelwa-r1-8':['2026-12-06','Kapando Primary School Ground'],
   'mmbelwa-r1-4':['2026-12-06','Thazima Ground'],
   'mmbelwa-r1-14':['2026-12-06','Mkondezi Ground'],
-  'mmbelwa-r1-17':['2026-12-06','Kavitowo Ground'],
+  'mmbelwa-r1-17':['2026-12-06','Kavitowo Primary School Ground'],
   'mmbelwa-r1-18':['2026-12-06','Jenda Community Ground'],
   'mmbelwa-r1-19':['2026-12-06','Kazomba Ground'],
-  'mmbelwa-r1-10':['2026-12-06','RTC Ground'],
+  'mmbelwa-r1-10':['2026-12-06','Botanic Ground'],
   'mmbelwa-r1-9':['2026-12-08','Masamba Asiyana Ground']
  });
  assert.equal(match(cup,'mmbelwa-r1-14').time,'15:00');
