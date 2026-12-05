@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
-import {preparePublication,publicationDiagnostics} from './publish-results.mjs';
+import {preparePublication,publicationDiagnostics,reconcileFinalIdentity,auditRegisteredMatchday} from './publish-results.mjs';
 
 const source=readFileSync('data.js','utf8');
 const now=Date.parse('2026-12-06T18:00:00Z');
@@ -60,4 +60,40 @@ test('publication diagnostics identify raw and strict-matching holds without cha
  assert.equal(JSON.stringify(records),before);
  assert.equal(preparePublication(source,[records[1]],{now}).source,source);
  assert.equal(diagnostics.truncated,false);
+});
+
+test('missing final round and date are recovered only with unique registered pair and same-day prior schedule',()=>{
+ const final=report({roundText:null,dateText:null});
+ const schedule=report({status:'scheduled',homeScore:null,awayScore:null,roundText:null},'NRFA Mmbelwa Cup schedule','1002');
+ schedule.sourceTimestamp='2026-12-05T10:00:00Z';
+ const records=[final,schedule],before=JSON.stringify(records);
+ const recovered=reconcileFinalIdentity(source,records);
+ assert.equal(recovered.recovered.length,1);
+ assert.equal(recovered.items[0].structured.matches[0].roundText,'Round 1');
+ assert.equal(recovered.items[0].structured.matches[0].dateText,'2026-12-06');
+ assert.equal(preparePublication(source,records,{now}).decision,'publishable');
+ assert.equal(JSON.stringify(records),before);
+ for(const candidate of [
+  [final],
+  [final,{...schedule,sourceTimestamp:'2026-12-06T17:00:00Z'}],
+  [final,{...schedule,rawUpdateId:final.rawUpdateId}],
+  [final,{...schedule,structured:{...schedule.structured,matches:[{...schedule.structured.matches[0],dateText:'2026-12-07'}]}}],
+  [{...final,sourceTimestamp:'2026-12-07T16:00:00Z'},schedule],
+  [report({roundText:'Round 2',dateText:null}),schedule],
+  [report({roundText:null,dateText:'invalid'}),schedule],
+  [report({roundText:null,dateText:null,internalFixtureId:'mmbelwa-r1-1'}),schedule],
+ ])assert.equal(reconcileFinalIdentity(source,candidate).recovered.length,0);
+ const badRaw={...final,latestObservation:{text:'NRFA Mmbelwa Cup'}};
+ assert.equal(preparePublication(source,[badRaw,schedule],{now}).source,source);
+});
+test('Dec 5 matchday audit uses registered fixture orientation and hides raw post words',()=>{
+ const row=report({homeTeam:'Chilumba Barracks FC',awayTeam:'Kapotolora FC',dateText:null,roundText:null,homeScore:2,awayScore:1},'FT NRFA Mmbelwa Cup\nChilumba Barracks FC 2-1 Kapotolora FC\nPrivateExample','1009');
+ row.sourceTimestamp='2026-12-05T16:00:00Z';
+ const audit=auditRegisteredMatchday(source,[row],now);
+ assert.equal(audit.rows.length,8);
+ const result=audit.rows.find(r=>r.fixtureId==='mmbelwa-r1-3');
+ assert.deepEqual(result.finalsFound[0].score,[1,2]);
+ assert.equal(result.finalsFound[0].reason,'missing_exact_cup_heading');
+ assert.ok(!JSON.stringify(audit).includes('PrivateExample'));
+ assert.equal(audit.rows.filter(r=>r.finalsFound.length).length,1);
 });
