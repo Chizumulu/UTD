@@ -1543,7 +1543,7 @@ try{
      const name=(m,s)=>ko?(m[s+'Ko']||m[s]):m[s];
      const first=cup.rounds.find(r=>r.labelEn==='Round 1').matches,playoff=cup.rounds.flatMap(r=>r.matches).find(m=>m.id==='mmbelwa-playoff-r1');
      const slots=(m,s)=>{if(m[s+'WinnerOf']===playoff.id)return {name:ko?'플레이오프 1R 승자':'Play-off R1 winner',candidates:['home','away'].map(side=>name(playoff,side))};const i=first.findIndex(f=>f.id===m[s+'WinnerOf']);return i<0?{name:name(m,s),candidates:[]}:{name:'Game '+(i+1)+(ko?' 승자':' winner'),candidates:['home','away'].map(side=>name(first[i],side))};};
-     return {rounds:cup.rounds.map(r=>({label:ko?r.labelKo:r.labelEn,labelEn:r.labelEn,matches:r.matches.map(m=>({id:m.id,date:m.date??null,time:m.time??null,score:m.homeScore!=null&&m.awayScore!=null?[m.homeScore,m.awayScore]:null,winner:cupWinnerSide(m),names:['home','away'].map(s=>slots(m,s).name),slots:['home','away'].map(s=>slots(m,s)),leagueLogo:[m.home,m.away].map(n=>Boolean(leagueData.find(t=>t.nameEn===n)?.logoSrc))}))})),refs:cup.rounds.find(r=>r.labelEn==='Round 2').matches.map(m=>[m.homeWinnerOf,m.awayWinnerOf])};
+     return {rounds:cup.rounds.map(r=>({label:ko?r.labelKo:r.labelEn,labelEn:r.labelEn,matches:r.matches.map(m=>({id:m.id,date:m.date??null,time:m.time??null,postponed:!!m.postponed,cancelled:!!(m.cancelled||m.canceled),forfeit:!!m.forfeit,score:m.homeScore!=null&&m.awayScore!=null?[m.homeScore,m.awayScore]:null,winner:cupWinnerSide(m),names:['home','away'].map(s=>slots(m,s).name),slots:['home','away'].map(s=>slots(m,s)),leagueLogo:[m.home,m.away].map(n=>Boolean(leagueData.find(t=>t.nameEn===n)?.logoSrc))}))})),refs:cup.rounds.find(r=>r.labelEn==='Round 2').matches.map(m=>[m.homeWinnerOf,m.awayWinnerOf])};
     });
     const expectedRound=label=>{const r=expected.rounds.find(r=>r.labelEn===label);assert.ok(r,'missing round '+label);return r;};
     const expectedMatch=id=>{const m=expected.rounds.flatMap(r=>r.matches).find(m=>m.id===id);assert.ok(m,'missing fixture '+id);return m;};
@@ -1654,6 +1654,7 @@ try{
      else if(!source.winner){
       const when=(source.date||'TBD')+(source.time||'');
       if(source.time)assert.ok(shown.mid.startsWith(when),'registered kickoff '+source.id);
+      else if(source.date&&!source.postponed&&!source.cancelled&&!source.forfeit) assert.equal(shown.mid,source.date+'15:00 | 22:00 KST','default CAT and KST kickoff '+source.id);
       else assert.equal(shown.mid,when,'registered date or TBD '+source.id);
      }
     }

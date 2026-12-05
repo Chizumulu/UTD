@@ -39,3 +39,28 @@ test('popup keeps unlimited relevant matches, at most three league-only cups, an
  const rows=[{id:'l'},...Array.from({length:5},(_,i)=>({id:'r'+i,cupPriority:1})),...Array.from({length:5},(_,i)=>({id:'s'+i,cupPriority:2})),{id:'x',cupPriority:3},{id:'c',club:true,cupPriority:0},{id:'l2'}];
  assert.equal(Array.from(selectChitekoPopupRows(rows),m=>m.id).join(','),'c,r0,r1,r2,r3,r4,s0,s1,s2,l,l2');
 });
+
+const defaultStart=src.indexOf('  function mmbelwaDisplayKickoff(');
+const defaultEnd=src.indexOf('  // Display-only cup defaults.',defaultStart);
+assert.ok(defaultStart>=0&&defaultEnd>defaultStart);
+const displayKickoff=vm.runInNewContext(src.slice(defaultStart,defaultEnd)+'\n mmbelwaDisplayKickoff',{cupWinnerSide:m=>m.winnerSide||''});
+test('all dated scheduled Mmbelwa fixtures default to 22:00 KST without mutating source',()=>{
+ const m={date:'2026-12-05',home:'Other FC',away:'Another FC'};
+ assert.equal(displayKickoff('mmbelwaCup',m),'15:00');
+ assert.equal(new Date(m.date+'T15:00:00+02:00').toISOString().slice(11,16),'13:00');
+ assert.equal(new Date(Date.parse(m.date+'T15:00:00+02:00')+9*3600000).toISOString().slice(11,16),'22:00');
+ assert.equal(m.time,undefined);
+ assert.equal(displayKickoff('mmbelwaCup',{...m,time:'14:00'}),'14:00');
+ assert.equal(displayKickoff('faCup2627',m),undefined);
+});
+test('missing date, postponed, cancelled and completed fixtures retain recorded times',()=>{
+ const m={date:'2026-12-05'};
+ for(const fixture of [{},{...m,postponed:true},{...m,canceled:true},{...m,cancelled:true},{...m,forfeit:true},{...m,homeScore:2,awayScore:0},{...m,winnerSide:'home'}]){
+  assert.equal(displayKickoff('mmbelwaCup',fixture),undefined);
+ }
+});
+test('scoreboard and cup fixture display use the same Mmbelwa time default',()=>{
+ assert.ok(src.includes('const displayTime = mmbelwaDisplayKickoff(cup.id, cm);'));
+ assert.ok(src.includes('kickoffDate: cm.date, kickoffTime: displayTime,'));
+ assert.ok(src.includes("cup.id === 'mmbelwaCup' ? mmbelwaDisplayKickoff(cup.id, m)"));
+});

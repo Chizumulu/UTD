@@ -906,6 +906,14 @@
     return { cls: home ? 'home' : 'away', label: home ? (isKorean ? '홈' : en[0]) : (isKorean ? '원정' : en[1]) };
   }
 
+  // M'mbelwa display convention: 15:00 CAT = 22:00 KST, not a confirmed kickoff.
+  function mmbelwaDisplayKickoff(cupId, m) {
+    if (m.time || cupId !== 'mmbelwaCup' || !m.date ||
+        m.postponed || m.cancelled || m.canceled || m.forfeit ||
+        (m.homeScore != null && m.awayScore != null) || cupWinnerSide(m)) return m.time;
+    return '15:00';
+  }
+
   // Display-only cup defaults. Keep registered facts (including news automation) unchanged.
   function getDisplayCups() {
     const venues = new Map();
@@ -924,7 +932,8 @@
           const venueKo = m.venueKo || venues.get(venueKey(m.venueEn)) || m.venueEn;
           const mine = isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo);
           const finished = (m.homeScore != null && m.awayScore != null) || cupWinnerSide(m);
-          const time = m.time || (mine && m.date && !m.postponed && !finished ? '15:00' : m.time);
+          const time = cup.id === 'mmbelwaCup' ? mmbelwaDisplayKickoff(cup.id, m) :
+            m.time || (mine && m.date && !m.postponed && !finished ? '15:00' : m.time);
           return { ...m, venueKo, time };
         })
       }))
@@ -23276,7 +23285,7 @@
         <span class="mc-info-status" aria-live="polite">${matchStatusBadge(state, '')}</span>
       </header>
       <dl class="mc-info-grid">
-        <div><dt>${svgIcon('calendar')}<span>${text('경기일시', 'Kickoff')}</span></dt>${matchCompareDateHtml(postponed ? '' : fixture.kickoffDate, fixture.kickoffTime)}</div>
+        <div><dt>${svgIcon('calendar')}<span>${text('경기일시', 'Kickoff')}</span></dt>${matchCompareDateHtml(postponed ? '' : fixture.kickoffDate, mmbelwaDisplayKickoff(fixture.cupId, {...fixture, date:fixture.kickoffDate, time:fixture.kickoffTime}))}</div>
         <div><dt>${svgIcon('stadium')}<span>${text('경기장', 'Venue')}</span></dt><dd><span class="mc-info-value">${escapeHtml(venueName)}</span><span class="mc-info-sub">${venueType[side]}</span></dd></div>
         <div class="mc-info-weather"><dt>${svgIcon('cloud')}<span>${text('경기 날씨', 'Match weather')}</span></dt><dd><span class="mc-info-value" data-match-forecast aria-live="polite">${text('미확인', 'Unconfirmed')}</span><span class="mc-info-sub">${text('킥오프 기준', 'At kickoff')}</span></dd></div>
       </dl>
@@ -25356,7 +25365,7 @@
       });
     });
     // 컵대회 오늘 경기: 홈/원정 팀이 모두 정해진 경기만, 날짜(date)가 오늘(KST)인 것을 담습니다.
-    // 치유 컵 경기의 미제공 시간은 표시용 15:00 CAT이며 연기 경기는 제외합니다.
+    // 음벨와컵의 날짜가 있는 예정 경기의 미제공 시간은 표시용 15:00 CAT (22:00 KST).
     try {
       const cups = typeof getCups === 'function' ? (scoreboard ? getCups() : getDisplayCups()) : [];
       cups.forEach(function(cup) {
@@ -25368,7 +25377,8 @@
             if (!scoreboard && !isMatchdayCupTeam(cm.home, cm.homeKo) && !isMatchdayCupTeam(cm.away, cm.awayKo)) return;
             const hasScore = typeof cm.homeScore === 'number' && typeof cm.awayScore === 'number';
             if ((cm.postponed && !hasScore) || (scoreboard && (cm.cancelled || cm.canceled))) return;
-            const ms = kickoffUTCMillis(cm.date, cm.time);
+            const displayTime = mmbelwaDisplayKickoff(cup.id, cm);
+            const ms = kickoffUTCMillis(cm.date, displayTime);
             if ((ms ? kstDateKey(ms) : cm.date) !== dateKey) return;
             const id = 'cup|' + cup.id + '|' + cm.home + '|' + cm.away + '|' + cm.date;
             if (seen.has(id)) return;
@@ -25382,7 +25392,7 @@
               m: {
                 homeEn: cm.home, homeKo: koOf(cm.home, cm.homeKo),
                 awayEn: cm.away, awayKo: koOf(cm.away, cm.awayKo),
-                kickoffDate: cm.date, kickoffTime: cm.time,
+                kickoffDate: cm.date, kickoffTime: displayTime,
                 homeScore: cm.homeScore, awayScore: cm.awayScore,
                 winnerSide: cm.winnerSide, forfeit: cm.forfeit, pso: cm.pso
               },

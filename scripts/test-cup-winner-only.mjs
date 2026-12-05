@@ -67,7 +67,7 @@ assert.ok(reschedule.held.some(x=>x.reason==='fixture_already_completed'));
 console.log('FA Cup stored winner protection and later score enrichment tests passed');
 
 const app=readFileSync('app.js','utf8');
-const helper=app.slice(app.indexOf('  function getDisplayCups() {'),app.indexOf('  function getSelectedCup() {'));
+const helper=app.slice(app.indexOf('  function mmbelwaDisplayKickoff('),app.indexOf('  function getSelectedCup() {'));
 const known={nameEn:'Maganga Ground',nameKo:'마강가 그라운드'};
 const mine='Chizumulu United FC';
 const base={home:'Chintheche United FC',away:mine,date:'2026-12-06',venueEn:'Maganga Ground'};
@@ -81,7 +81,8 @@ for(const cup of display){
  const m=cup.rounds.find(r=>r.labelEn==='Round 1').matches;
  assert.equal(m[0].venueKo,'마강가 그라운드');assert.equal(m[0].time,'15:00');
  assert.equal(m[1].time,'14:30');
- for(const i of [2,3,4,5,10])assert.equal(m[i].time,undefined);
+ assert.equal(m[2].time,cup.id==='mmbelwaCup'?'15:00':undefined);
+ for(const i of [3,4,5,10])assert.equal(m[i].time,undefined);
  assert.equal(m[6].venueKo,'Unregistered Ground');assert.equal(m[7].venueKo,'공식 표기');
  assert.equal(m[8].venueKo,'마강가 그라운드');assert.equal(m[9].venueKo,'옛 그라운드');
  assert.equal(m[0].venueEn,'Maganga Ground');assert.equal(base.time,undefined);assert.equal(base.venueKo,undefined);
