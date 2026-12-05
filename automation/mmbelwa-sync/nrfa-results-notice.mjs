@@ -1,6 +1,9 @@
 // Exact NRFA results-list grammar observed in user-supplied Dec 5 notice.
 // Parse the raw notice independently; production callers must also validate each structured API row.
 import {buildTeamRegistry} from './team-registry.mjs';
+import {competitionGate} from './competition-gate.mjs';
+import {roundKey} from './strict-match.mjs';
+import {parseMmbelwaDate} from './plan-changes.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 const norm=v=>String(v??'').normalize('NFKC').replace(/(\d)\uFE0F?\u20E3/g,'$1').replace(/[’']/g,'').replace(/[–—➖]/g,'-').replace(/[\u200b-\u200d\u2060\ufeff]/g,'').replace(/[*_]/g,'').trim();
 export const isNrfaResultsNotice=text=>typeof text==='string'&&/^#?NRFA MMBELWA CUP$/i.test(norm(text.split(/\r?\n/).find(l=>norm(l))??''));
@@ -61,4 +64,43 @@ export function previewNrfaResultsNotice(source,text){
   }
  }
  return {...safe,decision:'preview',rows,advancement,unreported:Array.from(fixtures.filter(f=>f.date===date&&!seen.has(f.id)),f=>f.id)};
+}
+
+// Validate every row against the structured API observation. For source format
+// (regulation) PK-PK (regulation), the observed API currently puts PK in
+// homeScore/awayScore and omits pso. Never accept a third score interpretation.
+export function reconcileNrfaNotice(source,item){
+ const preview=previewNrfaResultsNotice(source,item?.latestObservation?.text);
+ const fail=reason=>({decision:'held',reason,rows:[]});
+ if(preview.decision!=='preview')return fail(preview.reason);
+ const matches=item?.structured?.matches;
+ if(!Array.isArray(matches)||matches.length!==preview.rows.length)return fail('notice_structured_count_mismatch');
+ const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup'),registry=buildTeamRegistry();
+ const fixtures=cup.rounds.flatMap(r=>(r.matches??[]).map(f=>({f,round:r.labelEn})));
+ const used=new Set(),rows=[];
+ for(const [index,m] of matches.entries()){
+  if(!m||!['full_time','finished','ended'].includes(m.status)||competitionGate(item,m))return fail('notice_structured_status_or_competition');
+  const h=registry.resolve(m.homeTeam)?.id,a=registry.resolve(m.awayTeam)?.id;
+  const hits=preview.rows.filter(row=>{
+   const {f}=fixtures.find(x=>x.f.id===row.fixtureId);
+   const fh=registry.resolve(f.home)?.id,fa=registry.resolve(f.away)?.id;
+   return h&&a&&h!==a&&((h===fh&&a===fa)||(h===fa&&a===fh));
+  });
+  if(hits.length!==1||used.has(hits[0].fixtureId))return fail('notice_structured_pair_mismatch');
+  const row=hits[0],{f,round}=fixtures.find(x=>x.f.id===row.fixtureId);
+  if(round!=='Round 1'||m.internalFixtureId&&m.internalFixtureId!==f.id||m.roundText&&roundKey(m.roundText)!==roundKey(round)||m.dateText&&parseMmbelwaDate(m.dateText,cup.year)!==row.date)return fail('notice_structured_identity_mismatch');
+  const at=Date.parse(item.sourceTimestamp??'');
+  if(!Number.isFinite(at)||!/(?:Z|[+-]\d{2}:\d{2})$/.test(item.sourceTimestamp)||new Date(at+7200000).toISOString().slice(0,10)!==row.date)return fail('notice_publication_date_unverified');
+  const reverse=h!==registry.resolve(f.home)?.id,orient=p=>reverse?[p[1],p[0]]:p;
+  const scores=orient(row.regulation),pk=row.penalties?orient(row.penalties):null;
+  const same=p=>!!p&&m.homeScore===p[0]&&m.awayScore===p[1];
+  if(m.pso!=null&&m.pso!==''&&(!pk||!same(scores)||String(m.pso).replace(/\s/g,'').replace('-',':')!==pk.join(':')))return fail('notice_structured_penalties_conflict');
+  if(!same(scores)&&!(pk&&same(pk)&&(m.pso==null||m.pso==='')))return fail('notice_structured_score_conflict');
+  if(m.venue&&f.venueEn&&norm(m.venue).toLowerCase()!==norm(f.venueEn).toLowerCase())return fail('notice_structured_venue_conflict');
+  used.add(f.id);
+  // Only result identity and result fields, no player or guessed scheduling data.
+  rows.push({index,fixtureId:f.id,regulation:row.regulation,penalties:row.penalties,
+   match:{homeTeam:m.homeTeam,awayTeam:m.awayTeam,competitionCode:m.competitionCode,competition:m.competition,status:'full_time',dateText:row.date,roundText:round,internalFixtureId:f.id,homeScore:scores[0],awayScore:scores[1],...(pk?{pso:pk.join(':')}:{})}});
+ }
+ return {decision:'verified',rows,preview};
 }
