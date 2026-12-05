@@ -1,4 +1,4 @@
-import {matchesRecovery} from '../cup-sync/delayed-fixture-recovery.mjs';
+import {permitsRecoveryField} from '../cup-sync/delayed-fixture-recovery.mjs';
 import {createHash} from 'node:crypto';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {planMmbelwaWithAdvancement} from './plan-advancement.mjs';
@@ -18,7 +18,7 @@ const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const present=v=>v!==null&&v!==undefined&&v!=='';
 const fixtureMap=c=>new Map(c.rounds.flatMap(r=>r.matches).map(f=>[f.id,f]));
 const cupOf=s=>readSeoData(s).cupTournaments.find(c=>c.id==='mmbelwaCup');
-const RESULT_FIELDS=new Set(['date','time','venueEn','homeScore','awayScore','pso']);
+const RESULT_FIELDS=new Set(['date','time','venueEn','homeScore','awayScore','pso','postponed','status','resultType']);
 const ADV_FIELDS=new Set(['home','away','homeKo','awayKo']);
 const timestamp=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(s)?Date.parse(s):NaN;
 const envelope=(ledger,extra={})=>({mode:'dry_run',writeAllowed:false,requiresSchemaVerification:true,queuePolicy:QUEUE_POLICY,nextLedger:ledger,...extra});
@@ -111,7 +111,7 @@ export function planProtectedSync(source,items,{ledger,now=Date.now(),dateRecove
   // With no verified provenance, every populated schedule value is manual.
   // Even a valid reschedule notice needs review; never claim ownership merely
   // because a previous candidate was observed in main.
-  if(RESULT_FIELDS.has(field)&&present(p.before[field])&&p.before[field]!==value&&!(field==='date'&&matchesRecovery(dateRecoveries,fixtureMap(cup).get(p.fixtureId),value)))held.push({fixtureId:p.fixtureId,field,reason:'manual_existing_value_protected'});
+  if(RESULT_FIELDS.has(field)&&present(p.before[field])&&p.before[field]!==value&&!permitsRecoveryField(dateRecoveries,fixtureMap(cup).get(p.fixtureId),field,value))held.push({fixtureId:p.fixtureId,field,reason:'manual_existing_value_protected'});
  }
  // A previously observed target is not proof of automated ownership. If
  // a human later clears or changes one of its fields, do not restore it.
