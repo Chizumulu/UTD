@@ -33,7 +33,7 @@ export function previewNrfaResultsNotice(source,text){
   if(!pk&&!plain)return reject('unrecognized_score_format');
   const h=registry.resolve(pk?pk[1]:plain[1]),a=registry.resolve(pk?pk[6]:plain[4]);
   if(!h||!a||h.id===a.id)return reject('unknown_team');
-  const hits=fixtures.filter(f=>f.date===date&&!f.postponed&&!f.forfeit&&!f.cancelled&&!f.canceled&&((registry.resolve(f.home)?.id===h.id&&registry.resolve(f.away)?.id===a.id)||(registry.resolve(f.home)?.id===a.id&&registry.resolve(f.away)?.id===h.id)));
+  const hits=fixtures.filter(f=>f.date===date&&!f.postponed&&!f.cancelled&&!f.canceled&&((registry.resolve(f.home)?.id===h.id&&registry.resolve(f.away)?.id===a.id)||(registry.resolve(f.home)?.id===a.id&&registry.resolve(f.away)?.id===h.id)));
   if(hits.length!==1||seen.has(hits[0].id))return reject('ambiguous_or_duplicate_fixture');
   const f=hits[0],reverse=registry.resolve(f.home)?.id!==h.id,orient=p=>reverse?[p[1],p[0]]:p;
   const regulation=orient(pk?[Number(pk[2]),Number(pk[5])]:[Number(plain[2]),Number(plain[3])]);
@@ -43,8 +43,7 @@ export function previewNrfaResultsNotice(source,text){
   if(raw[3]&&f.venueEn&&norm(raw[3]).toLowerCase()!==norm(f.venueEn).toLowerCase())return reject('venue_conflict');
   const deciding=penalties??regulation,winnerSide=deciding[0]===deciding[1]?null:deciding[0]>deciding[1]?'home':'away';
   if(f.winnerSide&&f.winnerSide!==winnerSide)return reject('stored_winner_conflict');
-  const specialReview=!penalties&&Math.max(...regulation)===3&&Math.min(...regulation)===0;
-  rows.push({fixtureId:f.id,date,regulation,penalties,winnerSide,winner:winnerSide?f[winnerSide]:null,review:specialReview?'three_nil_requires_scorer_or_forfeit_check':null});
+  rows.push({fixtureId:f.id,date,regulation,penalties,winnerSide,winner:winnerSide?f[winnerSide]:null});
   seen.add(f.id);
  }
  const advancement=[];
