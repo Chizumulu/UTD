@@ -915,7 +915,7 @@
     const norm = v => String(v ?? '').normalize('NFKC').replace(/(\d)\uFE0F?\u20E3/g, '$1').replace(/[’']/g, '').replace(/[*_]/g, '').replace(/[–—➖]/g, '-').replace(/\s+/g, ' ').trim().toLowerCase();
     const team = v => norm(v).replace(/\b(?:football club|fc)\b/g, '').replace(/\butd\b/g, 'united').replace(/\s+/g, ' ').trim();
     const cupCode = v => {
-      const code = norm(v).replace(/[\s_-]+/g, '_');
+      const code = String(v ?? '').normalize('NFKC').trim().toLowerCase().replace(/[\s_-]+/g, '_');
       if (['mmbelwa_cup', 'nrfa_mmbelwa_cup'].includes(code)) return 'mmbelwaCup';
       if (['presidential_fa_cup', 'fam_presidential_fa_cup', 'fa_cup_presidential'].includes(code)) return 'faCup2627';
       return null;
