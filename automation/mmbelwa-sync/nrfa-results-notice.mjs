@@ -58,5 +58,5 @@ export function previewNrfaResultsNotice(source,text){
    if(current!==row.winner)advancement.push({fixtureId:t.id,side,team:row.winner});
   }
  }
- return {...safe,decision:'preview',rows,advancement,unreported:fixtures.filter(f=>f.date===date&&!seen.has(f.id)).map(f=>f.id)};
+ return {...safe,decision:'preview',rows,advancement,unreported:Array.from(fixtures.filter(f=>f.date===date&&!seen.has(f.id)),f=>f.id)};
 }
