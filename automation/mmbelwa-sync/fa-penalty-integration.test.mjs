@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {planResults} from '../cup-sync/plan-results.mjs';
+import {planSchedule} from '../cup-sync/plan-schedule.mjs';
 const cup=()=>({id:'faCup2627',year:2026,rounds:[{labelEn:'Play-off 1',matches:[{id:'north-test-1',home:'Alpha FC',away:'Beta FC',date:'2026-12-06'}]},{labelEn:'Play-off 2',matches:[{id:'north-test-2',home:'Gamma FC',away:'Alpha FC / Beta FC winner',awayWinnerOf:'north-test-1'}]}]});
 const item=(id,m={},text='Presidential FA Cup Northern Region')=>({rawUpdateId:id,latestObservation:{text},structured:{competition:{code:'presidential_fa_cup'},matches:[{homeTeam:'Alpha FC',awayTeam:'Beta FC',roundText:'Play-off 1',dateText:'2026-12-06',status:'finished',homeScore:0,awayScore:0,...m}]}});
 const preview=(rows,c=cup())=>planResults(rows,c);
@@ -62,4 +63,27 @@ test('FA late final requires explicit old/new date and same fixture evidence, no
  assert.equal(planResults([bad,report],cup(),{now}).proposals.length,0);
  const replay=cup();Object.assign(feeder(replay),out.proposals[0].changes);
  assert.equal(planResults([notice,report],replay,{now}).proposals.length,0);
+});
+
+test('FA postponed fixture: exact reschedule restores schedule or later result, without touching cancelled or completed fixtures',()=>{
+ const now=Date.parse('2026-12-07T18:00:00Z');
+ const c=cup();Object.assign(feeder(c),{postponed:true,status:'postponed'});
+ const notice=item('notice',{dateText:'2026-12-08',status:'scheduled',homeScore:null,awayScore:null},'Presidential FA Cup Northern Region\nFixture rescheduled: Alpha FC vs Beta FC from 2026-12-06 to 2026-12-08');
+ notice.sourceTimestamp='2026-12-07T16:00:00Z';
+ notice.structured.facts=[{type:'notice',data:{notice_type:'schedule_change',field:'date',subject:'Alpha FC vs Beta FC',old_value:'2026-12-06',new_value:'2026-12-08'}}];
+ const scheduled=planSchedule([notice],c,{},now);
+ assert.equal(scheduled.proposals.length,1,JSON.stringify(scheduled));
+ assert.deepEqual(scheduled.proposals[0].changes,{date:'2026-12-08',postponed:false,status:null});
+ const report=item('final',{dateText:'2026-12-08',homeScore:1,awayScore:2});
+ report.sourceTimestamp='2026-12-08T16:00:00Z';
+ const later=Date.parse('2026-12-08T18:00:00Z');
+ const out=planResults([notice,report],c,{now:later});
+ assert.equal(out.proposals.length,1,JSON.stringify(out));
+ assert.deepEqual(out.proposals[0].changes,{date:'2026-12-08',postponed:false,status:null,homeScore:1,awayScore:2});
+ assert.equal(out.proposals[0].winner,'Beta FC');
+ assert.equal(planResults([report],c,{now:later}).proposals.length,0);
+ const wrong=structuredClone(notice);wrong.latestObservation.text=wrong.latestObservation.text.replace('Alpha FC','Wrong FC');
+ assert.equal(planSchedule([wrong],c,{},now).proposals.length,0);
+ const cancelled=structuredClone(c);feeder(cancelled).cancelled=true;
+ assert.equal(planResults([notice,report],cancelled,{now:later}).proposals.length,0);
 });
