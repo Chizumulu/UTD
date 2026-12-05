@@ -1,3 +1,4 @@
+import {matchesRecovery} from '../cup-sync/delayed-fixture-recovery.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {buildTeamRegistry} from './team-registry.mjs';
 
@@ -69,7 +70,7 @@ export function indexFixtures(cup,registry=buildTeamRegistry()){
  for(const id of map.keys())resolve(id);
  return [...map.keys()].map(id=>cache.get(id));
 }
-export function matchMmbelwa(items,cup){
+export function matchMmbelwa(items,cup,{dateRecoveries}={}){
  if(!Array.isArray(items))throw Error('Expected API items array');
  const registry=buildTeamRegistry(),fixtures=indexFixtures(cup,registry);
  const grouped=new Map(),held=[];
@@ -106,7 +107,7 @@ export function matchMmbelwa(items,cup){
     penalties=reversed?[p[1],p[0]]:p;
    }
    if(present(m.dateText)&&typeof m.dateText!=='string'||present(m.timeText)&&typeof m.timeText!=='string'||present(m.venue)&&typeof m.venue!=='string'){hold('invalid_schedule_field');continue;}
-   if(final&&f.fixture.date&&m.dateText&&m.dateText!==f.fixture.date){hold('result_date_requires_review');continue;}
+   if(final&&f.fixture.date&&m.dateText&&m.dateText!==f.fixture.date&&!matchesRecovery(dateRecoveries,f.fixture,m.dateText)){hold('result_date_requires_review');continue;}
    if(final&&[f.fixture.homeScore,f.fixture.awayScore].some(present)&&
     (f.fixture.homeScore!==scores[0]||f.fixture.awayScore!==scores[1])){hold('stored_score_conflict');continue;}
    if(final&&present(f.fixture.pso)&&(!penalties||shootout(f.fixture.pso)?.join(':')!==penalties.join(':'))){hold('stored_shootout_conflict');continue;}
