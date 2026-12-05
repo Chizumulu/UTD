@@ -22,7 +22,7 @@ function apply(source,proposals){
   if(match?.type!=='ObjectExpression')throw Error('Invalid fixture location');
   const additions=[];
   for(const [k,v] of Object.entries(p.changes)){
-   if(!['date','time','venueEn','venueType','haConfirmed','homeScore','awayScore','pso'].includes(k))throw Error('Unexpected field '+k);
+   if(!['date','time','venueEn','venueType','haConfirmed','homeScore','awayScore','pso','winnerSide'].includes(k))throw Error('Unexpected field '+k);
    const old=prop(match,k);
    if(old){if(old.type!=='Literal')throw Error('Nonliteral field');edits.push([old.start,old.end,JSON.stringify(v)]);}
    else additions.push(k+': '+JSON.stringify(v));
