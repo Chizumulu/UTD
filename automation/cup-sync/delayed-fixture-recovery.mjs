@@ -16,7 +16,7 @@ export function validRecoveryClock(item,date,now=Date.now()){
 // as well as the structured old/new pair. A final report alone without a
 // verified date heading or explicit notice may not move a registered fixture.
 export function explicitRescheduleEvidence(item,fixture,date,{parseDate,normalizeTeam,now=Date.now()}){
- if(!canRecoverDate(fixture,date)||!validRecoveryClock(item,date,now))return false;
+ if(!canRecoverDate(fixture,date)||!validRecoveryClock(item,fixture.date,now))return false;
  const raw=String(item?.latestObservation?.text??'').normalize('NFKC');
  if(!/\b(?:fixture|match)\s+(?:re\s*[-–]?\s*schedul\w*|change|update)\b/i.test(raw))return false;
  const dates=raw.match(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[-/ ](?:\d{1,2}|[A-Za-z]{3,9})[-/ ,]+\d{4})\b/g)??[];
