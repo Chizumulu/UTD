@@ -3,6 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
+import {auditPenaltySessions} from './penalty-session-audit.mjs';
 import {collectPagination} from './pagination-audit.mjs';
 import {competitionGate} from './competition-gate.mjs';
 import {matchMmbelwaFromSource,indexFixtures,roundKey} from './strict-match.mjs';
@@ -222,6 +223,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const log=execFileSync('git',['log','--format=%B','--grep=^'+trailer,'HEAD'],{encoding:'utf8'});
   const history=new Set(log.split(/\r?\n/).filter(l=>l.startsWith(trailer)).flatMap(l=>l.slice(trailer.length).split(',')));
   const items=[...new Map(collection.pages.flatMap(p=>p.items).map(i=>[String(i.rawUpdateId),i])).values()];
+  // PR-only read-only diagnostics reuse the existing bounded collection.
+  if(!apply)console.log(JSON.stringify(auditPenaltySessions(items,readSeoData(source).cupTournaments)));
   const result=preparePublication(source,items,{history});
   console.log(JSON.stringify({decision:result.decision,reason:result.reason,pages:collection.pages.length,items:items.length,fields:result.fields}));
   try{console.log(JSON.stringify({event:'mmbelwa_publication_diagnostics',...publicationDiagnostics(source,items)}));
