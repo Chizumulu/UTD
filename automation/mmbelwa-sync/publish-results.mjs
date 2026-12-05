@@ -185,7 +185,7 @@ function patchFixtures(source,transaction){
 // Only exact, independently parsed official notices may supersede an older
 // identical regulation result. A competing score or penalty result stays in
 // the existing conflict checks. Raw observation and source indexes are intact.
-export function reconcileOfficialNotices(source,items){
+export function reconcileOfficialNotices(source,items,{now=Date.now()}={}){
  const registry=buildTeamRegistry(),official=new Map(),audit=[],verified=new Map();
  const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
  const fixtures=indexFixtures(cup,registry);
@@ -198,8 +198,8 @@ export function reconcileOfficialNotices(source,items){
   if(!isNrfaResultsNotice(item?.latestObservation?.text))continue;
   const id=String(item.rawUpdateId??'');
   if(!id||counts.get(id)!==1)continue;
-  const result=reconcileNrfaNotice(source,item);
-  audit.push({source:id,decision:result.decision,reason:result.reason??null,rows:result.rows.map(r=>({fixtureId:r.fixtureId,regulation:r.regulation,penalties:r.penalties}))});
+  const result=reconcileNrfaNotice(source,item,{now});
+  audit.push({source:id,decision:result.decision,reason:result.reason??null,rows:result.rows.map(r=>({fixtureId:r.fixtureId,regulation:r.regulation,penalties:r.penalties,...(r.dateRecovery?{dateRecovery:r.dateRecovery}:{})}))});
   if(result.decision!=='verified')continue;
   verified.set(id,new Map(result.rows.map(r=>[r.index,r.match])));
   for(const r of result.rows){
@@ -229,12 +229,17 @@ export function reconcileOfficialNotices(source,items){
    return m;
   })}};
  });
- return {items:output,verifiedIds,audit,superseded};
+ const dateRecoveries=new Map();
+ for(const [fixtureId,rows] of official){
+  const proofs=rows.filter(r=>r.dateRecovery).map(r=>r.dateRecovery);
+  if(proofs.length&&proofs.length===rows.length&&proofs.every(p=>exact(p,proofs[0])))dateRecoveries.set(fixtureId,proofs[0]);
+ }
+ return {items:output,verifiedIds,audit,superseded,dateRecoveries};
 }
 export function preparePublication(source,items,{history=new Set(),now=Date.now()}={}){
  const trusted=new Set();
  const reconciled=reconcileFinalIdentity(source,items);
- const official=reconcileOfficialNotices(source,reconciled.items);
+ const official=reconcileOfficialNotices(source,reconciled.items,{now});
  const filtered=official.items.flatMap(item=>{
   const matches=item?.structured?.matches;
   if(!Array.isArray(matches))return [];
@@ -246,7 +251,7 @@ export function preparePublication(source,items,{history=new Set(),now=Date.now(
   return rows.some(Boolean)?[{...item,structured:{...item.structured,matches:rows}}]:[];
  });
  if(!trusted.size)return {decision:'no_corroborated_final',source,fields:[]};
- const plan=planProtectedSync(source,filtered,{now});
+ const plan=planProtectedSync(source,filtered,{now,dateRecoveries:official.dateRecoveries});
  if(plan.decision!=='candidate')return {decision:plan.decision,reason:plan.reason,source,fields:[]};
  const refs=plan.transaction.evidence;
  if(!refs.length||refs.some(e=>{
