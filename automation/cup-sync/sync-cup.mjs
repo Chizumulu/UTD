@@ -45,9 +45,10 @@ export function resolveCupParticipants(cup){
   }
   if(!f.id||f.postponed)continue;
   const a=f.homeScore,b=f.awayScore;
-  if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a<0||b<0)continue;
-  let side=a>b?'home':b>a?'away':null;
-  if(!side&&!f.forfeit&&!/^(forfeit|walk[ _-]?over|awarded)$/i.test(f.resultType??'')){const p=String(f.pso??'').match(/^(\d+):(\d+)$/);if(p&&Number(p[1])!==Number(p[2]))side=Number(p[1])>Number(p[2])?'home':'away';}
+  const valid=Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>=0&&b>=0;
+  let side=valid?(a>b?'home':b>a?'away':null):null;
+  if(!side&&valid){const p=String(f.pso??'').match(/^(\d+):(\d+)$/);if(p&&Number(p[1])!==Number(p[2]))side=Number(p[1])>Number(p[2])?'home':'away';}
+  if(!side&&!f.pso&&(valid&&a===b||a==null&&b==null)&&['home','away'].includes(f.winnerSide))side=f.winnerSide;
   if(side&&f[side]&&!/\bwinner\b|\btbd\b|\//i.test(f[side]))winners.set(f.id,f[side]);
  }
  return resolved;
@@ -73,7 +74,7 @@ export function syncCup(source,items){
   results.held=pass.held;
   if(!pass.proposals.length)break;
   results.proposals.push(...pass.proposals);
-  source=apply(source,pass.proposals,['homeScore','awayScore','pso','date']);
+  source=apply(source,pass.proposals,['homeScore','awayScore','pso','date','winnerSide']);
  }
  const later=planSchedule(items,resolveCupParticipants(locate(source).cup),registry);
  source=apply(source,later.proposals,['date','time','venueEn','venueType']);
