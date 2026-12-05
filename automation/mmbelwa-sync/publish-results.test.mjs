@@ -105,7 +105,7 @@ test('explicit Mmbelwa hashtag footer corroborates a single exact score line and
  const winner=fixture(preparePublication(source,[input],{now}).source,'mmbelwa-r2-6');
  assert.equal(winner.away,'Chizumulu United FC');
  for(const wrong of [
-  report({},text.replace('#NRFA-MMBELWACUP','NRFA-MMBELWACUP')),
+  report({},text.replace('#NRFA-MMBELWACUP','NRFA MMBELWA EVENT')),
   report({},text.replace('#NRFA-MMBELWACUP','#NRFA-MMBELWACUPother')),
   report({},text.replace('2-0','3-0')),
   report({competitionCode:'nrfa_league_one'},text),
@@ -124,4 +124,37 @@ test('tagged tied result publishes score but leaves advancement unresolved until
  const later=preparePublication(result.source,[pso],{now,history:new Set(result.fields)});
  assert.equal(later.decision,'publishable');
  assert.equal(fixture(later.source,'mmbelwa-r2-6').away,'Chizumulu United FC');
+});
+
+test('observed December 5 result shapes preserve bracket orientation and only advance confirmed winner',()=>{
+ const specs=[
+  ['703','Chilumba Barracks FC','Kapotolora FC',1,3,'Chilumba Barracks FC bow out of the NRFA Mmbelwa Cup following a 3-1 defeat to Kapotolora FC at Rumphi Stadium','mmbelwa-r1-3'],
+  ['704','Tough Rangers FC','Chihame All Stars FC',1,1,'Tough Rangers FC 1-1 Chihame All Stars FC','mmbelwa-r1-11'],
+  ['706','Chipelembe FC','Lube Masters FC',2,2,'Chipelembe FC 2-2 Lube Masters FC','mmbelwa-r1-12']
+ ];
+ const records=[];
+ for(const [id,h,a,hs,as,line] of specs){
+  const final=report({homeTeam:h,awayTeam:a,homeScore:hs,awayScore:as,roundText:null,dateText:null},line+'\nNRFA-MMBELWACUP Football',id);
+  final.sourceTimestamp='2026-12-05T15:16:00Z';
+  records.push(final);
+  const schedule=report({homeTeam:h,awayTeam:a,status:'scheduled',dateText:'2026-12-05',roundText:null,homeScore:null,awayScore:null},'NRFA Mmbelwa Cup schedule',String(Number(id)+1000));
+  schedule.sourceTimestamp='2026-12-04T12:00:00Z';
+  records.push(schedule);
+ }
+ const result=preparePublication(source,records,{now});
+ assert.equal(result.decision,'publishable');
+ for(const [id,score] of [['mmbelwa-r1-3',[3,1]],['mmbelwa-r1-11',[1,1]],['mmbelwa-r1-12',[2,2]]]){
+  const f=fixture(result.source,id);assert.deepEqual([f.homeScore,f.awayScore],score);
+ }
+ assert.equal(fixture(result.source,'mmbelwa-r2-1').away,'Kapotolora FC');
+ assert.equal(fixture(result.source,'mmbelwa-r2-5').away,fixture(source,'mmbelwa-r2-5').away);
+ const incorrect=records[0];
+ for(const line of [
+  incorrect.latestObservation.text.replace('3-1 defeat','1-3 defeat'),
+  incorrect.latestObservation.text.replace('defeat to','victory over'),
+  incorrect.latestObservation.text.replace('3-1 defeat','4-1 defeat'),
+  incorrect.latestObservation.text.replace('at Rumphi Stadium','at Rumphi Stadium 4-0'),
+ ]){
+  assert.equal(preparePublication(source,[{...incorrect,latestObservation:{text:line}},records[1]],{now}).source,source);
+ }
 });
