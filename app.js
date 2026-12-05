@@ -25245,6 +25245,88 @@
     return en === MATCHDAY_CUP_TEAM_EN || String(ko || '').indexOf(MATCHDAY_CUP_TEAM_KO) !== -1;
   }
 
+  // Popup relevance is derived only from confirmed league names and explicit winner links.
+  function chitekoCupTeamKey(en, ko, teams) {
+    const enKey = value => String(value || '').normalize('NFKC').toLowerCase().trim()
+      .replace(/\s+fc\.?$/i, '').replace(/[^a-z0-9]/g, '');
+    const koKey = value => String(value || '').normalize('NFKC').toLowerCase().trim()
+      .replace(/\s+fc\.?$/i, '').replace(/\s+/g, '');
+    const aliases = { visionacademy: 'visionsacademy', mafu: 'mafustars' };
+    const raw = enKey(en), english = aliases[raw] || raw, korean = koKey(ko);
+    if (!chitekoConfirmedCupSide(en)) return '';
+    const found = teams.find(t => (english && enKey(t.nameEn) === english) ||
+      (korean && koKey(t.nameKo) === korean));
+    return found?.nameEn || '';
+  }
+
+  function chitekoConfirmedCupSide(name) {
+    return typeof name === 'string' && !!name.trim() &&
+      !/\/|\bwinner\b|\bqualifier\b|\btbd\b|\btbc\b|승자|미정/i.test(name);
+  }
+
+  function classifyChitekoCupMatches(cup, teams) {
+    const matches = (cup.rounds || []).flatMap(r => r?.matches || []).filter(Boolean);
+    const club = 'Chizumulu United FC';
+    const key = (m, side) => chitekoCupTeamKey(m[side], m[side + 'Ko'], teams);
+    const own = m => ['home','away'].find(side => key(m, side) === club);
+    const ranks = new Map(matches.map(m => [m, own(m) ? 0 :
+      (key(m,'home') || key(m,'away')) ? 2 : 3]));
+    const byId = new Map(), ambiguous = new Set(), next = new Map();
+    for (const m of matches) {
+      if (!m.id) continue;
+      if (byId.has(m.id)) ambiguous.add(m.id);
+      byId.set(m.id, m);
+    }
+    for (const id of ambiguous) byId.delete(id);
+    for (const m of matches) for (const side of ['home','away']) {
+      const id = m[side + 'WinnerOf'];
+      if (!byId.has(id)) continue;
+      if (!next.has(id)) next.set(id, []);
+      next.get(id).push({m,side});
+    }
+    const elevate = m => ranks.set(m, Math.min(ranks.get(m), 1));
+    const marked = new Set();
+    function feeder(id) {
+      const m = byId.get(id);
+      if (!m || marked.has(m)) return;
+      marked.add(m); elevate(m);
+      feeder(m.homeWinnerOf); feeder(m.awayWinnerOf);
+    }
+    function walk(m, side, visited) {
+      if (visited.has(m) || m.cancelled || m.canceled) return;
+      visited.add(m);
+      const winner = cupWinnerSide(m);
+      if (winner && winner !== side) return;
+      // A fixed different team in a later slot is not a possible Chizumulu path.
+      if (chitekoConfirmedCupSide(m[side]) && key(m,side) !== club) return;
+      if (!m.id || byId.get(m.id) !== m) return;
+      const links = next.get(m.id) || [];
+      if (links.length !== 1) return; // no inferred or ambiguous bracket edges
+      const target = links[0], other = target.side === 'home' ? 'away' : 'home';
+      if (target.m.cancelled || target.m.canceled ||
+          (chitekoConfirmedCupSide(target.m[target.side]) && key(target.m,target.side) !== club)) return;
+      elevate(target.m);
+      feeder(target.m[other + 'WinnerOf']);
+      walk(target.m, target.side, visited);
+    }
+    for (const m of matches) {
+      const side = own(m);
+      if (!side) continue;
+      // The other side of an already announced club fixture can also have a feeder.
+      feeder(m[(side === 'home' ? 'away' : 'home') + 'WinnerOf']);
+      walk(m, side, new Set());
+    }
+    return ranks;
+  }
+
+  function selectChitekoPopupRows(rows) {
+    const club = rows.filter(m => m.club);
+    const related = rows.filter(m => !m.club && m.cupPriority === 1);
+    const leagueCup = rows.filter(m => !m.club && m.cupPriority === 2).slice(0, 3);
+    const league = rows.filter(m => !m.club && m.cupPriority == null);
+    return [...club, ...related, ...leagueCup, ...league];
+  }
+
   function kstDateKey(ms) {
     return new Date(ms + KST_OFFSET_MS).toISOString().slice(0, 10);
   }
@@ -25278,10 +25360,11 @@
     try {
       const cups = typeof getCups === 'function' ? (scoreboard ? getCups() : getDisplayCups()) : [];
       cups.forEach(function(cup) {
+        const priorities = scoreboard ? classifyChitekoCupMatches(cup, typeof leagueData !== 'undefined' ? leagueData : []) : null;
         (Array.isArray(cup.rounds) ? cup.rounds : []).forEach(function(r) {
           ((r && r.matches) || []).forEach(function(cm) {
             if (!cm || !cm.home || !cm.away || !cm.date) return;
-            if (scoreboard && [cm.home,cm.away].some(name=>name.includes(' / '))) return;
+            if (scoreboard && [cm.home,cm.away].some(name=>!chitekoConfirmedCupSide(name))) return;
             if (!scoreboard && !isMatchdayCupTeam(cm.home, cm.homeKo) && !isMatchdayCupTeam(cm.away, cm.awayKo)) return;
             const hasScore = typeof cm.homeScore === 'number' && typeof cm.awayScore === 'number';
             if ((cm.postponed && !hasScore) || (scoreboard && (cm.cancelled || cm.canceled))) return;
@@ -25305,6 +25388,7 @@
               },
               ms: ms || 0,
               pos: 0,
+              cupPriority: priorities?.get(cm),
               cup: {
                 compKo: cup.chipKo || cup.nameKo || '컵대회',
                 compEn: String(cup.chipEn || cup.nameEn || 'Cup').replace(/^Presidential\s+/i, ''),
@@ -25473,10 +25557,10 @@
       },onArticleChange:()=>syncChitekoArticlePath()});
       return () => {
         if (!isCurrent()) return false;
-        const today=kstDateKey(Date.now());
-        let matches=[];
-        try { matches=chitekoMatchdayRows(collectTodayMatches()); } catch {}
-        chitekoHub.enter({feed,language:isKorean?'ko':'en',articleId,preserve,articleOnly:articleRoute&&feed===emptyChitekoFeed,matchday:{date:today,matches}});
+        const now=Date.now();
+        let matchday={date:kstDateKey(now),matches:[]};
+        try { matchday=collectChitekoPopupMatchday(now,false); } catch {}
+        chitekoHub.enter({feed,language:isKorean?'ko':'en',articleId,preserve,articleOnly:articleRoute&&feed===emptyChitekoFeed,matchday});
         showView(tab==='report'?'newsReport':'news');
         chitekoHub.focus();
         return true;
@@ -25512,21 +25596,23 @@
       const cat = m.kickoffTime || '';
       return {homeEn:m.homeEn,homeKo:m.homeKo,awayEn:m.awayEn,awayKo:m.awayKo,
         homeCrest:getTeamLogo(m.homeEn),awayCrest:getTeamLogo(m.awayEn),
-        club:isMyTeamName(m.homeEn,m.homeKo)||isMyTeamName(m.awayEn,m.awayKo),
+        club:it.cupPriority===0||isMyTeamName(m.homeEn,m.homeKo)||isMyTeamName(m.awayEn,m.awayKo),
+        cupPriority:it.cupPriority,
         labelKo:label[0],labelEn:label[1],timeKo:cat&&kt?kt+' KST ('+cat+' CAT)':'시간 미정',
         timeEn:cat?cat+' CAT':'Time TBD',score:hasScore?[m.homeScore,m.awayScore]:liveScore||null,live:!!live&&!live.ended,
         winnerSide:m.winnerSide||null,forfeit:!!m.forfeit,pso:m.pso||null};
     });
   }
 
-  function collectChitekoPopupMatchday(now) {
+  function collectChitekoPopupMatchday(now, popupOnly = true) {
     const date = kstDateKey(now);
     const yesterday = kstDateKey(now - 86400000);
     const finished = m => !!(m.score || m.winnerSide);
     const results = chitekoMatchdayRows(collectMatchesOnKstDate(yesterday, true))
       .filter(finished).sort((a,b) => Number(b.club) - Number(a.club));
     const matches = chitekoMatchdayRows(collectMatchesOnKstDate(date, true),getMiniLiveMatches());
-    return {date,yesterday,results,matches};
+    return {date,yesterday,results:popupOnly?selectChitekoPopupRows(results):results,
+      matches:popupOnly?selectChitekoPopupRows(matches):matches};
   }
 
   function chitekoNoticeSuppressed() {
