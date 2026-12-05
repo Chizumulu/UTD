@@ -5,7 +5,9 @@ import {isDeepStrictEqual} from 'node:util';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {collectPagination} from './pagination-audit.mjs';
 import {competitionGate} from './competition-gate.mjs';
-import {matchMmbelwaFromSource} from './strict-match.mjs';
+import {matchMmbelwaFromSource,indexFixtures,roundKey} from './strict-match.mjs';
+import {buildTeamRegistry} from './team-registry.mjs';
+import {parseMmbelwaDate} from './plan-changes.mjs';
 import {planProtectedSync,validateQueueCandidate} from './protected-sync.mjs';
 
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
@@ -62,6 +64,77 @@ export function publicationDiagnostics(source,items){
  }
  return {counts,rows,truncated:Object.values(counts).reduce((a,b)=>a+b,0)>rows.length};
 }
+// Recover only missing metadata, not a conflicting value. A unique registered
+// Round 1 pair, matching earlier API schedule and same CAT publication day are
+// required before a missing date can be supplied. No result or fixture is invented.
+export function reconcileFinalIdentity(source,items){
+ const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
+ const registry=buildTeamRegistry(),fixtures=indexFixtures(cup,registry);
+ const validTime=v=>typeof v==='string'&&/(?:Z|[+-]\d{2}:\d{2})$/.test(v)?Date.parse(v):NaN;
+ const localDay=ms=>new Date(ms+7200000).toISOString().slice(0,10);
+ const present=v=>v!==null&&v!==undefined&&v!=='';
+ const pair=m=>{const h=registry.resolve(m?.homeTeam)?.id,a=registry.resolve(m?.awayTeam)?.id;return h&&a&&h!==a?[h,a].sort().join('|'):null;};
+ const key=f=>f.homeId&&f.awayId?[f.homeId,f.awayId].sort().join('|'):null;
+ const schedules=new Map(),recovered=[];
+ for(const item of items)for(const m of item?.structured?.matches??[]){
+  if(!m||m.status!=='scheduled'||competitionGate(item,m))continue;
+  const p=pair(m),date=parseMmbelwaDate(m.dateText,cup.year),at=validTime(item.sourceTimestamp);
+  if(!p||!date||!Number.isFinite(at)||!item.rawUpdateId)continue;
+  const list=schedules.get(p)??[];list.push({date,at,source:String(item.rawUpdateId),round:m.roundText});schedules.set(p,list);
+ }
+ const output=items.map(item=>{
+  if(!Array.isArray(item?.structured?.matches))return item;
+  return {...item,structured:{...item.structured,matches:item.structured.matches.map((m,index)=>{
+   if(!m||!finals.has(m.status)||competitionGate(item,m))return m;
+   const p=pair(m),hits=p?fixtures.filter(f=>key(f)===p):[];
+   if(hits.length!==1)return m;
+   const f=hits[0],date=f.fixture.date,at=validTime(item.sourceTimestamp);
+   if(f.round!=='r1'||f.provisional||!date||!Number.isFinite(at)||!item.rawUpdateId)return m;
+   if(present(m.roundText)&&roundKey(m.roundText)!==f.round)return m;
+   if(present(m.dateText)&&parseMmbelwaDate(m.dateText,cup.year)!==date)return m;
+   const missingRound=!present(m.roundText),missingDate=!present(m.dateText);
+   if(!missingRound&&!missingDate)return m;
+   if(m.internalFixtureId&&m.internalFixtureId!==f.id)return m;
+   const prior=(schedules.get(p)??[]).filter(s=>s.at<at&&s.source!==String(item.rawUpdateId));
+   if(!prior.length||prior.some(s=>s.date!==date||present(s.round)&&roundKey(s.round)!==f.round))return m;
+   if(missingDate&&localDay(at)!==date)return m;
+   recovered.push({source:String(item.rawUpdateId),index,fixtureId:f.id,date,round:'Round 1',missingRound,missingDate,scheduleSources:[...new Set(prior.map(s=>s.source))]});
+   return {...m,...(missingRound?{roundText:'Round 1'}:{}),...(missingDate?{dateText:date}:{})};
+  })}};
+ });
+ return {items:output,recovered};
+}
+
+// A fixture-level audit includes only registered team IDs, structured scores,
+// source IDs and reason codes; no raw posts or player payloads are logged.
+export function auditRegisteredMatchday(source,items,now=Date.now()){
+ const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup'),registry=buildTeamRegistry();
+ const fixtures=indexFixtures(cup,registry),{items:reconciled,recovered}=reconcileFinalIdentity(source,items);
+ const rows=fixtures.filter(f=>f.round==='r1'&&f.fixture.date==='2026-12-05').map(f=>{
+  const matches=[];
+  for(const [i,item] of items.entries())for(const [index,m] of (item?.structured?.matches??[]).entries()){
+   if(!m||competitionGate(item,m))continue;
+   const h=registry.resolve(m.homeTeam)?.id,a=registry.resolve(m.awayTeam)?.id;
+   if(!(h===f.homeId&&a===f.awayId||h===f.awayId&&a===f.homeId))continue;
+   const mapped=reconciled[i].structured.matches[index],final=finals.has(m.status),reverse=h!==f.homeId;
+   const score=final&&[m.homeScore,m.awayScore].every(n=>Number.isSafeInteger(n)&&n>=0)?(reverse?[m.awayScore,m.homeScore]:[m.homeScore,m.awayScore]):null;
+   const info={source:String(item.rawUpdateId),index,status:typeof m.status==='string'?m.status:null,score,reason:corroborationReason(item,mapped),date:parseMmbelwaDate(mapped.dateText,cup.year),round:roundKey(mapped.roundText),sourceTimestamp:typeof item.sourceTimestamp==='string'?item.sourceTimestamp:null};
+   if(final){
+    // Preserve only structural tokens; replace team strings and all other
+    // words with placeholders. This reveals result formatting without raw posts.
+    const hName=normalize(m.homeTeam),aName=normalize(m.awayTeam);
+    info.rawLineShapes=String(item.latestObservation?.text??'').split(/\r?\n/).map(normalize)
+     .filter(l=>/mmbelwa\s*cup/.test(l)||hName&&aName&&l.includes(hName)&&l.includes(aName))
+     .slice(0,6).map(l=>l.split(hName).join(' home_team ').split(aName).join(' away_team ')
+      .replace(/[a-z_]+/g,w=>/^(?:home_team|away_team|nrfa|mmbelwa|cup|nrfammbelwacup|mmbelwacup|full|time|ft|final|result|results|score|scores|round|first|second|pens|penalties|vs|today|match|day|ended|finished)$/.test(w)?w:'x').slice(0,160));
+   }
+   matches.push(info);
+  }
+  const finalsFound=matches.filter(m=>m.score!==null);
+  return {fixtureId:f.id,homeId:f.homeId,awayId:f.awayId,date:f.fixture.date,storedScore:[f.fixture.homeScore??null,f.fixture.awayScore??null],finalsFound,snapshots:matches.length,sourceIds:[...new Set(matches.map(m=>m.source))]};
+ });
+ return {observedAt:new Date(now).toISOString(),rows,recovered};
+}
 function patchFixtures(source,transaction){
  let updated=source;
  for(const patch of transaction.patches){
@@ -79,7 +152,8 @@ function patchFixtures(source,transaction){
 }
 export function preparePublication(source,items,{history=new Set(),now=Date.now()}={}){
  const trusted=new Set();
- const filtered=items.flatMap(item=>{
+ const reconciled=reconcileFinalIdentity(source,items);
+ const filtered=reconciled.items.flatMap(item=>{
   const matches=item?.structured?.matches;
   if(!Array.isArray(matches))return [];
   const rows=matches.map((m,index)=>{
@@ -122,7 +196,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const items=[...new Map(collection.pages.flatMap(p=>p.items).map(i=>[String(i.rawUpdateId),i])).values()];
   const result=preparePublication(source,items,{history});
   console.log(JSON.stringify({decision:result.decision,reason:result.reason,pages:collection.pages.length,items:items.length,fields:result.fields}));
-  try{console.log(JSON.stringify({event:'mmbelwa_publication_diagnostics',...publicationDiagnostics(source,items)}));}
+  try{console.log(JSON.stringify({event:'mmbelwa_publication_diagnostics',...publicationDiagnostics(source,items)}));
+   console.log(JSON.stringify({event:'mmbelwa_registered_matchday_audit',...auditRegisteredMatchday(source,items)}));}
   catch{console.log(JSON.stringify({event:'mmbelwa_publication_diagnostics',error:'diagnostic_failed'}));}
   if(apply&&result.decision==='publishable'){
    if(readFileSync(dataPath,'utf8')!==source)throw Error('Local data changed during publication planning');
