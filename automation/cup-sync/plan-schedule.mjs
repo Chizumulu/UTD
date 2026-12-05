@@ -1,3 +1,4 @@
+import {explicitRescheduleEvidence,recoveryStateChanges} from './delayed-fixture-recovery.mjs';
 import {matchCupItems,normalizeTeam} from './match-fixtures.mjs';
 export function parseDate(value){
  const s=String(value??'').trim();
@@ -56,7 +57,11 @@ export function planSchedule(items,cup,registry={},now=Date.now()){
   });
   const previous=notice.length===1?parseDate(notice[0].old_value):null;
   const authorized=Number.isFinite(published)&&published<=now&&now-published<=172800000&&/fixture\s+(?:re\s*[-–]?\s*schedul\w*|change)/i.test(raw)&&previous===f.date&&previous!==date&&parseDate(notice[0]?.new_value)===date&&date>=new Date(now+7200000).toISOString().slice(0,10);
-  group.push({hit,fields,f,authorized});groups.set(hit.fixtureId,group);
+  const recovery=explicitRescheduleEvidence(item,f,date,{parseDate,normalizeTeam,now})&&date>=new Date(now+7200000).toISOString().slice(0,10);
+  if(f.cancelled||f.canceled||/^(cancelled|canceled|abandoned)$/i.test(f.status??'')||/^(cancelled|canceled|abandoned)$/i.test(f.resultType??'')){held.push({source:hit.source,reason:'cancelled_fixture_protected'});continue;}
+  if((f.postponed||/^postponed$/i.test(f.status??'')||/^postponed$/i.test(f.resultType??''))&&!recovery){held.push({source:hit.source,reason:'postponed_fixture_requires_verified_notice'});continue;}
+  if(recovery)Object.assign(fields,recoveryStateChanges(f));
+  group.push({hit,fields,f,authorized:authorized||recovery,recovery});groups.set(hit.fixtureId,group);
  }
  for(const [fixtureId,group] of groups){
   const fields={};let conflict=false;
@@ -66,7 +71,8 @@ export function planSchedule(items,cup,registry={},now=Date.now()){
   }
   const f=group[0].f;
   const authorized=!conflict&&group.every(g=>g.authorized);
-  if(conflict||Object.entries(fields).some(([k,v])=>f[k]!=null&&f[k]!==''&&f[k]!==v&&!(authorized&&k==='date'))){held.push({fixtureId,reason:'conflicting_schedule_requires_review'});continue;}
+  const recovery=authorized&&group.every(g=>g.recovery);
+  if(conflict||Object.entries(fields).some(([k,v])=>f[k]!=null&&f[k]!==''&&f[k]!==v&&!(authorized&&k==='date')&&!(recovery&&Object.hasOwn(recoveryStateChanges(f),k)))){held.push({fixtureId,reason:'conflicting_schedule_requires_review'});continue;}
   const changes=Object.fromEntries(Object.entries(fields).filter(([k,v])=>f[k]!==v));
   if(Object.keys(changes).length)proposals.push({fixtureId,roundIndex:group[0].hit.roundIndex,matchIndex:group[0].hit.matchIndex,changes,authorizedDateChange:authorized,previousDate:f.date,sources:group.map(g=>g.hit.source)});
  }
