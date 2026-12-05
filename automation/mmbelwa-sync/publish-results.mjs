@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {auditPenaltySessions} from './penalty-session-audit.mjs';
-import {previewNrfaResultsNotice} from './nrfa-results-notice.mjs';
+import {isNrfaResultsNotice,reconcileNrfaNotice} from './nrfa-results-notice.mjs';
 import {collectPagination} from './pagination-audit.mjs';
 import {competitionGate} from './competition-gate.mjs';
 import {matchMmbelwaFromSource,indexFixtures,roundKey} from './strict-match.mjs';
@@ -180,15 +180,65 @@ function patchFixtures(source,transaction){
  }
  return updated;
 }
+// Only exact, independently parsed official notices may supersede an older
+// identical regulation result. A competing score or penalty result stays in
+// the existing conflict checks. Raw observation and source indexes are intact.
+export function reconcileOfficialNotices(source,items){
+ const registry=buildTeamRegistry(),official=new Map(),audit=[],verified=new Map();
+ const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
+ const fixtures=indexFixtures(cup,registry);
+ const pair=m=>[registry.resolve(m?.homeTeam)?.id,registry.resolve(m?.awayTeam)?.id];
+ const validAt=item=>Date.parse(item.sourceTimestamp??'');
+ const exact=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const verifiedIds=new Set(),counts=new Map();
+ for(const item of items){const id=String(item?.rawUpdateId??'');counts.set(id,(counts.get(id)??0)+1);}
+ for(const item of items){
+  if(!isNrfaResultsNotice(item?.latestObservation?.text))continue;
+  const id=String(item.rawUpdateId??'');
+  if(!id||counts.get(id)!==1)continue;
+  const result=reconcileNrfaNotice(source,item);
+  audit.push({source:id,decision:result.decision,reason:result.reason??null,rows:result.rows.map(r=>({fixtureId:r.fixtureId,regulation:r.regulation,penalties:r.penalties}))});
+  if(result.decision!=='verified')continue;
+  verified.set(id,new Map(result.rows.map(r=>[r.index,r.match])));
+  for(const r of result.rows){
+   verifiedIds.add(id+':'+r.index);
+   const list=official.get(r.fixtureId)??[];list.push({...r,at:validAt(item)});official.set(r.fixtureId,list);
+  }
+ }
+ const superseded=[];
+ const output=items.map(item=>{
+  const matches=item?.structured?.matches;
+  if(!Array.isArray(matches))return item;
+  const id=String(item.rawUpdateId??''),normalized=verified.get(id);
+  return {...item,structured:{...item.structured,matches:matches.map((m,index)=>{
+   if(normalized?.has(index))return normalized.get(index);
+   if(!m||!corroboratedFinal(item,m))return m;
+   const [h,a]=pair(m);
+   const candidates=fixtures.filter(f=>f.homeId&&f.awayId&&f.round===roundKey(m.roundText)&&((f.homeId===h&&f.awayId===a)||(f.homeId===a&&f.awayId===h)));
+   if(candidates.length!==1)return m;
+   const f=candidates[0],rows=official.get(f.id);
+   if(!rows?.length||m.dateText!==f.fixture.date||m.internalFixtureId&&m.internalFixtureId!==f.id)return m;
+   const regulation=f.homeId===h?[m.homeScore,m.awayScore]:[m.awayScore,m.homeScore];
+   const pso=m.pso?String(m.pso).split(':').map(Number):null;
+   const oriented=pso&&f.homeId!==h?[pso[1],pso[0]]:pso;
+   if(rows.every(r=>validAt(item)<r.at&&exact(regulation,r.regulation)&&(!oriented||exact(oriented,r.penalties)))){
+    superseded.push({source:id,index,fixtureId:f.id});return null;
+   }
+   return m;
+  })}};
+ });
+ return {items:output,verifiedIds,audit,superseded};
+}
 export function preparePublication(source,items,{history=new Set(),now=Date.now()}={}){
  const trusted=new Set();
  const reconciled=reconcileFinalIdentity(source,items);
- const filtered=reconciled.items.flatMap(item=>{
+ const official=reconcileOfficialNotices(source,reconciled.items);
+ const filtered=official.items.flatMap(item=>{
   const matches=item?.structured?.matches;
   if(!Array.isArray(matches))return [];
   const rows=matches.map((m,index)=>{
    if(!m||!finals.has(m.status)||competitionGate(item,m))return null;
-   if(corroboratedFinal(item,m))trusted.add(String(item.rawUpdateId)+':'+index);
+   if(official.verifiedIds.has(String(item.rawUpdateId)+':'+index)||corroboratedFinal(item,m))trusted.add(String(item.rawUpdateId)+':'+index);
    return m;
   });
   return rows.some(Boolean)?[{...item,structured:{...item.structured,matches:rows}}]:[];
@@ -227,12 +277,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   // PR-only read-only diagnostics reuse the existing bounded collection.
   if(!apply){
    console.log(JSON.stringify(auditPenaltySessions(items,readSeoData(source).cupTournaments)));
-   for(const item of items){
-    const text=item?.latestObservation?.text;
-    if(typeof text!=='string'||!/^\s*#?NRFA M['’]?MBELWA CUP\s*\r?\n/i.test(text))continue;
-    const preview=previewNrfaResultsNotice(source,text);
-    console.log(JSON.stringify({event:'nrfa_results_notice_preview',source:String(item.rawUpdateId),...preview}));
-   }
+   const noticeAudit=reconcileOfficialNotices(source,reconcileFinalIdentity(source,items).items);
+   console.log(JSON.stringify({event:'nrfa_results_notice_audit',notices:noticeAudit.audit,superseded:noticeAudit.superseded}));
   }
   const result=preparePublication(source,items,{history});
   console.log(JSON.stringify({decision:result.decision,reason:result.reason,pages:collection.pages.length,items:items.length,fields:result.fields}));
