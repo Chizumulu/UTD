@@ -104,3 +104,26 @@ test('delayed registered fixture: dated official notice recovers Chikaya–Jenda
  const early=structuredClone(delayed);early.sourceTimestamp='2026-12-05T16:58:20Z';
  assert.equal(preparePublication(before,[early],{now:at}).source,before);
 });
+
+
+test('explicit postponed flag recovers only from a later dated verified final or a corroborated future schedule',()=>{
+ const flagged=before.replace(/^([ \t]*)(\{"id":"mmbelwa-r1-16"[^\r\n]*\})(,?)$/m,(_,indent,json,comma)=>indent+JSON.stringify({...JSON.parse(json),postponed:true,status:'postponed'})+comma);
+ assert.notEqual(flagged,before);
+ const final={rawUpdateId:'synthetic-reopen-final',sourceTimestamp:'2026-12-06T16:58:20Z',latestObservation:{text:"#NRFA M'MBELWA CUP\n#SUN 06-12-2026\n(Results)\n1. Chikaya Rangers FC (1) 4-5 (1) Jenda United FC"},structured:{competition:{code:'nrfa_mmbelwa_cup'},matches:[{homeTeam:'Chikaya Rangers FC',awayTeam:'Jenda United FC',homeScore:4,awayScore:5,dateText:'2026-12-06',roundText:'Round 1',status:'full_time'}]}};
+ const now=Date.parse('2026-12-06T17:00:00Z');
+ const out=preparePublication(flagged,[final],{now});
+ assert.equal(out.decision,'publishable',JSON.stringify({decision:out.decision,reason:out.reason}));
+ const played=get(out.source,'mmbelwa-r1-16');
+ assert.deepEqual([played.date,played.postponed,played.status,played.homeScore,played.awayScore,played.pso],['2026-12-06',false,null,1,1,'4:5']);
+ assert.equal(get(out.source,'mmbelwa-r2-8').away,'Jenda United FC');
+ const schedule={rawUpdateId:'synthetic-reopen-schedule',sourceTimestamp:'2026-12-06T09:00:00Z',latestObservation:{text:"NRFA Mmbelwa Cup\nFixture rescheduled: Chikaya Rangers FC vs Jenda United FC from 2026-12-05 to 2026-12-07"},structured:{competition:{code:'nrfa_mmbelwa_cup'},matches:[{homeTeam:'Chikaya Rangers FC',awayTeam:'Jenda United FC',dateText:'2026-12-07',roundText:'Round 1',status:'scheduled',homeScore:null,awayScore:null}],facts:[{type:'notice',data:{notice_type:'schedule_change',field:'date',subject:'Chikaya Rangers FC vs Jenda United FC',old_value:'2026-12-05',new_value:'2026-12-07'}}]}};
+ const planned=preparePublication(flagged,[schedule],{now});
+ assert.equal(planned.decision,'publishable',JSON.stringify({decision:planned.decision,reason:planned.reason}));
+ const pending=get(planned.source,'mmbelwa-r1-16');
+ assert.deepEqual([pending.date,pending.postponed,pending.status,pending.homeScore,pending.awayScore],['2026-12-07',false,null,undefined,undefined]);
+ assert.equal(preparePublication(planned.source,[schedule],{now,history:new Set(planned.fields)}).source,planned.source);
+ const bad=structuredClone(schedule);bad.latestObservation.text='NRFA Mmbelwa Cup\nFixture rescheduled: Other FC vs Wrong FC from 2026-12-05 to 2026-12-07';
+ assert.equal(preparePublication(flagged,[bad],{now}).source,flagged);
+ const cancelled=flagged.replace('"postponed":true,"status":"postponed"','"postponed":true,"status":"cancelled"');
+ assert.equal(preparePublication(cancelled,[schedule],{now}).source,cancelled);
+});
