@@ -82,3 +82,25 @@ test('a delayed official result publication may enrich the registered matchday w
  const early=api707();early.sourceTimestamp='2026-12-04T16:58:20Z';
  assert.equal(reconcileNrfaNotice(before,early).decision,'held');
 });
+
+
+// Synthetic delayed Chikaya–Jenda result, NOT an observed result.
+test('delayed registered fixture: dated official notice recovers Chikaya–Jenda, PK and the existing downstream slot atomically',()=>{
+ const delayed={rawUpdateId:'synthetic-delayed',sourceTimestamp:'2026-12-06T16:58:20Z',latestObservation:{text:"#NRFA M'MBELWA CUP\n#SUN 06-12-2026\n(Results)\n1. Chikaya Rangers FC (1) 4-5 (1) Jenda United FC"},structured:{competition:{code:'nrfa_mmbelwa_cup'},matches:[{homeTeam:'Chikaya Rangers FC',awayTeam:'Jenda United FC',homeScore:4,awayScore:5,dateText:'2026-12-06',roundText:'Round 1',status:'full_time'}]}};
+ const at=Date.parse('2026-12-06T17:00:00Z');
+ const checked=reconcileNrfaNotice(before,delayed,{now:at});
+ assert.equal(checked.decision,'verified',JSON.stringify(checked));
+ assert.deepEqual(checked.rows[0].dateRecovery,{oldDate:'2026-12-05',newDate:'2026-12-06'});
+ const out=preparePublication(before,[delayed],{now:at});
+ assert.equal(out.decision,'publishable',JSON.stringify({decision:out.decision,reason:out.reason}));
+ const f=get(out.source,'mmbelwa-r1-16');
+ assert.deepEqual([f.date,f.homeScore,f.awayScore,f.pso],['2026-12-06',1,1,'4:5']);
+ assert.equal(get(out.source,'mmbelwa-r2-8').away,'Jenda United FC');
+ assert.equal(preparePublication(out.source,[delayed],{now:at,history:new Set(out.fields)}).source,out.source);
+ const missing=structuredClone(delayed);delete missing.structured.matches[0].dateText;
+ assert.equal(preparePublication(before,[missing],{now:at}).source,before);
+ const conflicting=structuredClone(delayed);conflicting.structured.matches[0].dateText='2026-12-07';
+ assert.equal(preparePublication(before,[conflicting],{now:at}).source,before);
+ const early=structuredClone(delayed);early.sourceTimestamp='2026-12-05T16:58:20Z';
+ assert.equal(preparePublication(before,[early],{now:at}).source,before);
+});
