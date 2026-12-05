@@ -1,9 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {parseMmbelwaDate,parseMmbelwaTime,parseMmbelwaVenue,planMmbelwaChanges,planMmbelwaFromSource} from './plan-changes.mjs';
-const source=readFileSync('data.js','utf8');
+const source=unplayedMmbelwaSource(readFileSync('data.js','utf8'));
 const currentCup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
 // Isolated pre-schedule scenario: never edit or erase the confirmed production fixture.
 const cup=structuredClone(currentCup);
