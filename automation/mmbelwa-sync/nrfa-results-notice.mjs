@@ -1,13 +1,16 @@
 // Exact NRFA results-list grammar observed in user-supplied Dec 5 notice.
-// Read-only until a live API observation confirms provenance and representation.
+// Parse the raw notice independently; production callers must also validate each structured API row.
 import {buildTeamRegistry} from './team-registry.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
-const norm=v=>String(v??'').normalize('NFKC').replace(/(\d)\uFE0F?\u20E3/g,'$1').replace(/[’']/g,'').replace(/[–—➖]/g,'-').trim();
+const norm=v=>String(v??'').normalize('NFKC').replace(/(\d)\uFE0F?\u20E3/g,'$1').replace(/[’']/g,'').replace(/[–—➖]/g,'-').replace(/[\u200b-\u200d\u2060\ufeff]/g,'').replace(/[*_]/g,'').trim();
+export const isNrfaResultsNotice=text=>typeof text==='string'&&/^#?NRFA MMBELWA CUP$/i.test(norm(text.split(/\r?\n/).find(l=>norm(l))??''));
 export function previewNrfaResultsNotice(source,text){
  const safe={mode:'dry_run',writeAllowed:false};
  const reject=reason=>({...safe,decision:'held',reason,rows:[],advancement:[]});
  if(typeof text!=='string'||text.length>24000)return reject('invalid_notice');
  const lines=text.split(/\r?\n/).map(norm).filter(Boolean);
+ const combined=lines[1]?.match(/^(#?(?:MON|TUE|WED|THU|FRI|SAT|SUN)\s+\d{2}-\d{2}-2026)\s+(\(?Results\)?)$/i);
+ if(combined)lines.splice(1,1,combined[1],combined[2]);
  if(!/^#?NRFA MMBELWA CUP$/i.test(lines[0]??''))return reject('not_exact_cup_header');
  const day=lines[1]?.match(/^#?(MON|TUE|WED|THU|FRI|SAT|SUN)\s+(\d{2})-(\d{2})-(2026)$/i);
  if(!day||!(/^\(?Results\)?$/i.test(lines[2]??'')))return reject('not_dated_results_notice');
@@ -17,7 +20,7 @@ export function previewNrfaResultsNotice(source,text){
  const fixtures=cup.rounds.flatMap(r=>r.matches),rows=[],seen=new Set();
  const entries=[];
  for(const line of lines.slice(3)){
-  if(/^#NRFA-TransformingTheGame$/i.test(line))break;
+  if(/^#?NRFA-TransformingTheGame$/i.test(line))break;
   if(/^\d+\.\s+/.test(line))entries.push(line);
   else if(entries.length&&entries.at(-1).includes('@')&&!/^#/.test(line))entries[entries.length-1]+=' '+line;
   else if(/^@/.test(line)&&entries.length)entries[entries.length-1]+=' '+line;
