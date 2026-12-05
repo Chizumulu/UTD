@@ -3,7 +3,6 @@
 import {buildTeamRegistry} from './team-registry.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 const norm=v=>String(v??'').normalize('NFKC').replace(/(\d)\uFE0F?\u20E3/g,'$1').replace(/[’']/g,'').replace(/[–—➖]/g,'-').trim();
-const num=v=>/^\d{1,2}$/.test(v)&&Number.isSafeInteger(Number(v));
 export function previewNrfaResultsNotice(source,text){
  const safe={mode:'dry_run',writeAllowed:false};
  const reject=reason=>({...safe,decision:'held',reason,rows:[],advancement:[]});
@@ -30,7 +29,7 @@ export function previewNrfaResultsNotice(source,text){
   if(!raw||Number(raw[1])!==i+1)return reject('invalid_result_numbering');
   const body=raw[2].trim();
   const pk=body.match(/^(.+?)\s*\((\d{1,2})\)\s*(\d{1,2})\s*-\s*(\d{1,2})\s*\((\d{1,2})\)\s*(.+)$/);
-  const plain=!pk&&body.match(/^(.+?)\s+(\d{1,2})\s*-\s*(\d{1,2})\s*(.+)$/);
+  const plain=!pk&&body.match(/^(.+?)\s*(\d{1,2})\s*-\s*(\d{1,2})\s*(.+)$/);
   if(!pk&&!plain)return reject('unrecognized_score_format');
   const h=registry.resolve(pk?pk[1]:plain[1]),a=registry.resolve(pk?pk[6]:plain[4]);
   if(!h||!a||h.id===a.id)return reject('unknown_team');
