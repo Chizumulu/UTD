@@ -1,10 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {TEAMS,normalizeName,buildTeamRegistry} from './team-registry.mjs';
 import {indexFixtures,matchMmbelwa,matchMmbelwaFromSource} from './strict-match.mjs';
-const source=readFileSync('data.js','utf8');
+const source=unplayedMmbelwaSource(readFileSync('data.js','utf8'));
 const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
 const registry=buildTeamRegistry();
 const fixtures=indexFixtures(cup);
