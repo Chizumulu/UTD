@@ -40,9 +40,9 @@ export function previewNrfaResultsNotice(source,text,{allowDelayedDate=false}={}
   if(!pk&&!plain)return reject('unrecognized_score_format');
   const h=registry.resolve(pk?pk[1]:plain[1]),a=registry.resolve(pk?pk[6]:plain[4]);
   if(!h||!a||h.id===a.id)return reject('unknown_team');
-  const pairHits=fixtures.filter(f=>!f.postponed&&!f.cancelled&&!f.canceled&&((registry.resolve(f.home)?.id===h.id&&registry.resolve(f.away)?.id===a.id)||(registry.resolve(f.home)?.id===a.id&&registry.resolve(f.away)?.id===h.id)));
+  const pairHits=fixtures.filter(f=>!f.cancelled&&!f.canceled&&((registry.resolve(f.home)?.id===h.id&&registry.resolve(f.away)?.id===a.id)||(registry.resolve(f.home)?.id===a.id&&registry.resolve(f.away)?.id===h.id)));
   const exact=pairHits.filter(f=>f.date===date);
-  const hits=exact.length?exact:allowDelayedDate&&pairHits.length===1&&canRecoverDate(pairHits[0],date)?pairHits:[];
+  const hits=exact.length?exact.filter(f=>!f.postponed&&!/^postponed$/i.test(f.status??'')&&!/^postponed$/i.test(f.resultType??'')):allowDelayedDate&&pairHits.length===1&&canRecoverDate(pairHits[0],date)?pairHits:[];
   if(hits.length!==1||seen.has(hits[0].id))return reject('ambiguous_or_duplicate_fixture');
   const f=hits[0],reverse=registry.resolve(f.home)?.id!==h.id,orient=p=>reverse?[p[1],p[0]]:p;
   const regulation=orient(pk?[Number(pk[2]),Number(pk[5])]:[Number(plain[2]),Number(plain[3])]);
