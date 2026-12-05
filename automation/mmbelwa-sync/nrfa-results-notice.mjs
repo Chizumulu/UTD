@@ -90,7 +90,7 @@ export function reconcileNrfaNotice(source,item){
   const row=hits[0],{f,round}=fixtures.find(x=>x.f.id===row.fixtureId);
   if(round!=='Round 1'||m.internalFixtureId&&m.internalFixtureId!==f.id||m.roundText&&roundKey(m.roundText)!==roundKey(round)||m.dateText&&parseMmbelwaDate(m.dateText,cup.year)!==row.date)return fail('notice_structured_identity_mismatch');
   const at=Date.parse(item.sourceTimestamp??'');
-  if(!Number.isFinite(at)||!/(?:Z|[+-]\d{2}:\d{2})$/.test(item.sourceTimestamp)||new Date(at+7200000).toISOString().slice(0,10)!==row.date)return fail('notice_publication_date_unverified');
+  if(!Number.isFinite(at)||!/(?:Z|[+-]\d{2}:\d{2})$/.test(item.sourceTimestamp)||new Date(at+7200000).toISOString().slice(0,10)<row.date)return fail('notice_publication_date_unverified');
   const reverse=h!==registry.resolve(f.home)?.id,orient=p=>reverse?[p[1],p[0]]:p;
   const scores=orient(row.regulation),pk=row.penalties?orient(row.penalties):null;
   const same=p=>!!p&&m.homeScore===p[0]&&m.awayScore===p[1];
