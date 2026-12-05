@@ -14,7 +14,7 @@ function eligible(item, m) {
   const codes = [s?.competition?.code,m.competitionCode].filter(Boolean);
   if (s?.competition?.conflict || codes.some(c=>!cupCode.test(c))) return false;
   const raw = item.latestObservation?.text ?? '';
-  if (leagueSignal.test(raw)) return false;
+  if (leagueSignal.test(raw) || /\bm['’]?mbelwa[\s_-]*cup\b/i.test(raw)) return false;
   return codes.some(c=>cupCode.test(c)) || cupSignal.test(m.competition ?? '') || cupSignal.test(raw);
 }
 function roundKey(value) {
@@ -55,6 +55,7 @@ export function matchCupItems(items, cup) {
     const s=item.structured;
     if (!s?.matches?.length) { skipped.push({source:item.rawUpdateId,reason:'no_structured_matches'}); continue; }
     for (const m of s.matches) {
+      if (!m || typeof m !== 'object') continue;
       const source=item.rawUpdateId, index=m.index;
       const skip=reason=>skipped.push({source,index,reason});
       if (!eligible(item,m)) { skip('not_fa_cup_or_conflict'); continue; }
@@ -74,7 +75,7 @@ export function matchCupItems(items, cup) {
       const scores=reversed?[m.awayScore,m.homeScore]:[m.homeScore,m.awayScore];
       const penalty=typeof m.pso==='string'&&m.pso.match(/^(\d+)\s*:\s*(\d+)$/);
       const pso=penalty?(reversed?[Number(penalty[2]),Number(penalty[1])]:[Number(penalty[1]),Number(penalty[2])]):m.pso??null;
-      const signature=JSON.stringify([f.key,m.status,m.dateText,m.timeText,m.venue,...scores,pso,m.forfeit??null,m.resultType??null]);
+      const signature=JSON.stringify([f.key,m.status,m.dateText,m.timeText,m.venue,...scores,pso,m.forfeit??null,m.resultType??null,m.winnerSide??null]);
       if(seen.has(signature)) { skip('duplicate'); continue; }
       seen.add(signature);
       matched.push({source,index,fixtureId:f.key,roundIndex:f.ri,matchIndex:f.mi,reversed,bracketScores:scores,match:m});
