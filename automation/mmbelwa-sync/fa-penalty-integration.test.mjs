@@ -4,6 +4,7 @@ import {planResults} from '../cup-sync/plan-results.mjs';
 const cup=()=>({id:'faCup2627',year:2026,rounds:[{labelEn:'Play-off 1',matches:[{id:'north-test-1',home:'Alpha FC',away:'Beta FC',date:'2026-12-06'}]},{labelEn:'Play-off 2',matches:[{id:'north-test-2',home:'Gamma FC',away:'Alpha FC / Beta FC winner',awayWinnerOf:'north-test-1'}]}]});
 const item=(id,m={},text='Presidential FA Cup Northern Region')=>({rawUpdateId:id,latestObservation:{text},structured:{competition:{code:'presidential_fa_cup'},matches:[{homeTeam:'Alpha FC',awayTeam:'Beta FC',roundText:'Play-off 1',dateText:'2026-12-06',status:'finished',homeScore:0,awayScore:0,...m}]}});
 const preview=(rows,c=cup())=>planResults(rows,c);
+const feeder=c=>c.rounds.flatMap(r=>r.matches).find(m=>m.id==='north-test-1');
 test('FA cup official 3:0 is a result without scorer or forfeit classification',()=>{
  for(const extra of [{},{forfeit:true,resultType:'awarded'}]){
   const out=preview([item('a',{homeScore:0,awayScore:3,...extra})]);
@@ -17,9 +18,9 @@ test('FA regulation draw waits for independently corroborated penalties, then ad
  const first=preview([draw]);assert.deepEqual(first.proposals[0].changes,{homeScore:0,awayScore:0});assert.equal(first.proposals[0].winner,null);assert.deepEqual(first.proposals[0].advance,[]);
  const p=item('b',{pso:'4:2'},'Presidential FA Cup Northern Region\nAlpha FC 0-0 Beta FC (4-2 pens)');
  const verified=preview([draw,p]);assert.deepEqual(verified.proposals[0].changes,{homeScore:0,awayScore:0,pso:'4:2'});assert.equal(verified.proposals[0].winner,'Alpha FC');
- const stored=cup();Object.assign(stored.rounds[0].matches[0],first.proposals[0].changes);
+ const stored=cup();Object.assign(feeder(stored),first.proposals[0].changes);
  assert.deepEqual(preview([draw,p],stored).proposals[0].changes,{pso:'4:2'});
- Object.assign(stored.rounds[0].matches[0],verified.proposals[0].changes);
+ Object.assign(feeder(stored),verified.proposals[0].changes);
  assert.equal(preview([draw,p],stored).proposals.length,0);
  assert.equal(preview([item('x',{pso:'4:2'})]).proposals.length,0);
 });
