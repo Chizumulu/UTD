@@ -149,3 +149,46 @@ test('video quotes and report numbers are carried only by their matching templat
   assert.ok(score.total<=100);
  }
 });
+
+test('undated cup pairings and distinct result states use evidence-only headline families',()=>{
+ const teamA={home:'Chipolopolo Boys FC',homeKo:'치폴로폴로 보이즈 FC',away:'Kapotolora FC',awayKo:'카포톨로라 FC'};
+ const cupSite={...closed,cups:[{id:'mmbelwaCup',rounds:[{labelEn:'Round 2',matches:[
+  {id:'test-pair',...teamA},
+  {id:'test-pk',...teamA,date:'2026-12-02',homeScore:1,awayScore:1,pso:'4:5'},
+  {id:'test-winner',...teamA,date:'2026-12-02',winnerSide:'away'},
+  {id:'test-draw',...teamA,date:'2026-12-02',homeScore:0,awayScore:0},
+  {id:'test-win',...teamA,date:'2026-12-02',homeScore:1,awayScore:3}
+ ]}]}]};
+ const context=snapshot(cupSite,{observedAt:now});
+ const posts=['test-pair','test-pk','test-winner','test-draw','test-win'].map((key,i)=>{
+  const f=context.facts.find(f=>f.id==='mmbelwaCup:'+key);
+  return publicArticle({...renderArticle({id:f.id,type:i===0?'fixture':'qualifier',fact:f},{context}).article,teams:[f.home,f.away]});
+ });
+ const feed=makeFeed(posts),ctx=headlineContext(feed,cupSite,posts);
+ const evidence=posts.map(a=>extractHeadlineEvidence(a,ctx));
+ assert.deepEqual(evidence.map(e=>e?.kind),['pairing','penalties','winner-only','draw','result']);
+ assert.equal(evidence[1].penalty,'5-4');
+ assert.equal(evidence[1].result,'1-1');
+ assert.equal(evidence[4].result,'3-1');
+ const projected=compileHeadlineProjection(feed,cupSite,digest);
+ assert.match(projected.audit[0].after,/2라운드.*(?:성사|확정)|2라운드.*대진/);
+ for(const e of evidence){
+  const variants=makeHeadlineCandidates(e);
+  assert.ok(variants.length>=3);
+  for(const c of variants){
+   assert.ok(validateHeadlineCandidate(c,e));
+   assert.equal(validateHeadlineCandidate({...c,title:c.title+' 가짜 정보'},e),false);
+   if(e.kind==='pairing')assert.doesNotMatch(c.title,/\d{1,2}월|\d+:\d+|일정 확정|승리/);
+   if(e.kind==='winner-only')assert.doesNotMatch(c.title,/\d+-\d+/);
+   if(e.kind==='penalties')assert.match(c.title,/승부차기.*5-4/);
+  }
+ }
+ const bad={...posts[0],en:{...posts[0].en,paragraphs:['Unverified pairing.']}};
+ assert.equal(extractHeadlineEvidence(bad,ctx),null);
+ assert.equal(extractHeadlineEvidence({...posts[0],hybridCopy:true},ctx),null);
+ const livePair=real.articles.find(a=>a.id==='mmbelwaCup:mmbelwa-r2-1'&&a.type==='fixture'&&a.eventDate===null);
+ if(livePair&&livePair.ko.title.endsWith('일정 미확정')){
+  const output=compileHeadlineProjection(real,source,digest);
+  assert.ok(output.projection.edits.some(a=>a.id===livePair.id&&/성사|대진 확정/.test(a.title)));
+ }
+});

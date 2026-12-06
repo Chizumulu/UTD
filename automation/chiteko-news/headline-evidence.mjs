@@ -50,12 +50,21 @@ function scheduleEvidence(article,ctx){
   if(!postponementCopy(article,rule))return null;
   return {...common,kind:'postponed',pending:unpublishedReplacement(f,ctx)};
  }
+ const round=rule.ko.subtitle.split(' · ').find(x=>/라운드$/.test(x));
+ // An undated, fully resolved pairing is news in its own right, not a
+ // postponement or a confirmed kickoff. Preserve the frozen bilingual evidence.
+ if(!f.date){
+  if(f.competition==='league'||!round||f.time||f.venue||
+   article.ko.subtitle!==rule.ko.subtitle||article.en.subtitle!==rule.en.subtitle||
+   !article.ko.paragraphs.includes('대진은 확인됐으나 구체적인 일정은 아직 등록되지 않았다.')||
+   !article.en.paragraphs.includes('The pairing is confirmed; schedule details are not yet available.'))return null;
+  return {...common,kind:'pairing',round};
+ }
  if(!isDay(f.date)||!article.ko.subtitle.includes(f.date)||!publishedBody(article,'ko').includes(f.date))return null;
  const former=publishedBody(article,'ko').match(/종전 일정에는 (\d{4}-\d{2}-\d{2})로 표시돼 있었다\./)?.[1];
  const english=publishedBody(article,'en');
  const oldDate=isDay(former)&&former!==f.date&&english.includes('previously been listed for '+former)?former:null;
  if(former&&!oldDate)return null;
- const round=rule.ko.subtitle.split(' · ').find(x=>/라운드$/.test(x));
  const previous=publishedBody(article,'ko').match(/앞서 맞붙은 날은 (\d{4}-\d{2}-\d{2})이다\. 당시 스코어는 .+? 기준 (\d+)-(\d+)였다\./);
  const recent=previous&&ctx.snapshot.facts.find(x=>x.kind==='match'&&x.competition===f.competition&&
   x.date===previous[1]&&x.date<f.date&&x.result?.kind==='score'&&
@@ -67,9 +76,30 @@ function scheduleEvidence(article,ctx){
 
 function resultEvidence(article,ctx){
  const f=fixtureFor(article,ctx);
- if(!f?.result?.winner||!['score','forfeit'].includes(f.result.kind)||f.result.pso)return null;
+ if(!f?.result||f.postponed)return null;
  const rule=ruleArticle(f,article.type,ctx);
  if(!rule)return null;
+ const [home,away]=matchNames(f).map((name,i)=>shorten(name,i===0?f.home:f.away));
+ const round=rule.ko.subtitle.split(' · ').find(x=>/라운드$/.test(x));
+ const leagueName=competitionNames[f.competition];
+ const exact=article.ko.title===rule.ko.title&&article.en.title===rule.en.title&&
+  article.ko.subtitle===rule.ko.subtitle&&article.en.subtitle===rule.en.subtitle&&
+  article.ko.paragraphs.includes(rule.ko.paragraphs[0])&&article.en.paragraphs.includes(rule.en.paragraphs[0]);
+ if(f.result.kind==='winner-only'){
+  if(!exact||f.competition==='league'||!f.result.winner||f.result.score!==null||f.result.pso!==null)return null;
+  return {kind:'winner-only',home,away,round,league:leagueName,winner:f.result.winner==='home'?home:away,opponent:f.result.winner==='home'?away:home};
+ }
+ if(f.result.kind==='score'&&f.result.pso){
+  if(!exact||f.competition==='league'||!f.result.winner||f.result.score[0]!==f.result.score[1])return null;
+  const pen=f.result.winner==='home'?f.result.pso:[...f.result.pso].reverse();
+  return {kind:'penalties',home,away,round,league:leagueName,winner:f.result.winner==='home'?home:away,opponent:f.result.winner==='home'?away:home,
+   result:f.result.score.join('-'),penalty:pen.join('-')};
+ }
+ if(f.result.kind==='score'&&!f.result.winner){
+  if(!exact||f.result.score[0]!==f.result.score[1])return null;
+  return {kind:'draw',home,away,round,league:leagueName,result:f.result.score.join('-'),cup:f.competition!=='league'};
+ }
+ if(!f.result.winner||!['score','forfeit'].includes(f.result.kind))return null;
  const side=f.result.winner,other=side==='home'?'away':'home';
  const winner=shorten(editorial.short(f[side+'Ko']),f[side]);
  const opponent=shorten(editorial.short(f[other+'Ko']),f[other]);
@@ -276,7 +306,7 @@ export function extractHeadlineEvidence(article,ctx){
  switch(article.type){
   case 'video':case 'video-update':return videoEvidence(article);
   case 'rank-change':return rankEvidence(article,ctx);
-  case 'result':case 'scorers':return resultEvidence(article,ctx);
+  case 'result':case 'qualifier':case 'scorers':return resultEvidence(article,ctx);
   case 'lineup':return lineupEvidence(article,ctx);
   case 'schedule':case 'fixture':return scheduleEvidence(article,ctx);
   case 'schedule-roundup':return roundupEvidence(article,ctx);
