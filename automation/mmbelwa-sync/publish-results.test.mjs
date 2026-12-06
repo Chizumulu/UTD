@@ -5,6 +5,16 @@ import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {preparePublication,publicationDiagnostics,reconcileFinalIdentity,auditRegisteredMatchday} from './publish-results.mjs';
 
+// Historical Dec 5 baseline: the real match was later rescheduled to Dec 6.
+// Freeze only this fixture's date in these replay tests, not in production.
+const dec5Baseline=src=>{
+ let count=0;
+ const out=src.replace(/^([ \t]*)(\{"id":"mmbelwa-r1-16"[^\r\n]*\})(,?)(\r?)$/gm,(_,indent,json,comma,eol)=>{
+  count++;const f=JSON.parse(json);f.date='2026-12-05';delete f.matchdayNoticeAt;delete f.matchdayNoticeSource;
+  return indent+JSON.stringify(f)+comma+eol;
+ });
+ assert.equal(count,1);return out;
+};
 const source=unplayedMmbelwaSource(readFileSync('data.js','utf8'));
 const now=Date.parse('2026-12-06T18:00:00Z');
 const report=(overrides={},text="NRFA M'mbelwa Cup\nChizumulu United FC 2-0 Chintheche United FC",id='1001')=>({
@@ -90,7 +100,7 @@ test('missing final round and date are recovered only with unique registered pai
 test('Dec 5 matchday audit uses registered fixture orientation and hides raw post words',()=>{
  const row=report({homeTeam:'Chilumba Barracks FC',awayTeam:'Kapotolora FC',dateText:null,roundText:null,homeScore:2,awayScore:1},'FT NRFA Mmbelwa Cup\nChilumba Barracks FC 2-1 Kapotolora FC\nPrivateExample','1009');
  row.sourceTimestamp='2026-12-05T16:00:00Z';
- const audit=auditRegisteredMatchday(source,[row],now);
+ const audit=auditRegisteredMatchday(dec5Baseline(source),[row],now);
  assert.equal(audit.rows.length,8);
  const result=audit.rows.find(r=>r.fixtureId==='mmbelwa-r1-3');
  assert.deepEqual(result.finalsFound[0].score,[1,2]);
