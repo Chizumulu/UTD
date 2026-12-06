@@ -1,7 +1,7 @@
 // Incident 47645070623: authenticated read-only replay of the official image.
 // This script intentionally has no ingest token, proposal POST, KV or writes.
 import {execFileSync} from 'node:child_process';
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {ACCOUNT_ID,USERNAME,selectNewLineups} from './discover.mjs';
@@ -51,7 +51,20 @@ const chunks=[];let size=0;
 for await(const chunk of image.body){size+=chunk.length;if(size>15*1024*1024)throw Error('Image exceeds limit');chunks.push(Buffer.from(chunk));}
 const reader=fileURLToPath(new URL('./read-new-card.py',import.meta.url));
 const childEnv={...process.env};delete childEnv.UTD_INSTAGRAM_TOKEN;delete childEnv.LINEUP_INGEST_TOKEN;
-const ocr=JSON.parse(execFileSync('/usr/bin/python3',[reader],{input:Buffer.concat(chunks),encoding:'utf8',timeout:900000,maxBuffer:2*1024*1024,env:childEnv}));
+const bytes=Buffer.concat(chunks);
+if(process.env.LINEUP_PREVIEW_OUTPUT==='/incident-output'){
+ await mkdir('/incident-output',{recursive:true});
+ const extension={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[image.headers.get('content-type').split(';')[0]];
+ await writeFile('/incident-output/official-chintheche.'+extension,bytes);
+ // Independent full-pitch text localization for manual geometry review.
+ // No automatic formation or player assignment is inferred from this report.
+ const geometry=fileURLToPath(new URL('./inspect-card-geometry.py',import.meta.url));
+ const report=execFileSync('/usr/bin/python3',[geometry],{input:bytes,encoding:'utf8',timeout:120000,maxBuffer:2*1024*1024,env:childEnv});
+ await writeFile('/incident-output/geometry.json',report);
+ console.log('Pitch geometry evidence '+report.trim());
+}
+const ocr=JSON.parse(execFileSync('/usr/bin/python3',[reader],{input:bytes,encoding:'utf8',timeout:900000,maxBuffer:2*1024*1024,env:childEnv}));
+if(process.env.LINEUP_PREVIEW_OUTPUT==='/incident-output')await writeFile('/incident-output/ocr-candidates.json',JSON.stringify(ocr,null,2));
 console.log('OCR candidate count '+(ocr.candidates??[]).length);
 for(const c of ocr.candidates??[]){
  const describe=slot=>{
