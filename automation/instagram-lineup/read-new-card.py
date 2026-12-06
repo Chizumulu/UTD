@@ -125,7 +125,7 @@ def read_variable_bench(image):
             evidence = [rows[row_index][slot_index] for _, rows in observations]
             slots.append({"votes": dict(Counter(n for n, _ in evidence)),
                           "names": list(dict.fromkeys(name for _, name in evidence))})
-    return slots
+    return shape, slots
 
 
 def improve_slot(image, box, name_box, slot, alternate=False):
@@ -138,6 +138,46 @@ def improve_slot(image, box, name_box, slot, alternate=False):
         slot["votes"][n] = slot["votes"].get(n, 0) + count
     slot["names"] = list(dict.fromkeys(slot["names"] + extra["names"]))
     return slot
+
+# Measured from a public 4-4-2 card, in the same 691 x 861 reference grid.
+# Geometry only: no jersey number, name, team, date or opponent is encoded.
+FOUR_FOUR_TWO = (
+    [(213,178,237,201),(396,178,419,201),
+     (63,315,85,338),(214,347,238,371),(391,346,413,369),(546,315,564,338),
+     (61,509,84,532),(214,539,235,560),(392,538,410,561),(540,509,563,530),
+     (300,644,320,666)],
+    [(222,272,298,290),(394,272,482,290),
+     (67,409,142,429),(226,442,292,461),(403,440,472,460),(549,408,625,428),
+     (66,604,143,623),(231,631,285,650),(411,631,465,650),(546,603,610,622),
+     (301,736,390,755)],
+)
+
+def read_442_candidate(image, variable):
+    if not variable:
+        return None
+    shape, strip = variable
+    boxes, names = FOUR_FOUR_TWO
+    starters = [reader.read_slot(image, box, name) for box, name in zip(boxes, names, strict=True)]
+    for slot, box, name in zip(starters, boxes, names, strict=True):
+        if max(slot["votes"].values(), default=0) < 5 or len(slot["names"]) < 2:
+            improve_slot(image, box, name, slot)
+    # Keep independently detected bench count. Only supplement a measured
+    # 3+3 layout when the full-strip and local number evidence agree.
+    bench = [{"votes": dict(s["votes"]), "names": list(s["names"])} for s in strip]
+    if shape == (3, 3):
+        bench_boxes = [(216,767,235,783),(315,767,334,783),(416,767,438,783),
+                       (197,784,220,800),(307,784,331,800),(393,784,419,800)]
+        bench_names = [(234,767,311,784),(334,767,406,784),(437,767,492,784),
+                       (220,784,300,801),(331,784,388,801),(420,784,512,801)]
+        for slot, box, name in zip(bench, bench_boxes, bench_names, strict=True):
+            extra = reader.read_slot(image, box, name)
+            if set(slot["votes"]).intersection(extra["votes"]):
+                for n, count in extra["votes"].items():
+                    slot["votes"][n] = max(slot["votes"].get(n, 0), count)
+                slot["names"] = list(dict.fromkeys(slot["names"] + extra["names"]))
+    # Captain must be separately verified by a reviewer; no roster inference.
+    return {"layout":"two-striker-442", "formation":"4-4-2", "starters":starters,
+            "bench":bench, "captain":None}
 
 def main():
     with Image.open(sys.stdin.buffer) as original:
@@ -154,7 +194,11 @@ def main():
             ("chilumba", reader.CHILUMBA),
         ]
         candidates = []
-        variable_bench = read_variable_bench(image)
+        variable = read_variable_bench(image)
+        variable_bench = variable[1] if variable else None
+        two_striker = read_442_candidate(image, variable)
+        if two_striker:
+            candidates.append(two_striker)
         for label, (boxes, names, bench_boxes, bench_names) in layouts:
             # Fixed regions are layout hypotheses, not match-specific answers.
             # Each candidate is independently checked against the roster.
