@@ -48,7 +48,8 @@ export function readCupFixtures(source){
   const kickoffAt=day(m.date)&&time(m.time)&&!m.timeProvisional?Date.parse(m.date+'T'+m.time+':00+02:00'):null;
   const completed=num(m.homeScore)&&num(m.awayScore)||['home','away'].includes(m.winnerSide);
   const status=m.cancelled||m.canceled||m.status==='cancelled'?'cancelled':m.postponed||m.status==='postponed'?'postponed':completed||m.forfeit?'completed':kickoffAt===null?'undated':'scheduled';
-  const pso=typeof m.pso==='string'&&/^\d+:\d+$/.test(m.pso)?m.pso.split(':').map(Number):null;
+  const parsedPso=typeof m.pso==='string'&&/^\d+\s*:\s*\d+$/.test(m.pso)?m.pso.split(':').map(Number):null;
+  const pso=parsedPso?.every(num)?parsedPso:null;
   let winner=null;
   // Only explicit, consistent outcome evidence. Tied regular score alone is not a final cup result.
   if(completed){
@@ -58,6 +59,7 @@ export function readCupFixtures(source){
    }
    if(!winner&&!m.pso&&['home','away'].includes(m.winnerSide)&&(!num(m.homeScore)||!num(m.awayScore)))winner=m.winnerSide;
    if(m.winnerSide&&winner&&m.winnerSide!==winner)winner=null;
+   if(m.forfeit&&m.pso)winner=null;
   }
   found.push({cupId:cup,competitionCode:CUP_CODES[cup],label:names[cup]+' '+label,roundLabel:label,round,rawId,
    fixtureId:'cup:'+cup+':'+rawId,homeEn:m.home,awayEn:m.away,homeKo:m.homeKo,awayKo:m.awayKo,
@@ -74,7 +76,7 @@ export function readCupFixtures(source){
   // resolved slot or multiple links block advancement.
   const linked=next.length===1&&(!resolved(next[0].slot)||same(next[0].slot,winName));
   const progression=f.status==='completed'&&f.winner&&won&&linked?'advanced':
-    f.status==='completed'&&f.winner&&!won&&f.cupId==='faCup2627'&&/^플레이오프/.test(f.roundLabel)?'eliminated':null;
+    f.status==='completed'&&f.winner&&!won&&f.cupId==='faCup2627'&&/^(?:플레이오프|지역\s+[12]라운드)/.test(f.roundLabel)?'eliminated':null;
   return {...f,progression,nextRound:progression==='advanced'?next[0].label:null};
  });
 }
@@ -155,4 +157,15 @@ export function cupDailyRequestCap(limit,reserved){
  if(!Number.isSafeInteger(total)||total<=0||!Number.isSafeInteger(other)||other<0)return 0;
  // Cap added calls at 120/day even if a large account allocation is available.
  return Math.max(0,Math.min(120,Math.floor(total*0.8)-other));
+}
+
+// The reservation statement is used verbatim by the production adapter and
+// the SQLite regression. Invalid/corrupt counters fail closed, not reset to 0.
+export const CUP_BUDGET_RESERVATION_SQL="INSERT INTO app_settings (key,value) VALUES (?, '1') ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(value AS INTEGER)+1 AS TEXT) WHERE typeof(value)='text' AND length(value)>0 AND value NOT GLOB '*[^0-9]*' AND CAST(value AS INTEGER)>=0 AND CAST(value AS INTEGER)<?";
+export async function reserveCupBudget(db,now,limit,reserved){
+ const cap=cupDailyRequestCap(limit,reserved);
+ if(!cap||!Number.isFinite(now)||!Number.isFinite(new Date(now).getTime()))return false;
+ const key="cup_api_budget:"+new Date(now).toISOString().slice(0,10);
+ const result=await db.prepare(CUP_BUDGET_RESERVATION_SQL).bind(key,cap).run();
+ return result.meta.changes===1;
 }

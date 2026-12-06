@@ -1,5 +1,5 @@
 import { buildPushPayload } from "@block65/webcrypto-web-push";
-import {readCupFixtures,cupActive,cupApiSnapshot,cupPublishedFinal,cupStateSignature,cupTransition,cupNotification,cupUrl,cupDailyRequestCap} from "./cup-notifications.js";
+import {readCupFixtures,cupActive,cupApiSnapshot,cupPublishedFinal,cupStateSignature,cupTransition,cupNotification,cupUrl,reserveCupBudget} from "./cup-notifications.js";
 
 const API_PATH = "/api/push/";
 const CALENDAR_PATH = "/calendar/chizumulu.ics";
@@ -517,12 +517,7 @@ async function pollCupNotifications(env, fixtures, now, sourceModifiedAt) {
 // UTC-day reservation; atomic SQL update avoids overlap and counts attempts
 // before fetch (including failures). No KV/D1 schema changes.
 async function reserveCupApiRequest(env,now){
-  const cap=cupDailyRequestCap(env.CUP_API_DAILY_FREE_LIMIT,env.CUP_API_DAILY_RESERVED_OTHER);
-  if(!cap)return false;
-  const key="cup_api_budget:"+new Date(now).toISOString().slice(0,10);
-  const r=await env.DB.prepare("INSERT INTO app_settings (key,value) VALUES (?, '1') ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(value AS INTEGER)+1 AS TEXT) WHERE CAST(value AS INTEGER)>=0 AND CAST(value AS INTEGER)<?")
-    .bind(key,cap).run();
-  return r.meta.changes===1;
+  return reserveCupBudget(env.DB,now,env.CUP_API_DAILY_FREE_LIMIT,env.CUP_API_DAILY_RESERVED_OTHER);
 }
 
 async function serveLeagueCalendar(request, env) {

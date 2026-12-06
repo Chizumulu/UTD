@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readCupFixtures,cupActive,cupApiSnapshot,cupPublishedFinal,cupTransition,cupNotification,cupUrl,cupDailyRequestCap} from './cup-notifications.js';
+import {DatabaseSync} from 'node:sqlite';
+import {readCupFixtures,cupActive,cupApiSnapshot,cupPublishedFinal,cupTransition,cupNotification,cupUrl,cupDailyRequestCap,reserveCupBudget} from './cup-notifications.js';
 const source=readFileSync(new URL('../../data.js',import.meta.url),'utf8');
 const fixtures=readCupFixtures(source);
 const f=fixtures.find(x=>x.rawId==='mmbelwa-r1-14');
@@ -72,4 +73,49 @@ test('published progression only sends once and stale API may not roll it back',
  assert.equal(cupTransition(confirmed,{...first,seen:now+2}),null);
  const scheduled={status:'scheduled',source:'schedule',seen:now+1};
  assert.equal(cupTransition(scheduled,{status:'live',home:0,away:0,seen:now,source:'api'}),'start');
+});
+
+test('SQLite reservation SQL enforces UTC-day cap and fails closed on corruption',async()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  db.exec('CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  const d1={prepare:sql=>({bind:(...args)=>({run:async()=>({meta:{changes:db.prepare(sql).run(...args).changes}})})})};
+  const t=Date.parse('2026-12-06T23:59:59Z');
+  assert.equal(await reserveCupBudget(d1,t,100,undefined),false);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM app_settings').get().n,0);
+  const attempts=await Promise.all(Array.from({length:30},()=>reserveCupBudget(d1,t,100,60)));
+  assert.equal(attempts.filter(Boolean).length,20);
+  assert.equal(db.prepare('SELECT value FROM app_settings WHERE key=?').get('cup_api_budget:2026-12-06').value,'20');
+  assert.equal(await reserveCupBudget(d1,t,100,60),false);
+  const next=t+1000;
+  assert.equal(await reserveCupBudget(d1,next,100,60),true);
+  for(const bad of ['garbage','-1','1.5','']){
+   db.prepare('UPDATE app_settings SET value=? WHERE key=?').run(bad,'cup_api_budget:2026-12-07');
+   assert.equal(await reserveCupBudget(d1,next,100,60),false);
+   assert.equal(db.prepare('SELECT value FROM app_settings WHERE key=?').get('cup_api_budget:2026-12-07').value,bad);
+  }
+ }finally{db.close();}
+});
+test('FA knockout elimination requires a confirmed loser, while Mmbelwa loss alone is not elimination',()=>{
+ const fixture={id:'fa-test',home:'Chizumulu United FC',homeKo:'치주물루',away:'Example FC',awayKo:'상대',date:'2026-12-06',time:'14:30',homeScore:0,awayScore:1};
+ const bracket=(cup,label,m)=>'const cupTournaments = [\n  {\n    id: '+JSON.stringify(cup)+',\n    rounds: [\n      { labelKo: '+JSON.stringify(label)+', matches: [\n        '+JSON.stringify(m)+'\n      ] }\n    ]\n  }\n];';
+ const read=(cup,label,m)=>readCupFixtures(bracket(cup,label,m))[0];
+ for(const label of ['플레이오프 1라운드','지역 1라운드']){
+  const lost=read('faCup2627',label,fixture);
+  assert.equal(lost.progression,'eliminated');
+  assert.match(cupNotification(lost,cupPublishedFinal(lost,now+2*HOUR),'full_time').body,/대회 탈락 확정/);
+ }
+ assert.equal(read('mmbelwaCup','1라운드',fixture).progression,null);
+ assert.equal(read('faCup2627','지역 1라운드',{...fixture,winnerSide:'home'}).progression,null);
+ const tied={...fixture,homeScore:1,awayScore:1};
+ assert.equal(read('faCup2627','지역 1라운드',tied).winner,null);
+ assert.equal(read('faCup2627','지역 1라운드',{...tied,pso:'4:4'}).winner,null);
+ assert.equal(read('faCup2627','지역 1라운드',{...tied,pso:'3:4',forfeit:true}).winner,null);
+ assert.equal(read('faCup2627','지역 1라운드',{...tied,pso:'3 : 4'}).progression,'eliminated');
+});
+test('scheduled null-score, missing date, and non-club API rows do not trigger alerts',()=>{
+ const noScore={...row,status:'scheduled',score:{home:null,away:null}};
+ assert.equal(cupApiSnapshot(board([noScore]),fixtures,now).size,0);
+ assert.equal(cupApiSnapshot(board([{...row,date:null}]),fixtures,now).size,0);
+ assert.equal(cupApiSnapshot(board([{...row,awayTeam:{id:'other',name:'Other FC'}}]),fixtures,now).size,0);
 });
