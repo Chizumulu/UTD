@@ -536,7 +536,7 @@ const squadData = [
   { number: 13, position: "DF", nameKo: "조셉 반다", nameEn: "Joseph Banda", photoSrc: "no13.png" },
   { number: 15, position: "DF", nameKo: "만토 카망가", nameEn: "Mantoh Kamanga", aliasesEn: ["Matins Chilala"], isCaptain: true, photoSrc: "no15.png" },
   { number: 20, position: "DF", nameKo: "프란시스 피리", nameEn: "Francis Phiri", photoSrc: "no20.png" },
-  { number: 21, position: "FW", nameKo: "디자이어 에노시", nameEn: "Desire Enosi" },
+  { number: 21, position: "FW", nameKo: "디자이어 에노시", nameEn: "Desire Enosi", aliasesEn: ["Desire E Ngozo", "Desire Enosi Ngozo"] },
   { number: 22, position: "FW", nameKo: "티모시 카타파", nameEn: "Timothy Katapa", aliasesEn: ["TK", "TEEKAY"], photoSrc: "no22.png" },
   { number: 25, position: "DF", nameKo: "모버트 카타파", nameEn: "Movert Katapa", aliasesEn: ["Willington Katapah"], photoSrc: "no25.png" },
   { number: 49, position: "FW", nameKo: "쿰부카니 바냐", nameEn: "Kumbukani Banya", photoSrc: "no49.png" },
