@@ -5,6 +5,7 @@ import {readCupFixtures,cupActive,cupApiSnapshot,cupPublishedFinal,cupTransition
 const source=readFileSync(new URL('../../data.js',import.meta.url),'utf8');
 const fixtures=readCupFixtures(source);
 const f=fixtures.find(x=>x.rawId==='mmbelwa-r1-14');
+const HOUR=3600000;
 const now=Date.parse('2026-12-06T13:00:00Z');
 test('actual main fixture, date, CAT time and no unresolved opponents',()=>{
  assert.ok(f);assert.equal(f.cupId,'mmbelwaCup');assert.equal(f.kickoffAt,Date.parse('2026-12-06T12:30:00Z'));
