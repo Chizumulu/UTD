@@ -906,95 +906,6 @@
     return { cls: home ? 'home' : 'away', label: home ? (isKorean ? '홈' : en[0]) : (isKorean ? '원정' : en[1]) };
   }
 
-  // Read-only live PK display from the already-fetched structured feed.
-  // No extra polling, result writes, scorer events or winner advancement.
-  // Only accept explicit in-progress wording + exact bracketed score evidence.
-  // This conservative grammar is provisional until a real live PK post is observed.
-  function collectCupPenaltyLivePreviews(cups, items, now) {
-    const ttl = 10 * 60 * 1000;
-    const norm = v => String(v ?? '').normalize('NFKC').replace(/(\d)\uFE0F?\u20E3/g, '$1').replace(/[’']/g, '').replace(/[*_]/g, '').replace(/[–—➖]/g, '-').replace(/\s+/g, ' ').trim().toLowerCase();
-    const team = v => norm(v).replace(/\b(?:football club|fc)\b/g, '').replace(/\butd\b/g, 'united').replace(/\s+/g, ' ').trim();
-    const cupCode = v => {
-      const code = String(v ?? '').normalize('NFKC').trim().toLowerCase().replace(/[\s_-]+/g, '_');
-      if (['mmbelwa_cup', 'nrfa_mmbelwa_cup'].includes(code)) return 'mmbelwaCup';
-      if (['presidential_fa_cup', 'fam_presidential_fa_cup', 'fa_cup_presidential'].includes(code)) return 'faCup2627';
-      return null;
-    };
-    const fixtures = cups.flatMap(c => (c.rounds || []).flatMap(r => (r.matches || []).map(m => ({cupId:c.id,m}))));
-    const grouped = new Map(), result = new Map();
-    for (const item of items || []) {
-      const ts = Date.parse(item?.sourceTimestamp || '');
-      if (!Number.isFinite(ts) || ts > now || now - ts >= ttl || !/(?:Z|[+-]\d{2}:\d{2})$/.test(item.sourceTimestamp)) continue;
-      const matches = item?.structured?.matches;
-      if (!Array.isArray(matches) || item.structured.competition?.conflict) continue;
-      const lines = String(item.latestObservation?.text ?? '').split(/\r?\n/).map(norm).filter(Boolean);
-      const text = lines.join(' ');
-      if (/\b(?:nrfa\s+(?:division\s+)?league|cinrfaleagueone|nrfadivisionleague2)\b/.test(text)) continue;
-      const day = new Date(ts + 7200000).toISOString().slice(0,10);
-      for (const m of matches) {
-        if (!m || m.competitionConflict) continue;
-        const codes = [item.structured.competition?.code, m.competitionCode].filter(Boolean);
-        const c = cupCode(codes[0]);
-        if (!c || codes.some(v => cupCode(v) !== c) || c === 'faCup2627' && /mmbelwa\s*cup/.test(text) || c === 'mmbelwaCup' && /presidential\s*fa\s*cup/.test(text)) continue;
-        if (m.dateText && m.dateText !== day) continue;
-        const h = team(m.homeTeam), a = team(m.awayTeam);
-        const hits = fixtures.filter(x => x.cupId === c && x.m.id && x.m.date === day && h && a && h !== a && !String(x.m.home).includes(' / ') && !String(x.m.away).includes(' / ') && (team(x.m.home) === h && team(x.m.away) === a || team(x.m.home) === a && team(x.m.away) === h));
-        if (hits.length !== 1) continue;
-        const f = hits[0].m, key = c + ':' + f.id;
-        if (m.internalFixtureId && m.internalFixtureId !== f.id || f.postponed || f.cancelled || f.canceled || f.forfeit || f.pso || f.winnerSide || !Number.isSafeInteger(f.homeScore) || f.homeScore !== f.awayScore || f.homeScore < 0) continue;
-        const group = grouped.get(key) || [];
-        grouped.set(key,group);
-        if (['full_time','finished','ended'].includes(m.status)) {group.push({ts,final:true});continue;}
-        if (m.status !== 'live' || matches.length !== 1 || !lines.some(l => /^(?:penalty shootout|penalties|shootout) (?:in progress|ongoing)$/.test(l))) continue;
-        const row = lines.map(l => l.match(/^(.+?)\s*\((\d{1,2})\)\s*(\d{1,2})\s*-\s*(\d{1,2})\s*\((\d{1,2})\)\s*(.+)$/)).filter(Boolean).filter(p => team(p[1])===h && team(p[6])===a);
-        if (row.length !== 1) continue;
-        const p = row[0], reg = [Number(p[2]),Number(p[5])], pk = [Number(p[3]),Number(p[4])];
-        if (reg[0] !== f.homeScore || reg[1] !== f.awayScore) continue;
-        const same = v => m.homeScore===v[0] && m.awayScore===v[1];
-        if (!same(reg) && !same(pk)) continue;
-        if (m.pso != null && m.pso !== '' && String(m.pso).replace(/\s/g,'') !== pk.join(':')) continue;
-        if (m.winnerSide) continue;
-        group.push({ts,pk:team(f.home)===h?pk:[pk[1],pk[0]]});
-      }
-    }
-    for (const [key,group] of grouped) {
-      const ordered = group.sort((a,b)=>a.ts-b.ts);
-      const last = ordered.at(-1);
-      if (!last?.pk || ordered.some(x=>x.final&&x.ts>=last.ts)) continue;
-      const scores = ordered.filter(x=>x.pk);
-      if (scores.some((x,i)=>i&& (x.pk.some((n,j)=>n<scores[i-1].pk[j]) || x.ts===scores[i-1].ts&&x.pk.join(':')!==scores[i-1].pk.join(':')))) continue;
-      result.set(key,{score:last.pk.join(':'),expiresAt:last.ts+ttl});
-    }
-    return result;
-  }
-  let cupPenaltyLivePreviews = new Map(), cupPenaltyLiveExpiryTimer = null;
-  function cupPenaltyNoteHtml(cupId,m,ko,cls='') {
-    if (m.pso) return '<small'+(cls?' class="'+cls+'"':'')+'>PSO '+cupEsc(m.pso)+'</small>';
-    if (!Number.isInteger(m.homeScore) || m.homeScore!==m.awayScore || m.postponed || m.cancelled || m.canceled || m.forfeit) return '';
-    if (cupWinnerSide(m)) return '<small'+(cls?' class="'+cls+'"':'')+'>'+(ko?'PK 점수 미확인':'PK score unknown')+'</small>';
-    const key=cupId+':'+m.id,live=cupPenaltyLivePreviews.get(key);
-    const waiting=ko?'승부차기 결과 대기':'Awaiting penalties';
-    const prefix=ko?'PK 진행 중 ':'PK live ';
-    const label=live&&live.expiresAt>Date.now()?prefix+live.score:waiting;
-    return '<small'+(cls?' class="'+cls+'"':'')+' data-cup-pk-key="'+cupEsc(key)+'" data-cup-pk-wait="'+cupEsc(waiting)+'" data-cup-pk-prefix="'+cupEsc(prefix)+'">'+cupEsc(label)+'</small>';
-  }
-  function refreshCupPenaltyLiveNotes() {
-    const now=Date.now();
-    for(const [key,live] of cupPenaltyLivePreviews)if(live.expiresAt<=now)cupPenaltyLivePreviews.delete(key);
-    document.querySelectorAll('[data-cup-pk-key]').forEach(node=>{
-      const live=cupPenaltyLivePreviews.get(node.dataset.cupPkKey);
-      const label=live?node.dataset.cupPkPrefix+live.score:node.dataset.cupPkWait;
-      if(node.textContent!==label)node.textContent=label;
-    });
-    if(cupPenaltyLiveExpiryTimer!==null)clearTimeout(cupPenaltyLiveExpiryTimer);
-    const expires=Math.min(Infinity,...Array.from(cupPenaltyLivePreviews.values(),v=>v.expiresAt));
-    cupPenaltyLiveExpiryTimer=Number.isFinite(expires)?setTimeout(refreshCupPenaltyLiveNotes,Math.max(0,expires-now)):null;
-  }
-  function syncCupPenaltyLivePreviews(items) {
-    cupPenaltyLivePreviews=collectCupPenaltyLivePreviews(getCups(),items,Date.now());
-    refreshCupPenaltyLiveNotes();
-  }
-
   // M'mbelwa display convention: 15:00 CAT = 22:00 KST, not a confirmed kickoff.
   function mmbelwaDisplayKickoff(cupId, m) {
     if (m.time || cupId !== 'mmbelwaCup' || !m.date ||
@@ -1500,7 +1411,7 @@
       mid = '<span class="rmd-num rmd-num-home' + (homeWin ? ' is-win' : (awayWin ? ' is-lose' : '')) + '">' + m.homeScore + '</span>' +
         matchStatusBadge('finished', 'rmd-status', ko) +
         '<span class="rmd-num rmd-num-away' + (awayWin ? ' is-win' : (homeWin ? ' is-lose' : '')) + '">' + m.awayScore + '</span>' +
-        cupPenaltyNoteHtml(cup?.id,m,ko,'rmd-result-note');
+        (m.pso ? '<small class="rmd-result-note">PSO ' + cupEsc(m.pso) + '</small>' : '');
     } else if (winner) {
       mid = '<span class="rmd-num' + (homeWin ? ' is-win' : ' is-lose') + '">' + (ko ? (homeWin ? '승' : '패') : (homeWin ? 'W' : 'L')) + '</span>' + matchStatusBadge('finished', 'rmd-status', ko) + '<span class="rmd-num' + (awayWin ? ' is-win' : ' is-lose') + '">' + (ko ? (awayWin ? '승' : '패') : (awayWin ? 'W' : 'L')) + '</span>';
     } else if (m.date) {
@@ -2133,7 +2044,7 @@
         r.matches.forEach(function (m) {
           const played = m.homeScore != null && m.awayScore != null;
           const mid = played
-            ? '<div class="cup-score">' + m.homeScore + ' : ' + m.awayScore + cupPenaltyNoteHtml(c.id,m,ko) + '</div>'
+            ? '<div class="cup-score">' + m.homeScore + ' : ' + m.awayScore + (m.pso ? '<small>PSO ' + cupEsc(m.pso) + '</small>' : '') + '</div>'
             : cupWinnerSide(m) ? '<div class="cup-score">' + cupBracketScore(m, 'home') + ' : ' + cupBracketScore(m, 'away') + '<small>' + (ko ? '종료 · 스코어 미확인' : 'FT · Score unknown') + '</small></div>'
             : '<div class="cup-when">' + cupEsc(m.date || 'TBD') + (m.time ? '<br>' + cupEsc(m.time) + (cupKstLabel(m, ko) ? ' <span class="cup-when-sep">|</span> <span class="cup-when-kst">' + cupEsc(cupKstLabel(m, ko)) + '</span>' : '') : '') + '</div>';
           const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
@@ -9984,7 +9895,6 @@
     }
     const data = await res.json();
     const items = Array.isArray(data.items) ? data.items : [];
-    try { syncCupPenaltyLivePreviews(items); } catch (e) { /* Never interrupt the existing league poll. */ }
 
     // pairKey별로 "가장 최근 게시물"(스코어/상태 표시용으로 사용)과는 별도로, 그 경기를
     // 언급한 모든 게시물의 골 이벤트를 전부 모아 중복만 제거한 누적 목록을 만듭니다.

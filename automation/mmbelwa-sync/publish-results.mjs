@@ -4,7 +4,6 @@ import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
-import {auditPenaltySessions} from './penalty-session-audit.mjs';
 import {planResults as planFaResults} from '../cup-sync/plan-results.mjs';
 import {planSchedule as planFaSchedule} from '../cup-sync/plan-schedule.mjs';
 import {isNrfaResultsNotice,reconcileNrfaNotice} from './nrfa-results-notice.mjs';
@@ -323,7 +322,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const items=[...new Map(collection.pages.flatMap(p=>p.items).map(i=>[String(i.rawUpdateId),i])).values()];
   // PR-only read-only diagnostics reuse the existing bounded collection.
   if(!apply){
-   console.log(JSON.stringify(auditPenaltySessions(items,readSeoData(source).cupTournaments)));
    const fa=readSeoData(source).cupTournaments.find(c=>c.id==='faCup2627');
    const faItems=items.filter(i=>i.structured?.competition?.code&&/^(?:presidential_fa_cup|fam_presidential_fa_cup|fa_cup_presidential)$/i.test(i.structured.competition.code)||/\bpresidential[\s_-]*fa[\s_-]*cup\b/i.test(i.latestObservation?.text??''));
    const faResults=planFaResults(faItems,fa),faSchedule=planFaSchedule(faItems,fa);
