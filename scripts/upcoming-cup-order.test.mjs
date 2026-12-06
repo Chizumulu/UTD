@@ -76,3 +76,28 @@ test('final shootout only: winner highlighted, no space for invalid or unfinishe
  assert.match(pk({...m,pso:'4:5'},false),/is-winner">5</);
  for(const extra of [{pso:''},{pso:'4:4'},{homeScore:2},{forfeit:true},{postponed:true},{cancelled:true},{winnerSide:'away'},{pso:'<script>'}]) assert.equal(pk({...m,...extra},true),'');
 });
+
+const liveStart=src.indexOf('  function mmbelwaLiveText('),liveEnd=src.indexOf('  // ===== 라이브 창 활성 시간 판정',liveStart);
+const liveAdapter=vm.runInNewContext(src.slice(liveStart,liveEnd)+'\n;({mmbelwaClubLiveFixtures,selectMmbelwaClubLive,mmbelwaCompetitionEvidence})',{
+ chitekoConfirmedCupSide:n=>typeof n==='string'&&!/winner|\//i.test(n),
+ kickoffUTCMillis:(d,t)=>Date.parse(d+'T'+t+':00+02:00')
+});
+test('Mmbelwa live adapter uses exact club fixture, explicit cup, date, round and source time',()=>{
+ const f={id:'mmbelwa-r1-14',home:'Chintheche United FC',away:'Chizumulu United FC',date:'2026-12-06',time:'15:00'};
+ const cups=[{id:'mmbelwaCup',rounds:[{labelEn:'Round 1',matches:[f,{...f,id:'other',away:'Other FC'},{...f,id:'postponed',postponed:true},{...f,id:'unconfirmed',time:null}]}]}];
+ const fixtures=liveAdapter.mmbelwaClubLiveFixtures(cups);
+ assert.equal(fixtures.length,1);
+ const now=Date.parse('2026-12-06T13:20:00Z');
+ const raw={homeTeam:'Chizumulu United',awayTeam:'Chintheche United',roundText:'Round 1',dateText:f.date,status:'live',homeScore:1,awayScore:0,minute:20,events:[{type:'goal',team:'Chizumulu United',minuteText:'20',players:[{name:'Player A',role:'scorer'}]}]};
+ const item=(m=raw,competition={code:'mmbelwa_cup'},sourceTimestamp='2026-12-06T13:19:00Z')=>({sourceTimestamp,structured:{competition,matches:[m]}});
+ const select=items=>liveAdapter.selectMmbelwaClubLive(items,fixtures,now);
+ const rows=select([item()]);
+ assert.equal(rows.length,1);assert.equal(rows[0].score.home,0);assert.equal(rows[0].score.away,1);assert.equal(rows[0].goals[0].isHome,false);
+ for(const extra of [{dateText:'2026-12-05'},{roundText:'Round 2'},{awayTeam:'Other FC'},{pso:'5:4'},{status:'full_time'},{homeScore:null}]) assert.equal(select([item({...raw,...extra})]).length,0);
+ assert.equal(select([item(raw,{code:'nrfa_league_one'})]).length,0);
+ assert.equal(select([item(raw,{code:'mmbelwa_cup',name:'NRFA League One'})]).length,0);
+ assert.equal(select([item(raw,{})]).length,0);
+ assert.equal(select([item(raw,undefined,'2026-12-06T12:59:00Z')]).length,0);
+ assert.equal(select([item(),item({...raw,homeScore:2})]).length,0);
+ assert.equal(select([item(),item({...raw,status:'full_time'},undefined,'2026-12-06T13:20:00Z')]).length,0);
+});

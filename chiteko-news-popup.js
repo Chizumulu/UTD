@@ -168,8 +168,7 @@ export function renderChitekoMatchday(matchday,lang,{editorial=false,shortNames=
    const middle=newsText('div','ctn-matchday-middle');
    middle.append(newsText('strong','ctn-matchday-score',score||(!winner?'VS':ko?'승패 확인':'Winner confirmed')));
    if(score&&m.forfeit&&!editorial)middle.append(newsText('span','',ko?'몰수':'Forfeit'));
-   else if(popupPenaltyScore(m,lang))middle.append(popupPenaltyScore(m,lang));
-   else if(!score&&winner)middle.append(newsText('span','',ko?(winner==='home'?'홈 승리':'원정 승리'):(winner==='home'?'Home win':'Away win')));
+   else {const pens=popupPenaltyScore(m,lang);if(pens)middle.append(pens);else if(!score&&winner)middle.append(newsText('span','',ko?(winner==='home'?'홈 승리':'원정 승리'):(winner==='home'?'Home win':'Away win')));}
    if(editorial){
     card.dataset.status=m.forfeit?'forfeit':score||winner?'result':'scheduled';
     const status=m.forfeit?(ko?'몰수':'Forfeit'):score||winner?(ko?'결과':'Result'):(ko?'예정':'Scheduled');
