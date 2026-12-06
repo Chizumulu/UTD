@@ -4555,6 +4555,12 @@
   }
 
   // 다음 경기 노치만 대회 표시명과 라운드명으로 조합합니다. 새 컵도 동일한 데이터 계약을 사용합니다.
+  function cupLiveRoundLabel(match) {
+    const name = isKorean ? (match.notchNameKo || match.compKo) : (match.notchNameEn || match.compEn);
+    let round = String((isKorean ? match.roundLabelKo || match.roundLabelEn : match.roundLabelEn || match.roundLabelKo) || '').trim();
+    round = round.replace(/(\d+)\s*라운드/g, '$1R').replace(/\bRound\s+(\d+)\b/gi, 'R$1');
+    return [name, round].filter(Boolean).join(' ');
+  }
   function nextMatchNotchLabels(match, week) {
     const join = (name, round) => [name, round].map(v => String(v || '').trim()).filter(Boolean).join(' · ');
     if (!match || match.comp !== 'cup') {
@@ -4704,7 +4710,7 @@
       homeEn: nmx.homeAway === 'H' ? t.nameEn : nmx.oppEn,
       awayEn: nmx.homeAway === 'H' ? nmx.oppEn : t.nameEn,
       kickoffMs: kickoffMs,
-      weekLbl: weekLbl
+      weekLbl: isCupNext ? cupLiveRoundLabel(nmx) : weekLbl
     } : null;
     // 경기가 있는 당일(또는 이미 시작됨)이면 카드 테두리에 은은하게 맥동하는
     // 그라데이션 빛을 둘러서 "오늘 경기 있음"을 한눈에 알아볼 수 있게 합니다.
@@ -4877,6 +4883,7 @@
   function nmsSyncPanelLive() {
     const panel = document.getElementById('nmCupPanel');
     if (!panel) return;
+    nmcSyncCupLiveStates(panel);
     const m = nmsLiveIsPc() ? findNextMatchStripLiveMatch() : null;
     const rows = m ? nmsLiveFeedRows(m,!!m.cupId) : [];
     // 진행 중이면 소식이 아직 없어도 자리를 잡아두고, 최근 소식/종료는 소식이 있을 때만 보여줍니다.
@@ -4895,7 +4902,7 @@
     const rowsHtml = rows.length
       ? rows.map(r => `<div class="nmc-feed-row"><span class="nmc-feed-time">${escapeHtml(r.t || '')}</span><span class="nmc-feed-text"><span class="nmc-feed-icon">${r.icon}</span>${escapeHtml(r.text || '')}</span></div>`).join('')
       : `<div class="nmc-feed-empty">${isKorean ? '경기 소식을 기다리는 중이에요' : 'Waiting for match updates'}</div>`;
-    const html = `<div class="nmc-feed-head">${(!m.ended && !m.stale) ? '<i class="nmh-live-dot" aria-hidden="true"></i>' : ''}<span>${isKorean ? '경기 진행' : 'Match Events'}</span></div><div class="nmc-feed"><div class="nmc-feed-list">${rowsHtml}</div></div>`;
+    const html = `<div class="nmc-feed-head">${(!m.ended && !m.stale) ? '<i class="nmh-live-dot" aria-hidden="true"></i>' : ''}<span>${isKorean ? '경기 진행' : 'Match Events'}${m.cupId && nmsStripLiveCtx ? ' · ' + escapeHtml(nmsStripLiveCtx.weekLbl) + ' · ' + escapeHtml(nmcLiveState(m).label) : ''}</span></div><div class="nmc-feed"><div class="nmc-feed-list">${rowsHtml}</div></div>`;
     if (panel.classList.contains('nmc-live-feed') && panel._nmsFeedHtml === html) return;
     const oldList = panel.querySelector('.nmc-feed-list');
     const keepScroll = oldList ? oldList.scrollTop : 0;
@@ -6766,7 +6773,7 @@
     const pill = info.dday ? `<i class="nmc-sep">|</i><span class="nmc-dday">${esc(info.dday)}</span>`
       : info.tbd ? `<i class="nmc-sep">|</i><span class="nmc-dday is-tbd">${isKorean ? '미정' : 'TBD'}</span>` : '';
     const id = esc(cup.id);
-    return `<div class="nmc-pc-item${isKorean ? '' : ' nmc-en'}" role="button" tabindex="0" title="${esc(isKorean ? cup.nameKo : cup.nameEn)}" onclick="nmcOpenCup('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();nmcOpenCup('${id}')}">
+    return `<div class="nmc-pc-item${isKorean ? '' : ' nmc-en'}" data-cup="${id}" role="button" tabindex="0" title="${esc(isKorean ? cup.nameKo : cup.nameEn)}" onclick="nmcOpenCup('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();nmcOpenCup('${id}')}">
         <div class="nmc-pc-head">${logoHtml}<i class="nmc-sep">|</i><b>${esc(info.chip)}</b></div>
         <div class="nmc-pc-stage">${esc(info.stage)}</div>
         <div class="nmc-pc-next">${who}${pill}</div>
@@ -6807,6 +6814,50 @@
         <div class="nmc-next nmc-next-fixture"><b>${nextInner}</b></div>
       </div>
       <button type="button" class="nmc-btn" onclick="nmcOpenCup('${esc(cup.id)}')">${ko ? '자세히' : 'Details'}</button>`;
+  }
+  // Use the same exact fixture match as the main card. Display only:
+  // never mutate tournament/fixture status or invent a result from the clock.
+  function nmcLiveState(row) {
+    if (row.ended || row.status === 'full_time') return {state:'finished',label:isKorean?'경기 종료':'Full time'};
+    if (row.stale) return {state:'last-known',label:isKorean?'최근 소식':'Recent update'};
+    return {state:'live',label:isKorean?'진행 중':'Live'};
+  }
+  function nmcSyncCupLiveStates(panel) {
+    const cups = getDisplayCups();
+    for (const section of panel.querySelectorAll('[data-cup].nmc-sec,[data-cup].nmc-pc-item')) {
+      const cup = cups.find(c=>c.id===section.dataset.cup);
+      const next = cup && listMyCupFixtures(cup)[0];
+      const ms = next && kickoffUTCMillis(next.kickoffDate,next.kickoffTime);
+      const row = ms && cupLiveForFixture(cup.id,next.homeEn,next.awayEn,ms);
+      const info = row ? nmcLiveState(row) : null;
+      const mobile = section.querySelector('.nmc-state-mobile');
+      const desktop = section.querySelector('.nmc-state-desktop');
+      if (mobile && desktop) {
+        if (!mobile._cupBase) mobile._cupBase = {className:mobile.className,text:mobile.textContent,desktop:desktop.outerHTML};
+        const base = mobile._cupBase;
+        const cls = info ? 'nmc-state nmc-state-mobile nmc-state-'+info.state : base.className;
+        const label = info ? info.label : base.text;
+        if (mobile.className!==cls) mobile.className=cls;
+        if (mobile.textContent!==label) mobile.textContent=label;
+        const html = info ? matchStatusBadge(info.state,'nmc-state nmc-state-desktop',isKorean) : base.desktop;
+        if (desktop.outerHTML!==html) desktop.outerHTML=html;
+      }
+      const pc = section.querySelector('.nmc-pc-next');
+      if (pc) {
+        const original = pc.querySelector('.nmc-dday:not([data-cup-live-pill])');
+        const sep = original && original.previousElementSibling;
+        if (original) original.style.display=info?'none':'';
+        if (sep && sep.classList.contains('nmc-sep')) sep.style.display=info?'none':'';
+        let pill=pc.querySelector('[data-cup-live-pill]');
+        if (!info) { if(pill)pill.remove(); }
+        else {
+          if(!pill){pill=document.createElement('span');pill.dataset.cupLivePill='';pc.appendChild(pill);}
+          pill.className='match-status nmc-dday';
+          pill.dataset.matchStatus=info.state;
+          if(pill.textContent!==info.label)pill.textContent=info.label;
+        }
+      }
+    }
   }
   function nmcRotateTick() {
     const el = document.getElementById('nmCupPanel');
