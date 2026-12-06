@@ -70,12 +70,12 @@ export function transferSnapshot(input,previous,at,videos,issues){
   }
   const prev=priorById.get(id);
   const publishable=prev?.publishable===true||backfill||!!old&&!prev&&(!notBefore||today>=notBefore);
-  const stable=prev?.origin==='history'?{...p,number:prev.number,position:prev.position}:p;
+  const stable=prev?.origin==='history'?{...p,nameEn:prev.nameEn,nameKo:prev.nameKo,number:prev.number,position:prev.position}:p;
   const f=associateVideo(fact(id,stable,m.type,{date:d,clubKo,clubEn,contractEndSeason:season,videoId:vid,
     publishable,backfill:prev?.backfill===true||backfill,origin:'history',moveKey}),videos,prev);
   if(explicit.has(id)&&JSON.stringify(explicit.get(id))!==JSON.stringify(f)){bad.add(id);issues.push({code:'conflicting-transfer-record',id});}
   explicit.set(id,f);
-  if(publishable)observed.add(key(p.nameEn)+'|'+(incoming.has(m.type)?'in':'out'));
+  if(publishable&&!bad.has(id))observed.add(key(p.nameEn)+'|'+(incoming.has(m.type)?'in':'out'));
  }
  for(const [id,f] of explicit)if(!bad.has(id))facts.set(id,f);
  // First scan seeds the roster. Later complete scans only report verified state changes.

@@ -8,7 +8,7 @@ const count = value => Array.from(value).length;
 const shortTypes = new Set(['schedule','schedule-roundup','correction','lineup','video','video-update','highlight']);
 const reports = new Set(['weekly-report','monthly-report']);
 const race = type => /^(rank-change|club-chase|leader-race|winning-streak|unbeaten-streak|recent-form)$/.test(type);
-const competitionNames = {league:'NRFA 리그 원',faCup2627:'대통령배 FA컵',mmbelwaCup:'음벨와컵',video:'치주물루 구단 영상'};
+const competitionNames = {league:'NRFA 리그 원',faCup2627:'대통령배 FA컵',mmbelwaCup:'음벨와컵',video:'치주물루 구단 영상',transfer:'치주물루'};
 const text = value => typeof value==='string' && value.trim() && count(value)<=850 &&
   !/[<>\r\n\p{Cc}\p{Cf}]|https?:\/\/|\{\{|^(?:[-*#]|\d+\.)\s/u.test(value);
 const equal = (a,b) => fingerprint(a)===fingerprint(b);
@@ -19,6 +19,7 @@ const played = f => match(f) && !f.postponed && f.result?.kind==='score';
 const dateOrder = (a,b) => (a.date||'').localeCompare(b.date||'') || a.id.localeCompare(b.id);
 
 function target(article,source){
+  if(article.type==='transfer')return [80,400];
   if(article.type==='monthly-report')return [3000,5000];
   if(article.type==='weekly-report')return [2000,3500];
   if(race(article.type))return [1200,2000];
@@ -78,6 +79,9 @@ function compactEvidence(article,snapshot,source,legacy){
     if(validScorers?.length)add('registered-scorers',validScorers.map(f=>f.text).slice(0,3));
     if(article.type==='lineup'&&source.lineup)add('registered-lineup',
       {formation:source.lineup.formation,players:source.lineup.players.map(p=>[p.number,p.nameKo||p.nameEn,p.pos])},true);
+  }else if(source?.kind==='transfer'){
+    const {action,nameKo,nameEn,position,number,oldNumber,clubKo,clubEn,contractEndSeason,date}=source;
+    add('registered-transfer',{action,nameKo,nameEn,position,number,oldNumber,clubKo,clubEn,contractEndSeason,date,hasVideo:!!source.videoId},true);
   }else if(source?.kind==='video'){
     add('registered-video',{published:source.uploadedAt,registered:source.registered},true);
     const linked=official.filter(f=>source.fixtureIds.includes(f.id)&&played(f));
@@ -115,7 +119,7 @@ function compactEvidence(article,snapshot,source,legacy){
   const reported=context.slice(0,10).map(f=>f.text);
   if(reported.length)add('calculated-and-reported-context',reported);
   // Existing locally generated copy can be the only record for corrections or report aggregates.
-  if((!match(source)&&source?.kind!=='video')||article.type==='correction'){
+  if((!match(source)&&!['video','transfer'].includes(source?.kind))||article.type==='correction'){
     const verified=article.ko.paragraphs.filter(text);
     if(verified.length)add('recorded-context',verified.slice(0,12),true);
   }
@@ -190,6 +194,7 @@ export function nativeDraftPrompt(plan,{compact=false,partial=false,opening,feed
     opening?'한국 스포츠 기사 후반부. JSON {paragraphs:[string]}.':'한국 스포츠 기사. JSON {title,subtitle,paragraphs:[string]}.',
     '제공 근거만 사용한다. 했다체로 경기와 그 의미를 쓰고, 각 문단에 서로 다른 사실을 담는다. 부제와 리드를 반복하지 않는다. 번역투·상투어·내부 지시·근거 ID는 쓰지 않는다.',
     fixture?'팀과 수치를 정확히 연결한다. 정상·연기·취소·몰수·승부차기·승패만 확정된 결과를 구분한다. 전적은 등록 경기만 집계한다.':'',
+    plan.type==='transfer'?'선수단 기록에 있는 사실만 보도한다. 명단 등록을 이적으로 단정하지 않는다. 이적료, 나이, 출전, 성적, 계약 세부조건, 영입일, 선수 발언, 전망을 추측하지 않는다. 자료가 부족하면 단신으로 작성한다.':'',
     fixture?.kind==='forfeit'?'causeKnown이면 causeKo를 그대로 쓰되 내부 확인을 공식 발표로 바꾸지 않는다. 실제 진행 여부·판정 시각·징계·자격은 추측하지 않는다.':'',
     plan.facts.some(row=>row.kind==='promotion-model')?'승격 확률마다 모형 추정치임을 밝힌다. 필요 승점은 조건부다.':'',
     partial||opening?'games는 월-일, 라운드, 홈 ID, 원정 ID, 상태, 홈·원정 점수 순서다. byRound는 실제 경기 수와 골 수다.':'',
@@ -392,9 +397,17 @@ export function nativeQuality(raw,plan){
 const compactName = value => value.replace(/FC\b/giu,'').replace(/\s+/gu,'');
 export function localNativeIssues(copy,plan){
   const rows=fixtureRows(plan.facts),primary=rows.find(row=>row.evidence===plan.facts.find(f=>f.kind==='fixture')?.id);
+  const transfer=plan.facts.find(f=>f.kind==='registered-transfer')?.data;
   return articleUnits(copy).flatMap(unit=>{
     if(/사용자\s*(?:확인\s*(?:정보|에\s*따르면)|제공\s*정보)|(?:근거|증거)\s*(?:ID|에\s*제시되지)|(?:기사|문장|모형\s*추정치).{0,28}(?:명시해야|작성해야|서술해야)|(?:JSON|프롬프트|시스템\s*지시)/iu.test(unit.text))
       return [{id:unit.id,reason:'editorial-instruction-leak'}];
+    if(transfer){
+      const shirts=[...unit.text.matchAll(/(?:등번호\s*)?(\d+)\s*번/gu)].map(m=>Number(m[1]));
+      if(shirts.some(n=>n!==transfer.number&&n!==transfer.oldNumber)||/이적료|연봉|주급|\d+\s*세|\d+\s*(?:경기|득점|골|도움)/u.test(unit.text))return [{id:unit.id,reason:'unsupported-transfer-detail'}];
+      if(!transfer.date&&/\d+\s*월\s*\d+\s*일|\d{4}-\d{2}-\d{2}/u.test(unit.text))return [{id:unit.id,reason:'unsupported-transfer-date'}];
+      if(transfer.action==='registered'&&/영입|이적|임대|복귀/u.test(unit.text))return [{id:unit.id,reason:'unsupported-transfer-action'}];
+      if(transfer.action==='signed'&&/임대|방출|계약\s*종료했다/u.test(unit.text))return [{id:unit.id,reason:'unsupported-transfer-action'}];
+    }
     const reason=statusIssue(unit.text,primary,rows);
     if(reason)return [{id:unit.id,reason}];
     if(primary&&matchStatus(primary)==='forfeit'&&/상대\s*전적|맞대결/u.test(unit.text)&&
@@ -451,7 +464,7 @@ export function verifyNativeAudit(copy,plan,review){
     if(row.status==='reject')addIssue(unit.id,'independent-rejection');
     if(/\b(?:CAT|forfeit|shootout|postponed|scheduled|score)\b/iu.test(unit.text))addIssue(unit.id,'untranslated-term');
     if(local.has(unit.id))addIssue(unit.id,local.get(unit.id));
-    if(row.status==='style' && (unit.id==='title'||/\d|승리|패배|무승부|득점|승점|몰수|연기|우승|진출|결승|선제골|확정/u.test(unit.text))){
+    if(row.status==='style' && (unit.id==='title'||(plan.type==='transfer'&&/영입|임대|복귀|방출|계약|등록|등번호/u.test(unit.text))||/\d|승리|패배|무승부|득점|승점|몰수|연기|우승|진출|결승|선제골|확정/u.test(unit.text))){
       addIssue(unit.id,'factual-content-labeled-style');
     }
     if(row.status==='supported'){
@@ -488,7 +501,17 @@ export function verifyNativeAudit(copy,plan,review){
   if(anchoredFixture)covered.add(primary.id);
   const recorded=plan.facts.find(f=>f.kind==='recorded-context');
   if(recorded&&anchoredFixture&&plan.type==='correction'&&/정정/u.test(verified))covered.add(recorded.id);
+  const transfer=plan.facts.find(f=>f.kind==='registered-transfer');
   const missing=required.filter(id=>{
+    if(id===transfer?.id){
+      const f=transfer.data;
+      const action={signed:/영입/u,loan:/임대/u,returned:/복귀/u,released:/방출/u,terminated:/계약\s*종료/u,registered:/등록/u,number:/등번호.*변경/u}[f.action];
+      if(!compactName(verified).includes(compactName(f.nameKo))||!action?.test(verified))return true;
+      if(f.number!==null&&!['released','terminated'].includes(f.action)&&!new RegExp('\\b'+f.number+'\\s*번','u').test(verified))return true;
+      if(f.action==='number'&&!new RegExp('\\b'+f.oldNumber+'\\s*번','u').test(verified))return true;
+      if(['signed','loan'].includes(f.action)&&(f.clubKo||f.clubEn)&&!compactName(verified).includes(compactName(f.clubKo||f.clubEn)))return true;
+      if(f.contractEndSeason&&!verified.includes(f.contractEndSeason))return true;
+    }
     if(id===story?.id&&story?.data.competition)return !storyNamed;
     if(id===primary?.id&&primary.data.kind==='forfeit'){
       const namesPresent=primary.data.teams.every(name=>compactName(verified).includes(compactName(name)));

@@ -545,7 +545,7 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
   const at=next.stage.generatedAt;
   const now=clock();
   let state=stateOf(old), jobs=editorialState(state).jobs;
-  const work=next.ledger.articles.filter(entry=>!clubResultsOnly || (entry.article.club && entry.article.type==='result')).map(entry=>{
+  const work=next.ledger.articles.filter(entry=>!clubResultsOnly || (entry.article.club && ['result','transfer'].includes(entry.article.type))).map(entry=>{
       const plan=nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at});
       // Keep the original evidence, identity and the existing acceptance checks.
       // Derive the same brief after a restart from the identical evidence.
