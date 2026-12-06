@@ -43,3 +43,33 @@ for(const path of ['/v1/scoreboard?finishedWithinHours=6','/v1/changes?limit=3',
   }
  }catch(e){console.log('SAMPLE_ERROR '+JSON.stringify({path,reason:e.name}));}
 }
+
+// WebSocket is not described by OpenAPI; inspect public machine-readable docs and
+// one passive connection. No subscriptions, credentials, or writes are guessed.
+try{
+ const r=await fetch(origin+'/llms.txt',{redirect:'error',signal:AbortSignal.timeout(8000)});
+ const body=await r.text();
+ console.log('STREAM_TEXT_STATUS '+r.status);
+ if(r.ok&&body.length<1000000){
+  const lines=body.split('\n'),indices=new Set();
+  for(let i=0;i<lines.length;i++)if(/\/v1\/stream|WebSocket|wss:|heartbeat|ping|pong|reconnect/i.test(lines[i]))for(let j=Math.max(0,i-3);j<=Math.min(i+8,lines.length-1);j++)indices.add(j);
+  console.log('STREAM_TEXT '+[...indices].sort((a,b)=>a-b).map(i=>lines[i]).join('\n').slice(0,18000));
+ }
+}catch(e){console.log('STREAM_TEXT_ERROR '+e.name);}
+await new Promise(resolve=>{
+ let ws,done=false,frames=0;
+ const finish=()=>{if(done)return;done=true;clearTimeout(timer);try{ws?.close();}catch{}resolve();};
+ const timer=setTimeout(()=>{console.log('STREAM_PROBE_TIMEOUT frames='+frames);finish();},8000);
+ try{ws=new WebSocket('wss://api.chizumulu.net/v1/stream');
+  ws.addEventListener('open',()=>console.log('STREAM_OPEN'));
+  ws.addEventListener('message',e=>{
+   frames++;
+   if(typeof e.data==='string'&&e.data.length<=1000000){
+    try{const x=JSON.parse(e.data);console.log('STREAM_FRAME '+JSON.stringify({keys:Object.keys(x),type:x.type??null,shape:Object.fromEntries(Object.entries(x).map(([k,v])=>[k,Array.isArray(v)?'array':v===null?'null':typeof v])),sample:JSON.stringify(x).slice(0,3500)}));}catch{console.log('STREAM_NON_JSON');}
+   }else console.log('STREAM_BINARY_OR_OVERSIZE');
+   if(frames>=3)finish();
+  });
+  ws.addEventListener('error',()=>{console.log('STREAM_ERROR');finish();});
+  ws.addEventListener('close',e=>{console.log('STREAM_CLOSE '+e.code);finish();});
+ }catch(e){console.log('STREAM_UNAVAILABLE '+e.name);finish();}
+});
