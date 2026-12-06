@@ -50,7 +50,7 @@ try{
    const m=r.matches.find(m=>m.home==='Chizumulu United FC'&&m.away==='Chilumba Barracks FC');
    Object.assign(m,{id:'pilot-fa-1',date:'2026-12-06',time:'14:30'});
   });
-  await page.evaluate(()=>syncLiveEngine2());
+  await page.evaluate(async()=>{await syncLiveEngine2();liveEngine2Redraw();});
   await page.waitForFunction(()=>liveEngine2Transport?.connected&&liveEngine2Board?.matches.length===3);
   await page.waitForFunction(()=>liveEngine2CupRows.some(m=>m.cupId==='faCup2627'));
   const check=()=>page.evaluate(()=>liveEngine2CupRows.map(r=>({cup:r.cupId,score:r.score,goals:r.goals.length,stale:r.stale})));
@@ -79,7 +79,7 @@ try{
   // a fresh snapshot; there is no need to replay event alerts.
   mode='reject';peer.close({code:1011});
   await page.waitForFunction(()=>!liveEngine2Transport?.connected);
-  await page.waitForFunction(()=>liveEngine2Board?.matches.length===3);
+  await page.waitForFunction(()=>liveEngine2Board?.matches.length===3&&liveEngine2CupRows.some(r=>!r.stale));
   assert.equal(counts.scoreboard,1);assert.equal(counts.changes,1);
   await page.evaluate(async()=>{for(let i=0;i<8;i++)await liveEngine2Transport.poll();});
   assert.equal(counts.scoreboard,1);assert.equal(counts.changes,1);

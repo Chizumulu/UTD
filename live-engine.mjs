@@ -157,7 +157,10 @@ export function createRealtimeTransport({fetcher=globalThis.fetch,Socket=globalT
  const clear=()=>{if(retry!==null)clearTimer(retry);if(heartbeat!==null)clearTimer(heartbeat);retry=heartbeat=null;};
  const close=()=>{const old=socket;socket=null;try{old?.close();}catch{}};
  const fail=()=>{
-  ready=false;board=null;clear();close();onFault();
+  ready=false;clear();close();
+  // Preserve the last trustworthy snapshot as stale display evidence during outages.
+  if(board)board={...board,matches:board.matches.map(m=>m.liveness==='live'?{...m,liveness:'stale'}:m)};
+  onFault(board);
   if(active&&Socket){const delay=Math.min(120000,1000*2**Math.min(failures++,7));retry=setTimer(connect,delay);}
   if(active)void poll();
  };
@@ -215,7 +218,7 @@ export function createRealtimeTransport({fetcher=globalThis.fetch,Socket=globalT
     httpBackoff=0;
     if(!ready){board={asOf:r.asOf,finishedWithinHours:6,matches:r.matches};onBoard(board);}
     return board;
-   }catch(e){if(e.status===429)httpBackoff=Math.min(300000,Math.max(120000,httpBackoff*2));if(active&&g===generation)onFault();return null;}
+   }catch(e){if(e.status===429)httpBackoff=Math.min(300000,Math.max(120000,httpBackoff*2));if(active&&g===generation)onFault(board);return null;}
    finally{inflight=null;}
   })();
   return inflight;
@@ -256,7 +259,8 @@ export function registeredFixtures({scheduled={},results={},cups=[],teamNames={}
  }
  for(const c of cups||[])if(['faCup2627','mmbelwaCup'].includes(c.id))for(const r of c.rounds||[])for(const m of r.matches||[]){
   if(!m||![m.home,m.away].some(x=>lookup(x,COMPETITIONS[c.id])===club))continue;
-  add(m,COMPETITIONS[c.id],m.home,m.away,m.date,m.time,r.labelEn,m.id);
+  const localId=m.id||(c.id==='faCup2627'?'fa-live:'+encodeURIComponent([r.labelEn,m.home,m.away,m.date].join('|')):null);
+  add(m,COMPETITIONS[c.id],m.home,m.away,m.date,m.time,r.labelEn,localId);
  }
  return [...out.values()].map(f=>blocked.has(f.id)?{...f,cancelled:true}:f);
 }

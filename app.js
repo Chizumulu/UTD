@@ -8961,10 +8961,14 @@
     if(raw.internalFixtureId!=null&&raw.internalFixtureId!==''&&raw.internalFixtureId!==f.id)return null;
     return f;
   }
+  function liveCupFixtureId(cupId,r,m){
+    return m?.id||(cupId==='faCup2627'&&m?'fa-live:'+encodeURIComponent([r.labelEn,m.home,m.away,m.date].join('|')):null);
+  }
   function mmbelwaClubLiveFixtures(cups,cupId='mmbelwaCup') {
     const club=mmbelwaLiveTeam('Chizumulu United FC'),out=[];
     for(const c of cups||[])if(c.id===cupId)for(const r of c.rounds||[])for(const m of r.matches||[]){
-      if(!m?.id||m.postponed||m.forfeit||m.cancelled||m.canceled||m.winnerSide||m.pso||
+      const id=liveCupFixtureId(cupId,r,m);
+      if(!id||m.postponed||m.forfeit||m.cancelled||m.canceled||m.winnerSide||m.pso||
         m.homeScore!=null||m.awayScore!=null||!chitekoConfirmedCupSide(m.home)||!chitekoConfirmedCupSide(m.away))continue;
       if(![m.home,m.away].some(n=>mmbelwaLiveTeam(n)===club))continue;
       // Use registered kickoff only, not the display-only 15:00 convention.
@@ -8972,7 +8976,7 @@
       const kickoff=kickoffUTCMillis(m.date,m.time);
       const samePairDate=(c.rounds||[]).flatMap(x=>x.matches||[]).filter(x=>x?.date===m.date&&
         chitekoConfirmedCupSide(x.home)&&chitekoConfirmedCupSide(x.away)&&mmbelwaLivePair(x.home,x.away)===mmbelwaLivePair(m.home,m.away));
-      if(Number.isFinite(kickoff)&&mmbelwaLiveRound(r.labelEn))out.push({...m,round:r.labelEn,kickoff,pairDateUnique:samePairDate.length===1});
+      if(Number.isFinite(kickoff)&&mmbelwaLiveRound(r.labelEn))out.push({...m,id,round:r.labelEn,kickoff,pairDateUnique:samePairDate.length===1});
     }
     return out;
   }
@@ -10090,8 +10094,9 @@
             ['postponed','cancelled'].includes(raw.status)||/shoot.?out|on penalties|\bpso\b|승부차기/i.test([raw.status,raw.phase,raw.period,item.latestObservation?.text].filter(Boolean).join(' '));
           if(!veto)continue;
           for(const c of getCups().filter(c=>c.id===cupId))for(const r of c.rounds||[])for(const f of r.matches||[]){
-            if(f?.id&&f.date===mmbelwaLiveDate(raw.dateText)&&mmbelwaLivePair(f.home,f.away)===mmbelwaLivePair(raw.homeTeam,raw.awayTeam)&&
-              ts>=kickoffUTCMillis(f.date,f.time))blocked.add(cupId+':'+f.id);
+            const id=liveCupFixtureId(cupId,r,f);
+            if(id&&f.date===mmbelwaLiveDate(raw.dateText)&&mmbelwaLivePair(f.home,f.away)===mmbelwaLivePair(raw.homeTeam,raw.awayTeam)&&
+              ts>=kickoffUTCMillis(f.date,f.time))blocked.add(cupId+':'+id);
           }
         }
       }
@@ -10799,7 +10804,7 @@
       if(!liveEngine2Module||document.hidden||!getLeaguePollWindowState(Date.now()).inWindow)return;
       if(!liveEngine2Transport)liveEngine2Transport=liveEngine2Module.createRealtimeTransport({
         onBoard:board=>{liveEngine2Board=board;liveEngine2Redraw();},
-        onFault:()=>{liveEngine2Board=null;liveEngine2Redraw();}
+        onFault:board=>{liveEngine2Board=board||null;liveEngine2Redraw();}
       });
       liveEngine2Transport.start();
       // Existing 60s refresh also services HTTP recovery. No extra polling loop.
@@ -10873,7 +10878,7 @@
             ({resultObservations} = await fetchLeagueStructuredRecentMatches());
           } catch (e) { /* 기존 결과를 유지하고 다음 조회 때 다시 시도합니다. */ }
         }
-        updateLeagueResultViews(leagueLiveRenderedCache, resultObservations);
+        updateLeagueResultViews(liveEngine2Enabled()?liveEngine2Legacy:leagueLiveRenderedCache, resultObservations);
         return;
       }
 

@@ -69,7 +69,7 @@ test('single socket and reconnect replaces old board',async()=>{
  const sockets=[],timers=new Map();let n=0;
  class FakeSocket{constructor(url){this.url=url;this.handlers={};this.sent=[];sockets.push(this);}
  addEventListener(k,fn){this.handlers[k]=fn;}emit(k,v={}){this.handlers[k]?.(v);}send(v){this.sent.push(v);}close(){}}
- const tr=createRealtimeTransport({Socket:FakeSocket,clock:()=>now,setTimer:fn=>{timers.set(++n,fn);return n;},clearTimer:i=>timers.delete(i)});
+ const tr=createRealtimeTransport({Socket:FakeSocket,fetcher:async()=>({ok:false,status:503}),clock:()=>now,setTimer:fn=>{timers.set(++n,fn);return n;},clearTimer:i=>timers.delete(i)});
  tr.start();tr.start();assert.equal(sockets.length,1);
  const a=sockets[0];a.emit('open');a.emit('message',{data:JSON.stringify({type:'snapshot',...board([m])})});
  assert.ok(tr.connected);assert.equal((await tr.poll()).matches.length,1);
@@ -110,4 +110,20 @@ test('reviewed cup-only team IDs work without extending the league roster',()=>{
  assert.equal(fixtures[0].awayTeamId,'blue_spot');
  const row={...m,competition:{code:COMPETITIONS.faCup2627},homeTeam:{id:'blue_spot',name:'Blue Spot'},awayTeam:a};
  assert.equal(boardDisplayRows(board([row]),fixtures,now).length,1);
+});
+
+test('429 on changes stops scoreboard request; repeated polling obeys 120s backoff',async()=>{
+ let ms=now;const urls=[];
+ const tr=createRealtimeTransport({Socket:null,clock:()=>ms,fetcher:async url=>{urls.push(url);return {ok:false,status:429};}});
+ tr.start();await tr.poll();
+ assert.equal(urls.length,1);assert.match(urls[0],/\/changes/);
+ ms+=60000;await tr.poll();assert.equal(urls.length,1);
+ ms+=60000;await tr.poll();assert.equal(urls.length,2);assert.match(urls[1],/\/scoreboard/);
+ tr.stop();
+});
+test('FA fixture without persisted ID uses deterministic local display identity only',()=>{
+ const cup={id:'faCup2627',rounds:[{labelEn:'Round 1',matches:[{home:a.name,away:b.name,date:f.date,time:'15:00'}]}]};
+ const rows=registeredFixtures({cups:[cup],teamNames:{[a.id]:a.name,[b.id]:b.name},kickoff:()=>kickoff});
+ assert.equal(rows.length,1);assert.match(rows[0].rawId,/^fa-live:/);
+ assert.equal(cup.rounds[0].matches[0].id,undefined);
 });
