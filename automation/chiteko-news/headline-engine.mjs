@@ -12,6 +12,7 @@ const dateRange=e=>e.start===e.end?koreanDay(e.start):
 const matchPair=e=>e.home+'·'+e.away+'전';
 const winWord=e=>e.margin>=3?'완승':'승리';
 const roundLabel=e=>e.round?e.league+' '+e.round:e.league;
+const roundPart=e=>e.round?' '+e.round:'';
 
 // A candidate can use only the slots supported by its evidence type.
 const rules={
@@ -19,12 +20,38 @@ const rules={
   'star-first':e=>e.scorer&&e.scorer+'… '+e.winner+', '+e.opponent+'에 '+e.result+' '+winWord(e),
   'result-first':e=>e.winner+', '+e.opponent+'전 '+e.result+' '+winWord(e)+(e.scorer?'… '+e.scorer:''),
   'scoreline':e=>e.scorer&&e.scorer+'… '+e.winner+' '+e.result+' '+e.opponent,
-  'score-sentence':e=>e.winner+', '+e.opponent+' '+e.result+(/[0136]$/u.test(e.result)?'으로':'로')+' 꺾어'+(e.scorer?'… '+e.scorer:'')
+  'score-sentence':e=>e.winner+', '+e.opponent+' '+e.result+(/[0136]$/u.test(e.result)?'으로':'로')+' 꺾어'+(e.scorer?'… '+e.scorer:''),
+  'opponent-beaten':e=>e.winner+', '+e.result+(/[0136]$/u.test(e.result)?'으로 ':'로 ')+editorial.particle(e.opponent,'을','를')+' 제압'+(e.scorer?'… '+e.scorer:''),
+  'short-score':e=>e.winner+' '+e.result+' '+e.opponent+'… '+winWord(e)+(e.scorer?'·'+e.scorer:''),
+  'narrow-win':e=>e.margin===1&&e.winner+', '+e.opponent+'전 '+e.result+' 한 골 차 승리'+(e.scorer?'… '+e.scorer:'')
  },
  forfeit:{
   'result-first':e=>e.winner+', '+e.opponent+'전 '+e.result+' 몰수승 확정'+(e.points?'… 승점 '+e.points+'점':''),
   'opponent-first':e=>e.opponent+'전 '+e.result+' 몰수승… '+e.winner+(e.points?' 승점 '+e.points+'점':' 승리 확정'),
   'point-first':e=>e.points&&e.winner+' 승점 '+e.points+'점… '+e.opponent+'전 '+e.result+' 몰수승'
+ },
+ pairing:{
+  'pairing-first':e=>e.home+'·'+e.away+roundPart(e)+' 맞대결 성사',
+  'round-first':e=>roundLabel(e)+' 대진 확정… '+e.home+'·'+e.away+' 맞붙는다',
+  'pairing-confirmed':e=>e.home+'·'+e.away+roundPart(e)+' 대진 확정',
+  'club-pairing':e=>e.club&&'치주물루, '+roundLabel(e)+'서 '+editorial.particle(e.club.opponent,'과','와')+' 맞대결 성사',
+  'pairing-versus':e=>e.home+' vs '+e.away+'… '+roundLabel(e)+' 대진 성사'
+ },
+ penalties:{
+  'penalty-first':e=>e.winner+', 승부차기 '+e.penalty+(/[0136]$/u.test(e.penalty)?'으로 ':'로 ')+editorial.particle(e.opponent,'을','를')+' 꺾어',
+  'match-then-pk':e=>e.home+'·'+e.away+', '+e.result+'… '+e.winner+' 승부차기 '+e.penalty+' 승리',
+  'winner-first':e=>e.winner+', '+e.opponent+'전 '+e.result+' 후 승부차기 '+e.penalty+' 승리',
+  'penalty-clause':e=>e.opponent+'전 '+e.result+'… '+e.winner+', 승부차기 '+e.penalty+' 승리'
+ },
+ 'winner-only':{
+  'winner-confirmed':e=>e.winner+', '+e.opponent+'전 승리 확정… 스코어 미확인',
+  'opponent-first':e=>e.opponent+'전 승리는 '+e.winner+'… 스코어 미확인',
+  'round-winner':e=>e.league+roundPart(e)+'… '+e.winner+', '+e.opponent+'전 승리 (스코어 미확인)'
+ },
+ draw:{
+  'draw-score':e=>e.home+'·'+e.away+', '+e.result+' 무승부'+(e.cup?'… 최종 승자 미확인':''),
+  'draw-first':e=>e.result+(/[0136]$/u.test(e.result)?'으로 비긴 ':'로 비긴 ')+e.home+'·'+e.away+(e.cup?'… 최종 승자 미확인':''),
+  'draw-pair':e=>e.home+'·'+e.away+' 승부 가리지 못해… '+e.result+(e.cup?' (최종 승자 미확인)':'')
  },
  postponed:{
   'club-first':e=>e.club&&e.competition==='league'&&'치주물루, '+e.club.opponent+' '+e.club.side+' 경기 연기'+(e.pending?'… 새 일정 미정':''),
@@ -116,6 +143,10 @@ function information(e){
   ];
   case 'postponed':return [agree(e.home,4),agree(e.away,4),agree('연기',7),
    agree(e.pending?'미정':null,5),agree(e.club?.side,5)];
+  case 'pairing':return [agree(e.home,5),agree(e.away,5),agree(e.round,5),agree(['성사','확정'],6)];
+  case 'penalties':return [agree(e.winner,4),agree(e.opponent,4),agree(e.penalty,6),agree('승부차기',6),agree(e.result,4)];
+  case 'winner-only':return [agree(e.winner,5),agree(e.opponent,5),agree('승리',5),agree('미확인',6),agree(e.round,2)];
+  case 'draw':return [agree(e.home,5),agree(e.away,5),agree(e.result,6),agree(['무승부','비긴','승부 가리지'],5),agree(e.cup?'미확인':null,4)];
   case 'fixture':return [agree(e.home,5),agree(e.away,5),agree(e.league,4),agree(koreanDay(e.date),5),
    agree(e.oldDate?[koreanDay(e.oldDate),'변경']:null,5),agree(e.lastScore,4)];
   case 'roundup-postponed':return [agree(e.league,5),agree('연기',6),agree(e.weekend?'주말':dateRange(e),4),
@@ -183,7 +214,7 @@ export function compileHeadlineProjection(feed,site,feedSha256){
   try{evidence=extractHeadlineEvidence(article,ctx);}catch{evidence=null;}
   const baseline=scoreHeadline(old,evidence,recent);
   const candidates=makeHeadlineCandidates(evidence).filter(c=>!occupied.has(normalize(c.title)));
-  const scored=candidates.map(c=>({...c,quality:scoreHeadline(c.title,evidence,recent,c.id)}))
+  const scored=candidates.map(c=>({...c,quality:scoreHeadline(c.title,evidence,recent,evidence.kind+':'+c.id)}))
    .sort((a,b)=>b.quality.total-a.quality.total);
   const winner=scored[0];
   const changed=Boolean(winner&&baseline.total!==null&&winner.quality.total>=baseline.total+MIN_GAIN);
@@ -197,7 +228,7 @@ export function compileHeadlineProjection(feed,site,feedSha256){
    reason:changed?'higher-quality':article.hybridCopy?'protected-editorial':!evidence?'preserved-or-insufficient-evidence':'original-scored-higher',
    baseline,selected:changed?winner.quality:baseline,candidates:scored.length});
   if(evidence){
-   recent.push({shape:shape(title,evidence),rule:changed?winner.id:null});
+   recent.push({shape:shape(title,evidence),rule:changed?evidence.kind+':'+winner.id:null});
   }else{
    recent.push({shape:normalize(title),rule:null});
   }
