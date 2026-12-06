@@ -16,10 +16,13 @@ export function applyApprovedLineup(source,p){
   if(hits.length!==1||hits[0].round!==p.round)throw Error('League fixture changed or ambiguous');
   fixture=hits[0].f;fixtureKey='league:'+p.round+':'+p.fixtureId;
   if(d.matchLineups[p.round]?.starters?.length)throw Error('Existing recorded league lineup; manual reconciliation required');
- }else if(p.competition==='faCup2627'){
+ }else if(['faCup2627','mmbelwaCup'].includes(p.competition)){
   const cup=d.cupTournaments.find(c=>c.id===p.competition);
   const hits=[];
-  for(const [ri,r] of (cup?.rounds??[]).entries())for(const [mi,f] of (r.matches??[]).entries())if(matches(f,f.home,f.away,f.date)&&(f.id??'round:'+ri+':match:'+mi)===p.fixtureId)hits.push(f);
+  for(const [ri,r] of (cup?.rounds??[]).entries())for(const [mi,f] of (r.matches??[]).entries()){
+   if(p.competition==='mmbelwaCup'&&(!f.id||f.winnerSide||f.pso||f.homeScore!=null||f.awayScore!=null||f.canceled))continue;
+   if(matches(f,f.home,f.away,f.date)&&(f.id??'round:'+ri+':match:'+mi)===p.fixtureId)hits.push(f);
+  }
   if(hits.length!==1)throw Error('Cup fixture changed or ambiguous');
   fixture=hits[0];fixtureKey=p.competition+':'+p.fixtureId;
  }else throw Error('Unsupported competition');
