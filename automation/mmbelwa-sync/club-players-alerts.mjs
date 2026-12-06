@@ -16,7 +16,7 @@ const kickoff=f=>/^\d{4}-\d{2}-\d{2}$/.test(f.date??'')&&/^\d{2}:\d{2}$/.test(f.
 const safe={mode:'dry_run',writeAllowed:false,requiresSchemaVerification:true,dispatchAllowed:false};
 // Explicit internal IDs independent of current shirt number; no assumption
 // that an external API player ID belongs to this registry.
-const NAMES=['Gift Gilbert','Ronald Ndalama','Allan Mlongola','Laban Longwe','Benjamin Nyirenda','Dickies Nyirenda','Expert Kamanga','James Hermes','Kelvin Banda','Charles Deya','Harry Barton','Joseph Banda','Mantoh Kamanga','Francis Phiri','Timothy Katapa','Movert Katapa','Kumbukani Banya','Jordon Chirwa','James Gundogan','Daniel Scuka','Tinashe Kasambala','Mayamiko Chiusiwa','Steve Phiri','Patrick Jiya'];
+const NAMES=['Gift Gilbert','Ronald Ndalama','Allan Mlongola','Laban Longwe','Benjamin Nyirenda','Dickies Nyirenda','Expert Kamanga','James Hermes','Kelvin Banda','Charles Deya','Harry Barton','Joseph Banda','Mantoh Kamanga','Francis Phiri','Desire Enosi','Timothy Katapa','Movert Katapa','Kumbukani Banya','Jordon Chirwa','James Gundogan','Daniel Scuka','Tinashe Kasambala','Mayamiko Chiusiwa','Steve Phiri','Patrick Jiya'];
 export function buildPlayerRegistry(squad){
  const byId=new Map(),byName=new Map(),byNumber=new Map();
  for(const p of squad){

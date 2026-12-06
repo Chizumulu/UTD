@@ -5,7 +5,17 @@ import {previewNrfaResultsNotice,reconcileNrfaNotice} from './nrfa-results-notic
 import {preparePublication} from './publish-results.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
-const source=readFileSync('data.js','utf8');
+// Historical Dec 5 baseline: the real match was later rescheduled to Dec 6.
+// Freeze only this fixture's date in these replay tests, not in production.
+const dec5Baseline=src=>{
+ let count=0;
+ const out=src.replace(/^([ \t]*)(\{"id":"mmbelwa-r1-16"[^\r\n]*\})(,?)(\r?)$/gm,(_,indent,json,comma,eol)=>{
+  count++;const f=JSON.parse(json);f.date='2026-12-05';delete f.matchdayNoticeAt;delete f.matchdayNoticeSource;
+  return indent+JSON.stringify(f)+comma+eol;
+ });
+ assert.equal(count,1);return out;
+};
+const source=dec5Baseline(readFileSync('data.js','utf8'));
 // User-supplied NRFA channel notice, Dec 5 2026; not an API capture.
 export const notice="#NRFA M'MBELWA CUP\n#SAT 05-12-2026\n(Results)\n1. Bwabwa United 2️⃣ - 1️⃣ Madede FC @Kapando\nPrimary School Ground\n2. Chipolopolo Boys FC(0) 4️⃣ - 2️⃣(0)NAD\n@Thumbi Ground\n3. Kapotolora FC 3️⃣-1️⃣ Chilumba Barracks\n@Rumphi Stadium\n4. Tough Rangers (1)5️⃣ - 4️⃣(1)Chihame All Stars\n@Chibavi Ground\n5. Chipelembe FC (2)4️⃣ - 5️⃣(2)Lube Masters\n@Masamba Asiyana Ground\n6. Ekwendeni FC 0️⃣-3️⃣ Vision S Academy\n@Lupaso Ground\n7. Kazomba HK0️⃣-2️⃣ Mzimba United\n#NRFA-TransformingTheGame";
 test('Dec 5 official notice: seven results, three shootouts, exact winner mapping and absent eighth game',()=>{
