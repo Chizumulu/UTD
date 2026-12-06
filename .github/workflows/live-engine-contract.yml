@@ -21,5 +21,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Validate realtime projection and cursor handling
+        run: node --test automation/live-engine/*.test.mjs
       - name: Inspect public OpenAPI contract
         run: node automation/live-engine/contract-audit.mjs
