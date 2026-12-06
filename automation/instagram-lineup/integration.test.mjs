@@ -7,6 +7,8 @@ import {matchFixture,validateCandidates,planLineup} from './plan-lineup.mjs';
 import {applyApprovedLineup} from './apply-lineup.mjs';
 
 const source=await readFile(new URL('../../data.js',import.meta.url),'utf8');
+const originalAnnouncements=runInNewContext(source+'\n;typeof announcedMatchLineups==="undefined"?{}:announcedMatchLineups',{}, {timeout:3000});
+const assertPreservedAnnouncements=rows=>{for(const [key,value] of Object.entries(originalAnnouncements))assert.equal(JSON.stringify(rows[key]),JSON.stringify(value));};
 const data=runInNewContext(source+'\n;({roundsData,scheduledRounds,squadData,matchLineups,cupTournaments,cupMatchLineups})',{}, {timeout:3000});
 const club='Chizumulu United FC';
 const fixture=Object.entries(data.scheduledRounds).flatMap(([round,rows])=>rows.map(f=>({round,f}))).find(({round,f})=>f.fixtureId&&f.kickoffDate&&!f.postponed&&!f.forfeit&&f.homeScore==null&&f.awayScore==null&&[f.homeEn,f.awayEn].includes(club)&&!data.matchLineups[round]?.starters?.length);
@@ -60,11 +62,12 @@ test('approved announcement preserves historical data and is idempotent',()=>{
  assert.throws(()=>applyApprovedLineup(source,proposal));
  const approved={...proposal,state:'approved',approvedAt:new Date(now).toISOString()};
  const patched=applyApprovedLineup(source,approved);
- assert.ok(patched.startsWith(source.trimEnd()));
+ assert.ok(patched.startsWith(source.split('// BEGIN AUTOMATED ANNOUNCED LINEUPS')[0].trimEnd()));
  const after=runInNewContext(patched+'\n;({matchLineups,cupMatchLineups,announcedMatchLineups})',{}, {timeout:3000});
  assert.equal(JSON.stringify(after.matchLineups),JSON.stringify(data.matchLineups));
  assert.equal(JSON.stringify(after.cupMatchLineups),JSON.stringify(data.cupMatchLineups));
- assert.equal(Object.values(after.announcedMatchLineups)[0].starters.length,11);
+ assertPreservedAnnouncements(after.announcedMatchLineups);
+ assert.equal(Object.values(after.announcedMatchLineups).find(x=>x.postId===proposal.postId).starters.length,11);
  assert.equal(applyApprovedLineup(patched,approved),patched);
 });
 
@@ -168,7 +171,7 @@ test('Mmbelwa caption matches only a dated registered club fixture; rejects ambi
 });
 
 test('Mmbelwa approved lineup persists separately without changing results or appearances',()=>{
- const m={id:'mmbelwa-r1-14',home:'Chintheche United FC',homeKo:'친테체 유나이티드 FC',away:club,awayKo:'치주물루 유나이티드 FC',date:'2026-12-06'};
+ const m={id:'mmbelwa-test-isolated-14',home:'Chintheche United FC',homeKo:'친테체 유나이티드 FC',away:club,awayKo:'치주물루 유나이티드 FC',date:'2026-12-06'};
  const fixtureSource=source+'\n;cupTournaments.splice(0,cupTournaments.length,...'+JSON.stringify([{id:'mmbelwaCup',rounds:[{matches:[m]}]}])+');\n';
  const p={...post,id:'18000000000000199',caption:'#STARTING_XI 음벨와컵\n12월 6일\n🆚 친테체 유나이티드 FC',timestamp:'2026-12-06T11:30:00Z'};
  const proposed=planLineup(fixtureSource,p,ocr);
@@ -177,7 +180,8 @@ test('Mmbelwa approved lineup persists separately without changing results or ap
  const approved={...proposed,state:'approved',approvedAt:'2026-12-06T11:42:00Z'};
  const patched=applyApprovedLineup(fixtureSource,approved);
  const after=runInNewContext(patched+'\n;({matchLineups,cupMatchLineups,announcedMatchLineups,cupTournaments})',{}, {timeout:3000});
- const lineup=after.announcedMatchLineups['mmbelwaCup:mmbelwa-r1-14'];
+ assertPreservedAnnouncements(after.announcedMatchLineups);
+ const lineup=after.announcedMatchLineups['mmbelwaCup:mmbelwa-test-isolated-14'];
  assert.equal(lineup.starters.length,11);assert.equal(lineup.bench.length,3);
  assert.equal(JSON.stringify(after.matchLineups),JSON.stringify(data.matchLineups));
  assert.equal(JSON.stringify(after.cupMatchLineups),JSON.stringify(data.cupMatchLineups));
@@ -198,7 +202,9 @@ test('two-striker profile retains 4-4-2 position order, rejects unsupported shap
  const p=planLineup(source,post,{status:'candidates',candidates:[candidate]});
  const approved={...p,state:'approved',approvedAt:new Date(now).toISOString()};
  const patched=applyApprovedLineup(source,approved);
- const stored=Object.values(runInNewContext(patched+'\n;announcedMatchLineups',{}, {timeout:3000}))[0];
+ const rows=runInNewContext(patched+'\n;announcedMatchLineups',{}, {timeout:3000});
+ assertPreservedAnnouncements(rows);
+ const stored=Object.values(rows).find(x=>x.postId===p.postId);
  assert.equal(stored.formation,'4-4-2');
  assert.equal(stored.starters.find(x=>x.pos==='RS').number,p.starters[1].number);
  assert.throws(()=>applyApprovedLineup(source,{...approved,formation:'4-2-3-1'}),/position ordering/);

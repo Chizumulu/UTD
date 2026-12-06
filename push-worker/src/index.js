@@ -1,4 +1,5 @@
 import { buildPushPayload } from "@block65/webcrypto-web-push";
+import {readCupFixtures,cupActive,cupApiSnapshot,cupPublishedFinal,cupStateSignature,cupTransition,cupNotification,cupUrl,reserveCupBudget} from "./cup-notifications.js";
 
 const API_PATH = "/api/push/";
 const CALENDAR_PATH = "/calendar/chizumulu.ics";
@@ -459,6 +460,64 @@ async function checkScheduleNotifications(env, now) {
   }
 
   await sendKickoffReminders(env, season, upcoming, now);
+  // Explicit opt-in only; no deployment/configuration change in this PR.
+  if (env.CUP_NOTIFICATIONS_V2 === "true") {
+    try { await pollCupNotifications(env, readCupFixtures(source), now, sourceModifiedAt); }
+    catch (error) { console.error("Cup notification check failed:", error); }
+  }
+}
+
+async function pollCupNotifications(env, fixtures, now, sourceModifiedAt) {
+  for (const cupId of ["faCup2627","mmbelwaCup"]) {
+    const rows=fixtures.filter(f=>f.cupId===cupId);
+    const byId=new Map(rows.map(f=>[f.fixtureId,f]));
+    try {
+      await sendScheduleChanges(env, cupId, byId, now, sourceModifiedAt);
+      await sendKickoffReminders(env, cupId, rows, now);
+    } catch(error) { console.error("Cup schedule notification failed:",cupId,error); }
+  }
+  // One bounded extra GET, only while a registered club cup fixture is active.
+  let live=new Map();
+  if(fixtures.some(f=>cupActive(f,now))&&await reserveCupApiRequest(env,now)){
+    try {
+      const url=new URL("/v1/scoreboard",env.MATCH_API_BASE||"https://api.chizumulu.net");
+      url.searchParams.set("finishedWithinHours","6");
+      const response=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(10000)});
+      if(!response.ok)throw Error("Scoreboard HTTP "+response.status);
+      live=cupApiSnapshot(await response.json(),fixtures,now);
+    }catch(error){console.error("Cup scoreboard unavailable:",error);}
+  }
+  for(const f of fixtures){
+    const key="cup_notification_v2:"+f.fixtureId;
+    const saved=await readFixtureSetting(env.DB,key,key);
+    const previous=saved?JSON.parse(saved.value):null;
+    const observed=cupPublishedFinal(f,now)||live.get(f.fixtureId);
+    // Silent initial baseline for existing results and live observations.
+    const next=observed||(!previous?{status:f.status,seen:now,source:"schedule"}:null);
+    if(!next||(previous?.source!=="schedule"&&previous?.seen>next.seen))continue;
+    if(previous?.status==="full_time"&&(next.status!=="full_time"||previous.source==="published"&&next.source!=="published"))continue;
+    const signature=cupStateSignature(next);
+    if(previous&&cupStateSignature(previous)===signature){
+      if(previous.source!=="published"&&next.source==="published"&&saved)await compareScheduleState(env.DB,key,saved.value,JSON.stringify(next));
+      continue;
+    }
+    const type=cupTransition(previous,next);
+    if(type){
+      const delivery=await broadcast(env,cupNotification(f,next,type),{
+        deliveryId:JSON.stringify(["cup-v2",f.fixtureId,signature]),createdBefore:next.seen
+      });
+      if(delivery.transient>0)continue;
+    }
+    const value=JSON.stringify(next);
+    if(saved)await compareScheduleState(env.DB,key,saved.value,value);
+    else await env.DB.prepare("INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING").bind(key,value).run();
+  }
+}
+
+// UTC-day reservation; atomic SQL update avoids overlap and counts attempts
+// before fetch (including failures). No KV/D1 schema changes.
+async function reserveCupApiRequest(env,now){
+  return reserveCupBudget(env.DB,now,env.CUP_API_DAILY_FREE_LIMIT,env.CUP_API_DAILY_RESERVED_OTHER);
 }
 
 async function serveLeagueCalendar(request, env) {
@@ -557,7 +616,7 @@ async function sendKickoffReminders(env, season, fixtures, now) {
     const { kickoffAt } = fixture;
 
     const notifyAt = kickoffAt - KICKOFF_REMINDER_LEAD_MS;
-    if (now < notifyAt || now > notifyAt + KICKOFF_REMINDER_WINDOW_MS) continue;
+    if (now < notifyAt || (fixture.cupId ? now >= kickoffAt : now > notifyAt + KICKOFF_REMINDER_WINDOW_MS)) continue;
 
     const pair = fixture.homeEn + "|" + fixture.awayEn;
     const identity = fixture.fixtureId || pair;
@@ -586,11 +645,11 @@ async function sendKickoffReminders(env, season, fixtures, now) {
     const notification = {
       category: "reminder",
       title: "경기 시작 1시간 전이에요",
-      body: fixture.homeKo + " vs " + fixture.awayKo + " · " + fixture.kickoffTime + " CAT 킥오프",
+      body: (fixture.label ? fixture.label + " · " : "") + fixture.homeKo + " vs " + fixture.awayKo + " · " + fixture.kickoffTime + " CAT 킥오프",
       icon: "/UTD/apple-touch-icon.png",
       tag: "utd-kickoff-" + fixtureId,
       renotify: false,
-      data: { url: matchNotificationUrl(
+      data: { url: fixture.cupId ? cupUrl(fixture) : matchNotificationUrl(
         season, fixture.homeEn, fixture.awayEn, fixture.kickoffDate, fixture.fixtureId
       ) }
     };
@@ -759,11 +818,11 @@ function scheduleChangeNotification(season, fixture, state) {
   return {
     category: "schedule",
     title: titles[type],
-    body: fixture.homeKo + " vs " + fixture.awayKo + " · " + timing,
+    body: (fixture.label ? fixture.label + " · " : "") + fixture.homeKo + " vs " + fixture.awayKo + " · " + timing,
     icon: "/UTD/apple-touch-icon.png",
     tag: "utd-schedule-" + (fixture.fixtureId || season + "-" + fixture.homeEn + "-" + fixture.awayEn),
     renotify: true,
-    data: { url: matchNotificationUrl(season, fixture.homeEn, fixture.awayEn, null, fixture.fixtureId) }
+    data: { url: fixture.cupId ? cupUrl(fixture) : matchNotificationUrl(season, fixture.homeEn, fixture.awayEn, null, fixture.fixtureId) }
   };
 }
 
