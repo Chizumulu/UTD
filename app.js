@@ -10790,7 +10790,8 @@
   async function syncLiveEngine2(){
     if(!liveEngine2Enabled())return;
     if(document.hidden||!getLeaguePollWindowState(Date.now()).inWindow){
-      liveEngine2Transport?.stop();liveEngine2Board=null;liveEngine2CupRows=[];return;
+      liveEngine2Transport?.stop();liveEngine2Board=null;liveEngine2CupRows=[];
+      if(!document.hidden)liveEngine2Redraw();return;
     }
     try{
       if(!liveEngine2Loading)liveEngine2Loading=import('./live-engine.mjs?v='+encodeURIComponent(window.ASSET_VERSIONS?.app||'draft')).catch(()=>null);
@@ -10813,13 +10814,17 @@
       if(rows.length===1){
         const row=rows[0],legacy=legacyCupLiveForFixture(cupId,home,away,kickoff,now);
         if(legacy&&legacy.sourceAt>=row.sourceAt)return legacy;
-        return {...row,stale:!row.ended&&(row.stale||now-row.sourceAt>10*60000),minute:row.stale?null:row.minute};
+        const stale=!row.ended&&(row.stale||now-row.sourceAt>10*60000);
+        return {...row,stale,minute:stale?null:row.minute};
       }
     }
     return legacyCupLiveForFixture(cupId,home,away,kickoff,now);
   }
   function legacyCupLiveForFixture(cupId,home,away,kickoff,now){
-    if(cupId==='mmbelwaCup')return mmbelwaLiveForFixture(home,away,kickoff,now);
+    if(cupId==='mmbelwaCup'){
+      const row=mmbelwaLiveForFixture(home,away,kickoff,now);
+      return row&&liveEngine2Enabled()&&liveEngine2Blocked.has(cupId+':'+row.fixtureId)?null:row;
+    }
     if(cupId!=='faCup2627'||!liveEngine2Enabled())return null;
     const rows=liveEngine2FaLegacy.filter(m=>m.kickoff===kickoff&&mmbelwaLiveTeam(m.homeTeam.name)===mmbelwaLiveTeam(home)&&mmbelwaLiveTeam(m.awayTeam.name)===mmbelwaLiveTeam(away)&&now>=kickoff&&now<=kickoff+4*3600000&&now-m.sourceAt<=45*60000&&!liveEngine2Blocked.has(cupId+':'+m.fixtureId));
     return rows.length===1?{...rows[0],stale:now-rows[0].sourceAt>10*60000}:null;

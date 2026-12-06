@@ -55,6 +55,11 @@ jobs:
             sleep 1
           done
           exit 1
+      - name: Live Engine 2.0 opt-in browser replay (PR only)
+        if: github.event_name == 'pull_request'
+        env:
+          SITE_URL: http://127.0.0.1:8080/UTD/
+        run: node automation/live-engine/browser-replay.mjs
       - name: Run desktop and mobile smoke tests
         env:
           SITE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:8080/UTD/' || 'https://chizumulu.github.io/UTD/' }}

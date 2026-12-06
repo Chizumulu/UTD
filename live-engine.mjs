@@ -159,6 +159,7 @@ export function createRealtimeTransport({fetcher=globalThis.fetch,Socket=globalT
  const fail=()=>{
   ready=false;board=null;clear();close();onFault();
   if(active&&Socket){const delay=Math.min(120000,1000*2**Math.min(failures++,7));retry=setTimer(connect,delay);}
+  if(active)void poll();
  };
  function beat(){
   if(!active||!socket)return;
@@ -206,14 +207,15 @@ export function createRealtimeTransport({fetcher=globalThis.fetch,Socket=globalT
      try{
       const c=readChanges(await get('/v1/changes?limit=50'+(cursor===null?'':'&since='+cursor)),{since:cursor});
       if(c.ok)cursor=c.more?null:c.cursor;else cursor=null;
-     }catch{cursor=null;}
+     }catch(e){cursor=null;if(e.status===429)throw e;}
     }
+    if(!active||g!==generation)return null;
     const r=readScoreboard(await get('/v1/scoreboard?finishedWithinHours=6'),{now:clock()});
     if(!r.ok||!active||g!==generation)return null;
     httpBackoff=0;
     if(!ready){board={asOf:r.asOf,finishedWithinHours:6,matches:r.matches};onBoard(board);}
     return board;
-   }catch(e){if(e.status===429)httpBackoff=Math.min(300000,Math.max(60000,httpBackoff*2));if(active&&g===generation)onFault();return null;}
+   }catch(e){if(e.status===429)httpBackoff=Math.min(300000,Math.max(120000,httpBackoff*2));if(active&&g===generation)onFault();return null;}
    finally{inflight=null;}
   })();
   return inflight;
