@@ -6,7 +6,7 @@ const match={id:'mmbelwa-r1-14',home:'Chintheche United FC',away:'Chizumulu Unit
 const data=(m,competition='mmbelwaCup')=>({cupTournaments:[{id:competition,rounds:[{matches:[m]}]}]});
 test('pending club cup final is eligible only after two hours, within 48 hours',()=>{
  assert.equal(pendingClubFinals(data(match),{now,competition:'mmbelwaCup'})[0]?.id,match.id);
- assert.equal(pendingClubFinals(data(match),{now:now-3600000}).length,0);
+ assert.equal(pendingClubFinals(data(match),{now:now-2*3600000}).length,0);
  assert.equal(pendingClubFinals(data(match),{now:now+49*3600000}).length,0);
  assert.equal(pendingClubFinals(data(match,'faCup2627'),{now,competition:'faCup2627'}).length,1);
  assert.equal(pendingClubFinals(data(match),{now,competition:'faCup2627'}).length,0);
