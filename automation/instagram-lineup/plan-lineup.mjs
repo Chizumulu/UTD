@@ -12,7 +12,7 @@ export function matchFixture(data,post){
  if(!date||!opponent||!Number.isFinite(published.getTime()))throw Error('Missing match identifiers');
  const local=new Date(published.getTime()+2*3600000);
  const dates=[local.getUTCFullYear()-1,local.getUTCFullYear(),local.getUTCFullYear()+1].map(y=>y+'-'+date[1].padStart(2,'0')+'-'+date[2].padStart(2,'0')).filter(d=>Math.abs(Date.parse(d+'T12:00:00Z')-published.getTime())<=3*86400000);
- const isCup=/presidential\s*fa\s*cup|대통령배|FA\s*컵/i.test(caption);
+ const isCup=/\b(?:presidential\s*)?fa\s*cup\b|대통령배|FA\s*컵/i.test(caption);
  const isLeague=/NRFA\s*(?:리그\s*원|League\s*One|League\s*1)|NRFA\s*리그\s*1/i.test(caption);
  const isMmbelwa=/(?:m[’'ʼ]?mbelwa[\s_-]*cup|음벨와\s*컵|엠벨와\s*컵|음벨와\s*배)/i.test(caption);
  if([isCup,isLeague,isMmbelwa].filter(Boolean).length!==1)throw Error('Ambiguous competition');
