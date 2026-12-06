@@ -240,8 +240,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  .ue-week strong{font-size:clamp(15px,4vw,20px);font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.05em}
  .ue-week small{font-size:10px;font-weight:500;color:#65756b}
  .ue-strip button[aria-current=true]{text-decoration:underline;text-underline-offset:4px}
- .ue-live{display:none;padding:2px 8px;color:#bd3737;font-size:10px;font-weight:700}
- .ue-live[data-live=true]{display:block}
  .utd-editorial-inbox{position:fixed;top:auto;left:0;right:0;bottom:0;margin:0;width:100%;border-radius:16px 16px 0 0;padding-bottom:max(18px,env(safe-area-inset-bottom));max-height:80dvh}
  html[data-theme=dark] .utd-editorial-header{background:#1c1e1d;color:#f1f3f2}
  html[data-theme=dark] .ue-strip{background:#252b27;color:#e4e9e5}
@@ -2145,7 +2143,7 @@ document.addEventListener('DOMContentLoaded',function () {
  const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;};
  const btn=(cls,txt,fn)=>{const b=make('button',cls,txt);b.type='button';b.addEventListener('click',fn);return b;};
  const header=make('div','utd-editorial-header');
- header.innerHTML='<div class="ue-top"><img class="ue-logo" src="./dd.svg" alt=""><div class="ue-brand"><strong class="ue-brand-name"></strong><button type="button" class="ue-season"><span></span><span aria-hidden="true">⌄</span></button></div><div class="ue-actions"><button type="button" class="ue-search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m15.5 15.5 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button><button type="button" class="ue-inbox"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5L4 5Z M2 14h6l2 3h4l2-3h6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="ue-count" hidden></span></button><button type="button" class="ue-language">EN</button></div></div><div class="ue-strip"><button type="button" class="ue-week"><strong></strong><small></small></button><button type="button" data-ue-cup="faCup2627"><span></span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" data-ue-cup="mmbelwaCup"><span></span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" class="ue-news"><span></span><i class="ue-dot" data-state="new" hidden aria-hidden="true"></i></button></div><div class="ue-live" aria-live="polite"></div>';
+ header.innerHTML='<div class="ue-top"><img class="ue-logo" src="./dd.svg" alt=""><div class="ue-brand"><strong class="ue-brand-name"></strong><button type="button" class="ue-season"><span></span><span aria-hidden="true">⌄</span></button></div><div class="ue-actions"><button type="button" class="ue-search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m15.5 15.5 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button><button type="button" class="ue-inbox"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5L4 5Z M2 14h6l2 3h4l2-3h6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="ue-count" hidden></span></button><button type="button" class="ue-language">EN</button></div></div><div class="ue-strip"><button type="button" class="ue-week"><strong></strong><small></small></button><button type="button" data-ue-cup="faCup2627"><span></span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" data-ue-cup="mmbelwaCup"><span></span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" class="ue-news"><span></span><i class="ue-dot" data-state="new" hidden aria-hidden="true"></i></button></div>';
  const q=(s)=>header.querySelector(s);
  const dialog=make('dialog','utd-editorial-inbox ue-mobile-sheet');dialog.id='utdEditorialInbox';dialog.dataset.ueSheet='inbox';
  dialog.setAttribute('aria-labelledby','ueInboxTitle');
@@ -2289,8 +2287,6 @@ document.addEventListener('DOMContentLoaded',function () {
   const hasNew=!!document.querySelector('#viewReportBtn .ctn-nav-new,#moreSheetModal .ctn-nav-new');
   setDot(q('.ue-news i'),hasNew?'new':'');
   q('.ue-news').setAttribute('aria-label',tr('치테코 뉴스','Chiteko News')+(hasNew?tr(' · 새 기사',' · New articles'):''));
-  const oldLive=$('sideLiveBadge');const isLive=oldLive&&oldLive.classList.contains('is-visible');
-  q('.ue-live').dataset.live=String(!!isLive);q('.ue-live').textContent='LIVE';
   title.textContent=tr('지난 방문 이후 새 소식','What’s new since your last visit');
   close.setAttribute('aria-label',tr('닫기','Close'));readAll.textContent=tr('모두 읽음','Mark all read');readAll.disabled=!unread;
   if(dialog.open){

@@ -58,6 +58,45 @@ try{
   assert.deepEqual((await check()).sort((a,b)=>a.cup.localeCompare(b.cup)),[
    {cup:'faCup2627',score:{home:2,away:0},goals:0,stale:false},
    {cup:'mmbelwaCup',score:{home:0,away:1},goals:1,stale:false}]);
+  // The two cup bars must be driven by the same exact live fixtures, not
+  // the tournament-wide status. Both are present even if the bar is rotating.
+  await page.evaluate(()=>{renderNextMatchStrip();nmcSyncCupLiveStates(document.getElementById('nmCupPanel'));});
+  const labels=await page.evaluate(()=>getDisplayCups().filter(c=>['mmbelwaCup','faCup2627'].includes(c.id)).map(c=>{
+   const f=listMyCupFixtures(c)[0];
+   return {id:c.id,label:cupLiveRoundLabel(f)};
+  }));
+  assert.ok(labels.find(x=>x.id==='mmbelwaCup').label.includes('1R')||labels.find(x=>x.id==='mmbelwaCup').label.includes('R1'));
+  assert.ok(/음벨와컵|M.mbelwa Cup/.test(labels.find(x=>x.id==='mmbelwaCup').label));
+  assert.ok(/FA컵|FA Cup/.test(labels.find(x=>x.id==='faCup2627').label));
+  assert.equal(await page.locator('.utd-editorial-header .ue-live').count(),0);
+  // When the desktop commentary takes over, temporarily render the summary
+  // at a narrow viewport to assert both bars without changing match data.
+  await page.setViewportSize({width:390,height:900});
+  await page.evaluate(()=>renderCupHeroPanel());
+  for(const id of ['mmbelwaCup','faCup2627']){
+   assert.equal(await page.locator('.nmc-sec[data-cup="'+id+'"] .nmc-state-desktop').getAttribute('data-match-status'),'live');
+   assert.match(await page.locator('.nmc-sec[data-cup="'+id+'"] .nmc-state-mobile').textContent(),/진행 중|Live/);
+   assert.equal(await page.locator('.nmc-pc-item[data-cup="'+id+'"] [data-cup-live-pill]').getAttribute('data-match-status'),'live');
+  }
+  await page.setViewportSize({width,height:900});
+  // Exercise the real main card renderer for each cup, using only the
+  // registered fixture in this browser session, then restore normal selection.
+  for(const id of ['mmbelwaCup','faCup2627']){
+   const rendered=await page.evaluate(id=>{
+    const original=pickNextMatchesForStrip;
+    try{
+     const fixture=listMyCupFixtures(getDisplayCups().find(c=>c.id===id))[0];
+     pickNextMatchesForStrip=()=>({primary:fixture,secondary:null});
+     renderNextMatchStrip();
+     const el=document.getElementById('nextMatchStrip');
+     return {live:el.classList.contains('nms-live'),label:el.querySelector('.nmh-live-week')?.textContent,expected:cupLiveRoundLabel(fixture)};
+    }finally{pickNextMatchesForStrip=original;}
+   },id);
+   assert.equal(rendered.live,true,JSON.stringify(rendered));
+   assert.equal(rendered.label,rendered.expected);
+   assert.ok(!/주차|\\bWK\\b/.test(rendered.label));
+  }
+  await page.evaluate(()=>renderNextMatchStrip());
   async function openCup(id){
    await page.evaluate(id=>{
     const c=getDisplayCups().find(c=>c.id===id);
