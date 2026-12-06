@@ -125,7 +125,7 @@ test('FA fixture without persisted ID uses deterministic local display identity 
  const cup={id:'faCup2627',rounds:[{labelEn:'Round 1',matches:[{home:a.name,away:b.name,date:f.date,time:'15:00'}]}]};
  const rows=registeredFixtures({cups:[cup],teamNames:{[a.id]:a.name,[b.id]:b.name},kickoff:()=>kickoff});
  assert.equal(rows.length,1);assert.match(rows[0].rawId,/^fa-live:/);
- assert.equal(cup.rounds[0].matches[0].id,undefined);
+ assert.equal(cup.rounds.find(r=>r.labelEn==='Round 1').matches.find(m=>m.home===a.name&&m.away===b.name).id,undefined);
 });
 
 

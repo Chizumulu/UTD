@@ -2,6 +2,10 @@ name: FA Cup schedule and result sync
 on:
   schedule:
     - cron: '4,14,24,34,44,54 * * * *'
+  workflow_run:
+    workflows: ['Validate and deploy GitHub Pages', 'Live Match Notifications']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -15,6 +19,7 @@ concurrency:
   queue: max
 jobs:
   sync:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && !startsWith(github.event.workflow_run.head_commit.message, 'Publish corroborated Mmbelwa Cup results') && !startsWith(github.event.workflow_run.head_commit.message, 'Sync Presidential FA Cup fixtures and results'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -25,12 +30,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check overdue club fixtures for recovery events
+        id: recovery
+        if: github.event_name == 'workflow_run'
+        run: node automation/cup-sync/final-score-recovery.mjs faCup2627
       - run: npm install --no-save --package-lock=false acorn@8
+        if: github.event_name != 'workflow_run' || steps.recovery.outputs.eligible == 'true'
       - name: Fetch structured API
+        if: github.event_name != 'workflow_run' || steps.recovery.outputs.eligible == 'true'
         run: |
           mkdir -p work
           curl --fail --silent --show-error --retry 3 --max-time 60 'https://api.chizumulu.net/v1/structured?limit=40' -o work/cup-api.json
       - name: Validate and sync
+        if: github.event_name != 'workflow_run' || steps.recovery.outputs.eligible == 'true'
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
         run: |

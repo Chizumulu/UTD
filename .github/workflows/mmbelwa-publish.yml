@@ -7,6 +7,10 @@ on:
     paths:
       - '.github/workflows/mmbelwa-publish.yml'
       - 'automation/mmbelwa-sync/publish-results.mjs'
+  workflow_run:
+    workflows: ['Validate and deploy GitHub Pages', 'Live Match Notifications']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -41,7 +45,7 @@ jobs:
           git diff --exit-code -- data.js
 
   publish:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && !startsWith(github.event.workflow_run.head_commit.message, 'Publish corroborated Mmbelwa Cup results') && !startsWith(github.event.workflow_run.head_commit.message, 'Sync Presidential FA Cup fixtures and results')))
     concurrency:
       group: approved-scorer-proposals-main
       queue: max
@@ -56,7 +60,12 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Check overdue club fixtures for recovery events
+        id: recovery
+        if: github.event_name == 'workflow_run'
+        run: node automation/cup-sync/final-score-recovery.mjs mmbelwaCup
       - name: Reconcile live results and publish
+        if: github.event_name != 'workflow_run' || steps.recovery.outputs.eligible == 'true'
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
