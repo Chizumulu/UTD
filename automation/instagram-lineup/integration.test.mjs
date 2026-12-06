@@ -46,7 +46,8 @@ test('FA Cup match requires unique dated fixture',()=>{
  const c={id:'faCup2627',rounds:[{matches:[{id:'cup-test',home:club,homeKo:'치주물루',away:'Test FC',awayKo:'테스트 FC',date:f.kickoffDate}]}]};
  const p={...post,caption:'#STARTING_XI FA컵\n'+(date.getUTCMonth()+1)+'월 '+date.getUTCDate()+'일\n🆚 테스트 FC'};
  assert.equal(matchFixture({...data,cupTournaments:[c]},p).fixtureId,'cup-test');
- c.rounds[0].matches.push({...c.rounds[0].matches[0]});
+ const matches=c.rounds.flatMap(r=>r.matches);
+ c.rounds.push({matches:matches.map(m=>({...m}))});
  assert.throws(()=>matchFixture({...data,cupTournaments:[c]},p));
 });
 test('OCR candidate requires 11 starters, corroboration and unique numbers',()=>{
@@ -180,7 +181,7 @@ test('Mmbelwa approved lineup persists separately without changing results or ap
  assert.equal(lineup.starters.length,11);assert.equal(lineup.bench.length,3);
  assert.equal(JSON.stringify(after.matchLineups),JSON.stringify(data.matchLineups));
  assert.equal(JSON.stringify(after.cupMatchLineups),JSON.stringify(data.cupMatchLineups));
- assert.equal(after.cupTournaments[0].rounds[0].matches[0].homeScore,undefined);
+ assert.equal(after.cupTournaments.find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches).find(f=>f.id===m.id).homeScore,undefined);
  assert.equal(applyApprovedLineup(patched,approved),patched);
  assert.throws(()=>applyApprovedLineup(fixtureSource,{...approved,fixtureId:'wrong'}));
  assert.throws(()=>applyApprovedLineup(fixtureSource,{...approved,competition:'faCup2627'}));
