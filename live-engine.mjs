@@ -141,7 +141,12 @@ export function displayEvents(row){
     if(/\d/.test(g.minuteText)){
      const min=g.minuteText.match(/(\d+)\s*(?:\+\s*(\d+))?/),minuteKey=min?min[1]+(min[2]?'+'+min[2]:''):g.minuteText;
      const xs=timed.get(k)||new Map();xs.set(minuteKey,g);timed.set(k,xs);
-    }else if(!untimed.has(k)||untimed.get(k).count<p.count)untimed.set(k,{g,count:p.count});
+    }else{
+     // Scoreboard untimed count is residual after earlier timed goals, not
+     // the player's total. Later timed reports can refine that residual.
+     const count=(timed.get(k)?.size||0)+Math.min(20,p.count);
+     if(!untimed.has(k)||untimed.get(k).count<count)untimed.set(k,{g,count});
+    }
    }
   }else events.push({type:e.type,minuteText:e.minuteText||'',players:e.players.map(p=>p.name),isHome:e.side==='home',isAway:e.side==='away'});
  }
