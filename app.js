@@ -8903,6 +8903,64 @@
     if(c?.conflict||m?.competitionConflict||fields.some(v=>!['mmbelwa cup','nrfa mmbelwa cup'].includes(v)))return 'conflict';
     return fields.length?'cup':'unverified';
   }
+  function mmbelwaLivePair(a,b) {
+    return [mmbelwaLiveTeam(a),mmbelwaLiveTeam(b)].sort().join('|');
+  }
+  function mmbelwaLiveRound(v) {
+    const key=mmbelwaLiveText(v);
+    if(/^(?:round\s+1|1st round|first round|r1)$/.test(key)||v==='1라운드')return 'r1';
+    if(/^(?:round\s+2|2nd round|second round|r2)$/.test(key)||v==='2라운드')return 'r2';
+    if(/^(?:play off|playoff)\s+(?:round\s+)?(?:1|first|1st)$/.test(key)||/^(?:first|1st)\s+(?:play off|playoff)\s+round$/.test(key)||v==='플레이오프 1R')return 'p1';
+    if(/^(?:play off|playoff)\s+(?:round\s+)?(?:2|second|2nd)$/.test(key)||/^(?:second|2nd)\s+(?:play off|playoff)\s+round$/.test(key)||v==='플레이오프 2R')return 'p2';
+    return null;
+  }
+  function mmbelwaLiveDate(value) {
+    if(typeof value!=='string')return null;
+    const s=value.trim().toLowerCase();
+    const iso=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const dmy=s.match(/^(?:([a-z]{3,9})[,\s]+)?(\d{1,2})[-/\s]+(\d{1,2}|[a-z]{3,9})[-/,\s]+(\d{4})$/);
+    if(!iso&&!dmy)return null;
+    const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
+    const days=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+    const y=Number(iso?iso[1]:dmy[4]),d=Number(iso?iso[3]:dmy[2]),month=iso?iso[2]:dmy[3];
+    const m=/^\d+$/.test(month)?Number(month):months.findIndex(x=>x===month||x.slice(0,3)===month)+1;
+    const date=new Date(Date.UTC(y,m-1,d));
+    if(y<2000||y>2100||m<1||m>12||d<1||date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d)return null;
+    if(dmy?.[1]&&![days[date.getUTCDay()],days[date.getUTCDay()].slice(0,3)].includes(dmy[1]))return null;
+    return date.toISOString().slice(0,10);
+  }
+  function mmbelwaLiveTime(value) {
+    if(typeof value!=='string')return null;
+    const m=value.trim().match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
+    if(!m)return null;
+    let h=Number(m[1]);const min=Number(m[2]),ap=m[3]?.toLowerCase();
+    if(min>59||(ap?(h<1||h>12):h>23))return null;
+    if(ap)h=h%12+(ap==='pm'?12:0);
+    return String(h).padStart(2,'0')+':'+String(min).padStart(2,'0');
+  }
+  // Missing round is not a guessed round: the registered pair and explicit date
+  // must identify exactly one fixture, including previously completed fixtures.
+  // An explicit but unknown or contradictory round/time/fixture ID is held.
+  function mmbelwaLiveFixtureIdentity(raw,fixtures) {
+    if(!raw||!mmbelwaLiveTeam(raw.homeTeam)||!mmbelwaLiveTeam(raw.awayTeam)||
+      mmbelwaLiveTeam(raw.homeTeam)===mmbelwaLiveTeam(raw.awayTeam))return null;
+    const date=mmbelwaLiveDate(raw.dateText);
+    if(!date)return null;
+    const hasRound=raw.roundText!=null&&raw.roundText!=='';
+    const round=mmbelwaLiveRound(raw.roundText);
+    if(hasRound&&!round)return null;
+    const hasTime=raw.timeText!=null&&raw.timeText!=='';
+    const time=mmbelwaLiveTime(raw.timeText);
+    if(hasTime&&!time)return null;
+    const pair=mmbelwaLivePair(raw.homeTeam,raw.awayTeam);
+    const candidates=fixtures.filter(f=>f.date===date&&mmbelwaLivePair(f.home,f.away)===pair&&
+      (hasRound?mmbelwaLiveRound(f.round)===round:f.pairDateUnique===true));
+    if(candidates.length!==1)return null;
+    const f=candidates[0];
+    if(hasTime&&time!==f.time)return null;
+    if(raw.internalFixtureId!=null&&raw.internalFixtureId!==''&&raw.internalFixtureId!==f.id)return null;
+    return f;
+  }
   function mmbelwaClubLiveFixtures(cups) {
     const club=mmbelwaLiveTeam('Chizumulu United FC'),out=[];
     for(const c of cups||[])if(c.id==='mmbelwaCup')for(const r of c.rounds||[])for(const m of r.matches||[]){
@@ -8912,28 +8970,27 @@
       // Use registered kickoff only, not the display-only 15:00 convention.
       if(!/^\d{4}-\d{2}-\d{2}$/.test(m.date||'')||!/^([01]\d|2[0-3]):[0-5]\d$/.test(m.time||''))continue;
       const kickoff=kickoffUTCMillis(m.date,m.time);
-      if(Number.isFinite(kickoff))out.push({...m,round:r.labelEn,kickoff});
+      const samePairDate=(c.rounds||[]).flatMap(x=>x.matches||[]).filter(x=>x?.date===m.date&&
+        chitekoConfirmedCupSide(x.home)&&chitekoConfirmedCupSide(x.away)&&mmbelwaLivePair(x.home,x.away)===mmbelwaLivePair(m.home,m.away));
+      if(Number.isFinite(kickoff)&&mmbelwaLiveRound(r.labelEn))out.push({...m,round:r.labelEn,kickoff,pairDateUnique:samePairDate.length===1});
     }
     return out;
   }
   function selectMmbelwaClubLive(items,fixtures,now) {
     const latest=new Map(),club=mmbelwaLiveTeam('Chizumulu United FC');
     const validScore=n=>Number.isSafeInteger(n)&&n>=0;
-    const pair=(a,b)=>[mmbelwaLiveTeam(a),mmbelwaLiveTeam(b)].sort().join('|');
     for(const item of items||[]){
       const ts=Date.parse(item?.sourceTimestamp||'');
       if(!Number.isFinite(ts)||ts>now||!/(?:Z|[+-]\d\d:\d\d)$/.test(item.sourceTimestamp))continue;
       for(const raw of item?.structured?.matches||[]){
         if(mmbelwaCompetitionEvidence(item,raw)!=='cup')continue;
-        const candidates=fixtures.filter(f=>now>=f.kickoff&&now<=f.kickoff+4*3600000&&ts>=f.kickoff&&
-          pair(raw.homeTeam,raw.awayTeam)===pair(f.home,f.away)&&raw.dateText===f.date&&
-          mmbelwaLiveText(raw.roundText)===mmbelwaLiveText(f.round));
-        if(candidates.length!==1)continue;
-        const f=candidates[0],old=latest.get(f.id);
+        const f=mmbelwaLiveFixtureIdentity(raw,fixtures);
+        if(!f||now<f.kickoff||now>f.kickoff+4*3600000||ts<f.kickoff)continue;
+        const old=latest.get(f.id);
         if(old&&ts<old.ts)continue;
         const shootout=raw.pso!=null&&raw.pso!==''||/shootout|shoot out|on penalties|\bpso\b|승부차기/i.test(
           [raw.status,raw.phase,raw.period,item?.latestObservation?.text].filter(Boolean).join(' '));
-        const live=['live','half_time'].includes(raw.status)&&!shootout&&validScore(raw.homeScore)&&validScore(raw.awayScore)&&!raw.forfeit&&!raw.postponed&&!raw.cancelled;
+        const live=['live','half_time'].includes(raw.status)&&!shootout&&validScore(raw.homeScore)&&validScore(raw.awayScore)&&!raw.forfeit&&!raw.postponed&&!raw.cancelled&&!raw.canceled;
         const swapped=mmbelwaLiveTeam(raw.homeTeam)!==mmbelwaLiveTeam(f.home);
         const score=swapped?{home:raw.awayScore,away:raw.homeScore}:{home:raw.homeScore,away:raw.awayScore};
         const key=JSON.stringify([raw.status,live,score]);

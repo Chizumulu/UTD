@@ -78,7 +78,7 @@ test('final shootout only: winner highlighted, no space for invalid or unfinishe
 });
 
 const liveStart=src.indexOf('  function mmbelwaLiveText('),liveEnd=src.indexOf('  // ===== 라이브 창 활성 시간 판정',liveStart);
-const liveAdapter=vm.runInNewContext(src.slice(liveStart,liveEnd)+'\n;({mmbelwaClubLiveFixtures,selectMmbelwaClubLive,mmbelwaCompetitionEvidence})',{
+const liveAdapter=vm.runInNewContext(src.slice(liveStart,liveEnd)+'\n;({mmbelwaClubLiveFixtures,selectMmbelwaClubLive,mmbelwaCompetitionEvidence,mmbelwaLiveFixtureIdentity})',{
  chitekoConfirmedCupSide:n=>typeof n==='string'&&!/winner|\//i.test(n),
  kickoffUTCMillis:(d,t)=>Date.parse(d+'T'+t+':00+02:00')
 });
@@ -91,6 +91,26 @@ test('Mmbelwa live adapter uses exact club fixture, explicit cup, date, round an
  const raw={homeTeam:'Chizumulu United',awayTeam:'Chintheche United',roundText:'Round 1',dateText:f.date,status:'live',homeScore:1,awayScore:0,minute:20,events:[{type:'goal',team:'Chizumulu United',minuteText:'20',players:[{name:'Player A',role:'scorer'}]}]};
  const item=(m=raw,competition={code:'mmbelwa_cup'},sourceTimestamp='2026-12-06T13:19:00Z')=>({sourceTimestamp,structured:{competition,matches:[m]}});
  const select=items=>liveAdapter.selectMmbelwaClubLive(items,fixtures,now);
+ for(const roundText of ['first round','1st round','R1',null,undefined]){
+  assert.equal(select([item({...raw,roundText})]).length,1,'observed round alias or unique missing round');
+ }
+ for(const dateText of ['6 December 2026','Sun 06-12-2026','Sunday, 6 December 2026']){
+  assert.equal(select([item({...raw,dateText})]).length,1);
+ }
+ assert.equal(select([item({...raw,roundText:null,dateText:null})]).length,0);
+ assert.equal(select([item({...raw,roundText:'Knockout'})]).length,0);
+ assert.equal(select([item({...raw,roundText:'Play-off Round 1'})]).length,0);
+ assert.equal(select([item({...raw,timeText:'16:00'})]).length,0);
+ assert.equal(select([item({...raw,timeText:'3:00 pm'})]).length,1);
+ assert.equal(select([item({...raw,internalFixtureId:'wrong'})]).length,0);
+ assert.equal(select([item({...raw,dateText:'Sat 06-12-2026'})]).length,0);
+ const repeated=liveAdapter.mmbelwaClubLiveFixtures([{id:'mmbelwaCup',rounds:[
+  {labelEn:'Round 1',matches:[f]},
+  {labelEn:'Round 2',matches:[{...f,id:'repeat',homeScore:1,awayScore:0}]}
+ ]}]);
+ assert.equal(repeated.length,1);
+ assert.equal(liveAdapter.selectMmbelwaClubLive([item({...raw,roundText:null})],repeated,now).length,0);
+ assert.equal(liveAdapter.selectMmbelwaClubLive([item(raw)],repeated,now).length,1);
  const rows=select([item()]);
  assert.equal(rows.length,1);assert.equal(rows[0].score.home,0);assert.equal(rows[0].score.away,1);assert.equal(rows[0].goals[0].isHome,false);
  for(const extra of [{dateText:'2026-12-05'},{roundText:'Round 2'},{awayTeam:'Other FC'},{pso:'5:4'},{status:'full_time'},{homeScore:null}]) assert.equal(select([item({...raw,...extra})]).length,0);

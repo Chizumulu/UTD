@@ -25,7 +25,7 @@ export function createHarness(items=[]){
   kickoffUTCMillis:(d,t)=>Date.parse(d+'T'+t+':00+02:00'),
   cleanLeagueCommentary:s=>String(s??''),
  });
- vm.runInContext(code+';globalThis.api={readLeagueStructuredRecentMatches,attachLeagueGoalEvents,applyLeagueScorerCounts,normalizeLeagueGoalEvents,parseLeagueScorerCounts,leagueScorerNameKey};',ctx);
+ vm.runInContext(code+';globalThis.api={readLeagueStructuredRecentMatches,attachLeagueGoalEvents,applyLeagueScorerCounts,normalizeLeagueGoalEvents,parseLeagueScorerCounts,leagueScorerNameKey,mmbelwaClubLiveFixtures,mmbelwaLiveFixtureIdentity,mmbelwaCompetitionEvidence,selectMmbelwaClubLive};',ctx);
  return ctx.api;
 }
 export const goal=(name,minuteText,count=1,team=AWAY,extra={})=>({type:'goal',team,minuteText,players:[{name,role:'scorer',count}],...extra});
