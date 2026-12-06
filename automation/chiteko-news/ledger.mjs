@@ -2,6 +2,7 @@
 import {fingerprint,diff,youtubeId,fixtureKickoff,importance,correctionAffectsCompetition} from './engine.mjs';
 import {reviewedMatchEvents,missingClubEvents} from './match-backfill.mjs';
 import {renderArticle} from './article.mjs';
+import {validTransferFact} from './transfer-facts.mjs';
 import {leagueEditorial} from './editorial-context.mjs';
 import {planArchiveRevisions} from './editorial-archive.mjs';
 import {playerNameLocalizer,localizeArticleNames} from './player-names.mjs';
@@ -13,7 +14,7 @@ const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const clone=v=>JSON.parse(JSON.stringify(v));
 const eq=(a,b)=>fingerprint(a)===fingerprint(b);
 const utc=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
-const validId=v=>typeof v==='string'&&v.length<=300&&/^(league:|faCup2627:|mmbelwaCup:|video:|analysis:league:)/.test(v)&&!/[<>\x00-\x1f]/.test(v);
+const validId=v=>typeof v==='string'&&v.length<=300&&/^(league:|faCup2627:|mmbelwaCup:|video:|transfer:|analysis:league:)/.test(v)&&!/[<>\x00-\x1f]/.test(v);
 const legacy=v=>/^faCup2627:pair-[a-f0-9]{24}$/.test(v||'');
 const analysisId=id=>id.startsWith('analysis:league:');
 const byId=(a,b)=>cmp(a.id,b.id);
@@ -74,6 +75,7 @@ function validateSnapshot(next){
  const ids=new Set();
  for(const f of next.facts){if(!validId(f.id)||ids.has(f.id))throw Error('Duplicate or invalid fact ID');ids.add(f.id);
   if(f.kind==='video'&&(f.id!=='video:'+f.videoId||youtubeId(f.url)!==f.videoId))throw Error('Invalid video fact');
+  if(f.kind==='transfer'&&!validTransferFact(f))throw Error('Invalid transfer fact');
  }
 }
 // Migration deliberately requires explicit reviewed mapping; never matches by fuzzy club name,
@@ -156,6 +158,8 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  // Keep unresolved legacy review blocks across later observations/restarts.
  for(const e of s.articles)if(legacy(e.sourceFactId)&&!newMap.has(e.sourceFactId)&&e.sourceFact&&!disappearedLegacy.some(f=>f.id===e.sourceFactId))disappearedLegacy.push(e.sourceFact);
  const events=diff(prior,next);
+ // Approved historical announcement recovery is idempotent by source fact ID.
+ for(const f of next.facts.filter(f=>f.kind==='transfer'&&f.publishable&&f.backfill))if(!findEntry(s,f.id)&&!events.some(e=>e.id===f.id))events.push({id:f.id,type:'transfer',competition:f.competition,club:true,fact:f,previous:null,...importance('transfer',f)});
  // One-time migration, including already archived result stories; never re-date them.
  for(const e of s.articles){
   const f=newMap.get(e.sourceFactId);
@@ -293,6 +297,9 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
    e.article=article;e.updatedAt=acceptedAt;
   }
  }
+ // Keep the original video URL and publication history in the archive.
+ const linkedVideos=new Set(s.articles.filter(e=>e.status==='active'&&e.sourceFact?.kind==='transfer').map(e=>e.sourceFact.videoId).filter(Boolean));
+ for(const e of s.articles.filter(e=>e.status==='active'&&e.sourceFact?.kind==='video'&&!e.sourceFact.registered&&linkedVideos.has(e.sourceFact.videoId)))hold(s,e,'linked-transfer-story',acceptedAt,'archived');
  s.articles.sort(byId);s.aliases.sort((a,b)=>cmp(a.source,b.source));s.review.sort((a,b)=>cmp(a.id,b.id)||cmp(a.reason,b.reason));
  // Preserve the last accepted observation for ordering/CAS even when content is unchanged.
  s.snapshot=clone(next);
@@ -337,7 +344,7 @@ export function getFeed(s,{now,limit=8}={}){
   const age=at-Date.parse(entry.visibleSince),ttl=TTL_MS[article.importance];
   if(age<0||age>=ttl)continue;
   const score=article.points*(1-age/ttl);
-  const lead=article.club&&['result','qualifier','fixture','schedule','lineup','scorers','correction'].includes(article.type);
+  const lead=article.club&&['result','qualifier','fixture','schedule','lineup','scorers','correction','transfer'].includes(article.type);
   ranked.push({article,score,lead});
  }
  const compare=(a,b)=>b.score-a.score||cmp(b.article.visibleSince,a.article.visibleSince)||byId(a.article,b.article);
