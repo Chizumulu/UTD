@@ -864,33 +864,6 @@ try{
      await setTime(first);await expectState('opening');
      console.log('Editorial actual schedule boundary '+new Date(first).toISOString()+' '+width+' '+lang);
     }else await expectState('');
-    // Exercise the unchanged production renderer with isolated fixture scenarios.
-    // Override only the browser test's data reader; restore it before navigation.
-    const anchor=calendar.dates[0]??Date.UTC(2030,0,2,22);
-    const scenarioDate=new Date(anchor+7200000).toISOString().slice(0,10);
-    const movedDate=new Date(anchor+2*dayMs+7200000).toISOString().slice(0,10);
-    await p.evaluate(()=>{window.__smokeOriginalGetCups=getCups;});
-    try{
-     const scenario=async (matches,status='upcoming')=>{
-      await p.evaluate(({matches,status})=>{
-       const original=window.__smokeOriginalGetCups;
-       getCups=()=>original().map(c=>c.id==='mmbelwaCup'?{...c,status,rounds:[{matches}]}:c);
-       window.dispatchEvent(new Event('focus'));
-      },{matches,status});
-     };
-     const pending={id:'smoke-fixture',home:'Smoke Home',away:'Smoke Away',date:scenarioDate,time:'14:30'};
-     await setTime(anchor-dayMs);await scenario([pending]);await expectState('soon');
-     await setTime(anchor);await expectState('opening');
-     await scenario([{...pending,postponed:true}]);await expectState('');
-     await scenario([{...pending,date:movedDate}]);await expectState('soon');
-     await setTime(anchor+2*dayMs);await expectState('opening');
-     await scenario([{...pending,date:movedDate,status:'live'}]);await expectState('live');
-     await scenario([{...pending,date:movedDate,homeScore:2,awayScore:1}]);await expectState('');
-     await scenario([{...pending,date:movedDate,cancelled:true}]);await expectState('');
-     await scenario([pending],'finished');await expectState('');
-    }finally{
-     await p.evaluate(()=>{getCups=window.__smokeOriginalGetCups;delete window.__smokeOriginalGetCups;window.dispatchEvent(new Event('focus'));});
-    }
     await setTime((calendar.dates[0]??Date.now())-dayMs);
     assert.equal(await cup.locator('.ue-dot').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');
     await p.locator('.utd-editorial-header').screenshot({path:join(out,'editorial-header-'+width+'-'+lang+'.png'),animations:'disabled'});
@@ -928,6 +901,49 @@ try{
    }finally{await ctx.close();}
   });
  }
+
+ // Lifecycle changes must not pollute the real-navigation inbox baseline.
+ await run('Editorial cup lifecycle isolated fixtures',async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+  await blockAnalytics(ctx);
+  const p=await ctx.newPage();
+  try{
+   await p.goto(new URL('?lang=ko',base).href,{waitUntil:'domcontentloaded',timeout:45000});
+   await filled(p,'#mainMiniTableBody');await dismiss(p);await visible(p,'.utd-editorial-header');
+   const calendar=await p.evaluate(()=>({dates:getCups().find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches||[]).filter(m=>m?.date&&!m.postponed&&!m.cancelled&&!m.canceled&&!cupWinnerSide(m)).map(m=>Date.parse(m.date+'T00:00:00+02:00')).filter(Number.isFinite).sort((a,b)=>a-b)}));
+   const dot=p.locator('[data-ue-cup="mmbelwaCup"] .ue-dot'),dayMs=86400000;
+   const setTime=async ms=>{await p.clock.setFixedTime(new Date(ms));await p.evaluate(()=>window.dispatchEvent(new Event('focus')));};
+   const expectState=async expected=>{assert.equal(await dot.getAttribute('data-state'),expected);assert.equal(await dot.isVisible(),Boolean(expected));};
+    // Exercise the unchanged production renderer with isolated fixture scenarios.
+    // Override only the browser test's data reader; restore it before navigation.
+    const anchor=calendar.dates[0]??Date.UTC(2030,0,2,22);
+    const scenarioDate=new Date(anchor+7200000).toISOString().slice(0,10);
+    const movedDate=new Date(anchor+2*dayMs+7200000).toISOString().slice(0,10);
+    await p.evaluate(()=>{window.__smokeOriginalGetCups=getCups;});
+    try{
+     const scenario=async (matches,status='upcoming')=>{
+      await p.evaluate(({matches,status})=>{
+       const original=window.__smokeOriginalGetCups;
+       getCups=()=>original().map(c=>c.id==='mmbelwaCup'?{...c,status,rounds:[{matches}]}:c);
+       window.dispatchEvent(new Event('focus'));
+      },{matches,status});
+     };
+     const pending={id:'smoke-fixture',home:'Smoke Home',away:'Smoke Away',date:scenarioDate,time:'14:30'};
+     await setTime(anchor-dayMs);await scenario([pending]);await expectState('soon');
+     await setTime(anchor);await expectState('opening');
+     await scenario([{...pending,postponed:true}]);await expectState('');
+     await scenario([{...pending,date:movedDate}]);await expectState('soon');
+     await setTime(anchor+2*dayMs);await expectState('opening');
+     await scenario([{...pending,date:movedDate,status:'live'}]);await expectState('live');
+     await scenario([{...pending,date:movedDate,homeScore:2,awayScore:1}]);await expectState('');
+     await scenario([{...pending,date:movedDate,cancelled:true}]);await expectState('');
+     await scenario([pending],'finished');await expectState('');
+    }finally{
+     await p.evaluate(()=>{getCups=window.__smokeOriginalGetCups;delete window.__smokeOriginalGetCups;window.dispatchEvent(new Event('focus'));});
+    }
+
+  }finally{await ctx.close();}
+ });
 
  // More sheet: fixed controls and tabs, stable search geometry and focus, viewport changes and background scroll restoration.
  for(const width of [320,390,430,768])for(const lang of ['ko','en','ny']){
