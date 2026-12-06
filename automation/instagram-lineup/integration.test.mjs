@@ -186,3 +186,20 @@ test('Mmbelwa approved lineup persists separately without changing results or ap
  assert.throws(()=>applyApprovedLineup(fixtureSource,{...approved,fixtureId:'wrong'}));
  assert.throws(()=>applyApprovedLineup(fixtureSource,{...approved,competition:'faCup2627'}));
 });
+
+
+test('two-striker profile retains 4-4-2 position order, rejects unsupported shapes and cross-formation conflicts',()=>{
+ const candidate={...card,layout:'two-striker-442',formation:'4-4-2'};
+ const result=validateCandidates({status:'candidates',candidates:[candidate]},data.squadData);
+ assert.equal(result.formation,'4-4-2');
+ assert.deepEqual(result.starters.map(p=>p.pos),['LS','RS','LM','LCM','RCM','RM','LB','LCB','RCB','RB','GK']);
+ assert.throws(()=>validateCandidates({status:'candidates',candidates:[{...candidate,formation:'3-5-2'}]},data.squadData));
+ assert.throws(()=>validateCandidates({status:'candidates',candidates:[candidate,card]},data.squadData),/Conflicting OCR layouts/);
+ const p=planLineup(source,post,{status:'candidates',candidates:[candidate]});
+ const approved={...p,state:'approved',approvedAt:new Date(now).toISOString()};
+ const patched=applyApprovedLineup(source,approved);
+ const stored=Object.values(runInNewContext(patched+'\n;announcedMatchLineups',{}, {timeout:3000}))[0];
+ assert.equal(stored.formation,'4-4-2');
+ assert.equal(stored.starters.find(x=>x.pos==='RS').number,p.starters[1].number);
+ assert.throws(()=>applyApprovedLineup(source,{...approved,formation:'4-2-3-1'}),/position ordering/);
+});
