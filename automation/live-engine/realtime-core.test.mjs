@@ -137,3 +137,34 @@ test('untimed residual after a timed goal preserves the additional goal without 
  const refined={...e,minute:40,minuteText:"40'",observationId:4};
  assert.equal(displayEvents({...row,events:[...row.events,refined]}).goals.length,2);
 });
+
+test('HTTP outage or invalid snapshot marks last trustworthy score stale and recovers',async()=>{
+ let ms=now,mode='ok';const faults=[];
+ const tr=createRealtimeTransport({Socket:null,clock:()=>ms,onFault:b=>faults.push(b),fetcher:async url=>{
+  if(url.includes('/changes'))return {ok:true,json:async()=>({cursor:2,more:false,changes:[]})};
+  if(mode==='error')return {ok:false,status:503};
+  return {ok:true,json:async()=>mode==='invalid'?{}:{...board([m]),asOf:new Date(ms).toISOString()}};
+ }});
+ tr.start();await tr.poll();assert.equal(tr.board.matches[0].liveness,'live');
+ ms+=60000;mode='error';await tr.poll();
+ assert.equal(faults.at(-1).matches[0].liveness,'stale');assert.deepEqual(tr.board.matches[0].score,m.score);
+ assert.equal(projectRegisteredMatch(tr.board.matches[0],[f],{now:ms}).minute,null);
+ ms+=60000;mode='ok';await tr.poll();assert.equal(tr.board.matches[0].liveness,'live');
+ ms+=60000;mode='invalid';await tr.poll();assert.equal(tr.board.matches[0].liveness,'stale');
+ tr.stop();
+});
+test('older HTTP scoreboard cannot roll back a newer trustworthy snapshot',async()=>{
+ let ms=now;const tr=createRealtimeTransport({Socket:null,clock:()=>ms,fetcher:async url=>({ok:true,json:async()=>url.includes('/changes')?{cursor:2,more:false,changes:[]}:{...board([ms===now?m:{...m,score:{home:0,away:1},lastSeenAt:new Date(now-1000).toISOString()}]),asOf:new Date(ms).toISOString()}})});
+ tr.start();await tr.poll();ms+=60000;await tr.poll();
+ assert.deepEqual(tr.board.matches[0].score,m.score);assert.equal(tr.board.matches[0].liveness,'stale');tr.stop();
+});
+test('HTTP fault arriving after a socket recovers does not mark the fresh stream stale',async()=>{
+ let peer,resolveHttp;const timers=new Map();let n=0,faults=0;
+ class Socket{constructor(){peer=this;this.handlers={};}addEventListener(k,fn){this.handlers[k]=fn;}close(){}}
+ const tr=createRealtimeTransport({Socket,clock:()=>now,onFault:()=>faults++,setTimer:fn=>{timers.set(++n,fn);return n;},clearTimer:i=>timers.delete(i),fetcher:url=>url.includes('/changes')?Promise.resolve({ok:true,json:async()=>({cursor:2,more:false,changes:[]})}):new Promise(r=>{resolveHttp=r;})});
+ tr.start();peer.handlers.error();const pending=tr.poll();
+ for(let i=0;i<8&&!resolveHttp;i++)await Promise.resolve();
+ assert.ok(resolveHttp);[...timers.values()].at(-1)();peer.handlers.message({data:JSON.stringify({type:'snapshot',...board([m])})});
+ resolveHttp({ok:false,status:503});await pending;
+ assert.equal(faults,1);assert.equal(tr.board.matches[0].liveness,'live');assert.equal(tr.connected,true);tr.stop();
+});
