@@ -29,7 +29,9 @@ jobs:
           node --check automation/instagram-lineup/apply-lineup.mjs
           node --input-type=module --check < automation/scorer-approval/worker.js
       - name: Offline lineup regression
-        run: node --test automation/instagram-lineup/integration.test.mjs
+        run: |
+          node --test automation/instagram-lineup/integration.test.mjs
+          python3 automation/instagram-lineup/test-variable-bench.py
 
   incident-preview:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/mmbelwa-instagram-lineup'
