@@ -6633,7 +6633,7 @@ const cupTournaments = [
     rounds: [
       // Interpret the composite opponent as a feeder; supplied date and venue are recorded.
       { labelKo: "플레이오프 1R", labelEn: "Play-off Round 1", matches: [
-        {"id":"mmbelwa-playoff-r1","home":"Likoma United FC","homeKo":"리코마 유나이티드 FC","away":"Moyale Reserve FC","awayKo":"모얄레 리저브 FC","date":"2026-12-06","venueEn":"Mpamba Ground"}
+        {"id":"mmbelwa-playoff-r1","home":"Likoma United FC","homeKo":"리코마 유나이티드 FC","away":"Moyale Reserve FC","awayKo":"모얄레 리저브 FC","date":"2026-12-06","venueEn":"Mpamba Ground", "time": "14:30", "matchdayNoticeAt": "2026-12-06T05:11:58.000Z", "matchdayNoticeSource": "716"}
       ] },
       { labelKo: "플레이오프 2R", labelEn: "Play-off Round 2", matches: [
         {"id":"mmbelwa-playoff-1","home":"Chibavi Real Stars FC","homeKo":"치바비 리얼 스타즈 FC","away":"Likoma United FC / Moyale Reserve FC winner","awayKo":"리코마 유나이티드 FC / 모얄레 리저브 FC 승자","awayWinnerOf":"mmbelwa-playoff-r1"}
@@ -6645,17 +6645,17 @@ const cupTournaments = [
         {"id":"mmbelwa-r1-12","home":"Chipelembe FC","homeKo":"치펠렘베 FC","away":"Lube Masters FC","awayKo":"루베 마스터즈 FC","date":"2026-12-05","venueEn":"Masamba Asiyana Ground","homeScore":2,"awayScore":2,"pso":"4:5"},
         {"id":"mmbelwa-r1-13","home":"Ekwendeni FC","homeKo":"에크웬데니 FC","away":"Vision S Academy","awayKo":"비전 S 아카데미","date":"2026-12-05","venueEn":"Lupaso Ground","homeScore":0,"awayScore":3},
         {"id":"mmbelwa-r1-15","home":"Kazomba Hardknockers FC","homeKo":"카좀바 하드노커스 FC","away":"Mzimba United FC","awayKo":"음주바 유나이티드 FC","date":"2026-12-05","venueEn":"Kavitowo Primary School Ground","homeScore":0,"awayScore":2},
-        {"id":"mmbelwa-r1-16","home":"Chikaya Rangers FC","homeKo":"치카야 레인저스 FC","away":"Jenda United FC","awayKo":"젠다 유나이티드 FC","date":"2026-12-05","venueEn":"Kazomba Ground"},
+        {"id":"mmbelwa-r1-16","home":"Chikaya Rangers FC","homeKo":"치카야 레인저스 FC","away":"Jenda United FC","awayKo":"젠다 유나이티드 FC","date":"2026-12-06","venueEn":"Chibanja Ground", "time": "14:30", "matchdayNoticeAt": "2026-12-06T05:11:58.000Z", "matchdayNoticeSource": "716"},
         {"id":"mmbelwa-r1-11","home":"Tough Rangers FC","homeKo":"터프 레인저스 FC","away":"Chihame All Stars FC","awayKo":"치하메 올스타즈 FC","date":"2026-12-05","venueEn":"Chibavi Ground","homeScore":1,"awayScore":1,"pso":"5:4"},
-        {"id":"mmbelwa-r1-2","home":"Wovwe Vision FC","homeKo":"워브웨 비전 FC","away":"Thumbi FC","awayKo":"툼비 FC","date":"2026-12-06","venueEn":"Kakuyu Ground"},
-        {"id":"mmbelwa-r1-7","home":"Euthini Arrows FC","homeKo":"에우티니 애로우즈 FC","away":"Euthini Veterans FC","awayKo":"에우티니 베테랑스 FC","date":"2026-12-06","venueEn":"Euthini CDSS Ground"},
-        {"id":"mmbelwa-r1-8","home":"Chamaliwa FC","homeKo":"차말리와 FC","away":"Chipohlambo/Mpherembe","awayKo":"치폴람보/음페렘베","date":"2026-12-06","venueEn":"Kapando Primary School Ground"},
-        {"id":"mmbelwa-r1-4","home":"Mzwawa FC","homeKo":"음즈와와 FC","away":"Air Sport FC","awayKo":"에어 스포츠 FC","date":"2026-12-06","venueEn":"Thazima Ground"},
-        {"id":"mmbelwa-r1-14","home":"Chintheche United FC","homeKo":"친테체 유나이티드 FC","away":"Chizumulu United FC","awayKo":"치주물루 유나이티드 FC","date":"2026-12-06","time":"15:00","venueEn":"Mkondezi Ground","venueType":"neutral"},
-        {"id":"mmbelwa-r1-17","home":"M'mbelwa Warriors FC","homeKo":"음벨와 워리어스 FC","away":"Danger Boys FC","awayKo":"데인저 보이즈 FC","date":"2026-12-06","venueEn":"Kavitowo Primary School Ground"},
-        {"id":"mmbelwa-r1-18","home":"Luviri FC","homeKo":"루비리 FC","away":"Esigohleni FC","awayKo":"에시고흘레니 FC","date":"2026-12-06","venueEn":"Jenda Community Ground"},
-        {"id":"mmbelwa-r1-19","home":"Raiply FC","homeKo":"라이플리 FC","away":"Solola FC","awayKo":"솔롤라 FC","date":"2026-12-06","venueEn":"Kazomba Ground"},
-        {"id":"mmbelwa-r1-10","home":"Mzuzu Town Rangers FC","homeKo":"음주주 타운 레인저스 FC","away":"Masamba Asiyana FC","awayKo":"마삼바 아시야나 FC","date":"2026-12-06","venueEn":"Botanic Ground"},
+        {"id":"mmbelwa-r1-2","home":"Wovwe Vision FC","homeKo":"워브웨 비전 FC","away":"Thumbi FC","awayKo":"툼비 FC","date":"2026-12-06","venueEn":"Kakuyu Ground", "time": "14:30", "matchdayNoticeAt": "2026-12-06T05:11:58.000Z", "matchdayNoticeSource": "716"},
+        {"id":"mmbelwa-r1-7","home":"Euthini Arrows FC","homeKo":"에우티니 애로우즈 FC","away":"Euthini Veterans FC","awayKo":"에우티니 베테랑스 FC","date":"2026-12-06","venueEn":"Euthini CDSS Ground", "time": "14:30", "matchdayNoticeAt": "2026-12-06T05:11:58.000Z", "matchdayNoticeSource": "716"},
+        {"id":"mmbelwa-r1-8","home":"Chamaliwa FC","homeKo":"차말리와 FC","away":"Chipohlambo/Mpherembe","awayKo":"치폴람보/음페렘베","date":"2026-12-06","venueEn":"Kapando Primary School Ground", "time": "14:30", "matchdayNoticeAt": "2026-12-06T05:11:58.000Z", "matchdayNoticeSource": "716"},
+        {"id":"mmbelwa-r1-4","home":"Mzwawa FC","homeKo":"음즈와와 FC","away":"Air Sport FC","awayKo":"에어 스포츠 FC","date":"2026-12-06","venueEn":"Thazima Ground", "time": "14:30", "matchdayNoticeAt": "2026-12-06T05:11:58.000Z", "matchdayNoticeSource": "716"},
+        {"id":"mmbelwa-r1-14","home":"Chintheche United FC","homeKo":"친테체 유나이티드 FC","away":"Chizumulu United FC","awayKo":"치주물루 유나이티드 FC","date":"2026-12-06","time":"14:30","venueEn":"Mkondezi Ground","venueType":"neutral", "matchdayNoticeAt": "2026-12-06T05:11:58.000Z", "matchdayNoticeSource": "716"},
+        {"id":"mmbelwa-r1-17","home":"M'mbelwa Warriors FC","homeKo":"음벨와 워리어스 FC","away":"Danger Boys FC","awayKo":"데인저 보이즈 FC","date":"2026-12-06","venueEn":"Kavitowo Primary School Ground", "time": "14:30", "matchdayNoticeAt": "2026-12-06T05:11:58.000Z", "matchdayNoticeSource": "716"},
+        {"id":"mmbelwa-r1-18","home":"Luviri FC","homeKo":"루비리 FC","away":"Esigohleni FC","awayKo":"에시고흘레니 FC","date":"2026-12-06","venueEn":"Jenda Community Ground", "time": "14:30", "matchdayNoticeAt": "2026-12-06T05:11:58.000Z", "matchdayNoticeSource": "716"},
+        {"id":"mmbelwa-r1-19","home":"Raiply FC","homeKo":"라이플리 FC","away":"Solola FC","awayKo":"솔롤라 FC","date":"2026-12-06","venueEn":"Kazomba Ground", "time": "14:30", "matchdayNoticeAt": "2026-12-06T05:11:58.000Z", "matchdayNoticeSource": "716"},
+        {"id":"mmbelwa-r1-10","home":"Mzuzu Town Rangers FC","homeKo":"음주주 타운 레인저스 FC","away":"Masamba Asiyana FC","awayKo":"마삼바 아시야나 FC","date":"2026-12-06","venueEn":"RTC Ground", "time": "14:30", "matchdayNoticeAt": "2026-12-06T04:14:32.000Z", "matchdayNoticeSource": "714"},
         {"id":"mmbelwa-r1-9","home":"Sonda United FC","homeKo":"손다 유나이티드 FC","away":"Mafu Stars FC","awayKo":"마푸 스타즈 FC","date":"2026-12-08","venueEn":"Masamba Asiyana Ground"},
         {"id":"mmbelwa-r1-6","home":"Blue Spot FC","homeKo":"블루 스팟 FC","away":"Malidade FC","awayKo":"말리다데 FC"}
       ] },
