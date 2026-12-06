@@ -103,3 +103,11 @@ test('merge keeps commentary and rejects equally timed contradictory score',()=>
  const newer={...row,sourceAt:now+1,commentary:undefined};
  assert.deepEqual(mergeDisplayRows([legacy],[newer],r=>r.key)[0].commentary,['original']);
 });
+
+test('reviewed cup-only team IDs work without extending the league roster',()=>{
+ const cup={id:'faCup2627',rounds:[{labelEn:'Round 1',matches:[{id:'c1',home:a.name,away:'Blue Spot FC',date:f.date,time:'15:00'}]}]};
+ const fixtures=registeredFixtures({cups:[cup],teamNames:{[a.id]:a.name},kickoff:()=>kickoff});
+ assert.equal(fixtures[0].awayTeamId,'blue_spot');
+ const row={...m,competition:{code:COMPETITIONS.faCup2627},homeTeam:{id:'blue_spot',name:'Blue Spot'},awayTeam:a};
+ assert.equal(boardDisplayRows(board([row]),fixtures,now).length,1);
+});

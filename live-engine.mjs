@@ -139,7 +139,8 @@ export function displayEvents(row){
    for(const p of e.players.filter(p=>p.role==='scorer')){
     const k=e.side+'|'+normalized(p.name),g={scorer:p.name,isHome:e.side==='home',minuteText:e.minuteText||''};
     if(/\d/.test(g.minuteText)){
-     const xs=timed.get(k)||new Map();xs.set(g.minuteText,g);timed.set(k,xs);
+     const min=g.minuteText.match(/(\d+)\s*(?:\+\s*(\d+))?/),minuteKey=min?min[1]+(min[2]?'+'+min[2]:''):g.minuteText;
+     const xs=timed.get(k)||new Map();xs.set(minuteKey,g);timed.set(k,xs);
     }else if(!untimed.has(k)||untimed.get(k).count<p.count)untimed.set(k,{g,count:p.count});
    }
   }else events.push({type:e.type,minuteText:e.minuteText||'',players:e.players.map(p=>p.name),isHome:e.side==='home',isAway:e.side==='away'});
@@ -193,6 +194,7 @@ export function createRealtimeTransport({fetcher=globalThis.fetch,Socket=globalT
  async function poll(){
   if(!active)return null;
   if(ready&&board)return board;
+  if(socket&&!ready)return null; // give the initial snapshot its bounded handshake window
   if(inflight)return inflight;
   if(clock()-lastHttp<Math.max(60000,httpBackoff))return null;
   lastHttp=clock();const g=generation;
@@ -223,12 +225,22 @@ export function createRealtimeTransport({fetcher=globalThis.fetch,Socket=globalT
 
 // Same fixture in the scheduled and result collections is one identity.
 // A result/forfeit/ambiguity must always prevent an unverified live overlay.
+// Canonical 52-team registry, captured read-only from /v1/teams on 2026-12-06.
+const reviewedTeams=Object.freeze({"chibavi_real_stars":"Chibavi Real Stars FC","jenda_united":"Jenda United FC","chizumulu_united":"Chizumulu United FC","chintheche_united":"Chintheche United FC","chilumba_barracks":"Chilumba Barracks FC","mafu_stars":"Mafu Stars FC","mmbelwa_warriors":"M'mbelwa Warriors FC","chipolopolo_boys":"Chipolopolo Boys FC","ekwendeni":"Ekwendeni FC","lube_masters":"Lube Masters FC","chihame_all_stars":"Chihame All Stars FC","raiply":"Raiply FC","euthini_veterans":"Euthini Veterans FC","vision_s_academy":"Vision S Academy","luviri":"Luviri FC","chipelembi":"Chipelembi FC","airsport":"AirSport FC","blue_spot":"Blue Spot","bwabwa_united":"Bwabwa Utd","chamaliwa":"Chamaliwa FC","chipohlambo_united":"Chipohlambo Utd","euthini_arrows":"Euthini Arrows","kapotolora":"Kapotolora FC","likoma_united":"Likoma United","masamba_asiyana":"Masamba Asiyana","mphompha_united":"Mphompha Utd","mzimba_united":"Mzimba Utd","mzwawa":"Mzwawa FC","nad":"NAD FC","solola":"Solola FC","sonda_united":"Sonda Utd","thumbi_united":"Thumbi Utd","chikombo_united":"Chikombo United","holera":"Holera FC","geisha":"Geisha","chandamale":"Chandamale FC","mzuzu_tough_rangers":"Mzuzu T Rangers","moyale_reserve":"Moyale Reserve","tough_rangers":"Tough Rangers","madede":"Madede FC","chitokoto":"Chitokoto FC","kamsolo":"Kamsolo FC","malidade":"Malidade FC","danger_boys":"Danger Boys","kazomba_hk":"Kazomba HK","nthalire_united":"Nthalire Utd","khosolo":"Khosolo FC","mhuju":"Mhuju FC","chikaya":"Chikaya FC","esigohleni":"Esigohleni FC","luwerezi_pirates":"Luwerezi Pirates","wovwe_vision":"Wovwe Vision"});
+const exactTeamKey=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/['’]/g,'').trim().replace(/\bfc$/,'').replace(/\butd\b/g,'united').replace(/[^a-z0-9]/g,'');
 export function registeredFixtures({scheduled={},results={},cups=[],teamNames={},kickoff}){
  const ids=new Map(Object.entries(teamNames).map(([id,name])=>[name,id])),out=new Map(),blocked=new Set();
+ const canonical=new Map();
+ for(const [id,name] of Object.entries(reviewedTeams)){
+  const k=exactTeamKey(name);
+  if(canonical.has(k)&&canonical.get(k)!==id)canonical.set(k,null);else canonical.set(k,id);
+ }
+ const lookup=(name,code)=>ids.get(name)||(code!==COMPETITIONS.league?canonical.get(exactTeamKey(name)):null);
  const add=(m,code,home,away,date,time,round,rawId)=>{
-  if(!rawId||!ids.has(home)||!ids.has(away)||home===away||!day(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time||''))return;
+  const h=lookup(home,code),a=lookup(away,code);
+  if(!rawId||!h||!a||h===a||!day(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time||''))return;
   const id=code+':'+rawId,k=kickoff(date,time);
-  const f={id,rawId,competitionCode:code,homeName:home,awayName:away,homeTeamId:ids.get(home),awayTeamId:ids.get(away),
+  const f={id,rawId,competitionCode:code,homeName:home,awayName:away,homeTeamId:h,awayTeamId:a,
    date,kickoff:k,round:round||null,completed:m.homeScore!=null||m.awayScore!=null||!!m.winnerSide||!!m.pso,
    forfeit:!!m.forfeit,postponed:!!m.postponed,cancelled:!!(m.cancelled||m.canceled)};
   if(!Number.isFinite(k))return;
@@ -241,7 +253,7 @@ export function registeredFixtures({scheduled={},results={},cups=[],teamNames={}
   add(m,COMPETITIONS.league,m.homeEn,m.awayEn,m.kickoffDate,m.kickoffTime,null,m.fixtureId);
  }
  for(const c of cups||[])if(['faCup2627','mmbelwaCup'].includes(c.id))for(const r of c.rounds||[])for(const m of r.matches||[]){
-  if(!m||![m.home,m.away].some(x=>ids.get(x)===club))continue;
+  if(!m||![m.home,m.away].some(x=>lookup(x,COMPETITIONS[c.id])===club))continue;
   add(m,COMPETITIONS[c.id],m.home,m.away,m.date,m.time,r.labelEn,m.id);
  }
  return [...out.values()].map(f=>blocked.has(f.id)?{...f,cancelled:true}:f);
