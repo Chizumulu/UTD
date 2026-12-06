@@ -6,13 +6,14 @@ import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {ACCOUNT_ID,USERNAME,selectNewLineups} from './discover.mjs';
 import {matchFixture,planLineup} from './plan-lineup.mjs';
+import {resolveProductionSlot,resolveFallbackSlot} from './resolve-production.mjs';
 import {validateReviewMatches,validatePartialLineup,lineupMessageValues} from './review-message.mjs';
 import {applyApprovedLineup} from './apply-lineup.mjs';
 const token=process.env.UTD_INSTAGRAM_TOKEN;
 if(!token)throw Error('Instagram read credential missing');
 const cutoff=Date.parse('2026-12-05T22:00:00Z');
 const source=await readFile('data.js','utf8');
-const data=runInNewContext(source+'\n;({roundsData,scheduledRounds,cupTournaments})',{}, {timeout:3000});
+const data=runInNewContext(source+'\n;({roundsData,scheduledRounds,cupTournaments,squadData})',{}, {timeout:3000});
 const entries=[];let cursor;const seen=new Set();
 for(let i=0;i<5;i++){
  const url=new URL('https://graph.facebook.com/v27.0/'+ACCOUNT_ID);
@@ -51,6 +52,15 @@ for await(const chunk of image.body){size+=chunk.length;if(size>15*1024*1024)thr
 const reader=fileURLToPath(new URL('./read-new-card.py',import.meta.url));
 const childEnv={...process.env};delete childEnv.UTD_INSTAGRAM_TOKEN;delete childEnv.LINEUP_INGEST_TOKEN;
 const ocr=JSON.parse(execFileSync('/usr/bin/python3',[reader],{input:Buffer.concat(chunks),encoding:'utf8',timeout:900000,maxBuffer:2*1024*1024,env:childEnv}));
+console.log('OCR candidate count '+(ocr.candidates??[]).length);
+for(const c of ocr.candidates??[]){
+ const describe=slot=>{
+  const primary=resolveProductionSlot(slot,data.squadData);
+  const fallback=primary.number==null?resolveFallbackSlot(slot,data.squadData):null;
+  return {votes:slot.votes,names:slot.names,primary,fallback};
+ };
+ console.log('OCR candidate evidence '+JSON.stringify({layout:c.layout,starters:c.starters.map(describe),bench:c.bench.map(describe)}));
+}
 const p=planLineup(source,post,ocr);
 if(!validatePartialLineup(p)||!validateReviewMatches(p))throw Error('Invalid review evidence');
 const review={...p,id:'isolated-preview'};
