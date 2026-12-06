@@ -79,6 +79,23 @@ try{
    assert.equal(await page.locator('.nmc-pc-item[data-cup="'+id+'"] [data-cup-live-pill]').getAttribute('data-match-status'),'live');
   }
   await page.setViewportSize({width,height:900});
+  // Exercise the real main card renderer for each cup, using only the
+  // registered fixture in this browser session, then restore normal selection.
+  for(const id of ['mmbelwaCup','faCup2627']){
+   const rendered=await page.evaluate(id=>{
+    const original=pickNextMatchesForStrip;
+    try{
+     const fixture=listMyCupFixtures(getDisplayCups().find(c=>c.id===id))[0];
+     pickNextMatchesForStrip=()=>({primary:fixture,secondary:null});
+     renderNextMatchStrip();
+     const el=document.getElementById('nextMatchStrip');
+     return {live:el.classList.contains('nms-live'),label:el.querySelector('.nmh-live-week')?.textContent,expected:cupLiveRoundLabel(fixture)};
+    }finally{pickNextMatchesForStrip=original;}
+   },id);
+   assert.equal(rendered.live,true,JSON.stringify(rendered));
+   assert.equal(rendered.label,rendered.expected);
+   assert.ok(!/주차|\\bWK\\b/.test(rendered.label));
+  }
   await page.evaluate(()=>renderNextMatchStrip());
   async function openCup(id){
    await page.evaluate(id=>{
