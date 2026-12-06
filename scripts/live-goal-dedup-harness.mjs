@@ -7,6 +7,7 @@ const slice=(a,b)=>{
  return src.slice(start,end);
 };
 const code=[
+ slice('  function mmbelwaLiveText(', '  // ===== 라이브 창 활성 시간 판정'),
  slice('  function leagueTimedGoalMinuteKey(', '  function leagueKnownTeamForScorer('),
  slice('  function parseLeagueScorerCounts(', '  // "마지막으로 확인된 라이브 상태" 캐시:'),
  slice('  function attachLeagueGoalEvents(', '  // 라이브 카드 "경기 진행" 타임라인:'),
@@ -19,9 +20,12 @@ export function createHarness(items=[]){
   resolveLeagueTeamNameEn:({name}={})=>/chihame/i.test(name??'')?HOME:/raiply/i.test(name??'')?AWAY:null,
   leagueTeamPairKey:(a,b)=>[a,b].sort().join('|'),
   leagueRosterSide:()=>null,
+  getCups:()=>[],mmbelwaClubLiveCache:[],
+  chitekoConfirmedCupSide:n=>typeof n==='string'&&!/winner|\//i.test(n),
+  kickoffUTCMillis:(d,t)=>Date.parse(d+'T'+t+':00+02:00'),
   cleanLeagueCommentary:s=>String(s??''),
  });
- vm.runInContext(code+';globalThis.api={readLeagueStructuredRecentMatches,attachLeagueGoalEvents,applyLeagueScorerCounts,normalizeLeagueGoalEvents,parseLeagueScorerCounts,leagueScorerNameKey};',ctx);
+ vm.runInContext(code+';globalThis.api={readLeagueStructuredRecentMatches,attachLeagueGoalEvents,applyLeagueScorerCounts,normalizeLeagueGoalEvents,parseLeagueScorerCounts,leagueScorerNameKey,mmbelwaClubLiveFixtures,mmbelwaLiveFixtureIdentity,mmbelwaCompetitionEvidence,selectMmbelwaClubLive};',ctx);
  return ctx.api;
 }
 export const goal=(name,minuteText,count=1,team=AWAY,extra={})=>({type:'goal',team,minuteText,players:[{name,role:'scorer',count}],...extra});

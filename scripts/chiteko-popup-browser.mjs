@@ -181,7 +181,13 @@ try{
   assert.equal(await board.locator('.ctn-score-row').count(),4);
   assert.deepEqual(await board.locator('.ctn-score-row').evaluateAll(els=>els.map(e=>[e.dataset.club==='true',e.querySelector('.ctn-score-status').textContent])),
    language==='ko'?[[true,'예정'],[true,'종료'],[false,'종료'],[false,'예정']]:[[true,'Scheduled'],[true,'FT'],[false,'FT'],[false,'Scheduled']]);
-  assert.match(await groups.nth(1).innerText(),/5:4/);
+  const pk=board.locator('.ctn-pk-score');
+  assert.equal(await pk.count(),1,'only final tied match has a penalty row');
+  assert.equal((await pk.innerText()).replace(/\s+/g,''),'PK5:4');
+  assert.equal(await pk.locator('.ctn-pk-winner').innerText(),'5');
+  assert.equal(await pk.evaluate(e=>e.getBoundingClientRect().height<=20&&e.scrollWidth<=e.clientWidth+1),true,'compact penalty line must not wrap');
+  assert.equal(await groups.nth(1).locator('.ctn-score-value').first().innerText(),'1 : 1');
+  await page.screenshot({path:out+'/compact-pk-'+width+'-'+language+'.png'});
   await page.close();results.push({popupClubFirst:true,width,language});
  }
  const g=await browser.newPage();await g.goto(url);await g.waitForFunction(()=>!!window.news);
