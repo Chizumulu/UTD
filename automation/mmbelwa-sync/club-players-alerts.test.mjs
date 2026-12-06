@@ -26,6 +26,9 @@ test('25 active stable IDs and exact registered aliases; number disagreement and
  const r=buildPlayerRegistry(data.squadData);assert.equal(r.byId.size,25);
  assert.equal(r.resolve({name:'Desire Enosi',number:21}).id,'chi-desire-enosi');
  assert.equal(r.resolve({name:'디자이어 에노시',number:21}).id,'chi-desire-enosi');
+ assert.equal(r.resolve({name:'Desire E Ngozo',number:21}).id,'chi-desire-enosi');
+ assert.equal(r.resolve({name:'Desire Enosi Ngozo',number:21}).id,'chi-desire-enosi');
+ assert.equal(r.resolve({name:'Desire E Ngozo',number:22}),null);
  assert.equal(r.resolve({name:'Desire Enosi',number:22}),null);
  for(const p of data.squadData){
   const id=r.resolve({name:p.nameEn,number:p.number}).id;
