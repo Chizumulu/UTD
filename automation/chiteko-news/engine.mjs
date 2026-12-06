@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { CHANNEL, parseFeed } from '../youtube-highlights/rss.mjs';
 import {cupRelevance,leagueSpotlight} from './editorial-evidence.mjs';
+import {transferSnapshot} from './transfer-facts.mjs';
 
 export const CLUB = 'Chizumulu United FC';
 export const channelId = CHANNEL;
@@ -206,13 +207,14 @@ export function snapshot(input,{previous=null,observedAt}={}){
     const rec=videoRecord(id,observed,validLinks.length===1&&!links.get(id)?.has(null)?validLinks:[],links.has(id));
     videos.push(rec);
   }
-  return {version:1,cutoff,observedAt:at,facts:[...matches,...videos].sort(byKey),issues,editorial};
+  const transfers=transferSnapshot(input,previous,at,videos,issues);
+  return {version:1,cutoff,observedAt:at,facts:[...matches,...videos,...transfers.facts].sort(byKey),issues,editorial,...(transfers.roster?{transferRoster:transfers.roster}:{})};
 }
 
 export function importance(type,f,{impact=false,editorial=null,promotion=null}={}){
   const scores={result:[48,96],qualifier:[72,100],correction:[23,86],withdrawal:[20,76],
     schedule:[35,94],fixture:[30,92],scorers:[32,89],lineup:[32,90],
-    video:[39,53],highlight:[45,70],'video-update':[18,28]};
+    video:[39,53],highlight:[45,70],'video-update':[18,28],transfer:[90,97]};
   let points=Math.min(100,(scores[type]?.[f?.club?1:0]??20)+(impact&&type==='correction'?55:0));
   if(['faCup2627','mmbelwaCup'].includes(f?.competition)&&editorial?.cupRelevance){
     if(f.club)points=Math.max(90,points);
@@ -246,7 +248,9 @@ export function diff(previous,current){
     const p=old.get(f.id);old.delete(f.id);
     if(p&&eq(f,p))continue;
     let type;
-    if(f.kind==='video'){
+    if(f.kind==='transfer'){
+      if(f.publishable)type='transfer';
+    } else if(f.kind==='video'){
       if(!p){if(f.registered)type='highlight';else if(f.uploadedAt&&f.uploadedAt>current.cutoff)type='video';}
       else if(!p.registered&&f.registered)type='highlight';
       else if(p.registered&&!f.registered)type='correction';

@@ -33,7 +33,7 @@ export function validFigures(value){
    [f.before,f.after].every(n=>Number.isSafeInteger(n)&&n>=(f.kind==='rank'?1:0)&&n<=999)&&f.before!==f.after);
 }
 function article(a){
- if(!permitted(a,fields)||!id(a.id)||!['active','archived'].includes(a.status)||!['league','faCup2627','mmbelwaCup','video'].includes(a.competition)||
+ if(!permitted(a,fields)||!id(a.id)||!['active','archived'].includes(a.status)||!['league','faCup2627','mmbelwaCup','video','transfer'].includes(a.competition)||
  !['high','medium','low'].includes(a.importance)||typeof a.club!=='boolean'||!str(a.type,80)||!Number.isFinite(a.points)||
  !utc(a.acceptedAt)||!utc(a.updatedAt)||a.updatedAt<a.acceptedAt||!utc(a.visibleSince)||
  (a.firstPublishedAt!==null&&(!utc(a.firstPublishedAt)||a.firstPublishedAt<a.acceptedAt))||

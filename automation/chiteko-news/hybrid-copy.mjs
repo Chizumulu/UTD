@@ -12,6 +12,7 @@ const descending = (a,b) => String(b.date).localeCompare(String(a.date)) || a.id
 const count = paragraphs => Array.from(paragraphs.join('\n')).length;
 export const lengthBand = n => n >= 1200 ? 'long' : n >= 500 ? 'medium' : 'short';
 export function targetFor(article,fact) {
+  if (article.type === 'transfer') return [80,400];
   if (article.type === 'monthly-report') return [3000,5000];
   if (article.type === 'weekly-report') return [2500,4000];
   if (race.has(article.type) || article.id?.startsWith('analysis:league:')) return [1500,3000];

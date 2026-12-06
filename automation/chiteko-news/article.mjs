@@ -5,6 +5,7 @@ import {spotlightCopy} from './editorial-evidence.mjs';
 import {promotionCopy} from './promotion-engine.mjs';
 import editorial from '../../report.js';
 import {matchBackground,matchFigures} from './editorial-context.mjs';
+import {transferCopy} from './transfer-facts.mjs';
 const words=v=>typeof v==='string'?v.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim():'';
 const labels={league:['NRFA 리그 원','NRFA League One'],faCup2627:['대통령배 FA컵','Presidential FA Cup'],mmbelwaCup:['음벨와컵',"M’mbelwa Cup"],video:['구단 영상','Club videos']};
 const koRound=r=>/^round\d+$/.test(r||'')?null:({'Play-off 1':'플레이오프 1라운드','Play-off Second Round':'플레이오프 2라운드','First Round – Regional':'지역 1라운드','Play-off Round 1':'플레이오프 1라운드','Play-off Round 2':'플레이오프 2라운드','Round 1':'1라운드','Round 2':'2라운드'})[r]||null;
@@ -131,6 +132,7 @@ function lineupCopy(f,ko){
 }
 function copy(event,ko,context){
  const f=event.fact,t=event.type;
+ if(f.kind==='transfer')return t==='transfer'?transferCopy(f,ko):null;
  if(f.kind==='video')return ['video','highlight','video-update'].includes(t)?videoCopy(f,ko,context):null;
  if(f.kind!=='match'||!f.resolved||!validName(f.home)||!validName(f.away)||f.home===f.away||!labels[f.competition]||f.competition==='video')return null;
  if(t==='fixture'||t==='schedule')return !f.result?scheduleCopy(f,ko):null;
@@ -160,7 +162,7 @@ function copy(event,ko,context){
 }
 // Review-required candidates never become automatically publishable articles here.
 export function renderArticle(event,{context=null}={}){
- if(!event?.fact||event.id!==event.fact.id||!['league','faCup2627','mmbelwaCup','video'].includes(event.fact.competition))return {status:'held',reason:'invalid-event'};
+ if(!event?.fact||event.id!==event.fact.id||!['league','faCup2627','mmbelwaCup','video','transfer'].includes(event.fact.competition))return {status:'held',reason:'invalid-event'};
  if(event.type==='withdrawal')return {status:'held',reason:'withdrawal-requires-review'};
  const ko=copy(event,true,context),en=copy(event,false,context);
  if(!ko||!en)return {status:'held',reason:'insufficient-or-conflicting-evidence'};

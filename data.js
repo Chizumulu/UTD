@@ -560,7 +560,7 @@ const formerSquadData = [
 // type: signed, loan, returned, released, terminated. 상대 구단을 알면 clubKo/clubEn도 입력합니다.
 const squadMoveHistory = [
   // 계약은 2026/27 시즌 종료까지. 정확한 영입 날짜와 선수 사진은 미확인.
-  { nameEn: "Desire Enosi", type: "signed", clubKo: "치하메 올스타스", clubEn: "Chihame All Stars", contractEndSeason: "2026/27" }
+  { nameEn: "Desire Enosi", type: "signed", clubKo: "치하메 올스타스", clubEn: "Chihame All Stars", contractEndSeason: "2026/27", newsId: "desire-enosi-2026-signing", newsBackfill: true, newsNotBefore: "2026-12-06", announcementVideoId: "26xvyJHYvLE" }
 ];
 
 // ===== 스태프 명단 =====
