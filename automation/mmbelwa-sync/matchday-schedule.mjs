@@ -14,8 +14,8 @@ const venueKey=v=>clean(v).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const day=ms=>new Date(ms+7200000).toISOString().slice(0,10);
 const validVenue=v=>typeof v==='string'&&v.trim().length>0&&v.length<=160&&!/[<>\x00-\x1f]/.test(v)&&!/^(?:tbd|tba|unknown|n\/a|-)$/i.test(v.trim());
 const present=v=>v!=null&&v!=='';
-const cupHeader=s=>/^(?:NRFA )?MMBELWA CUP(?: 2026)?$/i.test(s)?'mmbelwaCup':
- /^(?:(?:NRFA|FAM) )?PRESIDENTIAL FA CUP(?: 2026(?:\/27)?)?$/i.test(s)?'faCup2627':null;
+const cupHeader=s=>/^#?\s*(?:NRFA )?MMBELWA CUP(?: 2026)?$/i.test(s)?'mmbelwaCup':
+ /^#?\s*(?:(?:NRFA|FAM) )?PRESIDENTIAL FA CUP(?: 2026(?:\/27)?)?$/i.test(s)?'faCup2627':null;
 const pair=(a,b,resolve)=>{const x=resolve(a),y=resolve(b);return x&&y&&x!==y?[x,y].sort().join('|'):null;};
 const completed=f=>['homeScore','awayScore','pso','winnerSide'].some(k=>present(f[k]))||f.forfeit||f.cancelled||f.canceled||
  /^(?:finished|full_time|ended|completed|ft|forfeit|cancelled|canceled|abandoned|awarded|walk[ _-]?over)$/i.test(f.status??'')||
@@ -56,7 +56,7 @@ export function parseMatchdayNotice(text){
   if(!validVenue(venue)||/[\r\n<>]/.test(home+away))return null;
   rows.push({home,away,venue:venue.replace(/\.$/,'')});
  }
- return time&&rows.length&&rows.length<=40?{cupId,date,time,rows}:null;
+ return rows.length&&rows.length<=40?{cupId,date,time,rows}:null;
 }
 
 function fixtureRows(cup){
@@ -68,7 +68,7 @@ function safeObservation(item,m,notice,fixture,cup,resolve){
   [m.homeScore,m.awayScore,m.pso,m.winnerSide].some(present))return false;
  if(present(m.internalFixtureId)&&m.internalFixtureId!==fixture.f.id)return false;
  if(present(m.dateText)&&parseDate(m.dateText)!==notice.date)return false;
- if(present(m.timeText)&&parseTime(m.timeText)!==notice.time)return false;
+ if(present(m.timeText)&&(!notice.time||parseTime(m.timeText)!==notice.time))return false;
  if(present(m.venue)&&venueKey(m.venue)!==venueKey(notice.row.venue))return false;
  const round=notice.cupId==='mmbelwaCup'?roundKey:faRound;
  if(present(m.roundText)&&(!round(m.roundText)||round(m.roundText)!==round(fixture.round)))return false;
@@ -86,11 +86,14 @@ function plan(source,items,now){
  const groups=new Map(),held=[],audits=[];
  for(const item of items??[]){
   const notice=parseMatchdayNotice(item?.latestObservation?.text);
-  if(!notice)continue;
+  if(!notice){
+   if(/^MATCH\s*DAY(?: LIVE| FIXTURES| SCHEDULE)?$/i.test(clean(String(item?.latestObservation?.text??'').split(/\r?\n/).find(l=>clean(l)))))held.push({source:String(item.rawUpdateId??''),reason:'unrecognized_matchday_format'});
+   continue;
+  }
   const sourceId=String(item.rawUpdateId??''),ts=item.sourceTimestamp,at=Date.parse(ts??'');
-  const kickoff=Date.parse(notice.date+'T'+notice.time+':00+02:00');
+  const kickoff=notice.time?Date.parse(notice.date+'T'+notice.time+':00+02:00'):null;
   if(!/^[\w.-]{1,100}$/.test(sourceId)||typeof ts!=='string'||!/(?:Z|[+-]\d{2}:\d{2})$/.test(ts)||
-   !Number.isFinite(at)||at>now||day(at)!==notice.date||day(now)!==notice.date||at>=kickoff){
+   !Number.isFinite(at)||at>now||day(at)!==notice.date||day(now)!==notice.date||(kickoff!==null&&at>=kickoff)){
    held.push({source:sourceId,reason:'not_fresh_pre_kickoff_matchday'});continue;
   }
   const cup=data.cupTournaments.find(c=>c.id===notice.cupId);if(!cup)continue;
@@ -108,11 +111,18 @@ function plan(source,items,now){
    const observations=structured.filter(m=>key&&rawRowMatches(m,row,resolve));
    if(hits.length!==1||observations.length!==1){held.push({source:sourceId,index,reason:'unregistered_or_ambiguous_pair'});continue;}
    const fixture=hits[0],f=fixture.f;
-   if(completed(f)){held.push({source:sourceId,index,reason:'completed_fixture_protected'});continue;}
+   // Without a published kickoff, only a morning notice can amend a match.
+   // If the registered kickoff is earlier, use it as the additional guard.
+   if(!notice.time){
+    const registered=f.date===notice.date&&parseTime(f.time)?Date.parse(notice.date+'T'+parseTime(f.time)+':00+02:00'):Infinity;
+    const noon=Date.parse(notice.date+'T12:00:00+02:00');
+    if(at>=Math.min(registered,noon)){held.push({source:sourceId,index,reason:'undated_kickoff_not_morning_notice'});continue;}
+   }
+   if(completed(f)||/^(?:live|in_progress|half_time|halftime)$/i.test(f.status??'')){held.push({source:sourceId,index,reason:'completed_fixture_protected'});continue;}
    if(!safeObservation(item,observations[0],{...notice,row},fixture,cup,resolve)){held.push({source:sourceId,index,reason:'structured_schedule_conflict'});continue;}
    const previous=Date.parse(f.matchdayNoticeAt??'');
    if(Number.isFinite(previous)&&at<previous){held.push({source:sourceId,index,reason:'older_notice'});continue;}
-   const changes={date:notice.date,time:notice.time,venueEn:row.venue,...recoveryStateChanges(f)};
+   const changes={date:notice.date,...(notice.time?{time:notice.time}:{}),venueEn:row.venue,...recoveryStateChanges(f)};
    if(venueKey(f.venueEn)!==venueKey(row.venue)){
     if(present(f.venueKo))changes.venueKo=null;
     const type=classifyVenue(f,row.venue,leagueRegistry);
