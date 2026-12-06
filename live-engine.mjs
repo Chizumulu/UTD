@@ -161,11 +161,14 @@ export function createRealtimeTransport({fetcher=globalThis.fetch,Socket=globalT
  failures=0,inflight=null,cursor=null,lastHttp=-Infinity,lastChanges=-Infinity,httpBackoff=0,generation=0;
  const clear=()=>{if(retry!==null)clearTimer(retry);if(heartbeat!==null)clearTimer(heartbeat);retry=heartbeat=null;};
  const close=()=>{const old=socket;socket=null;try{old?.close();}catch{}};
- const fail=()=>{
-  ready=false;clear();close();
+ const markFault=()=>{
   // Preserve the last trustworthy snapshot as stale display evidence during outages.
   if(board)board={...board,matches:board.matches.map(m=>m.liveness==='live'?{...m,liveness:'stale'}:m)};
   onFault(board);
+ };
+ const fail=()=>{
+  ready=false;clear();close();
+  markFault();
   if(active&&Socket){const delay=Math.min(120000,1000*2**Math.min(failures++,7));retry=setTimer(connect,delay);}
   if(active)void poll();
  };
@@ -214,16 +217,23 @@ export function createRealtimeTransport({fetcher=globalThis.fetch,Socket=globalT
      lastChanges=clock();
      try{
       const c=readChanges(await get('/v1/changes?limit=50'+(cursor===null?'':'&since='+cursor)),{since:cursor});
+      if(!active||g!==generation)return null;
       if(c.ok)cursor=c.more?null:c.cursor;else cursor=null;
-     }catch(e){cursor=null;if(e.status===429)throw e;}
+     }catch(e){if(!active||g!==generation)return null;cursor=null;if(e.status===429)throw e;}
     }
     if(!active||g!==generation)return null;
     const r=readScoreboard(await get('/v1/scoreboard?finishedWithinHours=6'),{now:clock()});
-    if(!r.ok||!active||g!==generation)return null;
+    if(!active||g!==generation)return null;
+    if(!r.ok){if(!ready)markFault();return null;}
     httpBackoff=0;
-    if(!ready){board={asOf:r.asOf,finishedWithinHours:6,matches:r.matches};onBoard(board);}
+    if(!ready){
+     // An older cached HTTP response must not rewind a newer socket snapshot.
+     const previous=new Map((board?.matches||[]).map(m=>[m.matchId,m]));
+     if(board&&(Date.parse(r.asOf)<Date.parse(board.asOf)||r.matches.some(m=>previous.has(m.matchId)&&Date.parse(m.lastSeenAt)<Date.parse(previous.get(m.matchId).lastSeenAt)))){markFault();return null;}
+     board={asOf:r.asOf,finishedWithinHours:6,matches:r.matches};onBoard(board);
+    }
     return board;
-   }catch(e){if(e.status===429)httpBackoff=Math.min(300000,Math.max(120000,httpBackoff*2));if(active&&g===generation)onFault(board);return null;}
+   }catch(e){if(active&&g===generation){if(e.status===429)httpBackoff=Math.min(300000,Math.max(120000,httpBackoff*2));if(!ready)markFault();}return null;}
    finally{inflight=null;}
   })();
   return inflight;
