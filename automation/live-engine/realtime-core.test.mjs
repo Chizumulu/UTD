@@ -34,7 +34,9 @@ test('FA cup club fixture allowed, other clubs and old live observations exclude
 test('stale score retained without clock; finished is display evidence',()=>{
  const stale=projectRegisteredMatch({...m,liveness:'stale'},[f],{now});
  assert.equal(stale.minute,null);assert.deepEqual(stale.score,{home:2,away:0});
- assert.ok(projectRegisteredMatch({...m,liveness:'finished',status:'full_time'},[f],{now}));
+ assert.equal(projectRegisteredMatch({...m,liveness:'finished',status:'full_time'},[f],{now}),null);
+ const later=now+90*60000;
+ assert.ok(projectRegisteredMatch({...m,liveness:'finished',status:'full_time',lastSeenAt:new Date(later).toISOString()},[f],{now:later}));
 });
 test('cursor order, duplicate and resync handling',()=>{
  const event={seq:11,type:'score_changed',matchId:uuid};
@@ -42,4 +44,43 @@ test('cursor order, duplicate and resync handling',()=>{
  assert.equal(readChanges({cursor:11,more:false,changes:[event,event]},{since:10}).ok,false);
  assert.equal(readChanges({cursor:12,more:false,changes:[{seq:12,type:'resync',matchId:null}]},{since:11}).resync,true);
  assert.equal(readChanges({cursor:9,more:false,changes:[]},{since:10}).ok,false);
+});
+
+import {applyStreamFrame,projectBoard,displayEvents,createRealtimeTransport} from './realtime-core.mjs';
+test('snapshot, update, removal and older update rejection',()=>{
+ const s=applyStreamFrame(null,{type:'snapshot',...board([m]),connections:17},now);
+ assert.ok(s.ok);assert.equal('connections' in s.board,false);
+ const u=applyStreamFrame(s.board,{type:'update',asOf:t,matches:[{...m,score:{home:1,away:2}}],removed:[],events:[]},now);
+ assert.equal(u.board.matches.length,1);assert.equal(u.board.matches[0].score.home,1);
+ assert.equal(applyStreamFrame(u.board,{type:'update',asOf:k,matches:[],removed:[],events:[]},now).ok,false);
+ assert.deepEqual(applyStreamFrame(u.board,{type:'update',asOf:t,matches:[],removed:[uuid],events:[]},now).board.matches,[]);
+});
+test('ambiguous UUIDs and shootout data cannot project',()=>{
+ assert.equal(projectBoard(board([m,{...m,matchId:'22345678-1234-1234-1234-123456789abc'}]),[f],now).length,0);
+ assert.equal(projectRegisteredMatch({...m,pso:'4:3'},[f],{now}),null);
+ assert.equal(projectRegisteredMatch({...m,events:[{type:'penalty_shootout'}]},[f],{now}),null);
+});
+test('timed goal deduplicates untimed summary and detail never raises score',()=>{
+ const p=projectRegisteredMatch(m,[f],{now}),e=p.events[0];
+ assert.equal(displayEvents({...p,events:[{...e,minuteText:null},e]}).goals.length,1);
+ assert.equal(displayEvents({...p,score:{home:0,away:0}}).goals.length,0);
+});
+test('single socket and reconnect replaces old board',async()=>{
+ const sockets=[],timers=new Map();let n=0;
+ class FakeSocket{constructor(url){this.url=url;this.handlers={};this.sent=[];sockets.push(this);}
+ addEventListener(k,fn){this.handlers[k]=fn;}emit(k,v={}){this.handlers[k]?.(v);}send(v){this.sent.push(v);}close(){}}
+ const tr=createRealtimeTransport({Socket:FakeSocket,clock:()=>now,setTimer:fn=>{timers.set(++n,fn);return n;},clearTimer:i=>timers.delete(i)});
+ tr.start();tr.start();assert.equal(sockets.length,1);
+ const a=sockets[0];a.emit('open');a.emit('message',{data:JSON.stringify({type:'snapshot',...board([m])})});
+ assert.ok(tr.connected);assert.equal((await tr.poll()).matches.length,1);
+ [...timers.values()].at(-1)();assert.deepEqual(a.sent,['ping']);
+ a.emit('message',{data:'pong'});a.emit('close');assert.equal(tr.connected,false);
+ [...timers.values()].at(-1)();assert.equal(sockets.length,2);
+ sockets[1].emit('message',{data:JSON.stringify({type:'snapshot',...board([])})});
+ assert.deepEqual(tr.board.matches,[]);tr.stop();assert.equal(tr.board,null);
+});
+test('fallback cursor and scoreboard are bounded and share concurrent fetch',async()=>{
+ const urls=[];const tr=createRealtimeTransport({Socket:null,clock:()=>now,fetcher:async url=>{urls.push(url);return {ok:true,json:async()=>url.includes('/changes')?{cursor:2,more:false,changes:[]}:board([m])};}});
+ tr.start();const [a,b]=await Promise.all([tr.poll(),tr.poll()]);assert.deepEqual(a,b);assert.equal(urls.length,2);
+ assert.equal(await tr.poll(),null);tr.stop();
 });
