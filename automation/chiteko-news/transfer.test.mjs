@@ -55,6 +55,7 @@ test('loan, return, termination supported; duplicate shirt numbers do not publis
  const b=scan(base(),input([other,loan]),B);assert.ok(all(b).some(e=>e.sourceFact.action==='loan'));
  const c=scan(b,input([other,p],[{nameEn:p.nameEn,type:'returned',newsId:'return-1'}]),C);
  assert.ok(all(c).some(e=>e.sourceFact.action==='returned'));
+ assert.ok(all(c).some(e=>e.sourceFact.action==='loan'),'return must preserve original loan article');
  const d=scan(c,input([other],[],[{...p,status:'terminated'}]),D);assert.ok(all(d).some(e=>e.sourceFact.action==='terminated'));
  const invalid=scan(base(),input([other,{...p,number:1}],[move]),B);assert.equal(all(invalid).length,0);
 });

@@ -64,8 +64,8 @@ export function transferSnapshot(input,previous,at,videos,issues){
     (f.moveKey===moveKey||(!m.newsId&&!f.date&&(!f.clubEn||!clubEn||f.clubEn===clubEn))));
   if(possible.length>1){issues.push({code:'ambiguous-transfer-history'});continue;}
   let id=possible.length===1?possible[0].id:idOf([moveKey]);
-  if(!possible.length&&incoming.has(m.type)){
-   const implicit=previousFacts.filter(f=>f.origin==='roster'&&p.keys.includes(key(f.nameEn))&&['registered','loan'].includes(f.action));
+  if(!possible.length&&['signed','loan'].includes(m.type)){
+   const implicit=previousFacts.filter(f=>f.origin==='roster'&&p.keys.includes(key(f.nameEn))&&(f.action==='registered'||m.type==='loan'&&f.action==='loan'));
    if(implicit.length===1&&!d){id=implicit[0].id;facts.delete(id);}
   }
   const prev=priorById.get(id);
@@ -75,7 +75,7 @@ export function transferSnapshot(input,previous,at,videos,issues){
     publishable,backfill:prev?.backfill===true||backfill,origin:'history',moveKey}),videos,prev);
   if(explicit.has(id)&&JSON.stringify(explicit.get(id))!==JSON.stringify(f)){bad.add(id);issues.push({code:'conflicting-transfer-record',id});}
   explicit.set(id,f);
-  if(publishable&&!bad.has(id))observed.add(key(p.nameEn)+'|'+(incoming.has(m.type)?'in':'out'));
+  if(publishable&&!bad.has(id)&&(!prev||!prev.publishable||prev.origin==='roster'))observed.add(key(p.nameEn)+'|'+(incoming.has(m.type)?'in':'out'));
  }
  for(const [id,f] of explicit)if(!bad.has(id))facts.set(id,f);
  // First scan seeds the roster. Later complete scans only report verified state changes.
