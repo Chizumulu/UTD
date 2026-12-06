@@ -6364,7 +6364,7 @@
           : '';
         return `
           <div class="home-match-item${openAttrs}">
-            ${m.oppLogo ? `<img class="team-logo home-match-crest" src="${escapeHtml(m.oppLogo)}" alt="${escapeHtml(m.oppEn)}" title="${escapeHtml(oppName)}">` : `<span class="team-logo home-match-crest crest-fallback" aria-hidden="true">${escapeHtml(String(oppName || '?').charAt(0))}</span>`}
+            ${m.oppLogo ? `<img class="team-logo home-match-crest" src="${m.oppLogo}" alt="${escapeHtml(m.oppEn)}" title="${escapeHtml(oppName)}">` : `<span class="team-logo home-match-crest crest-fallback" aria-hidden="true">${escapeHtml(String(oppName || '?').charAt(0))}</span>`}
             <span class="home-match-name" title="${escapeHtml(oppName)}">${escapeHtml(oppName)}</span>
             <span class="home-match-score">${scoreText}</span>
             <span class="home-match-result ${resultClass}">${resultLabel}</span>
