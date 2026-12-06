@@ -1318,13 +1318,14 @@
     </div>`;
   }
 
-  function cupAnnouncedLineupHtml(m) {
+  function cupAnnouncedLineupHtml(m, cupId) {
     if (typeof announcedMatchLineups === 'undefined') return '';
-    if (!m.date || m.postponed || m.forfeit) return '';
+    if (!['faCup2627','mmbelwaCup'].includes(cupId) || !m.date || m.postponed || m.forfeit || m.cancelled || m.canceled) return '';
     if ((m.homeScore != null && m.awayScore != null) || cupWinnerSide(m)) return '';
 
     const candidates = Object.values(announcedMatchLineups).filter(a =>
-      a.competition === 'faCup2627' &&
+      a.competition === cupId &&
+      (cupId !== 'mmbelwaCup' || (!!m.id && a.fixtureId === m.id)) &&
       a.date === m.date &&
       a.home === m.home &&
       a.away === m.away &&
@@ -1486,7 +1487,7 @@
         (haKnown && !physicalHome ? '<span class="rmd-home-chip">' + (ko ? '홈' : 'HOME') + '</span>' : '') + '</div></div></div>' +
       (btns ? '<div class="rmd-end">' + btns + '</div>' : '') +
       (hasPreview ? '<div class="rmd-pv"></div>' : '') +
-      (isFaCup && isMine && !finished ? cupAnnouncedLineupHtml(m) : '') +
+      (isMine && !finished ? cupAnnouncedLineupHtml(m, cup?.id || getSelectedCup()?.id) : '') +
       (hasSc ? '<div class="rmd-sc rmd-sc-home">' + homeSc + '</div><div class="rmd-sc rmd-sc-away">' + awaySc + '</div>' : '') +
       '</div></div></section>';
   }
