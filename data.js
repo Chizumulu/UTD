@@ -7064,3 +7064,103 @@ function mergeApprovedFaCupGoals() {
 }
 
 mergeApprovedFaCupGoals();
+
+// BEGIN AUTOMATED ANNOUNCED LINEUPS
+const announcedMatchLineups = {
+  "mmbelwaCup:mmbelwa-r1-14": {
+    "competition": "mmbelwaCup",
+    "fixtureId": "mmbelwa-r1-14",
+    "round": null,
+    "date": "2026-12-06",
+    "home": "Chintheche United FC",
+    "away": "Chizumulu United FC",
+    "formation": "4-4-2",
+    "starters": [
+      {
+        "number": 22,
+        "nameKo": "티모시 카타파",
+        "pos": "LS"
+      },
+      {
+        "number": 21,
+        "nameKo": "디자이어 에노시",
+        "pos": "RS"
+      },
+      {
+        "number": 80,
+        "nameKo": "다니엘 스쿠카",
+        "pos": "LM"
+      },
+      {
+        "number": 98,
+        "nameKo": "스티브 피리",
+        "pos": "LCM"
+      },
+      {
+        "number": 99,
+        "nameKo": "패트릭 지야",
+        "pos": "RCM"
+      },
+      {
+        "number": 7,
+        "nameKo": "디킨스 니렌다",
+        "pos": "RM"
+      },
+      {
+        "number": 77,
+        "nameKo": "제임스 귄도안",
+        "pos": "LB"
+      },
+      {
+        "number": 13,
+        "nameKo": "조셉 반다",
+        "pos": "LCB"
+      },
+      {
+        "number": 4,
+        "nameKo": "켈빈 반다",
+        "pos": "RCB"
+      },
+      {
+        "number": 15,
+        "nameKo": "만토 카망가",
+        "pos": "RB",
+        "captain": true
+      },
+      {
+        "number": 88,
+        "nameKo": "티나시 카삼발라",
+        "pos": "GK"
+      }
+    ],
+    "bench": [
+      {
+        "number": 3,
+        "nameKo": "알란 음롱골라"
+      },
+      {
+        "number": 6,
+        "nameKo": "벤자민 니렌다"
+      },
+      {
+        "number": 11,
+        "nameKo": "해리 바튼"
+      },
+      {
+        "number": 49,
+        "nameKo": "쿰부카니 바냐"
+      },
+      {
+        "number": 66,
+        "nameKo": "조던 칠와"
+      },
+      {
+        "number": 90,
+        "nameKo": "마야미코 치우시와"
+      }
+    ],
+    "postId": "18113269348933371",
+    "approvedAt": "2026-12-06T12:41:43.912Z"
+  }
+};
+// END AUTOMATED ANNOUNCED LINEUPS
