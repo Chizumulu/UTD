@@ -56,8 +56,19 @@ jobs:
         env:
           UTD_INSTAGRAM_TOKEN: ${{ secrets.UTD_INSTAGRAM_TOKEN }}
         run: |
+          mkdir -p "$RUNNER_TEMP/lineup-incident"
           docker run --rm \
             -e UTD_INSTAGRAM_TOKEN \
+            -e LINEUP_PREVIEW_OUTPUT=/incident-output \
+            -v "$RUNNER_TEMP/lineup-incident:/incident-output" \
             -v "$GITHUB_WORKSPACE:/workspace:ro" \
             ghcr.io/chizumulu/utd-lineup-ocr@sha256:5eaccc20759897ffbb1c81a357528d7b56f7388baea48aca3eac689797284e24 \
             node automation/instagram-lineup/preview-chintheche-incident.mjs
+      - name: Preserve public card and OCR evidence even on recognition failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chintheche-lineup-incident-evidence
+          path: ${{ runner.temp }}/lineup-incident/
+          if-no-files-found: warn
+          retention-days: 3
