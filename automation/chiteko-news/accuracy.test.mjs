@@ -47,7 +47,7 @@ test('repository replay verifies every staged result against the source and keep
  const archive=getArchive(replay.ledger,{limit:1000});
  const bySource=new Map(replay.ledger.articles.map(row=>[row.sourceFactId,row]));
  const expectedFixtures=new Set();
- const count={league:0,faCup2627:0,mmbelwaCup:0,forfeit:0,winnerOnly:0,video:0,unplayed:0};
+ const count={league:0,faCup2627:0,mmbelwaCup:0,forfeit:0,winnerOnly:0,shootout:0,video:0,unplayed:0};
  function check(id,raw,competition){
   const article=bySource.get(id)?.article;
   const fact=atoms.find(f=>f.id===id);
@@ -80,7 +80,23 @@ test('repository replay verifies every staged result against the source and keep
   const score=raw.homeScore+'-'+raw.awayScore;
   assert.ok(article.ko.subtitle.includes(score),id);
   assert.ok(article.en.subtitle.includes(score),id);
-  assert.equal(result.winner,raw.winnerSide??(raw.homeScore>raw.awayScore?'home':raw.awayScore>raw.homeScore?'away':null),id);
+  let expectedWinner=raw.homeScore>raw.awayScore?'home':raw.awayScore>raw.homeScore?'away':null;
+  if(raw.pso!=null&&raw.pso!==''){
+   assert.notEqual(competition,'league',id);
+   assert.equal(raw.homeScore,raw.awayScore,id);
+   assert.match(raw.pso,/^\d+\s*:\s*\d+$/,id);
+   const penalties=raw.pso.split(':').map(Number);
+   assert.ok(penalties.every(n=>Number.isSafeInteger(n)&&n>=0),id);
+   assert.notEqual(penalties[0],penalties[1],id);
+   assert.deepEqual(result.pso,penalties,id);
+   expectedWinner=penalties[0]>penalties[1]?'home':'away';
+   const winnerFirst=(expectedWinner==='home'?penalties:[...penalties].reverse()).join('-');
+   assert.ok(article.ko.title.includes('승부차기 '+winnerFirst),id);
+   assert.ok(article.en.title.includes(winnerFirst+' on penalties'),id);
+   count.shootout++;
+  }else assert.equal(result.pso,null,id);
+  if(raw.winnerSide!=null)assert.equal(raw.winnerSide,expectedWinner,id);
+  assert.equal(result.winner,expectedWinner,id);
   assert.equal(article.eventDate,raw.kickoffDate??raw.date??null,id);
  }
  for(const raw of leagueRows)check(fixtureId(raw),raw,'league');
@@ -140,7 +156,10 @@ test('invalid shootout and winner rows cannot yield final claims in either cup',
   {id:'f',homeScore:0,awayScore:0,forfeit:true},
   {id:'g',homeScore:0,awayScore:0,pso:'4:5',winnerSide:'away'},
   {id:'h',winnerSide:'home'},
-  {id:'i',homeScore:0,awayScore:0}
+  {id:'i',homeScore:0,awayScore:0},
+  {id:'j',homeScore:0,awayScore:0,pso:'4:2'},
+  {id:'k',homeScore:2,awayScore:2,pso:'4:5'},
+  {id:'l',homeScore:1,awayScore:1,pso:'5:4',winnerSide:'away'}
  ];
  for(const id of ['faCup2627','mmbelwaCup']){
   for(const match of cases){
@@ -148,7 +167,14 @@ test('invalid shootout and winner rows cannot yield final claims in either cup',
    const changed=source([],{cups:[cup(id,match)]});
    const state=scan(scan(emptyLedger(),prior,A),changed,B);
    const article=readArticle(state,id+':'+match.id);
-   if(match.id==='g')assert.match(article.en.title,/5-4 on penalties/);
+   if(['g','j','k'].includes(match.id)){
+    const expected=match.pso.split(':').map(Number);
+    const winner=expected[0]>expected[1]?'home':'away';
+    const fact=state.snapshot.facts.find(f=>f.id===id+':'+match.id);
+    assert.deepEqual(fact.result,{kind:'score',score:[match.homeScore,match.awayScore],pso:expected,winner});
+    assert.match(article.en.title,match.id==='j'?/4-2 on penalties/:/5-4 on penalties/);
+    assert.ok(article.en.subtitle.includes(match.homeScore+'-'+match.awayScore));
+   }
    else if(match.id==='h')assert.match(article.en.subtitle,/score unknown/);
    else if(match.id==='i')assert.match(article.en.paragraphs.join(' '),/No shootout result or winner has been confirmed/);
    else assert.equal(article,null,id+':'+match.id);
