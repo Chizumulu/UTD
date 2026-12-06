@@ -1,3 +1,14 @@
+import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
+import {readScoreboard,applyStreamFrame,registeredFixtures,boardDisplayRows} from '../../live-engine.mjs';
+const dataSource=await readFile(new URL('../../data.js',import.meta.url),'utf8');
+const cups=runInNewContext(dataSource+'\n;cupTournaments',{}, {timeout:3000});
+const kickoff=(date,time)=>Date.parse(date+'T'+time+':00+02:00');
+const fixtures=registeredFixtures({cups,kickoff});
+const logProjection=(origin,board)=>{
+ const rows=boardDisplayRows(board,fixtures);
+ console.log('CUP_PROJECTION '+JSON.stringify({origin,registered:fixtures.length,matched:rows.map(r=>({fixtureId:r.fixtureId,cupId:r.cupId,matchId:r.matchId,score:r.score,status:r.status,stale:r.stale,minute:r.minute}))}));
+};
 // Read-only API contract discovery. No credentials, webhook, or production writes.
 const origin='https://api.chizumulu.net';
 const res=await fetch(origin+'/openapi.json',{redirect:'error',signal:AbortSignal.timeout(15000),headers:{accept:'application/json'}});
@@ -37,7 +48,11 @@ for(const path of ['/v1/scoreboard?finishedWithinHours=6','/v1/changes?limit=3',
    let count=0;for(const m of clean.matchAll(words)){if(count++>=25)break;console.log('STREAM_DOC '+clean.slice(Math.max(0,m.index-160),m.index+420));}
   }else{
    const value=JSON.parse(body);
-   if(path.startsWith('/v1/scoreboard'))console.log('BOARD_SAMPLE '+JSON.stringify({count:value.matches?.length,asOf:value.asOf,rows:value.matches?.slice(0,2).map(({events,...m})=>({...m,events:events?.slice(0,3)}))}));
+   if(path.startsWith('/v1/scoreboard')){
+    console.log('BOARD_SAMPLE '+JSON.stringify({count:value.matches?.length,asOf:value.asOf,rows:value.matches?.slice(0,2).map(({events,...m})=>({...m,events:events?.slice(0,3)}))}));
+    const checked=readScoreboard(value);console.log('BOARD_VALIDATION '+JSON.stringify({ok:checked.ok,reason:checked.reason??null}));
+    if(checked.ok)logProjection('http',value);
+   }
    if(path.startsWith('/v1/changes'))console.log('CHANGES_SAMPLE '+JSON.stringify({cursor:value.cursor,more:value.more,changes:value.changes?.slice(0,3).map(({source,...c})=>c)}));
    if(path==='/v1/teams')console.log('TEAM_SAMPLE '+JSON.stringify({count:value.teams?.length,teams:value.teams?.map(t=>({id:t.id,name:t.name}))}));
   }
@@ -56,18 +71,33 @@ try{
   console.log('STREAM_TEXT '+[...indices].sort((a,b)=>a-b).map(i=>lines[i]).join('\n').slice(0,18000));
  }
 }catch(e){console.log('STREAM_TEXT_ERROR '+e.name);}
+// One bounded connection: validate the initial snapshot, documented ping/pong
+// and any naturally occurring update. A quiet source is not a failed update.
 await new Promise(resolve=>{
- let ws,done=false,frames=0;
- const finish=()=>{if(done)return;done=true;clearTimeout(timer);try{ws?.close();}catch{}resolve();};
- const timer=setTimeout(()=>{console.log('STREAM_PROBE_TIMEOUT frames='+frames);finish();},8000);
+ let ws,done=false,frames=0,updates=0,board=null,pong=false,pingSent=false;
+ const finish=()=>{if(done)return;done=true;clearTimeout(timer);clearTimeout(pingTimer);
+  console.log('STREAM_PROBE_SUMMARY '+JSON.stringify({frames,updates,snapshotValidated:!!board,pingSent,pong,updateObserved:updates>0}));
+  try{ws?.close();}catch{}resolve();};
+ const timer=setTimeout(finish,25000);
+ let pingTimer=null;
  try{ws=new WebSocket('wss://api.chizumulu.net/v1/stream');
   ws.addEventListener('open',()=>console.log('STREAM_OPEN'));
   ws.addEventListener('message',e=>{
+   if(e.data==='pong'){pong=true;console.log('STREAM_PONG');return;}
    frames++;
-   if(typeof e.data==='string'&&e.data.length<=1000000){
-    try{const x=JSON.parse(e.data);console.log('STREAM_FRAME '+JSON.stringify({keys:Object.keys(x),type:x.type??null,shape:Object.fromEntries(Object.entries(x).map(([k,v])=>[k,Array.isArray(v)?'array':v===null?'null':typeof v])),sample:JSON.stringify(x).slice(0,3500)}));}catch{console.log('STREAM_NON_JSON');}
-   }else console.log('STREAM_BINARY_OR_OVERSIZE');
-   if(frames>=3)finish();
+   if(typeof e.data!=='string'||e.data.length>1000000){console.log('STREAM_BINARY_OR_OVERSIZE');return;}
+   try{
+    const x=JSON.parse(e.data);
+    console.log('STREAM_FRAME '+JSON.stringify({type:x.type??null,matchCount:x.matches?.length,removedCount:x.removed?.length}));
+    const result=applyStreamFrame(board,x);
+    console.log('STREAM_VALIDATION '+JSON.stringify({type:x.type,ok:result.ok,reason:result.reason??null}));
+    if(!result.ok)return;
+    board=result.board;logProjection(x.type,board);
+    if(x.type==='snapshot'&&!pingSent&&pingTimer===null){
+     pingTimer=setTimeout(()=>{try{ws.send('ping');pingSent=true;console.log('STREAM_PING');}catch(e){console.log('STREAM_PING_ERROR '+e.name);}},10000);
+    }
+    if(x.type==='update')updates++;
+   }catch(e){console.log('STREAM_FRAME_ERROR '+e.name);}
   });
   ws.addEventListener('error',()=>{console.log('STREAM_ERROR');finish();});
   ws.addEventListener('close',e=>{console.log('STREAM_CLOSE '+e.code);finish();});
