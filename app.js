@@ -1124,6 +1124,20 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  // Final shootout only: never convert penalty scores into match goals.
+  function cupPenaltyScoreHtml(m, ko, compact = true, extraClass = '') {
+    if (!m || m.forfeit || m.postponed || m.cancelled || m.canceled ||
+        !Number.isSafeInteger(m.homeScore) || m.homeScore < 0 ||
+        m.homeScore !== m.awayScore || typeof m.pso !== 'string') return '';
+    const match = m.pso.match(/^(\d+)\s*:\s*(\d+)$/);
+    if (!match) return '';
+    const [h,a] = match.slice(1).map(Number);
+    if (![h,a].every(Number.isSafeInteger) || h === a ||
+        (m.winnerSide && m.winnerSide !== (h > a ? 'home' : 'away'))) return '';
+    const label = compact ? 'PK' : ko ? '승부차기' : 'Penalties';
+    const number = (n,win) => '<span class="cup-pk-number'+(win?' is-winner':'')+'">'+n+'</span>';
+    return '<span class="cup-pk-score'+(compact?'':' is-detail')+(extraClass?' '+extraClass:'')+'"><span>'+label+'</span>'+number(h,h>a)+'<span aria-hidden="true">:</span>'+number(a,a>h)+'</span>';
+  }
   // ── 원화로 보기 토글 ─────────────────────────────────────────────────────────
   // 환산 문구는 항상 HTML에 그려 두고, #cupViewContent 의 .show-krw 클래스로만 보이고 숨깁니다.
   // (재렌더 없이 토글되므로 펼쳐 둔 접기 영역 등이 그대로 유지됩니다.) 선택은 localStorage에 기억합니다.
@@ -1411,7 +1425,7 @@
       mid = '<span class="rmd-num rmd-num-home' + (homeWin ? ' is-win' : (awayWin ? ' is-lose' : '')) + '">' + m.homeScore + '</span>' +
         matchStatusBadge('finished', 'rmd-status', ko) +
         '<span class="rmd-num rmd-num-away' + (awayWin ? ' is-win' : (homeWin ? ' is-lose' : '')) + '">' + m.awayScore + '</span>' +
-        (m.pso ? '<small class="rmd-result-note">PSO ' + cupEsc(m.pso) + '</small>' : '');
+        cupPenaltyScoreHtml(m, ko, true, 'rmd-result-note');
     } else if (winner) {
       mid = '<span class="rmd-num' + (homeWin ? ' is-win' : ' is-lose') + '">' + (ko ? (homeWin ? '승' : '패') : (homeWin ? 'W' : 'L')) + '</span>' + matchStatusBadge('finished', 'rmd-status', ko) + '<span class="rmd-num' + (awayWin ? ' is-win' : ' is-lose') + '">' + (ko ? (awayWin ? '승' : '패') : (awayWin ? 'W' : 'L')) + '</span>';
     } else if (m.date) {
@@ -1643,7 +1657,7 @@
       const when=[m.date,m.time,cupKstLabel(m,ko)].filter(Boolean).join(' · ');
       const label=playoffLabel||'Game '+gameNo(m);
       const meta=when||venue?'<div class="cup-br-meta"><span>'+cupEsc(when||(ko?'일정 미정':'Date TBD'))+'</span><span>'+cupEsc(venue||(ko?'장소 미정':'Venue TBD'))+'</span></div>':'<div class="cup-br-meta is-tbd"><span>'+(ko?'일정·장소 미정':'Date & venue TBD')+'</span></div>';
-      return '<div class="cup-br-match cup-rd-box" data-mmbelwa-match="'+cupEsc(m.id)+'" style="left:'+x+'%;top:'+(cy-H/2)+'px;width:'+PW+'%"><div class="cup-mmbelwa-game-no">'+cupEsc(label)+(m.pso?' · PSO '+cupEsc(m.pso):'')+'</div>'+team(m,'home')+team(m,'away')+meta+'</div>';
+      return '<div class="cup-br-match cup-rd-box" data-mmbelwa-match="'+cupEsc(m.id)+'" style="left:'+x+'%;top:'+(cy-H/2)+'px;width:'+PW+'%"><div class="cup-mmbelwa-game-no">'+cupEsc(label)+(m.pso?' · '+cupPenaltyScoreHtml(m,ko):'')+'</div>'+team(m,'home')+team(m,'away')+meta+'</div>';
     };
     const h=(x1,x2,cy,attrs='')=>'<i class="cup-rd-l" '+attrs+' style="left:'+x1+'%;top:'+(cy-1)+'px;width:'+(x2-x1)+'%;height:2px"></i>';
     const v=(x,y1,y2)=>'<i class="cup-rd-l" style="left:'+x+'%;top:'+Math.min(y1,y2)+'px;width:2px;height:'+Math.abs(y1-y2)+'px"></i>';
@@ -2044,7 +2058,7 @@
         r.matches.forEach(function (m) {
           const played = m.homeScore != null && m.awayScore != null;
           const mid = played
-            ? '<div class="cup-score">' + m.homeScore + ' : ' + m.awayScore + (m.pso ? '<small>PSO ' + cupEsc(m.pso) + '</small>' : '') + '</div>'
+            ? '<div class="cup-score">' + m.homeScore + ' : ' + m.awayScore + cupPenaltyScoreHtml(m, ko) + '</div>'
             : cupWinnerSide(m) ? '<div class="cup-score">' + cupBracketScore(m, 'home') + ' : ' + cupBracketScore(m, 'away') + '<small>' + (ko ? '종료 · 스코어 미확인' : 'FT · Score unknown') + '</small></div>'
             : '<div class="cup-when">' + cupEsc(m.date || 'TBD') + (m.time ? '<br>' + cupEsc(m.time) + (cupKstLabel(m, ko) ? ' <span class="cup-when-sep">|</span> <span class="cup-when-kst">' + cupEsc(cupKstLabel(m, ko)) + '</span>' : '') : '') + '</div>';
           const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
@@ -22585,7 +22599,7 @@
       && isMatchDetailAvailable(match.roundKey, mineHome ? match.awayKo : match.homeKo, match.forfeit);
     const preview = !cup && !played && !pending && !live && !inLiveWindow && fixtureHasPreview(match) ? matchPreviewHtml(match) : '';
     const scoreText = score ? `${score.home ?? '–'} : ${score.away ?? '–'}` : winner ? (isKorean ? (winner === 'home' ? '승 : 패' : '패 : 승') : (winner === 'home' ? 'W : L' : 'L : W')) : '';
-    const note = cup ? (!played && winner ? (isKorean ? '스코어 미확인' : 'Score unknown') : match.pso ? 'PSO ' + match.pso : '') : played ? recordedLeagueResultText() : pending ? pendingLeagueResultText() : live ? leagueLiveRefreshText() : '';
+    const note = cup ? (!played && winner ? (isKorean ? '스코어 미확인' : 'Score unknown') : '') : played ? recordedLeagueResultText() : pending ? pendingLeagueResultText() : live ? leagueLiveRefreshText() : '';
     const info = [[isKorean ? '일시' : 'Kickoff', kickoff], [isKorean ? '구장' : 'Venue', venue && escapeHtml((isKorean ? venue.nameKo : venue.nameEn) || '')]].filter(([, value]) => value);
     const goals = teams.filter(([, , scorers]) => scorers && scorers !== '없음');
     const crest = (nameEn, name) => {
@@ -22605,6 +22619,7 @@
             <strong>${escapeHtml(scoreText || 'vs')}</strong>
             <div class="fixture-info-status">${status}</div>
             ${note ? `<p class="fixture-info-note">${escapeHtml(note)}</p>` : ''}
+            ${cup ? cupPenaltyScoreHtml(match,isKorean,false) : ''}
           </div>
           ${teamPanel(teams[1], 'away')}
         </div>

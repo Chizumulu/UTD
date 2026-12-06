@@ -135,6 +135,15 @@ function matchdayTeam(m,side,lang,shortNames){
 }
 const matchScore=m=>Array.isArray(m.score)&&m.score.length===2&&m.score.every(n=>Number.isInteger(n)&&n>=0)?m.score.join(' : '):null;
 const finishedMatch=m=>!m.live&&(!!matchScore(m)||['home','away'].includes(m.winnerSide));
+function popupPenaltyScore(m,lang){
+ if(!finishedMatch(m)||m.forfeit||m.score?.[0]!==m.score?.[1]||!matchScore(m)||typeof m.pso!=='string')return null;
+ const raw=m.pso.match(/^(\d+)\s*:\s*(\d+)$/);if(!raw)return null;
+ const [h,a]=raw.slice(1).map(Number);
+ if(![h,a].every(Number.isSafeInteger)||h===a||(m.winnerSide&&m.winnerSide!==(h>a?'home':'away')))return null;
+ const row=newsText('span','ctn-pk-score');row.setAttribute('aria-label',(lang==='ko'?'승부차기 ':'Penalties ')+h+':'+a);
+ row.append(newsText('span','','PK'),newsText('span',h>a?'ctn-pk-winner':'',h),newsText('span','',':'),newsText('span',a>h?'ctn-pk-winner':'',a));
+ return row;
+}
 
 export function renderChitekoMatchday(matchday,lang,{editorial=false,shortNames=null}={}){
   const dayRows=validMatchdayRows(matchday);
@@ -159,7 +168,7 @@ export function renderChitekoMatchday(matchday,lang,{editorial=false,shortNames=
    const middle=newsText('div','ctn-matchday-middle');
    middle.append(newsText('strong','ctn-matchday-score',score||(!winner?'VS':ko?'승패 확인':'Winner confirmed')));
    if(score&&m.forfeit&&!editorial)middle.append(newsText('span','',ko?'몰수':'Forfeit'));
-   else if(score&&typeof m.pso==='string'&&/^\d+:\d+$/.test(m.pso))middle.append(newsText('span','',(ko?'승부차기 ':'Pens ')+m.pso));
+   else if(popupPenaltyScore(m,lang))middle.append(popupPenaltyScore(m,lang));
    else if(!score&&winner)middle.append(newsText('span','',ko?(winner==='home'?'홈 승리':'원정 승리'):(winner==='home'?'Home win':'Away win')));
    if(editorial){
     card.dataset.status=m.forfeit?'forfeit':score||winner?'result':'scheduled';
@@ -197,7 +206,7 @@ function renderPopupScoreboard(matchday,results,fixtures,lang,shortNames){
    const state=finished?(m.forfeit?(ko?'몰수':'Forfeit'):(ko?'종료':'FT')):m.live?(ko?'진행 중':'Live'):(ko?'예정':'Scheduled');
    middle.append(newsText('strong','ctn-score-value',finished?(score||winner):m.live?(score||'VS'):time),
     newsText('span','ctn-score-status',state));
-   if(finished&&typeof m.pso==='string'&&/^\d+:\d+$/.test(m.pso))middle.append(newsText('span','', (ko?'승부차기 ':'Pens ')+m.pso));
+   const pens=popupPenaltyScore(m,lang);if(pens)middle.append(pens);
    row.append(matchdayTeam(m,'home',lang,shortNames),middle,matchdayTeam(m,'away',lang,shortNames),
     newsText('span','ctn-score-round',ko?m.labelKo:m.labelEn));
    return row;

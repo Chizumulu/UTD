@@ -64,3 +64,15 @@ test('scoreboard and cup fixture display use the same Mmbelwa time default',()=>
  assert.ok(src.includes('kickoffDate: cm.date, kickoffTime: displayTime,'));
  assert.ok(src.includes("cup.id === 'mmbelwaCup' ? mmbelwaDisplayKickoff(cup.id, m)"));
 });
+
+// Final penalty result is compact and separate from the regulation score.
+const pkStart=src.indexOf('  function cupPenaltyScoreHtml('),pkEnd=src.indexOf('  // ── 원화로 보기 토글',pkStart);
+const pk=vm.runInNewContext(src.slice(pkStart,pkEnd)+'\n;cupPenaltyScoreHtml');
+test('final shootout only: winner highlighted, no space for invalid or unfinished results',()=>{
+ const m={homeScore:1,awayScore:1,pso:'5:4'};
+ assert.match(pk(m,true,false),/is-detail/);
+ assert.match(pk(m,true,false),/승부차기/);
+ assert.match(pk(m,true),/is-winner">5</);
+ assert.match(pk({...m,pso:'4:5'},false),/is-winner">5</);
+ for(const extra of [{pso:''},{pso:'4:4'},{homeScore:2},{forfeit:true},{postponed:true},{cancelled:true},{winnerSide:'away'},{pso:'<script>'}]) assert.equal(pk({...m,...extra},true),'');
+});

@@ -524,3 +524,7 @@
   display:block;color:var(--ctn-muted);font-size:11px;line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere
  }
 }
+
+/* Compact final penalties under the regulation score. */
+.ctn-pk-score{display:inline-flex;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:600;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ctn-pk-winner{color:var(--color-green-text,var(--ctn-text));font-weight:800;text-decoration:underline;text-underline-offset:2px}

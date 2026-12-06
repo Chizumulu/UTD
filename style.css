@@ -23040,3 +23040,11 @@ button.match-status:focus-visible {
   #matchCompareBody .mc-record-team { gap:3px; }
   #matchCompareBody .mc-prior-row .mc-prior-badge { width:20px; height:20px; }
 }
+
+/* Compact final shootout score: no reserved space for non-PK fixtures. */
+.cup-pk-score{display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;color:var(--color-text-muted);font-size:var(--fs-xs);font-weight:600;line-height:1.15;min-width:0;font-variant-numeric:tabular-nums}
+.cup-score>.cup-pk-score{display:flex;margin-top:2px}
+.cup-pk-score.rmd-result-note{justify-self:center;margin:0}
+.cup-pk-number.is-winner{color:var(--color-green-text);font-weight:800;text-decoration:underline;text-underline-offset:2px}
+.cup-pk-score.is-detail{box-sizing:border-box;min-height:24px;max-height:28px;padding:3px 6px;border-radius:4px;background:color-mix(in srgb,var(--color-text-muted) 10%,transparent);margin-top:3px}
+.cup-mmbelwa-bracket .cup-mmbelwa-game-no .cup-pk-score{gap:3px;margin-inline-start:3px}
