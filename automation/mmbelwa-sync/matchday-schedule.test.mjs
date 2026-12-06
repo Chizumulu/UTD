@@ -31,7 +31,7 @@ test('FA Cup same-day schedule uses its own registered pairing and leaves Mmbelw
  const r=reconcileMatchdaySchedules(source,[item(text,'presidential_fa_cup')],{now});
  const f=get(r.source,'faCup2627','north-playoff-2-brazil');
  assert.equal(f.time,'14:30');assert.equal(f.venueEn,'New Ground');assert.equal(f.venueKo,null);
- assert.deepEqual(readSeoData(r.source).cupTournaments.find(c=>c.id==='mmbelwaCup'),readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup'));
+ assert.equal(JSON.stringify(readSeoData(r.source).cupTournaments.find(c=>c.id==='mmbelwaCup')),JSON.stringify(readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup')));
 });
 test('stale, cross-cup, conflicting structured fields and unknown pairs cannot write',()=>{
  const bad=item();bad.structured.matches[5].timeText='15:00';
