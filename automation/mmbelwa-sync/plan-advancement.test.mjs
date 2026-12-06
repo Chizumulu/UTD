@@ -1,11 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {buildTeamRegistry} from './team-registry.mjs';
 import {indexFixtures} from './strict-match.mjs';
 import {planAdvancement,planMmbelwaWithAdvancement,planMmbelwaAdvancementFromSource} from './plan-advancement.mjs';
-const source=readFileSync('data.js','utf8');
+const liveSource=readFileSync('data.js','utf8');
+const source=unplayedMmbelwaSource(liveSource);
 const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
 const get=(c,id)=>c.rounds.flatMap(r=>r.matches).find(f=>f.id===id);
 const registry=buildTeamRegistry();
@@ -138,7 +140,7 @@ test('dry-run source file and input remain byte-for-byte unchanged; no advanceme
  const out=planMmbelwaAdvancementFromSource(source,[a],{now:early});
  assert.equal(out.mode,'dry_run');assert.equal(out.writeAllowed,false);assert.equal(out.requiresSchemaVerification,true);
  assert.equal(out.resultPlan.proposals.length,1);assert.equal(out.advancement.proposals.length,0);
- assert.equal(JSON.stringify([a]),before);assert.equal(JSON.stringify(cup),c);assert.equal(readFileSync('data.js','utf8'),source);
+ assert.equal(JSON.stringify([a]),before);assert.equal(JSON.stringify(cup),c);assert.equal(readFileSync('data.js','utf8'),liveSource);
 });
 
 test('stored winner-only evidence advances all confirmed links, preserves score absence and protects provisional draw',()=>{

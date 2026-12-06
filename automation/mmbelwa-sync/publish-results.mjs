@@ -1,8 +1,12 @@
+import {explicitRescheduleEvidence} from '../cup-sync/delayed-fixture-recovery.mjs';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
+import {planResults as planFaResults} from '../cup-sync/plan-results.mjs';
+import {planSchedule as planFaSchedule} from '../cup-sync/plan-schedule.mjs';
+import {isNrfaResultsNotice,reconcileNrfaNotice} from './nrfa-results-notice.mjs';
 import {collectPagination} from './pagination-audit.mjs';
 import {competitionGate} from './competition-gate.mjs';
 import {matchMmbelwaFromSource,indexFixtures,roundKey} from './strict-match.mjs';
@@ -178,21 +182,115 @@ function patchFixtures(source,transaction){
  }
  return updated;
 }
+// Only exact, independently parsed official notices may supersede an older
+// identical regulation result. A competing score or penalty result stays in
+// the existing conflict checks. Raw observation and source indexes are intact.
+export function reconcileOfficialNotices(source,items,{now=Date.now()}={}){
+ const registry=buildTeamRegistry(),official=new Map(),audit=[],verified=new Map();
+ const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
+ const fixtures=indexFixtures(cup,registry);
+ const pair=m=>[registry.resolve(m?.homeTeam)?.id,registry.resolve(m?.awayTeam)?.id];
+ const validAt=item=>Date.parse(item.sourceTimestamp??'');
+ const exact=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const verifiedIds=new Set(),counts=new Map();
+ for(const item of items){const id=String(item?.rawUpdateId??'');counts.set(id,(counts.get(id)??0)+1);}
+ for(const item of items){
+  if(!isNrfaResultsNotice(item?.latestObservation?.text))continue;
+  const id=String(item.rawUpdateId??'');
+  if(!id||counts.get(id)!==1)continue;
+  const result=reconcileNrfaNotice(source,item,{now});
+  audit.push({source:id,decision:result.decision,reason:result.reason??null,rows:result.rows.map(r=>({fixtureId:r.fixtureId,regulation:r.regulation,penalties:r.penalties,...(r.dateRecovery?{dateRecovery:r.dateRecovery}:{})}))});
+  if(result.decision!=='verified')continue;
+  verified.set(id,new Map(result.rows.map(r=>[r.index,r.match])));
+  for(const r of result.rows){
+   verifiedIds.add(id+':'+r.index);
+   const list=official.get(r.fixtureId)??[];list.push({...r,at:validAt(item)});official.set(r.fixtureId,list);
+  }
+ }
+ const superseded=[];
+ const output=items.map(item=>{
+  const matches=item?.structured?.matches;
+  if(!Array.isArray(matches))return item;
+  const id=String(item.rawUpdateId??''),normalized=verified.get(id);
+  return {...item,structured:{...item.structured,matches:matches.map((m,index)=>{
+   if(normalized?.has(index))return normalized.get(index);
+   if(!m||!corroboratedFinal(item,m))return m;
+   const [h,a]=pair(m);
+   const candidates=fixtures.filter(f=>f.homeId&&f.awayId&&f.round===roundKey(m.roundText)&&((f.homeId===h&&f.awayId===a)||(f.homeId===a&&f.awayId===h)));
+   if(candidates.length!==1)return m;
+   const f=candidates[0],rows=official.get(f.id);
+   if(!rows?.length||m.dateText!==f.fixture.date||m.internalFixtureId&&m.internalFixtureId!==f.id)return m;
+   const regulation=f.homeId===h?[m.homeScore,m.awayScore]:[m.awayScore,m.homeScore];
+   const pso=m.pso?String(m.pso).split(':').map(Number):null;
+   const oriented=pso&&f.homeId!==h?[pso[1],pso[0]]:pso;
+   if(rows.every(r=>validAt(item)<r.at&&exact(regulation,r.regulation)&&(!oriented||exact(oriented,r.penalties)))){
+    superseded.push({source:id,index,fixtureId:f.id});return null;
+   }
+   return m;
+  })}};
+ });
+ const dateRecoveries=new Map();
+ for(const [fixtureId,rows] of official){
+  const proofs=rows.filter(r=>r.dateRecovery).map(r=>r.dateRecovery);
+  if(proofs.length&&proofs.length===rows.length&&proofs.every(p=>exact(p,proofs[0])))dateRecoveries.set(fixtureId,proofs[0]);
+ }
+ return {items:output,verifiedIds,audit,superseded,dateRecoveries};
+}
+// Schedule-only recovery: use the same bounded API batch and only exact
+// rescheduling evidence, never a generic schedule snapshot or publication day.
+function collectVerifiedReschedules(source,items,{now}){
+ const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
+ const registry=buildTeamRegistry(),fixtures=indexFixtures(cup,registry);
+ const pair=m=>[registry.resolve(m?.homeTeam)?.id,registry.resolve(m?.awayTeam)?.id].filter(Boolean).sort().join('|');
+ const key=f=>[f.homeId,f.awayId].filter(Boolean).sort().join('|');
+ const finalPairs=new Set(items.flatMap(i=>(i?.structured?.matches??[]).filter(m=>m&&finals.has(m.status)&&!competitionGate(i,m)).map(pair)));
+ const candidates=new Map(), counts=new Map();
+ for(const item of items){const id=String(item.rawUpdateId??'');counts.set(id,(counts.get(id)??0)+1);}
+ for(const item of items){
+  const id=String(item.rawUpdateId??'');
+  if(!id||counts.get(id)!==1)continue;
+  for(const [index,m] of (item?.structured?.matches??[]).entries()){
+   if(!m||m.status!=='scheduled'||competitionGate(item,m)||finalPairs.has(pair(m))||m.homeScore!=null||m.awayScore!=null||m.pso||m.winnerSide)continue;
+   const hits=fixtures.filter(f=>!f.provisional&&f.homeId&&f.awayId&&key(f)===pair(m)&&f.round===roundKey(m.roundText));
+   if(hits.length!==1)continue;
+   const f=hits[0],date=parseMmbelwaDate(m.dateText,cup.year);
+   if(m.internalFixtureId&&m.internalFixtureId!==f.id||!date||date<=new Date(now+7200000).toISOString().slice(0,10))continue;
+   if(!explicitRescheduleEvidence(item,f.fixture,date,{parseDate:v=>parseMmbelwaDate(v,cup.year),normalizeTeam:v=>registry.resolve(v)?.id??'',now}))continue;
+   const list=candidates.get(f.id)??[];list.push({id,index,date,oldDate:f.fixture.date});candidates.set(f.id,list);
+  }
+ }
+ const trusted=new Set(),recoveries=new Map();
+ for(const [fixtureId,rows] of candidates){
+  if(!rows.every(r=>r.date===rows[0].date&&r.oldDate===rows[0].oldDate))continue;
+  recoveries.set(fixtureId,{oldDate:rows[0].oldDate,newDate:rows[0].date});
+  for(const r of rows)trusted.add(r.id+':'+r.index);
+ }
+ return {trusted,recoveries};
+}
 export function preparePublication(source,items,{history=new Set(),now=Date.now()}={}){
  const trusted=new Set();
  const reconciled=reconcileFinalIdentity(source,items);
- const filtered=reconciled.items.flatMap(item=>{
+ const official=reconcileOfficialNotices(source,reconciled.items,{now});
+ const schedules=collectVerifiedReschedules(source,items,{now});
+ const recoveries=new Map([...official.dateRecoveries,...schedules.recoveries]);
+ const filtered=official.items.flatMap(item=>{
   const matches=item?.structured?.matches;
   if(!Array.isArray(matches))return [];
   const rows=matches.map((m,index)=>{
-   if(!m||!finals.has(m.status)||competitionGate(item,m))return null;
-   if(corroboratedFinal(item,m))trusted.add(String(item.rawUpdateId)+':'+index);
+   if(!m||competitionGate(item,m))return null;
+   if(m.status==='scheduled'&&schedules.trusted.has(String(item.rawUpdateId)+':'+index)){
+    trusted.add(String(item.rawUpdateId)+':'+index);
+    // Only date/state recovery; never implicitly change time, venue or players.
+    return {...m,timeText:undefined,venue:undefined};
+   }
+   if(!finals.has(m.status))return null;
+   if(official.verifiedIds.has(String(item.rawUpdateId)+':'+index)||corroboratedFinal(item,m))trusted.add(String(item.rawUpdateId)+':'+index);
    return m;
   });
   return rows.some(Boolean)?[{...item,structured:{...item.structured,matches:rows}}]:[];
  });
  if(!trusted.size)return {decision:'no_corroborated_final',source,fields:[]};
- const plan=planProtectedSync(source,filtered,{now});
+ const plan=planProtectedSync(source,filtered,{now,dateRecoveries:recoveries});
  if(plan.decision!=='candidate')return {decision:plan.decision,reason:plan.reason,source,fields:[]};
  const refs=plan.transaction.evidence;
  if(!refs.length||refs.some(e=>{
@@ -222,6 +320,15 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const log=execFileSync('git',['log','--format=%B','--grep=^'+trailer,'HEAD'],{encoding:'utf8'});
   const history=new Set(log.split(/\r?\n/).filter(l=>l.startsWith(trailer)).flatMap(l=>l.slice(trailer.length).split(',')));
   const items=[...new Map(collection.pages.flatMap(p=>p.items).map(i=>[String(i.rawUpdateId),i])).values()];
+  // PR-only read-only diagnostics reuse the existing bounded collection.
+  if(!apply){
+   const fa=readSeoData(source).cupTournaments.find(c=>c.id==='faCup2627');
+   const faItems=items.filter(i=>i.structured?.competition?.code&&/^(?:presidential_fa_cup|fam_presidential_fa_cup|fa_cup_presidential)$/i.test(i.structured.competition.code)||/\bpresidential[\s_-]*fa[\s_-]*cup\b/i.test(i.latestObservation?.text??''));
+   const faResults=planFaResults(faItems,fa),faSchedule=planFaSchedule(faItems,fa);
+   console.log(JSON.stringify({event:'fa_cup_live_api_preview',mode:'dry_run',writeAllowed:false,items:faItems.length,results:faResults.proposals,schedules:faSchedule.proposals,resultHeld:faResults.held,scheduleHeld:faSchedule.held}));
+   const noticeAudit=reconcileOfficialNotices(source,reconcileFinalIdentity(source,items).items);
+   console.log(JSON.stringify({event:'nrfa_results_notice_audit',notices:noticeAudit.audit,superseded:noticeAudit.superseded}));
+  }
   const result=preparePublication(source,items,{history});
   console.log(JSON.stringify({decision:result.decision,reason:result.reason,pages:collection.pages.length,items:items.length,fields:result.fields}));
   try{console.log(JSON.stringify({event:'mmbelwa_publication_diagnostics',...publicationDiagnostics(source,items)}));
@@ -229,7 +336,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
    if(result.decision==='publishable'){
     const before=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup'),after=readSeoData(result.source).cupTournaments.find(c=>c.id==='mmbelwaCup');
     const original=new Map(before.rounds.flatMap(r=>r.matches).map(f=>[f.id,f]));
-    const changes=after.rounds.flatMap(r=>r.matches).filter(f=>!isDeepStrictEqual(f,original.get(f.id))).map(f=>({fixtureId:f.id,score:[f.homeScore??null,f.awayScore??null],pso:f.pso??null,home:f.home,away:f.away}));
+    const changes=after.rounds.flatMap(r=>r.matches).filter(f=>!isDeepStrictEqual(f,original.get(f.id))).map(f=>({fixtureId:f.id,date:f.date??null,postponed:f.postponed??null,score:[f.homeScore??null,f.awayScore??null],pso:f.pso??null,home:f.home,away:f.away}));
     console.log(JSON.stringify({event:'mmbelwa_validated_publication_preview',changes}));
    }}
   catch{console.log(JSON.stringify({event:'mmbelwa_publication_diagnostics',error:'diagnostic_failed'}));}

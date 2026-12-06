@@ -6240,7 +6240,10 @@ function cupWinnerSide(match) {
   }
   const [homePenalties, awayPenalties] = /^\d+\s*:\s*\d+$/.test(match.pso || '') ? match.pso.split(':').map(Number) : [0, 0];
   const difference = match.homeScore - match.awayScore || homePenalties - awayPenalties;
-  return difference > 0 ? 'home' : difference < 0 ? 'away' : '';
+  if (difference) return difference > 0 ? 'home' : 'away';
+  // A verified cup qualifier can be known even when the shootout score is absent.
+  if (!match.pso && ['home', 'away'].includes(match.winnerSide) && typeof match[match.winnerSide] === 'string' && match[match.winnerSide].trim() && !match[match.winnerSide].includes(' / ')) return match.winnerSide;
+  return '';
 }
 
 function resolveCupPlayoffWinners(cup) {

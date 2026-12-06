@@ -175,7 +175,10 @@ const forfeited = syncCup(scheduled.source,[
     })
 ]);
 
-assert.equal(forfeited.source,scheduled.source);
-console.log('PASS 14: Automatic forfeit result blocked');
+assert.equal(fixture(forfeited.cup).homeScore,3);
+assert.equal(fixture(forfeited.cup).awayScore,0);
+assert.equal(fixture(forfeited.cup).forfeit,undefined);
+assert.equal(planCupScorers([item(9005,{...finalMatch,homeScore:3,awayScore:0,forfeit:true})],forfeited.cup).proposals.length,0);
+console.log('PASS 14: Official cup score accepted without classification; administrative scorer evidence remains blocked');
 
 console.log('ALL 14 INTEGRATION TESTS PASSED');

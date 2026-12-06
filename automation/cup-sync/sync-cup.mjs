@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {parse} from 'acorn';
+import {recoveryStateChanges} from './delayed-fixture-recovery.mjs';
 import {normalizeTeam} from './match-fixtures.mjs';
 import {planSchedule} from './plan-schedule.mjs';
 import {planResults} from './plan-results.mjs';
@@ -28,7 +29,7 @@ function apply(source,proposals,allowed){
   for(const [k,v] of Object.entries(p.changes)){
    if(!allowed.includes(k))throw Error('Unexpected field '+k);
    const old=prop(n,k);
-   if(old){if(f[k]!=null&&f[k]!==''&&f[k]!==v&&!(k==='date'&&p.authorizedDateChange===true&&p.previousDate===f.date))throw Error('Existing value conflict');edits.push({start:old.start,end:old.end,text:JSON.stringify(v)});}
+   if(old){if(f[k]!=null&&f[k]!==''&&f[k]!==v&&!(p.authorizedDateChange===true&&p.previousDate===f.date&&(k==='date'||Object.hasOwn(recoveryStateChanges(f),k)&&recoveryStateChanges(f)[k]===v)))throw Error('Existing value conflict');edits.push({start:old.start,end:old.end,text:JSON.stringify(v)});}
    else additions.push(k+': '+JSON.stringify(v));
   }
   if(additions.length){const last=n.properties.at(-1);edits.push({start:last.end,end:last.end,text:', '+additions.join(', ')});}
@@ -45,9 +46,10 @@ export function resolveCupParticipants(cup){
   }
   if(!f.id||f.postponed)continue;
   const a=f.homeScore,b=f.awayScore;
-  if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a<0||b<0)continue;
-  let side=a>b?'home':b>a?'away':null;
-  if(!side&&!f.forfeit&&!/^(forfeit|walk[ _-]?over|awarded)$/i.test(f.resultType??'')){const p=String(f.pso??'').match(/^(\d+):(\d+)$/);if(p&&Number(p[1])!==Number(p[2]))side=Number(p[1])>Number(p[2])?'home':'away';}
+  const valid=Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>=0&&b>=0;
+  let side=valid?(a>b?'home':b>a?'away':null):null;
+  if(!side&&valid&&!f.forfeit&&!/^(forfeit|walk[ _-]?over|awarded)$/i.test(f.resultType??'')){const p=String(f.pso??'').match(/^(\d+):(\d+)$/);if(p&&Number(p[1])!==Number(p[2]))side=Number(p[1])>Number(p[2])?'home':'away';}
+  if(!side&&!f.pso&&(valid&&a===b||a==null&&b==null)&&['home','away'].includes(f.winnerSide))side=f.winnerSide;
   if(side&&f[side]&&!/\bwinner\b|\btbd\b|\//i.test(f[side]))winners.set(f.id,f[side]);
  }
  return resolved;
@@ -66,14 +68,14 @@ export function venueRegistry(source){
 export function syncCup(source,items){
  const registry=venueRegistry(source);
  const schedule=planSchedule(items,resolveCupParticipants(locate(source).cup),registry);
- source=apply(source,schedule.proposals,['date','time','venueEn','venueType']);
+ source=apply(source,schedule.proposals,['date','time','venueEn','venueType','postponed','status','resultType']);
  const results={proposals:[],held:[]};
  for(let i=0;i<locate(source).cup.rounds.length;i++){
   const pass=planResults(items,resolveCupParticipants(locate(source).cup));
   results.held=pass.held;
   if(!pass.proposals.length)break;
   results.proposals.push(...pass.proposals);
-  source=apply(source,pass.proposals,['homeScore','awayScore','pso','date']);
+  source=apply(source,pass.proposals,['homeScore','awayScore','pso','date','winnerSide','postponed','status','resultType']);
  }
  const later=planSchedule(items,resolveCupParticipants(locate(source).cup),registry);
  source=apply(source,later.proposals,['date','time','venueEn','venueType']);

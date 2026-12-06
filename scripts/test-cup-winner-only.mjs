@@ -16,7 +16,9 @@ const cases = [
  [{...m,winnerSide:'away',homeScore:2,awayScore:1},'home'],
  [{...m,winnerSide:'home',homeScore:0,awayScore:3},'away'],
  [{...m,homeScore:1,awayScore:1,pso:'4:5'},'away'],
- [{...m,homeScore:0,awayScore:0},'']
+ [{...m,homeScore:0,awayScore:0},''],
+ [{...m,homeScore:1,awayScore:1,winnerSide:'away'},'away'],
+ [{...m,homeScore:1,awayScore:1,winnerSide:'home',pso:'4:5'},'away']
 ];
 for (const [match, expected] of cases) assert.equal(winner(match),expected,JSON.stringify(match));
 const synthetic = {rounds:[{labelEn:'Feeder',matches:[{...m,id:'a',winnerSide:'away'}]},{labelEn:'Intermediate',matches:[{home:'C',away:'A / B winner',awayWinnerOf:'a',id:'b',winnerSide:'away'}]},{labelEn:'Final',matches:[{home:'D',away:'C / B winner',awayWinnerOf:'b'}]}]};
