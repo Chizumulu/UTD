@@ -1590,7 +1590,7 @@ async function receiveLineupProposal(request, env) {
   if(raw.length>16000)return Response.json({ok:false},{status:413});
   let p;try{p=JSON.parse(raw);}catch{return Response.json({ok:false},{status:400});}
   const validPlayer=x=>x&&Number.isInteger(x.number)&&x.number>0&&x.number<100&&typeof x.nameKo==="string"&&x.nameKo.trim().length>0&&x.nameKo.length<=80;
-  if(p?.kind!=="lineup"||!/^\d{5,30}$/.test(String(p.postId))||!["league","faCup2627"].includes(p.competition)||!/^\d{4}-\d{2}-\d{2}$/.test(p.matchDate||"")||
+  if(p?.kind!=="lineup"||!/^\d{5,30}$/.test(String(p.postId))||!["league","faCup2627","mmbelwaCup"].includes(p.competition)||!/^\d{4}-\d{2}-\d{2}$/.test(p.matchDate||"")||
     ![p.home,p.away].every(x=>typeof x==="string"&&x.length>0&&x.length<=120)||
     !Array.isArray(p.starters)||p.starters.length!==11||!Array.isArray(p.bench)||!p.bench.length||p.bench.length>12||
     ![...p.starters,...p.bench].every(x=>x?.unresolved===true||validPlayer(x))||new Set([...p.starters,...p.bench].filter(x=>!x.unresolved).map(x=>x.number)).size!==[...p.starters,...p.bench].filter(x=>!x.unresolved).length)
