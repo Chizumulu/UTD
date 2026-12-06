@@ -64,6 +64,70 @@ def read_bench(image):
     pairs = maximal[0]
     return [{"votes": {n: votes[pairs]}, "names": [name]} for n, name in pairs]
 
+def parse_numbered_bench_rows(raw):
+    """Only accept an explicit SUBS heading and two complete numbered rows.
+    Keep noisy OCR names as evidence; the roster resolver decides identity."""
+    lines = [line.strip() for line in raw.splitlines() if line.strip()]
+    header = next((i for i, line in enumerate(lines) if re.search(r"\bSUBS\b", line, re.I)), None)
+    if header is None or len(lines[header:]) != 2:
+        return None
+    lines = lines[header:]
+    lines[0] = re.sub(r"^.*?\bSUBS\b\s*[:.\-]?", "", lines[0], flags=re.I)
+    rows = []
+    for line in lines:
+        marks = list(re.finditer(r"(?<![0-9])([1-9][0-9]?)\s*[.,:]\s*", line))
+        if not marks or re.sub(r"[\s|,;:./\-«»]+", "", line[:marks[0].start()]):
+            return None
+        row = []
+        for i, m in enumerate(marks):
+            name = line[m.end():marks[i + 1].start() if i + 1 < len(marks) else len(line)].strip()
+            if len(re.findall(r"[가-힣]", name)) < 2 or len(name) > 80:
+                return None
+            row.append((int(m.group(1)), name))
+        rows.append(row)
+    flat = [pair for row in rows for pair in row]
+    if len(flat) > 12 or len({n for n, _ in flat}) != len(flat):
+        return None
+    return rows
+
+
+def read_variable_bench(image):
+    # Different bench counts occur on the same card template. Use full-width
+    # strips that contain both rows; never assume the previous game's count.
+    regions = [(35, 720, 655, 810), (35, 735, 655, 815),
+               (35, 745, 655, 825), (70, 735, 620, 817),
+               reader.chihame_boxes([(70, 727, 550, 771)])[0],
+               reader.chilumba_boxes([(52, 751, 631, 793)])[0]]
+    readings = []
+    for region in regions:
+        gray = reader.crop_gray(image, region)
+        for variant in (gray, gray.point(lambda p: 255 if p > 150 else 0)):
+            raw = reader.read_korean(variant, "6")
+            rows = parse_numbered_bench_rows(raw)
+            print(json.dumps({"variable_bench_region": region, "raw": raw, "rows": rows}, ensure_ascii=False), file=sys.stderr)
+            if rows:
+                readings.append((region, rows))
+    groups = {}
+    for region, rows in readings:
+        shape = tuple(map(len, rows))
+        groups.setdefault(shape, []).append((region, rows))
+    eligible = [(shape, observations) for shape, observations in groups.items()
+                if len({region for region, _ in observations}) >= 2]
+    if len(eligible) != 1:
+        return None
+    shape, observations = eligible[0]
+    # Do not replace a potentially longer lineup with a clipped reading.
+    if any(other != shape and sum(other) >= sum(shape) for other in groups):
+        return None
+    slots = []
+    for row_index, count in enumerate(shape):
+        for slot_index in range(count):
+            evidence = [rows[row_index][slot_index] for _, rows in observations]
+            slots.append({"votes": dict(Counter(n for n, _ in evidence)),
+                          "names": list(dict.fromkeys(name for _, name in evidence))})
+    return slots
+
+
 def improve_slot(image, box, name_box, slot, alternate=False):
     # Re-read independently using wider number crops, not roster-derived digits.
     x1, y1, x2, y2 = box
@@ -90,6 +154,7 @@ def main():
             ("chilumba", reader.CHILUMBA),
         ]
         candidates = []
+        variable_bench = read_variable_bench(image)
         for label, (boxes, names, bench_boxes, bench_names) in layouts:
             # Fixed regions are layout hypotheses, not match-specific answers.
             # Each candidate is independently checked against the roster.
@@ -112,7 +177,8 @@ def main():
                                 slot["names"].append(name)
             # Skip implausible bench geometry before spending time on starters.
             print(json.dumps({"layout": label, "bench": bench}, ensure_ascii=False), file=sys.stderr)
-            if sum(bool(slot["votes"] and slot["names"]) for slot in bench) < len(bench)-2:
+            fixed_bench_usable = sum(bool(slot["votes"] and slot["names"]) for slot in bench) >= len(bench)-2
+            if not fixed_bench_usable and not variable_bench:
                 continue
             starters = [reader.read_slot(image, box, name, alternate=(label != "reference"))
                         for box, name in zip(boxes, names, strict=True)]
@@ -120,12 +186,15 @@ def main():
             for slot, box, name in zip(starters, boxes, names, strict=True):
                 if max(slot["votes"].values(), default=0) < 5 or len(slot["names"]) < 2:
                     improve_slot(image, box, name, slot)
-            for slot, box, name in zip(bench, bench_boxes, bench_names, strict=True):
-                if label == "chihame":
-                    box, name = reader.shift_up(box, 17), reader.shift_up(name, 17)
-                if max(slot["votes"].values(), default=0) < 5 or len(slot["names"]) < 2:
-                    improve_slot(image, box, name, slot)
-            candidates.append({"layout": label, "starters": starters, "bench": bench, "captain": None})
+            if fixed_bench_usable:
+                for slot, box, name in zip(bench, bench_boxes, bench_names, strict=True):
+                    if label == "chihame":
+                        box, name = reader.shift_up(box, 17), reader.shift_up(name, 17)
+                    if max(slot["votes"].values(), default=0) < 5 or len(slot["names"]) < 2:
+                        improve_slot(image, box, name, slot)
+                candidates.append({"layout": label, "starters": starters, "bench": bench, "captain": None})
+            if variable_bench:
+                candidates.append({"layout": label + "-variable-bench", "starters": starters, "bench": variable_bench, "captain": None})
         print(json.dumps({"status": "candidates", "candidates": candidates}, ensure_ascii=False))
 
 if __name__ == "__main__":
