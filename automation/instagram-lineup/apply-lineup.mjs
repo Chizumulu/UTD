@@ -2,7 +2,7 @@ import {runInNewContext} from 'node:vm';
 import {readFile,writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 const readData=source=>runInNewContext(source+'\n;({roundsData,scheduledRounds,squadData,matchLineups,cupTournaments,cupMatchLineups})',{}, {timeout:3000});
-const positions=['ST','LW','CAM','RW','LCM','RCM','LB','LCB','RCB','RB','GK'];
+const formations=Object.freeze({'4-2-3-1':['ST','LW','CAM','RW','LCM','RCM','LB','LCB','RCB','RB','GK'],'4-4-2':['LS','RS','LM','LCM','RCM','RM','LB','LCB','RCB','RB','GK']});
 export function applyApprovedLineup(source,p){
  if(p?.kind!=='lineup'||p.state!=='approved'||!Number.isFinite(Date.parse(p.approvedAt))||!/^\d{5,30}$/.test(String(p.postId)))throw Error('Approved lineup required');
  if((p.unresolvedSlots??[]).length||[...(p.starters??[]),...(p.bench??[])].some(x=>x?.unresolved||x?.number==null))throw Error('Unresolved lineup cannot be applied');
@@ -27,8 +27,8 @@ export function applyApprovedLineup(source,p){
   fixture=hits[0];fixtureKey=p.competition+':'+p.fixtureId;
  }else throw Error('Unsupported competition');
  if(![p.home,p.away].includes('Chizumulu United FC'))throw Error('Not a UTD fixture');
- if(p.formation!=='4-2-3-1'||!Array.isArray(p.starters)||p.starters.length!==11||!Array.isArray(p.bench)||!p.bench.length||p.bench.length>12)throw Error('Invalid lineup shape');
- if(p.starters.some((x,i)=>x.pos!==positions[i]))throw Error('Unexpected position ordering');
+ if(!Object.hasOwn(formations,p.formation)||!Array.isArray(p.starters)||p.starters.length!==11||!Array.isArray(p.bench)||!p.bench.length||p.bench.length>12)throw Error('Invalid lineup shape');
+ if(p.starters.some((x,i)=>x.pos!==formations[p.formation][i]))throw Error('Unexpected position ordering');
  const players=[...p.starters,...p.bench];
  if(new Set(players.map(x=>x.number)).size!==players.length||players.some(x=>!d.squadData.some(y=>y.number===x.number&&norm(y.nameKo)===norm(x.nameKo))))throw Error('Roster conflict');
  const declaration='const announcedMatchLineups = ';
