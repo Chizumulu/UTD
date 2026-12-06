@@ -171,7 +171,7 @@ test('undated cup pairings and distinct result states use evidence-only headline
  assert.equal(evidence[1].result,'1-1');
  assert.equal(evidence[4].result,'3-1');
  const projected=compileHeadlineProjection(feed,cupSite,digest);
- assert.match(projected.audit[0].after,/2라운드.*(?:성사|확정)|2라운드.*대진/);
+ assert.match(projected.audit.find(row=>row.id===posts[0].id).after,/2라운드.*(?:성사|확정)|2라운드.*대진/);
  for(const e of evidence){
   const variants=makeHeadlineCandidates(e);
   assert.ok(variants.length>=3);
