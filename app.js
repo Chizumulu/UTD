@@ -10008,7 +10008,9 @@
     }
     const data = await res.json();
     const items = Array.isArray(data.items) ? data.items : [];
-    mmbelwaClubLiveCache=selectMmbelwaClubLive(items,mmbelwaClubLiveFixtures(getCups()),Date.now());
+    const cupFixtures=mmbelwaClubLiveFixtures(getCups());
+    const cupNow=Date.now();
+    mmbelwaClubLiveCache=selectMmbelwaClubLive(items,cupFixtures,cupNow);
 
     // pairKey별로 "가장 최근 게시물"(스코어/상태 표시용으로 사용)과는 별도로, 그 경기를
     // 언급한 모든 게시물의 골 이벤트를 전부 모아 중복만 제거한 누적 목록을 만듭니다.
@@ -10033,6 +10035,9 @@
       const isSingleLiveUpdate = rawMatches.length === 1 && item.structured && item.structured.postType === 'live_update';
       for (const rawM of rawMatches) {
         if(mmbelwaCompetitionEvidence(item,rawM)!=='other')continue;
+        // Unlabelled observations for an active cup pair are not league results.
+        const cupPair=leagueTeamPairKey(mmbelwaLiveTeam(rawM.homeTeam),mmbelwaLiveTeam(rawM.awayTeam));
+        if(cupFixtures.some(f=>cupNow>=f.kickoff&&cupNow<=f.kickoff+4*3600000&&cupPair===leagueTeamPairKey(mmbelwaLiveTeam(f.home),mmbelwaLiveTeam(f.away))))continue;
         const m = sanitizeLeagueMatchStatus(rawM, item);
         const homeNameEn = resolveLeagueTeamNameEn({ name: m.homeTeam });
         const awayNameEn = resolveLeagueTeamNameEn({ name: m.awayTeam });

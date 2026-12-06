@@ -1675,7 +1675,21 @@ try{
     restored=await p.evaluate(()=>{
      const c=cupTournaments.find(c=>c.id==='mmbelwaCup'),fixtures=c.rounds.flatMap(r=>r.matches);
      const match=n=>fixtures.find(m=>m.id==='mmbelwa-r1-'+n);
-     const saved=[10,14,15,16,17,18].map(n=>structuredClone(match(n)));
+     const sources=[10,14,15,16,17,18].map(match);
+     const targets=[6,8,9].map(n=>fixtures.find(m=>m.id==='mmbelwa-r2-'+n));
+     const saved=[...sources,...targets].map(m=>structuredClone(m));
+     // Published advancement is intentionally immutable in the renderer. Reset
+     // only the isolated synthetic targets to unresolved feeder slots so the
+     // simulated winners do not conflict with previously published winners.
+     for(const target of targets)for(const side of ['home','away']){
+      const feeder=fixtures.find(m=>m.id===target[side+'WinnerOf']);
+      if(!feeder)throw new Error('Missing simulation feeder '+target.id+' '+side);
+      target[side]=feeder.home+' / '+feeder.away+' winner';
+      target[side+'Ko']=(feeder.homeKo||feeder.home)+' / '+(feeder.awayKo||feeder.away)+' 승자';
+     }
+     for(const source of sources){
+      for(const key of ['homeScore','awayScore','pso','winnerSide','postponed','cancelled','canceled','forfeit'])delete source[key];
+     }
      Object.assign(match(10),{homeScore:1,awayScore:1,pso:'4:3'});
      Object.assign(match(14),{homeScore:0,awayScore:1});
      for(const [n,h,a] of [[15,2,0],[16,0,1],[17,1,0],[18,0,2]])Object.assign(match(n),{homeScore:h,awayScore:a});

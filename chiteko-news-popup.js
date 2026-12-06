@@ -135,6 +135,7 @@ function matchdayTeam(m,side,lang,shortNames){
 }
 const matchScore=m=>Array.isArray(m.score)&&m.score.length===2&&m.score.every(n=>Number.isInteger(n)&&n>=0)?m.score.join(' : '):null;
 const finishedMatch=m=>!m.live&&(!!matchScore(m)||['home','away'].includes(m.winnerSide));
+
 function popupPenaltyScore(m,lang){
  if(!finishedMatch(m)||m.forfeit||m.score?.[0]!==m.score?.[1]||!matchScore(m)||typeof m.pso!=='string')return null;
  const raw=m.pso.match(/^(\d+)\s*:\s*(\d+)$/);if(!raw)return null;
@@ -185,10 +186,24 @@ export function renderChitekoMatchday(matchday,lang,{editorial=false,shortNames=
 function renderPopupScoreboard(matchday,results,fixtures,lang,shortNames){
  const ko=lang==='ko',section=newsText('section','ctn-matchday ctn-scoreboard');
  section.append(newsText('h3','ctn-matchday-title',ko?'오늘의 주요 경기':'Featured matches'));
- const todayHasPlay=fixtures.some(m=>m.live||finishedMatch(m));
+ // Popup only: preserve the day/competition identity, suppress repeated rows,
+ // and put today's club fixtures before yesterday's results.
+ const unique=rows=>{
+  const seen=new Set();
+  return rows.filter(m=>{
+   const pair=[m.homeEn,m.awayEn].map(n=>n.trim().toLowerCase()).sort();
+   const key=JSON.stringify([m.labelEn||m.labelKo||'',...pair]);
+   if(seen.has(key))return false;
+   seen.add(key);return true;
+  });
+ };
+ const today=unique(fixtures),past=unique(results);
+ const todayGroup=rows=>({rows,date:matchday.date,title:rows.some(m=>m.live||finishedMatch(m))?
+  (ko?'오늘 경기':'Today’s matches'):(ko?'오늘 일정':'Today’s fixtures')});
  for(const {rows,title,date} of [
-  {rows:results,title:ko?'어제 결과':'Yesterday’s results',date:matchday.yesterday},
-  {rows:fixtures,title:todayHasPlay?(ko?'오늘 경기':'Today’s matches'):(ko?'오늘 일정':'Today’s fixtures'),date:matchday.date}
+  todayGroup(today.filter(m=>m.club)),
+  {rows:past,title:ko?'어제 결과':'Yesterday’s results',date:matchday.yesterday},
+  todayGroup(today.filter(m=>!m.club))
  ]){
   if(!rows.length)continue;
   const group=newsText('section','ctn-score-group'),heading=newsText('h4','ctn-score-heading',title);
@@ -210,7 +225,7 @@ function renderPopupScoreboard(matchday,results,fixtures,lang,shortNames){
     newsText('span','ctn-score-round',ko?m.labelKo:m.labelEn));
    return row;
   };
-  const shown=Math.max(2,rows.findLastIndex(m=>m.cupPriority!=null)+1);
+  const shown=Math.max(2,rows.findLastIndex(m=>m.club||m.cupPriority!=null)+1);
   group.append(...rows.slice(0,shown).map(line));
   if(rows.length>shown){
    const details=newsText('details','ctn-score-extra');

@@ -141,7 +141,8 @@ try{
    const result={homeEn:'Raiply FC',homeKo:'라이플리',awayEn:'Jenda United FC',awayKo:'젠다',labelKo:'19주차',labelEn:'Week 19',score:[2,1]};
    const club={...result,homeEn:'Chizumulu United FC',homeKo:'치주물루',awayEn:'Lube Masters FC',awayKo:'루베',score:[3,0],club:true,forfeit:true};
    const scheduled={...result,score:null,timeKo:'22:00 KST (15:00 CAT)',timeEn:'15:00 CAT'};
-   window.news=createChitekoNewsPopup({...window.props,matchday:{date:'2026-12-02',yesterday:'2026-12-01',results:[result,club,result],matches:[scheduled]}});
+   const otherResult={...result,homeEn:'Third FC',homeKo:'서드',awayEn:'Fourth FC',awayKo:'포스'};
+   window.news=createChitekoNewsPopup({...window.props,matchday:{date:'2026-12-02',yesterday:'2026-12-01',results:[result,club,otherResult,result],matches:[scheduled]}});
   });
   await mobile.locator('#open').click();
   const board=mobile.locator('.ctn-scoreboard');
@@ -149,6 +150,7 @@ try{
   assert.match(await board.locator('.ctn-matchday-title').innerText(),/오늘의 주요 경기/);
   const first=board.locator('.ctn-score-row').first();
   assert.match(await first.innerText(),/치주물루[\s\S]*3 : 0[\s\S]*몰수/);
+  assert.equal(await board.locator('.ctn-score-row').count(),4,'duplicate result must not create a row');
   assert.equal(await board.locator('.ctn-score-extra').evaluate(e=>e.open),false);
   await board.locator('summary').click();
   assert.equal(await board.locator('.ctn-score-extra').evaluate(e=>e.open),true);
@@ -156,6 +158,37 @@ try{
   assert.equal(await board.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
   await mobile.screenshot({path:out+'/320-dark-scoreboard.png'});
   await mobile.close();results.push({scoreboard:true});
+ }
+ // Both viewport modes must render club today, club yesterday, other yesterday,
+ // then other today, without repeating a fixture in the same day/competition.
+ for(const [width,language] of [[320,'ko'],[1440,'en']]){
+  const page=await browser.newPage({viewport:{width,height:720}});
+  await page.goto(url);await page.waitForFunction(()=>!!window.news);
+  await page.evaluate(async language=>{
+   window.news.destroy();
+   const {createChitekoNewsPopup}=await import('./chiteko-news-popup.js');
+   const row={homeEn:'Other A FC',awayEn:'Other B FC',labelKo:'음벨와컵',labelEn:'Mmbelwa Cup',timeKo:'22:00 KST',timeEn:'15:00 CAT'};
+   const club={...row,homeEn:'Chizumulu United FC',homeKo:'치주물루',awayEn:'Club Opponent FC',club:true,cupPriority:0};
+   const matchday={date:'2026-12-06',yesterday:'2026-12-05',
+    matches:[row,club,club],results:[{...row,score:[2,1]},{...club,score:[1,1],pso:'5:4',winnerSide:'home'},{...row,score:[2,1]}]};
+   window.news=createChitekoNewsPopup({...window.props,language,matchday});
+  },language);
+  await page.locator('#open').click();
+  const board=page.locator('.ctn-scoreboard');await board.waitFor();
+  const groups=board.locator('.ctn-score-group');
+  assert.equal(await groups.count(),3);
+  assert.deepEqual(await groups.locator('time').evaluateAll(els=>els.map(e=>e.dateTime)),['2026-12-06','2026-12-05','2026-12-06']);
+  assert.equal(await board.locator('.ctn-score-row').count(),4);
+  assert.deepEqual(await board.locator('.ctn-score-row').evaluateAll(els=>els.map(e=>[e.dataset.club==='true',e.querySelector('.ctn-score-status').textContent])),
+   language==='ko'?[[true,'예정'],[true,'종료'],[false,'종료'],[false,'예정']]:[[true,'Scheduled'],[true,'FT'],[false,'FT'],[false,'Scheduled']]);
+  const pk=board.locator('.ctn-pk-score');
+  assert.equal(await pk.count(),1,'only final tied match has a penalty row');
+  assert.equal((await pk.innerText()).replace(/\s+/g,''),'PK5:4');
+  assert.equal(await pk.locator('.ctn-pk-winner').innerText(),'5');
+  assert.equal(await pk.evaluate(e=>e.getBoundingClientRect().height<=20&&e.scrollWidth<=e.clientWidth+1),true,'compact penalty line must not wrap');
+  assert.equal(await groups.nth(1).locator('.ctn-score-value').first().innerText(),'1 : 1');
+  await page.screenshot({path:out+'/compact-pk-'+width+'-'+language+'.png'});
+  await page.close();results.push({popupClubFirst:true,width,language});
  }
  const g=await browser.newPage();await g.goto(url);await g.waitForFunction(()=>!!window.news);
  await g.evaluate(async()=>{window.news.destroy();const {createChitekoNewsPopup}=await import('./chiteko-news-popup.js');window.news=createChitekoNewsPopup({...window.props,canOpen:()=>false});});assert.equal(await g.evaluate(()=>window.news.open()),false);
@@ -1023,8 +1056,8 @@ try{
    delete legacy.firstPublishedAt;
    const future={...fresh,id:'future-story',firstPublishedAt:times(now+1)};
    const row={homeEn:'Raiply FC',awayEn:'Jenda United FC',labelKo:'리그',labelEn:'League',timeKo:'22:00 KST',timeEn:'15:00 CAT'};
-   const result={...row,score:[2,1]};
-   const live={...row,score:[1,0],live:true};
+   const result={...row,homeEn:'Result A FC',awayEn:'Result B FC',score:[2,1]};
+   const live={...row,homeEn:'Live A FC',awayEn:'Live B FC',score:[1,0],live:true};
    const ranked=[stale,...Array.from({length:8},(_,index)=>({...stale,id:'ranked:'+index}))];
    const data=[];
    for(let bits=0;bits<8;bits++){
