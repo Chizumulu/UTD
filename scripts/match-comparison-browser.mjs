@@ -55,7 +55,7 @@ async function checkPanel(modal, competition, width, language = 'ko') {
   const ko = language === 'ko';
   const sides = await modal.locator('.mc-info-side').allTextContents();
   assert.deepEqual(sides, competition === 'league' ? (ko ? ['홈','원정'] : ['HOME','AWAY']) : []);
-  assert.equal(await panel.locator('[data-match-status]').getAttribute('data-match-status'), competition === 'fa' ? 'date-pending' : 'upcoming');
+  assert.equal(await panel.locator('[data-match-status]').getAttribute('data-match-status'), competition === 'fa' ? 'date-pending' : competition === 'mbelwa' ? 'finished' : 'upcoming');
   assert.deepEqual(await panel.locator('.mc-info-times time').allTextContents(), competition === 'fa' ? [] : competition === 'mbelwa' ? ['14:30 CAT', '21:30 KST'] : ['15:00 CAT', '22:00 KST']);
   assert.equal(await panel.locator('time[datetime$="+02:00"]').count(), competition === 'fa' ? 0 : 1);
   if (competition === 'league') assert.match(text, ko ? /NRFA 리그 원 2026\/27.*21주차/s : /NRFA League One 2026\/27.*Week 21/s);
