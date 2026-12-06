@@ -30,7 +30,7 @@ const keys=['id','home','away','homeKo','awayKo','date','time','homeScore','away
 export function readCupFixtures(source){
  const block=/^const cupTournaments\s*=\s*\[\s*\n([\s\S]*?)^\];/m.exec(source)?.[1];
  if(!block)return [];
- const found=[];let cup=null,round=-1,label='',inRounds=false;
+ const found=[],links=[];let cup=null,round=-1,label='',inRounds=false;
  for(const line of block.split('\n')){
   const cupMatch=/^ {4}id:\s*['"]([^'"]+)['"]\s*,/.exec(line);
   if(cupMatch){cup=own(CUP_CODES,cupMatch[1])?cupMatch[1]:null;round=-1;inRounds=false;continue}
@@ -41,6 +41,7 @@ export function readCupFixtures(source){
   if(/^ {6}\{\s*labelKo:\s*['"]/.test(line)&&/\bmatches:\s*\[/.test(line)){round++;label=property(line,'labelKo')||'';continue}
   if(round<0||!/^ {8}\{\s*(?:"?id"?\s*:|"?home"?\s*:)/.test(line)||!/\}\s*,?\s*(?:\/\/.*)?$/.test(line))continue;
   const m=Object.fromEntries(keys.map(k=>[k,property(line,k)]));
+  for(const side of ['home','away'])if(typeof m[side+'WinnerOf']==='string')links.push({cupId:cup,round,label,from:m[side+'WinnerOf'],slot:m[side]});
   if(![m.home,m.away].includes(CLUB)||!resolved(m.home)||!resolved(m.away)||same(m.home,m.away))continue;
   if(!m.homeKo||!m.awayKo)continue;
   const rawId=cupFixtureKey(m,round);
@@ -58,13 +59,24 @@ export function readCupFixtures(source){
    if(!winner&&!m.pso&&['home','away'].includes(m.winnerSide)&&(!num(m.homeScore)||!num(m.awayScore)))winner=m.winnerSide;
    if(m.winnerSide&&winner&&m.winnerSide!==winner)winner=null;
   }
-  found.push({cupId:cup,competitionCode:CUP_CODES[cup],label:names[cup]+' '+label,round,rawId,
+  found.push({cupId:cup,competitionCode:CUP_CODES[cup],label:names[cup]+' '+label,roundLabel:label,round,rawId,
    fixtureId:'cup:'+cup+':'+rawId,homeEn:m.home,awayEn:m.away,homeKo:m.homeKo,awayKo:m.awayKo,
    kickoffDate:day(m.date)?m.date:'',kickoffTime:time(m.time)?m.time:'',kickoffAt,status,homeScore:m.homeScore,awayScore:m.awayScore,
    pso,winner,forfeit:m.forfeit===true});
  }
  const counts=new Map();for(const f of found)counts.set(f.fixtureId,(counts.get(f.fixtureId)||0)+1);
- return found.filter(f=>counts.get(f.fixtureId)===1);
+ return found.filter(f=>counts.get(f.fixtureId)===1).map(f=>{
+  const next=links.filter(l=>l.cupId===f.cupId&&l.from===f.rawId&&l.round>f.round);
+  const winName=f.winner==='home'?f.homeEn:f.winner==='away'?f.awayEn:null;
+  const won=winName===CLUB;
+  // A declared winner-link proves the next round only for a published winner.
+  // An unresolved opposite slot does not invent an opponent; contradictory
+  // resolved slot or multiple links block advancement.
+  const linked=next.length===1&&(!resolved(next[0].slot)||same(next[0].slot,winName));
+  const progression=f.status==='completed'&&f.winner&&won&&linked?'advanced':
+    f.status==='completed'&&f.winner&&!won&&f.cupId==='faCup2627'&&/^플레이오프/.test(f.roundLabel)?'eliminated':null;
+  return {...f,progression,nextRound:progression==='advanced'?next[0].label:null};
+ });
 }
 export function cupActive(f,now){return f.status==='scheduled'&&Number.isFinite(f.kickoffAt)&&now>=f.kickoffAt&&now-f.kickoffAt<=4*HOUR}
 export function cupApiSnapshot(raw,fixtures,now){
@@ -99,13 +111,15 @@ export function cupPublishedFinal(f,now){
  const start=Number.isFinite(f.kickoffAt)?f.kickoffAt:Date.parse(f.kickoffDate+'T00:00:00+02:00');
  if(now<start||now-start>DAY+4*HOUR)return null;
  return {status:'full_time',home:num(f.homeScore)?f.homeScore:null,away:num(f.awayScore)?f.awayScore:null,
-  winner:f.winner,pso:f.pso,forfeit:f.forfeit,seen:now,source:'published'};
+  winner:f.winner,pso:f.pso,forfeit:f.forfeit,progression:f.progression??null,nextRound:f.nextRound??null,seen:now,source:'published'};
 }
-export function cupStateSignature(v){return JSON.stringify([v.status,v.home??null,v.away??null,v.winner??null,v.pso??null,!!v.forfeit])}
+export function cupStateSignature(v){return JSON.stringify([v.status,v.home??null,v.away??null,v.winner??null,v.pso??null,!!v.forfeit,v.progression??null,v.nextRound??null])}
 export function cupTransition(previous,next){
- if(!previous||!next||previous.seen>next.seen||cupStateSignature(previous)===cupStateSignature(next))return null;
+ if(!previous||!next||(previous.source!=='schedule'&&previous.seen>next.seen)||cupStateSignature(previous)===cupStateSignature(next))return null;
  if(previous.status==='full_time'){
-  return next.status==='full_time'&&next.source==='published'?'correction':null;
+  if(next.status!=='full_time'||next.source!=='published')return null;
+  const scoreUnchanged=previous.home===next.home&&previous.away===next.away&&previous.winner===next.winner&&JSON.stringify(previous.pso??null)===JSON.stringify(next.pso??null)&&!!previous.forfeit===!!next.forfeit;
+  return scoreUnchanged&&next.progression&&!previous.progression?'progression':'correction';
  }
  if(next.status==='full_time')return 'full_time';
  if(!['live','half_time'].includes(next.status))return null;
@@ -127,5 +141,18 @@ export function cupNotification(f,next,type){
  let body=f.label+' · '+f.homeKo+' '+(score||'vs')+' '+f.awayKo;
  if(next.pso)body+=' · PK '+next.pso.join('–');
  if(next.forfeit)body+=' · 몰수';
+ if(next.progression==='advanced')body+=' · '+(next.nextRound||'다음 라운드')+' 진출 확정';
+ if(next.progression==='eliminated')body+=' · 대회 탈락 확정';
+ if(type==='progression')title=next.progression==='advanced'?'다음 라운드 진출 확정':'대회 탈락 확정';
  return {category:next.status==='full_time'?'result':'live',title,body,icon:'/UTD/apple-touch-icon.png',tag:'utd-'+f.fixtureId,renotify:true,data:{url:cupUrl(f)}};
+}
+
+// Explicit budget allocation is required; no guessed provider quota. The shared
+// account's measured other usage must be reserved before the feature is enabled.
+export function cupDailyRequestCap(limit,reserved){
+ if(limit===undefined||reserved===undefined||String(limit).trim()===''||String(reserved).trim()==='')return 0;
+ const total=Number(limit),other=Number(reserved);
+ if(!Number.isSafeInteger(total)||total<=0||!Number.isSafeInteger(other)||other<0)return 0;
+ // Cap added calls at 120/day even if a large account allocation is available.
+ return Math.max(0,Math.min(120,Math.floor(total*0.8)-other));
 }

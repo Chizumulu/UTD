@@ -1,5 +1,5 @@
 import { buildPushPayload } from "@block65/webcrypto-web-push";
-import {readCupFixtures,cupActive,cupApiSnapshot,cupPublishedFinal,cupStateSignature,cupTransition,cupNotification,cupUrl} from "./cup-notifications.js";
+import {readCupFixtures,cupActive,cupApiSnapshot,cupPublishedFinal,cupStateSignature,cupTransition,cupNotification,cupUrl,cupDailyRequestCap} from "./cup-notifications.js";
 
 const API_PATH = "/api/push/";
 const CALENDAR_PATH = "/calendar/chizumulu.ics";
@@ -478,7 +478,7 @@ async function pollCupNotifications(env, fixtures, now, sourceModifiedAt) {
   }
   // One bounded extra GET, only while a registered club cup fixture is active.
   let live=new Map();
-  if(fixtures.some(f=>cupActive(f,now))){
+  if(fixtures.some(f=>cupActive(f,now))&&await reserveCupApiRequest(env,now)){
     try {
       const url=new URL("/v1/scoreboard",env.MATCH_API_BASE||"https://api.chizumulu.net");
       url.searchParams.set("finishedWithinHours","6");
@@ -494,10 +494,13 @@ async function pollCupNotifications(env, fixtures, now, sourceModifiedAt) {
     const observed=cupPublishedFinal(f,now)||live.get(f.fixtureId);
     // Silent initial baseline for existing results and live observations.
     const next=observed||(!previous?{status:f.status,seen:now,source:"schedule"}:null);
-    if(!next||previous?.seen>next.seen)continue;
-    if(previous?.status==="full_time"&&next.status!=="full_time")continue;
+    if(!next||(previous?.source!=="schedule"&&previous?.seen>next.seen))continue;
+    if(previous?.status==="full_time"&&(next.status!=="full_time"||previous.source==="published"&&next.source!=="published"))continue;
     const signature=cupStateSignature(next);
-    if(previous&&cupStateSignature(previous)===signature)continue;
+    if(previous&&cupStateSignature(previous)===signature){
+      if(previous.source!=="published"&&next.source==="published"&&saved)await compareScheduleState(env.DB,key,saved.value,JSON.stringify(next));
+      continue;
+    }
     const type=cupTransition(previous,next);
     if(type){
       const delivery=await broadcast(env,cupNotification(f,next,type),{
@@ -509,6 +512,17 @@ async function pollCupNotifications(env, fixtures, now, sourceModifiedAt) {
     if(saved)await compareScheduleState(env.DB,key,saved.value,value);
     else await env.DB.prepare("INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING").bind(key,value).run();
   }
+}
+
+// UTC-day reservation; atomic SQL update avoids overlap and counts attempts
+// before fetch (including failures). No KV/D1 schema changes.
+async function reserveCupApiRequest(env,now){
+  const cap=cupDailyRequestCap(env.CUP_API_DAILY_FREE_LIMIT,env.CUP_API_DAILY_RESERVED_OTHER);
+  if(!cap)return false;
+  const key="cup_api_budget:"+new Date(now).toISOString().slice(0,10);
+  const r=await env.DB.prepare("INSERT INTO app_settings (key,value) VALUES (?, '1') ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(value AS INTEGER)+1 AS TEXT) WHERE CAST(value AS INTEGER)>=0 AND CAST(value AS INTEGER)<?")
+    .bind(key,cap).run();
+  return r.meta.changes===1;
 }
 
 async function serveLeagueCalendar(request, env) {
@@ -607,7 +621,7 @@ async function sendKickoffReminders(env, season, fixtures, now) {
     const { kickoffAt } = fixture;
 
     const notifyAt = kickoffAt - KICKOFF_REMINDER_LEAD_MS;
-    if (now < notifyAt || now > notifyAt + KICKOFF_REMINDER_WINDOW_MS) continue;
+    if (now < notifyAt || (fixture.cupId ? now >= kickoffAt : now > notifyAt + KICKOFF_REMINDER_WINDOW_MS)) continue;
 
     const pair = fixture.homeEn + "|" + fixture.awayEn;
     const identity = fixture.fixtureId || pair;

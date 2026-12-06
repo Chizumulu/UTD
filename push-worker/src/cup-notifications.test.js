@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readCupFixtures,cupActive,cupApiSnapshot,cupPublishedFinal,cupTransition,cupNotification,cupUrl} from './cup-notifications.js';
+import {readCupFixtures,cupActive,cupApiSnapshot,cupPublishedFinal,cupTransition,cupNotification,cupUrl,cupDailyRequestCap} from './cup-notifications.js';
 const source=readFileSync(new URL('../../data.js',import.meta.url),'utf8');
 const fixtures=readCupFixtures(source);
 const f=fixtures.find(x=>x.rawId==='mmbelwa-r1-14');
@@ -46,4 +46,30 @@ test('unknown date, postponement, ambiguous duplicate fixture fail closed',()=>{
  assert.equal(postponed.status,'postponed');assert.equal(cupActive(postponed,now),false);
  const line=source.split('\n').find(l=>l.includes('"id":"mmbelwa-r1-14"'));
  assert.ok(line);assert.ok(!readCupFixtures(source.replace(line,line+'\n'+line)).some(x=>x.rawId===f.rawId));
+});
+
+test('daily cap fails closed and leaves 20 percent reserve',()=>{
+ assert.equal(cupDailyRequestCap(undefined,0),0);assert.equal(cupDailyRequestCap(100,''),0);
+ assert.equal(cupDailyRequestCap(100,60),20);assert.equal(cupDailyRequestCap(100,80),0);
+ assert.equal(cupDailyRequestCap(1000,720),80);assert.equal(cupDailyRequestCap(100000,0),120);
+ assert.equal(cupDailyRequestCap(100,-1),0);
+});
+test('published winner link confirms progression; no invented opponent or premature elimination',()=>{
+ const raw=source.replace('"id":"mmbelwa-r1-14","home":','"id":"mmbelwa-r1-14","homeScore":1,"awayScore":1,"pso":"3:4","home":');
+ const won=readCupFixtures(raw).find(x=>x.rawId===f.rawId);
+ assert.equal(won.progression,'advanced');assert.equal(won.nextRound,'2라운드');
+ const result=cupPublishedFinal(won,now+2*HOUR);
+ assert.match(cupNotification(won,result,'full_time').body,/2라운드 진출 확정/);
+ const lost=readCupFixtures(raw.replace('"pso":"3:4","home":"Chintheche United FC"','"pso":"4:3","home":"Chintheche United FC"')).find(x=>x.rawId===f.rawId);
+ assert.equal(lost.winner,'home');assert.equal(lost.progression,null);
+ const noLink=readCupFixtures(raw.replace('"awayWinnerOf":"mmbelwa-r1-14"','"awayWinnerOf":"unknown-fixture"')).find(x=>x.rawId===f.rawId);
+ assert.equal(noLink.progression,null);
+});
+test('published progression only sends once and stale API may not roll it back',()=>{
+ const first={status:'full_time',home:1,away:2,winner:'away',pso:null,seen:now,source:'api'};
+ const confirmed={...first,source:'published',seen:now+1,progression:'advanced',nextRound:'2라운드'};
+ assert.equal(cupTransition(first,confirmed),'progression');assert.equal(cupTransition(confirmed,confirmed),null);
+ assert.equal(cupTransition(confirmed,{...first,seen:now+2}),null);
+ const scheduled={status:'scheduled',source:'schedule',seen:now+1};
+ assert.equal(cupTransition(scheduled,{status:'live',home:0,away:0,seen:now,source:'api'}),'start');
 });
