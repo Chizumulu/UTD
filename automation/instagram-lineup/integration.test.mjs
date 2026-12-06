@@ -7,7 +7,7 @@ import {matchFixture,validateCandidates,planLineup} from './plan-lineup.mjs';
 import {applyApprovedLineup} from './apply-lineup.mjs';
 
 const source=await readFile(new URL('../../data.js',import.meta.url),'utf8');
-const data=runInNewContext(source+'\n;({roundsData,scheduledRounds,squadData,matchLineups,cupTournaments,cupMatchLineups,announced:typeof announcedMatchLineups==='undefined'?{}:announcedMatchLineups})',{}, {timeout:3000});
+const data=runInNewContext(source+'\n;({roundsData,scheduledRounds,squadData,matchLineups,cupTournaments,cupMatchLineups,announced:typeof announcedMatchLineups==="undefined"?{}:announcedMatchLineups})',{}, {timeout:3000});
 const club='Chizumulu United FC';
 const fixture=Object.entries(data.scheduledRounds).flatMap(([round,rows])=>rows.map(f=>({round,f}))).find(({round,f})=>f.fixtureId&&f.kickoffDate&&!f.postponed&&!f.forfeit&&f.homeScore==null&&f.awayScore==null&&[f.homeEn,f.awayEn].includes(club)&&!data.matchLineups[round]?.starters?.length&&!Object.hasOwn(data.announced,'league:'+round+':'+f.fixtureId));
 assert.ok(fixture,'A scheduled UTD fixture without recorded lineup is required');
