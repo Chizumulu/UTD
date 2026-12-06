@@ -1,0 +1,30 @@
+name: Cup notification engine validation
+on:
+  pull_request:
+    paths:
+      - 'push-worker/**'
+      - 'app.js'
+      - 'data.js'
+      - '.github/workflows/cup-notification-validation.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node --check push-worker/src/index.js && node --check app.js
+      - run: node --test push-worker/src/cup-notifications.test.js scripts/match-alert-onboarding.test.mjs scripts/push-cache-isolation.test.mjs
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node push-worker/src/cup-contract-audit.js

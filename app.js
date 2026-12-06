@@ -26382,7 +26382,18 @@
           }
           showView('report');
         } else if (head === 'cup') {
+          const cup = getDisplayCups().find(c => c.id === parts[1]);
+          if (cup) cupSelectedId = cup.id;
           showCupView();
+          if (cup && parts[2] === 'match' && parts[3]) {
+            const slug = v => String(v ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+            const hits = (cup.rounds || []).flatMap((r,ri) => (r.matches || []).map(m => ({r,m,key:typeof m.id === 'string' && /^[a-zA-Z0-9._-]{1,128}$/.test(m.id) ? m.id : 'r'+ri+'-'+slug(m.home)+'-'+slug(m.away)})))
+              .filter(x => x.key === parts[3] && [x.m.home,x.m.away].includes('Chizumulu United FC'));
+            if(hits.length===1){
+              openCupLinkedFixture(cup,hits[0].r,hits[0].m);
+              activeMatchPath = 'cup/'+encodeURIComponent(cup.id)+'/match/'+encodeURIComponent(parts[3]);
+            } else showToast(isKorean ? '해당 컵 경기를 찾을 수 없어요.' : 'Cup fixture unavailable.');
+          }
         } else {
           showView(PATH_VIEW[head] || 'rank');
         }
