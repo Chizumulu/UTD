@@ -127,3 +127,13 @@ test('FA fixture without persisted ID uses deterministic local display identity 
  assert.equal(rows.length,1);assert.match(rows[0].rawId,/^fa-live:/);
  assert.equal(cup.rounds[0].matches[0].id,undefined);
 });
+
+
+test('untimed residual after a timed goal preserves the additional goal without counting repeated summaries',()=>{
+ const p=projectRegisteredMatch(m,[f],{now}),e=p.events[0];
+ const residual={...e,minute:null,minuteText:null,observationId:2};
+ const row={...p,events:[e,residual,{...residual,observationId:3}]};
+ assert.equal(displayEvents(row).goals.length,2);
+ const refined={...e,minute:40,minuteText:"40'",observationId:4};
+ assert.equal(displayEvents({...row,events:[...row.events,refined]}).goals.length,2);
+});
