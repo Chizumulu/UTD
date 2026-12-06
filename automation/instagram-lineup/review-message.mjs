@@ -22,7 +22,7 @@ export function lineupMessageValues(p,confirmation=false){
   if(x.unresolved)return (x.pos?x.pos+' ':'')+'❓ 미확인 (슬롯 '+(i+offset+1)+')';
   return (x.pos?x.pos+' ':'')+x.number+' '+x.nameKo+(m?' [⚠ '+labels[m.method]+' '+Math.round(m.nameSimilarity*100)+'%]':'');
  }).join(', ');
- return [(confirmation?'2차 확인 · ':'')+p.matchDate+' '+p.home+' vs '+p.away+' (포메이션 확인 필요'+(reviews.size?' · 추정/보정 '+reviews.size+'명 확인':'')+((p.unresolvedSlots??[]).length?' · 미확인 '+p.unresolvedSlots.length+'명: 수정 '+p.id+' 슬롯번호 등번호':'')+')',fmt(p.starters,0),fmt(p.bench,p.starters.length),p.id];
+ return [(confirmation?'2차 확인 · ':'')+p.matchDate+' '+p.home+' vs '+p.away+' (포메이션 '+(p.formation??'미확인')+' 확인 필요'+(reviews.size?' · 추정/보정 '+reviews.size+'명 확인':'')+((p.unresolvedSlots??[]).length?' · 미확인 '+p.unresolvedSlots.length+'명: 수정 '+p.id+' 슬롯번호 등번호':'')+')',fmt(p.starters,0),fmt(p.bench,p.starters.length),p.id];
 }
 
 export function validatePartialLineup(p){

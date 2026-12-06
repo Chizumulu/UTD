@@ -116,7 +116,15 @@ test('repository replay verifies every staged result against the source and keep
   if(!fact.fixtureIds.length)assert.doesNotMatch(row.article.en.paragraphs.join(' '),/Linked fixture:/);
   count.video++;
  }
- assert.deepEqual(new Set(archive.filter(a=>a.competition!=='video'&&!a.id.startsWith('analysis:')).map(a=>a.id)),expectedFixtures);
+ assert.deepEqual(new Set(archive.filter(a=>['league','faCup2627','mmbelwaCup'].includes(a.competition)&&!a.id.startsWith('analysis:')).map(a=>a.id)),expectedFixtures);
+ // Non-match articles have their own evidence and must not be counted as fixture results.
+ const approvedTransfers=atoms.filter(f=>f.kind==='transfer'&&f.publishable&&f.backfill);
+ assert.deepEqual(new Set(archive.filter(a=>a.competition==='transfer').map(a=>a.id)),new Set(approvedTransfers.map(f=>f.id)));
+ for(const f of approvedTransfers){
+  const a=bySource.get(f.id)?.article;
+  assert.equal(a.type,'transfer');assert.equal(a.importance,'high');assert.ok(a.ko.title.includes(f.nameKo));
+  if(f.videoId)assert.ok(a.links.some(l=>l.url==='https://www.youtube.com/watch?v='+f.videoId));
+ }
  assert.ok(count.league>100&&count.faCup2627>0&&count.video>0&&count.unplayed>0);
  const feed=JSON.parse(replay.stage.body);
  assert.equal(feed.preview,true);
