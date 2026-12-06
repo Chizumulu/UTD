@@ -36,12 +36,13 @@ try{
    if(mode==='reject'){ws.close({code:1011,reason:'simulated outage'});return;}
    ws.send(JSON.stringify(snapshot([cup,fa,other])));
   });
-  await page.goto(origin,{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'?liveEngine=1',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>typeof liveEngine2Enabled==='function'&&typeof getCups==='function');
   assert.equal(await page.evaluate(()=>liveEngine2Enabled()),false);
   assert.equal(connections,0);assert.equal(counts.scoreboard,0);
-  await page.goto(origin+'?liveEngine=2',{waitUntil:'domcontentloaded'});
+  await page.goto(origin,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>typeof liveEngine2Enabled==='function'&&typeof getCups==='function');
+  assert.equal(await page.evaluate(()=>liveEngine2Enabled()),true);
   // FA fixture has no published date/ID. Inject a test-only fixture in this
   // browser session; do not modify the production data file.
   await page.evaluate(()=>{

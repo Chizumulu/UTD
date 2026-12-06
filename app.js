@@ -10764,9 +10764,9 @@
 
   // 라이브 창이 닫힌 뒤에는 미확인 종료 결과와 다음 라이브 창 중 더 이른 시점에 다시 확인합니다.
 
-  // Draft-only opt-in. No new API calls for ordinary visitors. This overlay is
-  // display-only; existing result writes, push notifications and raw commentary remain intact.
-  function liveEngine2Enabled(){return new URLSearchParams(location.search).get('liveEngine')==='2';}
+  // Enabled by default, with an explicit legacy-mode escape hatch (?liveEngine=1).
+  // Display-only; existing result writes, push notifications and raw commentary remain intact.
+  function liveEngine2Enabled(){return new URLSearchParams(location.search).get('liveEngine')!=='1';}
   let liveEngine2Module=null,liveEngine2Loading=null,liveEngine2Transport=null;
   let liveEngine2Board=null,liveEngine2Legacy=[],liveEngine2CupRows=[],liveEngine2FaLegacy=[],liveEngine2Blocked=new Set();
   function liveEngine2Fixtures(){
