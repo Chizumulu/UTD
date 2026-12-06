@@ -22,8 +22,11 @@ const players=data.squadData.slice(0,13).map(p=>({name:p.nameEn,number:p.number}
 const xi={team:own,formation:'4-2-3-1',starters:players.slice(0,11),bench:players.slice(11),captain:players[2]};
 const schedItem=(lineup=xi)=>item({status:'scheduled',homeScore:null,awayScore:null,lineups:[lineup]},'lineup','2026-12-05T09:30:00Z');
 const alert=(src,state,t)=>planClubAlerts(src,{state,observedAt:t,now:t});
-test('24 active stable IDs and exact registered aliases; number disagreement and unknown identities fail closed',()=>{
- const r=buildPlayerRegistry(data.squadData);assert.equal(r.byId.size,24);
+test('25 active stable IDs and exact registered aliases; number disagreement and unknown identities fail closed',()=>{
+ const r=buildPlayerRegistry(data.squadData);assert.equal(r.byId.size,25);
+ assert.equal(r.resolve({name:'Desire Enosi',number:21}).id,'chi-desire-enosi');
+ assert.equal(r.resolve({name:'디자이어 에노시',number:21}).id,'chi-desire-enosi');
+ assert.equal(r.resolve({name:'Desire Enosi',number:22}),null);
  for(const p of data.squadData){
   const id=r.resolve({name:p.nameEn,number:p.number}).id;
   assert.equal(r.resolve({name:p.nameKo}).id,id);
