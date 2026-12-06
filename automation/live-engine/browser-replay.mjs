@@ -17,6 +17,49 @@ const board=matches=>({matches,finishedWithinHours:6,asOf:now});
 const browser=await chromium.launch({args:['--no-sandbox']});
 mkdirSync('smoke-results/live-engine',{recursive:true});
 try{
+ // First connection is deliberately tested while the old HTTP request is
+ // unresolved. The two viewports cover empty and already buffered snapshots.
+ for(const width of [390,1440]){
+  const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'});
+  const before=new Date(Date.parse(start)-1000).toISOString();
+  let peer=null,connections=0,liveCalls=0,structuredCalls=0,recoveryCalls=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const first={...cup,firstSeenAt:start,lastSeenAt:start,minute:0,minuteText:"0'",score:{home:0,away:0},events:[]};
+  await page.clock.setFixedTime(new Date(before));
+  await page.route('https://api.chizumulu.net/**',async route=>{
+   const path=new URL(route.request().url()).pathname;
+   if(path==='/v1/live'){liveCalls++;await gate;return route.fulfill({json:{matches:[],asOf:start}}).catch(()=>{});}
+   if(path==='/v1/structured'){structuredCalls++;return route.fulfill({json:{items:[]}});}
+   if(path==='/v1/scoreboard'||path==='/v1/changes')recoveryCalls++;
+   return route.fulfill({json:{}});
+  });
+  await page.route('https://api.open-meteo.com/**',route=>route.abort());
+  await page.routeWebSocket('wss://api.chizumulu.net/v1/stream',ws=>{
+   connections++;peer=ws;ws.onMessage(msg=>{if(msg==='ping')ws.send('pong');});
+   ws.send(JSON.stringify({type:'snapshot',matches:width===1440?[first]:[],finishedWithinHours:6,asOf:before}));
+  });
+  try{
+   await page.goto(origin,{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>liveEngine2Transport?.connected&&!!document.querySelector('#nextMatchStrip .nmh-center'),{},{timeout:8000});
+   assert.equal(liveCalls,1);assert.equal(structuredCalls,0,'socket waited for legacy HTTP');assert.equal(connections,1);
+   await page.evaluate(()=>{
+    const f=listMyCupFixtures(getDisplayCups().find(c=>c.id==='mmbelwaCup'))[0];
+    const original=pickNextMatchesForStrip;
+    try{pickNextMatchesForStrip=()=>({primary:f,secondary:null});renderNextMatchStrip();}
+    finally{pickNextMatchesForStrip=original;}
+   });
+   assert.equal(await page.locator('#nextMatchStrip .nmh-live-score').count(),0,'premature score');
+   await page.clock.setFixedTime(new Date(start));
+   if(width===390){
+    await page.waitForFunction(()=>/중계 연결 중|Connecting to live coverage/.test(document.querySelector('#nextMatchStrip .nmh-dday-clock')?.textContent||''),{},{timeout:2500});
+    assert.equal(await page.locator('#nextMatchStrip .nmh-live-score').count(),0,'fabricated score');
+    peer.send(JSON.stringify({type:'update',asOf:start,matches:[first],removed:[],events:[]}));
+   }
+   await page.waitForFunction(()=>[...document.querySelectorAll('#nextMatchStrip .nmh-live-num')].map(e=>e.textContent).join(':')==='0:0',{},{timeout:2500});
+   assert.equal(liveCalls,1);assert.equal(structuredCalls,0);assert.equal(recoveryCalls,0);assert.equal(connections,1);
+   console.log('PASS kickoff transition width='+width+' cached='+(width===1440)+' without extra API requests');
+  }finally{release();await page.close();}
+ }
  for(const width of [390,1440]){
   const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'});
   let connections=0,peer=null,mode='normal',items=[],counts={live:0,structured:0,scoreboard:0,changes:0};

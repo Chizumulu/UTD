@@ -168,3 +168,16 @@ test('HTTP fault arriving after a socket recovers does not mark the fresh stream
  resolveHttp({ok:false,status:503});await pending;
  assert.equal(faults,1);assert.equal(tr.board.matches[0].liveness,'live');assert.equal(tr.connected,true);tr.stop();
 });
+
+
+test('cached valid first score is projected at kickoff, not before, for every competition',()=>{
+ for(const code of Object.values(COMPETITIONS)){
+  const fixture={...f,competitionCode:code};
+  const row={...m,competition:{code},firstSeenAt:k,lastSeenAt:k,minute:0,minuteText:"0'",score:{home:0,away:0},events:[]};
+  const cached={matches:[row],asOf:k,finishedWithinHours:6};
+  assert.equal(projectBoard(cached,[fixture],kickoff-1).length,0);
+  assert.deepEqual(projectBoard(cached,[fixture],kickoff)[0]?.score,{home:0,away:0});
+  assert.equal(projectBoard({...cached,matches:[]},[fixture],kickoff).length,0);
+  for(const flag of ['completed','forfeit','postponed','cancelled'])assert.equal(projectBoard(cached,[{...fixture,[flag]:true}],kickoff).length,0);
+ }
+});

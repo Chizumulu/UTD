@@ -4601,6 +4601,7 @@
     el.removeAttribute('aria-busy');
     // 카드를 통째로 새로 그리면 실황 표시도 초기화됩니다(끝에서 applyNextMatchStripLive가 다시 입힘).
     el.classList.remove('nms-live');
+    el.removeAttribute('data-live-state');
     el.style.minHeight = '';
     el._nmsLiveOrig = null;
     nmsStripLiveCtx = null;
@@ -4752,7 +4753,7 @@
         ${leftTeamHtml}
         <div class="nmh-center">
           ${ddayTxt ? `<div class="nmh-dday">${ddayTxt}</div>` : ''}
-          ${(daysLeft === 0 && kickoffMs) ? `<div class="nmh-dday-clock" data-kickoff-utc="${kickoffMs}">${ddayClockText(kickoffMs)}</div>` : ''}
+          ${(daysLeft === 0 && kickoffMs) ? `<div class="nmh-dday-clock" data-kickoff-utc="${kickoffMs}">${nmsKickoffClockText(kickoffMs)}</div>` : ''}
           <div class="nmh-meta-line">
             <div class="nmh-meta">${kickoffTxt || ''}</div>
             ${inlineWeatherHtml}
@@ -4967,7 +4968,12 @@
       el._nmsLiveOrig = null;
       try { hydrateWeatherWidgets(); } catch (e) {}
     };
-    if (!m || !ctx || !center || !eyebrow || teams.length < 2) { clearLive(); return; }
+    if (!m || !ctx || !center || !eyebrow || teams.length < 2) {
+      clearLive();
+      const clock=el.querySelector('.nmh-dday-clock[data-kickoff-utc]');
+      if(clock)clock.textContent=nmsKickoffClockText(Number(clock.dataset.kickoffUtc));
+      return;
+    }
 
     if (!el.classList.contains('nms-live')) {
       el._nmsLiveOrig = { centerHtml: center.innerHTML, eyebrowHtml: eyebrow.innerHTML };
@@ -4987,8 +4993,9 @@
     const hs = swapped ? apiAs : apiHs;
     const as = swapped ? apiHs : apiAs;
     const state = m.ended || m.status === 'full_time' ? 'ended' : (m.stale ? 'stale' : 'live');
+    const legacyDelayed=leagueLiveRefreshFailed&&!m.realtime;
     const stateLbl = state === 'ended' ? (isKorean ? '종료' : 'Full time')
-      : leagueLiveRefreshFailed ? (isKorean ? '마지막 확인' : 'Last known')
+      : legacyDelayed ? (isKorean ? '마지막 확인' : 'Last known')
       : state === 'stale' ? (isKorean ? '최근 소식' : 'Recent update') : 'LIVE';
     const pillHtml = state === 'ended'
       ? `<span class="nmh-live-pill is-ended">${isKorean ? '종료' : 'FT'}${m.pendingTableResult ? ' · ' + pendingLeagueResultText() : ''}</span>`
@@ -4998,12 +5005,12 @@
 
     el.classList.add('nms-live');
     el.setAttribute('data-live-state', state);
-    eyebrow.innerHTML = `<span class="nmh-live-eyebrow is-${state}">${state === 'live' && !leagueLiveRefreshFailed ? '<i class="nmh-live-dot" aria-hidden="true"></i>' : ''}<b class="nmh-live-state">${stateLbl}</b><span class="nmh-live-week">${escapeHtml(ctx.weekLbl)}</span></span>`;
+    eyebrow.innerHTML = `<span class="nmh-live-eyebrow is-${state}">${state === 'live' && !legacyDelayed ? '<i class="nmh-live-dot" aria-hidden="true"></i>' : ''}<b class="nmh-live-state">${stateLbl}</b><span class="nmh-live-week">${escapeHtml(ctx.weekLbl)}</span></span>`;
     center.innerHTML = `
           <div class="nmh-live-score"><span class="nmh-live-num">${hs}</span><span class="nmh-live-sep">:</span><span class="nmh-live-num">${as}</span></div>
           <div class="nmh-live-status">${pillHtml}</div>
           ${venueHtml}
-          <div class="nmh-live-src">${escapeHtml(leagueLiveRefreshText())}</div>`;
+          <div class="nmh-live-src">${escapeHtml(leagueLiveRefreshText(m))}</div>`;
 
     // 득점자: 홈(왼쪽 팀) / 원정(오른쪽 팀) 아래에
     const goals = Array.isArray(m.goals) ? m.goals : [];
@@ -5562,13 +5569,39 @@
     return `${pad(Math.floor(totalSec / 3600))}:${pad(Math.floor((totalSec % 3600) / 60))}:${pad(totalSec % 60)}`;
   }
 
+  // Kickoff is a local display boundary, not proof that the match started.
+  // Reuse the existing countdown tick; never request data from this path.
+  let nmsKickoffBoundaryKey = '';
+  function nmsKickoffPhase(ctx,now=Date.now()){
+    if(!ctx||!Number.isFinite(ctx.kickoffMs))return 'none';
+    return now<ctx.kickoffMs?'before':now<=ctx.kickoffMs+LEAGUE_LIVE_FORCE_CLOSE_MS?'waiting':'expired';
+  }
+  function nmsKickoffClockText(kickoffMs){
+    const ctx=nmsStripLiveCtx;
+    if(liveEngine2Enabled()&&ctx?.kickoffMs===kickoffMs&&nmsKickoffPhase(ctx)==='waiting'){
+      return isKorean?'중계 연결 중':'Connecting to live coverage';
+    }
+    return ddayClockText(kickoffMs);
+  }
+  function reevaluateLiveKickoffBoundary(now=Date.now()){
+    if(!liveEngine2Enabled()||document.hidden)return;
+    const ctx=nmsStripLiveCtx,phase=nmsKickoffPhase(ctx,now);
+    const key=ctx?[ctx.cupId||'league',ctx.homeEn,ctx.awayEn,ctx.kickoffMs,phase].join('|'):'none';
+    const changed=key!==nmsKickoffBoundaryKey;
+    nmsKickoffBoundaryKey=key;
+    if((changed&&(phase==='waiting'||phase==='expired'))||now>=liveEngine2ProjectionAt){
+      liveEngine2Redraw();
+    }
+  }
+
   // 화면에 떠 있는 모든 카운트다운 엘리먼트를 1초마다 갱신합니다.
   function updateAllNextMatchCountdowns() {
+    reevaluateLiveKickoffBoundary();
     document.querySelectorAll('.nmh-dday-clock[data-kickoff-utc]').forEach(el => {
       const kickoffMs = Number(el.getAttribute('data-kickoff-utc'));
       if (!kickoffMs) return;
       const diffMs = kickoffMs - Date.now();
-      el.textContent = ddayClockText(kickoffMs);
+      el.textContent = nmsKickoffClockText(kickoffMs);
       el.classList.toggle('is-urgent', diffMs > 0 && diffMs <= 60 * 60 * 1000);
       el.classList.toggle('is-live', diffMs <= 0);
     });
@@ -8861,11 +8894,12 @@
     }
   }
 
-  function leagueLiveRefreshText() {
+  function leagueLiveRefreshText(match) {
+    const checkedAt=match?.realtime&&Number.isFinite(match.sourceAt)?match.sourceAt:leagueLiveLastCheckedAt;
     const options = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: isKorean ? 'Asia/Seoul' : 'Africa/Blantyre' };
-    const time = leagueLiveLastCheckedAt ? new Intl.DateTimeFormat(isKorean ? 'ko-KR' : 'en-GB', options).format(leagueLiveLastCheckedAt) : '';
+    const time = checkedAt ? new Intl.DateTimeFormat(isKorean ? 'ko-KR' : 'en-GB', options).format(checkedAt) : '';
     const checked = time ? (isKorean ? '마지막 확인 ' + time + ' KST' : 'Last checked ' + time + ' CAT') : '';
-    const delayed = leagueLiveRefreshFailed ? (isKorean ? '갱신 지연 · 재시도 중' : 'Updates delayed · retrying') : '';
+    const delayed = leagueLiveRefreshFailed&&!match?.realtime ? (isKorean ? '갱신 지연 · 재시도 중' : 'Updates delayed · retrying') : '';
     return [checked, delayed].filter(Boolean).join(' · ');
   }
 
@@ -10820,6 +10854,7 @@
   function liveEngine2Enabled(){return new URLSearchParams(location.search).get('liveEngine')!=='1';}
   let liveEngine2Module=null,liveEngine2Loading=null,liveEngine2Transport=null;
   let liveEngine2Board=null,liveEngine2Legacy=[],liveEngine2CupRows=[],liveEngine2FaLegacy=[],liveEngine2Blocked=new Set();
+  let liveEngine2ProjectionAt=Infinity;
   function liveEngine2Fixtures(){
     return liveEngine2Module.registeredFixtures({
       scheduled:typeof scheduledRounds==='undefined'?{}:scheduledRounds,
@@ -10829,8 +10864,16 @@
   }
   function liveEngine2Overlay(matches){
     liveEngine2CupRows=[];
+    liveEngine2ProjectionAt=Infinity;
     if(!liveEngine2Enabled()||!liveEngine2Module||!liveEngine2Board||document.hidden)return matches;
-    const rows=liveEngine2Module.boardDisplayRows(liveEngine2Board,liveEngine2Fixtures(),Date.now());
+    const now=Date.now(),fixtures=liveEngine2Fixtures();
+    for(const f of fixtures){
+      if(f.completed||f.forfeit||f.postponed||f.cancelled)continue;
+      if(f.kickoff>now&&f.kickoff<liveEngine2ProjectionAt)liveEngine2ProjectionAt=f.kickoff;
+      const end=f.kickoff+LEAGUE_LIVE_FORCE_CLOSE_MS+1;
+      if(f.kickoff<=now&&end>now&&end<liveEngine2ProjectionAt)liveEngine2ProjectionAt=end;
+    }
+    const rows=liveEngine2Module.boardDisplayRows(liveEngine2Board,fixtures,now).map(row=>({...row,realtime:true}));
     liveEngine2CupRows=rows.filter(r=>r.cupId&&!liveEngine2Blocked.has(r.cupId+':'+r.fixtureId));
     const league=rows.filter(r=>!r.cupId);
     return liveEngine2Module.mergeDisplayRows(matches.map(normalizeLeagueMatchOrientation),league,m=>{
@@ -10844,7 +10887,7 @@
     renderLinkedFixtureSummary();
     updateMatchCompareInfoStatus();
   }
-  async function syncLiveEngine2(){
+  async function syncLiveEngine2(allowRecovery=true){
     if(!liveEngine2Enabled())return;
     if(document.hidden||!getLeaguePollWindowState(Date.now()).inWindow){
       liveEngine2Transport?.stop();liveEngine2Board=null;liveEngine2CupRows=[];
@@ -10859,8 +10902,8 @@
         onFault:board=>{liveEngine2Board=board||null;liveEngine2Redraw();}
       });
       liveEngine2Transport.start();
-      // Existing 60s refresh also services HTTP recovery. No extra polling loop.
-      void liveEngine2Transport.poll();
+      // Preconnect independently; HTTP recovery stays on the original refresh path.
+      if(allowRecovery)void liveEngine2Transport.poll();
     }catch{liveEngine2Board=null;liveEngine2CupRows=[];}
   }
   function cupLiveForFixture(cupId,home,away,kickoff,now=Date.now()){
@@ -10934,6 +10977,9 @@
         return;
       }
 
+      // Start the socket before waiting for legacy HTTP and commentary enrichment.
+      // This does not start another HTTP polling cycle.
+      void syncLiveEngine2(false);
       let liveObservations = [];
       try {
         const live = await fetchLeagueLiveMatches();
