@@ -789,7 +789,6 @@ try{
    await blockAnalytics(ctx);
    const p=await ctx.newPage();
    try{
-    await p.clock.setFixedTime(new Date('2026-12-04T12:00:00+09:00'));
     await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
     await filled(p,'#mainMiniTableBody');await dismiss(p);await visible(p,'.utd-editorial-header');
     const geometry=await p.locator('.utd-editorial-header').evaluate(h=>{
@@ -842,14 +841,61 @@ try{
     });
     assert.ok(Math.abs(weekGap-3)<0.25,'week label gap: '+weekGap);
     const cup=p.locator('[data-ue-cup="mmbelwaCup"]');
-    assert.equal(await cup.locator('.ue-dot').getAttribute('data-state'),'soon');
+    // Read the current published fixtures rather than freezing the original opening day.
+    const calendar=await p.evaluate(()=>{
+     const c=getCups().find(x=>x.id==='mmbelwaCup');
+     if(!c)throw Error('Mmbelwa cup missing');
+     const matches=c.rounds.flatMap(r=>r.matches||[]).filter(m=>m&&!m.postponed&&!m.cancelled&&!m.canceled);
+     const pending=matches.filter(m=>!cupWinnerSide(m)&&!(Number.isFinite(m.homeScore)&&Number.isFinite(m.awayScore)));
+     return {status:c.status,live:matches.some(m=>!cupWinnerSide(m)&&['live','in_play','in_progress','half_time'].includes(m.status)),
+      dates:pending.map(m=>Date.parse(m.date+'T00:00:00+02:00')).filter(Number.isFinite).sort((a,b)=>a-b)};
+    });
+    const dot=cup.locator('.ue-dot');
+    const dayMs=86400000;
+    const setTime=async ms=>{await p.clock.setFixedTime(new Date(ms));await p.evaluate(()=>window.dispatchEvent(new Event('focus')));};
+    const expectState=async expected=>{assert.equal(await dot.getAttribute('data-state'),expected);assert.equal(await dot.isVisible(),Boolean(expected));};
+    if(calendar.status==='finished')await expectState('');
+    else if(calendar.live)await expectState('live');
+    else if(calendar.status==='live')await expectState('opening');
+    else if(calendar.dates.length){
+     const first=calendar.dates[0];
+     await setTime(first-dayMs);await expectState('soon');
+     await setTime(first-1);await expectState('soon');
+     await setTime(first);await expectState('opening');
+     console.log('Editorial actual schedule boundary '+new Date(first).toISOString()+' '+width+' '+lang);
+    }else await expectState('');
+    // Exercise the unchanged production renderer with isolated fixture scenarios.
+    // Override only the browser test's data reader; restore it before navigation.
+    const anchor=calendar.dates[0]??Date.UTC(2030,0,2,22);
+    const scenarioDate=new Date(anchor+7200000).toISOString().slice(0,10);
+    const movedDate=new Date(anchor+2*dayMs+7200000).toISOString().slice(0,10);
+    await p.evaluate(()=>{window.__smokeOriginalGetCups=getCups;});
+    try{
+     const scenario=async (matches,status='upcoming')=>{
+      await p.evaluate(({matches,status})=>{
+       const original=window.__smokeOriginalGetCups;
+       getCups=()=>original().map(c=>c.id==='mmbelwaCup'?{...c,status,rounds:[{matches}]}:c);
+       window.dispatchEvent(new Event('focus'));
+      },{matches,status});
+     };
+     const pending={id:'smoke-fixture',home:'Smoke Home',away:'Smoke Away',date:scenarioDate,time:'14:30'};
+     await setTime(anchor-dayMs);await scenario([pending]);await expectState('soon');
+     await setTime(anchor);await expectState('opening');
+     await scenario([{...pending,postponed:true}]);await expectState('');
+     await scenario([{...pending,date:movedDate}]);await expectState('soon');
+     await setTime(anchor+2*dayMs);await expectState('opening');
+     await scenario([{...pending,date:movedDate,status:'live'}]);await expectState('live');
+     await scenario([{...pending,date:movedDate,homeScore:2,awayScore:1}]);await expectState('');
+     await scenario([{...pending,date:movedDate,cancelled:true}]);await expectState('');
+     await scenario([pending],'finished');await expectState('');
+    }finally{
+     await p.evaluate(()=>{getCups=window.__smokeOriginalGetCups;delete window.__smokeOriginalGetCups;window.dispatchEvent(new Event('focus'));});
+    }
+    await setTime((calendar.dates[0]??Date.now())-dayMs);
     assert.equal(await cup.locator('.ue-dot').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');
     await p.locator('.utd-editorial-header').screenshot({path:join(out,'editorial-header-'+width+'-'+lang+'.png'),animations:'disabled'});
     writeFileSync(join(out,'editorial-header-'+width+'-'+lang+'.json'),JSON.stringify(geometry,null,2));
     console.log('Editorial geometry '+width+' '+lang+' '+JSON.stringify(g));
-    await p.clock.setFixedTime(new Date('2026-12-05T12:00:00+09:00'));
-    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    assert.equal(await cup.locator('.ue-dot').getAttribute('data-state'),'opening');
     // Both header dialogs must fill the visual viewport horizontally, not just their CSS width.
     const checkSheet=async(selector,kind)=>{
      const sheet=p.locator(selector);await visible(p,selector);
