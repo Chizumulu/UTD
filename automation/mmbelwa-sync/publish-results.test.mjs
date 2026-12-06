@@ -101,7 +101,7 @@ test('Dec 5 matchday audit uses registered fixture orientation and hides raw pos
  const row=report({homeTeam:'Chilumba Barracks FC',awayTeam:'Kapotolora FC',dateText:null,roundText:null,homeScore:2,awayScore:1},'FT NRFA Mmbelwa Cup\nChilumba Barracks FC 2-1 Kapotolora FC\nPrivateExample','1009');
  row.sourceTimestamp='2026-12-05T16:00:00Z';
  const audit=auditRegisteredMatchday(dec5Baseline(source),[row],now);
- assert.equal(audit.rows.length,8);
+ assert.equal(audit.rows.filter(r=>r.date==='2026-12-05').length,8);
  const result=audit.rows.find(r=>r.fixtureId==='mmbelwa-r1-3');
  assert.deepEqual(result.finalsFound[0].score,[1,2]);
  assert.equal(result.finalsFound[0].reason,'missing_exact_cup_heading');
@@ -168,4 +168,15 @@ test('observed December 5 result shapes preserve bracket orientation and only ad
  ]){
   assert.equal(preparePublication(source,[{...incorrect,latestObservation:{text:line}},records[1]],{now}).source,source);
  }
+});
+
+
+test('recent matchday audit includes the Dec 6 club fixture and its verified score',()=>{
+ const row=report();
+ const audit=auditRegisteredMatchday(source,[row],now);
+ const match=audit.rows.find(r=>r.fixtureId==='mmbelwa-r1-14');
+ assert.ok(match);
+ assert.deepEqual(match.finalsFound[0].score,[0,2]);
+ assert.equal(match.finalsFound[0].source,'1001');
+ assert.equal(auditRegisteredMatchday(source,[],now+9*86400000).rows.some(r=>r.fixtureId==='mmbelwa-r1-14'),false);
 });
