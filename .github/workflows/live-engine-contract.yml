@@ -1,0 +1,27 @@
+name: Live Engine 2.0 read-only contract audit
+on:
+  pull_request:
+    paths:
+      - 'automation/live-engine/**'
+      - '.github/workflows/live-engine-contract.yml'
+permissions:
+  contents: read
+concurrency:
+  group: live-engine-contract-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  contract:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Validate realtime projection and cursor handling
+        run: node --test automation/live-engine/*.test.mjs
+      - name: Inspect public OpenAPI contract
+        run: node automation/live-engine/contract-audit.mjs

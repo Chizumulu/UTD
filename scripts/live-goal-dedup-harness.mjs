@@ -20,7 +20,7 @@ export function createHarness(items=[]){
   resolveLeagueTeamNameEn:({name}={})=>/chihame/i.test(name??'')?HOME:/raiply/i.test(name??'')?AWAY:null,
   leagueTeamPairKey:(a,b)=>[a,b].sort().join('|'),
   leagueRosterSide:()=>null,
-  getCups:()=>[],mmbelwaClubLiveCache:[],
+  getCups:()=>[],mmbelwaClubLiveCache:[],liveEngine2Enabled:()=>false,
   chitekoConfirmedCupSide:n=>typeof n==='string'&&!/winner|\//i.test(n),
   kickoffUTCMillis:(d,t)=>Date.parse(d+'T'+t+':00+02:00'),
   cleanLeagueCommentary:s=>String(s??''),

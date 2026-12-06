@@ -806,12 +806,33 @@ try{
      const normal=measure(),last=parts.at(-1),before=b(last),title=b(parts[1]),old=last.style.transform;
      last.style.transform='translateX('+((title.left+title.right-before.left-before.right)/2)+'px)';
      const negative=measure();last.style.transform=old;
-     return {normal,negative:negative.violations,restored:measure()};
+     const restored=measure(),live=h.querySelector('.ue-live'),originalLive=live.getAttribute('data-live');
+     // The live status row is intentionally in normal flow. Check both CSS
+     // states in the same synchronous evaluation and restore the real state.
+     let inactive,active,hiddenRow,visibleRow,actualRow;
+     actualRow=b(live);
+     try{
+      live.dataset.live='false';inactive=measure();hiddenRow=b(live);
+      live.dataset.live='true';active=measure();visibleRow={...b(live),stripBottom:b(strip).bottom,headerBottom:b(h).bottom,headerLeft:b(h).left,headerRight:b(h).right};
+     }finally{
+      if(originalLive===null)live.removeAttribute('data-live');else live.setAttribute('data-live',originalLive);
+     }
+     return {normal,negative:negative.violations,restored,liveGeometry:{originalLive,inactive,active,hiddenRow,visibleRow,actualRow,restored:measure()}};
     });
     assert.deepEqual(geometry.normal.violations,[],JSON.stringify(geometry));
     assert.ok(geometry.negative.includes('top overlap'),'negative control failed');
     assert.deepEqual(geometry.restored,geometry.normal);
-    const g=geometry.normal;assert.equal(g.height,94,'default mobile header height');
+    const g=geometry.normal,lg=geometry.liveGeometry;
+    console.log('Editorial live header geometry '+width+' '+lang+' '+JSON.stringify({actual:g,live:lg}));
+    assert.equal(lg.inactive.height,94,'default mobile header height '+JSON.stringify(lg));
+    assert.equal(lg.hiddenRow.height,0,'inactive LIVE row occupies space');
+    assert.ok(lg.visibleRow.height>0&&lg.visibleRow.height<=24,'invalid LIVE row height '+JSON.stringify(lg.visibleRow));
+    assert.ok(Math.abs(lg.active.height-94-lg.visibleRow.height)<=0.5,'live header height '+JSON.stringify(lg));
+    assert.ok(Math.abs(lg.visibleRow.top-lg.visibleRow.stripBottom)<=0.5&&Math.abs(lg.visibleRow.bottom-lg.visibleRow.headerBottom)<=0.5&&lg.visibleRow.left>=lg.visibleRow.headerLeft-1&&lg.visibleRow.right<=lg.visibleRow.headerRight+1,'LIVE row geometry '+JSON.stringify(lg.visibleRow));
+    assert.deepEqual(lg.inactive.violations,[],'inactive header overflow');
+    assert.deepEqual(lg.active.violations,[],'active header overflow');
+    assert.ok(Math.abs(g.height-94-lg.actualRow.height)<=0.5,'actual header height '+JSON.stringify(lg));
+    assert.deepEqual(lg.restored,g,'LIVE state not restored');
     const shell=await p.evaluate(()=>{
      const style=document.getElementById('utdEditorialFullBleedStyles'),side=document.getElementById('appSidebar'),header=side.querySelector('.utd-editorial-header'),main=document.getElementById('mainContent');
      const box=e=>{const b=e.getBoundingClientRect();return {top:b.top,left:b.left,right:b.right,bottom:b.bottom,height:b.height,width:b.width};};
