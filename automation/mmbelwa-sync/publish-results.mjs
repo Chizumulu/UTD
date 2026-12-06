@@ -135,7 +135,9 @@ export function reconcileFinalIdentity(source,items){
 export function auditRegisteredMatchday(source,items,now=Date.now()){
  const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup'),registry=buildTeamRegistry();
  const fixtures=indexFixtures(cup,registry),{items:reconciled,recovered}=reconcileFinalIdentity(source,items);
- const rows=fixtures.filter(f=>f.round==='r1'&&f.fixture.date==='2026-12-05').map(f=>{
+ const today=new Date(now+7200000).toISOString().slice(0,10);
+ const oldest=new Date(now+7200000-7*86400000).toISOString().slice(0,10);
+ const rows=fixtures.filter(f=>/^\d{4}-\d{2}-\d{2}$/.test(f.fixture.date??'')&&f.fixture.date>=oldest&&f.fixture.date<=today).map(f=>{
   const matches=[];
   for(const [i,item] of items.entries())for(const [index,m] of (item?.structured?.matches??[]).entries()){
    if(!m||competitionGate(item,m))continue;
