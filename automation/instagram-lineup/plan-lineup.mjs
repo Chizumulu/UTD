@@ -14,7 +14,8 @@ export function matchFixture(data,post){
  const dates=[local.getUTCFullYear()-1,local.getUTCFullYear(),local.getUTCFullYear()+1].map(y=>y+'-'+date[1].padStart(2,'0')+'-'+date[2].padStart(2,'0')).filter(d=>Math.abs(Date.parse(d+'T12:00:00Z')-published.getTime())<=3*86400000);
  const isCup=/presidential\s*fa\s*cup|대통령배|FA\s*컵/i.test(caption);
  const isLeague=/NRFA\s*(?:리그\s*원|League\s*One|League\s*1)|NRFA\s*리그\s*1/i.test(caption);
- if(isCup===isLeague)throw Error('Ambiguous competition');
+ const isMmbelwa=/(?:m[’'ʼ]?mbelwa[\s_-]*cup|음벨와\s*컵|엠벨와\s*컵|음벨와\s*배)/i.test(caption);
+ if([isCup,isLeague,isMmbelwa].filter(Boolean).length!==1)throw Error('Ambiguous competition');
  const hits=[];
  function inspect(f,meta,h,a,hko,ako,date){
   if(f.forfeit||f.postponed||f.cancelled||f.movedToWeek!=null||['postponed','cancelled'].includes(f.status)||!dates.includes(date))return;
@@ -26,8 +27,12 @@ export function matchFixture(data,post){
   for(const [section,rounds] of Object.entries({roundsData:data.roundsData,scheduledRounds:data.scheduledRounds}))
    for(const [round,fixtures] of Object.entries(rounds??{}))for(const f of fixtures)inspect(f,{competition:'league',section,round,fixtureId:f.fixtureId},f.homeEn,f.awayEn,f.homeKo,f.awayKo,f.kickoffDate);
  }else{
-  const cup=data.cupTournaments?.find(c=>c.id==='faCup2627');
-  for(const [ri,r] of (cup?.rounds??[]).entries())for(const [mi,f] of (r.matches??[]).entries())inspect(f,{competition:'faCup2627',fixtureId:f.id??'round:'+ri+':match:'+mi,roundIndex:ri,matchIndex:mi},f.home,f.away,f.homeKo,f.awayKo,f.date);
+  const competition=isMmbelwa?'mmbelwaCup':'faCup2627';
+  const cups=(data.cupTournaments??[]).filter(c=>c.id===competition);
+  for(const cup of cups)for(const [ri,r] of (cup.rounds??[]).entries())for(const [mi,f] of (r.matches??[]).entries()){
+   if(isMmbelwa&&(!f.id||f.winnerSide||f.pso||f.homeScore!=null||f.awayScore!=null||f.canceled))continue;
+   inspect(f,{competition,fixtureId:f.id??'round:'+ri+':match:'+mi,roundIndex:ri,matchIndex:mi},f.home,f.away,f.homeKo,f.awayKo,f.date);
+  }
  }
  if(hits.length!==1)throw Error('Expected one matching fixture, found '+hits.length);
  return hits[0];
