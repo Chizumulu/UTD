@@ -46,7 +46,8 @@ test('FA Cup match requires unique dated fixture',()=>{
  const c={id:'faCup2627',rounds:[{matches:[{id:'cup-test',home:club,homeKo:'치주물루',away:'Test FC',awayKo:'테스트 FC',date:f.kickoffDate}]}]};
  const p={...post,caption:'#STARTING_XI FA컵\n'+(date.getUTCMonth()+1)+'월 '+date.getUTCDate()+'일\n🆚 테스트 FC'};
  assert.equal(matchFixture({...data,cupTournaments:[c]},p).fixtureId,'cup-test');
- c.rounds[0].matches.push({...c.rounds[0].matches[0]});
+ const matches=c.rounds.flatMap(r=>r.matches);
+ c.rounds.push({matches:matches.map(m=>({...m}))});
  assert.throws(()=>matchFixture({...data,cupTournaments:[c]},p));
 });
 test('OCR candidate requires 11 starters, corroboration and unique numbers',()=>{
@@ -145,4 +146,60 @@ test('manual lineup corrections only fill unknown slots with unique roster numbe
  assert.equal(fixed.state,'held');
  assert.doesNotMatch(lineupMessageValues(fixed)[2],/미확인/);
  assert.ok(applyApprovedLineup(source,{...fixed,state:'approved',approvedAt:new Date(now).toISOString()}).includes('announcedMatchLineups'));
+});
+
+
+test('Mmbelwa caption matches only a dated registered club fixture; rejects ambiguity and non-club matches',()=>{
+ const m={id:'mmbelwa-r1-14',home:'Chintheche United FC',homeKo:'친테체 유나이티드 FC',away:club,awayKo:'치주물루 유나이티드 FC',date:'2026-12-06'};
+ const cup={id:'mmbelwaCup',rounds:[{matches:[m]}]};
+ const d={...data,cupTournaments:[cup,{id:'faCup2627',rounds:[{matches:[{...m,id:'fa-other'}]}]}]};
+ const p={...post,id:'18000000000000199',caption:'#STARTING_XI M’mbelwa Cup\n12월 6일\n🆚 친테체 유나이티드 FC',timestamp:'2026-12-06T11:30:00Z'};
+ for(const name of ["M'mbelwa Cup","Mmbelwa Cup","음벨와컵","음벨와 컵"]){
+  const hit=matchFixture(d,{...p,caption:p.caption.replace('M’mbelwa Cup',name)});
+  assert.equal(hit.competition,'mmbelwaCup');assert.equal(hit.fixtureId,m.id);
+ }
+ assert.throws(()=>matchFixture(d,{...p,caption:p.caption+' FA Cup'}),/Ambiguous competition/);
+ assert.throws(()=>matchFixture(d,{...p,caption:p.caption.replace('친테체 유나이티드 FC','다른 구단')}));
+ for(const patch of [{id:null},{postponed:true},{winnerSide:'home'},{pso:'4:3'},{homeScore:1,awayScore:1},{away:'Other FC'}]){
+  const broken={...d,cupTournaments:[{...cup,rounds:[{matches:[{...m,...patch}]}]}]};
+  assert.throws(()=>matchFixture(broken,p));
+ }
+ assert.throws(()=>matchFixture({...d,cupTournaments:[{...cup,rounds:[{matches:[m,{...m}]}]}]},p));
+});
+
+test('Mmbelwa approved lineup persists separately without changing results or appearances',()=>{
+ const m={id:'mmbelwa-r1-14',home:'Chintheche United FC',homeKo:'친테체 유나이티드 FC',away:club,awayKo:'치주물루 유나이티드 FC',date:'2026-12-06'};
+ const fixtureSource=source+'\n;cupTournaments.splice(0,cupTournaments.length,...'+JSON.stringify([{id:'mmbelwaCup',rounds:[{matches:[m]}]}])+');\n';
+ const p={...post,id:'18000000000000199',caption:'#STARTING_XI 음벨와컵\n12월 6일\n🆚 친테체 유나이티드 FC',timestamp:'2026-12-06T11:30:00Z'};
+ const proposed=planLineup(fixtureSource,p,ocr);
+ assert.equal(proposed.competition,'mmbelwaCup');
+ assert.throws(()=>applyApprovedLineup(fixtureSource,proposed));
+ const approved={...proposed,state:'approved',approvedAt:'2026-12-06T11:42:00Z'};
+ const patched=applyApprovedLineup(fixtureSource,approved);
+ const after=runInNewContext(patched+'\n;({matchLineups,cupMatchLineups,announcedMatchLineups,cupTournaments})',{}, {timeout:3000});
+ const lineup=after.announcedMatchLineups['mmbelwaCup:mmbelwa-r1-14'];
+ assert.equal(lineup.starters.length,11);assert.equal(lineup.bench.length,3);
+ assert.equal(JSON.stringify(after.matchLineups),JSON.stringify(data.matchLineups));
+ assert.equal(JSON.stringify(after.cupMatchLineups),JSON.stringify(data.cupMatchLineups));
+ assert.equal(after.cupTournaments.find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches).find(f=>f.id===m.id).homeScore,undefined);
+ assert.equal(applyApprovedLineup(patched,approved),patched);
+ assert.throws(()=>applyApprovedLineup(fixtureSource,{...approved,fixtureId:'wrong'}));
+ assert.throws(()=>applyApprovedLineup(fixtureSource,{...approved,competition:'faCup2627'}));
+});
+
+
+test('two-striker profile retains 4-4-2 position order, rejects unsupported shapes and cross-formation conflicts',()=>{
+ const candidate={...card,layout:'two-striker-442',formation:'4-4-2'};
+ const result=validateCandidates({status:'candidates',candidates:[candidate]},data.squadData);
+ assert.equal(result.formation,'4-4-2');
+ assert.deepEqual(result.starters.map(p=>p.pos),['LS','RS','LM','LCM','RCM','RM','LB','LCB','RCB','RB','GK']);
+ assert.throws(()=>validateCandidates({status:'candidates',candidates:[{...candidate,formation:'3-5-2'}]},data.squadData));
+ assert.throws(()=>validateCandidates({status:'candidates',candidates:[candidate,card]},data.squadData),/Conflicting OCR layouts/);
+ const p=planLineup(source,post,{status:'candidates',candidates:[candidate]});
+ const approved={...p,state:'approved',approvedAt:new Date(now).toISOString()};
+ const patched=applyApprovedLineup(source,approved);
+ const stored=Object.values(runInNewContext(patched+'\n;announcedMatchLineups',{}, {timeout:3000}))[0];
+ assert.equal(stored.formation,'4-4-2');
+ assert.equal(stored.starters.find(x=>x.pos==='RS').number,p.starters[1].number);
+ assert.throws(()=>applyApprovedLineup(source,{...approved,formation:'4-2-3-1'}),/position ordering/);
 });

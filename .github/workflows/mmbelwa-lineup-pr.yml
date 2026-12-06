@@ -1,0 +1,74 @@
+name: Mmbelwa lineup regression
+on:
+  pull_request:
+    paths:
+      - 'automation/instagram-lineup/**'
+      - 'automation/scorer-approval/worker.js'
+      - 'app.js'
+      - '.github/workflows/mmbelwa-lineup-pr.yml'
+permissions:
+  contents: read
+concurrency:
+  group: mmbelwa-lineup-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Check script syntax
+        run: |
+          node --check app.js
+          node --check automation/instagram-lineup/plan-lineup.mjs
+          node --check automation/instagram-lineup/apply-lineup.mjs
+          node --input-type=module --check < automation/scorer-approval/worker.js
+      - name: Offline lineup regression
+        run: |
+          node --test automation/instagram-lineup/integration.test.mjs
+          python3 automation/instagram-lineup/test-variable-bench.py
+
+  incident-preview:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/mmbelwa-instagram-lineup'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Pull validated OCR image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker pull ghcr.io/chizumulu/utd-lineup-ocr@sha256:5eaccc20759897ffbb1c81a357528d7b56f7388baea48aca3eac689797284e24
+      - name: Read-only official Chintheche lineup incident replay
+        env:
+          UTD_INSTAGRAM_TOKEN: ${{ secrets.UTD_INSTAGRAM_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/lineup-incident"
+          docker run --rm \
+            -e UTD_INSTAGRAM_TOKEN \
+            -e LINEUP_PREVIEW_OUTPUT=/incident-output \
+            -v "$RUNNER_TEMP/lineup-incident:/incident-output" \
+            -v "$GITHUB_WORKSPACE:/workspace:ro" \
+            ghcr.io/chizumulu/utd-lineup-ocr@sha256:5eaccc20759897ffbb1c81a357528d7b56f7388baea48aca3eac689797284e24 \
+            node automation/instagram-lineup/preview-chintheche-incident.mjs
+      - name: Preserve public card and OCR evidence even on recognition failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chintheche-lineup-incident-evidence
+          path: ${{ runner.temp }}/lineup-incident/
+          if-no-files-found: warn
+          retention-days: 3
