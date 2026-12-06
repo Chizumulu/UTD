@@ -91,9 +91,11 @@ test('Mmbelwa live adapter uses exact club fixture, explicit cup, date, round an
  const raw={homeTeam:'Chizumulu United',awayTeam:'Chintheche United',roundText:'Round 1',dateText:f.date,status:'live',homeScore:1,awayScore:0,minute:20,events:[{type:'goal',team:'Chizumulu United',minuteText:'20',players:[{name:'Player A',role:'scorer'}]}]};
  const item=(m=raw,competition={code:'mmbelwa_cup'},sourceTimestamp='2026-12-06T13:19:00Z')=>({sourceTimestamp,structured:{competition,matches:[m]}});
  const select=items=>liveAdapter.selectMmbelwaClubLive(items,fixtures,now);
+ const uniqueFixtures=liveAdapter.mmbelwaClubLiveFixtures([{id:'mmbelwaCup',rounds:[{labelEn:'Round 1',matches:[f]}]}]);
  for(const roundText of ['first round','1st round','R1',null,undefined]){
-  assert.equal(select([item({...raw,roundText})]).length,1,'observed round alias or unique missing round');
+  assert.equal(liveAdapter.selectMmbelwaClubLive([item({...raw,roundText})],uniqueFixtures,now).length,1,'observed round alias or unique missing round: '+roundText);
  }
+ assert.equal(select([item({...raw,roundText:null})]).length,0,'duplicate protected or unknown-time fixture makes a missing round ambiguous');
  for(const dateText of ['6 December 2026','Sun 06-12-2026','Sunday, 6 December 2026']){
   assert.equal(select([item({...raw,dateText})]).length,1);
  }
