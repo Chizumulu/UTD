@@ -1,0 +1,32 @@
+name: Mmbelwa lineup regression
+on:
+  pull_request:
+    paths:
+      - 'automation/instagram-lineup/**'
+      - 'automation/scorer-approval/worker.js'
+      - 'app.js'
+      - '.github/workflows/mmbelwa-lineup-pr.yml'
+permissions:
+  contents: read
+concurrency:
+  group: mmbelwa-lineup-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Check script syntax
+        run: |
+          node --check app.js
+          node --check automation/instagram-lineup/plan-lineup.mjs
+          node --check automation/instagram-lineup/apply-lineup.mjs
+          node --input-type=module --check < automation/scorer-approval/worker.js
+      - name: Offline lineup regression
+        run: node --test automation/instagram-lineup/integration.test.mjs
