@@ -6358,7 +6358,7 @@
         const canOpen = !!(m.roundKey && isMatchDetailAvailable(m.roundKey, m.oppKo, m.forfeit));
         const detailHint = isKorean ? '경기 상세보기' : 'Match details';
         const openAttrs = isCup
-          ? ` is-clickable" role="button" tabindex="0" title="${detailHint}" aria-label="${escapeHtml(oppName + ' ' + scoreText + ' ' + detailHint)}" data-home-recent-cup="${recent.indexOf(m)}"`
+          ? ` is-clickable" role="button" tabindex="0" title="${detailHint}" aria-label="${escapeHtml(oppName + ' ' + scoreText + ' ' + detailHint)}" data-home-recent-cup="${recent.indexOf(m)}`
           : canOpen
           ? ` is-clickable" role="button" tabindex="0" title="${detailHint}" aria-label="${oppName} ${m.myGoals}-${m.oppGoals} ${detailHint}" onclick="openMatchDetail('${m.roundKey}', ${roundKeyPos(m.roundKey)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMatchDetail('${m.roundKey}', ${roundKeyPos(m.roundKey)});}`
           : '';
