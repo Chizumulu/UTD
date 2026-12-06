@@ -220,3 +220,59 @@ export function createRealtimeTransport({fetcher=globalThis.fetch,Socket=globalT
   stop(){active=false;generation++;ready=false;board=null;clear();close();failures=0;},
   poll,get connected(){return ready;},get board(){return board;}};
 }
+
+// Same fixture in the scheduled and result collections is one identity.
+// A result/forfeit/ambiguity must always prevent an unverified live overlay.
+export function registeredFixtures({scheduled={},results={},cups=[],teamNames={},kickoff}){
+ const ids=new Map(Object.entries(teamNames).map(([id,name])=>[name,id])),out=new Map(),blocked=new Set();
+ const add=(m,code,home,away,date,time,round,rawId)=>{
+  if(!rawId||!ids.has(home)||!ids.has(away)||home===away||!day(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time||''))return;
+  const id=code+':'+rawId,k=kickoff(date,time);
+  const f={id,rawId,competitionCode:code,homeName:home,awayName:away,homeTeamId:ids.get(home),awayTeamId:ids.get(away),
+   date,kickoff:k,round:round||null,completed:m.homeScore!=null||m.awayScore!=null||!!m.winnerSide||!!m.pso,
+   forfeit:!!m.forfeit,postponed:!!m.postponed,cancelled:!!(m.cancelled||m.canceled)};
+  if(!Number.isFinite(k))return;
+  const old=out.get(id);
+  if(old&&(old.date!==f.date||old.kickoff!==k||old.homeName!==home||old.awayName!==away))blocked.add(id);
+  out.set(id,old?{...f,completed:f.completed||old.completed,forfeit:f.forfeit||old.forfeit,postponed:f.postponed||old.postponed,cancelled:f.cancelled||old.cancelled}:f);
+ };
+ for(const src of [scheduled,results])for(const rows of Object.values(src||{}))if(Array.isArray(rows))for(const m of rows){
+  if(!m||m.movedToWeek||m.byeKo||m.byeEn)continue;
+  add(m,COMPETITIONS.league,m.homeEn,m.awayEn,m.kickoffDate,m.kickoffTime,null,m.fixtureId);
+ }
+ for(const c of cups||[])if(['faCup2627','mmbelwaCup'].includes(c.id))for(const r of c.rounds||[])for(const m of r.matches||[]){
+  if(!m||![m.home,m.away].some(x=>ids.get(x)===club))continue;
+  add(m,COMPETITIONS[c.id],m.home,m.away,m.date,m.time,r.labelEn,m.id);
+ }
+ return [...out.values()].map(f=>blocked.has(f.id)?{...f,cancelled:true}:f);
+}
+export function boardDisplayRows(board,fixtures,now=Date.now()){
+ const byId=new Map(fixtures.map(f=>[f.id,f]));
+ return projectBoard(board,fixtures,now).map(p=>{
+  const f=byId.get(p.fixtureId),details=displayEvents(p);
+  const cupId=p.competitionCode===COMPETITIONS.league?null:p.competitionCode===COMPETITIONS.faCup2627?'faCup2627':'mmbelwaCup';
+  return {...details,matchId:p.matchId,fixtureId:f.rawId,cupId,kickoff:f.kickoff,sourceAt:Date.parse(p.lastSeenAt),lastSeenAt:p.lastSeenAt,
+   homeTeam:{id:f.homeTeamId,name:f.homeName},awayTeam:{id:f.awayTeamId,name:f.awayName},score:p.score,status:p.status,
+   minute:p.minuteText||p.minute,stale:p.liveness==='stale',ended:p.liveness==='finished'};
+ });
+}
+// Board rows replace only matched, no-newer legacy display rows. Preserve
+// commentary text and translated posts, and prefer legacy on conflicting score.
+export function mergeDisplayRows(legacy,boardRows,identity){
+ const out=new Map((legacy||[]).map(r=>[identity(r),r]));
+ for(const r of boardRows||[]){
+  const k=identity(r),old=out.get(k);
+  if(!k)continue;
+  if(old){
+   if(old.ended&&!r.ended||old.status==='full_time'&&!r.ended)continue;
+   const t=Date.parse(old.lastSeenAt||'')||old.sourceAt||0;
+   if(t>r.sourceAt)continue;
+   const same=old.score?.home===r.score.home&&old.score?.away===r.score.away;
+   if(!same&&(!t||t===r.sourceAt))continue;
+   // Avoid replacing known names/comments with incomplete event detail.
+   out.set(k,{...old,...r,goals:same&&r.goals.length<(old.goals||[]).length?old.goals:r.goals,
+    events:same&&r.events.length<(old.events||[]).length?old.events:r.events,commentary:old.commentary});
+  }else out.set(k,r);
+ }
+ return [...out.values()];
+}

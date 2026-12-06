@@ -84,3 +84,22 @@ test('fallback cursor and scoreboard are bounded and share concurrent fetch',asy
  tr.start();const [a,b]=await Promise.all([tr.poll(),tr.poll()]);assert.deepEqual(a,b);assert.equal(urls.length,2);
  assert.equal(await tr.poll(),null);tr.stop();
 });
+
+import {registeredFixtures,boardDisplayRows,mergeDisplayRows} from './realtime-core.mjs';
+test('site registration retains completed protection and keeps competitions separate',()=>{
+ const teamNames={[a.id]:a.name,[b.id]:b.name},league={fixtureId:'l1',homeEn:a.name,awayEn:b.name,kickoffDate:f.date,kickoffTime:'15:00'};
+ const cup={id:'faCup2627',rounds:[{labelEn:'First Round – Regional',matches:[{id:'c1',home:a.name,away:b.name,date:f.date,time:'15:00'}]}]};
+ const fixtures=registeredFixtures({scheduled:{r:[league]},results:{r:[{...league,homeScore:2,awayScore:0}]},cups:[cup],teamNames,kickoff:()=>kickoff});
+ assert.equal(fixtures.length,2);assert.ok(fixtures.find(x=>x.rawId==='l1').completed);
+ const fa={...m,competition:{code:COMPETITIONS.faCup2627}};
+ const rows=boardDisplayRows(board([fa]),fixtures,now);
+ assert.equal(rows.length,1);assert.equal(rows[0].cupId,'faCup2627');assert.equal(rows[0].fixtureId,'c1');
+ assert.equal(boardDisplayRows(board([{...fa,competition:{code:COMPETITIONS.league}}]),fixtures,now).length,0);
+});
+test('merge keeps commentary and rejects equally timed contradictory score',()=>{
+ const legacy={key:'a',score:{home:1,away:0},sourceAt:now,commentary:['original'],goals:[],events:[]};
+ const row={...legacy,score:{home:2,away:0},goals:[],events:[],sourceAt:now};
+ assert.equal(mergeDisplayRows([legacy],[row],r=>r.key)[0],legacy);
+ const newer={...row,sourceAt:now+1,commentary:undefined};
+ assert.deepEqual(mergeDisplayRows([legacy],[newer],r=>r.key)[0].commentary,['original']);
+});
