@@ -1,3 +1,4 @@
+import {reconcileMatchdaySchedules} from './matchday-schedule.mjs';
 import {explicitRescheduleEvidence} from '../cup-sync/delayed-fixture-recovery.mjs';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -267,7 +268,7 @@ function collectVerifiedReschedules(source,items,{now}){
  }
  return {trusted,recoveries};
 }
-export function preparePublication(source,items,{history=new Set(),now=Date.now()}={}){
+function prepareResultsPublication(source,items,{history=new Set(),now=Date.now()}={}){
  const trusted=new Set();
  const reconciled=reconcileFinalIdentity(source,items);
  const official=reconcileOfficialNotices(source,reconciled.items,{now});
@@ -308,6 +309,14 @@ export function preparePublication(source,items,{history=new Set(),now=Date.now(
  return {decision:'publishable',source:updated,fields};
 }
 
+// Reuse the existing bounded collection and serialized data.js publication.
+export function preparePublication(source,items,options={}){
+ const schedules=reconcileMatchdaySchedules(source,items,options);
+ const results=prepareResultsPublication(schedules.source,items,options);
+ if(!schedules.fields.length)return {...results,matchdayAudit:schedules.audits,matchdayHeld:schedules.held};
+ return {decision:'publishable',source:results.source,fields:[...schedules.fields,...results.fields],matchdayAudit:schedules.audits,matchdayHeld:schedules.held,resultDecision:results.decision};
+}
+
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const apply=process.argv.includes('--apply');
  if(apply&&!process.env.RUNNER_TEMP)throw Error('Publication requires the workflow runner');
@@ -330,7 +339,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
    console.log(JSON.stringify({event:'nrfa_results_notice_audit',notices:noticeAudit.audit,superseded:noticeAudit.superseded}));
   }
   const result=preparePublication(source,items,{history});
-  console.log(JSON.stringify({decision:result.decision,reason:result.reason,pages:collection.pages.length,items:items.length,fields:result.fields}));
+  console.log(JSON.stringify({decision:result.decision,reason:result.reason,pages:collection.pages.length,items:items.length,fields:result.fields,matchdayAudit:result.matchdayAudit,matchdayHeld:result.matchdayHeld,resultDecision:result.resultDecision}));
   try{console.log(JSON.stringify({event:'mmbelwa_publication_diagnostics',...publicationDiagnostics(source,items)}));
    console.log(JSON.stringify({event:'mmbelwa_registered_matchday_audit',...auditRegisteredMatchday(source,items)}));
    if(result.decision==='publishable'){
