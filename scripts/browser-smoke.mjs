@@ -811,7 +811,27 @@ try{
     assert.deepEqual(geometry.normal.violations,[],JSON.stringify(geometry));
     assert.ok(geometry.negative.includes('top overlap'),'negative control failed');
     assert.deepEqual(geometry.restored,geometry.normal);
-    const g=geometry.normal;assert.equal(g.height,94,'default mobile header height');
+    const g=geometry.normal;
+    // The existing LIVE row is intentionally shown during a real match.
+    // Verify the two layout contracts independently rather than relying on runner wall time.
+    const liveGeometry=await p.locator('.utd-editorial-header').evaluate(h=>{
+     const row=h.querySelector('.ue-live'),old=row.dataset.live;
+     const rect=e=>e.getBoundingClientRect();
+     const read=()=>({height:rect(h).height,rowHeight:rect(row).height,top:rect(h.querySelector('.ue-top')).height,strip:rect(h.querySelector('.ue-strip')).height,visible:getComputedStyle(row).display!=='none',width:rect(row).width,headerWidth:rect(h).width});
+     const observed=read();
+     try{row.dataset.live='false';const idle=read();row.dataset.live='true';const live=read();return {observed,idle,live};}
+     finally{if(old===undefined)delete row.dataset.live;else row.dataset.live=old;}
+    });
+    assert.equal(liveGeometry.idle.height,94,'default mobile header height');
+    assert.equal(liveGeometry.idle.rowHeight,0,'hidden LIVE row must consume no space');
+    assert.equal(liveGeometry.live.height,110,'live mobile header height');
+    assert.equal(liveGeometry.live.rowHeight,16,'visible LIVE row height');
+    assert.equal(liveGeometry.live.width,liveGeometry.live.headerWidth,'LIVE row width');
+    for(const mode of [liveGeometry.idle,liveGeometry.live]){
+     assert.equal(mode.top,52,'header top height');assert.equal(mode.strip,42,'header navigation height');
+    }
+    assert.equal(liveGeometry.observed.height,liveGeometry.observed.visible?110:94,'observed header height');
+    console.log('Editorial idle/live geometry '+width+' '+lang+' '+JSON.stringify(liveGeometry));
     const shell=await p.evaluate(()=>{
      const style=document.getElementById('utdEditorialFullBleedStyles'),side=document.getElementById('appSidebar'),header=side.querySelector('.utd-editorial-header'),main=document.getElementById('mainContent');
      const box=e=>{const b=e.getBoundingClientRect();return {top:b.top,left:b.left,right:b.right,bottom:b.bottom,height:b.height,width:b.width};};
