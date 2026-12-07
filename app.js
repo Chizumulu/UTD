@@ -22849,7 +22849,13 @@
     const unknownTotal = unknown.length + unrecorded;
     const h1 = known.filter(g => g.min.half === 1).length;
     const h2 = known.filter(g => g.min.half === 2).length;
-    const oppKnownZero = oppTotal === 0;
+    // Opponent minutes may be recorded without any opponent player identity.
+    const oppMinutes = options.cup && Array.isArray(options.opponentGoalMinutes) &&
+      options.opponentGoalMinutes.length <= (oppTotal ?? 0)
+      ? options.opponentGoalMinutes.filter(v => /^\d{1,3}(?:\s*\+\s*\d{1,2})?$/.test(String(v))).map(mcParseMinute).filter(Boolean).sort((a,b)=>a.key-b.key) : [];
+    const oppUnknown = Math.max(0, (oppTotal ?? 0) - oppMinutes.length);
+    const oppHalvesKnown = oppTotal !== null && oppUnknown === 0;
+    const oppHalf = half => oppMinutes.filter(m => m.half === half).length;
 
     // --- 교체 (같은 포지션의 나가는 선수 ↔ 들어오는 선수를 순서대로 짝지음) ---
     const outsByPos = {};
@@ -22879,7 +22885,7 @@
     const ourName = isKo ? '치주물루' : 'Chizumulu';
     const star = unknownTotal > 0 ? '*' : '';
     // 시간이 확인된 우리 골이 하나도 없는데 미상 골만 있으면 0으로 보이지 않게 "?"로 표시
-    const halfScore = (n) => `${(n === 0 && unknownTotal > 0 && !known.length) ? '?' : n + star} : ${oppKnownZero ? 0 : '?'}`;
+    const halfScore = (n, half) => `${(n === 0 && unknownTotal > 0 && !known.length) ? '?' : n + star} : ${oppHalvesKnown ? oppHalf(half) : '?'}`;
     let halvesHtml = '';
     if (rm) {
       const notes = [];
@@ -22887,7 +22893,7 @@
         notes.push(isKo ? `* 득점 시간 미상 ${unknownTotal}골은 전·후반 집계에서 제외`
                         : `* ${unknownTotal} goal${unknownTotal > 1 ? 's' : ''} with no recorded minute are not counted in the halves`);
       }
-      if (!oppKnownZero) {
+      if (!oppHalvesKnown) {
         notes.push(isKo ? '? 상대 득점은 시간 기록이 없어 전·후반을 나눌 수 없음'
                         : '? Opponent goals have no recorded minutes, so halves cannot be split');
       }
@@ -22896,8 +22902,8 @@
           <div class="mcenter-card-title">${isKo ? '전·후반 결과' : 'Result by Half'}</div>
           <div class="mcenter-legend">${ourName} : ${opponentName}</div>
           <div class="mcenter-halves">
-            <div class="mcenter-half"><span class="mcenter-half-lbl">${isKo ? '전반' : '1st half'}</span><span class="mcenter-half-score">${halfScore(h1)}</span></div>
-            <div class="mcenter-half"><span class="mcenter-half-lbl">${isKo ? '후반' : '2nd half'}</span><span class="mcenter-half-score">${halfScore(h2)}</span></div>
+            <div class="mcenter-half"><span class="mcenter-half-lbl">${isKo ? '전반' : '1st half'}</span><span class="mcenter-half-score">${halfScore(h1, 1)}</span></div>
+            <div class="mcenter-half"><span class="mcenter-half-lbl">${isKo ? '후반' : '2nd half'}</span><span class="mcenter-half-score">${halfScore(h2, 2)}</span></div>
             <div class="mcenter-half mcenter-half-ft"><span class="mcenter-half-lbl">${isKo ? '최종' : 'Full time'}</span><span class="mcenter-half-score">${oursTotal} : ${oppTotal}</span></div>
           </div>
           ${notes.length ? `<div class="mcenter-note">${notes.join('<br>')}</div>` : ''}
@@ -22952,10 +22958,19 @@
     const groupHtml = (label, rows) => rows
       ? `<div class="mcenter-group"><div class="mcenter-group-lbl">${label}</div><ol class="mcenter-tl">${rows}</ol></div>` : '';
 
-    const firstRows = known.filter(g => g.min.half === 1).map(goalRow).join('')
-      + subEvents.filter(e => e.half === 1).map(subRow).join('');
-    const secondRows = known.filter(g => g.min.half === 2).map(goalRow).join('')
-      + subEvents.filter(e => e.half === 2).map(subRow).join('');
+    const opponentGoalRow = m => `
+      <li class="mcenter-ev mcenter-ev-opp">
+        <span class="mcenter-min">${m.label}</span>
+        <span class="mcenter-ev-ic">${svgIcon('ball')}</span>
+        <span class="mcenter-ev-body"><span class="mcenter-muted">${opponentName} · ${isKo ? '득점 (득점자 미상)' : 'Goal (scorer unknown)'}</span></span>
+      </li>`;
+    const halfRows = half => [
+      ...known.filter(g => g.min.half === half).map(g => ({key:g.min.key,html:goalRow(g)})),
+      ...oppMinutes.filter(m => m.half === half).map(m => ({key:m.key,html:opponentGoalRow(m)})),
+      ...subEvents.filter(e => e.half === half).map(e => ({key:e.minute?.key ?? Infinity,html:subRow(e)}))
+    ].sort((a,b)=>a.key-b.key).map(e=>e.html).join('');
+    const firstRows = halfRows(1);
+    const secondRows = halfRows(2);
     let unknownRows = unknown.map(goalRow).join('')
       + subEvents.filter(e => e.half === 0).map(subRow).join('');
     if (unrecorded > 0) {
@@ -22966,11 +22981,11 @@
           <span class="mcenter-ev-body"><span class="mcenter-muted">${isKo ? `득점자 미기록 ${unrecorded}골` : `${unrecorded} goal${unrecorded > 1 ? 's' : ''} without a recorded scorer`}</span></span>
         </li>`;
     }
-    const oppRows = (oppTotal > 0)
+    const oppRows = (oppUnknown > 0)
       ? `<li class="mcenter-ev mcenter-ev-opp">
           <span class="mcenter-min">–</span>
           <span class="mcenter-ev-ic">${svgIcon('ball')}</span>
-          <span class="mcenter-ev-body"><span class="mcenter-muted">${options.cup && options.opponentScorers && options.opponentScorers !== '없음' ? `${opponentName}: ${renderScorerNamesHtml(options.opponentScorers, isKo)}` : (isKo ? `${opponentName} 득점 ${oppTotal}골 (시간·득점자 기록 없음)` : `${opponentName}: ${oppTotal} goal${oppTotal > 1 ? 's' : ''} (no minute or scorer recorded)`)}</span></span>
+          <span class="mcenter-ev-body"><span class="mcenter-muted">${options.cup && options.opponentScorers && options.opponentScorers !== '없음' ? `${opponentName}: ${renderScorerNamesHtml(options.opponentScorers, isKo)}` : (isKo ? `${opponentName} 득점 ${oppUnknown}골 (시간·득점자 기록 없음)` : `${opponentName}: ${oppUnknown} goal${oppUnknown > 1 ? 's' : ''} (no minute or scorer recorded)`)}</span></span>
         </li>` : '';
 
     // 0~90분 위에 골 위치를 찍는 막대 (장식용, 같은 정보가 아래 목록에 글로 있음)
@@ -23147,7 +23162,7 @@
     const awards = played && typeof cupMotmNumbers === 'function'
       ? cupMotmNumbers(match.cupId, official?.fixtureId ?? fixture.id, key) : [];
     const center = renderMatchCenterSection(null, lineup, escapeHtml(isKorean ? opponentKo : opponentEn),
-      played ? ownScore + ' : ' + oppScore : '', { cup: true, awards, opponentScorers: oppScorers });
+      played ? ownScore + ' : ' + oppScore : '', { cup: true, awards, opponentScorers: oppScorers, opponentGoalMinutes: fixture.opponentGoalMinutes });
     return `<section class="cup-match-lineup">
       <div class="lineup-formation-tag">${escapeHtml(source.formation || '')}${manual ? '' : (isKorean ? ' · 공식 발표' : ' · Official lineup')}</div>
       ${buildMatchAssistSummary(lineup)}
