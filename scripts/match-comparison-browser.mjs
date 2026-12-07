@@ -188,10 +188,14 @@ try {
     const detail = page.locator('#matchDetailModal');
     await detail.waitFor({state:'visible'});
     assert.match(await detail.locator('.fixture-info-score strong').innerText(), /1\s*:\s*4/);
-    const lineup = detail.locator('.is-official-lineup');
+    const lineup = detail.locator('.match-detail-layout');
     await lineup.waitFor({state:'visible'});
-    assert.match(await lineup.innerText(), /4-4-2/);
-    assert.equal(await lineup.locator('.nmp-slot,.nmp-chip').count() >= 11, true);
+    assert.match(await detail.locator('.lineup-formation-tag').innerText(), /4-4-2/);
+    await lineup.locator('.lineup-view-btn[data-lineup-mode="pitch"]').click();
+    assert.equal(await lineup.locator('.lineup-field .pp-card:not(.pp-card-in)').count(), 11);
+    await lineup.locator('.lineup-view-btn[data-lineup-mode="list"]').click();
+    await lineup.locator('.lineup-pitch').waitFor({state:'visible'});
+    await lineup.locator('.lineup-view-btn[data-lineup-mode="pitch"]').click();
     assert.ok(await detail.locator('.fixture-info-goal-row').count() > 0, 'Stored cup scorers should be visible');
     await page.screenshot({path:`compare-results/home-recent-cup-${width}.png`,animations:'disabled'});
     await page.close();

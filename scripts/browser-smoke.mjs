@@ -1294,9 +1294,15 @@ try{
      for(const item of real){
       await p.locator('#cupViewContent .cup-chip[onclick*="'+item.cup+'"]').click();
       await p.locator('#cupTabsWrap [data-cup-tab="about"]').click();
-      const btn=p.locator('#cupViewContent .cup-mymatch [data-cup-league-action="info"][data-cup-id="'+item.cup+'"]').first();
-      await btn.waitFor({state:'visible'});
-      await btn.click();
+      // Select the registered round explicitly: the first card can advance
+      // to the next round after a result is published.
+      await p.evaluate(({cup,id})=>{
+       const c=getCups().find(x=>x.id===cup);
+       const r=c.rounds.find(x=>id==='mmbelwa-r1'?x.labelEn==='Round 1':/First Round.*Regional/i.test(x.labelEn));
+       const m=r?.matches.find(x=>isMyTeamName(x.home,x.homeKo)||isMyTeamName(x.away,x.awayKo));
+       if(!m)throw Error('Missing registered club fixture for '+id);
+       openCupLinkedFixture(c,r,m);
+      },item);
       await verify(item[lang],theme,item.id,2);
      }
      // Real FA play-off verified 0:3 score and unchanged advancing team.
@@ -1473,7 +1479,23 @@ try{
     await dismiss(p);
     await visible(p,'#nmCupPanel.nmc-dual:not(.nmc-live-feed)');
     await p.evaluate(async()=>{await document.fonts.ready;});
-    const expected=lang==='ko'?'친테체 UTD':'Chintheche UTD';
+    // Check the abbreviation independently of the currently selected round.
+    const abbreviations=await p.evaluate(()=>[nmcCompactOpponent('친테체 유나이티드'),nmcCompactOpponent('Chintheche United')]);
+    assert.deepEqual(abbreviations,['친테체 UTD','Chintheche UTD']);
+    const expected=await p.evaluate(lang=>{
+     const c=getCups().find(x=>x.id==='mmbelwaCup');
+     const next=listMyCupFixtures(c)[0];
+     let name;
+     if(next)name=lang==='ko'?next.oppKo:next.oppEn;
+     else {
+      const m=nmcMyMatches(c).find(({m})=>m.home&&m.away&&m.homeScore==null&&m.awayScore==null&&!cupWinnerSide(m)&&!m.date)?.m;
+      if(!m)throw Error('No registered next cup opponent');
+      const home=isMyTeamName(m.home,m.homeKo);
+      name=lang==='ko'?(home?m.awayKo:m.homeKo):(home?m.away:m.home);
+     }
+     name=String(name||'').replace(/\s+FC$/i,'').replace(/유나이티드/g,'UTD').replace(/\bUnited\b/gi,'UTD');
+     return lang==='en'&&!/\bUTD\b/.test(name)?name.split(/\s+/)[0]:name;
+    },lang);
     await p.waitForFunction(()=>Array.from(document.querySelectorAll('#nmCupPanel img.nmc-logo')).every(i=>i.complete),null,{timeout:20000});
     const actual=await measure();report.actual=actual;
     if(mobile){
