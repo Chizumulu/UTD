@@ -43,8 +43,9 @@ export function resolveCupParticipants(cup){
   for(const side of ['home','away']){
    const prior=winners.get(f[side+'WinnerOf']);
    if(prior&&(!f[side]||/\bwinner\b|\btbd\b|\//i.test(f[side])))f[side]=prior;
+   else if(f[side+'WinnerOf']&&(!prior||normalizeTeam(f[side])!==normalizeTeam(prior)))f.resultMatchBlocked=true;
   }
-  if(!f.id||f.postponed)continue;
+  if(!f.id||f.postponed||f.resultMatchBlocked)continue;
   const a=f.homeScore,b=f.awayScore;
   const valid=Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>=0&&b>=0;
   let side=valid?(a>b?'home':b>a?'away':null):null;
@@ -53,6 +54,10 @@ export function resolveCupParticipants(cup){
   if(side&&f[side]&&!/\bwinner\b|\btbd\b|\//i.test(f[side]))winners.set(f.id,f[side]);
  }
  return resolved;
+}
+// Bounded diagnostic fields only; no full post, player information or API secrets.
+export function faResultDiagnostics(items){
+ return (items??[]).flatMap(item=>(item?.structured?.matches??[]).map((m,index)=>({m,index})).filter(({m})=>m&&[item?.structured?.competition?.code,m.competitionCode,m.competition,item?.latestObservation?.text].some(v=>/presidential[\\s_-]*fa[\\s_-]*cup/i.test(String(v??'')))).map(({m,index})=>({source:item.rawUpdateId,index,home:m.homeTeam??null,away:m.awayTeam??null,round:m.roundText??null,date:m.dateText??null,status:m.status??null,score:[m.homeScore??null,m.awayScore??null],pso:m.pso??null,competition:m.competitionCode??item.structured.competition?.code??null}))).slice(0,100);
 }
 export function venueRegistry(source){
  const ast=parse(source,{ecmaVersion:'latest'});
@@ -89,7 +94,7 @@ const input=JSON.parse(fs.readFileSync(process.env.API_PATH||'work/cup-api.json'
 if(!Array.isArray(input.items))throw Error('Invalid API response');
 const source=fs.readFileSync(path,'utf8');
 const result=syncCup(source,input.items);
-console.log(JSON.stringify({schedule:result.schedule,results:result.results},null,2));
+console.log(JSON.stringify({schedule:result.schedule,results:result.results,faResultDiagnostics:faResultDiagnostics(input.items)},null,2));
 if(process.env.DRY_RUN!=='false')process.exit(0);
 fs.writeFileSync(path,result.source);
 fs.writeFileSync('automation/cup-sync/cup-snapshot.json',JSON.stringify(result.cup,null,2)+'\n');
