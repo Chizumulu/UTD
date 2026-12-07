@@ -4,6 +4,7 @@ import {parse} from 'acorn';
 import {planSchedule} from './plan-schedule.mjs';
 import {planResults} from './plan-results.mjs';
 import {planCupScorers} from './plan-scorers.mjs';
+import {faResultDiagnostics} from './sync-cup.mjs';
 const prop=(n,k)=>n?.properties?.find(p=>(p.key.name??p.key.value)===k)?.value;
 function locate(source){
  const tree=parse(source,{ecmaVersion:'latest'});
@@ -46,5 +47,5 @@ source=apply(source,schedule.proposals);
 const results=planResults(items,locate(source).cup);
 source=apply(source,results.proposals);
 const scorers=planCupScorers(items,locate(source).cup);
-console.log(JSON.stringify({schedule,results,scorers,changed:source!==original,dryRun:!args.includes('--apply')},null,2));
+console.log(JSON.stringify({schedule,results,scorers,faResultDiagnostics:faResultDiagnostics(items),changed:source!==original,dryRun:!args.includes('--apply')},null,2));
 if(args.includes('--apply')&&source!==original)fs.writeFileSync('data.js',source);
