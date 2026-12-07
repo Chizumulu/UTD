@@ -230,10 +230,10 @@ assert.equal(bluePreview.proposals[0].winner,null);
 const blueWrong=structuredClone(blueSport);blueWrong.sourceTimestamp='2026-12-07T16:00:00Z';
 assert.equal(planResults([blueWrong],resolveCupParticipants(locate(recoverySource).cup),{now:Date.parse('2026-12-07T18:00:00Z')}).proposals.length,0);
 
-// The result lines and timestamps were observed in API 726/732; the compound
-// hashtag is a synthetic control for explicit competition proof.
-const observedFT={rawUpdateId:726,sourceTimestamp:'2026-12-06T15:17:32.000Z',latestObservation:{text:'Brazil Vuwa 3-3 Blue Sport\n#NRFAPresidentialFACup'},structured:{competition:{code:null},matches:[{homeTeam:'Brazil Vuwa',awayTeam:'Blue Sport',roundText:null,dateText:null,status:'full_time',homeScore:3,awayScore:3,pso:null}]}};
-const observedPK={...structuredClone(observedFT),rawUpdateId:732,sourceTimestamp:'2026-12-06T15:35:08.000Z',latestObservation:{text:'Blue Sport advance after a 4-2 penalty shootout victory following a 3-3 draw.\n#NRFAPresidentialFACup'}};
+// The result lines, timestamps and exact competition hashtag were observed
+// in API 726/732. No other parts of their raw posts are asserted.
+const observedFT={rawUpdateId:726,sourceTimestamp:'2026-12-06T15:17:32.000Z',latestObservation:{text:'Brazil Vuwa 3-3 Blue Sport\n#PresidentialFACupPlayOffs'},structured:{competition:{code:null},matches:[{homeTeam:'Brazil Vuwa',awayTeam:'Blue Sport',roundText:null,dateText:null,status:'full_time',homeScore:3,awayScore:3,pso:null}]}};
+const observedPK={...structuredClone(observedFT),rawUpdateId:732,sourceTimestamp:'2026-12-06T15:35:08.000Z',latestObservation:{text:'Blue Sport advance after a 4-2 penalty shootout victory following a 3-3 draw.\n#PresidentialFACupPlayOffs'}};
 const observedCup=resolveCupParticipants(locate(recoverySource).cup),observedAt=Date.parse('2026-12-07T06:00:00Z');
 const observedPlan=planResults([observedFT,observedPK],observedCup,{now:observedAt});
 assert.deepEqual(observedPlan.proposals[0].changes,{homeScore:3,awayScore:3,pso:'2:4'});
