@@ -337,7 +337,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   // PR-only read-only diagnostics reuse the existing bounded collection.
   if(!apply){
    const fa=readSeoData(source).cupTournaments.find(c=>c.id==='faCup2627');
-   const faItems=items.filter(i=>i.structured?.competition?.code&&/^(?:presidential_fa_cup|fam_presidential_fa_cup|fa_cup_presidential)$/i.test(i.structured.competition.code)||/\bpresidential[\s_-]*fa[\s_-]*cup\b/i.test(i.latestObservation?.text??''));
+   const faItems=items.filter(i=>faResultDiagnostics([i]).length>0||i.structured?.competition?.code&&/^(?:presidential_fa_cup|fam_presidential_fa_cup|fa_cup_presidential)$/i.test(i.structured.competition.code)||/\bpresidential[\s_-]*fa[\s_-]*cup\b/i.test(i.latestObservation?.text??''));
    const resolvedFa=resolveCupParticipants(fa);
    const faResults=planFaResults(faItems,resolvedFa),faSchedule=planFaSchedule(faItems,resolvedFa);
    console.log(JSON.stringify({event:'fa_cup_live_api_preview',mode:'dry_run',writeAllowed:false,items:faItems.length,diagnostics:faResultDiagnostics(faItems),results:faResults.proposals,schedules:faSchedule.proposals,resultHeld:faResults.held,scheduleHeld:faSchedule.held}));
