@@ -219,7 +219,7 @@ export function reconcileOfficialNotices(source,items,{now=Date.now()}={}){
   return {...item,structured:{...item.structured,matches:matches.map((m,index)=>{
    if(normalized?.has(index))return normalized.get(index);
    // Never let an unverified row from an official batch bypass its result gate.
-   if(isNrfaResultsNotice(item?.latestObservation?.text))return null;
+   if(normalized||isNrfaResultsNotice(item?.latestObservation?.text)&&String(item.latestObservation.text).split(/\r?\n/).some(l=>/^\s*#?(?:MON|TUE|WED|THU|FRI|SAT|SUN)\s+\d{1,2}-\d{1,2}-\d{4}\b/i.test(l)))return null;
    if(!m||!corroboratedFinal(item,m))return m;
    const [h,a]=pair(m);
    const candidates=fixtures.filter(f=>f.homeId&&f.awayId&&f.round===roundKey(m.roundText)&&((f.homeId===h&&f.awayId===a)||(f.homeId===a&&f.awayId===h)));
