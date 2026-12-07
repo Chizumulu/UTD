@@ -6,7 +6,8 @@ import {indexFixtures} from './strict-match.mjs';
 import {runIntegratedPreview,filterCupItems,initialPreviewState} from './integrated-preview.mjs';
 import {probeMmbelwaPreview,summarizeCupEvidence} from './worker-preview-probe.mjs';
 import {monitorCron,KEY,assess} from '../health-monitor/health.mjs';
-const source=readFileSync('data.js','utf8'),cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
+import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
+const liveSource=readFileSync('data.js','utf8'),source=unplayedMmbelwaSource(liveSource),cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
 const chi='mmbelwa-r1-14',early=Date.parse('2026-12-05T10:00:00Z'),late=Date.parse('2026-12-05T16:00:00Z');
 const own='Chizumulu United FC',other='Chintheche United FC';
 const edit=(src,id,values)=>{
@@ -93,7 +94,7 @@ test('integrated pipeline initializes explicitly, produces result and advancemen
  const b=run(scheduled,[item()],{state,now:late+1000});
  assert.equal(b.report.resultDecision,'duplicate');assert.equal(b.nextState.ledger.records.length,1);assert.equal(b.nextState.sequence,2);assert.equal(JSON.stringify(state),before);
  assert.equal(b.report.queueDecision,'validated_preview');
- assert.equal(readFileSync('data.js','utf8'),source);
+ assert.equal(readFileSync('data.js','utf8'),liveSource);
 });
 test('stored target observation releases scorer preview only after score is confirmed; subsequent candidates deduplicated',()=>{
  const a=run(scheduled,[item()],{bootstrap:true,now:late});
