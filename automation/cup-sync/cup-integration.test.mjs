@@ -182,3 +182,33 @@ assert.equal(planCupScorers([item(9005,{...finalMatch,homeScore:3,awayScore:0,fo
 console.log('PASS 14: Official cup score accepted without classification; administrative scorer evidence remains blocked');
 
 console.log('ALL 14 INTEGRATION TESTS PASSED');
+
+
+// Synthetic two-result batch, never a claim about the actual Dec 6 scores.
+const recoverySource='const cupTournaments = '+JSON.stringify([{id:'faCup2627',rounds:[
+ {labelEn:'Play-off 1',matches:[{id:'p1',home:'Emazwini FC',away:'Chandamale FC',homeScore:0,awayScore:3,date:'2026-11-29'}]},
+ {labelEn:'Play-off Second Round',matches:[
+  {id:'p2-a',home:'Brazil Vuwa FC',away:'Blue Spot FC',date:'2026-12-06',time:'15:00',venueEn:'Original Ground'},
+  {id:'p2-b',home:'Karonga Pirates FC',away:'Emazwini / Chandamale winner',awayWinnerOf:'p1',date:'2026-12-06',time:'15:00'}]},
+ {labelEn:'First Round - Regional',matches:[{id:'r1',home:'Chikaya Rangers FC',away:'Brazil Vuwa FC',awayWinnerOf:'p2-a'}]}
+]}])+';';
+const resultItem={rawUpdateId:'synthetic-batch',sourceTimestamp:'2026-12-06T17:00:00Z',
+ latestObservation:{text:'#PresidentialFACup\n#SUN 06-12-2026\nResults\n1. Brazil Vuwa (1) 2-4 (1) Blue Spot @Different Ground\n2. Karonga Pirates 2-0 Chandamale'},
+ structured:{competition:{code:'presidential_fa_cup'},matches:[
+  {homeTeam:'Brazil Vuwa',awayTeam:'Blue Spot',homeScore:2,awayScore:4,status:'full_time',dateText:'2026-12-06',roundText:'Play-off Second Round'},
+  {homeTeam:'Karonga Pirates',awayTeam:'Chandamale',homeScore:2,awayScore:0,status:'finished',dateText:'2026-12-06',roundText:'Play-off Second Round'}
+ ]}};
+const recovered=syncCup(recoverySource,[resultItem]);
+const byId=(c,id)=>c.rounds.flatMap(r=>r.matches).find(f=>f.id===id);
+assert.deepEqual([byId(recovered.cup,'p2-a').homeScore,byId(recovered.cup,'p2-a').awayScore,byId(recovered.cup,'p2-a').pso],[1,1,'2:4']);
+assert.equal(byId(recovered.cup,'p2-a').venueEn,'Original Ground');
+assert.equal(byId(recovered.cup,'p2-b').away,'Chandamale FC');
+assert.equal(byId(recovered.cup,'p2-b').homeScore,2);
+assert.equal(byId(recovered.cup,'r1').away,'Brazil Vuwa FC');
+assert.equal(byId(recovered.cup,'r1').resultMatchBlocked,true);
+assert.equal(syncCup(recovered.source,[resultItem]).source,recovered.source);
+const bad=structuredClone(resultItem);bad.structured.matches[0].homeScore=7;
+const partial=syncCup(recoverySource,[bad]);
+assert.equal(byId(partial.cup,'p2-a').homeScore,undefined);
+assert.equal(byId(partial.cup,'p2-b').homeScore,2);
+console.log('PASS: independent verified FA results, raw PK normalization, venue preservation and protected target');
