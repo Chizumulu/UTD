@@ -1733,14 +1733,15 @@
       const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
       const when = [dateLabel(m), m.time ? cupEsc(m.time) : ''].filter(Boolean).join(' ');
       const kst = kstLabel(m);
-      if (!when && !venue) return '<div class="cup-br-meta is-tbd"><span>' + (ko ? '일정·장소 미정' : 'Date & venue TBD') + '</span></div>';
+      const penalty = cupPenaltyScoreHtml(m, ko);
+      if (!when && !venue && !penalty) return '<div class="cup-br-meta is-tbd"><span>' + (ko ? '일정·장소 미정' : 'Date & venue TBD') + '</span></div>';
       return '<div class="cup-br-meta">' +
         '<div class="cup-br-meta-row">' +
           (when ? '<span class="cup-br-when" title="' + (ko ? '현지(말라위) 시간' : 'Local time (Malawi)') + '">' + when + '</span>' : '<span class="cup-br-when is-tbd">' + (ko ? '일정 미정' : 'Date TBD') + '</span>') +
           (kst ? '<span class="cup-br-kst" title="' + (ko ? '한국 시간' : 'Korea Standard Time') + '">' + cupEsc(kst) + '</span>' : '') +
         '</div>' +
         '<div class="cup-br-meta-row">' +
-          (venue ? '<span class="cup-br-venue" title="' + cupEsc(venue) + '">' + cupEsc(venue) + '</span>' : '<span class="cup-br-venue is-tbd">' + (ko ? '장소 미정' : 'Venue TBD') + '</span>') +
+          (venue ? '<span class="cup-br-venue" title="' + cupEsc(venue) + '">' + cupEsc(venue) + '</span>' : '<span class="cup-br-venue is-tbd">' + (ko ? '장소 미정' : 'Venue TBD') + '</span>') + penalty +
         '</div></div>';
     };
     const box = function (m, x, yc) {
