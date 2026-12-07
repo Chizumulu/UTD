@@ -66,7 +66,7 @@ export function matchCupItems(items, cup) {
       if (!h||!a||h===a) { skip('missing_or_invalid_teams'); continue; }
       const rk=roundKey(m.roundText), region=regionKey([m.roundText,m.competitionGroupText,m.competition].join(' '));
       const candidates=fixtures.filter(f=>{
-        if (unresolved(f.m,'home')||unresolved(f.m,'away')) return false;
+        if (f.m.resultMatchBlocked||unresolved(f.m,'home')||unresolved(f.m,'away')) return false;
         if (rk&&f.round!==rk) return false;
         if (region&&region!==f.region) return false;
         const x=normalizeTeam(f.m.home), y=normalizeTeam(f.m.away);
