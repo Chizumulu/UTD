@@ -160,8 +160,13 @@ try {
     await watchNotices(page);
     await page.route('https://api.open-meteo.com/**', route=>route.abort());
     await page.route('https://api.chizumulu.net/**', route=>route.abort());
-    await page.goto(afterUrl, {waitUntil:'domcontentloaded'});
+    await page.goto(`${afterUrl}?lang=ko`, {waitUntil:'domcontentloaded'});
+    await page.waitForFunction(() => typeof showView === 'function' && typeof leagueData !== 'undefined');
     await dismiss(page);
+    // Enter the real main view; startup may restore a different saved route.
+    const mainTab = width <= 600 ? page.locator('.m-tab[data-view="rank"]') : page.locator('#viewRankBtn');
+    if (!(await page.locator('#rankView').isVisible())) await mainTab.click();
+    await page.locator('#rankView').waitFor({state:'visible'});
     const strip = page.locator('#homeRecentStrip');
     const latest = strip.locator('.home-match-item').last();
     await latest.waitFor({state:'visible'});
@@ -172,7 +177,11 @@ try {
     const detail = page.locator('#matchDetailModal');
     await detail.waitFor({state:'visible'});
     assert.match(await detail.locator('.fixture-info-score strong').innerText(), /1\s*:\s*4/);
-    assert.match(await detail.innerText(), /4-4-2/);
+    const lineup = detail.locator('.is-official-lineup');
+    await lineup.waitFor({state:'visible'});
+    assert.match(await lineup.innerText(), /4-4-2/);
+    assert.equal(await lineup.locator('.nmp-slot,.nmp-chip').count() >= 11, true);
+    assert.ok(await detail.locator('.fixture-info-goal-row').count() > 0, 'Stored cup scorers should be visible');
     await page.screenshot({path:`compare-results/home-recent-cup-${width}.png`,animations:'disabled'});
     await page.close();
   }
