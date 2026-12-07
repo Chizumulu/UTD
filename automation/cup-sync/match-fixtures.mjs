@@ -87,3 +87,26 @@ export function matchCupItems(items, cup) {
   }
   return {matched,skipped};
 }
+
+export function resolveCupParticipants(cup){
+ const resolved=JSON.parse(JSON.stringify(cup)), winners=new Map();
+ for(const round of resolved.rounds)for(const f of round.matches??[]){
+  for(const side of ['home','away']){
+   const prior=winners.get(f[side+'WinnerOf']);
+   if(prior&&(!f[side]||/\bwinner\b|\btbd\b|\//i.test(f[side])))f[side]=prior;
+   else if(f[side+'WinnerOf']&&(!prior||normalizeTeam(f[side])!==normalizeTeam(prior)))f.resultMatchBlocked=true;
+  }
+  if(!f.id||f.postponed||f.resultMatchBlocked)continue;
+  const a=f.homeScore,b=f.awayScore;
+  const valid=Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>=0&&b>=0;
+  let side=valid?(a>b?'home':b>a?'away':null):null;
+  if(!side&&valid&&!f.forfeit&&!/^(forfeit|walk[ _-]?over|awarded)$/i.test(f.resultType??'')){const p=String(f.pso??'').match(/^(\d+):(\d+)$/);if(p&&Number(p[1])!==Number(p[2]))side=Number(p[1])>Number(p[2])?'home':'away';}
+  if(!side&&!f.pso&&(valid&&a===b||a==null&&b==null)&&['home','away'].includes(f.winnerSide))side=f.winnerSide;
+  if(side&&f[side]&&!/\bwinner\b|\btbd\b|\//i.test(f[side]))winners.set(f.id,f[side]);
+ }
+ return resolved;
+}
+// Bounded diagnostic fields only; no full post, player information or API secrets.
+export function faResultDiagnostics(items){
+ return (items??[]).flatMap(item=>(item?.structured?.matches??[]).map((m,index)=>({m,index})).filter(({m})=>m&&[item?.structured?.competition?.code,m.competitionCode,m.competition,item?.latestObservation?.text].some(v=>/presidential[\\s_-]*fa[\\s_-]*cup/i.test(String(v??'')))).map(({m,index})=>({source:item.rawUpdateId,index,home:m.homeTeam??null,away:m.awayTeam??null,round:m.roundText??null,date:m.dateText??null,status:m.status??null,score:[m.homeScore??null,m.awayScore??null],pso:m.pso??null,competition:m.competitionCode??item.structured.competition?.code??null}))).slice(0,100);
+}
