@@ -137,3 +137,14 @@ test('explicit postponed flag recovers only from a later dated verified final or
  const cancelled=flagged.replace('"postponed":true,"status":"postponed"','"postponed":true,"status":"cancelled"');
  assert.equal(preparePublication(cancelled,[schedule],{now}).source,cancelled);
 });
+
+// Synthetic replay of the user-supplied Town Rangers result; venue is deliberately different.
+test('Town Rangers alias and changed venue do not block a verified cup result or overwrite schedule venue',()=>{
+ const item={rawUpdateId:'synthetic-town-rangers-venue',sourceTimestamp:'2026-12-06T16:58:20Z',latestObservation:{text:"#NRFA M'MBELWA CUP\\n#SUN 06-12-2026\\n(Results)\\n1. Town Rangers 0-1 Masamba Asiyana @Botanic Ground".replace(/\\n/g,'\n')},structured:{competition:{code:'nrfa_mmbelwa_cup'},matches:[{homeTeam:'Town Rangers',awayTeam:'Masamba Asiyana',homeScore:0,awayScore:1,dateText:'2026-12-06',roundText:'Round 1',status:'full_time',venue:'Botanic Ground'}]}};
+ const checked=reconcileNrfaNotice(before,item);
+ assert.equal(checked.decision,'verified',JSON.stringify(checked));
+ assert.equal(checked.rows[0].fixtureId,'mmbelwa-r1-10');
+ assert.deepEqual(checked.rows[0].regulation,[0,1]);
+ assert.equal(checked.rows[0].match.venue,undefined);
+ assert.equal(get(before,'mmbelwa-r1-10').venueEn,'RTC Ground');
+});
