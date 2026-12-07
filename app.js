@@ -23043,7 +23043,7 @@
         const name = normalize(g.name);
         const matches = all.filter(p => {
           const sq = nmpLookupPlayer(p);
-          return name && [p.nameKo, p.nameEn, sq?.nameKo, sq?.nameEn, ...(sq?.aliasesEn || []), ...(sq?.aliasesKo || [])]
+          return name && [p.nameKo, p.nameEn, sq?.nameKo, sq?.nameEn, ...(Array.isArray(sq?.aliasesEn) ? sq.aliasesEn : []), ...(Array.isArray(sq?.aliasesKo) ? sq.aliasesKo : [])]
             .some(n => normalize(n) === name);
         });
         if (matches.length !== 1 || claimed.has(matches[0])) return;
@@ -23109,9 +23109,26 @@
     const teamLinks = teams.filter(([nameEn]) => leagueData.some(team => team.nameEn === nameEn));
     const mineHome = isMyTeamName(match.homeEn, match.homeKo);
     const ownMatch = mineHome || isMyTeamName(match.awayEn, match.awayKo);
-    const cupLineup = cup && ownMatch && (played || winner) && !match.forfeit
-      ? cupFinishedDetailHtml(match, mineHome, played) : '';
-    if (cup && !cupLineup) currentMatchDetailLineup = null;
+    let cupLineup = '';
+    if (cup) {
+      currentMatchDetailLineup = null;
+      currentMatchDetailAway = match.cupVenue === 'away';
+      if (ownMatch && (played || winner) && !match.forfeit) {
+        // The optional match centre must never prevent the verified result modal from opening.
+        try {
+          cupLineup = cupFinishedDetailHtml(match, mineHome, played);
+        } catch (error) {
+          console.warn('Cup match centre rendering failed', error);
+          currentMatchDetailLineup = null;
+          try {
+            cupLineup = cupAnnouncedLineupHtml(match.cupFixture, match.cupId, true);
+          } catch (fallbackError) {
+            console.warn('Cup announced lineup rendering failed', fallbackError);
+          }
+          cupLineup += '<p class="mcenter-note">' + (isKorean ? '상세 라인업을 불러오지 못했습니다.' : 'The detailed lineup could not be loaded.') + '</p>';
+        }
+      }
+    }
     const knownLineup = !cup && played && ownMatch
       && isMatchDetailAvailable(match.roundKey, mineHome ? match.awayKo : match.homeKo, match.forfeit);
     const preview = !cup && !played && !pending && !live && !inLiveWindow && fixtureHasPreview(match) ? matchPreviewHtml(match) : '';
