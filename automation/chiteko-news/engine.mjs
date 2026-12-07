@@ -19,6 +19,16 @@ const time = v => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : null;
 const iso = v => typeof v==='string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(v) && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null;
 const canonical = v => Array.isArray(v) ? v.map(canonical) : v && typeof v==='object' ? Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])) : v;
 export const fingerprint = v => createHash('sha256').update(JSON.stringify(canonical(v))).digest('hex');
+// The published Northern FA round-one articles predate explicit bracket IDs.
+const northernFaLegacyKeys=new Map([
+  ['north-r1-1','pair-0d988b72961b873664a91dec'],
+  ['north-r1-2','pair-ef4982698f2bdcb37effab40'],
+  ['north-r1-3','pair-977dd7f29ba1d14ea3f27c38'],
+  ['north-r1-4','pair-2bbeb97618fedfb8413533ad'],
+  ['north-r1-5','pair-7a46ca5f48be456590801056'],
+  ['north-r1-7','pair-45feeeb2e18d79e68fe28155'],
+  ['north-r1-8','pair-ce9f690effd03ca9f8e7a7dc']
+]);
 const eq=(a,b)=>fingerprint(a)===fingerprint(b);
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const byKey=(a,b)=>cmp(a.id,b.id);
@@ -150,6 +160,7 @@ export function snapshot(input,{previous=null,observedAt}={}){
       if(row.club){const ids=roundClub.get(round)||[];ids.push(id);roundClub.set(round,ids);}
     }
   }
+  const legacyBracketRefs=new Map();
   for(const cup of input.cups||[]){
     if(!['faCup2627','mmbelwaCup'].includes(cup.id))continue;
     const relevance=cupRelevance(cup,input.leagueData||[]);
@@ -159,7 +170,11 @@ export function snapshot(input,{previous=null,observedAt}={}){
         const h=team(m.home),a=team(m.away);
         // Legacy FA rows without explicit IDs: only known pair, scoped to competition/round.
         if(!idOK(m.id)&&(!round||!h||!a||h===a)){issues.push({code:'unresolved-legacy-cup-id',competition:cup.id,round});continue;}
-        const key=idOK(m.id)?m.id:'pair-'+fingerprint([round,h,a]).slice(0,24);
+        const expectedLegacy=cup.id==='faCup2627'?northernFaLegacyKeys.get(m.id):undefined;
+        const pairKey=!idOK(m.id)||expectedLegacy?'pair-'+fingerprint([round,h,a]).slice(0,24):null;
+        const keepLegacy=expectedLegacy!==undefined&&pairKey===expectedLegacy;
+        const key=idOK(m.id)&&!keepLegacy?m.id:pairKey;
+        if(keepLegacy)legacyBracketRefs.set(cup.id+':'+m.id,cup.id+':'+key);
         const id=cup.id+':'+key;
         const row=matchFact(m,{id,competition:cup.id,round,cup:true,observedAt:at,issues,previousFuture});
         rows.push(row);
@@ -175,9 +190,10 @@ export function snapshot(input,{previous=null,observedAt}={}){
   const matches=uniqueFacts(rows,issues);
   const byId=new Map(matches.map(m=>[m.id,m]));
   for(const {from,to,side} of advancement){
-    const match=byId.get(from),next=byId.get(to);
+    const predecessor=legacyBracketRefs.get(from)??from;
+    const match=byId.get(predecessor),next=byId.get(to);
     if(!match?.resolved||!match.result?.winner||!next?.resolved||next[side]!==match[match.result.winner])continue;
-    (editorial[from].confirmedNext??=[]).push(to);
+    (editorial[predecessor].confirmedNext??=[]).push(to);
   }
   const validIds=new Set(matches.filter(m=>m.club).map(m=>m.id));
   for(const [round,url] of Object.entries(input.matchHighlights||{})){
