@@ -6514,7 +6514,7 @@ const cupTournaments = [
         { id: 'north-r1-1', home: 'Mzwawa FC', homeKo: '음즈와와 FC', away: 'Embangweni United FC', awayKo: '엠방웨니 유나이티드 FC', date: '2026-12-12', time: '15:00', venueEn: 'Rumphi', venueKo: '룸피' },
         { id: 'north-r1-2', home: 'Bwabwa FC', homeKo: '브와브와 FC', away: 'Mzuzu City Hammers FC', awayKo: '음주주 시티 해머스 FC', date: '2026-12-19', time: '15:00', venueEn: 'Mzuzu', venueKo: '음주주' },
         { id: 'north-r1-3', home: 'Songwe Border United FC', homeKo: '송궤 보더 유나이티드 FC', away: 'Raiply FC', awayKo: '라이플리 FC', date: '2026-12-20', time: '15:00', venueEn: 'Rumphi', venueKo: '룸피' },
-        { id: 'north-r1-4', home: 'Chizumulu United FC', homeKo: '치주물루 유나이티드 FC', away: 'Chilumba Barracks FC', awayKo: '칠룸바 배럭스 FC', date: '2026-12-13', time: '15:00', venueEn: 'Masamba Asiyana', venueKo: '마삼바 아시야나' },
+        { id: 'north-r1-4', home: 'Chizumulu United FC', homeKo: '치주물루 유나이티드 FC', away: 'Chilumba Barracks FC', awayKo: '칠룸바 배럭스 FC', date: '2026-12-13', time: '15:00', venueEn: 'Masamba Asiyana Ground', venueKo: '마삼바 아시야나 그라운드', venueType: 'neutral' },
         { id: 'north-r1-5', home: 'Chipelembe FC', homeKo: '치펠렘베 FC', away: 'Karonga Pirates FC', awayKo: '카롱가 파이리츠 FC', awayWinnerOf: 'north-playoff-2-karonga', date: '2026-12-12', time: '15:00', venueEn: 'Thumbi', venueKo: '툼비' },
         { id: 'north-r1-6', home: 'Chibavi Real Stars FC', homeKo: '치바비 리얼 스타즈 FC', away: 'Santos FC', awayKo: '산투스 FC', awayWinnerOf: 'north-playoff-2-santos', date: '2026-12-19', time: '15:00', venueEn: 'Rumphi', venueKo: '룸피' },
         { id: 'north-r1-7', home: 'Mafu Stars FC', homeKo: '마푸 스타즈 FC', away: 'Jenda United FC', awayKo: '젠다 유나이티드 FC', date: '2026-12-13', time: '15:00', venueEn: 'Chibavi', venueKo: '치바비' },
