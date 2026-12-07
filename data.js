@@ -6507,8 +6507,8 @@ const cupTournaments = [
       ] },
       { labelKo: '플레이오프 2라운드', labelEn: 'Play-off Second Round', matches: [
         { id: 'north-playoff-2-santos', home: 'Santos FC', homeKo: '산투스 FC', away: 'Likoma Stars FC', awayKo: '리코마 스타스 FC', date: '2026-12-07', time: '15:00', venueEn: 'Rumphi', venueKo: '룸피' },
-        { id: 'north-playoff-2-brazil', home: 'Brazil Vuwa FC', homeKo: '브라질 부와 FC', away: 'Blue Spot FC', awayKo: '블루 스팟 FC', date: '2026-12-06', time: '15:00', venueEn: 'Masamba Asiyana', venueKo: '마삼바 아시야나' },
-        { id: 'north-playoff-2-karonga', home: 'Karonga Pirates FC', homeKo: '카롱가 파이리츠 FC', away: 'Emazwini / Chandamale winner', awayKo: '에마즈위니 / 찬다말레 승자', awayWinnerOf: 'north-playoff-1', date: '2026-12-06', time: '15:00', venueEn: 'Chisumbu', venueKo: '치숨부' }
+        { id: 'north-playoff-2-brazil', home: 'Brazil Vuwa FC', homeKo: '브라질 부와 FC', away: 'Blue Spot FC', awayKo: '블루 스팟 FC', date: '2026-12-06', time: '15:00', venueEn: 'Masamba Asiyana', venueKo: '마삼바 아시야나', homeScore: 3, awayScore: 3, pso: "2:4" },
+        { id: 'north-playoff-2-karonga', home: 'Karonga Pirates FC', homeKo: '카롱가 파이리츠 FC', away: 'Emazwini / Chandamale winner', awayKo: '에마즈위니 / 찬다말레 승자', awayWinnerOf: 'north-playoff-1', date: '2026-12-06', time: '15:00', venueEn: 'Chisumbu', venueKo: '치숨부', homeScore: 0, awayScore: 0, pso: "5:3" }
       ] },
       { labelKo: '지역 1라운드', labelEn: 'First Round – Regional', matches: [
         { home: 'Mzwawa FC', homeKo: '음즈와와 FC', away: 'Embangweni United FC', awayKo: '엠방웨니 유나이티드 FC' },

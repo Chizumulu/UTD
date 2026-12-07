@@ -17,7 +17,7 @@ const v={id:'AbCdEf12345',channel:CHANNEL,title:'New club upload',published:'202
 const xml=v=>'<feed><yt:channelId>'+CHANNEL+'</yt:channelId><entry><yt:videoId>'+v.id+'</yt:videoId><yt:channelId>'+v.channel+'</yt:channelId><title>'+v.title+'</title><published>'+v.published+'</published></entry></feed>';
 const p=(state=emptyCheckpoint(),at=A,rss={ok:false},extra={})=>prepare(state,{source:site,sourceCommit:commit,observedAt:at,rss,sourceComplete:true,...extra});
 const ack=(s,at=s.stage.generatedAt)=>acknowledge(s,{sourceCommit:s.sourceCommit,pagesCommit:pages,availableAt:at,body:s.stage.body});
-test('real baseline silent, preview flag and no private ledger fields',()=>{const s=p();const f=JSON.parse(s.stage.body);assert.equal(f.preview,true);assert.deepEqual(f.articles,[]);assert.equal(f.history,undefined);assert.equal(s.ledger.snapshot.facts.filter(f=>f.kind!=='transfer').length,255);});
+test('real baseline silent, preview flag and no private ledger fields',()=>{const s=p();const f=JSON.parse(s.stage.body);assert.equal(f.preview,true);assert.deepEqual(f.articles,[]);assert.equal(f.history,undefined);assert.equal(s.ledger.snapshot.facts.filter(f=>f.kind!=='transfer').length,257);});
 test('RSS parser checks the YouTube header channel, each entry, malformed XML and DTDs',()=>{
  assert.equal(readRss(xml(v))[0].id,v.id);
  const actualHeader=xml(v).replace('<yt:channelId>'+CHANNEL,'<yt:channelId>'+CHANNEL.slice(2));

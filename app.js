@@ -1733,14 +1733,15 @@
       const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
       const when = [dateLabel(m), m.time ? cupEsc(m.time) : ''].filter(Boolean).join(' ');
       const kst = kstLabel(m);
-      if (!when && !venue) return '<div class="cup-br-meta is-tbd"><span>' + (ko ? '일정·장소 미정' : 'Date & venue TBD') + '</span></div>';
+      const penalty = cupPenaltyScoreHtml(m, ko);
+      if (!when && !venue && !penalty) return '<div class="cup-br-meta is-tbd"><span>' + (ko ? '일정·장소 미정' : 'Date & venue TBD') + '</span></div>';
       return '<div class="cup-br-meta">' +
         '<div class="cup-br-meta-row">' +
           (when ? '<span class="cup-br-when" title="' + (ko ? '현지(말라위) 시간' : 'Local time (Malawi)') + '">' + when + '</span>' : '<span class="cup-br-when is-tbd">' + (ko ? '일정 미정' : 'Date TBD') + '</span>') +
           (kst ? '<span class="cup-br-kst" title="' + (ko ? '한국 시간' : 'Korea Standard Time') + '">' + cupEsc(kst) + '</span>' : '') +
         '</div>' +
         '<div class="cup-br-meta-row">' +
-          (venue ? '<span class="cup-br-venue" title="' + cupEsc(venue) + '">' + cupEsc(venue) + '</span>' : '<span class="cup-br-venue is-tbd">' + (ko ? '장소 미정' : 'Venue TBD') + '</span>') +
+          (venue ? '<span class="cup-br-venue" title="' + cupEsc(venue) + '">' + cupEsc(venue) + '</span>' : '<span class="cup-br-venue is-tbd">' + (ko ? '장소 미정' : 'Venue TBD') + '</span>') + penalty +
         '</div></div>';
     };
     const box = function (m, x, yc) {
@@ -5868,8 +5869,8 @@
   // 한 줄 바 안에서 슬라이드가 하나씩 아래에서 올라왔다가 위로 사라집니다.
   //   우승 확률(+추이 미니 그래프) → 이 경기 결과별 우승 확률 → 순위 경쟁 → 상대 최근 → 오늘의 포인트
   // - 티커 DOM은 한 번만 만들고, 워커 계산이 끝나서 다시 그릴 때는 슬라이드 내용만 갈아끼웁니다(현재 슬라이드 유지).
-  // - 마우스를 올리거나 키보드 포커스가 있으면 멈추고, 점/화살표로 직접 이동할 수 있습니다.
-  // - 탭이 숨겨져 있으면 멈추고, '동작 줄이기' 설정이면 자동 순환 없이 직접 넘길 때만 바뀝니다.
+  // - PC/모바일 모두 자동 순환하며, 키보드 포커스일 때만 일시정지합니다. 점/화살표로 직접 이동할 수 있습니다.
+  // - 탭이 숨겨져 있으면 멈춥니다. 동작 줄이기는 이동/숫자 애니메이션만 끄고 정보 순환은 유지합니다.
   const PRS_DWELL_MS = 4000;       // 슬라이드 하나가 머무는 시간
   const PRS_DWELL_LONG_MS = 5500;  // 우승 확률 / 결과별 우승 확률은 읽을 숫자가 많아서 조금 더 오래
   const PRS_TICK_MS = 100;
@@ -5915,8 +5916,10 @@
     if (prev !== target) {
       if (prev) {
         prev.classList.remove('is-active');
-        prev.classList.add('is-leaving');
-        setTimeout(() => prev.classList.remove('is-leaving'), 420);
+        if (!prsReduceMotion()) {
+          prev.classList.add('is-leaving');
+          setTimeout(() => prev.classList.remove('is-leaving'), 420);
+        } else prev.classList.remove('is-leaving');
       }
       target.classList.remove('is-leaving');
       target.classList.add('is-active');
@@ -5930,7 +5933,10 @@
       if (on) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
     });
     const bar = el.querySelector('.prs-progress i');
-    if (bar) bar.style.width = '0%';
+    if (bar) {
+      bar.style.transition = 'none';
+      bar.style.width = '0%';
+    }
   }
 
   // dir: +1 다음, -1 이전. 계산 중(pending)인 슬라이드는 건너뜁니다.
@@ -5948,12 +5954,21 @@
   function prsTick() {
     const el = document.getElementById('promoRaceStrip');
     const T = prsTicker;
-    if (!el || el.hidden || T.paused || document.hidden || prsReduceMotion() || T.slides.length < 2) return;
+    if (!el || el.hidden || document.hidden || T.slides.length < 2) return;
+    // Re-evaluate real keyboard focus instead of keeping a stale pause latch.
+    // Reduced motion affects animation only, never whether information advances.
+    const active = document.activeElement;
+    T.paused = !!(active && el.contains(active) && active.matches(':focus-visible'));
+    el.classList.toggle('is-paused', T.paused);
+    if (T.paused) return;
     T.elapsed += PRS_TICK_MS;
     const cur = T.slides[T.idx];
     const dwell = cur && cur.dwell ? cur.dwell : PRS_DWELL_MS;
     const bar = el.querySelector('.prs-progress i');
-    if (bar) bar.style.width = Math.min(100, (T.elapsed / dwell) * 100) + '%';
+    if (bar) {
+      bar.style.removeProperty('transition');
+      bar.style.width = Math.min(100, (T.elapsed / dwell) * 100) + '%';
+    }
     if (T.elapsed >= dwell) prsStep(1);
   }
 
@@ -5962,12 +5977,16 @@
     el._prsBound = true;
     const pause = () => { prsTicker.paused = true; el.classList.add('is-paused'); };
     const resume = () => { prsTicker.paused = false; el.classList.remove('is-paused'); };
-    // 마우스일 때만 '올리면 멈춤'(터치는 탭 뒤에도 hover가 남아서 영영 멈춰 버리므로 제외),
-    // 키보드 포커스(:focus-visible)일 때도 멈춥니다.
-    el.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') pause(); });
-    el.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse' && !el.contains(document.activeElement)) resume(); });
-    el.addEventListener('focusin', (ev) => { try { if (ev.target.matches(':focus-visible')) pause(); } catch (e) { pause(); } });
-    el.addEventListener('focusout', () => { setTimeout(() => { if (!el.contains(document.activeElement) && !el.matches(':hover')) resume(); }, 0); });
+    // Hover and pointer clicks must not stop desktop rotation. Keep keyboard accessibility.
+    const syncFocus = () => {
+      const active = document.activeElement;
+      if (active && el.contains(active) && active.matches(':focus-visible')) pause();
+      else resume();
+    };
+    el.addEventListener('pointerdown', resume);
+    el.addEventListener('focusin', syncFocus);
+    el.addEventListener('focusout', () => setTimeout(syncFocus, 0));
+    el.addEventListener('keydown', () => { setTimeout(syncFocus, 0); });
     // 모바일: 티커를 좌우로 밀어서 이전/다음 정보로 넘깁니다.
     let sx = null, sy = null;
     el.addEventListener('touchstart', (ev) => { const t = ev.touches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
@@ -5983,6 +6002,8 @@
       if (btn.classList.contains('prs-prev')) prsStep(-1);
       else if (btn.classList.contains('prs-next-btn')) prsStep(1);
       else if (btn.classList.contains('prs-dot')) prsGoTo(parseInt(btn.getAttribute('data-i'), 10));
+      if (ev.detail > 0) resume();
+      else syncFocus();
     });
     if (!prsTicker.timer) prsTicker.timer = setInterval(prsTick, PRS_TICK_MS);
   }

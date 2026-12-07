@@ -785,6 +785,16 @@ try{
     }
     await card.screenshot({path:join(out,'standings-promotion-'+width+'-'+lang+'.png'),animations:'disabled'});
     console.log('Standings promotion geometry '+width+' '+lang+' '+JSON.stringify(geometry));
+    // Regression: even with OS reduced motion, desktop hover/click must not freeze information.
+    if(width===1440 && await dots.count()>1){
+     const key=()=>strip.locator('.prs-slide.is-active').getAttribute('data-key');
+     const advance=async(previous)=>p.waitForFunction(k=>document.querySelector('#promoRaceStrip .prs-slide.is-active')?.dataset.key!==k && !!document.querySelector('#promoRaceStrip .prs-slide.is-active'),previous,{timeout:12000});
+     await strip.hover();
+     await advance(await key());
+     await dot.click();
+     await advance(await key());
+     console.log('Desktop promotion ticker auto-advances with reduced motion, hover and manual click');
+    }
    }finally{await ctx.close();}
   });
  }

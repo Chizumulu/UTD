@@ -2,6 +2,7 @@
 import {readFileSync,appendFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
+import {resolveCupParticipants} from './match-fixtures.mjs';
 const HOUR=3600000;
 const club='chizumulu united';
 const team=x=>String(x??'').normalize('NFKC').trim().toLowerCase().replace(/\s+fc$/,'').replace(/\s+/g,' ');
@@ -17,7 +18,14 @@ export function pendingClubFinals(data,{now=Date.now(),competition}={}){
  const rows=[];
  for(const cup of data.cupTournaments??[]){
   if(!['faCup2627','mmbelwaCup'].includes(cup.id))continue;
-  for(const round of cup.rounds??[])for(const f of round.matches??[])rows.push({...f,competition:cup.id,homeName:f.home,awayName:f.away});
+  // Only the FA production recovery entry point opts into other clubs.
+  // Resolve registered winner links first, never fabricate participants.
+  const allFa=competition==='faCup2627'&&cup.id==='faCup2627';
+  const view=allFa?resolveCupParticipants(cup):cup;
+  for(const [ri,round] of (view.rounds??[]).entries())for(const [mi,f] of (round.matches??[]).entries()){
+   if(allFa&&f.resultMatchBlocked)continue;
+   rows.push({...f,id:f.id??(allFa?'round:'+ri+':match:'+mi:undefined),competition:cup.id,homeName:f.home,awayName:f.away});
+  }
  }
  // Combine scheduled and result collections by stable fixture ID. A known
  // terminal result in either collection suppresses recovery, even if duplicated.
@@ -35,7 +43,8 @@ export function pendingClubFinals(data,{now=Date.now(),competition}={}){
   if(xs.some(f=>f.homeScore!=null||f.awayScore!=null||f.pso!=null||f.winnerSide!=null||f.forfeit||f.postponed||f.cancelled||f.canceled||terminal.test(f.status??'')||terminal.test(f.resultType??'')))continue;
   const f=xs[0],k=kickoff(f.date,f.time);
   const h=team(f.homeName),a=team(f.awayName);
-  if(!h||!a||h===a||!([h,a].includes(club))||/\bwinner\b|\btbd\b|\bbye\b/i.test(h+' '+a))continue;
+  const allFa=competition==='faCup2627'&&f.competition==='faCup2627';
+  if(!h||!a||h===a||(!allFa&&!([h,a].includes(club)))||/\bwinner\b|\btbd\b|\bbye\b/i.test(h+' '+a)||allFa&&/[\/]/.test(h+' '+a))continue;
   if(xs.some(x=>team(x.homeName)!==h||team(x.awayName)!==a||kickoff(x.date,x.time)!==k))continue;
   if(!Number.isFinite(k)||now-k<2*HOUR||now-k>48*HOUR)continue;
   out.push({competition:f.competition,id:f.id,kickoff:new Date(k).toISOString()});

@@ -38,9 +38,14 @@ assert.equal(po1.pso,undefined);
 const po2 = fa.rounds.find(r=>r.labelEn==='Play-off Second Round').matches;
 for (const [i,date,venue] of [[0,'2026-12-07','Rumphi'],[1,'2026-12-06','Masamba Asiyana'],[2,'2026-12-06','Chisumbu']]) {
  assert.equal(po2[i].date,date); assert.equal(po2[i].time,'15:00'); assert.equal(po2[i].venueEn,venue);
- assert.equal(winner(po2[i]),'');
+ assert.equal(winner(po2[i]),['','away','home'][i]);
 }
 assert.equal(po2[2].away,'Chandamale FC');
+assert.equal(po2[1].homeScore,3); assert.equal(po2[1].awayScore,3); assert.equal(po2[1].pso,'2:4');
+assert.equal(po2[2].homeScore,0); assert.equal(po2[2].awayScore,0); assert.equal(po2[2].pso,'5:3');
+const regional = fa.rounds.find(r=>r.labelEn==='First Round – Regional').matches;
+assert.equal(regional.find(m=>m.awayWinnerOf==='north-playoff-2-brazil').away,'Blue Spot FC');
+assert.equal(regional.find(m=>m.awayWinnerOf==='north-playoff-2-karonga').away,'Karonga Pirates FC');
 assert.equal(getCups().find(c=>c.id==='mmbelwaCup').id,'mmbelwaCup');
 console.log('Cup winner-only and official playoff fixture tests passed');
 
@@ -69,6 +74,28 @@ assert.ok(reschedule.held.some(x=>x.reason==='fixture_already_completed'));
 console.log('FA Cup stored winner protection and later score enrichment tests passed');
 
 const app=readFileSync('app.js','utf8');
+
+// FA bracket uses the same compact, final-only penalty markup as Mmbelwa.
+const appSlice=(from,to)=>{const a=app.indexOf(from),b=app.indexOf(to,a);assert.ok(a>=0&&b>a);return app.slice(a,b);};
+for(const isKorean of [true,false]){
+ const bracket=vm.runInNewContext(
+  appSlice('  function cupEsc(s)', '  // ── 원화로 보기 토글')+
+  appSlice('  function cupRegionalDrawHtml(', '  function setCupRegionalView(')+
+  '\n({render:cupRegionalDrawHtml,penalty:cupPenaltyScoreHtml})',
+  {isKorean,cupWinnerSide:winner,cupBracketScore:(m,s)=>m[s+'Score'],cupBracketTeamHtml:()=>'<div class="cup-br-team"></div>',cupKstLabel:()=> '22:00 KST'}
+ );
+ const html=bracket.render(fa,new Map());
+ const compact=(h,a)=>bracket.penalty({homeScore:0,awayScore:0,pso:h+':'+a},isKorean);
+ assert.ok(html.includes(compact(5,3)),'Missing Karonga penalty result');
+ assert.ok(html.includes(compact(2,4)),'Missing Blue Spot penalty result');
+ assert.equal((html.match(/class="cup-pk-score"/g)||[]).length,2,'Unexpected penalty markup on pending or normal FA fixture');
+ const noVenue=structuredClone(fa);
+ const k=noVenue.rounds.flatMap(r=>r.matches).find(m=>m.id==='north-playoff-2-karonga');
+ delete k.date;delete k.time;delete k.venueKo;delete k.venueEn;
+ assert.ok(bracket.render(noVenue,new Map()).includes(compact(5,3)),'Penalty must remain visible without schedule metadata');
+}
+console.log('FA regional bracket compact penalty scores passed in both locales');
+
 const helper=app.slice(app.indexOf('  function mmbelwaDisplayKickoff('),app.indexOf('  function getSelectedCup() {'));
 const known={nameEn:'Maganga Ground',nameKo:'마강가 그라운드'};
 const mine='Chizumulu United FC';
