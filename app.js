@@ -12242,6 +12242,7 @@
         subs: renderAppearanceStatsCard('ratio'),
         lineup: renderKeyPlayerImpactCard() + renderPairImpactCard()
       };
+      if (scope === 'total') ctx.extraSections = { scoring: renderClubTrackerCard('total') };
     } catch (err) {
       console.error('[전력분석] 추가 카드 렌더링 실패', err);
       ctx.extraSections = {};
@@ -12524,31 +12525,35 @@
   const CLUB_SEASON_GAMES = 28;
   const CLUB_TIERS = [3, 5, 10];
 
-  function renderClubTrackerCard() {
+  function renderClubTrackerCard(scope = 'league') {
+    const total = scope === 'total';
     const played = Object.keys(matchLineups || {}).length;
-    if (!played) return '';
-
-    const rows = squadData.map(p => {
-      const s = squadPlayerStats[p.number] || {};
-      const g = s.goals || 0, a = s.assists || 0;
+    if (!played && !total) return '';
+    const former = total && typeof formerSquadData !== 'undefined' ? formerSquadData : [];
+    const cup = total && typeof squadPlayerStatsCup !== 'undefined' ? squadPlayerStatsCup : {};
+    const players = [...squadData, ...former].filter(p => p.number != null);
+    const keyOf = p => former.includes(p) ? 'F' + p.number : String(p.number);
+    const totalsOf = p => {
+      const key = keyOf(p), l = squadPlayerStats[key] || {}, c = cup[key] || {};
+      return { g: (l.goals || 0) + (c.goals || 0), a: (l.assists || 0) + (c.assists || 0) };
+    };
+    const rows = players.map(p => {
+      const {g, a} = totalsOf(p);
       const reached = CLUB_TIERS.filter(t => g >= t && a >= t);
       const next = CLUB_TIERS.find(t => !(g >= t && a >= t)) || null;
       const target = next || CLUB_TIERS[CLUB_TIERS.length - 1];
       const progress = (Math.min(g, target) + Math.min(a, target)) / (2 * target);
-      const paceG = Math.round(g / played * CLUB_SEASON_GAMES);
-      const paceA = Math.round(a / played * CLUB_SEASON_GAMES);
-      return { number: p.number, nameKo: p.nameKo, nameEn: p.nameEn, photoSrc: p.photoSrc || null,
+      const paceG = total ? null : Math.round(g / played * CLUB_SEASON_GAMES);
+      const paceA = total ? null : Math.round(a / played * CLUB_SEASON_GAMES);
+      return { key: keyOf(p), number: p.number, nameKo: p.nameKo, nameEn: p.nameEn, photoSrc: p.photoSrc || null,
                g, a, ga: g + a, reached, next, target, progress, paceG, paceA };
     }).filter(r => r.ga >= 2)
       .sort((x, y) => (y.reached.length - x.reached.length) || (y.progress - x.progress) || (y.ga - x.ga) || (x.number - y.number))
       .slice(0, 8);
-    if (!rows.length) return '';
+    if (!rows.length && !total) return '';
 
     const first = (r) => String(isKorean ? r.nameKo : (r.nameEn || r.nameKo)).split(' ')[0];
-    const all = squadData.map(p => {
-      const s = squadPlayerStats[p.number] || {};
-      return { p, g: s.goals || 0, a: s.assists || 0 };
-    });
+    const all = players.map(p => ({ p, ...totalsOf(p) }));
     const clubChips = CLUB_TIERS.map(t => {
       const members = all.filter(x => x.g >= t && x.a >= t).map(x => String(isKorean ? x.p.nameKo : (x.p.nameEn || x.p.nameKo)).split(' ')[0]);
       return `<div class="ti-club-chip${members.length ? ' is-on' : ''}">
@@ -12585,7 +12590,7 @@
       const paceText = isKorean
         ? `시즌 페이스 ${r.paceG}골 ${r.paceA}도움${onPace ? ' · 10-10 가능권' : ''}`
         : `Season pace ${r.paceG}G ${r.paceA}A${onPace ? ' · on track for 10-10' : ''}`;
-      return `<div class="ti-club-row lineup-squad-link" data-player-number="${r.number}">
+      return `<div class="ti-club-row lineup-squad-link" data-player-number="${escapeHtml(r.key)}"${total ? ' data-player-comp="total"' : ''}>
         <div class="ti-club-row-head">
           ${photo}
           <span class="ti-club-name">${escapeHtml(name)}<small>#${r.number}</small></span>
@@ -12594,14 +12599,14 @@
         <div class="ti-club-bars">${bar(isKorean ? '골' : 'G', r.g)}${bar(isKorean ? '도움' : 'A', r.a)}</div>
         <div class="ti-club-foot">
           <span class="ti-club-status${r.next ? '' : ' is-done'}">${status}</span>
-          <span class="ti-club-pace${onPace ? ' is-hot' : ''}">${paceText}</span>
+          ${total ? '' : `<span class="ti-club-pace${onPace ? ' is-hot' : ''}">${paceText}</span>`}
         </div>
       </div>`;
     }).join('');
 
     const titleKo = '10-10 클럽', titleEn = '10-10 Club';
-    const noteKo = `골 + 도움을 모두 채운 선수 · 시즌 ${CLUB_SEASON_GAMES}경기 중 ${played}경기 치렀어요`;
-    const noteEn = `Goals + assists, both reached · ${played} of ${CLUB_SEASON_GAMES} games played`;
+    const noteKo = total ? '리그 + FA컵 + 음벨와컵 · 등록된 득점·도움 합산 기준' : `골 + 도움을 모두 채운 선수 · 시즌 ${CLUB_SEASON_GAMES}경기 중 ${played}경기 치렀어요`;
+    const noteEn = total ? 'League + FA Cup + Mmbelwa Cup · recorded goals and assists combined' : `Goals + assists, both reached · ${played} of ${CLUB_SEASON_GAMES} games played`;
     return `
       <div class="ti-card ti-club-card">
         <div class="ti-card-title lbl" data-en="${titleEn}" data-ko="${titleKo}">${isKorean ? titleKo : titleEn}</div>
@@ -21955,6 +21960,7 @@
     const lineupLink = event.target.closest('.lineup-squad-link');
     if (lineupLink && lineupLink.dataset.playerNumber) {
       openSquadPlayerModal(lineupLink.dataset.playerNumber);
+      if (lineupLink.dataset.playerComp === 'total') setSquadPlayerComp('total');
     }
   });
 
