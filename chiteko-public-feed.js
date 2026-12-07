@@ -32,8 +32,23 @@ export function validFigures(value){
   value.every(f=>permitted(f,['kind','before','after'])&&['rank','points'].includes(f.kind)&&
    [f.before,f.after].every(n=>Number.isSafeInteger(n)&&n>=(f.kind==='rank'?1:0)&&n<=999)&&f.before!==f.after);
 }
+// Accept only canonical HTTPS public post/reel links, never arbitrary embed HTML.
+export function instagramPostUrl(value){
+ if(typeof value!=='string'||value.length>2048)return null;
+ try{
+  const u=new URL(value);
+  if(u.protocol!=='https:'||!['instagram.com','www.instagram.com'].includes(u.hostname)||u.username||u.password||u.port||!/^\/(?:p|reel|tv)\/[A-Za-z0-9_-]{3,100}\/?$/u.test(u.pathname))return null;
+  return 'https://www.instagram.com'+u.pathname.replace(/\/$/u,'')+'/';
+ }catch{return null;}
+}
+export function validInstagramArticle(a){
+ const links=Array.isArray(a?.links)?a.links.filter(l=>l?.kind==='instagram'):[];
+ if(links.some(l=>!permitted(l,['kind','url'])||instagramPostUrl(l.url)!==l.url)||new Set(links.map(l=>l.url)).size!==links.length)return false;
+ if(a?.competition!=='instagram')return true;
+ return a.type==='instagram-brief'&&/^instagram:\d{5,30}$/u.test(a.id)&&a.club===true&&links.length===1&&a.links.length===1&&a.teams?.length===0&&!a.figures?.length&&a.videoUploadedAt==null;
+}
 function article(a){
- if(!permitted(a,fields)||!id(a.id)||!['active','archived'].includes(a.status)||!['league','faCup2627','mmbelwaCup','video','transfer'].includes(a.competition)||
+ if(!permitted(a,fields)||!id(a.id)||!['active','archived'].includes(a.status)||!['league','faCup2627','mmbelwaCup','video','transfer','instagram'].includes(a.competition)||
  !['high','medium','low'].includes(a.importance)||typeof a.club!=='boolean'||!str(a.type,80)||!Number.isFinite(a.points)||
  !utc(a.acceptedAt)||!utc(a.updatedAt)||a.updatedAt<a.acceptedAt||!utc(a.visibleSince)||
  (a.firstPublishedAt!==null&&(!utc(a.firstPublishedAt)||a.firstPublishedAt<a.acceptedAt))||
@@ -42,7 +57,7 @@ function article(a){
  (a.hybridCopy!==undefined&&(a.hybridCopy!==true||a.type!=='weekly-report'))||
  (a.figures!==undefined&&!validFigures(a.figures))||
  !Array.isArray(a.teams)||a.teams.length>2||!a.teams.every(t=>str(t,200))||
- !Array.isArray(a.links)||a.links.length>12||!a.links.every(l=>record(l)&&str(l.url,2048)))throw Error('Invalid public article');
+ !Array.isArray(a.links)||a.links.length>12||!a.links.every(l=>record(l)&&str(l.url,2048))||!validInstagramArticle(a))throw Error('Invalid public article');
 }
 function rows(list){
  if(!Array.isArray(list))throw Error('Invalid public article count');

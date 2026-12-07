@@ -528,3 +528,10 @@
 /* Compact final penalties under the regulation score. */
 .ctn-pk-score{display:inline-flex;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:600;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ctn-pk-winner{color:var(--color-green-text,var(--ctn-text));font-weight:800;text-decoration:underline;text-underline-offset:2px}
+
+/* Instagram original media is loaded only from the article detail on demand. */
+.ctn-instagram-source{margin-top:16px;padding-top:12px;border-top:1px solid currentColor;min-width:0}
+.ctn-instagram-heading{font-size:14px;margin:0 0 8px}
+.ctn-instagram-post{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;margin:8px 0}
+.ctn-instagram-toggle{cursor:pointer;font:inherit}
+.ctn-instagram-embed{display:block;width:100%;max-width:540px;height: min(620px,75vh);border:0;flex-basis:100%;margin-inline:auto;background:#fff}
