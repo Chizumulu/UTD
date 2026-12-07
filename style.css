@@ -18688,10 +18688,10 @@ button.mc-h2h-row:active,
   .prs-slide .prs-sc { padding: 2px 6px; }
 }
 
-/* '동작 줄이기': 위치 이동·선 그리기 없이 부드럽게 바뀌기만 합니다 (자동 순환은 JS에서 멈춤) */
+/* '동작 줄이기': 슬라이드 이동을 없애고 남은 시간 표시와 정보 순환은 유지합니다. */
 @media (prefers-reduced-motion: reduce) {
   .prs-slide, .prs-slide.is-active, .prs-slide.is-leaving { transform: none !important; transition: opacity .2s ease !important; }
-  .prs-progress { display: none; }
+  .prs-progress i { transition: none; }
 }
 
 
