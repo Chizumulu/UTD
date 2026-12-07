@@ -8411,10 +8411,28 @@
       </div>`;
   }
 
-  // 맨 오브 더 매치 / 이달의 선수 카드 렌더링 (teamAwards 기반)
+  // 리그·컵 경기 및 월간 수상 카드 렌더링
   function renderTeamAwardsCard() {
     if (typeof teamAwards === 'undefined') return '';
 
+    const cupMotm = [];
+    if (typeof cupTournaments !== 'undefined' && typeof cupMotmNumbers === 'function') {
+      for (const cup of cupTournaments) {
+        for (const [ri, round] of (cup.rounds || []).entries()) {
+          for (const [mi, fixture] of (round.matches || []).entries()) {
+            if (fixture.forfeit || fixture.postponed || fixture.canceled || fixture.cancelled ||
+                !Number.isInteger(fixture.homeScore) || !Number.isInteger(fixture.awayScore)) continue;
+            const fixtureId = fixture.id ?? `round:${ri}:match:${mi}`;
+            const numbers = cupMotmNumbers(cup.id, fixtureId);
+            if (numbers.length) cupMotm.push({ date: fixture.date || '', numbers });
+          }
+        }
+      }
+    }
+    const cupMotmHtml = cupMotm
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .flatMap(({ numbers }) => numbers.map(number => awardPlayerHtml(number, isKorean ? '컵' : 'Cup')))
+      .join('');
 
     const motmKeys = Object.keys(teamAwards.motm || {})
       .filter(key => (teamAwards.motm[key] || []).length)
@@ -8426,7 +8444,7 @@
 
     // 라운드별로 여러 명이 공동 수상할 수 있으므로, 선수 1명당 카드 1개로 펼쳐서
     // 최신 라운드가 맨 왼쪽에 오도록 좌우 나열합니다.
-    const motmHtml = motmKeys.map(key => {
+    const motmHtml = cupMotmHtml + motmKeys.map(key => {
       const weekNum = parseInt(key.replace('round', ''), 10);
       const weekLabel = isKorean ? `${wkKo(weekNum)}` : `${wkEn(weekNum, 'Wk', ' ')}`;
       return teamAwards.motm[key].map(number => awardPlayerHtml(number, weekLabel)).join('');
