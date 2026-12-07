@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {previewNrfaResultsNotice,reconcileNrfaNotice} from './nrfa-results-notice.mjs';
+import {previewNrfaResultsNotice,reconcileNrfaNotice,reconcileNrfaNoticeRows} from './nrfa-results-notice.mjs';
 import {preparePublication} from './publish-results.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
@@ -76,7 +76,10 @@ test('official PK enrichment supersedes earlier matching regulation, protects ex
  assert.equal(get(out.source,'mmbelwa-r1-11').pso,'5:4');
  const bad=api707();bad.structured.matches.find(m=>m.homeTeam==='Tough Rangers').homeScore=6;
  assert.equal(reconcileNrfaNotice(before,bad).decision,'held');
- assert.equal(preparePublication(before,[bad],{now}).source,before);
+ const partial=preparePublication(before,[bad],{now});
+ assert.equal(partial.decision,'publishable');
+ assert.equal(get(partial.source,'mmbelwa-r1-11').homeScore,undefined);
+ assert.equal(get(partial.source,'mmbelwa-r1-3').homeScore,3);
 });
 
 test('a delayed official result publication may enrich the registered matchday without altering its date',()=>{
@@ -147,4 +150,22 @@ test('Town Rangers alias and changed venue do not block a verified cup result or
  assert.deepEqual(checked.rows[0].regulation,[0,1]);
  assert.equal(checked.rows[0].match.venue,undefined);
  assert.equal(get(before,'mmbelwa-r1-10').venueEn,'RTC Ground');
+});
+
+test('mixed dated NRFA results save independently verified rows and hold duplicate pairs',()=>{
+ const mixed={rawUpdateId:'synthetic-mixed-days',sourceTimestamp:'2026-12-06T17:00:00Z',latestObservation:{text:"#NRFA M'MBELWA CUP\n#SAT 05-12-2026\n(Results)\n1. Bwabwa United 2-1 Madede FC\n#SUN 06-12-2026\n(Results)\n1. Town Rangers 0-1 Masamba Asiyana @Botanic Ground"},structured:{competition:{code:'nrfa_mmbelwa_cup'},matches:[
+ {homeTeam:'Bwabwa United',awayTeam:'Madede FC',homeScore:2,awayScore:1,dateText:'2026-12-05',status:'full_time'},
+ {homeTeam:'Town Rangers',awayTeam:'Masamba Asiyana',homeScore:0,awayScore:1,dateText:'2026-12-06',status:'full_time',venue:'Botanic Ground'}
+ ]}};
+ const at=Date.parse('2026-12-06T18:00:00Z');
+ const checked=reconcileNrfaNoticeRows(before,mixed,{now:at});
+ assert.equal(checked.decision,'verified',JSON.stringify(checked));assert.equal(checked.rows.length,2);
+ const saved=preparePublication(before,[mixed],{now:at});
+ assert.equal(saved.decision,'publishable',JSON.stringify({decision:saved.decision,reason:saved.reason}));
+ assert.equal(get(saved.source,'mmbelwa-r1-5').homeScore,2);
+ assert.equal(get(saved.source,'mmbelwa-r1-10').awayScore,1);
+ assert.equal(get(saved.source,'mmbelwa-r1-10').venueEn,'RTC Ground');
+ const duplicate=structuredClone(mixed);duplicate.structured.matches.push({...duplicate.structured.matches[1],awayScore:3});
+ const partial=reconcileNrfaNoticeRows(before,duplicate,{now:at});
+ assert.equal(partial.rows.length,1);assert.equal(partial.rows[0].fixtureId,'mmbelwa-r1-5');
 });
