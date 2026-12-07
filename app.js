@@ -11022,7 +11022,7 @@
   function liveEngine2Redraw(){
     if(!liveEngine2Enabled()||document.hidden)return;
     renderLeagueLiveTicker(liveEngine2Overlay(liveEngine2Legacy));
-    renderLinkedFixtureSummary();
+    renderLinkedFixtureSummary(true);
     updateMatchCompareInfoStatus();
   }
   async function syncLiveEngine2(allowRecovery=true){
@@ -11092,7 +11092,7 @@
     liveEngine2Legacy=matches;
     renderLeagueLiveTicker(liveEngine2Overlay(matches));
     if (pendingChanged && currentView === 'rounds') renderRoundsView();
-    renderLinkedFixtureSummary();
+    renderLinkedFixtureSummary(true);
     updateMatchCompareInfoStatus();
   }
 
@@ -11171,7 +11171,7 @@
     if (pendingChanged) {
       renderLeagueLiveTicker(leagueLiveRenderedCache);
       if (currentView === 'rounds') renderRoundsView();
-      renderLinkedFixtureSummary();
+      renderLinkedFixtureSummary(true);
     }
     if(liveEngine2Enabled())document.addEventListener('visibilitychange',()=>{void syncLiveEngine2();});
     refreshLeagueLiveTicker(true); // 첫 호출은 창 밖이어도 한 번 불러서 현재 상태(종료 카드 등)를 그립니다.
@@ -13130,7 +13130,6 @@
       </button></th>${fields.map(([key]) => `<td>${stats[key]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     el.querySelectorAll('[data-record-player]').forEach(button => button.addEventListener('click', () => {
       openSquadPlayerModal(button.dataset.recordPlayer);
-      setSquadPlayerComp(scope);
     }));
   }
 
@@ -21339,7 +21338,7 @@
 
   // ===== 스쿼드 선수 통산 기록 모달 (Squad Player Career Stats Modal) =====
   // 선수 상세 창의 리그/컵 기록 토글 상태
-  let squadPlayerCompMode = 'league';
+  let squadPlayerCompMode = 'total';
   let squadPlayerPaneRenderer = null;
   function setSquadPlayerComp(comp) {
     squadPlayerCompMode = (comp === 'cup' || comp === 'total') ? comp : 'league';
@@ -21377,7 +21376,7 @@
     const isFormerPlayer = !squadData.includes(player) && former.includes(player);
     const hasNumber = (player.number !== undefined && player.number !== null);
 
-    if (currentSquadPlayerModalNumber !== identifier) squadPlayerCompMode = 'league'; // 새 선수를 열면 리그부터 (언어 전환 재렌더는 유지)
+    if (currentSquadPlayerModalNumber !== identifier) squadPlayerCompMode = 'total'; // 새 선수를 열면 토탈부터 (언어 전환 재렌더는 유지)
     const newSquadOpen = currentSquadPlayerModalNumber !== identifier;
     currentSquadPlayerModalNumber = identifier;
     const statsKey = isFormerPlayer ? 'F' + player.number : player.number;
@@ -21641,7 +21640,7 @@
 
   function closeSquadPlayerModal() {
     currentSquadPlayerModalNumber = null;
-    squadPlayerCompMode = 'league';
+    squadPlayerCompMode = 'total';
     closeModalAnimated(document.getElementById('squadPlayerModal'));
   }
 
@@ -23232,9 +23231,13 @@
     }
   }
 
-  function renderLinkedFixtureSummary() {
+  function renderLinkedFixtureSummary(liveRefresh = false) {
     const match = activeLinkedFixture;
     if (!match) return;
+    // A completed cup fixture is a recorded snapshot, not a live feed.
+    // Background live ticks must not replace its lineup DOM or reset user interaction.
+    // Explicit opening and language changes still render normally.
+    if (liveRefresh && match.comp === 'cup' && Number.isInteger(match.homeScore) && Number.isInteger(match.awayScore)) return;
     const home = isKorean ? match.homeKo : match.homeEn;
     const away = isKorean ? match.awayKo : match.awayEn;
     const cup = match.comp === 'cup';

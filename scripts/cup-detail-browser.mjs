@@ -102,6 +102,15 @@ try {
         const panel = modal.locator('.cup-match-lineup .match-detail-right');
         assert.equal(await panel.locator('.cup-lineup-result-score').innerText(),'4 : 1');
         assert.equal(await panel.locator('.mgp-row').count(),4);
+        const preserved = await panel.locator('.match-goals-panel').evaluate(element => {
+          renderLinkedFixtureSummary(true);
+          return element.isConnected && element === document.querySelector('#matchDetailModal .cup-match-lineup .match-detail-right .match-goals-panel');
+        });
+        assert.equal(preserved,true,'Live refresh must preserve completed cup detail DOM');
+        await page.waitForFunction(() => {
+          const element = document.querySelector('#matchDetailModal .cup-match-lineup .match-detail-right .match-goals-panel');
+          return element?.isConnected && getComputedStyle(element).display === 'block';
+        }, null, {timeout:10000});
         assert.equal(await panel.locator('.match-goals-panel').evaluate(e=>getComputedStyle(e).display),'block');
         assert.equal(await panel.locator('.cup-lineup-result-card').count(),1);
         if(!mobile){
@@ -116,6 +125,10 @@ try {
         }
         await page.screenshot({path:join(output,'cup-lineup-'+width+'-'+lang+'-light.png'),animations:'disabled'});
         await page.evaluate(()=>applyTheme('dark'));
+        await page.waitForFunction(() => {
+          const element = document.querySelector('#matchDetailModal .cup-match-lineup .match-detail-right .match-goals-panel');
+          return element?.isConnected && getComputedStyle(element).display === 'block';
+        }, null, {timeout:10000});
         assert.equal(await panel.locator('.match-goals-panel').evaluate(e=>getComputedStyle(e).display),'block');
         await page.screenshot({path:join(output,'cup-lineup-'+width+'-'+lang+'-dark.png'),animations:'disabled'});
         await page.evaluate(()=>applyTheme('light'));
