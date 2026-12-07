@@ -9,7 +9,7 @@ export function normalizeTeam(value) {
     .replace(/\butd\b/g,'united').replace(/\s+/g,' ').trim();
   return ({'mafu fc':'mafu stars','mafu':'mafu stars','mzwawa':'mzwazwa'})[key] ?? key;
 }
-const cupSignal = /(?:\bpresidential[\s_-]*fa[\s_-]*cup\b|#(?:NRFA|FAM)[_-]?presidential[\s_-]*fa[\s_-]*cup\b)/i;
+const cupSignal = /(?:\bpresidential[\s_-]*fa[\s_-]*cup\b|#PresidentialFACupPlayOffs\b)/i;
 const cupCode = /^(?:presidential_fa_cup|fam_presidential_fa_cup|fa_cup_presidential)$/i;
 const leagueSignal = /#(?:cinrfaleagueone|nrfadivisionleague2)\b|\bnrfa\s+(?:division\s+)?league\s*(?:one|two|1|2)\b/i;
 function eligible(item, m) {
