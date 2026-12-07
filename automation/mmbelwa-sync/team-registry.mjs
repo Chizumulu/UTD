@@ -226,7 +226,7 @@ export const TEAMS = Object.freeze([
   {
     "id": "nrfa-blue-spot",
     "name": "Blue Spot FC",
-    "aliases": []
+    "aliases": ["Blue Sport"]
   },
   {
     "id": "nrfa-mzuzu-town-rangers",
