@@ -4,7 +4,7 @@ import {
  createChitekoStoryRenderer,newsButton,newsText,renderChitekoMatchday,appendNewsPages,NEWS_PAGE_SIZE,newsNewBadge
 } from './chiteko-news-popup.js';
 
-const categories=['all','club','league','faCup2627','mmbelwaCup','video'];
+const categories=['all','club','league','faCup2627','mmbelwaCup','video']; // SNS posts appear in the existing club category.
 const HUB={
  ko:{all:'전체',video:'영상',filters:'뉴스 분류',news:'뉴스',report:'주차별 리포트',missing:'이 분류에 새로 등록된 뉴스가 없어요.',unavailable:'이용할 수 없는 기사입니다.',home:'홈으로',search:'기사 검색',searchHint:'제목·구단명·대회 검색',month:'기사 날짜',allDates:'전체 날짜',archive:'지난 뉴스 포함',results:'검색 결과',archiveTitle:'전체 기사',noResults:'조건에 맞는 기사가 없어요.',clear:'초기화',more:'더 보기',archived:'지난 뉴스',count:n=>n+'건'},
  en:{all:'All',video:'Video',filters:'News categories',news:'News',report:'Weekly Report',missing:'There are no new stories in this category.',unavailable:'This article is unavailable.',home:'Home',search:'Search articles',searchHint:'Title, club or competition',month:'Article date',allDates:'All dates',archive:'Include past news',results:'Search results',archiveTitle:'All articles',noResults:'No articles match these filters.',clear:'Reset',more:'Show more',archived:'Past news',count:n=>n+' articles'}
@@ -38,6 +38,7 @@ function searchText(a){
  if(a.headlineOriginal)values.push(a.headlineOriginal.title,a.headlineOriginal.subtitle);
  }
  if(a.competition==='video')values.push('영상','Video','YouTube','유튜브');
+ if(a.competition==='instagram'||a.links?.some(l=>l.kind==='instagram'))values.push('인스타그램','Instagram','SNS');
  return normalizeSearch(values.join(' '));
 }
 

@@ -82,6 +82,31 @@ try{
   await page.evaluate(()=>{document.querySelector('#existing').style.display='none';window.news.setArticles([]);});await page.locator('#open').click();assert.ok(await d.locator('.ctn-empty').isVisible());await d.locator('.ctn-close').click();
   assert.deepEqual(faults,[]);results.push({width,theme,lang,ok:true});await page.close();
  }
+ // Instagram article and canonical source links: no request before explicit click.
+ for(const width of [390,1440])for(const lang of ['ko','en']){
+  const page=await browser.newPage({viewport:{width,height:900}});let requests=0;
+  await page.route('https://www.instagram.com/**',route=>{requests++;return route.fulfill({contentType:'text/html',body:'<p>Mock Instagram embed</p>'});});
+  await page.goto(url);await page.waitForFunction(()=>!!window.news);
+  await page.evaluate(lang=>{
+   const base=window.props.articles[0];
+   const post={...base,id:'instagram:123456',type:'instagram-brief',competition:'instagram',club:true,teams:[],figures:[],videoUploadedAt:null,
+    ko:{title:'구단 SNS 훈련 소식',subtitle:'인스타그램',paragraphs:['공식 게시물 확인.']},
+    en:{title:'Club training post',subtitle:'Instagram',paragraphs:['Official source post.']},
+    links:[{kind:'instagram',url:'https://www.instagram.com/p/Abc123/'}]};
+   window.news.setLanguage(lang);window.news.setArticles([post]);window.news.open();
+  },lang);
+  const d=page.locator('.ctn-dialog');
+  await d.locator('.ctn-story-title button').click();
+  assert.equal(await d.locator('.ctn-instagram-external').getAttribute('href'),'https://www.instagram.com/p/Abc123/');
+  assert.equal(await d.locator('iframe').count(),0);assert.equal(requests,0);
+  await d.locator('.ctn-instagram-toggle').click();
+  const embed=d.locator('.ctn-instagram-embed');
+  assert.equal(await embed.getAttribute('src'),'https://www.instagram.com/p/Abc123/embed/');
+  assert.ok(await embed.evaluate(e=>e.getBoundingClientRect().width<=e.parentElement.clientWidth+1));
+  assert.equal(await d.locator('.ctn-instagram-external').isVisible(),true);
+  await d.locator('.ctn-instagram-toggle').click();assert.equal(await embed.count(),0);
+  await page.close();
+ }
  // Desktop approved layout: video lead, administrative result, postponed match.
  {
   const page=await browser.newPage({viewport:{width:1440,height:720}});

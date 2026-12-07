@@ -1,7 +1,7 @@
-import {chitekoArticleTimestamp,newBadgeUntil,validFigures} from './chiteko-public-feed.js';
+import {chitekoArticleTimestamp,newBadgeUntil,validFigures,instagramPostUrl,validInstagramArticle,validInstagramMedia} from './chiteko-public-feed.js';
 export {newBadgeUntil};
 // 3-F standalone news dialog. Explicit opt-in mount/open only; no startup or notice hooks.
-export const NEWS_LABELS={ko:{brand:'치테코 뉴스',tag:'CHITEKO NEWS',intro:'북부 축구의 모든 순간',top:'오늘의 주요 뉴스',latest:'최신 소식',all:'크게 보기',detail:'자세히 보기',back:'목록으로',close:'닫기',empty:'현재 새로 등록된 뉴스가 없어요.',input:'입력',published:'공개 확인',edit:'수정',video:'영상 시청',preview:'개발 미리보기 · 실제 발행 아님',club:'치주물루',league:'리그',faCup2627:'FA컵',mmbelwaCup:'음벨와컵',transfer:'선수단 소식',high:'주요 뉴스',medium:'일반 뉴스',low:'기타 소식',archive:'전체 뉴스'},en:{brand:'Chiteko News',tag:'CHITEKO NEWS',intro:'Every moment of Northern football',top:'Top stories',latest:'Latest news',all:'View larger',detail:'Read more',back:'Back to news',close:'Close',empty:'No new stories at the moment.',input:'Accepted',published:'Published',edit:'Updated',video:'Watch video',preview:'Development preview · not published',club:'Chizumulu',league:'League',faCup2627:'FA Cup',mmbelwaCup:'M’mbelwa Cup',transfer:'Squad news',high:'Top story',medium:'News',low:'Brief',archive:'All news'}};
+export const NEWS_LABELS={ko:{brand:'치테코 뉴스',tag:'CHITEKO NEWS',intro:'북부 축구의 모든 순간',top:'오늘의 주요 뉴스',latest:'최신 소식',all:'크게 보기',detail:'자세히 보기',back:'목록으로',close:'닫기',empty:'현재 새로 등록된 뉴스가 없어요.',input:'입력',published:'공개 확인',edit:'수정',video:'영상 시청',preview:'개발 미리보기 · 실제 발행 아님',club:'치주물루',league:'리그',faCup2627:'FA컵',mmbelwaCup:'음벨와컵',transfer:'선수단 소식',instagram:'구단 SNS',high:'주요 뉴스',medium:'일반 뉴스',low:'기타 소식',archive:'전체 뉴스'},en:{brand:'Chiteko News',tag:'CHITEKO NEWS',intro:'Every moment of Northern football',top:'Top stories',latest:'Latest news',all:'View larger',detail:'Read more',back:'Back to news',close:'Close',empty:'No new stories at the moment.',input:'Accepted',published:'Published',edit:'Updated',video:'Watch video',preview:'Development preview · not published',club:'Chizumulu',league:'League',faCup2627:'FA Cup',mmbelwaCup:'M’mbelwa Cup',transfer:'Squad news',instagram:'Club social',high:'Top story',medium:'News',low:'Brief',archive:'All news'}};
 export const newsText=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!=null)e.textContent=String(value);return e;};
 export const newsButton=(cls,label,fn)=>{const e=newsText('button',cls,label);e.type='button';e.addEventListener('click',fn);return e;};
 const HOUR=3600000, DAY=24*HOUR, KST=9*HOUR;
@@ -105,7 +105,7 @@ function attachVideoThumbnail(wrap,fallback,media,eager){
  wrap.append(thumb);
  showNext();
 }
-const valid=a=>a&&idOK(a.id)&&['league','faCup2627','mmbelwaCup','video','transfer'].includes(a.competition)&&['high','medium','low'].includes(a.importance)&&isTime(a.acceptedAt??a.publishedAt)&&isTime(a.updatedAt)&&a.updatedAt>=(a.acceptedAt??a.publishedAt)&&(a.firstPublishedAt==null||(isTime(a.firstPublishedAt)&&a.firstPublishedAt>=(a.acceptedAt??a.publishedAt)))&&['ko','en'].every(l=>typeof a[l]?.title==='string'&&a[l].title.trim()&&typeof a[l].subtitle==='string'&&Array.isArray(a[l].paragraphs)&&a[l].paragraphs.every(p=>typeof p==='string'))&&(!a.status||a.status==='active'||a.status==='archived');
+const valid=a=>a&&idOK(a.id)&&['league','faCup2627','mmbelwaCup','video','transfer','instagram'].includes(a.competition)&&validInstagramArticle(a)&&['high','medium','low'].includes(a.importance)&&isTime(a.acceptedAt??a.publishedAt)&&isTime(a.updatedAt)&&a.updatedAt>=(a.acceptedAt??a.publishedAt)&&(a.firstPublishedAt==null||(isTime(a.firstPublishedAt)&&a.firstPublishedAt>=(a.acceptedAt??a.publishedAt)))&&['ko','en'].every(l=>typeof a[l]?.title==='string'&&a[l].title.trim()&&typeof a[l].subtitle==='string'&&Array.isArray(a[l].paragraphs)&&a[l].paragraphs.every(p=>typeof p==='string'))&&(!a.status||a.status==='active'||a.status==='archived');
 function crestURL(value){
  try{if(typeof value!=='string'||!value||/[\\?#]/.test(value))return null;const u=new URL(value,document.baseURI),base=new URL('.',document.baseURI);if(u.origin!==base.origin||!u.pathname.startsWith(base.pathname)||!/\.([a-z]+)$/i.test(u.pathname)||!/\.(webp|png|svg|jpe?g)$/i.test(u.pathname))return null;return u.href;}catch{return null;}
 }
@@ -344,6 +344,46 @@ function popupMatchSummary(a,lang){
  if(!score||!koSub.includes(score[1]+'-'+score[2]))return null;
  return {value:score[1]+' : '+score[2],status:ko?'경기 결과':'Result',kind:'result'};
 }
+// Use a link on every detail; no third-party load until explicitly requested.
+// The iframe uses a fixed Instagram origin, never source-supplied HTML or scripts.
+function instagramSourcePanel(a,lang){
+ const urls=[...new Set((Array.isArray(a.links)?a.links:[]).filter(l=>l?.kind==='instagram').map(l=>instagramPostUrl(l.url)).filter(Boolean))];
+ if(!urls.length)return null;
+ const panel=newsText('section','ctn-instagram-source');
+ panel.append(newsText('h3','ctn-instagram-heading',lang==='ko'?'구단 공식 인스타그램':'Official club Instagram'));
+ for(const url of urls){
+  const row=newsText('div','ctn-instagram-post');
+  const external=newsText('a','ctn-watch ctn-instagram-external',lang==='ko'?'인스타그램 원본 보기 ↗':'View original on Instagram ↗');
+  external.href=url;external.target='_blank';external.rel='noopener noreferrer';
+  let frame=null;
+  const toggle=newsButton('ctn-watch ctn-instagram-toggle',lang==='ko'?'게시물 불러오기':'Load post',()=>{
+   if(frame){frame.remove();frame=null;toggle.textContent=lang==='ko'?'게시물 불러오기':'Load post';toggle.setAttribute('aria-expanded','false');return;}
+   frame=newsText('iframe','ctn-instagram-embed');
+   frame.title=lang==='ko'?'인스타그램 원본 게시물':'Original Instagram post';
+   frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups');
+   frame.referrerPolicy='no-referrer';frame.loading='lazy';
+   frame.src=url+'embed/';
+   row.append(frame);toggle.textContent=lang==='ko'?'게시물 접기':'Hide post';toggle.setAttribute('aria-expanded','true');
+  });
+  toggle.setAttribute('aria-expanded','false');
+  row.append(external,toggle);panel.append(row);
+ }
+ return panel;
+}
+function instagramImages(a){
+ return validInstagramMedia(a.instagramMedia)&&validInstagramArticle(a)?a.instagramMedia.images:[];
+}
+function instagramGallery(a,lang){
+ const paths=instagramImages(a).slice(1);if(!paths.length)return null;
+ const gallery=newsText('section','ctn-instagram-gallery');
+ gallery.setAttribute('aria-label',lang==='ko'?'게시물 추가 사진':'Additional post images');
+ for(const path of paths){
+  const image=newsText('img','ctn-instagram-gallery-img');
+  image.alt='';image.loading='lazy';image.decoding='async';
+  image.addEventListener('error',()=>image.remove(),{once:true});image.src=path;gallery.append(image);
+ }
+ return gallery;
+}
 export function createChitekoStoryRenderer({language:lang,preview=false,crestByTeam={},clubCrest='./dd.svg',allowThumbnails=true,shortNames=new Map()}){
  const label=a=>a.competition==='video'?(lang==='ko'?'영상':'Video'):NEWS_LABELS[lang][a.competition];
  function visual(a,large=false,video=chitekoVideoMedia(a)){
@@ -354,6 +394,11 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   if(!crests.length)fallback.append(newsText('span','ctn-symbol',a.competition==='video'?'▶':a.competition==='league'?'⚽':'🏆'));
   wrap.append(fallback);
   if(video&&allowThumbnails)attachVideoThumbnail(wrap,fallback,video,large);
+  else if(allowThumbnails&&instagramImages(a).length){
+   const photo=newsText('img','ctn-thumb ctn-instagram-thumb');photo.alt='';photo.loading='lazy';photo.decoding='async';
+   photo.addEventListener('load',()=>{fallback.hidden=true;photo.classList.add('ctn-thumb-ready');},{once:true});
+   photo.addEventListener('error',()=>{photo.remove();fallback.hidden=false;},{once:true});photo.src=instagramImages(a)[0];wrap.append(photo);
+  }
   if(video){const play=newsText('span','ctn-play','▶');play.setAttribute('aria-hidden','true');wrap.append(play);}
   return wrap;
  }
@@ -491,6 +536,8 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
    const link=newsText('a','ctn-watch ctn-video-external',lang==='ko'?'유튜브에서 보기 ↗':'Watch on YouTube ↗');
    link.href=video.watchUrl;link.target='_blank';link.rel='noopener noreferrer';d.append(link);
   }
+  const gallery=instagramGallery(a,lang);if(gallery)d.append(gallery);
+  const instagram=instagramSourcePanel(a,lang);if(instagram)d.append(instagram);
   if(a.type==='weekly-report'&&a.links?.some(l=>l.kind==='report'&&l.url==='#/report')){
    const link=newsText('a','ctn-watch',lang==='ko'?'현재 주차별 리포트 보기 →':'View current weekly report →');
    link.href='#/report';link.addEventListener('click',()=>link.closest('dialog')?.close());d.append(link);
