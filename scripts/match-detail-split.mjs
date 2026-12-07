@@ -9,12 +9,35 @@ export async function splitMatchDetail(app){
  const coords=take('  const PITCH_CARD_COORDS = {','  // 카드 사진 파일 확장자 탐색 순서.');
  const renderers=take('  window.ppCardPhotoNext = function (img) {','  // 상대전적 "경기" 표기를 짧게 정리합니다.');
  const detail=take('  function openMatchDetail(roundKey, weekNum) {','  function openLinkedFixture(match, showSummary = false) {');
+ const cupDetail=take('  // Share the league\'s match centre and lineup, preserving recorded cup events.','  function renderCupLineup(');
  const start=detail.indexOf('    const isKo = isKorean;');
  if(start<0)throw Error('Missing detail renderer start');
  const render=detail.slice(start).replace('    activeLinkedFixture = null;\n    setActiveMatchPath(fixture);\n','');
- const code=await minifyJs('(function(){\n'+helpers+coords+renderers+'function renderMatchDetailLoaded(roundKey,weekNum){\nconst lineup=matchLineups[roundKey];\nif(!lineup)return;\n'+render+'\nwindow.__utdMatchDetail=renderMatchDetailLoaded;\n})();');
+ const code=await minifyJs('(function(){\n'+helpers+coords+renderers+cupDetail+'function renderMatchDetailLoaded(roundKey,weekNum){\nconst lineup=matchLineups[roundKey];\nif(!lineup)return;\n'+render+'\nwindow.__utdMatchDetail=renderMatchDetailLoaded;\nwindow.__utdMatchDetail.cup=cupFinishedDetailHtml;\n})();');
  const file='match-detail.js',url=file+'?v='+createHash('sha256').update(code).digest('hex').slice(0,16);
  replace('  function openLinkedFixture(match, showSummary = false) {',`  let matchDetailLoadToken = 0;
+  function loadMatchDetailRenderers() {
+    return loadOptionalAsset('${url}',()=>typeof window.__utdMatchDetail?.cup==='function');
+  }
+
+  function cupFinishedDetailHtml(match, mineHome, played) {
+    return window.__utdMatchDetail.cup(match, mineHome, played);
+  }
+
+  function renderOptionalCupLineup(match, mineHome, played) {
+    if (typeof window.__utdMatchDetail?.cup === 'function' && clubDetailCssReady.has('matchdetail')) {
+      return renderCupLineup(match, mineHome, played);
+    }
+    const token = ++matchDetailLoadToken;
+    const complete = (render) => {
+      if (token !== matchDetailLoadToken || activeLinkedFixture !== match) return;
+      const slot = document.querySelector('#matchDetailBody .cup-detail-slot');
+      if (slot) slot.outerHTML = renderCupLineup(match, mineHome, played, render);
+    };
+    loadMatchDetailRenderers().then(() => complete(), error => complete(() => { throw error; }));
+    return '<div class="cup-detail-slot" aria-busy="true"></div>';
+  }
+
   function openMatchDetail(roundKey, weekNum) {
     returnToPlayerAfterMatch = null;
     const lineup = matchLineups[roundKey];
@@ -40,7 +63,7 @@ export async function splitMatchDetail(app){
     body.setAttribute('aria-busy','true');
     showModalAnimated(modal);
     const load = () => {
-      loadOptionalAsset('${url}',()=>typeof window.__utdMatchDetail==='function').then(()=>{
+      loadMatchDetailRenderers().then(()=>{
         if(token!==matchDetailLoadToken)return;
         body.removeAttribute('aria-busy');
         window.__utdMatchDetail(roundKey,weekNum);
@@ -69,6 +92,7 @@ export async function splitMatchDetail(app){
   function openLinkedFixture(match, showSummary = false) {
     ++matchDetailLoadToken;
     document.getElementById('matchDetailBody')?.removeAttribute('aria-busy');`);
+ replace('cupLineup = renderCupLineup(match, mineHome, played);','cupLineup = renderOptionalCupLineup(match, mineHome, played);');
  for(const name of ['dismissLinkedFixtureForNavigation','closeMatchDetail'])replace('  function '+name+'() {','  function '+name+'() {\n    ++matchDetailLoadToken;\n    document.getElementById("matchDetailBody")?.removeAttribute("aria-busy");');
  return {app,file,code};
 }

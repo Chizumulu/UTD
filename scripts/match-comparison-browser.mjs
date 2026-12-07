@@ -198,6 +198,20 @@ try {
     await lineup.locator('.lineup-view-btn[data-lineup-mode="pitch"]').click();
     assert.ok(await detail.locator('.fixture-info-goal-row').count() > 0, 'Stored cup scorers should be visible');
     await page.screenshot({path:`compare-results/home-recent-cup-${width}.png`,animations:'disabled'});
+    // A failed optional renderer must not block the fixture modal.
+    await page.evaluate(()=>closeMatchDetail());
+    await detail.waitFor({state:'hidden'});
+    await page.evaluate(()=>{ window.__savedCupDetailRenderer = cupFinishedDetailHtml; cupFinishedDetailHtml = () => { throw new Error('Synthetic optional lineup rendering failure'); }; });
+    try {
+      if(width <= 720) await page.locator('.cup-mymatch .rmd-cup-card').filter({hasText:'친테체'}).locator('[data-cup-league-action="info"]').click();
+      else await latest.click();
+      await detail.waitFor({state:'visible'});
+      assert.match(await detail.locator('.fixture-info-score strong').innerText(), /1\s*:\s*4/);
+      assert.ok(await detail.locator('.fixture-info-goal-row').count() > 0);
+      await detail.locator('.is-official-lineup').waitFor({state:'visible'});
+    } finally {
+      await page.evaluate(()=>{cupFinishedDetailHtml=window.__savedCupDetailRenderer;delete window.__savedCupDetailRenderer;});
+    }
     await page.close();
   }
   for (const [width, language] of [[390, 'en'], [1440, 'en'], [390, 'ny']]) {

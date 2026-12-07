@@ -22082,7 +22082,9 @@
       // 선발이 교체되어 나간 경우: pos가 같은 subsIn 항목들을 순서대로 이어 붙여
       // ▼(아웃) / ▲(인) 체인을 구성합니다. subsIn 항목 자체가 outMin을 가지면
       // 그 자리를 이어받는 다음 pos-일치 항목이 또 투입된 것으로 처리합니다(이중 교체).
-      const subsForPos = (lineup.subsIn || []).filter(s => s.pos === pos);
+      const subsForPos = (lineup.subsIn || []).filter(s => lineup.cupRecord
+        ? [].concat(starter.replacedBy ?? []).includes(s.statKey || s.number)
+        : s.pos === pos);
       const chain = [starter, ...subsForPos];
 
       let linesHtml = '';
@@ -22128,8 +22130,17 @@
         </div>`;
     };
 
-    const rowsHtml = POS_ROWS.map(rowPositions => {
+    const rows = lineup.cupRecord ? [
+      ['LS', 'ST', 'CF', 'RS'],
+      ['LW', 'LAM', 'CAM', 'RAM', 'RW'],
+      ['LM', 'LCM', 'CM', 'RCM', 'RM'],
+      ['LDM', 'CDM', 'RDM'],
+      ['LWB', 'LB', 'LCB', 'CB', 'RCB', 'RB', 'RWB'],
+      ['GK']
+    ] : POS_ROWS;
+    const rowsHtml = rows.map(rowPositions => {
       const cellsHtml = rowPositions.map(renderCell).join('');
+      if (lineup.cupRecord && !cellsHtml) return '';
       return `<div class="lineup-row">${cellsHtml}</div>`;
     }).join('');
     return `<div class="lineup-pitch">${rowsHtml}</div>`;
@@ -22230,7 +22241,7 @@
       const link = st.statKey || st.number;
       const goalN = (st.goals || []).length;
       const assistN = lineupAssistsMade(lineup, link);
-      const subs = (lineup.subsIn || []).filter(s => s.pos === st.pos);
+      const subs = lineup.cupRecord ? [] : (lineup.subsIn || []).filter(s => s.pos === st.pos);
 
       // 카드용 세로 사진: "선수넘버L.확장자"(예: 4L.png, 9L.png)를 먼저 찾고,
       // 없으면 확장자를 바꿔가며 시도한 뒤, 마지막으로 기존 photoSrc(no4.png 등)를 씁니다.
@@ -22778,7 +22789,9 @@
     const subEvents = [];
     subsIn.forEach(s => {
       const idx = (insByPos[s.pos] || []).indexOf(s);
-      const out = (outsByPos[s.pos] || [])[idx] || null;
+      const out = options.cup
+        ? everyone.find(p => p.outMin && [].concat(p.replacedBy ?? []).includes(s.statKey || s.number)) || null
+        : (outsByPos[s.pos] || [])[idx] || null;
       const minute = options.cup ? mcParseMinute(s.inMin) : null;
       const half = minute ? minute.half : s.inMin === '전반' ? 1 : (s.inMin === '후반' ? 2 : 0);
       subEvents.push({ inP: s, outP: out, half, minute });
@@ -23043,7 +23056,7 @@
         const name = normalize(g.name);
         const matches = all.filter(p => {
           const sq = nmpLookupPlayer(p);
-          return name && [p.nameKo, p.nameEn, sq?.nameKo, sq?.nameEn, ...(sq?.aliasesEn || []), ...(sq?.aliasesKo || [])]
+          return name && [p.nameKo, p.nameEn, sq?.nameKo, sq?.nameEn, ...(Array.isArray(sq?.aliasesEn) ? sq.aliasesEn : []), ...(Array.isArray(sq?.aliasesKo) ? sq.aliasesKo : [])]
             .some(n => normalize(n) === name);
         });
         if (matches.length !== 1 || claimed.has(matches[0])) return;
@@ -23073,6 +23086,22 @@
           ${renderMatchGoalsPanel(lineup)}
         </div>
       </div>`;
+  }
+
+  function renderCupLineup(match, mineHome, played, render = cupFinishedDetailHtml) {
+    try {
+      return render(match, mineHome, played);
+    } catch (error) {
+      console.warn('Cup match centre rendering failed', error);
+      currentMatchDetailLineup = null;
+      let fallback = '';
+      try {
+        fallback = cupAnnouncedLineupHtml(match.cupFixture, match.cupId, true);
+      } catch (fallbackError) {
+        console.warn('Cup announced lineup rendering failed', fallbackError);
+      }
+      return fallback + '<p class="mcenter-note">' + (isKorean ? '상세 라인업을 불러오지 못했습니다.' : 'The detailed lineup could not be loaded.') + '</p>';
+    }
   }
 
   function renderLinkedFixtureSummary() {
@@ -23109,9 +23138,14 @@
     const teamLinks = teams.filter(([nameEn]) => leagueData.some(team => team.nameEn === nameEn));
     const mineHome = isMyTeamName(match.homeEn, match.homeKo);
     const ownMatch = mineHome || isMyTeamName(match.awayEn, match.awayKo);
-    const cupLineup = cup && ownMatch && (played || winner) && !match.forfeit
-      ? cupFinishedDetailHtml(match, mineHome, played) : '';
-    if (cup && !cupLineup) currentMatchDetailLineup = null;
+    let cupLineup = '';
+    if (cup) {
+      currentMatchDetailLineup = null;
+      currentMatchDetailAway = match.cupVenue === 'away';
+      if (ownMatch && (played || winner) && !match.forfeit) {
+        cupLineup = renderCupLineup(match, mineHome, played);
+      }
+    }
     const knownLineup = !cup && played && ownMatch
       && isMatchDetailAvailable(match.roundKey, mineHome ? match.awayKo : match.homeKo, match.forfeit);
     const preview = !cup && !played && !pending && !live && !inLiveWindow && fixtureHasPreview(match) ? matchPreviewHtml(match) : '';
