@@ -1733,14 +1733,15 @@
       const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
       const when = [dateLabel(m), m.time ? cupEsc(m.time) : ''].filter(Boolean).join(' ');
       const kst = kstLabel(m);
-      if (!when && !venue) return '<div class="cup-br-meta is-tbd"><span>' + (ko ? '일정·장소 미정' : 'Date & venue TBD') + '</span></div>';
+      const pk = cupPenaltyScoreHtml(m, ko);
+      if (!when && !venue && !pk) return '<div class="cup-br-meta is-tbd"><span>' + (ko ? '일정·장소 미정' : 'Date & venue TBD') + '</span></div>';
       return '<div class="cup-br-meta">' +
         '<div class="cup-br-meta-row">' +
           (when ? '<span class="cup-br-when" title="' + (ko ? '현지(말라위) 시간' : 'Local time (Malawi)') + '">' + when + '</span>' : '<span class="cup-br-when is-tbd">' + (ko ? '일정 미정' : 'Date TBD') + '</span>') +
           (kst ? '<span class="cup-br-kst" title="' + (ko ? '한국 시간' : 'Korea Standard Time') + '">' + cupEsc(kst) + '</span>' : '') +
         '</div>' +
         '<div class="cup-br-meta-row">' +
-          (venue ? '<span class="cup-br-venue" title="' + cupEsc(venue) + '">' + cupEsc(venue) + '</span>' : '<span class="cup-br-venue is-tbd">' + (ko ? '장소 미정' : 'Venue TBD') + '</span>') +
+          (venue ? '<span class="cup-br-venue" title="' + cupEsc(venue) + '">' + cupEsc(venue) + '</span>' : '<span class="cup-br-venue is-tbd">' + (ko ? '장소 미정' : 'Venue TBD') + '</span>') + pk +
         '</div></div>';
     };
     const box = function (m, x, yc) {
@@ -1812,7 +1813,7 @@
         const ent = !m && def.entrants && def.entrants[i];
         cells += '<div class="cup-br-cell"><div class="cup-br-match' + (def.count === 1 ? ' is-final' : '') + '">' +
           (ent ? row(ent.en, ent.ko, null, false) : row(m && m.home, m && m.homeKo, cupBracketScore(m, 'home'), w === 'h')) +
-          row(m && m.away, m && m.awayKo, cupBracketScore(m, 'away'), w === 'a') + '</div></div>';
+          row(m && m.away, m && m.awayKo, cupBracketScore(m, 'away'), w === 'a') + (cupPenaltyScoreHtml(m, ko) ? '<div class="cup-br-meta-row cup-br-pk-footer">' + cupPenaltyScoreHtml(m, ko) + '</div>' : '') + '</div></div>';
       }
       cols += '<div class="cup-br-col' + (di === defs.length - 1 ? ' is-last' : '') + '"><div class="cup-br-head"><b>' + cupEsc(ko ? def.labelKo : def.labelEn) +
         '</b><small>' + cupEsc(ko ? def.dateKo : def.dateEn) + '</small></div><div class="cup-br-cells">' + cells + '</div></div>';

@@ -1330,6 +1330,23 @@ try{
       const next=boxes.filter({hasText:lang==='ko'?'카롱가 파이리츠':'Karonga Pirates'}).filter({hasText:lang==='ko'?'찬다말레':'Chandamale'}).first();
       await next.waitFor({state:'visible'});
       assert.ok((await next.textContent()).includes(lang==='ko'?'치숨부':'Chisumbu'));
+      for(const entry of [
+       {box:next,score:['0','0'],pk:['5','3'],winner:lang==='ko'?'카롱가':'Karonga',opponent:lang==='ko'?'치펠렘베':'Chipelembe'},
+       {box:boxes.filter({hasText:lang==='ko'?'브라질 부와':'Brazil Vuwa'}).filter({hasText:lang==='ko'?'블루 스팟':'Blue Spot'}).first(),score:['3','3'],pk:['2','4'],winner:lang==='ko'?'블루 스팟':'Blue Spot',opponent:lang==='ko'?'치카야':'Chikaya'}
+      ]){
+       await entry.box.waitFor({state:'visible'});
+       const pk=entry.box.locator('.cup-pk-score');
+       assert.equal(await pk.count(),1);
+       assert.deepEqual(await pk.locator('.cup-pk-number').allTextContents(),entry.pk);
+       assert.equal(await pk.locator('.cup-pk-number.is-winner').innerText(),entry.winner===(lang==='ko'?'카롱가':'Karonga')?'5':'4');
+       if(view==='bracket'){
+        assert.deepEqual(await entry.box.locator('.cup-br-score').allTextContents(),entry.score);
+        assert.ok((await entry.box.locator('.cup-br-team.is-win').innerText()).includes(entry.winner));
+       }else{
+        assert.ok((await entry.box.locator('.cup-score').innerText()).includes(entry.score.join(' : ')));
+       }
+       await boxes.filter({hasText:entry.opponent}).filter({hasText:entry.winner}).first().waitFor({state:'visible'});
+      }
       await active.screenshot({path:join(out,'fa-scored-'+width+'-'+lang+'-'+theme+'-'+view+'.png'),animations:'disabled'});
      }
      await p.evaluate(()=>{
