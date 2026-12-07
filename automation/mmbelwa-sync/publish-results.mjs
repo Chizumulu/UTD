@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {planResults as planFaResults} from '../cup-sync/plan-results.mjs';
+import {resolveCupParticipants,faResultDiagnostics} from '../cup-sync/sync-cup.mjs';
 import {planSchedule as planFaSchedule} from '../cup-sync/plan-schedule.mjs';
 import {isNrfaResultsNotice,reconcileNrfaNotice} from './nrfa-results-notice.mjs';
 import {collectPagination} from './pagination-audit.mjs';
@@ -335,8 +336,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(!apply){
    const fa=readSeoData(source).cupTournaments.find(c=>c.id==='faCup2627');
    const faItems=items.filter(i=>i.structured?.competition?.code&&/^(?:presidential_fa_cup|fam_presidential_fa_cup|fa_cup_presidential)$/i.test(i.structured.competition.code)||/\bpresidential[\s_-]*fa[\s_-]*cup\b/i.test(i.latestObservation?.text??''));
-   const faResults=planFaResults(faItems,fa),faSchedule=planFaSchedule(faItems,fa);
-   console.log(JSON.stringify({event:'fa_cup_live_api_preview',mode:'dry_run',writeAllowed:false,items:faItems.length,results:faResults.proposals,schedules:faSchedule.proposals,resultHeld:faResults.held,scheduleHeld:faSchedule.held}));
+   const resolvedFa=resolveCupParticipants(fa);
+   const faResults=planFaResults(faItems,resolvedFa),faSchedule=planFaSchedule(faItems,resolvedFa);
+   console.log(JSON.stringify({event:'fa_cup_live_api_preview',mode:'dry_run',writeAllowed:false,items:faItems.length,diagnostics:faResultDiagnostics(faItems),results:faResults.proposals,schedules:faSchedule.proposals,resultHeld:faResults.held,scheduleHeld:faSchedule.held}));
    const noticeAudit=reconcileOfficialNotices(source,reconcileFinalIdentity(source,items).items);
    console.log(JSON.stringify({event:'nrfa_results_notice_audit',notices:noticeAudit.audit,superseded:noticeAudit.superseded}));
   }
