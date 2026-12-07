@@ -844,6 +844,9 @@
             {
               "en": "Blue Spot FC",
               "ko": "블루 스팟 FC",
+              "aliases": [
+                "Blue Sport"
+              ],
               "subKo": "음주주",
               "subEn": "Mzuzu",
               "cluster": "C",
@@ -917,7 +920,10 @@
           "date": "2026-12-06",
           "time": "15:00",
           "venueEn": "Masamba Asiyana",
-          "venueKo": "마삼바 아시야나"
+          "venueKo": "마삼바 아시야나",
+          "homeScore": 3,
+          "awayScore": 3,
+          "pso": "2:4"
         },
         {
           "id": "north-playoff-2-karonga",
@@ -984,7 +990,7 @@
         {
           "home": "Chikaya Rangers FC",
           "homeKo": "치카야 레인저스 FC",
-          "away": "Brazil Vuwa / Blue Spot winner",
+          "away": "Blue Spot FC",
           "awayKo": "브라질 부와 / 블루 스팟 승자",
           "awayWinnerOf": "north-playoff-2-brazil"
         }
