@@ -30,7 +30,7 @@ function rawPairResults(item,m){
  for(const line of linesOf(item)){
   const heading=parseDate(line.replace(/^#\s*/,'').replace(/\s*\(?results?\)?$/i,'').trim());
   if(heading){date=heading;continue;}
-  const body=line.replace(/^\s*(?:\d+\.|\.)\s*/,'').split(/\s*@/)[0].trim();
+  const body=line.replace(/^\s*(?:\d+\.|\.)\s*/,'').replace(/^(?:full\s*time|ft|final(?:\s+score)?|result)\s*[:\-]?\s+/i,'').split(/\s*@/)[0].trim();
   const pk=body.match(/^(.+?)\s*\((\d{1,2})\)\s*(\d{1,2})\s*-\s*(\d{1,2})\s*\((\d{1,2})\)\s*(.+)$/);
   const plain=!pk&&body.match(/^(.+?)\s*(\d{1,2})\s*[-:]\s*(\d{1,2})\s*(.+)$/);
   if(!pk&&!plain)continue;
