@@ -1,16 +1,23 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {mkdirSync,writeFileSync} from 'node:fs';
+import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
+import {skipReason} from './smoke-plan.mjs';
+import {checkChangedFixtures} from './smoke-data-browser.mjs';
 import {join} from 'node:path';
 const base=new URL(process.env.SITE_URL||'http://127.0.0.1:8080/UTD/');
 const out=process.env.SMOKE_OUTPUT||'smoke-results';
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({headless:true});
 const results=[];
+const plan=base.hostname==='127.0.0.1'&&process.env.SMOKE_PLAN_FILE?JSON.parse(readFileSync(process.env.SMOKE_PLAN_FILE,'utf8')):{version:1,mode:'full',fixtures:[]};
+console.log('Smoke scope: '+plan.mode+' '+(plan.reason||''));
 const errors=[];
 const sameSite=url=>{try{return new URL(url).origin===base.origin}catch{return false}};
 async function run(name,fn){
- try{await fn();results.push({name,ok:true});console.log('PASS '+name)}
+ const reason=skipReason(name,plan);
+ if(reason){results.push({name,skipped:true,reason});console.log('SKIP '+name+' — '+reason);return;}
+ const start=Date.now();
+ try{await fn();results.push({name,ok:true,durationMs:Date.now()-start});console.log('PASS '+name)}
  catch(e){results.push({name,ok:false,error:String(e.message).slice(0,1000)});console.error('FAIL '+name+': '+e.message)}
 }
 // CI must not inflate real GA4/Clarity visitor or event statistics.
@@ -2403,5 +2410,9 @@ try{
    assert.match(html,/<link rel="canonical"/);
   });
  }
+ if(plan.version===1&&plan.mode==='fixtures'&&plan.fixtures?.length){
+  await run('Smart Smoke changed fixtures actual PC/mobile summaries',()=>checkChangedFixtures({browser,base,plan,blockAnalytics,dismiss,filled,visible}));
+ }
 }finally{await browser.close();writeFileSync(join(out,'results.json'),JSON.stringify(results,null,2)+'\n');}
-if(results.some(r=>!r.ok))process.exitCode=1;
+if(results.some(r=>!r.skipped&&!r.ok)||!results.some(r=>r.ok===true))process.exitCode=1;
+console.log('Smart Smoke summary: '+JSON.stringify({passed:results.filter(r=>r.ok===true).length,failed:results.filter(r=>r.ok===false).length,skipped:results.filter(r=>r.skipped).length}));
