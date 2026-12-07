@@ -15,3 +15,7 @@ The preview composer, bilingual audit planner and strict verdict validator are i
 ## Owner-selected caption-only mode
 
 The caption-only writer and separate bilingual audit use the existing shared quota-reserved transport. Images, OCR, vision, media URLs and image bytes are excluded from LLM input. Approved existing same-origin assets may be selected in post order for a representative image and gallery; missing images retain crest/original-link fallback. No asset acquisition, rights attestation, storage, production ledger integration or live publication is enabled by this change. Canonical match/transfer/lineup stories remain review-routed, not competing articles.
+
+## Shadow public feed rehearsal
+
+Caption drafts that pass an independent bilingual verdict can now be materialized against the exact public feed schema in an isolated shadow feed. Test cases exercise immutable article IDs, exposure timestamps, rejected audit, stale evidence, approved image links, and duplicate candidates. The rehearsal output is explicitly nonpublishable and never touches the production publisher or checkpoint. A real authenticated source, durable pending-candidate queue, verified usage accounting shared with the existing lineup client, rights-approved assets and real model audit remain activation prerequisites. Do not deploy or present the shadow feed as public news.

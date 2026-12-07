@@ -70,5 +70,6 @@ export async function auditCaptionPreview(item,draft,{old,store,env={},auditorId
  if(!plan||plan.key!==draft.key)return held('stale-draft');
  const r=await call(plan,{old,store,provider,clock,generate});
  if(r.status==='held')return r;
- return {...(r.status==='ok'?verifyCaptionAudit(item,draft.copy,{key:plan.key,review:r.raw}):held('audit-unavailable')),writerId:draft.writerId,auditorId,checkpoint:r.checkpoint};
+ const verdict=r.status==='ok'?verifyCaptionAudit(item,draft.copy,{key:plan.key,review:r.raw}):held('audit-unavailable');
+ return {...verdict,...(verdict.status==='audited-draft-preview'?{review:structuredClone(r.raw),reviewKey:plan.key}:{}),writerId:draft.writerId,auditorId,checkpoint:r.checkpoint};
 }
