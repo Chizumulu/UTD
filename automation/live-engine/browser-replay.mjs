@@ -14,6 +14,20 @@ const fa=make('22222222-2222-4222-8222-222222222222','presidential_fa_cup',club,
 const other=make('33333333-3333-4333-8333-333333333333','nrfa_mmbelwa_cup',faOpponent,opponent,{home:7,away:0});
 const snapshot=(matches)=>({type:'snapshot',matches,finishedWithinHours:6,asOf:now});
 const board=matches=>({matches,finishedWithinHours:6,asOf:now});
+// Replay the historical pre-kickoff state in the browser only, before app init.
+// Recorded production results must remain authoritative outside this test.
+async function installReplayFixture(page){
+ await page.route(/\/data\.js(?:\?|$)/,async route=>{
+  const response=await route.fetch();
+  const body=await response.text();
+  await route.fulfill({response,body:body+`\n;{
+   const c=cupTournaments.find(c=>c.id==='mmbelwaCup');
+   const m=c.rounds.flatMap(r=>r.matches||[]).find(m=>m.id==='mmbelwa-r1-14');
+   if(!m)throw Error('Missing replay fixture');
+   for(const key of ['homeScore','awayScore','winnerSide','pso','chizumuluScorers','forfeit','postponed'])delete m[key];
+  }\n`});
+ });
+}
 const browser=await chromium.launch({args:['--no-sandbox']});
 mkdirSync('smoke-results/live-engine',{recursive:true});
 try{
@@ -21,6 +35,7 @@ try{
  // unresolved. The two viewports cover empty and already buffered snapshots.
  for(const width of [390,1440]){
   const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'});
+   await installReplayFixture(page);
   const before=new Date(Date.parse(start)-1000).toISOString();
   let peer=null,connections=0,liveCalls=0,structuredCalls=0,recoveryCalls=0,release;
   const gate=new Promise(resolve=>{release=resolve;});
@@ -62,6 +77,7 @@ try{
  }
  for(const width of [390,1440]){
   const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'});
+   await installReplayFixture(page);
   let connections=0,peer=null,mode='normal',items=[],counts={live:0,structured:0,scoreboard:0,changes:0};
   await page.clock.setFixedTime(new Date(now));
   await page.route('https://api.chizumulu.net/**',async route=>{
