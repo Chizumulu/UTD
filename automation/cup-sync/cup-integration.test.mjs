@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
-import {syncCup,locate} from './sync-cup.mjs';
+import {syncCup,locate,resolveCupParticipants} from './sync-cup.mjs';
+import {planResults} from './plan-results.mjs';
 import {planCupScorers} from './plan-scorers.mjs';
 import {applyApprovedScorers} from './apply-approved-scorers.mjs';
 
@@ -212,3 +213,11 @@ const partial=syncCup(recoverySource,[bad]);
 assert.equal(byId(partial.cup,'p2-a').homeScore,undefined);
 assert.equal(byId(partial.cup,'p2-b').homeScore,2);
 console.log('PASS: independent verified FA results, raw PK normalization, venue preservation and protected target');
+
+const missingDate=structuredClone(resultItem);
+delete missingDate.structured.matches[0].dateText;
+const datedPreview=planResults([missingDate],resolveCupParticipants(locate(recoverySource).cup),{now:Date.parse('2026-12-06T18:00:00Z')});
+assert.equal(datedPreview.proposals.find(p=>p.fixtureId==='p2-a').changes.pso,'2:4');
+missingDate.latestObservation.text=missingDate.latestObservation.text.replace('#SUN 06-12-2026','#MON 07-12-2026');
+const wrongDate=planResults([missingDate],resolveCupParticipants(locate(recoverySource).cup),{now:Date.parse('2026-12-07T18:00:00Z')});
+assert.equal(wrongDate.proposals.some(p=>p.fixtureId==='p2-a'),false);
