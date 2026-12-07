@@ -9,7 +9,7 @@ export function normalizeTeam(value) {
     .replace(/\butd\b/g,'united').replace(/\s+/g,' ').trim();
   return ({'mafu fc':'mafu stars','mafu':'mafu stars','mzwawa':'mzwazwa'})[key] ?? key;
 }
-const cupSignal = /\bpresidential[\s_-]*fa[\s_-]*cup\b/i;
+const cupSignal = /(?:\bpresidential[\s_-]*fa[\s_-]*cup\b|#(?:NRFA|FAM)[_-]?presidential[\s_-]*fa[\s_-]*cup\b)/i;
 const cupCode = /^(?:presidential_fa_cup|fam_presidential_fa_cup|fa_cup_presidential)$/i;
 const leagueSignal = /#(?:cinrfaleagueone|nrfadivisionleague2)\b|\bnrfa\s+(?:division\s+)?league\s*(?:one|two|1|2)\b/i;
 function eligible(item, m) {
@@ -108,5 +108,5 @@ export function resolveCupParticipants(cup){
 }
 // Bounded diagnostic fields only; no full post, player information or API secrets.
 export function faResultDiagnostics(items){
- return (items??[]).flatMap(item=>(item?.structured?.matches??[]).map((m,index)=>({m,index})).filter(({m})=>m&&[item?.structured?.competition?.code,m.competitionCode,m.competition,item?.latestObservation?.text].some(v=>/presidential[\\s_-]*fa[\\s_-]*cup/i.test(String(v??'')))).map(({m,index})=>({source:item.rawUpdateId,index,published:item.sourceTimestamp??null,rawEvidence:['full_time','finished','ended'].includes(m.status)?String(item.latestObservation?.text??'').split(/\r?\n/).filter(l=>l.length<=180&&(/\d\s*[-:]\s*\d|\bpenalt|\bpens\b|shoot[ -]?out/i.test(l))&&[m.homeTeam,m.awayTeam].some(t=>typeof t==='string'&&t.length>3&&l.toLowerCase().includes(t.toLowerCase()))).slice(0,5):[],home:m.homeTeam??null,away:m.awayTeam??null,round:m.roundText??null,date:m.dateText??null,status:m.status??null,score:[m.homeScore??null,m.awayScore??null],pso:m.pso??null,competition:m.competitionCode??item.structured.competition?.code??null}))).slice(0,100);
+ return (items??[]).flatMap(item=>(item?.structured?.matches??[]).map((m,index)=>({m,index})).filter(({m})=>m&&[item?.structured?.competition?.code,m.competitionCode,m.competition,item?.latestObservation?.text].some(v=>/presidential[\\s_-]*fa[\\s_-]*cup/i.test(String(v??'')))).map(({m,index})=>({source:item.rawUpdateId,index,competitionConflict:!!item.structured?.competition?.conflict,faSignal:cupSignal.test(item.latestObservation?.text??''),foreignSignal:leagueSignal.test(item.latestObservation?.text??'')||/\bm['’]?mbelwa[\s_-]*cup\b/i.test(item.latestObservation?.text??''),cupTags:String(item.latestObservation?.text??'').match(/(?:#[\w_-]*)?presidential[\s_-]*fa[\s_-]*cup[\w_-]*/gi)?.slice(0,4)??[],published:item.sourceTimestamp??null,rawEvidence:['full_time','finished','ended'].includes(m.status)?String(item.latestObservation?.text??'').split(/\r?\n/).filter(l=>l.length<=180&&(/\d\s*[-:]\s*\d|\bpenalt|\bpens\b|shoot[ -]?out/i.test(l))&&[m.homeTeam,m.awayTeam].some(t=>typeof t==='string'&&t.length>3&&l.toLowerCase().includes(t.toLowerCase()))).slice(0,5):[],home:m.homeTeam??null,away:m.awayTeam??null,round:m.roundText??null,date:m.dateText??null,status:m.status??null,score:[m.homeScore??null,m.awayScore??null],pso:m.pso??null,competition:m.competitionCode??item.structured.competition?.code??null}))).slice(0,100);
 }
