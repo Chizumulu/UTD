@@ -23071,7 +23071,8 @@
     currentMatchDetailAway = match.cupVenue === 'away';
     const oppScorers = mineHome ? match.scorersAway : match.scorersHome;
     const key = manual ? candidates[0][0] : null;
-    const awards = key && typeof cupTeamAwards !== 'undefined' ? cupTeamAwards.motm?.[key] || [] : [];
+    const awards = played && typeof cupMotmNumbers === 'function'
+      ? cupMotmNumbers(match.cupId, official?.fixtureId ?? fixture.id, key) : [];
     const center = renderMatchCenterSection(null, lineup, escapeHtml(isKorean ? opponentKo : opponentEn),
       played ? ownScore + ' : ' + oppScore : '', { cup: true, awards, opponentScorers: oppScorers });
     return `

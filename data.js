@@ -775,7 +775,11 @@ const squadPlayerStats = computeSquadPlayerStats();
 // 라운드 이름을 화면에 띄우려면 항목마다 roundLabelKo: '16강', roundLabelEn: 'Round of 16' 을 넣어 주세요.
 // 입력하면 선수 상세 창의 "컵" 탭 기록(출전/득점/도움/MOTM/출전 기록)이 자동으로 계산됩니다.
 const cupMatchLineups = {};
-const cupTeamAwards = { motm: {} };
+const cupTeamAwards = { motm: { 'mmbelwaCup:mmbelwa-r1-14': [21] } };
+
+function cupMotmNumbers(cupId, fixtureId, lineupKey) {
+  return cupTeamAwards.motm[lineupKey] ?? cupTeamAwards.motm[`${cupId}:${fixtureId}`] ?? [];
+}
 const squadPlayerStatsCup = {};
 
 // ============================================================
@@ -6966,6 +6970,7 @@ function updateCupPlayerStats() {
   ];
 
   const statsLineups = { ...cupMatchLineups };
+  const motm = { ...cupTeamAwards.motm };
   const completedMatches = [];
   for (const cup of cups) for (const [ri, round] of (cup.rounds || []).entries()) {
     for (const [mi, m] of (round.matches || []).entries()) {
@@ -7016,11 +7021,12 @@ function updateCupPlayerStats() {
           roundLabelEn: round.labelEn
         };
       }
+      if (lineupKey) motm[lineupKey] = cupMotmNumbers(cup.id, fixtureId, lineupKey);
       completedMatches.push({ m, home, lineupKey });
     }
   }
 
-  Object.assign(squadPlayerStatsCup, computeSquadPlayerStats(statsLineups, cupTeamAwards));
+  Object.assign(squadPlayerStatsCup, computeSquadPlayerStats(statsLineups, { ...cupTeamAwards, motm }));
 
   for (const { m, home, lineupKey } of completedMatches) {
     const goals = m.chizumuluScorers;
