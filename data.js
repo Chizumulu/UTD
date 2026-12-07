@@ -776,7 +776,7 @@ const squadPlayerStats = computeSquadPlayerStats();
 // 입력하면 선수 상세 창의 "컵" 탭 기록(출전/득점/도움/MOTM/출전 기록)이 자동으로 계산됩니다.
 const cupMatchLineups = {};
 const cupTeamAwards = { motm: {} };
-const squadPlayerStatsCup = computeSquadPlayerStats(cupMatchLineups, cupTeamAwards);
+const squadPlayerStatsCup = {};
 
 // ============================================================
 // 어시스트 콤비 / 어시스트 기록 현황 (computeAssistCombos)
@@ -6949,17 +6949,7 @@ function computePredictionSurprise() {
 try { validateSiteData(); } catch (e) { console.warn('데이터 검증 중 오류가 발생했습니다:', e); }
 
 
-function mergeApprovedFaCupGoals() {
-  const base = computeSquadPlayerStats(
-    cupMatchLineups, cupTeamAwards
-  );
-
-  for (const key of Object.keys(squadPlayerStatsCup)) {
-    delete squadPlayerStatsCup[key];
-  }
-
-  Object.assign(squadPlayerStatsCup, base);
-
+function updateCupPlayerStats() {
   const cups = cupTournaments.filter(c => ['faCup2627', 'mmbelwaCup'].includes(c.id));
 
   const normalize = v => String(v ?? '')
@@ -6975,8 +6965,10 @@ function mergeApprovedFaCupGoals() {
         })) : [])
   ];
 
-  for (const cup of cups) for (const round of cup.rounds || []) {
-    for (const m of round.matches || []) {
+  const statsLineups = { ...cupMatchLineups };
+  const completedMatches = [];
+  for (const cup of cups) for (const [ri, round] of (cup.rounds || []).entries()) {
+    for (const [mi, m] of (round.matches || []).entries()) {
       if (m.forfeit || m.postponed) continue;
       if (!Number.isInteger(m.homeScore) ||
           !Number.isInteger(m.awayScore)) continue;
@@ -6985,84 +6977,109 @@ function mergeApprovedFaCupGoals() {
       const home = isChi(m.home);
       if (!home && !isChi(m.away)) continue;
 
-      const goals = m.chizumuluScorers;
-      if (!Array.isArray(goals) || !goals.length) continue;
-
       const opponentEn = home ? m.away : m.home;
       const opponentKo = home ? m.awayKo : m.homeKo;
+      const fixtureId = m.id ?? `round:${ri}:match:${mi}`;
 
       const manual = Object.entries(cupMatchLineups)
-        .filter(([key, lu]) =>
+        .filter(([, lu]) =>
           (!lu.cupId || lu.cupId === cup.id) &&
-          (!lu.date || lu.date === m.date) &&
-          (normalize(lu.opponentEn) === normalize(opponentEn) ||
-           (opponentKo && normalize(lu.opponentKo) === normalize(opponentKo)))
+          (lu.fixtureId ? lu.fixtureId === fixtureId :
+            (!lu.date || lu.date === m.date) &&
+            (normalize(lu.opponentEn) === normalize(opponentEn) ||
+             (opponentKo && normalize(lu.opponentKo) === normalize(opponentKo))))
         );
 
       if (manual.length > 1) continue;
 
-      const lineup = manual[0]?.[1];
-      const players = [
-        ...(lineup?.starters || []),
-        ...(lineup?.subsIn || [])
-      ];
-
-      if (players.some(p => (p.goals || []).length > 0)) continue;
-
-      if (home ? m.scorersHome?.length : m.scorersAway?.length) continue;
-
-      const expected = home ? m.homeScore : m.awayScore;
-
-      if (goals.some(g => !g ||
-          typeof g.name !== 'string' ||
-          !g.name.trim() ||
-          !Number.isSafeInteger(g.count) ||
-          g.count < 1)) continue;
-
-      if (goals.reduce((n, g) => n + g.count, 0) !== expected) continue;
-
-      for (const g of goals) {
-        const name = normalize(g.name);
-
-        const matches = roster.filter(({ player: p }) =>
-          [p.nameEn, p.nameKo,
-           ...(p.aliasesEn || []),
-           ...(p.aliasesKo || [])]
-            .some(n => normalize(n) === name)
-        );
-
-        if (matches.length !== 1) continue;
-
-        const key = matches[0].key;
-        if (matches[0].player.number == null) continue;
-
-        const st = squadPlayerStatsCup[key] ??= {
-          number: key,
-          appearances: 0,
-          starts: 0,
-          subApps: 0,
-          goals: 0,
-          assists: 0,
-          captainCount: 0,
-          motmCount: 0,
-          unusedCount: 0,
-          history: []
+      let lineupKey = manual[0]?.[0];
+      const announcedKey = `${cup.id}:${fixtureId}`;
+      const announced = announcedMatchLineups[announcedKey];
+      if (!lineupKey && m.date && !m.cancelled && !m.canceled &&
+          announced?.competition === cup.id && announced.fixtureId === fixtureId &&
+          announced.date === m.date && announced.home === m.home && announced.away === m.away &&
+          Array.isArray(announced.starters) && announced.starters.length === 11 &&
+          new Set(announced.starters.map(p => p.number)).size === 11) {
+        const starters = announced.starters.flatMap(p => {
+          const matches = roster.filter(({ player }) =>
+            player.number === p.number && normalize(player.nameKo) === normalize(p.nameKo));
+          return matches.length === 1 ? [{ ...p, statKey: matches[0].key }] : [];
+        });
+        const scored = home ? m.homeScore : m.awayScore;
+        const conceded = home ? m.awayScore : m.homeScore;
+        lineupKey = announcedKey;
+        statsLineups[lineupKey] = {
+          starters,
+          opponentKo: opponentKo || opponentEn,
+          result: `${scored}-${conceded} ${scored > conceded ? '승' : scored < conceded ? '패' : '무'}`,
+          roundLabelKo: round.labelKo,
+          roundLabelEn: round.labelEn
         };
-
-        st.goals += g.count;
-
-        if (manual.length === 1) {
-          const h = st.history.find(
-            x => x.roundKey === manual[0][0]
-          );
-          if (h) h.goals += g.count;
-        }
       }
+      completedMatches.push({ m, home, lineupKey });
+    }
+  }
+
+  Object.assign(squadPlayerStatsCup, computeSquadPlayerStats(statsLineups, cupTeamAwards));
+
+  for (const { m, home, lineupKey } of completedMatches) {
+    const goals = m.chizumuluScorers;
+    if (!Array.isArray(goals) || !goals.length) continue;
+    const lineup = statsLineups[lineupKey];
+    const players = [
+      ...(lineup?.starters || []),
+      ...(lineup?.subsIn || [])
+    ];
+
+    if (players.some(p => (p.goals || []).length > 0)) continue;
+
+    if (home ? m.scorersHome?.length : m.scorersAway?.length) continue;
+
+    const expected = home ? m.homeScore : m.awayScore;
+
+    if (goals.some(g => !g ||
+        typeof g.name !== 'string' ||
+        !g.name.trim() ||
+        !Number.isSafeInteger(g.count) ||
+        g.count < 1)) continue;
+
+    if (goals.reduce((n, g) => n + g.count, 0) !== expected) continue;
+
+    for (const g of goals) {
+      const name = normalize(g.name);
+
+      const matches = roster.filter(({ player: p }) =>
+        [p.nameEn, p.nameKo,
+         ...(p.aliasesEn || []),
+         ...(p.aliasesKo || [])]
+          .some(n => normalize(n) === name)
+      );
+
+      if (matches.length !== 1) continue;
+
+      const key = matches[0].key;
+      if (matches[0].player.number == null) continue;
+
+      const st = squadPlayerStatsCup[key] ??= {
+        number: key,
+        appearances: 0,
+        starts: 0,
+        subApps: 0,
+        goals: 0,
+        assists: 0,
+        captainCount: 0,
+        motmCount: 0,
+        unusedCount: 0,
+        history: []
+      };
+
+      st.goals += g.count;
+
+      const h = st.history.find(x => x.roundKey === lineupKey);
+      if (h) h.goals += g.count;
     }
   }
 }
-
-mergeApprovedFaCupGoals();
 
 // BEGIN AUTOMATED ANNOUNCED LINEUPS
 const announcedMatchLineups = {
@@ -7163,3 +7180,5 @@ const announcedMatchLineups = {
   }
 };
 // END AUTOMATED ANNOUNCED LINEUPS
+
+updateCupPlayerStats();
