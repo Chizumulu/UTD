@@ -6511,14 +6511,14 @@ const cupTournaments = [
         { id: 'north-playoff-2-karonga', home: 'Karonga Pirates FC', homeKo: '카롱가 파이리츠 FC', away: 'Emazwini / Chandamale winner', awayKo: '에마즈위니 / 찬다말레 승자', awayWinnerOf: 'north-playoff-1', date: '2026-12-06', time: '15:00', venueEn: 'Chisumbu', venueKo: '치숨부', homeScore: 0, awayScore: 0, pso: "5:3" }
       ] },
       { labelKo: '지역 1라운드', labelEn: 'First Round – Regional', matches: [
-        { id: 'north-r1-1', home: 'Mzwawa FC', homeKo: '음즈와와 FC', away: 'Embangweni United FC', awayKo: '엠방웨니 유나이티드 FC', date: '2026-12-12', time: '15:00', venueEn: 'Rumphi', venueKo: '룸피' },
-        { id: 'north-r1-2', home: 'Bwabwa FC', homeKo: '브와브와 FC', away: 'Mzuzu City Hammers FC', awayKo: '음주주 시티 해머스 FC', date: '2026-12-19', time: '15:00', venueEn: 'Mzuzu', venueKo: '음주주' },
-        { id: 'north-r1-3', home: 'Songwe Border United FC', homeKo: '송궤 보더 유나이티드 FC', away: 'Raiply FC', awayKo: '라이플리 FC', date: '2026-12-20', time: '15:00', venueEn: 'Rumphi', venueKo: '룸피' },
+        { id: 'north-r1-1', home: 'Mzwawa FC', homeKo: '음즈와와 FC', away: 'Embangweni United FC', awayKo: '엠방웨니 유나이티드 FC', date: '2026-12-12', time: '15:00', venueEn: 'Rumphi Ground', venueKo: '룸피 그라운드' },
+        { id: 'north-r1-2', home: 'Bwabwa FC', homeKo: '브와브와 FC', away: 'Mzuzu City Hammers FC', awayKo: '음주주 시티 해머스 FC', date: '2026-12-19', time: '15:00', venueEn: 'Mzuzu Ground', venueKo: '음주주 그라운드' },
+        { id: 'north-r1-3', home: 'Songwe Border United FC', homeKo: '송궤 보더 유나이티드 FC', away: 'Raiply FC', awayKo: '라이플리 FC', date: '2026-12-20', time: '15:00', venueEn: 'Rumphi Ground', venueKo: '룸피 그라운드' },
         { id: 'north-r1-4', home: 'Chizumulu United FC', homeKo: '치주물루 유나이티드 FC', away: 'Chilumba Barracks FC', awayKo: '칠룸바 배럭스 FC', date: '2026-12-13', time: '15:00', venueEn: 'Masamba Asiyana Ground', venueKo: '마삼바 아시야나 그라운드', venueType: 'neutral' },
-        { id: 'north-r1-5', home: 'Chipelembe FC', homeKo: '치펠렘베 FC', away: 'Karonga Pirates FC', awayKo: '카롱가 파이리츠 FC', awayWinnerOf: 'north-playoff-2-karonga', date: '2026-12-12', time: '15:00', venueEn: 'Thumbi', venueKo: '툼비' },
-        { id: 'north-r1-6', home: 'Chibavi Real Stars FC', homeKo: '치바비 리얼 스타즈 FC', away: 'Santos FC', awayKo: '산투스 FC', awayWinnerOf: 'north-playoff-2-santos', date: '2026-12-19', time: '15:00', venueEn: 'Rumphi', venueKo: '룸피' },
-        { id: 'north-r1-7', home: 'Mafu Stars FC', homeKo: '마푸 스타즈 FC', away: 'Jenda United FC', awayKo: '젠다 유나이티드 FC', date: '2026-12-13', time: '15:00', venueEn: 'Chibavi', venueKo: '치바비' },
-        { id: 'north-r1-8', home: 'Chikaya Rangers FC', homeKo: '치카야 레인저스 FC', away: 'Blue Spot FC', awayKo: '블루 스팟 FC', awayWinnerOf: 'north-playoff-2-brazil', date: '2026-12-19', time: '15:00', venueEn: 'Raiply', venueKo: '라이플리' }
+        { id: 'north-r1-5', home: 'Chipelembe FC', homeKo: '치펠렘베 FC', away: 'Karonga Pirates FC', awayKo: '카롱가 파이리츠 FC', awayWinnerOf: 'north-playoff-2-karonga', date: '2026-12-12', time: '15:00', venueEn: 'Thumbi Ground', venueKo: '툼비 그라운드' },
+        { id: 'north-r1-6', home: 'Chibavi Real Stars FC', homeKo: '치바비 리얼 스타즈 FC', away: 'Santos FC', awayKo: '산투스 FC', awayWinnerOf: 'north-playoff-2-santos', date: '2026-12-19', time: '15:00', venueEn: 'Rumphi Ground', venueKo: '룸피 그라운드' },
+        { id: 'north-r1-7', home: 'Mafu Stars FC', homeKo: '마푸 스타즈 FC', away: 'Jenda United FC', awayKo: '젠다 유나이티드 FC', date: '2026-12-13', time: '15:00', venueEn: 'Chibavi Ground', venueKo: '치바비 그라운드' },
+        { id: 'north-r1-8', home: 'Chikaya Rangers FC', homeKo: '치카야 레인저스 FC', away: 'Blue Spot FC', awayKo: '블루 스팟 FC', awayWinnerOf: 'north-playoff-2-brazil', date: '2026-12-19', time: '15:00', venueEn: 'Raiply Ground', venueKo: '라이플리 그라운드' }
       ] },
       { labelKo: '지역 2라운드', labelEn: 'Second Round – Regional', matches: [
         { id: 'north-r2-1', home: 'Mzwawa FC / Embangweni United FC winner', homeKo: '음즈와와 FC / 엠방웨니 유나이티드 FC 승자', away: 'Chikaya Rangers FC / Blue Spot FC winner', awayKo: '치카야 레인저스 FC / 블루 스팟 FC 승자', homeWinnerOf: 'north-r1-1', awayWinnerOf: 'north-r1-8', date: '2026-12-26', time: '15:00' },
