@@ -49,7 +49,7 @@ export function previewNrfaResultsNotice(source,text,{allowDelayedDate=false}={}
   const penalties=pk?orient([Number(pk[3]),Number(pk[4])]):null;
   if(pk&&(regulation[0]!==regulation[1]||penalties[0]===penalties[1]))return reject('invalid_shootout');
   if(f.homeScore!=null&&f.homeScore!==regulation[0]||f.awayScore!=null&&f.awayScore!==regulation[1]||f.pso!=null&&f.pso!==penalties?.join(':'))return reject('stored_result_conflict');
-  if(raw[3]&&f.venueEn&&norm(raw[3]).toLowerCase()!==norm(f.venueEn).toLowerCase())return reject('venue_conflict');
+  // Venue discrepancies do not invalidate a verified fixture result; preserve scheduled venue metadata.
   const deciding=penalties??regulation,winnerSide=deciding[0]===deciding[1]?null:deciding[0]>deciding[1]?'home':'away';
   if(f.winnerSide&&f.winnerSide!==winnerSide)return reject('stored_winner_conflict');
   rows.push({fixtureId:f.id,date,regulation,penalties,winnerSide,winner:winnerSide?f[winnerSide]:null});
@@ -101,7 +101,7 @@ export function reconcileNrfaNotice(source,item,{now=Date.now()}={}){
   const same=p=>!!p&&m.homeScore===p[0]&&m.awayScore===p[1];
   if(m.pso!=null&&m.pso!==''&&(!pk||!same(scores)||String(m.pso).replace(/\s/g,'').replace('-',':')!==pk.join(':')))return fail('notice_structured_penalties_conflict');
   if(!same(scores)&&!(pk&&same(pk)&&(m.pso==null||m.pso==='')))return fail('notice_structured_score_conflict');
-  if(m.venue&&f.venueEn&&norm(m.venue).toLowerCase()!==norm(f.venueEn).toLowerCase())return fail('notice_structured_venue_conflict');
+  // Venue discrepancies do not invalidate a verified fixture result; preserve scheduled venue metadata.
   used.add(f.id);
   // Only result identity and result fields, no player or guessed scheduling data.
   rows.push({index,fixtureId:f.id,regulation:row.regulation,penalties:row.penalties,...(changedDate?{dateRecovery:{oldDate:f.date,newDate:row.date}}:{}),
