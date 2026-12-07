@@ -48,6 +48,20 @@ function recoverMissingDate(item,fixture,raw,now){
  const kickoff=fixture.time?Date.parse(fixture.date+'T'+fixture.time+':00+02:00'):NaN;
  return day===fixture.date&&Number.isFinite(kickoff)&&at>=kickoff?fixture.date:null;
 }
+// Observed API 732 grammar: the named winner leads the PK score, while
+// the structured scores are regulation. Require an independent exact pair
+// final before turning the narrative into a PK result.
+function namedShootout(item,m){
+ const h=normalizeTeam(m.homeTeam),a=normalizeTeam(m.awayTeam),out=[];
+ for(const line of linesOf(item)){
+  const p=line.match(/^(.+?)\s+advances?\s+after\s+a\s+(\d{1,2})\s*-\s*(\d{1,2})\s+penalty shootout victory following a\s+(\d{1,2})\s*-\s*(\d{1,2})\s+draw\.?$/i);
+  if(!p)continue;
+  const winner=normalizeTeam(p[1]),x=+p[2],y=+p[3],u=+p[4],v=+p[5];
+  if((winner!==h&&winner!==a)||x<=y||u!==v||m.homeScore!==u||m.awayScore!==v)continue;
+  out.push({date:null,regulation:[u,v],penalties:winner===h?[x,y]:[y,x]});
+ }
+ return out.length===1?out[0]:null;
+}
 export function planResults(items,cup,{now=Date.now()}={}){
  const batches=(items??[]).map(item=>matchCupItems([item],cup));
  const matched=batches.flatMap(b=>b.matched),skipped=batches.flatMap(b=>b.skipped);
@@ -60,7 +74,22 @@ export function planResults(items,cup,{now=Date.now()}={}){
   const item=items.find(i=>String(i.rawUpdateId)===String(hit.source));
   const rawRows=rawPairResults(item,m);
   if(rawRows.length>1){hold('conflicting_raw_pair_results');continue;}
-  const raw=rawRows[0];
+  let raw=rawRows[0];
+  if(!raw){
+   const narrative=namedShootout(item,m);
+   const narrativeDate=narrative&&(parseDate(m.dateText)??(!present(m.dateText)?recoverMissingDate(item,f,narrative,now):null));
+   if(narrativeDate&&validRecoveryClock(item,narrativeDate,now)&&matched.some(other=>{
+    if(other.fixtureId!==hit.fixtureId||String(other.source)===String(hit.source)||!finalStatus.has(other.match.status))return false;
+    const corroborator=items.find(i=>String(i.rawUpdateId)===String(other.source));
+    const rows=rawPairResults(corroborator,other.match);
+    if(rows.length!==1)return false;
+    const proof=rows[0],date=parseDate(other.match.dateText)??(!present(other.match.dateText)?recoverMissingDate(corroborator,f,proof,now):null);
+    return date===narrativeDate&&(!proof.date||proof.date===date)&&validRecoveryClock(corroborator,date,now)&&
+     proof.regulation[0]===other.match.homeScore&&proof.regulation[1]===other.match.awayScore&&
+     proof.regulation.join(':')===narrative.regulation.join(':')&&
+     (!proof.penalties||(other.reversed===hit.reversed?proof.penalties:[proof.penalties[1],proof.penalties[0]]).join(':')===narrative.penalties.join(':'));
+   }))raw=narrative;
+  }
   const date=parseDate(m.dateText)??(!present(m.dateText)?recoverMissingDate(item,f,raw,now):null);
   if(raw?.date&&date&&raw.date!==date){hold('raw_result_date_conflict');continue;}
   const dateChanged=!!f.date&&f.date!==date;
