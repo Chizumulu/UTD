@@ -125,6 +125,10 @@ try {
         assert.equal(await modal.locator('.linked-fixture-info').evaluate(summary => summary.scrollWidth > summary.clientWidth + 1),false);
         const minutes = await modal.locator('.mcenter-ev-goal .mcenter-min').allTextContents();
         assert.deepEqual(minutes.map(value => Number.parseInt(value,10)), [5,7,35,85]);
+        const opponentGoals = modal.locator('.mcenter-ev-opp .mcenter-min');
+        assert.equal(await opponentGoals.count(),1);
+        assert.match(await opponentGoals.innerText(), /90\s*\+\s*5/);
+        assert.deepEqual(await modal.locator('.mcenter-halves .mcenter-half-score').allTextContents(), ['3 : 0','1 : 1','4 : 1']);
         assert.equal(await modal.locator('.mcenter-ev-sub, .mcenter-assist').count(),0);
         if (cupDimensions) {
           await modal.locator('.close-btn').click();
