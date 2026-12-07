@@ -22305,7 +22305,10 @@
     });
     pcRows.forEach(row => row.items.sort((a, b) => a.x - b.x));   // 같은 줄 안에서는 왼쪽→오른쪽
     // 카드 폭(%)과 높이(%)를 먼저 정하고, 맨 위/아래 카드가 경기장 밖으로 나가지 않도록 줄 위치를 잡습니다.
-    const pcCardW = pcRows.length >= 6 ? 10.5 : pcRows.length === 5 ? 12.5 : 16;
+    const pcLeagueCardW = pcRows.length >= 6 ? 10.5 : pcRows.length === 5 ? 12.5 : 16;
+    // Cup capture uses the reference league 4-2-3-1 card scale as its maximum.
+    // Calculate positions from the actual smaller width so cards never touch vertically.
+    const pcCardW = lineup.cupRecord ? Math.min(pcLeagueCardW, 12.5) : pcLeagueCardW;
     const pcHalfH = pcCardW * 1.5 / 2;              // 경기장 1.2:1, 카드 4:5 비율 기준(높이% = 폭% × 1.5)
     const pcTop = pcHalfH + 2, pcBottom = 100 - pcHalfH - 2;
     const pcGap = pcRows.length > 1 ? Math.min(28, (pcBottom - pcTop) / (pcRows.length - 1)) : 0;
@@ -23184,12 +23187,23 @@
       ? cupMotmNumbers(match.cupId, official?.fixtureId ?? fixture.id, key) : [];
     const center = renderMatchCenterSection(null, lineup, escapeHtml(isKorean ? opponentKo : opponentEn),
       played ? ownScore + ' : ' + oppScore : '', { cup: true, awards, opponentScorers: oppScorers, opponentGoalMinutes: fixture.opponentGoalMinutes });
+    const summary = `<section class="cup-lineup-result lineup-history-section">
+      <div class="lineup-subs-title">${isKorean ? '경기 결과' : 'Match result'}</div>
+      <div class="h2h-card cup-lineup-result-card">
+        <div class="h2h-comp">${escapeHtml(linkedFixtureHeading(match))}</div>
+        <div class="h2h-score cup-lineup-result-score">${played ? escapeHtml(ownScore + ' : ' + oppScore) : escapeHtml(isKorean ? '스코어 미확인' : 'Score unknown')}</div>
+        <div class="h2h-result">${escapeHtml(isKorean ? opponentKo : opponentEn)}</div>
+        ${cupPenaltyScoreHtml(match, isKorean, false)}
+      </div>
+    </section>`;
     return `<section class="cup-match-lineup">
       <div class="lineup-formation-tag">${escapeHtml(source.formation || '')}${manual ? '' : (isKorean ? ' · 공식 발표' : ' · Official lineup')}</div>
       ${buildMatchAssistSummary(lineup)}
       ${renderMatchLineupLayout(lineup, `
         ${lineup.hasSubsIn || lineup.hasSubsUnused ? renderLineupSubs(lineup) : ''}
         ${bench.length ? `<div class="cup-announced-bench">${announcedBenchHtml({ bench })}</div>` : ''}
+        <p class="mcenter-note cup-lineup-record-note">${played ? recordedLeagueResultText() : (isKorean ? '승패 반영 완료' : 'Outcome recorded')}</p>
+        ${summary}
         ${renderMatchGoalsPanel(lineup)}
       `)}
       ${center}

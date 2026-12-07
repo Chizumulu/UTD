@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import {mkdirSync} from 'node:fs';
+import {join} from 'node:path';
+const output = process.env.SMOKE_OUTPUT || 'smoke-results';
+mkdirSync(output,{recursive:true});
 
 const base = new URL(process.env.SITE_URL || 'http://127.0.0.1:8080/UTD/');
 const browser = await chromium.launch();
@@ -11,7 +15,8 @@ function lineupDimensions(modal) {
       modal: Math.round(board.closest('.match-detail-modal-content').getBoundingClientRect().width),
       field: width('.lineup-field'),
       side: width('.lineup-side'),
-      portrait: width('.lineup-side-coach-photo')
+      portrait: width('.lineup-side-coach-photo'),
+      card: width('.pp-card:not(.pp-card-in)')
     };
   });
 }
@@ -94,12 +99,36 @@ try {
           assert.equal(await modal.locator('.cup-announced-bench').isVisible(), false);
         }
         const cupDimensions = width >= 1000 ? await lineupDimensions(modal) : null;
+        const panel = modal.locator('.cup-match-lineup .match-detail-right');
+        assert.equal(await panel.locator('.cup-lineup-result-score').innerText(),'4 : 1');
+        assert.equal(await panel.locator('.mgp-row').count(),4);
+        assert.equal(await panel.locator('.match-goals-panel').evaluate(e=>getComputedStyle(e).display),'block');
+        assert.equal(await panel.locator('.cup-lineup-result-card').count(),1);
+        if(!mobile){
+          const metrics=await modal.locator('.lineup-field').evaluate(field=>{
+            const pitch=field.getBoundingClientRect();
+            const cards=[...field.querySelectorAll('.pp-card:not(.pp-card-in)')].map(e=>e.getBoundingClientRect());
+            return {ratio:cards[0].width/pitch.width,overlap:cards.some((a,i)=>cards.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)),clipped:cards.some(r=>r.top<pitch.top-1||r.bottom>pitch.bottom+1)};
+          });
+          assert.ok(metrics.ratio<=.126,JSON.stringify(metrics));
+          assert.equal(metrics.overlap,false,JSON.stringify(metrics));
+          assert.equal(metrics.clipped,false,JSON.stringify(metrics));
+        }
+        await page.screenshot({path:join(output,'cup-lineup-'+width+'-'+lang+'-light.png'),animations:'disabled'});
+        await page.evaluate(()=>applyTheme('dark'));
+        assert.equal(await panel.locator('.match-goals-panel').evaluate(e=>getComputedStyle(e).display),'block');
+        await page.screenshot({path:join(output,'cup-lineup-'+width+'-'+lang+'-dark.png'),animations:'disabled'});
+        await page.evaluate(()=>applyTheme('light'));
         await page.waitForFunction(() => [...document.querySelectorAll('#matchDetailModal .pp-card-photo')].some(image => image.complete && image.naturalWidth > 0));
         await list.click();
         assert.equal(await modal.locator('.lineup-pitch .lineup-cell').count(),11);
         assert.equal(await modal.locator('.linked-fixture-info').evaluate(summary => summary.scrollWidth > summary.clientWidth + 1),false);
         const minutes = await modal.locator('.mcenter-ev-goal .mcenter-min').allTextContents();
         assert.deepEqual(minutes.map(value => Number.parseInt(value,10)), [5,7,35,85]);
+        const opponentGoals = modal.locator('.mcenter-ev-opp .mcenter-min');
+        assert.equal(await opponentGoals.count(),1);
+        assert.match(await opponentGoals.innerText(), /90\s*\+\s*5/);
+        assert.deepEqual(await modal.locator('.mcenter-halves .mcenter-half-score').allTextContents(), ['3 : 0','1 : 1','4 : 1']);
         assert.equal(await modal.locator('.mcenter-ev-sub, .mcenter-assist').count(),0);
         if (cupDimensions) {
           await modal.locator('.close-btn').click();
@@ -108,6 +137,7 @@ try {
           await modal.locator('[data-lineup-mode="pitch"]').click();
           assert.match(await modal.locator('#matchDetailTitle').innerText(), /라이플리|Raiply/);
           assert.deepEqual(await lineupDimensions(modal),cupDimensions);
+          await page.screenshot({path:join(output,'league-lineup-'+width+'-'+lang+'-light.png'),animations:'disabled'});
         }
         assert.deepEqual(faults, []);
         const cache = await page.evaluate(() => ({
