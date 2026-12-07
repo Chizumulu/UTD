@@ -1714,7 +1714,7 @@
   function cupRegionalDrawHtml(c, tiers) {
     const ko = isKorean;
     const byLabel = function (labelKo) { return (c.rounds || []).find(function (r) { return r && r.labelKo === labelKo; }); };
-    const po1 = byLabel('플레이오프 1라운드'), po2 = byLabel('플레이오프 2라운드'), r1 = byLabel('지역 1라운드');
+    const po1 = byLabel('플레이오프 1라운드'), po2 = byLabel('플레이오프 2라운드'), r1 = byLabel('지역 1라운드'), r2 = byLabel('지역 2라운드');
     if (!po1 || !po2 || !r1 || (po1.matches || []).length < 1 || (po2.matches || []).length < 3 || (r1.matches || []).length < 8) return '';
     const PW = 22, PG = 4, HEAD = 56, M = 72, META = 46, MH = M + META, S = 140; // 가로는 % (열 너비 22% + 간격 4%) → 화면 폭에 맞춰 늘고 줄어요. 세로는 px
     const yR1 = function (i) { return HEAD + S * (i + 0.5); };
@@ -1757,14 +1757,18 @@
       const count = round.matches.length;
       out += '<div class="cup-br-head cup-rd-head" style="left:' + left + '%;width:' + PW + '%;height:' + HEAD + 'px"><b>' + cupEsc(ko ? round.labelKo : round.labelEn) + '</b><small>' + count + (ko ? '경기' : (count === 1 ? ' match' : ' matches')) + '</small></div>';
     });
-    // 지역 2라운드: 아직 발표 전이라 빈 칸만 만들어 둡니다. (1라운드 승자 8팀 → 4팀. 대진이 없어 연결선 없이 빈 칸만)
-    out += '<div class="cup-br-head cup-rd-head" style="left:' + x4 + '%;width:' + PW + '%;height:' + HEAD + 'px"><b>' + (ko ? '지역 2라운드' : 'Regional Round 2') + '</b><small>' + (ko ? '대진 미정' : 'Draw TBD') + '</small></div>';
+    // Regional quarter-finals: pair first-round rows by the confirmed winner links.
+    out += '<div class="cup-br-head cup-rd-head" style="left:' + x4 + '%;width:' + PW + '%;height:' + HEAD + 'px"><b>' + (ko ? '지역 2라운드' : 'Regional Round 2') + '</b><small>' + (r2?.matches?.length ? r2.matches.length + (ko ? '경기' : ' matches') : (ko ? '대진 미정' : 'Draw TBD')) + '</small></div>';
     // 플레이오프 승자를 받는 경기를 위에 모으고, 각 연결 경기를 같은 높이에 배치합니다.
-    const regionalRows = [...r1.matches].sort((a, b) => Number(Boolean(b.awayWinnerOf)) - Number(Boolean(a.awayWinnerOf)));
+    const r1ById = new Map(r1.matches.map(m => [m.id, m]));
+    const paired = (r2?.matches || []).flatMap(m => [r1ById.get(m.homeWinnerOf), r1ById.get(m.awayWinnerOf)]).filter(Boolean);
+    const regionalRows = paired.length === r1.matches.length && new Set(paired).size === paired.length ? paired : [...r1.matches].sort((a, b) => Number(Boolean(b.awayWinnerOf)) - Number(Boolean(a.awayWinnerOf)));
+    const r1Heights = new Map();
     const feederHeights = new Map();
     regionalRows.forEach(function (match, i) {
       const y = yR1(i);
       if (match.awayWinnerOf) feederHeights.set(match.awayWinnerOf, y);
+      if (match.id) r1Heights.set(match.id, y);
       out += box(match, x3, y);
     });
     [[po2, x2, x3], [po1, x1, x2]].forEach(function ([round, left, nextLeft]) {
@@ -1777,13 +1781,23 @@
       });
     });
     for (let k = 0; k < 4; k++) {
-      const ym = (yR1(2 * k) + yR1(2 * k + 1)) / 2;
-      out += '<div class="cup-br-match cup-rd-box is-empty" style="left:' + x4 + '%;top:' + (ym - M / 2) + 'px;width:' + PW + '%">' + row(null) + row(null) + '</div>';
+      const match = r2?.matches?.[k];
+      const yh = r1Heights.get(match?.homeWinnerOf), ya = r1Heights.get(match?.awayWinnerOf);
+      const linked = Number.isFinite(yh) && Number.isFinite(ya);
+      const ym = linked ? (yh + ya) / 2 : (yR1(2 * k) + yR1(2 * k + 1)) / 2;
+      if (match) {
+        out += box(match, x4, ym);
+        if (linked) {
+          const mid = x3 + PW + PG / 2;
+          out += hl(x3 + PW, mid, yh) + hl(x3 + PW, mid, ya) + hl(mid, x4, ym);
+          out += '<i class="cup-rd-l" style="left:' + mid + '%;top:' + Math.min(yh, ya) + 'px;width:2px;height:' + Math.abs(yh - ya) + 'px"></i>';
+        }
+      } else out += '<div class="cup-br-match cup-rd-box is-empty" style="left:' + x4 + '%;top:' + (ym - M / 2) + 'px;width:' + PW + '%">' + row(null) + row(null) + '</div>';
     }
     const ch = HEAD + S * 8 + 8;
     return '<section class="cup-bracket cup-rdraw">' + '<div class="cup-br-hint" aria-hidden="true"><span>' + (ko ? '옆으로 밀어서 다음 라운드 보기' : 'Swipe sideways to see more rounds') + '</span><i>›</i></div>' +
       '<div class="cup-br-scroll"><div class="cup-rd-canvas" style="height:' + ch + 'px">' + out + '</div></div>' +
-      '<p class="cup-br-note">' + (ko ? '한 경기에서 지면 탈락하는 토너먼트예요. 지역 2라운드 칸은 자리만 만들어 둔 것이고, 실제 대진과 연결은 발표되면 채워 넣을게요. 각 경기 카드 아래에 날짜·시간·장소가 표시되고, 발표 전 경기는 ‘미정’으로 보여요.' : 'This is a knockout: lose once and you are out. The Regional Round 2 slots are placeholders; the real fixtures and links will be added once announced, Each match card shows its date, time and venue; fixtures not yet announced read “TBD”.') + '</p></section>';
+      '<p class="cup-br-note">' + (ko ? '한 경기에서 지면 탈락하는 토너먼트예요. 지역 2라운드 대진은 발표된 승자 연결을 따릅니다. 각 경기 카드 아래에 날짜·시간·장소가 표시되고, 미확정 정보는 ‘미정’으로 보여요.' : 'This is a knockout: lose once and you are out. Regional Round 2 follows the announced winner links. Each match card shows its date, time and venue; unconfirmed details read “TBD”.') + '</p></section>';
   }
   function setCupRegionalView(v) {
     cupRegionalView = v === 'table' ? 'table' : 'bracket';
