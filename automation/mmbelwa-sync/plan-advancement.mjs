@@ -141,11 +141,11 @@ export function planMmbelwaWithAdvancement(items,cup,options){
  // Validate the stored graph and detect manual conflicts before 2-C calls its
  // strict indexer. No partial schedule/result preview on an invalid graph.
  const initial=planAdvancement(cup);
- if(initial.held.some(h=>['confirmed_team_conflict','same_team_on_both_sides','unregistered_direct_team','unrecognized_or_manual_slot_text'].includes(h.reason))){
+ const resultPlan=planMmbelwaChanges(items,cup,options);
+ if(!resultPlan.proposals.length&&initial.held.some(h=>['confirmed_team_conflict','same_team_on_both_sides','unregistered_direct_team','unrecognized_or_manual_slot_text'].includes(h.reason))){
   return {mode:'dry_run',writeAllowed:false,requiresSchemaVerification:true,
    resultPlan:null,advancement:initial,blocked:true,reason:'stored_draw_conflict'};
  }
- const resultPlan=planMmbelwaChanges(items,cup,options);
  const blockedFixtureIds=[...new Set(resultPlan.held.filter(h=>h.fixtureId&&/conflict|protected|special|ambiguous_or_missing_source/.test(h.reason)).map(h=>h.fixtureId))];
  // Do not match downstream API results against speculative incoming winners:
  // 2-C still requires participants fixed by the original stored bracket.
