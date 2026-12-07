@@ -1,6 +1,9 @@
+import {buildTeamRegistry} from '../mmbelwa-sync/team-registry.mjs';
+const sharedAliases=buildTeamRegistry();
 // Read-only FA Cup matching. Pass the resolved faCup2627 object from getCups().
 export function normalizeTeam(value) {
-  const key = String(value ?? '').normalize('NFKD').toLowerCase()
+  const explicit=sharedAliases.resolve(value);
+  const key = String(explicit?.name ?? value ?? '').normalize('NFKD').toLowerCase()
     .replace(/[\u0300-\u036f]/g,'').replace(/['’]/g,'')
     .replace(/[^a-z0-9]+/g,' ').trim().replace(/\bfootball club\b|\bfc\b/g,'')
     .replace(/\butd\b/g,'united').replace(/\s+/g,' ').trim();
@@ -71,6 +74,7 @@ export function matchCupItems(items, cup) {
       });
       if (candidates.length!==1) { skip(candidates.length?'ambiguous_match':'no_confirmed_fixture'); continue; }
       const f=candidates[0], reversed=normalizeTeam(f.m.home)!==h;
+      if(m.internalFixtureId&&m.internalFixtureId!==f.key){skip('fixture_id_conflict');continue;}
       // Normalize score orientation to the existing bracket, not physical home/away.
       const scores=reversed?[m.awayScore,m.homeScore]:[m.homeScore,m.awayScore];
       const penalty=typeof m.pso==='string'&&m.pso.match(/^(\d+)\s*:\s*(\d+)$/);
