@@ -10761,23 +10761,8 @@
   .next-match-strip {
     margin: 10px 16px 20px;
   }
-  /* Keep recent results accessible on mobile; the existing next-match UI handles upcoming fixtures. */
   .home-matches-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .home-matches-row .home-match-card--upcoming {
     display: none;
-  }
-  .home-matches-row .home-match-card {
-    min-width: 0;
-    padding: 12px 10px;
-  }
-  .home-matches-row .home-match-strip { gap: 4px; }
-  .home-matches-row .home-match-date {
-    max-width: 100%;
-    text-align: center;
-    overflow-wrap: anywhere;
-    line-height: 1.2;
   }
 }
 .home-match-card {
