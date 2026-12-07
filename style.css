@@ -20728,7 +20728,38 @@ button.match-status:focus-visible {
   padding: var(--page-card-inset);
   background: var(--color-bg-stripe);
 }
-.linked-fixture-info { display: grid; gap: 12px; min-width: 0; }
+.linked-fixture-info { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+@media (min-width: 721px) {
+  #matchDetailModal > .match-detail-modal-content:has(.linked-fixture-info > .match-detail-layout) {
+    max-width: 1480px;
+  }
+  #matchDetailBody > .linked-fixture-info > .match-detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  #matchDetailBody > .linked-fixture-info > .match-detail-layout > :is(.match-detail-left, .match-detail-right) {
+    grid-area: auto;
+  }
+  #matchDetailBody > .linked-fixture-info > :is(.lineup-formation-tag, .match-assist-summary) {
+    grid-area: auto;
+  }
+  #matchDetailBody > .linked-fixture-info .lineup-board {
+    --cup-team-panel-width: clamp(180px, 19vw, 270px);
+    grid-template-columns: var(--cup-team-panel-width) minmax(0, 1fr);
+    grid-template-rows: auto;
+    width: min(100%, calc(var(--cup-team-panel-width) + 20px + var(--ph) * 1.2));
+  }
+  #matchDetailBody > .linked-fixture-info .lineup-field {
+    width: 100%;
+    height: auto;
+  }
+}
+@media (min-width: 1200px) {
+  #matchDetailBody > .linked-fixture-info > .match-detail-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, .35fr);
+  }
+}
 .linked-fixture-info .fixture-info-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, .95fr) minmax(0, 1fr);

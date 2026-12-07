@@ -30,7 +30,7 @@ async function openCupDetail(page, lang) {
 }
 
 try {
-  for (const width of [390, 1440]) {
+  for (const width of [390, 721, 1052, 1440]) {
     for (const lang of ['ko', 'en']) {
       const mobile = width === 390;
       const context = await browser.newContext({
@@ -54,10 +54,28 @@ try {
         assert.equal(await list.innerText(), lang === 'ko' ? '목록' : 'List');
         await pitch.click();
         assert.equal(await modal.locator('.lineup-field .pp-card:not(.pp-card-in)').count(),11);
+        const geometry = await modal.locator('#matchDetailBody').evaluate(body => {
+          const summary = body.querySelector('.linked-fixture-info');
+          const hero = summary.querySelector('.fixture-info-hero').getBoundingClientRect();
+          const pitch = summary.querySelector('.lineup-field').getBoundingClientRect();
+          const layout = summary.querySelector('.match-detail-layout').getBoundingClientRect();
+          const root = summary.getBoundingClientRect();
+          return {
+            overflow: body.scrollWidth > body.clientWidth + 1 || summary.scrollWidth > summary.clientWidth + 1,
+            overlap: layout.top < hero.bottom - 1,
+            clipped: pitch.left < root.left - 1 || pitch.right > root.right + 1 ||
+              [...summary.querySelectorAll('.lineup-field .pp-card:not(.pp-card-in)')].some(card => {
+                const rect = card.getBoundingClientRect();
+                return rect.left < pitch.left - 1 || rect.right > pitch.right + 1;
+              })
+          };
+        });
+        assert.deepEqual(geometry, {overflow:false,overlap:false,clipped:false});
         assert.match(await modal.locator(mobile ? '.lineup-board-form' : '.lineup-side-form').innerText(), /4\s*·\s*4\s*·\s*2/);
         await page.waitForFunction(() => [...document.querySelectorAll('#matchDetailModal .pp-card-photo')].some(image => image.complete && image.naturalWidth > 0));
         await list.click();
         assert.equal(await modal.locator('.lineup-pitch .lineup-cell').count(),11);
+        assert.equal(await modal.locator('.linked-fixture-info').evaluate(summary => summary.scrollWidth > summary.clientWidth + 1),false);
         const minutes = await modal.locator('.mcenter-ev-goal .mcenter-min').allTextContents();
         assert.deepEqual(minutes.map(value => Number.parseInt(value,10)), [5,7,35,85]);
         assert.equal(await modal.locator('.mcenter-ev-sub, .mcenter-assist').count(),0);
