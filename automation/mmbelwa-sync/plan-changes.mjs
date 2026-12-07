@@ -123,8 +123,8 @@ export function planMmbelwaChanges(items,cup,{now=Date.now(),dateRecoveries}={})
   const incoming=sources.map((item,i)=>item.structured.matches[hit.sources[i].index]);
   if(incoming.some(m=>m?.forfeit===true||special(m?.resultType))){hold('explicit_special_result_outside_scope');continue;}
   const date=parseMmbelwaDate(hit.date,year),time=parseMmbelwaTime(hit.time),venue=parseMmbelwaVenue(hit.venue);
-  if(!date||present(hit.time)&&!time||present(hit.venue)&&!venue){hold('invalid_or_missing_schedule_evidence');continue;}
-  const planned={...(recovery?recoveryStateChanges(f):{}),date,...(time?{time}:{}),...(venue?{venueEn:venue}:{})};
+  if(!date||present(hit.time)&&!time||!hit.final&&present(hit.venue)&&!venue){hold('invalid_or_missing_schedule_evidence');continue;}
+  const planned={...(recovery?recoveryStateChanges(f):{}),date,...(time?{time}:{}),...(!hit.final&&venue?{venueEn:venue}:{})};
   if(hit.final){
    if(date>localDate(now)||(time||f.time)&&localKickoff(date,time||f.time)>now){hold('future_final_result');continue;}
    if(!hit.bracketScores.every(score)){hold('invalid_final_score');continue;}

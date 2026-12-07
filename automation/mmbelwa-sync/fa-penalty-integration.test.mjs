@@ -38,7 +38,7 @@ test('FA reversed penalty orientation and independently stated winner-only resul
 test('FA holds conflicting scores, live scores, unverified bracket scores and cross-competition posts',()=>{
  for(const rows of [
   [item('a',{homeScore:1,awayScore:0}),item('b',{homeScore:0,awayScore:1})],
-  [item('a',{homeScore:4,awayScore:2},'Presidential FA Cup\nAlpha FC (0) 4-2 (0) Beta FC')],
+  [item('a',{homeScore:5,awayScore:2},'Presidential FA Cup\nAlpha FC (0) 4-2 (0) Beta FC')],
   [item('a',{status:'live',homeScore:1,awayScore:0})],
   [item('a',{homeScore:1,awayScore:0},'Presidential FA Cup\nNRFA Mmbelwa Cup')],
   [item('a',{pso:'4:4'},'Presidential FA Cup\nAlpha FC 0-0 Beta FC (4-4 pens)')]

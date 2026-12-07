@@ -6,8 +6,9 @@ import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {planResults as planFaResults} from '../cup-sync/plan-results.mjs';
+import {resolveCupParticipants,faResultDiagnostics} from '../cup-sync/match-fixtures.mjs';
 import {planSchedule as planFaSchedule} from '../cup-sync/plan-schedule.mjs';
-import {isNrfaResultsNotice,reconcileNrfaNotice} from './nrfa-results-notice.mjs';
+import {isNrfaResultsNotice,reconcileNrfaNoticeRows} from './nrfa-results-notice.mjs';
 import {collectPagination} from './pagination-audit.mjs';
 import {competitionGate} from './competition-gate.mjs';
 import {matchMmbelwaFromSource,indexFixtures,roundKey} from './strict-match.mjs';
@@ -201,7 +202,7 @@ export function reconcileOfficialNotices(source,items,{now=Date.now()}={}){
   if(!isNrfaResultsNotice(item?.latestObservation?.text))continue;
   const id=String(item.rawUpdateId??'');
   if(!id||counts.get(id)!==1)continue;
-  const result=reconcileNrfaNotice(source,item,{now});
+  const result=reconcileNrfaNoticeRows(source,item,{now});
   audit.push({source:id,decision:result.decision,reason:result.reason??null,rows:result.rows.map(r=>({fixtureId:r.fixtureId,regulation:r.regulation,penalties:r.penalties,...(r.dateRecovery?{dateRecovery:r.dateRecovery}:{})}))});
   if(result.decision!=='verified')continue;
   verified.set(id,new Map(result.rows.map(r=>[r.index,r.match])));
@@ -217,6 +218,8 @@ export function reconcileOfficialNotices(source,items,{now=Date.now()}={}){
   const id=String(item.rawUpdateId??''),normalized=verified.get(id);
   return {...item,structured:{...item.structured,matches:matches.map((m,index)=>{
    if(normalized?.has(index))return normalized.get(index);
+   // Never let an unverified row from an official batch bypass its result gate.
+   if(normalized||isNrfaResultsNotice(item?.latestObservation?.text)&&String(item.latestObservation.text).split(/\r?\n/).some(l=>/^\s*#?(?:MON|TUE|WED|THU|FRI|SAT|SUN)\s+\d{1,2}-\d{1,2}-\d{4}\b/i.test(l)))return null;
    if(!m||!corroboratedFinal(item,m))return m;
    const [h,a]=pair(m);
    const candidates=fixtures.filter(f=>f.homeId&&f.awayId&&f.round===roundKey(m.roundText)&&((f.homeId===h&&f.awayId===a)||(f.homeId===a&&f.awayId===h)));
@@ -334,9 +337,10 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   // PR-only read-only diagnostics reuse the existing bounded collection.
   if(!apply){
    const fa=readSeoData(source).cupTournaments.find(c=>c.id==='faCup2627');
-   const faItems=items.filter(i=>i.structured?.competition?.code&&/^(?:presidential_fa_cup|fam_presidential_fa_cup|fa_cup_presidential)$/i.test(i.structured.competition.code)||/\bpresidential[\s_-]*fa[\s_-]*cup\b/i.test(i.latestObservation?.text??''));
-   const faResults=planFaResults(faItems,fa),faSchedule=planFaSchedule(faItems,fa);
-   console.log(JSON.stringify({event:'fa_cup_live_api_preview',mode:'dry_run',writeAllowed:false,items:faItems.length,results:faResults.proposals,schedules:faSchedule.proposals,resultHeld:faResults.held,scheduleHeld:faSchedule.held}));
+   const faItems=items.filter(i=>faResultDiagnostics([i]).length>0||i.structured?.competition?.code&&/^(?:presidential_fa_cup|fam_presidential_fa_cup|fa_cup_presidential)$/i.test(i.structured.competition.code)||/\bpresidential[\s_-]*fa[\s_-]*cup\b/i.test(i.latestObservation?.text??''));
+   const resolvedFa=resolveCupParticipants(fa);
+   const faResults=planFaResults(faItems,resolvedFa),faSchedule=planFaSchedule(faItems,resolvedFa);
+   console.log(JSON.stringify({event:'fa_cup_live_api_preview',mode:'dry_run',writeAllowed:false,items:faItems.length,diagnostics:faResultDiagnostics(faItems),results:faResults.proposals,schedules:faSchedule.proposals,resultHeld:faResults.held,scheduleHeld:faSchedule.held}));
    const noticeAudit=reconcileOfficialNotices(source,reconcileFinalIdentity(source,items).items);
    console.log(JSON.stringify({event:'nrfa_results_notice_audit',notices:noticeAudit.audit,superseded:noticeAudit.superseded}));
   }

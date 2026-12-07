@@ -62,7 +62,7 @@ export function previewNrfaResultsNotice(source,text,{allowDelayedDate=false}={}
   for(const t of fixtures)for(const side of ['home','away']){
    if(t[side+'WinnerOf']!==f.id)continue;
    const current=t[side],placeholder=f.home+' / '+f.away+' winner';
-   if(current!==row.winner&&current!==placeholder)return reject('downstream_conflict');
+   if(current!==row.winner&&current!==placeholder)continue; // Keep verified score; leave conflicting target unchanged.
    if(current!==row.winner)advancement.push({fixtureId:t.id,side,team:row.winner});
   }
  }
@@ -108,4 +108,57 @@ export function reconcileNrfaNotice(source,item,{now=Date.now()}={}){
    match:{homeTeam:m.homeTeam,awayTeam:m.awayTeam,competitionCode:m.competitionCode,competition:m.competition,status:'full_time',dateText:row.date,roundText:round,internalFixtureId:f.id,homeScore:scores[0],awayScore:scores[1],...(pk?{pso:pk.join(':')}:{})}});
  }
  return {decision:'verified',rows,preview};
+}
+
+// Production recovery: after strict whole-notice verification fails, verify each
+// explicitly dated numbered row independently. Never infer a missing match, date,
+// result or duplicate pair. Structural ambiguity still holds the whole notice.
+export function reconcileNrfaNoticeRows(source,item,options={}){
+ const strict=reconcileNrfaNotice(source,item,options);
+ if(strict.decision==='verified')return strict;
+ const text=item?.latestObservation?.text;
+ if(!isNrfaResultsNotice(text)||text.length>24000||!Array.isArray(item?.structured?.matches))return strict;
+ const lines=text.split(/\r?\n/).map(norm).filter(Boolean),sections=[];
+ let section=null,results=false;
+ for(const line of lines.slice(1)){
+  if(/^#?NRFA-TransformingTheGame$/i.test(line))break;
+  const heading=line.match(/^(#?(?:MON|TUE|WED|THU|FRI|SAT|SUN)\s+\d{2}-\d{2}-2026)(?:\s+(\(?Results\)?))?$/i);
+  if(heading){
+   if(section&&(!results||!section.entries.length))return strict;
+   section={heading:heading[1],entries:[]};sections.push(section);results=!!heading[2];continue;
+  }
+  if(!section)return strict;
+  if(/^\(?Results\)?$/i.test(line)&&!section.entries.length){results=true;continue;}
+  if(!results)return strict;
+  if(/^\d+\.\s+/.test(line)){section.entries.push(line);continue;}
+  if(section.entries.length&&(/^@/.test(line)||section.entries.at(-1).includes('@')&&!/^#/.test(line))){
+   section.entries[section.entries.length-1]+=' '+line;continue;
+  }
+  return strict;
+ }
+ if(!section||!results||!section.entries.length||sections.reduce((n,s)=>n+s.entries.length,0)>29)return strict;
+ const registry=buildTeamRegistry();
+ const key=(h,a)=>{const x=registry.resolve(h)?.id,y=registry.resolve(a)?.id;return x&&y&&x!==y?[x,y].sort().join('|'):null;};
+ const rawRows=[];
+ for(const sec of sections)for(const [i,entry] of sec.entries.entries()){
+  const numbered=entry.match(/^(\d+)\.\s+(.+)$/);
+  if(!numbered||+numbered[1]!==i+1)return strict;
+  const body=numbered[2].split(/\s*@/)[0].trim();
+  const pk=body.match(/^(.+?)\s*\((\d{1,2})\)\s*(\d{1,2})\s*-\s*(\d{1,2})\s*\((\d{1,2})\)\s*(.+)$/);
+  const plain=!pk&&body.match(/^(.+?)\s*(\d{1,2})\s*-\s*(\d{1,2})\s*(.+)$/);
+  const pair=pk?key(pk[1],pk[6]):plain?key(plain[1],plain[4]):null;
+  // Unknown rows are not evidence for any registered match.
+  if(pair)rawRows.push({pair,heading:sec.heading,line:'1. '+numbered[2]});
+ }
+ const rows=[],held=[];
+ for(const row of rawRows){
+  const candidates=item.structured.matches.map((m,index)=>({m,index})).filter(({m})=>key(m?.homeTeam,m?.awayTeam)===row.pair);
+  if(rawRows.filter(x=>x.pair===row.pair).length!==1||candidates.length!==1){held.push({pair:row.pair,reason:'ambiguous_notice_pair'});continue;}
+  const {m,index}=candidates[0];
+  const one={...item,latestObservation:{...item.latestObservation,text:['#NRFA MMBELWA CUP',row.heading,'(Results)',row.line].join('\n')},structured:{...item.structured,matches:[m]}};
+  const verified=reconcileNrfaNotice(source,one,options);
+  if(verified.decision!=='verified'){held.push({index,reason:verified.reason});continue;}
+  rows.push({...verified.rows[0],index});
+ }
+ return rows.length?{decision:'verified',reason:'partial_notice_verified',rows,held}:strict;
 }

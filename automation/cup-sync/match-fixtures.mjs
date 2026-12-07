@@ -1,12 +1,15 @@
+import {buildTeamRegistry} from '../mmbelwa-sync/team-registry.mjs';
+const sharedAliases=buildTeamRegistry();
 // Read-only FA Cup matching. Pass the resolved faCup2627 object from getCups().
 export function normalizeTeam(value) {
-  const key = String(value ?? '').normalize('NFKD').toLowerCase()
+  const explicit=sharedAliases.resolve(value);
+  const key = String(explicit?.name ?? value ?? '').normalize('NFKD').toLowerCase()
     .replace(/[\u0300-\u036f]/g,'').replace(/['’]/g,'')
     .replace(/[^a-z0-9]+/g,' ').trim().replace(/\bfootball club\b|\bfc\b/g,'')
     .replace(/\butd\b/g,'united').replace(/\s+/g,' ').trim();
   return ({'mafu fc':'mafu stars','mafu':'mafu stars','mzwawa':'mzwazwa'})[key] ?? key;
 }
-const cupSignal = /\bpresidential[\s_-]*fa[\s_-]*cup\b/i;
+const cupSignal = /(?:\bpresidential[\s_-]*fa[\s_-]*cup\b|#PresidentialFACupPlayOffs\b)/i;
 const cupCode = /^(?:presidential_fa_cup|fam_presidential_fa_cup|fa_cup_presidential)$/i;
 const leagueSignal = /#(?:cinrfaleagueone|nrfadivisionleague2)\b|\bnrfa\s+(?:division\s+)?league\s*(?:one|two|1|2)\b/i;
 function eligible(item, m) {
@@ -21,7 +24,7 @@ function roundKey(value) {
   const s = String(value ?? '').toLowerCase().replace(/[-–]/g,' ');
   if (/play\s*offs?/.test(s)) {
     if (/\b(?:1st|first|1)\b/.test(s)) return 'p1';
-    if (/\b(?:2nd|second|2)\b/.test(s)) return 'p2';
+    if (/\b(?:2nd|2rd|second|2)\b/.test(s)) return 'p2';
   }
   if (/regional|region/.test(s)) {
     if (/\b(?:1st|first|1)\b/.test(s)) return 'r1';
@@ -63,7 +66,7 @@ export function matchCupItems(items, cup) {
       if (!h||!a||h===a) { skip('missing_or_invalid_teams'); continue; }
       const rk=roundKey(m.roundText), region=regionKey([m.roundText,m.competitionGroupText,m.competition].join(' '));
       const candidates=fixtures.filter(f=>{
-        if (unresolved(f.m,'home')||unresolved(f.m,'away')) return false;
+        if (f.m.resultMatchBlocked||unresolved(f.m,'home')||unresolved(f.m,'away')) return false;
         if (rk&&f.round!==rk) return false;
         if (region&&region!==f.region) return false;
         const x=normalizeTeam(f.m.home), y=normalizeTeam(f.m.away);
@@ -71,6 +74,7 @@ export function matchCupItems(items, cup) {
       });
       if (candidates.length!==1) { skip(candidates.length?'ambiguous_match':'no_confirmed_fixture'); continue; }
       const f=candidates[0], reversed=normalizeTeam(f.m.home)!==h;
+      if(m.internalFixtureId&&m.internalFixtureId!==f.key){skip('fixture_id_conflict');continue;}
       // Normalize score orientation to the existing bracket, not physical home/away.
       const scores=reversed?[m.awayScore,m.homeScore]:[m.homeScore,m.awayScore];
       const penalty=typeof m.pso==='string'&&m.pso.match(/^(\d+)\s*:\s*(\d+)$/);
@@ -82,4 +86,27 @@ export function matchCupItems(items, cup) {
     }
   }
   return {matched,skipped};
+}
+
+export function resolveCupParticipants(cup){
+ const resolved=JSON.parse(JSON.stringify(cup)), winners=new Map();
+ for(const round of resolved.rounds)for(const f of round.matches??[]){
+  for(const side of ['home','away']){
+   const prior=winners.get(f[side+'WinnerOf']);
+   if(prior&&(!f[side]||/\bwinner\b|\btbd\b|\//i.test(f[side])))f[side]=prior;
+   else if(f[side+'WinnerOf']&&(!prior||normalizeTeam(f[side])!==normalizeTeam(prior)))Object.defineProperty(f,'resultMatchBlocked',{value:true,enumerable:false,configurable:true});
+  }
+  if(!f.id||f.postponed||f.resultMatchBlocked)continue;
+  const a=f.homeScore,b=f.awayScore;
+  const valid=Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>=0&&b>=0;
+  let side=valid?(a>b?'home':b>a?'away':null):null;
+  if(!side&&valid&&!f.forfeit&&!/^(forfeit|walk[ _-]?over|awarded)$/i.test(f.resultType??'')){const p=String(f.pso??'').match(/^(\d+):(\d+)$/);if(p&&Number(p[1])!==Number(p[2]))side=Number(p[1])>Number(p[2])?'home':'away';}
+  if(!side&&!f.pso&&(valid&&a===b||a==null&&b==null)&&['home','away'].includes(f.winnerSide))side=f.winnerSide;
+  if(side&&f[side]&&!/\bwinner\b|\btbd\b|\//i.test(f[side]))winners.set(f.id,f[side]);
+ }
+ return resolved;
+}
+// Bounded diagnostic fields only; no full post, player information or API secrets.
+export function faResultDiagnostics(items){
+ return (items??[]).flatMap(item=>(item?.structured?.matches??[]).map((m,index)=>({m,index})).filter(({m})=>m&&[item?.structured?.competition?.code,m.competitionCode,m.competition,item?.latestObservation?.text].some(v=>/presidential[\\s_-]*fa[\\s_-]*cup/i.test(String(v??'')))).map(({m,index})=>({source:item.rawUpdateId,index,competitionConflict:!!item.structured?.competition?.conflict,faSignal:cupSignal.test(item.latestObservation?.text??''),foreignSignal:leagueSignal.test(item.latestObservation?.text??'')||/\bm['’]?mbelwa[\s_-]*cup\b/i.test(item.latestObservation?.text??''),cupTags:String(item.latestObservation?.text??'').match(/(?:#[\w_-]*)?presidential[\s_-]*fa[\s_-]*cup[\w_-]*/gi)?.slice(0,4)??[],published:item.sourceTimestamp??null,rawEvidence:['full_time','finished','ended'].includes(m.status)?String(item.latestObservation?.text??'').split(/\r?\n/).filter(l=>l.length<=180&&(/\d\s*[-:]\s*\d|\bpenalt|\bpens\b|shoot[ -]?out/i.test(l))&&[m.homeTeam,m.awayTeam].some(t=>typeof t==='string'&&t.length>3&&l.toLowerCase().includes(t.toLowerCase()))).slice(0,5):[],home:m.homeTeam??null,away:m.awayTeam??null,round:m.roundText??null,date:m.dateText??null,status:m.status??null,score:[m.homeScore??null,m.awayScore??null],pso:m.pso??null,competition:m.competitionCode??item.structured.competition?.code??null}))).slice(0,100);
 }

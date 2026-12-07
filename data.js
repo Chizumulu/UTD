@@ -6492,7 +6492,7 @@ const cupTournaments = [
           { en: 'Likoma Stars FC', ko: '리코마 스타스 FC', subKo: '리코마', subEn: 'Likoma' },
           { en: 'Brazil Vuwa FC', ko: '브라질 부와 FC', subKo: '은카타 베이', subEn: 'Nkhata Bay' },
           { en: 'Emazwini FC', ko: '에마즈위니 FC', subKo: '음주바', subEn: 'Mzimba' },
-          { en: 'Blue Spot FC', ko: '블루 스팟 FC', subKo: '음주주', subEn: 'Mzuzu', cluster: 'C', clusterRank: 5 },
+          { en: 'Blue Spot FC', ko: '블루 스팟 FC', aliases: ['Blue Sport'], subKo: '음주주', subEn: 'Mzuzu', cluster: 'C', clusterRank: 5 },
           { en: 'Karonga Pirates FC', ko: '카롱가 파이리츠 FC', subKo: '카롱가', subEn: 'Karonga' },
           { en: 'Chandamale FC', ko: '찬다말레 FC', subKo: '룸피', subEn: 'Rumphi' },
           { en: 'Santos FC', ko: '산투스 FC', subKo: '치티파', subEn: 'Chitipa' }
@@ -6616,7 +6616,7 @@ const cupTournaments = [
           { en: 'Moyale Reserve FC', ko: '모얄레 리저브 FC', aliases: ['Moyale Barracks Rsv', 'Moyale Reserve'], cluster: 'C', clusterRank: 2, stats: { p: 10, w: 5, d: 2, l: 3, gf: 18, ga: 13, gd: 5, pts: 17 } },
           { en: 'Sonda United FC', ko: '손다 유나이티드 FC', cluster: 'C', clusterRank: 3, stats: { p: 9, w: 5, d: 2, l: 2, gf: 15, ga: 10, gd: 5, pts: 17 } },
           { en: 'Masamba Asiyana FC', ko: '마삼바 아시야나 FC', aliases: ['Masamba Asiyana'], cluster: 'C', clusterRank: 4, stats: { p: 10, w: 4, d: 3, l: 3, gf: 14, ga: 11, gd: 3, pts: 15 } },
-          { en: 'Blue Spot FC', ko: '블루 스팟 FC', cluster: 'C', clusterRank: 5, stats: { p: 9, w: 4, d: 2, l: 3, gf: 12, ga: 10, gd: 2, pts: 14 } },
+          { en: 'Blue Spot FC', ko: '블루 스팟 FC', aliases: ['Blue Sport'], cluster: 'C', clusterRank: 5, stats: { p: 9, w: 4, d: 2, l: 3, gf: 12, ga: 10, gd: 2, pts: 14 } },
           { en: 'Mzuzu Town Rangers FC', ko: '음주주 타운 레인저스 FC', aliases: ['Mzuzu Tough Rangers', 'Town Rangers'], cluster: 'C', clusterRank: 6, stats: { p: 10, w: 3, d: 3, l: 4, gf: 12, ga: 13, gd: -1, pts: 12 } },
           { en: 'Likoma United FC', ko: '리코마 유나이티드 FC', aliases: ['Likoma FC', 'Likoma Utd FC', 'Likoma Utd', 'Likoma United'], cluster: 'C', clusterRank: 7, stats: { p: 8, w: 2, d: 2, l: 4, gf: 13, ga: 14, gd: -1, pts: 8 } },
           { en: 'Tough Rangers FC', ko: '터프 레인저스 FC', cluster: 'C', clusterRank: 8, stats: { p: 9, w: 0, d: 1, l: 8, gf: 1, ga: 22, gd: -21, pts: 1 } },

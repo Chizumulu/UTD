@@ -78,6 +78,11 @@ test('confirmed participant conflict protects both target slots and prevents ups
  assert.equal(JSON.stringify(get(out.preview,tie)),JSON.stringify(t));
  const integrated=planMmbelwaWithAdvancement([],c,{now:after});
  assert.equal(integrated.blocked,true);assert.equal(integrated.resultPlan,null);
+ const unrelated=item('NAD FC','Chipolopolo Boys FC',{dateText:'2026-12-05'},'unrelated');
+ const isolated=planMmbelwaWithAdvancement([unrelated],c,{now:after});
+ assert.equal(isolated.blocked,false);
+ assert.equal(isolated.resultPlan.proposals.length,1);
+ assert.equal(get(isolated.advancement.preview,tie).away,t.away);
 });
 test('manual placeholder text, translations and scored downstream fixtures are protected',()=>{
  for(const patch of [{away:'manual pending text'},{awayKo:'수동 입력'},{homeScore:1,awayScore:0},{postponed:true}]){

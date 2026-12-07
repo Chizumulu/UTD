@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {parse} from 'acorn';
 import {recoveryStateChanges} from './delayed-fixture-recovery.mjs';
-import {normalizeTeam} from './match-fixtures.mjs';
+import {normalizeTeam,resolveCupParticipants,faResultDiagnostics} from './match-fixtures.mjs';
+export {resolveCupParticipants,faResultDiagnostics} from './match-fixtures.mjs';
 import {planSchedule} from './plan-schedule.mjs';
 import {planResults} from './plan-results.mjs';
 const prop=(n,k)=>n?.properties?.find(p=>!p.computed&&(p.key.name??p.key.value)===k)?.value;
@@ -36,23 +37,6 @@ function apply(source,proposals,allowed){
  }
  for(const e of edits.sort((a,b)=>b.start-a.start))source=source.slice(0,e.start)+e.text+source.slice(e.end);
  return source;
-}
-export function resolveCupParticipants(cup){
- const resolved=JSON.parse(JSON.stringify(cup)), winners=new Map();
- for(const round of resolved.rounds)for(const f of round.matches??[]){
-  for(const side of ['home','away']){
-   const prior=winners.get(f[side+'WinnerOf']);
-   if(prior&&(!f[side]||/\bwinner\b|\btbd\b|\//i.test(f[side])))f[side]=prior;
-  }
-  if(!f.id||f.postponed)continue;
-  const a=f.homeScore,b=f.awayScore;
-  const valid=Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>=0&&b>=0;
-  let side=valid?(a>b?'home':b>a?'away':null):null;
-  if(!side&&valid&&!f.forfeit&&!/^(forfeit|walk[ _-]?over|awarded)$/i.test(f.resultType??'')){const p=String(f.pso??'').match(/^(\d+):(\d+)$/);if(p&&Number(p[1])!==Number(p[2]))side=Number(p[1])>Number(p[2])?'home':'away';}
-  if(!side&&!f.pso&&(valid&&a===b||a==null&&b==null)&&['home','away'].includes(f.winnerSide))side=f.winnerSide;
-  if(side&&f[side]&&!/\bwinner\b|\btbd\b|\//i.test(f[side]))winners.set(f.id,f[side]);
- }
- return resolved;
 }
 export function venueRegistry(source){
  const ast=parse(source,{ecmaVersion:'latest'});
@@ -89,7 +73,7 @@ const input=JSON.parse(fs.readFileSync(process.env.API_PATH||'work/cup-api.json'
 if(!Array.isArray(input.items))throw Error('Invalid API response');
 const source=fs.readFileSync(path,'utf8');
 const result=syncCup(source,input.items);
-console.log(JSON.stringify({schedule:result.schedule,results:result.results},null,2));
+console.log(JSON.stringify({schedule:result.schedule,results:result.results,faResultDiagnostics:faResultDiagnostics(input.items)},null,2));
 if(process.env.DRY_RUN!=='false')process.exit(0);
 fs.writeFileSync(path,result.source);
 fs.writeFileSync('automation/cup-sync/cup-snapshot.json',JSON.stringify(result.cup,null,2)+'\n');

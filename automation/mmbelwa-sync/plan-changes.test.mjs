@@ -88,7 +88,9 @@ test('stored final score, date, shootout and schedule are protected; missing pen
  const d=withFixture({date:'2026-12-05',homeScore:1,awayScore:1});
  assert.deepEqual(plan(row({homeScore:1,awayScore:1,pso:'5:4'}),d).proposals[0].changes,{pso:'4:5'});
  get(d).pso='3:5';held(plan(row({homeScore:1,awayScore:1,pso:'5:4'}),d),'stored_shootout_conflict');
- held(plan(row({venue:'New Ground'}),withFixture({venueEn:'Old Ground'})),'stored_result_or_schedule_conflict');
+ const venueMismatch=plan(row({venue:'New Ground'}),withFixture({venueEn:'Old Ground'}));
+ assert.equal(venueMismatch.proposals.length,1);
+ assert.equal(Object.hasOwn(venueMismatch.proposals[0].changes,'venueEn'),false);
 });
 test('date reschedule needs precise fresh notice with exact pair and old/new values',()=>{
  const c=withFixture({date:'2026-12-05',time:'15:00',venueEn:'Test Ground'});

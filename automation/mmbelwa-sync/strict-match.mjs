@@ -48,10 +48,10 @@ export function indexFixtures(cup,registry=buildTeamRegistry()){
    if(!ref){if(!direct)throw Error('Unregistered fixture team: '+f[side]);return direct.id;}
    const prev=resolve(ref);
    if(!prev.winner)return null;
-   if(direct&&direct.id!==prev.winner)throw Error('Conflicting registered winner: '+id);
+   if(direct&&direct.id!==prev.winner)return null; // Isolate this unresolved slot, not the unrelated fixtures.
    return prev.winner;
   });
-  if(sides[0]&&sides[0]===sides[1])throw Error('Same team on both sides: '+id);
+  if(sides[0]&&sides[0]===sides[1])sides.fill(null); // A conflicting target cannot be matched or advanced.
   let winner=null;
   // Only previously stored results may resolve slots. Never trust an incoming
   // batch, a guessed participant, or a drawn score without valid penalties.
@@ -115,7 +115,7 @@ export function matchMmbelwa(items,cup,{dateRecoveries}={}){
    const winner=final?(scores[0]!==scores[1]?(scores[0]>scores[1]?f.homeId:f.awayId):penalties?(penalties[0]>penalties[1]?f.homeId:f.awayId):null):null;
    if(final&&['home','away'].includes(f.fixture.winnerSide)&&winner!==(f.fixture.winnerSide==='home'?f.homeId:f.awayId)){hold('stored_winner_conflict');continue;}
    const row={fixtureId:f.id,round,homeId:f.homeId,awayId:f.awayId,status:m.status??null,
-    date:m.dateText??null,time:m.timeText??null,venue:m.venue??null,
+    date:m.dateText??null,time:m.timeText??null,venue:final?null:m.venue??null,
     bracketScores:scores.map(v=>v??null),penalties,winner,
     playerDataScope:clubMatch?'chizumulu_fixture_only':'none',
     // No scorer/lineup payloads, no forfeit inference, no writes in phase 2-B.
