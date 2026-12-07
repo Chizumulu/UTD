@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {auditApiSchema} from './schema-audit.mjs';
 import {fetchAuditSnapshot,API_URL} from './schema-audit-fetch.mjs';
-const source=readFileSync('data.js','utf8');
+import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
+const source=unplayedMmbelwaSource(readFileSync('data.js','utf8'));
 const now=Date.parse('2026-12-06T16:00:00Z');
 const own='Chizumulu United FC',other='Chintheche United FC';
 function item(extra={},override={}){
