@@ -154,7 +154,7 @@ try {
       }
     }
   }
-  // Verify the actual stored latest cup result on both home layouts, not a mock.
+  // Verify desktop recent results and mobile cup navigation against stored data, not a mock.
   for (const width of [390, 1440]) {
     const page = await browser.newPage({viewport:{width,height:900}, timezoneId:'Asia/Seoul', serviceWorkers:'block', reducedMotion:'reduce'});
     await watchNotices(page);
@@ -169,11 +169,22 @@ try {
     await page.locator('#rankView').waitFor({state:'visible'});
     const strip = page.locator('#homeRecentStrip');
     const latest = strip.locator('.home-match-item').last();
-    await latest.waitFor({state:'visible'});
+    await latest.waitFor({state:'attached'});
     assert.equal(await strip.locator('.home-match-item').count(), 5);
-    assert.match(await latest.innerText(), /친테체.*4-1.*승.*음벨와컵.*1R/s);
+    assert.match(await latest.textContent(), /친테체\s*4-1\s*승\s*음벨와컵\s*·\s*1R/s);
     assert.equal(await latest.getAttribute('role'), 'button');
-    await latest.click();
+    if (width <= 720) {
+      assert.equal(await strip.isVisible(), false, 'Mobile home must hide previous matches');
+      await page.evaluate(() => { nmcOpenCup('mmbelwaCup'); setCupTab('about'); });
+      const cupCard = page.locator('.cup-mymatch .rmd-cup-card').filter({hasText:'친테체'});
+      const cupDetail = cupCard.locator('[data-cup-league-action="info"]');
+      await cupDetail.waitFor({state:'visible'});
+      assert.equal(await cupDetail.innerText(), '상세보기');
+      await cupDetail.click();
+    } else {
+      await latest.waitFor({state:'visible'});
+      await latest.click();
+    }
     const detail = page.locator('#matchDetailModal');
     await detail.waitFor({state:'visible'});
     assert.match(await detail.locator('.fixture-info-score strong').innerText(), /1\s*:\s*4/);
