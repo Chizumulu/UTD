@@ -117,3 +117,29 @@ for(const cup of display){
  assert.equal(m[0].venueEn,'Maganga Ground');assert.equal(base.time,undefined);assert.equal(base.venueKo,undefined);
 }
 console.log('Cup display-only localization, time defaults, confirmed values and source preservation passed');
+
+
+ // Total 10-10 tracker adds recorded cup contributions without changing league-only pace.
+ const trackerStart=app.indexOf('  const CLUB_SEASON_GAMES = 28;');
+ const trackerEnd=app.indexOf('  // ===== 선수 기록',trackerStart);
+ assert.ok(trackerStart>=0&&trackerEnd>trackerStart);
+ for(const isKorean of [true,false]){
+  const tracker=vm.runInNewContext(app.slice(trackerStart,trackerEnd)+'\nrenderClubTrackerCard',{
+   isKorean, matchLineups:{a:{}}, squadData:[{number:7,nameKo:'현재 선수',nameEn:'Current Player'}],
+   formerSquadData:[{number:7,nameKo:'이전 선수',nameEn:'Former Player'}],
+   squadPlayerStats:{7:{goals:9,assists:8},F7:{goals:1,assists:1}},
+   squadPlayerStatsCup:{7:{goals:1,assists:2},F7:{goals:2,assists:2}},
+   escapeHtml:String,svgIcon:()=>'', 
+  });
+  const leagueHtml=tracker(),totalHtml=tracker('total');
+  assert.ok(leagueHtml.includes('ti-club-pace'));
+  assert.ok(!leagueHtml.includes('data-player-comp="total"'));
+  assert.ok(!leagueHtml.includes('data-player-number="F7"'));
+  assert.ok(totalHtml.includes('data-player-number="7" data-player-comp="total"'));
+  assert.ok(totalHtml.includes('data-player-number="F7" data-player-comp="total"'));
+  assert.ok(totalHtml.includes(isKorean?'10-10 클럽 달성!':'10-10 club reached!'));
+  assert.ok(!totalHtml.includes('ti-club-pace'));
+  assert.ok(totalHtml.includes(isKorean?'리그 + FA컵 + 음벨와컵':'League + FA Cup + Mmbelwa Cup'));
+ }
+ assert.ok(app.includes("if (scope === 'total') ctx.extraSections = { scoring: renderClubTrackerCard('total') };"));
+ console.log('Total 10-10 club tracker: combined goals/assists, former player keys, both locales, league pace retained');
