@@ -1318,10 +1318,10 @@
     </div>`;
   }
 
-  function cupAnnouncedLineupHtml(m, cupId, allowFinished = false) {
-    if (typeof announcedMatchLineups === 'undefined') return '';
-    if (!['faCup2627','mmbelwaCup'].includes(cupId) || !m.date || m.postponed || m.forfeit || m.cancelled || m.canceled) return '';
-    if (!allowFinished && ((m.homeScore != null && m.awayScore != null) || cupWinnerSide(m))) return '';
+  function cupAnnouncedLineup(m, cupId, allowFinished = false) {
+    if (!m || typeof announcedMatchLineups === 'undefined') return null;
+    if (!['faCup2627','mmbelwaCup'].includes(cupId) || !m.date || m.postponed || m.forfeit || m.cancelled || m.canceled) return null;
+    if (!allowFinished && ((m.homeScore != null && m.awayScore != null) || cupWinnerSide(m))) return null;
 
     const candidates = Object.values(announcedMatchLineups).filter(a =>
       a.competition === cupId &&
@@ -1333,9 +1333,12 @@
       a.starters.length === 11
     );
 
-    if (candidates.length !== 1) return '';
+    return candidates.length === 1 ? candidates[0] : null;
+  }
 
-    const lineup = candidates[0];
+  function cupAnnouncedLineupHtml(m, cupId, allowFinished = false) {
+    const lineup = cupAnnouncedLineup(m, cupId, allowFinished);
+    if (!lineup) return '';
     const positions = lineup.starters.map(p => p.pos);
     const canField = positions.every(p => PITCH_COORDS[p]) &&
       new Set(positions).size === 11;
@@ -22359,6 +22362,10 @@
         name: sq ? (isKo ? sq.nameKo : sq.nameEn) : String(dispNum), used: false
       });
     });
+    (lineup.announcedBench || []).forEach(p => benchRaw.push({
+      key: p.statKey || p.number, number: p.number, sq: lookup(p), pos: p.pos,
+      name: nameOf(p), used: false
+    }));
     const benchRows = benchRaw.map(b => ({
       ...b, group: (b.sq && b.sq.position) || groupOfPos(b.pos || '')
     })).sort((a, b) => (groupOrder[a.group] - groupOrder[b.group]) || ((a.number || 0) - (b.number || 0)))
@@ -22376,7 +22383,7 @@
     const logo = (typeof getTeamLogo === 'function') ? getTeamLogo(REPORT_TEAM_EN) : '';
     const coachGroup = (typeof staffData !== 'undefined' ? staffData : []).find(g => g.roleEn === 'Head Coach');
     const coach = coachGroup && coachGroup.people && coachGroup.people[0];
-    const coachName = coach ? (isKo ? coach.nameKo : coach.nameEn) : '';
+    const coachName = !lineup.officialOnly && coach ? (isKo ? coach.nameKo : coach.nameEn) : '';
     const teamName = isKo ? REPORT_TEAM_KO : REPORT_TEAM_EN;
     const head = `
       <div class="lineup-board-head">
@@ -22398,7 +22405,7 @@
         </div>
         <div class="lineup-side-bench">
           <div class="lineup-side-title">${isKo ? '교체명단' : 'Substitutes'}</div>
-          <ul class="lineup-side-list">${benchRows || `<li class="lineup-side-empty">${isKo ? '없음' : 'None'}</li>`}</ul>
+          <ul class="lineup-side-list">${benchRows || `<li class="lineup-side-empty">${lineup.officialOnly ? (isKo ? '기록 미확인' : 'Not recorded') : (isKo ? '없음' : 'None')}</li>`}</ul>
         </div>
         <div class="lineup-side-form">${String(lineup.formation || '').split('-').join(' · ')}</div>
       </aside>`;
@@ -22981,6 +22988,57 @@
     showModalAnimated(document.getElementById('matchDetailModal'));
   }
 
+  // Cup details share the league's pitch/list and match centre. An announced
+  // bench is not proof of a substitution or a player remaining unused.
+  function cupFinishedDetailHtml(match, mineHome, played) {
+    const fixture = match.cupFixture;
+    const official = cupAnnouncedLineup(fixture, match.cupId, true);
+    if (!official) return '';
+    const normalize = name => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const starters = official.starters.map(p => ({ ...p, goals: [], assists: [] }));
+    const bench = (official.bench || []).map(p => ({ ...p }));
+    const records = Array.isArray(fixture.chizumuluScorers) ? fixture.chizumuluScorers : [];
+    const ownScore = mineHome ? match.homeScore : match.awayScore;
+    const oppScore = mineHome ? match.awayScore : match.homeScore;
+    let allMatched = played && records.length > 0;
+    let total = 0;
+    const claimed = new Set();
+    records.forEach(g => {
+      if (!g || !Number.isSafeInteger(g.count) || g.count < 1 || g.count > ownScore) { allMatched = false; return; }
+      total += g.count;
+      const name = normalize(g.name);
+      const candidates = starters.filter(p => {
+        const sq = nmpLookupPlayer(p);
+        return name && [p.nameKo, p.nameEn, sq?.nameKo, sq?.nameEn, ...(sq?.aliasesEn || [])]
+          .some(n => normalize(n) === name);
+      });
+      if (candidates.length !== 1 || claimed.has(candidates[0])) { allMatched = false; return; }
+      claimed.add(candidates[0]);
+      const minutes = Array.isArray(g.minutes) && g.minutes.length === g.count ? g.minutes : [];
+      candidates[0].goals = Array.from({length:g.count}, (_, i) =>
+        /^\d{1,3}(?:\s*\+\s*\d{1,2})?$/.test(String(minutes[i] ?? '')) ? String(minutes[i]) : '-');
+    });
+    const lineup = { formation: official.formation, starters, subsIn: [], subsUnused: [],
+      announcedBench: bench, officialOnly: true };
+    currentMatchDetailLineup = lineup;
+    currentMatchDetailAway = match.cupVenue === 'away';
+    // Only show a complete match centre when every own goal is accounted for,
+    // and the opponent has no separately recorded scorer information to omit.
+    const oppScorers = mineHome ? match.scorersAway : match.scorersHome;
+    const center = allMatched && total === ownScore && (!oppScorers || oppScorers === '없음')
+      ? renderMatchCenterSection(null, lineup, isKorean ? (mineHome ? match.awayKo : match.homeKo) : (mineHome ? match.awayEn : match.homeEn), ownScore + ' : ' + oppScore) : '';
+    return `
+      <div class="lineup-formation-tag">${escapeHtml(official.formation || '')} · ${isKorean ? '공식 발표' : 'Official lineup'}</div>
+      ${center}
+      <div class="match-detail-layout">
+        <div class="match-detail-left">${renderLineupLeft(lineup)}</div>
+        <div class="match-detail-right">
+          ${announcedBenchHtml(official)}
+          ${renderMatchGoalsPanel(lineup)}
+        </div>
+      </div>`;
+  }
+
   function renderLinkedFixtureSummary() {
     const match = activeLinkedFixture;
     if (!match) return;
@@ -23015,8 +23073,9 @@
     const teamLinks = teams.filter(([nameEn]) => leagueData.some(team => team.nameEn === nameEn));
     const mineHome = isMyTeamName(match.homeEn, match.homeKo);
     const ownMatch = mineHome || isMyTeamName(match.awayEn, match.awayKo);
-    const cupLineup = cup && ownMatch && (played || winner) && match.cupFixture
-      ? cupAnnouncedLineupHtml(match.cupFixture, match.cupId, true) : '';
+    const cupLineup = cup && ownMatch && (played || winner) && !match.forfeit
+      ? cupFinishedDetailHtml(match, mineHome, played) : '';
+    if (cup && !cupLineup) currentMatchDetailLineup = null;
     const knownLineup = !cup && played && ownMatch
       && isMatchDetailAvailable(match.roundKey, mineHome ? match.awayKo : match.homeKo, match.forfeit);
     const preview = !cup && !played && !pending && !live && !inLiveWindow && fixtureHasPreview(match) ? matchPreviewHtml(match) : '';
