@@ -11022,7 +11022,7 @@
   function liveEngine2Redraw(){
     if(!liveEngine2Enabled()||document.hidden)return;
     renderLeagueLiveTicker(liveEngine2Overlay(liveEngine2Legacy));
-    renderLinkedFixtureSummary();
+    renderLinkedFixtureSummary(true);
     updateMatchCompareInfoStatus();
   }
   async function syncLiveEngine2(allowRecovery=true){
@@ -11092,7 +11092,7 @@
     liveEngine2Legacy=matches;
     renderLeagueLiveTicker(liveEngine2Overlay(matches));
     if (pendingChanged && currentView === 'rounds') renderRoundsView();
-    renderLinkedFixtureSummary();
+    renderLinkedFixtureSummary(true);
     updateMatchCompareInfoStatus();
   }
 
@@ -11171,7 +11171,7 @@
     if (pendingChanged) {
       renderLeagueLiveTicker(leagueLiveRenderedCache);
       if (currentView === 'rounds') renderRoundsView();
-      renderLinkedFixtureSummary();
+      renderLinkedFixtureSummary(true);
     }
     if(liveEngine2Enabled())document.addEventListener('visibilitychange',()=>{void syncLiveEngine2();});
     refreshLeagueLiveTicker(true); // 첫 호출은 창 밖이어도 한 번 불러서 현재 상태(종료 카드 등)를 그립니다.
@@ -23231,9 +23231,13 @@
     }
   }
 
-  function renderLinkedFixtureSummary() {
+  function renderLinkedFixtureSummary(liveRefresh = false) {
     const match = activeLinkedFixture;
     if (!match) return;
+    // A completed cup fixture is a recorded snapshot, not a live feed.
+    // Background live ticks must not replace its lineup DOM or reset user interaction.
+    // Explicit opening and language changes still render normally.
+    if (liveRefresh && match.comp === 'cup' && Number.isInteger(match.homeScore) && Number.isInteger(match.awayScore)) return;
     const home = isKorean ? match.homeKo : match.homeEn;
     const away = isKorean ? match.awayKo : match.awayEn;
     const cup = match.comp === 'cup';

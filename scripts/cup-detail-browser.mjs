@@ -102,6 +102,11 @@ try {
         const panel = modal.locator('.cup-match-lineup .match-detail-right');
         assert.equal(await panel.locator('.cup-lineup-result-score').innerText(),'4 : 1');
         assert.equal(await panel.locator('.mgp-row').count(),4);
+        const preserved = await panel.locator('.match-goals-panel').evaluate(element => {
+          renderLinkedFixtureSummary(true);
+          return element.isConnected && element === document.querySelector('#matchDetailModal .cup-match-lineup .match-detail-right .match-goals-panel');
+        });
+        assert.equal(preserved,true,'Live refresh must preserve completed cup detail DOM');
         await page.waitForFunction(() => {
           const element = document.querySelector('#matchDetailModal .cup-match-lineup .match-detail-right .match-goals-panel');
           return element?.isConnected && getComputedStyle(element).display === 'block';
