@@ -23073,3 +23073,43 @@ button.match-status:focus-visible {
 .cup-pk-number.is-winner{color:var(--color-green-text);font-weight:800;text-decoration:underline;text-underline-offset:2px}
 .cup-pk-score.is-detail{box-sizing:border-box;min-height:24px;max-height:28px;padding:3px 6px;border-radius:4px;background:color-mix(in srgb,var(--color-text-muted) 10%,transparent);margin-top:3px}
 .cup-mmbelwa-bracket .cup-mmbelwa-game-no .cup-pk-score{gap:3px;margin-inline-start:3px}
+
+/* Cup lineup capture: preserve the shared pitch, club panel and kit palette.
+   Match the league's compact right-hand card treatment without changing league UI. */
+#matchDetailBody .cup-match-lineup .cup-lineup-record-note {
+  margin: 0 0 12px;
+}
+#matchDetailBody .cup-match-lineup .cup-lineup-result-card {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#matchDetailBody .cup-match-lineup .cup-lineup-result-score {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#matchDetailBody .cup-match-lineup .match-goals-panel {
+  display: block;
+  padding: var(--card-padding);
+  background: var(--color-surface);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--card-shadow);
+}
+#matchDetailBody .cup-match-lineup .mgp-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--color-bg-table-alt);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#matchDetailBody .cup-match-lineup .mgp-row:last-child { border-bottom: 0; }
+#matchDetailBody .cup-match-lineup .mgp-row:nth-child(even) { background: var(--color-bg-table-alt); }
+#matchDetailBody .cup-match-lineup .mgp-name { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 1000px) {
+  #matchDetailBody .cup-match-lineup .match-detail-right { align-self: start; }
+}
