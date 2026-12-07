@@ -5932,7 +5932,10 @@
       if (on) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
     });
     const bar = el.querySelector('.prs-progress i');
-    if (bar) bar.style.width = '0%';
+    if (bar) {
+      bar.style.transition = 'none';
+      bar.style.width = '0%';
+    }
   }
 
   // dir: +1 다음, -1 이전. 계산 중(pending)인 슬라이드는 건너뜁니다.
@@ -5961,7 +5964,10 @@
     const cur = T.slides[T.idx];
     const dwell = cur && cur.dwell ? cur.dwell : PRS_DWELL_MS;
     const bar = el.querySelector('.prs-progress i');
-    if (bar) bar.style.width = Math.min(100, (T.elapsed / dwell) * 100) + '%';
+    if (bar) {
+      bar.style.removeProperty('transition');
+      bar.style.width = Math.min(100, (T.elapsed / dwell) * 100) + '%';
+    }
     if (T.elapsed >= dwell) prsStep(1);
   }
 
