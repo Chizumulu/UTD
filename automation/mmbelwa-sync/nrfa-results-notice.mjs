@@ -62,7 +62,7 @@ export function previewNrfaResultsNotice(source,text,{allowDelayedDate=false}={}
   for(const t of fixtures)for(const side of ['home','away']){
    if(t[side+'WinnerOf']!==f.id)continue;
    const current=t[side],placeholder=f.home+' / '+f.away+' winner';
-   if(current!==row.winner&&current!==placeholder)return reject('downstream_conflict');
+   if(current!==row.winner&&current!==placeholder)continue; // Keep verified score; leave conflicting target unchanged.
    if(current!==row.winner)advancement.push({fixtureId:t.id,side,team:row.winner});
   }
  }
