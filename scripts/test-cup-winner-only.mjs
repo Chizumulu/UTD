@@ -38,9 +38,14 @@ assert.equal(po1.pso,undefined);
 const po2 = fa.rounds.find(r=>r.labelEn==='Play-off Second Round').matches;
 for (const [i,date,venue] of [[0,'2026-12-07','Rumphi'],[1,'2026-12-06','Masamba Asiyana'],[2,'2026-12-06','Chisumbu']]) {
  assert.equal(po2[i].date,date); assert.equal(po2[i].time,'15:00'); assert.equal(po2[i].venueEn,venue);
- assert.equal(winner(po2[i]),'');
+ assert.equal(winner(po2[i]),['','away','home'][i]);
 }
 assert.equal(po2[2].away,'Chandamale FC');
+assert.equal(po2[1].homeScore,3); assert.equal(po2[1].awayScore,3); assert.equal(po2[1].pso,'2:4');
+assert.equal(po2[2].homeScore,0); assert.equal(po2[2].awayScore,0); assert.equal(po2[2].pso,'5:3');
+const regional = fa.rounds.find(r=>r.labelEn==='First Round – Regional').matches;
+assert.equal(regional.find(m=>m.awayWinnerOf==='north-playoff-2-brazil').away,'Blue Spot FC');
+assert.equal(regional.find(m=>m.awayWinnerOf==='north-playoff-2-karonga').away,'Karonga Pirates FC');
 assert.equal(getCups().find(c=>c.id==='mmbelwaCup').id,'mmbelwaCup');
 console.log('Cup winner-only and official playoff fixture tests passed');
 
