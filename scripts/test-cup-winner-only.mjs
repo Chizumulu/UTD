@@ -38,14 +38,27 @@ assert.equal(po1.pso,undefined);
 const po2 = fa.rounds.find(r=>r.labelEn==='Play-off Second Round').matches;
 for (const [i,date,venue] of [[0,'2026-12-07','Rumphi'],[1,'2026-12-06','Masamba Asiyana'],[2,'2026-12-06','Chisumbu']]) {
  assert.equal(po2[i].date,date); assert.equal(po2[i].time,'15:00'); assert.equal(po2[i].venueEn,venue);
- assert.equal(winner(po2[i]),['','away','home'][i]);
+ assert.equal(winner(po2[i]),['home','away','home'][i]);
 }
 assert.equal(po2[2].away,'Chandamale FC');
+assert.equal(po2[0].homeScore,2); assert.equal(po2[0].awayScore,1); assert.equal(po2[0].pso,undefined);
 assert.equal(po2[1].homeScore,3); assert.equal(po2[1].awayScore,3); assert.equal(po2[1].pso,'2:4');
 assert.equal(po2[2].homeScore,0); assert.equal(po2[2].awayScore,0); assert.equal(po2[2].pso,'5:3');
 const regional = fa.rounds.find(r=>r.labelEn==='First Round – Regional').matches;
 assert.equal(regional.find(m=>m.awayWinnerOf==='north-playoff-2-brazil').away,'Blue Spot FC');
 assert.equal(regional.find(m=>m.awayWinnerOf==='north-playoff-2-karonga').away,'Karonga Pirates FC');
+assert.equal(regional.find(m=>m.awayWinnerOf==='north-playoff-2-santos').away,'Santos FC');
+assert.equal(regional.length,8);
+assert.deepEqual(Array.from(regional,m=>m.date),['2026-12-12','2026-12-19','2026-12-20','2026-12-13','2026-12-12','2026-12-19','2026-12-13','2026-12-19']);
+assert.ok(regional.every(m=>m.id&&m.time==='15:00'&&m.venueEn));
+const quarters=fa.rounds.find(r=>r.labelEn==='Second Round – Regional').matches;
+assert.equal(quarters.length,4);
+assert.deepEqual(Array.from(quarters,m=>[m.homeWinnerOf,m.awayWinnerOf]),[[1,8],[2,7],[3,6],[4,5]].map(pair=>pair.map(i=>'north-r1-'+i)));
+assert.deepEqual(Array.from(quarters,m=>m.date),['2026-12-26','2026-12-26','2026-12-27','2026-12-27']);
+assert.ok(quarters.every(m=>m.time==='15:00'&&!m.venueEn&&!m.venueKo&&m.homeScore==null&&m.awayScore==null));
+const withResult=structuredClone(fa);
+Object.assign(withResult.rounds.find(r=>r.labelEn==='First Round – Regional').matches[3],{homeScore:1,awayScore:0});
+assert.equal(resolve(withResult).rounds.find(r=>r.labelEn==='Second Round – Regional').matches[3].home,'Chizumulu United FC');
 assert.equal(getCups().find(c=>c.id==='mmbelwaCup').id,'mmbelwaCup');
 console.log('Cup winner-only and official playoff fixture tests passed');
 
@@ -85,6 +98,10 @@ for(const isKorean of [true,false]){
   {isKorean,cupWinnerSide:winner,cupBracketScore:(m,s)=>m[s+'Score'],cupBracketTeamHtml:()=>'<div class="cup-br-team"></div>',cupKstLabel:()=> '22:00 KST'}
  );
  const html=bracket.render(fa,new Map());
+ assert.equal((html.match(/class="cup-br-match cup-rd-box"/g)||[]).length,16);
+ assert.equal((html.match(/class="cup-rd-l"/g)||[]).length,20);
+ assert.ok(!html.includes('cup-rd-box is-empty'));
+ assert.ok(html.includes(isKorean?'장소 미정':'Venue TBD'));
  const compact=(h,a)=>bracket.penalty({homeScore:0,awayScore:0,pso:h+':'+a},isKorean);
  assert.ok(html.includes(compact(5,3)),'Missing Karonga penalty result');
  assert.ok(html.includes(compact(2,4)),'Missing Blue Spot penalty result');
