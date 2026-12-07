@@ -22455,7 +22455,7 @@
             : '';
           return `<span class="lineup-sub-chip lineup-sub-chip-in">▲ ${s.inMin && s.inMin !== '-' ? lineupMinLabel(s.inMin) + ' ' : ''}${s.number} <span class="player-name-link lineup-squad-link" data-player-number="${s.statKey || s.number}">${lineupPlayerFullName(s)}</span>${goalsHtml}</span>`;
         }).join('')
-      : `<span class="lineup-sub-empty">${isKo ? '교체 없음' : 'No substitutions'}</span>`;
+      : `<span class="lineup-sub-empty">${lineup.officialOnly || (lineup.cupRecord && !lineup.hasSubsIn) ? (isKo ? '기록 미확인' : 'Not recorded') : (isKo ? '교체 없음' : 'No substitutions')}</span>`;
 
     const unusedHtml = (lineup.subsUnused || []).map(num => {
       const isFormerKey = typeof num === 'string' && /^F\d+$/.test(num);
@@ -22475,7 +22475,7 @@
       </div>
       <div class="lineup-subs-section">
         <div class="lineup-subs-title lbl" data-en="Unused Substitutes" data-ko="벤치 (미출전)">${isKo ? '벤치 (미출전)' : 'Unused Substitutes'}</div>
-        <div class="lineup-subs-chips">${unusedHtml || `<span class="lineup-sub-empty">${isKo ? '없음' : 'None'}</span>`}</div>
+        <div class="lineup-subs-chips">${unusedHtml || `<span class="lineup-sub-empty">${lineup.cupRecord && !lineup.hasSubsUnused ? (isKo ? '기록 미확인' : 'Not recorded') : (isKo ? '없음' : 'None')}</span>`}</div>
       </div>`;
   }
 
@@ -22736,7 +22736,7 @@
     return `<span class="mcenter-name lineup-squad-link" data-player-number="${p.statKey || p.number}">${name}</span>`;
   }
 
-  function renderMatchCenterSection(roundKey, lineup, opponentName, result) {
+  function renderMatchCenterSection(roundKey, lineup, opponentName, result, options = {}) {
     const isKo = isKorean;
     const starters = lineup.starters || [];
     const subsIn = lineup.subsIn || [];
@@ -22779,12 +22779,13 @@
     subsIn.forEach(s => {
       const idx = (insByPos[s.pos] || []).indexOf(s);
       const out = (outsByPos[s.pos] || [])[idx] || null;
-      const half = s.inMin === '전반' ? 1 : (s.inMin === '후반' ? 2 : 0);
-      subEvents.push({ inP: s, outP: out, half: half });
+      const minute = options.cup ? mcParseMinute(s.inMin) : null;
+      const half = minute ? minute.half : s.inMin === '전반' ? 1 : (s.inMin === '후반' ? 2 : 0);
+      subEvents.push({ inP: s, outP: out, half, minute });
     });
 
     // --- MVP ---
-    const motmNums = (typeof teamAwards !== 'undefined' && teamAwards.motm && teamAwards.motm[roundKey]) || [];
+    const motmNums = options.cup ? (options.awards || []) : (typeof teamAwards !== 'undefined' && teamAwards.motm && teamAwards.motm[roundKey]) || [];
 
     if (!rm && !goals.length && !subEvents.length && !motmNums.length) return '';
 
@@ -22856,7 +22857,7 @@
       </li>`;
     const subRow = (e) => `
       <li class="mcenter-ev mcenter-ev-sub">
-        <span class="mcenter-min mcenter-min-sub">${e.half ? lineupMinLabel(e.half === 1 ? '전반' : '후반') : '–'}</span>
+        <span class="mcenter-min mcenter-min-sub">${e.minute ? e.minute.label : e.half ? lineupMinLabel(e.half === 1 ? '전반' : '후반') : '–'}</span>
         <span class="mcenter-ev-ic">${svgIcon('swap')}</span>
         <span class="mcenter-ev-body"><span class="mcenter-in">▲ ${mcPlayerLink(e.inP)}</span>${e.outP
           ? `<span class="mcenter-out">▼ ${mcPlayerLink(e.outP)}</span>` : ''}</span>
@@ -22883,7 +22884,7 @@
       ? `<li class="mcenter-ev mcenter-ev-opp">
           <span class="mcenter-min">–</span>
           <span class="mcenter-ev-ic">${svgIcon('ball')}</span>
-          <span class="mcenter-ev-body"><span class="mcenter-muted">${isKo ? `${opponentName} 득점 ${oppTotal}골 (시간·득점자 기록 없음)` : `${opponentName}: ${oppTotal} goal${oppTotal > 1 ? 's' : ''} (no minute or scorer recorded)`}</span></span>
+          <span class="mcenter-ev-body"><span class="mcenter-muted">${options.cup && options.opponentScorers && options.opponentScorers !== '없음' ? `${opponentName}: ${renderScorerNamesHtml(options.opponentScorers, isKo)}` : (isKo ? `${opponentName} 득점 ${oppTotal}골 (시간·득점자 기록 없음)` : `${opponentName}: ${oppTotal} goal${oppTotal > 1 ? 's' : ''} (no minute or scorer recorded)`)}</span></span>
         </li>` : '';
 
     // 0~90분 위에 골 위치를 찍는 막대 (장식용, 같은 정보가 아래 목록에 글로 있음)
@@ -22914,7 +22915,7 @@
         <div class="mcenter-card-title">${isKo ? '경기 타임라인' : 'Match Timeline'}</div>
         ${barHtml}
         ${bodyRows || `<div class="mcenter-empty">${isKo ? '기록된 이벤트가 없어요' : 'No events recorded'}</div>`}
-        ${subEvents.length ? `<div class="mcenter-note">${isKo ? '교체는 전·후반 구분만 기록돼 있어 분 단위로 표시하지 않아요.' : 'Substitutions are recorded by half only, not by minute.'}</div>` : ''}
+        ${subEvents.length && (!options.cup || subEvents.some(e => !e.minute)) ? `<div class="mcenter-note">${options.cup ? (isKo ? '교체 시간은 확인된 기록만 표시합니다.' : 'Only recorded substitution times are displayed.') : (isKo ? '교체는 전·후반 구분만 기록돼 있어 분 단위로 표시하지 않아요.' : 'Substitutions are recorded by half only, not by minute.')}</div>` : ''}
       </div>`;
 
     return `
@@ -22988,52 +22989,87 @@
     showModalAnimated(document.getElementById('matchDetailModal'));
   }
 
-  // Cup details share the league's pitch/list and match centre. An announced
-  // bench is not proof of a substitution or a player remaining unused.
+  // Share the league's match centre and lineup, preserving recorded cup events.
+  // An announced bench is not proof of a substitution or non-appearance.
   function cupFinishedDetailHtml(match, mineHome, played) {
     const fixture = match.cupFixture;
+    if (!fixture) return '';
     const official = cupAnnouncedLineup(fixture, match.cupId, true);
-    if (!official) return '';
     const normalize = name => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const starters = official.starters.map(p => ({ ...p, goals: [], assists: [] }));
-    const bench = (official.bench || []).map(p => ({ ...p }));
+    const opponentEn = mineHome ? match.awayEn : match.homeEn;
+    const opponentKo = mineHome ? match.awayKo : match.homeKo;
+    const entries = typeof cupMatchLineups === 'undefined' ? [] : Object.entries(cupMatchLineups);
+    const candidates = entries.filter(([, lu]) => {
+      if (!lu || !Array.isArray(lu.starters) || lu.starters.length !== 11) return false;
+      if (lu.cupId && lu.cupId !== match.cupId) return false;
+      if (lu.fixtureId && lu.fixtureId !== fixture.id) return false;
+      if (lu.date && lu.date !== fixture.date) return false;
+      if (lu.roundLabelKo && lu.roundLabelKo !== match.roundLabelKo) return false;
+      if (lu.roundLabelEn && lu.roundLabelEn !== match.roundLabelEn) return false;
+      if (!(lu.opponentEn && normalize(lu.opponentEn) === normalize(opponentEn)) &&
+          !(lu.opponentKo && normalize(lu.opponentKo) === normalize(opponentKo))) return false;
+      // Legacy records without a fixture ID must identify just one completed fixture.
+      const possible = getCups().flatMap(cup => (cup.rounds || []).flatMap(round =>
+        (round.matches || []).filter(m => {
+          if (lu.cupId && lu.cupId !== cup.id || lu.fixtureId && lu.fixtureId !== m.id ||
+              lu.date && lu.date !== m.date || lu.roundLabelKo && lu.roundLabelKo !== round.labelKo ||
+              lu.roundLabelEn && lu.roundLabelEn !== round.labelEn || m.forfeit || m.postponed ||
+              !Number.isInteger(m.homeScore) || !Number.isInteger(m.awayScore)) return false;
+          const home = isMyTeamName(m.home, m.homeKo);
+          if (!home && !isMyTeamName(m.away, m.awayKo)) return false;
+          return (lu.opponentEn && normalize(lu.opponentEn) === normalize(home ? m.away : m.home)) ||
+            (lu.opponentKo && normalize(lu.opponentKo) === normalize(home ? m.awayKo : m.homeKo));
+        })));
+      return possible.length === 1;
+    });
+    const manual = candidates.length === 1 ? candidates[0][1] : null;
+    if (!manual && !official) return '';
+    const source = manual || official;
+    const starters = source.starters.map(p => ({ ...p, goals: [...(p.goals || [])] }));
+    const subsIn = (manual?.subsIn || []).map(p => ({ ...p, goals: [...(p.goals || [])] }));
+    const subsUnused = [...(manual?.subsUnused || [])];
+    const knownBench = new Set([...subsIn.map(p => p.statKey || p.number), ...subsUnused]);
+    const bench = (official?.bench || []).filter(p => !knownBench.has(p.statKey || p.number));
+    const all = starters.concat(subsIn);
     const records = Array.isArray(fixture.chizumuluScorers) ? fixture.chizumuluScorers : [];
     const ownScore = mineHome ? match.homeScore : match.awayScore;
     const oppScore = mineHome ? match.awayScore : match.homeScore;
-    let allMatched = played && records.length > 0;
-    let total = 0;
-    const claimed = new Set();
-    records.forEach(g => {
-      if (!g || !Number.isSafeInteger(g.count) || g.count < 1 || g.count > ownScore) { allMatched = false; return; }
-      total += g.count;
-      const name = normalize(g.name);
-      const candidates = starters.filter(p => {
-        const sq = nmpLookupPlayer(p);
-        return name && [p.nameKo, p.nameEn, sq?.nameKo, sq?.nameEn, ...(sq?.aliasesEn || [])]
-          .some(n => normalize(n) === name);
+    // Prefer curated goals/assists. Fill only missing goal records from the validated cup source.
+    if (played && !all.some(p => p.goals.length) && records.length &&
+        records.every(g => g && Number.isSafeInteger(g.count) && g.count > 0 && g.count <= ownScore) &&
+        records.reduce((sum, g) => sum + g.count, 0) === ownScore) {
+      const claimed = new Set();
+      records.forEach(g => {
+        const name = normalize(g.name);
+        const matches = all.filter(p => {
+          const sq = nmpLookupPlayer(p);
+          return name && [p.nameKo, p.nameEn, sq?.nameKo, sq?.nameEn, ...(sq?.aliasesEn || []), ...(sq?.aliasesKo || [])]
+            .some(n => normalize(n) === name);
+        });
+        if (matches.length !== 1 || claimed.has(matches[0])) return;
+        claimed.add(matches[0]);
+        const minutes = Array.isArray(g.minutes) && g.minutes.length === g.count ? g.minutes : [];
+        matches[0].goals = Array.from({length:g.count}, (_, i) =>
+          /^\d{1,3}(?:\s*\+\s*\d{1,2})?$/.test(String(minutes[i] ?? '')) ? String(minutes[i]) : '-');
       });
-      if (candidates.length !== 1 || claimed.has(candidates[0])) { allMatched = false; return; }
-      claimed.add(candidates[0]);
-      const minutes = Array.isArray(g.minutes) && g.minutes.length === g.count ? g.minutes : [];
-      candidates[0].goals = Array.from({length:g.count}, (_, i) =>
-        /^\d{1,3}(?:\s*\+\s*\d{1,2})?$/.test(String(minutes[i] ?? '')) ? String(minutes[i]) : '-');
-    });
-    const lineup = { formation: official.formation, starters, subsIn: [], subsUnused: [],
-      announcedBench: bench, officialOnly: true };
+    }
+    const lineup = { ...source, starters, subsIn, subsUnused, announcedBench: bench, officialOnly: !manual, cupRecord: true, hasSubsIn: Array.isArray(manual?.subsIn), hasSubsUnused: Array.isArray(manual?.subsUnused) };
     currentMatchDetailLineup = lineup;
     currentMatchDetailAway = match.cupVenue === 'away';
-    // Only show a complete match centre when every own goal is accounted for,
-    // and the opponent has no separately recorded scorer information to omit.
     const oppScorers = mineHome ? match.scorersAway : match.scorersHome;
-    const center = allMatched && total === ownScore && (!oppScorers || oppScorers === '없음')
-      ? renderMatchCenterSection(null, lineup, isKorean ? (mineHome ? match.awayKo : match.homeKo) : (mineHome ? match.awayEn : match.homeEn), ownScore + ' : ' + oppScore) : '';
+    const key = manual ? candidates[0][0] : null;
+    const awards = key && typeof cupTeamAwards !== 'undefined' ? cupTeamAwards.motm?.[key] || [] : [];
+    const center = renderMatchCenterSection(null, lineup, escapeHtml(isKorean ? opponentKo : opponentEn),
+      played ? ownScore + ' : ' + oppScore : '', { cup: true, awards, opponentScorers: oppScorers });
     return `
-      <div class="lineup-formation-tag">${escapeHtml(official.formation || '')} · ${isKorean ? '공식 발표' : 'Official lineup'}</div>
+      <div class="lineup-formation-tag">${escapeHtml(source.formation || '')}${manual ? '' : (isKorean ? ' · 공식 발표' : ' · Official lineup')}</div>
+      ${buildMatchAssistSummary(lineup)}
       ${center}
       <div class="match-detail-layout">
         <div class="match-detail-left">${renderLineupLeft(lineup)}</div>
         <div class="match-detail-right">
-          ${announcedBenchHtml(official)}
+          ${manual && (Array.isArray(manual.subsIn) || Array.isArray(manual.subsUnused)) ? renderLineupSubs(lineup) : ''}
+          ${announcedBenchHtml({ bench })}
           ${renderMatchGoalsPanel(lineup)}
         </div>
       </div>`;
