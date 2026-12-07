@@ -48,10 +48,10 @@ export function indexFixtures(cup,registry=buildTeamRegistry()){
    if(!ref){if(!direct)throw Error('Unregistered fixture team: '+f[side]);return direct.id;}
    const prev=resolve(ref);
    if(!prev.winner)return null;
-   if(direct&&direct.id!==prev.winner)throw Error('Conflicting registered winner: '+id);
+   if(direct&&direct.id!==prev.winner)return null; // Isolate this unresolved slot, not the unrelated fixtures.
    return prev.winner;
   });
-  if(sides[0]&&sides[0]===sides[1])throw Error('Same team on both sides: '+id);
+  if(sides[0]&&sides[0]===sides[1])sides.fill(null); // A conflicting target cannot be matched or advanced.
   let winner=null;
   // Only previously stored results may resolve slots. Never trust an incoming
   // batch, a guessed participant, or a drawn score without valid penalties.
