@@ -75,9 +75,9 @@ export function planResults(items,cup,{now=Date.now()}={}){
   const rawRows=rawPairResults(item,m);
   if(rawRows.length>1){hold('conflicting_raw_pair_results');continue;}
   let raw=rawRows[0];
-  if(!raw){
+  if(!raw||!raw.penalties){
    const narrative=namedShootout(item,m);
-   const narrativeDate=narrative&&(parseDate(m.dateText)??(!present(m.dateText)?recoverMissingDate(item,f,narrative,now):null));
+   const narrativeDate=narrative&&(!raw||raw.regulation.join(':')===narrative.regulation.join(':'))&&(parseDate(m.dateText)??(!present(m.dateText)?recoverMissingDate(item,f,raw??narrative,now):null));
    if(narrativeDate&&validRecoveryClock(item,narrativeDate,now)&&matched.some(other=>{
     if(other.fixtureId!==hit.fixtureId||String(other.source)===String(hit.source)||!finalStatus.has(other.match.status))return false;
     const corroborator=items.find(i=>String(i.rawUpdateId)===String(other.source));
@@ -88,7 +88,7 @@ export function planResults(items,cup,{now=Date.now()}={}){
      proof.regulation[0]===other.match.homeScore&&proof.regulation[1]===other.match.awayScore&&
      proof.regulation.join(':')===narrative.regulation.join(':')&&
      (!proof.penalties||(other.reversed===hit.reversed?proof.penalties:[proof.penalties[1],proof.penalties[0]]).join(':')===narrative.penalties.join(':'));
-   }))raw=narrative;
+   }))raw={...narrative,date:raw?.date??narrative.date};
   }
   const date=parseDate(m.dateText)??(!present(m.dateText)?recoverMissingDate(item,f,raw,now):null);
   if(raw?.date&&date&&raw.date!==date){hold('raw_result_date_conflict');continue;}
