@@ -17,6 +17,8 @@ test('match detail renderers isolated with common coordinates, translations and 
  for(const name of ['PITCH_COORDS','LINEUP_PHOTO_EXTS','HIST_TEAM_EN'])assert.ok(app.includes('const '+name+' ='),name);
  assert.ok(app.includes(file+'?v='+createHash('sha256').update(code).digest('hex').slice(0,16)));
  assert.match(app,/token!==matchDetailLoadToken/);
+ assert.match(app,/cupLineup = renderOptionalCupLineup\(match, mineHome, played\)/);
+ assert.match(code,/__utdMatchDetail\.cup=cupFinishedDetailHtml/);
  assert.match(app,/setActiveMatchPath\(findOurLineupMatch\(roundKey,lineup\)\)/);
  const before=await minifyJs(source),after=await minifyJs(app);
  const savings=gzipSync(before).length-gzipSync(after).length;

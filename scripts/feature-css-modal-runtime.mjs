@@ -10,7 +10,7 @@ export function wireFeatureModalCss(app){
  replace('if (window.__utdPlayerModals) {',"if (window.__utdPlayerModals&&clubDetailCssReady.has('players')) {");
  withCss(/loadOptionalAsset\('player-modals\.js\?v=[a-f0-9]{16}',\(\)=>!!window\.__utdPlayerModals\)/g,'players');
  replace("if (typeof window.__utdMatchDetail === 'function') {","if (typeof window.__utdMatchDetail === 'function'&&clubDetailCssReady.has('matchdetail')) {");
- withCss(/loadOptionalAsset\('match-detail\.js\?v=[a-f0-9]{16}',\(\)=>typeof window\.__utdMatchDetail==='function'\)/g,'matchdetail');
+ withCss(/loadOptionalAsset\('match-detail\.js\?v=[a-f0-9]{16}',\(\)=>typeof window\.__utdMatchDetail\?\.cup==='function'\)/g,'matchdetail');
  replace("if (typeof window.__utdMatchCompare === 'function') {","if (typeof window.__utdMatchCompare === 'function'&&clubDetailCssReady.has('matchcompare')) {");
  withCss(/loadOptionalAsset\('match-compare\.js\?v=[a-f0-9]{16}', \(\) => typeof window\.__utdMatchCompare === 'function'\)/g,'matchcompare');
  // Venue map modal may also be opened outside the venues view.

@@ -1574,6 +1574,9 @@ try{
    }
   });
  }
+ if(base.hostname==='127.0.0.1'){
+  await run('Open published cup detail on desktop and mobile in Korean and English',()=>import('./cup-detail-browser.mjs'));
+ }
  if(base.hostname==='127.0.0.1')for(const mobile of [false,true]){
   const label=mobile?'mobile-390':'desktop-1440';
   await run(label+' Mmbelwa Cup confirmed draw, winner slots and FA Cup regression',async()=>{
