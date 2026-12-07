@@ -4,6 +4,18 @@ import { chromium } from 'playwright';
 const base = new URL(process.env.SITE_URL || 'http://127.0.0.1:8080/UTD/');
 const browser = await chromium.launch();
 
+function lineupDimensions(modal) {
+  return modal.locator('.lineup-board').evaluate(board => {
+    const width = selector => Math.round(board.querySelector(selector).getBoundingClientRect().width);
+    return {
+      modal: Math.round(board.closest('.match-detail-modal-content').getBoundingClientRect().width),
+      field: width('.lineup-field'),
+      side: width('.lineup-side'),
+      portrait: width('.lineup-side-coach-photo')
+    };
+  });
+}
+
 async function openCupDetail(page, lang) {
   for (const [selector, close] of [
     ['dialog.ctn-dialog[open]', '.ctn-close'],
@@ -57,21 +69,31 @@ try {
         const geometry = await modal.locator('#matchDetailBody').evaluate(body => {
           const summary = body.querySelector('.linked-fixture-info');
           const hero = summary.querySelector('.fixture-info-hero').getBoundingClientRect();
-          const pitch = summary.querySelector('.lineup-field').getBoundingClientRect();
-          const layout = summary.querySelector('.match-detail-layout').getBoundingClientRect();
-          const root = summary.getBoundingClientRect();
+          const lineup = body.querySelector('.cup-match-lineup');
+          const pitch = lineup.querySelector('.lineup-field').getBoundingClientRect();
+          const root = lineup.getBoundingClientRect();
+          const board = lineup.querySelector('.lineup-board').getBoundingClientRect();
           return {
             overflow: body.scrollWidth > body.clientWidth + 1 || summary.scrollWidth > summary.clientWidth + 1,
-            overlap: layout.top < hero.bottom - 1,
+            overlap: hero.top < root.bottom - 1,
+            lineupFirst: board.top < body.getBoundingClientRect().top + 120,
             clipped: pitch.left < root.left - 1 || pitch.right > root.right + 1 ||
-              [...summary.querySelectorAll('.lineup-field .pp-card:not(.pp-card-in)')].some(card => {
+              [...lineup.querySelectorAll('.lineup-field .pp-card:not(.pp-card-in)')].some(card => {
                 const rect = card.getBoundingClientRect();
                 return rect.left < pitch.left - 1 || rect.right > pitch.right + 1;
               })
           };
         });
-        assert.deepEqual(geometry, {overflow:false,overlap:false,clipped:false});
+        assert.deepEqual(geometry, {overflow:false,overlap:false,lineupFirst:true,clipped:false});
         assert.match(await modal.locator(mobile ? '.lineup-board-form' : '.lineup-side-form').innerText(), /4\s*·\s*4\s*·\s*2/);
+        const coach = modal.locator(mobile ? '.lineup-board-coach' : '.lineup-side-coach');
+        assert.match(await coach.innerText(), lang === 'ko' ? /구단 감독\s+맥팔른 마푸타/ : /Club head coach\s+Mcfallen Mafuta/);
+        if (!mobile) {
+          await page.waitForFunction(() => document.querySelector('#matchDetailModal .lineup-side-coach-photo img')?.naturalWidth > 0);
+          assert.equal(await modal.locator('.lineup-side-coach-photo').isVisible(), true);
+          assert.equal(await modal.locator('.cup-announced-bench').isVisible(), false);
+        }
+        const cupDimensions = width >= 1000 ? await lineupDimensions(modal) : null;
         await page.waitForFunction(() => [...document.querySelectorAll('#matchDetailModal .pp-card-photo')].some(image => image.complete && image.naturalWidth > 0));
         await list.click();
         assert.equal(await modal.locator('.lineup-pitch .lineup-cell').count(),11);
@@ -79,6 +101,14 @@ try {
         const minutes = await modal.locator('.mcenter-ev-goal .mcenter-min').allTextContents();
         assert.deepEqual(minutes.map(value => Number.parseInt(value,10)), [5,7,35,85]);
         assert.equal(await modal.locator('.mcenter-ev-sub, .mcenter-assist').count(),0);
+        if (cupDimensions) {
+          await modal.locator('.close-btn').click();
+          await modal.waitFor({state:'hidden'});
+          await page.evaluate(() => openMatchDetail('round19', 18));
+          await modal.locator('[data-lineup-mode="pitch"]').click();
+          assert.match(await modal.locator('#matchDetailTitle').innerText(), /라이플리|Raiply/);
+          assert.deepEqual(await lineupDimensions(modal),cupDimensions);
+        }
         assert.deepEqual(faults, []);
         const cache = await page.evaluate(() => ({
           app: document.querySelector('script[src*="app.js?v="]')?.getAttribute('src'),
