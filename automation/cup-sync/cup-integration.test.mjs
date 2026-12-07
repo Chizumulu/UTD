@@ -221,3 +221,11 @@ assert.equal(datedPreview.proposals.find(p=>p.fixtureId==='p2-a').changes.pso,'2
 missingDate.latestObservation.text=missingDate.latestObservation.text.replace('#SUN 06-12-2026','#MON 07-12-2026');
 const wrongDate=planResults([missingDate],resolveCupParticipants(locate(recoverySource).cup),{now:Date.parse('2026-12-07T18:00:00Z')});
 assert.equal(wrongDate.proposals.some(p=>p.fixtureId==='p2-a'),false);
+
+// Observed structured feed shape; exact raw score line below is a synthetic control.
+const blueSport={rawUpdateId:'synthetic-blue-sport',sourceTimestamp:'2026-12-06T16:00:00Z',latestObservation:{text:'Presidential FA Cup\nFull Time: Brazil Vuwa 3-3 Blue Sport'},structured:{competition:{code:'presidential_fa_cup'},matches:[{homeTeam:'Brazil Vuwa',awayTeam:'Blue Sport',roundText:null,dateText:null,status:'full_time',homeScore:3,awayScore:3}]}};
+const bluePreview=planResults([blueSport],resolveCupParticipants(locate(recoverySource).cup),{now:Date.parse('2026-12-06T18:00:00Z')});
+assert.deepEqual(bluePreview.proposals[0].changes,{homeScore:3,awayScore:3});
+assert.equal(bluePreview.proposals[0].winner,null);
+const blueWrong=structuredClone(blueSport);blueWrong.sourceTimestamp='2026-12-07T16:00:00Z';
+assert.equal(planResults([blueWrong],resolveCupParticipants(locate(recoverySource).cup),{now:Date.parse('2026-12-07T18:00:00Z')}).proposals.length,0);
