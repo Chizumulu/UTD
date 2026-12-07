@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {planResults as planFaResults} from '../cup-sync/plan-results.mjs';
-import {resolveCupParticipants,faResultDiagnostics} from '../cup-sync/sync-cup.mjs';
+import {resolveCupParticipants,faResultDiagnostics} from '../cup-sync/match-fixtures.mjs';
 import {planSchedule as planFaSchedule} from '../cup-sync/plan-schedule.mjs';
 import {isNrfaResultsNotice,reconcileNrfaNotice} from './nrfa-results-notice.mjs';
 import {collectPagination} from './pagination-audit.mjs';
