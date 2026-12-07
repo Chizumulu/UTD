@@ -60,7 +60,7 @@ async function checkPanel(modal, competition, width, language = 'ko') {
   assert.equal(await panel.locator('time[datetime$="+02:00"]').count(), 1);
   if (competition === 'league') assert.match(text, ko ? /NRFA 리그 원 2026\/27.*21주차/s : /NRFA League One 2026\/27.*Week 21/s);
   if (competition === 'fa') {
-    assert.match(text, ko ? /대통령배 FA컵.*마삼바 아시야나/s : /Presidential FA Cup.*Masamba Asiyana/s);
+    assert.match(text, ko ? /대통령배 FA컵.*마삼바 아시야나 그라운드.*중립구장/s : /Presidential FA Cup.*Masamba Asiyana Ground.*Neutral venue/s);
     assert.equal(await panel.locator('time[datetime="2026-12-13T15:00+02:00"]').count(),1);
     assert.equal(await panel.locator('time[datetime="2026-12-13T22:00+09:00"]').count(),1);
   }
@@ -107,9 +107,24 @@ try {
         await dismiss(page);
         await unobscured(page);
         const values = await modal.locator('.mc-team-name,.mc-team-rank,.mc-stat-row,.mc-form-dot,.mc-ai-score,.mc-ai-xg,.mc-ai-prob-label,.cup-match-prediction,.mc-h2h-row,.mc-played-note,.mc-prior-score,.mc-prior-wdl-item,.mc-prior-comp').evaluateAll(nodes=>nodes.map(n=>[n.className,n.textContent.trim()]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
-        if (version === 'before') baseline = values;
+        // FA venue confirmation intentionally removes speculative home/away scenarios.
+        // Compare all other stats plus the actual neutral scenario across revisions.
+        let comparable = values;
+        if (competition === 'fa') {
+          const prediction = modal.locator('.cup-match-prediction');
+          const scenarios = prediction.locator('[data-cup-prediction-side]');
+          const sides = await scenarios.evaluateAll(ns=>ns.map(n=>n.dataset.cupPredictionSide));
+          assert.ok(sides.includes('neutral'));
+          if (version === 'after') assert.deepEqual(sides,['neutral']);
+          const neutral = prediction.locator('[data-cup-prediction-side="neutral"]');
+          assert.equal(await neutral.count(),1);
+          assert.equal(await neutral.locator('.mc-ai-prob-label').count(),3);
+          comparable = values.filter(([cls])=>cls!=='cup-match-prediction'&&!cls.split(' ').includes('mc-ai-prob-label'));
+          comparable.push(['neutral-prediction',await neutral.innerText()]);
+        }
+        if (version === 'before') baseline = comparable;
         else {
-          assert.deepEqual(values,baseline);
+          assert.deepEqual(comparable,baseline);
           console.log('Panel geometry', competition, width, await checkPanel(modal, competition, width));
           const board=modal.locator('.mc-broadcast-board');
           assert.equal(await board.locator('.mc-team-col').count(),2);
