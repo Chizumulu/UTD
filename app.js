@@ -1463,7 +1463,7 @@
     const matchIndex = r.matches?.indexOf(m) ?? -1;
     const leagueAttrs = canCompare
       ? ` data-cup-league-home="${cupEsc(leagueHome.nameEn)}" data-cup-league-away="${cupEsc(leagueAway.nameEn)}" data-cup-venue="${cupVenue}" data-cup-id="${cupEsc(cup?.id || '')}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}"` : '';
-    let btns = cup && roundIndex >= 0 && matchIndex >= 0 ? `<button type="button" class="rmd-btn" data-cup-league-action="info" data-cup-id="${cupEsc(cup.id)}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}" aria-haspopup="dialog">${ko ? '경기 정보' : 'Match info'}</button>` : '';
+    let btns = cup && roundIndex >= 0 && matchIndex >= 0 ? `<button type="button" class="rmd-btn" data-cup-league-action="info" data-cup-id="${cupEsc(cup.id)}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}" aria-haspopup="dialog">${isMine && finished ? (ko ? '상세보기' : 'Match details') : (ko ? '경기 정보' : 'Match info')}</button>` : '';
     if (hasPreview) btns += '<button type="button" class="rmd-pvbtn" data-cup-league-action="preview" aria-expanded="false"><span>' +
       (ko ? '프리뷰' : 'Preview') + '</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
     if (canCompare) btns += '<button type="button" class="rmd-btn" data-cup-league-action="compare" aria-haspopup="dialog">' + (ko ? '전적 비교' : 'Compare') + '</button>';
@@ -6353,8 +6353,7 @@
         const weekTxt = isCup ? [cupLabel, shortRound].filter(Boolean).join(' · ') : (isKorean ? wkKo(m.weekNum) : wkEn(m.weekNum, 'WK', ''));
         const scoreText = m.myGoals == null || m.oppGoals == null ? '–' : m.myGoals + '-' + m.oppGoals;
         const pkText = m.penalty ? 'PK ' + m.penalty.join('-') : '';
-        // 라인업 기록(matchLineups)이 있는 경기만 눌러서 경기 상세보기를 열 수 있습니다.
-        // (경기 결과 탭의 '상세보기' 버튼과 같은 조건)
+        // 리그는 기존 라인업 조건을 유지하고, 컵은 공식 결과 상세를 공통 모달에서 엽니다.
         const canOpen = !!(m.roundKey && isMatchDetailAvailable(m.roundKey, m.oppKo, m.forfeit));
         const detailHint = isKorean ? '경기 상세보기' : 'Match details';
         const openAttrs = isCup
@@ -23015,7 +23014,10 @@
     const teams = [[match.homeEn, home, match.scorersHome], [match.awayEn, away, match.scorersAway]];
     const teamLinks = teams.filter(([nameEn]) => leagueData.some(team => team.nameEn === nameEn));
     const mineHome = isMyTeamName(match.homeEn, match.homeKo);
-    const knownLineup = !cup && played && (mineHome || isMyTeamName(match.awayEn, match.awayKo))
+    const ownMatch = mineHome || isMyTeamName(match.awayEn, match.awayKo);
+    const cupLineup = cup && ownMatch && (played || winner) && match.cupFixture
+      ? cupAnnouncedLineupHtml(match.cupFixture, match.cupId, true) : '';
+    const knownLineup = !cup && played && ownMatch
       && isMatchDetailAvailable(match.roundKey, mineHome ? match.awayKo : match.homeKo, match.forfeit);
     const preview = !cup && !played && !pending && !live && !inLiveWindow && fixtureHasPreview(match) ? matchPreviewHtml(match) : '';
     const scoreText = score ? `${score.home ?? '–'} : ${score.away ?? '–'}` : winner ? (isKorean ? (winner === 'home' ? '승 : 패' : '패 : 승') : (winner === 'home' ? 'W : L' : 'L : W')) : '';
@@ -23048,7 +23050,7 @@
         ${goals.length ? `<div class="fixture-info-goals"><h3>${isKorean ? '득점자' : 'Scorers'}</h3>${goals.map(([nameEn, name, scorers]) => `<div class="fixture-info-goal-row">${crest(nameEn, name)}<div><b>${escapeHtml(name)}</b><p>${renderScorerNamesHtml(scorers, isKorean)}</p></div></div>`).join('')}</div>` : ''}
         ${cupFeed.length?'<div class="fixture-info-goals"><h3>'+(isKorean?'경기 진행 소식':'Match updates')+'</h3><div class="nmc-feed-list">'+cupFeed.map(r=>'<div class="nmc-feed-row"><span class="nmc-feed-time">'+escapeHtml(r.t)+'</span><span class="nmc-feed-text">'+r.icon+' '+escapeHtml(r.text)+'</span></div>').join('')+'</div></div>':''}
         ${preview}
-        ${cup && (played || winner) && match.cupFixture ? cupAnnouncedLineupHtml(match.cupFixture, match.cupId, true) : ''}
+        ${cupLineup}
         ${teamLinks.length === 2 || knownLineup ? `<div class="fixture-info-actions">
           ${teamLinks.length === 2 ? `<button type="button" class="rmd-act-btn fixture-info-compare" data-fixture-action="compare" aria-haspopup="dialog">${isKorean ? '전적 비교' : 'Compare teams'}</button>` : ''}
           ${knownLineup ? `<button type="button" class="rmd-act-btn" data-fixture-action="lineup">${isKorean ? '라인업·상세 기록' : 'Lineup and match report'}</button>` : ''}
