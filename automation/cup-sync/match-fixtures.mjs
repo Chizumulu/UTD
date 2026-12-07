@@ -24,7 +24,7 @@ function roundKey(value) {
   const s = String(value ?? '').toLowerCase().replace(/[-–]/g,' ');
   if (/play\s*offs?/.test(s)) {
     if (/\b(?:1st|first|1)\b/.test(s)) return 'p1';
-    if (/\b(?:2nd|second|2)\b/.test(s)) return 'p2';
+    if (/\b(?:2nd|2rd|second|2)\b/.test(s)) return 'p2';
   }
   if (/regional|region/.test(s)) {
     if (/\b(?:1st|first|1)\b/.test(s)) return 'r1';
@@ -94,7 +94,7 @@ export function resolveCupParticipants(cup){
   for(const side of ['home','away']){
    const prior=winners.get(f[side+'WinnerOf']);
    if(prior&&(!f[side]||/\bwinner\b|\btbd\b|\//i.test(f[side])))f[side]=prior;
-   else if(f[side+'WinnerOf']&&(!prior||normalizeTeam(f[side])!==normalizeTeam(prior)))f.resultMatchBlocked=true;
+   else if(f[side+'WinnerOf']&&(!prior||normalizeTeam(f[side])!==normalizeTeam(prior)))Object.defineProperty(f,'resultMatchBlocked',{value:true,enumerable:false,configurable:true});
   }
   if(!f.id||f.postponed||f.resultMatchBlocked)continue;
   const a=f.homeScore,b=f.awayScore;
@@ -108,5 +108,5 @@ export function resolveCupParticipants(cup){
 }
 // Bounded diagnostic fields only; no full post, player information or API secrets.
 export function faResultDiagnostics(items){
- return (items??[]).flatMap(item=>(item?.structured?.matches??[]).map((m,index)=>({m,index})).filter(({m})=>m&&[item?.structured?.competition?.code,m.competitionCode,m.competition,item?.latestObservation?.text].some(v=>/presidential[\\s_-]*fa[\\s_-]*cup/i.test(String(v??'')))).map(({m,index})=>({source:item.rawUpdateId,index,home:m.homeTeam??null,away:m.awayTeam??null,round:m.roundText??null,date:m.dateText??null,status:m.status??null,score:[m.homeScore??null,m.awayScore??null],pso:m.pso??null,competition:m.competitionCode??item.structured.competition?.code??null}))).slice(0,100);
+ return (items??[]).flatMap(item=>(item?.structured?.matches??[]).map((m,index)=>({m,index})).filter(({m})=>m&&[item?.structured?.competition?.code,m.competitionCode,m.competition,item?.latestObservation?.text].some(v=>/presidential[\\s_-]*fa[\\s_-]*cup/i.test(String(v??'')))).map(({m,index})=>({source:item.rawUpdateId,index,published:item.sourceTimestamp??null,rawEvidence:['full_time','finished','ended'].includes(m.status)?String(item.latestObservation?.text??'').split(/\r?\n/).filter(l=>l.length<=180&&(/\d\s*[-:]\s*\d|\bpenalt|\bpens\b|shoot[ -]?out/i.test(l))&&[m.homeTeam,m.awayTeam].some(t=>typeof t==='string'&&t.length>3&&l.toLowerCase().includes(t.toLowerCase()))).slice(0,5):[],home:m.homeTeam??null,away:m.awayTeam??null,round:m.roundText??null,date:m.dateText??null,status:m.status??null,score:[m.homeScore??null,m.awayScore??null],pso:m.pso??null,competition:m.competitionCode??item.structured.competition?.code??null}))).slice(0,100);
 }
