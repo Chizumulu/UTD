@@ -13125,7 +13125,6 @@
       </button></th>${fields.map(([key]) => `<td>${stats[key]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     el.querySelectorAll('[data-record-player]').forEach(button => button.addEventListener('click', () => {
       openSquadPlayerModal(button.dataset.recordPlayer);
-      setSquadPlayerComp(scope);
     }));
   }
 
@@ -21334,7 +21333,7 @@
 
   // ===== 스쿼드 선수 통산 기록 모달 (Squad Player Career Stats Modal) =====
   // 선수 상세 창의 리그/컵 기록 토글 상태
-  let squadPlayerCompMode = 'league';
+  let squadPlayerCompMode = 'total';
   let squadPlayerPaneRenderer = null;
   function setSquadPlayerComp(comp) {
     squadPlayerCompMode = (comp === 'cup' || comp === 'total') ? comp : 'league';
@@ -21372,7 +21371,7 @@
     const isFormerPlayer = !squadData.includes(player) && former.includes(player);
     const hasNumber = (player.number !== undefined && player.number !== null);
 
-    if (currentSquadPlayerModalNumber !== identifier) squadPlayerCompMode = 'league'; // 새 선수를 열면 리그부터 (언어 전환 재렌더는 유지)
+    if (currentSquadPlayerModalNumber !== identifier) squadPlayerCompMode = 'total'; // 새 선수를 열면 토탈부터 (언어 전환 재렌더는 유지)
     const newSquadOpen = currentSquadPlayerModalNumber !== identifier;
     currentSquadPlayerModalNumber = identifier;
     const statsKey = isFormerPlayer ? 'F' + player.number : player.number;
@@ -21636,7 +21635,7 @@
 
   function closeSquadPlayerModal() {
     currentSquadPlayerModalNumber = null;
-    squadPlayerCompMode = 'league';
+    squadPlayerCompMode = 'total';
     closeModalAnimated(document.getElementById('squadPlayerModal'));
   }
 

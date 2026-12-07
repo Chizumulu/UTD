@@ -2059,6 +2059,17 @@ try{
    await p.locator('#squadPlayerCompToggle [data-comp="total"]').click();
    assert.equal(await p.locator('#squadPlayerCompToggle [data-comp="total"]').getAttribute('aria-pressed'),'true');
    await p.evaluate(()=>closeSquadPlayerModal());
+   await p.evaluate(()=>openSquadPlayerModal(squadData.find(x=>x.number!=null).number));
+   await visible(p,'#squadPlayerModalName');
+   assert.equal(await p.locator('#squadPlayerCompToggle [data-comp="total"]').getAttribute('aria-pressed'),'true');
+   await p.locator('#squadPlayerCompToggle [data-comp="league"]').click();
+   assert.equal(await p.locator('#squadPlayerCompToggle [data-comp="league"]').getAttribute('aria-pressed'),'true');
+   await p.evaluate(()=>openSquadPlayerModal(currentSquadPlayerModalNumber));
+   assert.equal(await p.locator('#squadPlayerCompToggle [data-comp="league"]').getAttribute('aria-pressed'),'true');
+   await p.evaluate(()=>closeSquadPlayerModal());
+   await p.evaluate(()=>openSquadPlayerModal(squadData.find(x=>x.number!=null).number));
+   assert.equal(await p.locator('#squadPlayerCompToggle [data-comp="total"]').getAttribute('aria-pressed'),'true');
+   await p.evaluate(()=>closeSquadPlayerModal());
    assert.equal(requests,2);
    assert.deepEqual(faults,[]);
   }finally{await ctx.close()}
