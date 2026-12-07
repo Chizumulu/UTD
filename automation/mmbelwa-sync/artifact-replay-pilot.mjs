@@ -128,7 +128,9 @@ export function executePilot(source,collection,c,{prior=null,bootstrap=false,lan
 }
 // A deterministic non-empty control independent of live data. All edits
 // are to a local string; never write data.js or use synthetic data as live.
+import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
 export function syntheticPilotFixture(source){
+ source=unplayedMmbelwaSource(source);
  const id='mmbelwa-r1-14',start=source.indexOf('"id":"'+id+'"')-1,end=source.indexOf('}',start)+1;
  if(start<0||source[start]!=='{')fail('synthetic_fixture_missing');
  const fixture=JSON.parse(source.slice(start,end));
