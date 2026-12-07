@@ -55,7 +55,7 @@ async function checkPanel(modal, competition, width, language = 'ko') {
   const ko = language === 'ko';
   const sides = await modal.locator('.mc-info-side').allTextContents();
   assert.deepEqual(sides, competition === 'league' ? (ko ? ['홈','원정'] : ['HOME','AWAY']) : []);
-  assert.equal(await panel.locator('[data-match-status]').getAttribute('data-match-status'), competition === 'fa' ? 'date-pending' : 'upcoming');
+  assert.equal(await panel.locator('[data-match-status]').getAttribute('data-match-status'), competition === 'fa' ? 'date-pending' : competition === 'mbelwa' ? 'finished' : 'upcoming');
   assert.deepEqual(await panel.locator('.mc-info-times time').allTextContents(), competition === 'fa' ? [] : competition === 'mbelwa' ? ['14:30 CAT', '21:30 KST'] : ['15:00 CAT', '22:00 KST']);
   assert.equal(await panel.locator('time[datetime$="+02:00"]').count(), competition === 'fa' ? 0 : 1);
   if (competition === 'league') assert.match(text, ko ? /NRFA 리그 원 2026\/27.*21주차/s : /NRFA League One 2026\/27.*Week 21/s);
@@ -154,6 +154,37 @@ try {
       }
     }
   }
+  // Verify the actual stored latest cup result on both home layouts, not a mock.
+  for (const width of [390, 1440]) {
+    const page = await browser.newPage({viewport:{width,height:900}, timezoneId:'Asia/Seoul', serviceWorkers:'block', reducedMotion:'reduce'});
+    await watchNotices(page);
+    await page.route('https://api.open-meteo.com/**', route=>route.abort());
+    await page.route('https://api.chizumulu.net/**', route=>route.abort());
+    await page.goto(`${afterUrl}?lang=ko`, {waitUntil:'domcontentloaded'});
+    await page.waitForFunction(() => typeof showView === 'function' && typeof leagueData !== 'undefined');
+    await dismiss(page);
+    // Enter the real main view; startup may restore a different saved route.
+    const mainTab = width <= 600 ? page.locator('.m-tab[data-view="rank"]') : page.locator('#viewRankBtn');
+    if (!(await page.locator('#rankView').isVisible())) await mainTab.click();
+    await page.locator('#rankView').waitFor({state:'visible'});
+    const strip = page.locator('#homeRecentStrip');
+    const latest = strip.locator('.home-match-item').last();
+    await latest.waitFor({state:'visible'});
+    assert.equal(await strip.locator('.home-match-item').count(), 5);
+    assert.match(await latest.innerText(), /친테체.*4-1.*승.*음벨와컵.*1R/s);
+    assert.equal(await latest.getAttribute('role'), 'button');
+    await latest.click();
+    const detail = page.locator('#matchDetailModal');
+    await detail.waitFor({state:'visible'});
+    assert.match(await detail.locator('.fixture-info-score strong').innerText(), /1\s*:\s*4/);
+    const lineup = detail.locator('.is-official-lineup');
+    await lineup.waitFor({state:'visible'});
+    assert.match(await lineup.innerText(), /4-4-2/);
+    assert.equal(await lineup.locator('.nmp-slot,.nmp-chip').count() >= 11, true);
+    assert.ok(await detail.locator('.fixture-info-goal-row').count() > 0, 'Stored cup scorers should be visible');
+    await page.screenshot({path:`compare-results/home-recent-cup-${width}.png`,animations:'disabled'});
+    await page.close();
+  }
   for (const [width, language] of [[390, 'en'], [1440, 'en'], [390, 'ny']]) {
     const page = await browser.newPage({viewport:{width,height:900},timezoneId:'America/Los_Angeles',serviceWorkers:'block',reducedMotion:'reduce'});
     await watchNotices(page);
@@ -186,6 +217,8 @@ try {
   const page = await browser.newPage({timezoneId:'America/Los_Angeles',serviceWorkers:'block',reducedMotion:'reduce'});
   await watchNotices(page);
   await page.clock.setFixedTime(new Date('2026-12-03T08:00:00Z'));
+  // Prevent a real startup forecast from populating the cache before the mock.
+  await page.route('https://api.open-meteo.com/**', route => route.abort());
   await page.goto(`${afterUrl}?lang=en`, {waitUntil:'domcontentloaded'});
   const rollover = await page.evaluate(() => matchCompareDateHtml('2026-12-31', '19:45'));
   assert.match(rollover, /2026-12-31T19:45\+02:00.*2027-01-01T02:45\+09:00.*02:45 KST/s);
@@ -202,10 +235,16 @@ try {
     forecasts++;
     return route.fulfill({json:{hourly:{time:['2026-12-15T15:00'],temperature_2m:[24],precipitation_probability:[0],weathercode:[0]}}});
   });
-  await page.evaluate(({lat,lng}) => fetchKickoffWeather(lat,lng,'2026-12-15','15:00'), homeVenue);
+  const primed = await page.evaluate(async ({lat,lng}) => {
+    delete weatherFetchCache[`${lat},${lng},2026-12-15,15:00`];
+    return fetchKickoffWeather(lat,lng,'2026-12-15','15:00');
+  }, homeVenue);
+  assert.deepEqual(primed, {temp:24,precip:0,code:0}, 'Mock forecast must populate the cache');
+  const beforeCompare = forecasts;
+  assert.ok(beforeCompare >= 1);
   await openFixture(page, 'league');
   await page.waitForFunction(() => document.querySelector('[data-match-forecast]')?.textContent === '24°C · Clear');
-  assert.equal(forecasts, 1, 'Comparison should reuse the existing forecast cache');
+  assert.equal(forecasts, beforeCompare, 'Comparison should reuse the existing forecast cache');
   await page.locator('#matchCompareModal .close-btn').click();
   await page.locator('#matchDetailModal .close-btn').click();
 
