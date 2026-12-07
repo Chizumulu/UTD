@@ -6786,6 +6786,54 @@
   function nmcCompactOpponent(name) {
     return String(name || '').replace(/유나이티드/g, 'UTD').replace(/\bUnited\b/gi, 'UTD');
   }
+  // A winner placeholder is display-only. Never shorten a registered team or mutate a fixture.
+  function nmcPendingOpponent(name) {
+    const text = String(name || '').trim();
+    return /(?:승자|\bwinner)\s*$/i.test(text) || /^winner\s+of\b/i.test(text) ? text : '';
+  }
+  function nmcPendingOpponentHtml(name) {
+    const full = nmcPendingOpponent(name);
+    if (!full) return '';
+    const label = isKorean ? '상대 미정' : 'Opponent TBC';
+    return '<button type="button" class="nmc-opp nmc-opp-pending" style="font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;white-space:nowrap;text-align:left;max-width:100%" title="' + cupEsc(full) + '" aria-label="' + cupEsc(label + ': ' + full) + '" aria-haspopup="dialog" data-opponent="' + cupEsc(full) + '" onclick="nmcShowPendingOpponent(event,this)" onkeydown="event.stopPropagation()">' + cupEsc(label) + ' <span aria-hidden="true" style="font-size:.85em">ⓘ</span></button>';
+  }
+  function nmcShowPendingOpponent(event, button) {
+    event.stopPropagation();
+    const full = button.dataset.opponent;
+    const title = isKorean ? '상대 후보' : 'Possible opponents';
+    const caption = isKorean ? '해당 경기 승자와 대결' : 'Will face the winner of this match';
+    const old = document.getElementById('nmcOpponentPopover');
+    if (old) { if (old.matches(':popover-open')) old.hidePopover(); old.remove(); }
+    const pop = document.createElement('div');
+    if (typeof pop.showPopover !== 'function') { window.alert(title + '\\n\\n' + full); return; }
+    pop.id = 'nmcOpponentPopover';
+    pop.setAttribute('popover','auto');
+    pop.setAttribute('role','dialog');
+    pop.setAttribute('aria-label',title);
+    pop.style.cssText = 'position:fixed;inset:auto;margin:0;box-sizing:border-box;width:max-content;max-width:min(300px,calc(100vw - 24px));padding:12px 14px;border:1px solid GrayText;border-radius:12px;background:Canvas;color:CanvasText;box-shadow:0 8px 24px #0003;white-space:normal;font-size:13px;line-height:1.45';
+    const heading = document.createElement('div');
+    heading.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px;font-weight:700';
+    const headingText = document.createElement('span'); headingText.textContent = title;
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = '×';
+    close.setAttribute('aria-label', isKorean ? '닫기' : 'Close');
+    close.style.cssText = 'font:inherit;font-size:18px;color:inherit;background:none;border:0;cursor:pointer;padding:2px 4px';
+    close.onclick = () => { pop.hidePopover(); if (button.isConnected) button.focus(); };
+    heading.append(headingText,close); pop.append(heading);
+    const names = full.replace(/(?:승자|\bwinner)\s*$/i,'').replace(/^winner\s+of\s+/i,'').trim().split(/\s*\/\s*/);
+    const detail = document.createElement('div');
+    detail.style.cssText = 'font-weight:600;overflow-wrap:anywhere';
+    if (names.length === 2 && names.every(Boolean)) {
+      const a = document.createElement('div'), vs = document.createElement('div'), b = document.createElement('div');
+      a.textContent = names[0]; b.textContent = names[1]; vs.textContent = 'VS'; vs.style.cssText = 'font-size:11px;opacity:.7;margin:3px 0';
+      detail.append(a,vs,b);
+    } else { detail.textContent = full; }
+    const note = document.createElement('div'); note.textContent = caption; note.style.cssText = 'font-size:11px;opacity:.8;margin-top:8px';
+    pop.append(detail,note); document.body.append(pop); pop.showPopover();
+    const anchor = button.getBoundingClientRect(), bounds = pop.getBoundingClientRect();
+    pop.style.left = Math.max(12, Math.min(anchor.left, window.innerWidth - bounds.width - 12)) + 'px';
+    pop.style.top = Math.max(12, anchor.bottom + bounds.height + 20 <= window.innerHeight ? anchor.bottom + 8 : anchor.top - bounds.height - 8) + 'px';
+    pop.addEventListener('toggle', e => { if (e.newState === 'closed') pop.remove(); });
+  }
   function nmcCupInfo(cup, elim) {
     const ko = isKorean;
     const nowK = nmcKst(Date.now());
@@ -6839,6 +6887,7 @@
         info.main = ko ? '일정 대기 중' : 'Awaiting schedule';
       }
     }
+    info.pendingOpp = nmcPendingOpponent(info.opp);
     info.opp = nmcCompactOpponent(info.opp.replace(/\s+FC$/i, '')); // 요약 카드에서만 FC 생략, United → UTD
     if (!ko && !/\bUTD\b/.test(info.opp)) info.opp = info.opp.split(/\s+/)[0]; // 기존 영문 축약 유지 (United 구단은 UTD까지 표시)
     return info;
@@ -6849,7 +6898,7 @@
     const logoHtml = logo
       ? `<img class="nmc-logo${alt ? ' nmc-logo-alt' : ''}" src="${esc(logo)}" alt="" onerror="this.outerHTML='<span class=&quot;nmc-logo nmc-logo-ph&quot;>🏆</span>'">`
       : '<span class="nmc-logo nmc-logo-ph">🏆</span>';
-    const who = info.opp
+    const who = info.pendingOpp ? nmcPendingOpponentHtml(info.pendingOpp) : info.opp
       ? `<span class="nmc-opp">${esc(info.opp)}</span>`
       : `<span class="nmc-main">${esc(info.main)}</span>`;
     const pill = info.dday ? `<i class="nmc-sep">|</i><span class="nmc-dday">${esc(info.dday)}</span>`
@@ -6884,7 +6933,7 @@
     const hasNext = !!listMyCupFixtures(cup)[0];
     const cupState = tournamentState === 'live' || tournamentState === 'finished' ? tournamentState : hasNext ? 'upcoming' : 'date-pending';
     const labels = { upcoming: ko ? '경기 전' : 'Pre-match', live: ko ? '진행 중' : 'Live', finished: ko ? '종료' : 'Finished' };
-    const nextInner = info.opp
+    const nextInner = info.pendingOpp ? nmcPendingOpponentHtml(info.pendingOpp) : info.opp
       ? `<span class="nmc-vs">vs</span> <span class="nmc-opp">${esc(info.opp)}</span>`
       : esc(info.main);
     return `
@@ -7065,6 +7114,7 @@
       : `<span class="nmc-stage-full">${esc(stageLine)}</span><abbr class="nmc-stage-compact" title="${esc(stageLine)}">${esc(compactStage)}</abbr>`;
     const opponent = nextMain.startsWith('vs ') ? nextMain.slice(3) : '';
     const opponentHtml = esc(nmcCompactOpponent(opponent)).replace(/(\s+FC)$/i, '<span class="nmc-opp-suffix">$1</span>');
+    const pendingOpponentHtml = nmcPendingOpponentHtml(opponent);
     const tournamentState = cup.status || 'upcoming';
     const cupState = tournamentState === 'live' || tournamentState === 'finished' ? tournamentState
       : next ? 'upcoming' : 'date-pending';
@@ -7084,7 +7134,7 @@
         <p class="nmc-stage">${stageHtml}</p>
         <span class="nmc-state nmc-state-mobile nmc-state-${esc(tournamentState)}">${esc(nmcMobileStateLabel(cup, tournamentState, tournamentLabels[tournamentState] || tournamentLabels.upcoming))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}${stageSubLine ? `<p class="nmc-stage-sub">${esc(stageSubLine)}</p>` : ''}
-        <div class="nmc-next${opponent ? ' nmc-next-fixture' : ''}"><b>${opponent ? `<span class="nmc-vs">vs</span> <span class="nmc-opp">${opponentHtml}</span>` : esc(nextMain)}</b>${nextSub ? `<small>${esc(nextSub)}</small>` : ''}</div>
+        <div class="nmc-next${opponent ? ' nmc-next-fixture' : ''}"><b>${pendingOpponentHtml || (opponent ? `<span class="nmc-vs">vs</span> <span class="nmc-opp">${opponentHtml}</span>` : esc(nextMain))}</b>${nextSub ? `<small>${esc(nextSub)}</small>` : ''}</div>
       </div>
       <button type="button" class="nmc-btn" onclick="nmcOpenCup('${esc(cup.id)}')">${ko ? '자세히' : 'Details'}</button>
       </div>${cup2 ? `
