@@ -11362,7 +11362,7 @@
   }
 
   .match-detail-modal-body { overflow-x: hidden; padding: 10px 24px 8px; }
-  #matchDetailBody {
+  :is(#matchDetailBody, .cup-match-lineup) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
@@ -11378,8 +11378,8 @@
   #matchDetailBody:has(.lineup-board) .match-assist-summary { grid-row: 1; }
   #matchDetailBody:has(.lineup-board) .match-detail-right { grid-row: 2 / span 2; }
   /* 매치센터는 라인업(왼쪽)·득점/상대전적(오른쪽) 아래에 전체 너비로 둡니다. */
-  #matchDetailBody:has(> .mcenter) { grid-template-rows: auto auto minmax(min-content, 1fr) auto; }
-  #matchDetailBody > .mcenter { grid-column: 1 / -1; grid-row: 4; margin: 18px 0 0; }
+  :is(#matchDetailBody, .cup-match-lineup):has(> .mcenter) { grid-template-rows: auto auto minmax(min-content, 1fr) auto; }
+  :is(#matchDetailBody, .cup-match-lineup) > .mcenter { grid-column: 1 / -1; grid-row: 4; margin: 18px 0 0; }
   .match-detail-right .h2h-card { overflow-x: auto; }
 
   .lineup-board {
@@ -20718,46 +20718,40 @@ button.match-status:focus-visible {
   .rmd-fixture-link > span { top: 14px; transform: none; }
 }
 
-/* Linked league fixture summary only: reuse the site palette, card tokens and buttons. */
-#matchDetailModal > .match-detail-modal-content:has(.linked-fixture-info) {
+/* Compact fixture summaries share the modal with the full match lineup. */
+#matchDetailModal > .match-detail-modal-content:has(.linked-fixture-info):not(:has(.cup-match-lineup)) {
   max-width: 620px;
   height: auto;
 }
-#matchDetailBody:has(> .linked-fixture-info) {
-  display: block;
+#matchDetailBody:has(> .linked-fixture-info) { display: block; }
+#matchDetailBody:has(> .linked-fixture-info):not(:has(> .cup-match-lineup)) {
   padding: var(--page-card-inset);
   background: var(--color-bg-stripe);
 }
 .linked-fixture-info { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.cup-match-lineup + .linked-fixture-info { margin-top: 14px; }
 @media (min-width: 721px) {
-  #matchDetailModal > .match-detail-modal-content:has(.linked-fixture-info > .match-detail-layout) {
-    max-width: 1480px;
-  }
-  #matchDetailBody > .linked-fixture-info > .match-detail-layout {
+  .cup-match-lineup:has(.lineup-board) .cup-announced-bench { display: none; }
+}
+@media (min-width: 721px) and (max-width: 999px) {
+  #matchDetailBody > .cup-match-lineup { display: block; }
+  #matchDetailBody > .cup-match-lineup > .match-detail-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
-  #matchDetailBody > .linked-fixture-info > .match-detail-layout > :is(.match-detail-left, .match-detail-right) {
+  #matchDetailBody > .cup-match-lineup > .match-detail-layout > :is(.match-detail-left, .match-detail-right) {
     grid-area: auto;
   }
-  #matchDetailBody > .linked-fixture-info > :is(.lineup-formation-tag, .match-assist-summary) {
-    grid-area: auto;
-  }
-  #matchDetailBody > .linked-fixture-info .lineup-board {
+  #matchDetailBody > .cup-match-lineup .lineup-board {
     --cup-team-panel-width: clamp(180px, 19vw, 270px);
     grid-template-columns: var(--cup-team-panel-width) minmax(0, 1fr);
     grid-template-rows: auto;
     width: min(100%, calc(var(--cup-team-panel-width) + 20px + var(--ph) * 1.2));
   }
-  #matchDetailBody > .linked-fixture-info .lineup-field {
+  #matchDetailBody > .cup-match-lineup .lineup-field {
     width: 100%;
     height: auto;
-  }
-}
-@media (min-width: 1200px) {
-  #matchDetailBody > .linked-fixture-info > .match-detail-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(220px, .35fr);
   }
 }
 .linked-fixture-info .fixture-info-hero {

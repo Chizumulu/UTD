@@ -22412,14 +22412,17 @@
     const logo = (typeof getTeamLogo === 'function') ? getTeamLogo(REPORT_TEAM_EN) : '';
     const coachGroup = (typeof staffData !== 'undefined' ? staffData : []).find(g => g.roleEn === 'Head Coach');
     const coach = coachGroup && coachGroup.people && coachGroup.people[0];
-    const coachName = !lineup.officialOnly && coach ? (isKo ? coach.nameKo : coach.nameEn) : '';
+    const coachName = coach ? escapeHtml(isKo ? coach.nameKo : coach.nameEn) : '';
+    const coachLabel = lineup.cupRecord
+      ? (isKo ? '구단 감독' : 'Club head coach')
+      : (isKo ? '감독' : 'Head Coach');
     const teamName = isKo ? REPORT_TEAM_KO : REPORT_TEAM_EN;
     const head = `
       <div class="lineup-board-head">
         ${logo ? `<img class="lineup-board-logo" src="${logo}" alt="" onerror="this.remove()">` : ''}
         <div class="lineup-board-team">
           <div class="lineup-board-name">${teamName}</div>
-          ${coachName ? `<div class="lineup-board-coach">${isKo ? '감독' : 'Head Coach'} ${coachName}</div>` : ''}
+          ${coachName ? `<div class="lineup-board-coach">${coachLabel} ${coachName}</div>` : ''}
         </div>
         <div class="lineup-board-form">${String(lineup.formation || '').split('-').join(' · ')}</div>
       </div>`;
@@ -22430,7 +22433,7 @@
         <div class="lineup-side-top">
           ${logo ? `<img class="lineup-side-logo" src="${logo}" alt="" onerror="this.remove()">` : ''}
           <div class="lineup-side-team">${teamName}</div>
-          ${coachName ? `<div class="lineup-side-coach"><span>${isKo ? '감독' : 'Head Coach'}</span><b>${coachName}</b><span class="lineup-side-coach-photo"><img src="./감독.png" alt="${coachName}" loading="lazy" onerror="this.parentNode.remove()"></span></div>` : ''}
+          ${coachName ? `<div class="lineup-side-coach"><span>${coachLabel}</span><b>${coachName}</b><span class="lineup-side-coach-photo"><img src="./감독.png" alt="${coachName}" loading="lazy" onerror="this.parentNode.remove()"></span></div>` : ''}
         </div>
         <div class="lineup-side-bench">
           <div class="lineup-side-title">${isKo ? '교체명단' : 'Substitutes'}</div>
@@ -22452,6 +22455,13 @@
         <button type="button" class="lineup-view-btn${mode === 'list' ? ' is-active' : ''}" data-lineup-mode="list">${isKorean ? '목록' : 'List'}</button>
       </div>` : '';
     return toggle + (mode === 'pitch' ? renderLineupField(lineup) : renderLineupPitch(lineup));
+  }
+
+  function renderMatchLineupLayout(lineup, rightHtml) {
+    return `<div class="match-detail-layout">
+      <div class="match-detail-left">${renderLineupLeft(lineup)}</div>
+      <div class="match-detail-right">${rightHtml}</div>
+    </div>`;
   }
 
   document.addEventListener('click', function(event) {
@@ -22721,16 +22731,11 @@
       <div class="lineup-formation-tag">${lineup.formation}</div>
       ${buildMatchAssistSummary(lineup)}
       ${renderMatchCenterSection(roundKey, lineup, opponentName, result)}
-      <div class="match-detail-layout">
-        <div class="match-detail-left">
-          ${renderLineupLeft(lineup)}
-        </div>
-        <div class="match-detail-right">
+      ${renderMatchLineupLayout(lineup, `
           ${renderLineupSubs(lineup)}
           ${renderMatchGoalsPanel(lineup)}
           ${renderLineupHistory(historyData)}
-        </div>
-      </div>
+      `)}
     `;
 
     showModalAnimated(document.getElementById('matchDetailModal'));
@@ -23093,18 +23098,16 @@
       ? cupMotmNumbers(match.cupId, official?.fixtureId ?? fixture.id, key) : [];
     const center = renderMatchCenterSection(null, lineup, escapeHtml(isKorean ? opponentKo : opponentEn),
       played ? ownScore + ' : ' + oppScore : '', { cup: true, awards, opponentScorers: oppScorers });
-    return `
+    return `<section class="cup-match-lineup">
       <div class="lineup-formation-tag">${escapeHtml(source.formation || '')}${manual ? '' : (isKorean ? ' · 공식 발표' : ' · Official lineup')}</div>
       ${buildMatchAssistSummary(lineup)}
+      ${renderMatchLineupLayout(lineup, `
+        ${lineup.hasSubsIn || lineup.hasSubsUnused ? renderLineupSubs(lineup) : ''}
+        ${bench.length ? `<div class="cup-announced-bench">${announcedBenchHtml({ bench })}</div>` : ''}
+        ${renderMatchGoalsPanel(lineup)}
+      `)}
       ${center}
-      <div class="match-detail-layout">
-        <div class="match-detail-left">${renderLineupLeft(lineup)}</div>
-        <div class="match-detail-right">
-          ${manual && (Array.isArray(manual.subsIn) || Array.isArray(manual.subsUnused)) ? renderLineupSubs(lineup) : ''}
-          ${announcedBenchHtml({ bench })}
-          ${renderMatchGoalsPanel(lineup)}
-        </div>
-      </div>`;
+    </section>`;
   }
 
   function renderCupLineup(match, mineHome, played, render = cupFinishedDetailHtml) {
@@ -23183,6 +23186,7 @@
     </div>`;
     const body = document.getElementById('matchDetailBody');
     body.innerHTML = `
+      ${cupLineup}
       <section class="linked-fixture-info">
         <div class="fixture-info-hero${match.forfeit ? ' is-forfeit' : ''}">
           ${teamPanel(teams[0], 'home')}
@@ -23198,7 +23202,6 @@
         ${goals.length ? `<div class="fixture-info-goals"><h3>${isKorean ? '득점자' : 'Scorers'}</h3>${goals.map(([nameEn, name, scorers]) => `<div class="fixture-info-goal-row">${crest(nameEn, name)}<div><b>${escapeHtml(name)}</b><p>${renderScorerNamesHtml(scorers, isKorean)}</p></div></div>`).join('')}</div>` : ''}
         ${cupFeed.length?'<div class="fixture-info-goals"><h3>'+(isKorean?'경기 진행 소식':'Match updates')+'</h3><div class="nmc-feed-list">'+cupFeed.map(r=>'<div class="nmc-feed-row"><span class="nmc-feed-time">'+escapeHtml(r.t)+'</span><span class="nmc-feed-text">'+r.icon+' '+escapeHtml(r.text)+'</span></div>').join('')+'</div></div>':''}
         ${preview}
-        ${cupLineup}
         ${teamLinks.length === 2 || knownLineup ? `<div class="fixture-info-actions">
           ${teamLinks.length === 2 ? `<button type="button" class="rmd-act-btn fixture-info-compare" data-fixture-action="compare" aria-haspopup="dialog">${isKorean ? '전적 비교' : 'Compare teams'}</button>` : ''}
           ${knownLineup ? `<button type="button" class="rmd-act-btn" data-fixture-action="lineup">${isKorean ? '라인업·상세 기록' : 'Lineup and match report'}</button>` : ''}
