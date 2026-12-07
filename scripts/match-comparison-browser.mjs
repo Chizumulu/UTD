@@ -60,7 +60,7 @@ async function checkPanel(modal, competition, width, language = 'ko') {
   assert.equal(await panel.locator('time[datetime$="+02:00"]').count(), 1);
   if (competition === 'league') assert.match(text, ko ? /NRFA 리그 원 2026\/27.*21주차/s : /NRFA League One 2026\/27.*Week 21/s);
   if (competition === 'fa') {
-    assert.match(text, ko ? /대통령배 FA컵.*마삼바 아시야나/s : /Presidential FA Cup.*Masamba Asiyana/s);
+    assert.match(text, ko ? /대통령배 FA컵.*마삼바 아시야나 그라운드.*중립구장/s : /Presidential FA Cup.*Masamba Asiyana Ground.*Neutral venue/s);
     assert.equal(await panel.locator('time[datetime="2026-12-13T15:00+02:00"]').count(),1);
     assert.equal(await panel.locator('time[datetime="2026-12-13T22:00+09:00"]').count(),1);
   }
