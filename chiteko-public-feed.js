@@ -9,7 +9,7 @@ const id=v=>typeof v==='string'&&/^[\w:.-][\w: .’'-]{0,299}$/.test(v);
 const str=(v,n)=>typeof v==='string'&&v.length<=n;
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const permitted=(v,keys)=>record(v)&&Object.keys(v).every(k=>keys.includes(k));
-const fields=['id','status','type','competition','club','importance','points','acceptedAt','firstPublishedAt','updatedAt','visibleSince','ko','en','links','teams','eventDate','videoUploadedAt','figures','hybridCopy'];
+const fields=['id','status','type','competition','club','importance','points','acceptedAt','firstPublishedAt','updatedAt','visibleSince','ko','en','links','teams','eventDate','videoUploadedAt','figures','hybridCopy','instagramMedia'];
 // Use the same primary timestamp for the article label and its NEW window.
 export function chitekoArticleTimestamp(article,preview=false){
  if(!article)return null;
@@ -41,9 +41,14 @@ export function instagramPostUrl(value){
   return 'https://www.instagram.com'+u.pathname.replace(/\/$/u,'')+'/';
  }catch{return null;}
 }
+// Only explicitly approved, existing same-origin public media assets.
+export function validInstagramMedia(m){
+ return permitted(m,['source','images'])&&instagramPostUrl(m.source)===m.source&&Array.isArray(m.images)&&m.images.length>=1&&m.images.length<=10&&new Set(m.images).size===m.images.length&&m.images.every(p=>typeof p==='string'&&/^news-media\/instagram\/[A-Za-z0-9_-]{1,120}\.(?:webp|jpg|jpeg|png)$/u.test(p));
+}
 export function validInstagramArticle(a){
  const links=Array.isArray(a?.links)?a.links.filter(l=>l?.kind==='instagram'):[];
  if(links.some(l=>!permitted(l,['kind','url'])||instagramPostUrl(l.url)!==l.url)||new Set(links.map(l=>l.url)).size!==links.length)return false;
+ if(a?.instagramMedia!==undefined&&(!validInstagramMedia(a.instagramMedia)||!links.some(l=>l.url===a.instagramMedia.source)))return false;
  if(a?.competition!=='instagram')return true;
  return a.type==='instagram-brief'&&/^instagram:\d{5,30}$/u.test(a.id)&&a.club===true&&links.length===1&&a.links.length===1&&a.teams?.length===0&&!a.figures?.length&&a.videoUploadedAt==null;
 }

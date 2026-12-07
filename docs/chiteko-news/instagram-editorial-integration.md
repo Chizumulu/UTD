@@ -11,3 +11,7 @@ Run: node --test automation/chiteko-news/instagram-intake.test.mjs
 ## Review and UI staging
 
 The preview composer, bilingual audit planner and strict verdict validator are implemented. The review transport reuses the existing private editorial usage ledger and its 80% cap; no production entrypoint invokes it. Public feed and article renderer accept canonical Instagram links, with a user-initiated embed and permanent external link. These are not evidence of real credential availability, audit success or publication. Activation remains blocked on authoritative Instagram usage accounting shared with the existing lineup scanner, credential scope verification, durable intake/canonical-link persistence, successful real independent review and live UI validation. The GitHub connector rejected read-only secret-metadata and workflow-history endpoints; no secret values were accessed or changed.
+
+## Owner-selected caption-only mode
+
+The caption-only writer and separate bilingual audit use the existing shared quota-reserved transport. Images, OCR, vision, media URLs and image bytes are excluded from LLM input. Approved existing same-origin assets may be selected in post order for a representative image and gallery; missing images retain crest/original-link fallback. No asset acquisition, rights attestation, storage, production ledger integration or live publication is enabled by this change. Canonical match/transfer/lineup stories remain review-routed, not competing articles.
