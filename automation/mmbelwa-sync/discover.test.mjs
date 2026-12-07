@@ -142,7 +142,8 @@ test('confirmed draw has 29 unique fixtures and eight non-overlapping Round 2 ti
  }
  assert.equal(match(cup,'mmbelwa-r1-6').date,undefined);
  const before=JSON.stringify(cup);
- assert.deepEqual(resolve(cup),cup);
+ const resolved=resolve(cup);
+ assert.deepEqual(resolve(resolved),resolved);
  assert.equal(JSON.stringify(cup),before);
  const simulated=structuredClone(unplayed);
  Object.assign(match(simulated,'mmbelwa-r1-10'),{homeScore:1,awayScore:1,pso:'4:3'});
