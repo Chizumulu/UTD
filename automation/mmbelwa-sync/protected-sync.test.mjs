@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {planProtectedSync,emptyLedger,validateQueueCandidate,recordSimulatedFailure,QUEUE_POLICY} from './protected-sync.mjs';
-const source=readFileSync('data.js','utf8');
+import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
+const liveSource=readFileSync('data.js','utf8'),source=unplayedMmbelwaSource(liveSource);
 const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
 const now=Date.parse('2026-12-06T18:00:00Z'),early=Date.parse('2026-12-04T10:00:00Z');
 const chi='mmbelwa-r1-14',target='mmbelwa-r2-6';
@@ -27,7 +28,7 @@ test('serialized ledger deduplicates across independent scans; no source, input 
  assert.equal(again.decision,'duplicate');assert.equal(again.transactionId,p.transactionId);
  assert.equal(again.nextLedger.records.length,1);
  assert.equal(JSON.stringify(l),before);assert.equal(JSON.stringify(items),JSON.stringify([item()]));
- assert.equal(readFileSync('data.js','utf8'),source);
+ assert.equal(readFileSync('data.js','utf8'),liveSource);
 });
 test('same semantic candidate with another source is duplicate, new unrelated pending transaction is held',()=>{
  const p=candidate();assert.equal(plan([item({},'another')],p.nextLedger).decision,'duplicate');

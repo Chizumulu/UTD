@@ -4,7 +4,12 @@ import {readFileSync} from 'node:fs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {parseMatchdayNotice,reconcileMatchdaySchedules} from './matchday-schedule.mjs';
 import {preparePublication} from './publish-results.mjs';
-const source=readFileSync('data.js','utf8');
+// Replay the historical Sunday pre-kickoff notice, keeping Saturday finals intact.
+const source=readFileSync('data.js','utf8').replace(/^([ \t]*)(\{"id":"mmbelwa-[a-z0-9-]+"[^\r\n]*\})(,?)(\r?)$/gm,(line,indent,json,comma,eol)=>{
+ const f=JSON.parse(json);if(f.date!=='2026-12-06')return line;
+ for(const key of ['homeScore','awayScore','pso','winnerSide','winnerSource','status','resultType','chizumuluScorers','matchdayNoticeAt','matchdayNoticeSource'])delete f[key];
+ return indent+JSON.stringify(f)+comma+eol;
+});
 const now=Date.parse('2026-12-06T08:00:00Z');
 const raw="MATCHDAY live\nNRFA M'MBELWA CUP\n#SUN 06-12-2026\n. Likoma United 🆚 Moyale Reserve @Mpamba Ground\n. Wovwe Vision FC 🆚 Thumbi FC @Kakuyu Ground\n. Euthini Arrows 🆚 Euthini Veterans FC @Euthini CDSS Ground\n. Chamaliwa FC 🆚 Chipohlambo United @Kapando Primary School Ground\n. Mzwawa Fc 🆚 AirSport FC @Thazima Ground.\n. Chintheche United FC 🆚 Chizumulu United FC @Mkondezi Ground\nM'mbelwa Warriors 🆚 Danger Boys @Kavitowo Primary School Ground\n. Luviri Sundowns 🆚 Esigohleni FC @Jenda Community Ground\n. Raiply FC 🆚 Solola FC @Kazomba Ground\n. Mzuzu Tough Rangers 🆚 Masamba Asiyana @RTC Ground\nChikaya FC 🆚 Jenda United @Chibanja Ground\nKick off 2:30pm\n#NRFA-TransformingTheGame";
 const get=(s,c,id)=>readSeoData(s).cupTournaments.find(x=>x.id===c).rounds.flatMap(r=>r.matches).find(f=>f.id===id);

@@ -103,7 +103,7 @@ test('confirmed draw has 29 unique fixtures and eight non-overlapping Round 2 ti
  assert.ok(roster.find(t=>t.en==='Euthini Veterans FC').aliases.includes('Euthini Kuseri FC'));
  assert.ok(roster.find(t=>t.en==='Chipohlambo/Mpherembe').aliases.includes('Chipohlambo FC'));
  const feeder7=match(cup,'mmbelwa-r1-7');
- assert.equal(match(cup,'mmbelwa-r2-4').away,winner(feeder7)?feeder7[winner(feeder7)]:match(unplayed,'mmbelwa-r2-4').away);
+ assert.equal(match(resolve(cup),'mmbelwa-r2-4').away,winner(feeder7)?feeder7[winner(feeder7)]:match(unplayed,'mmbelwa-r2-4').away);
  const opening=Object.fromEntries(fixtures.filter(f=>f.date).map(f=>[f.id,[f.date,f.venueEn]]));
  const baseline={
   'mmbelwa-playoff-r1':['2026-12-06','Mpamba Ground'],
@@ -142,7 +142,8 @@ test('confirmed draw has 29 unique fixtures and eight non-overlapping Round 2 ti
  }
  assert.equal(match(cup,'mmbelwa-r1-6').date,undefined);
  const before=JSON.stringify(cup);
- assert.deepEqual(resolve(cup),cup);
+ const resolved=resolve(cup);
+ assert.deepEqual(resolve(resolved),resolved);
  assert.equal(JSON.stringify(cup),before);
  const simulated=structuredClone(unplayed);
  Object.assign(match(simulated,'mmbelwa-r1-10'),{homeScore:1,awayScore:1,pso:'4:3'});

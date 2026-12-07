@@ -232,7 +232,8 @@ export const TEAMS = Object.freeze([
     "id": "nrfa-mzuzu-town-rangers",
     "name": "Mzuzu Town Rangers FC",
     "aliases": [
-      "Mzuzu Tough Rangers"
+      "Mzuzu Tough Rangers",
+      "Town Rangers"
     ]
   },
   {

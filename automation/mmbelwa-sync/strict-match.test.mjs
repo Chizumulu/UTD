@@ -19,7 +19,7 @@ const pair=(x,y)=>[x,y].sort().join('|');
 test('47 stable IDs correspond exactly to source roster; all registered aliases resolve to their own ID',()=>{
  const roster=cup.regionalQualifiers.flatMap(r=>r.groups.flatMap(g=>g.teams));
  assert.equal(TEAMS.length,47);assert.equal(registry.byId.size,47);assert.deepEqual(registry.collisions,[]);
- assert.equal(TEAMS.reduce((n,t)=>n+t.aliases.length,0),40);
+ assert.equal(TEAMS.reduce((n,t)=>n+t.aliases.length,0),41);
  for(const t of roster){
   const registered=registry.resolve(t.en);
   assert.ok(registered);assert.equal(registered.name,t.en);
@@ -39,6 +39,7 @@ test('47 stable IDs correspond exactly to source roster; all registered aliases 
  assert.equal(registry.resolve('Kazomba HK')?.id,'nrfa-kazomba-hardknockers');
  assert.equal(registry.resolve('AirSport FC')?.id,'nrfa-air-sport');
  assert.equal(registry.resolve('Mzuzu Tough Rangers')?.id,'nrfa-mzuzu-town-rangers');
+ assert.equal(registry.resolve('Town Rangers')?.id,'nrfa-mzuzu-town-rangers');
  assert.notEqual(registry.resolve('Mzuzu Tough Rangers')?.id,registry.resolve('Tough Rangers FC')?.id);
  assert.equal(registry.resolve('Mafu'),null);
  assert.equal(registry.resolve('Chipelembe FC')?.id,registry.resolve('Chiprerembe FC')?.id);

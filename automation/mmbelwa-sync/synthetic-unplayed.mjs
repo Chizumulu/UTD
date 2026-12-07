@@ -11,7 +11,7 @@ export function unplayedMmbelwaSource(source){
   if(visiting.has(id)||!byId.has(id))throw Error('Invalid synthetic bracket link '+id);
   visiting.add(id);
   const f={...byId.get(id)};
-  for(const k of ['homeScore','awayScore','pso','winnerSide','winnerSource','status','resultType','forfeit','postponed','cancelled','canceled'])delete f[k];
+  for(const k of ['homeScore','awayScore','pso','winnerSide','winnerSource','status','resultType','forfeit','postponed','cancelled','canceled','chizumuluScorers'])delete f[k];
   for(const s of ['home','away']){
    if(!f[s+'WinnerOf'])continue;
    const prev=reset(f[s+'WinnerOf']);

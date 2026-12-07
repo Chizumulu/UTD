@@ -24,7 +24,7 @@ test('bootstrap and serialized state restore preserve nonempty transaction and s
 });
 test('realistic five pages of 200 unrelated updates pass through strict scope without exceeding engine limit',()=>{
  const c=collect(Array.from({length:5},(_,i)=>page(i+1,Array.from({length:40},(_,k)=>foreign(i*40+k+1)))));
- const a=executePilot(source,c,ctx,{bootstrap:true,now});
+ const a=executePilot(fixture.source,c,ctx,{bootstrap:true,now});
  assert.equal(a.report.uniqueSourceIds,200);assert.equal(a.report.relevantPosts,0);assert.equal(a.report.excludedRows,200);
  assert.equal(a.report.ledgerRecords,0);assert.equal(a.report.verificationComplete,false);
 });
