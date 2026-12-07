@@ -46,3 +46,21 @@ test('actual registered highlight IDs are all preserved',()=>{
  for(const url of Object.values(x.matchHighlights))assert.ok(ids.has(youtubeId(url)),url);
  const f=p.facts.find(f=>f.videoId==='zA_9akefq5M');assert.equal(f.registered,true);assert.deepEqual(f.fixtureIds,[]);
 });
+
+test('Northern FA bracket IDs preserve legacy article identity but do not alias a different matchup',()=>{
+  const match={home:CLUB,away:'Chilumba Barracks FC'};
+  const withRounds=(match,extra=[])=>input(fixture,{cups:[{id:'faCup2627',rounds:[
+    {labelEn:'First Round – Regional',matches:[match]},...extra
+  ]}]});
+  const old=baseline(withRounds(match));
+  const legacy='faCup2627:pair-2bbeb97618fedfb8413533ad';
+  const next=s(withRounds({...match,id:'north-r1-4',date:'2026-12-13',homeScore:2,awayScore:1},[
+    {labelEn:'Second Round – Regional',matches:[{id:'north-r2-4',home:CLUB,away:'Other FC',homeWinnerOf:'north-r1-4'}]}
+  ]),old,'2026-12-14T08:00:00Z');
+  assert.ok(old.facts.some(f=>f.id===legacy));
+  assert.ok(next.facts.some(f=>f.id===legacy&&f.date==='2026-12-13'));
+  assert.ok(!next.facts.some(f=>f.id==='faCup2627:north-r1-4'));
+  assert.ok(next.facts.some(f=>f.id==='faCup2627:north-r2-4'));
+  assert.deepEqual(next.editorial[legacy].confirmedNext,['faCup2627:north-r2-4']);
+  assert.ok(s(withRounds({...match,id:'north-r1-4',away:'Different FC'})).facts.some(f=>f.id==='faCup2627:north-r1-4'));
+});
