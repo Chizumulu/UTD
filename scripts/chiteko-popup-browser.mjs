@@ -448,7 +448,8 @@ try{
   await hub.locator('.ctn-empty[role="status"]').waitFor();
   assert.equal(await hub.locator('.ctn-story').count(),0);
   if(width===1440){
-   await page.locator('#langBtn').click();
+   await page.locator('#moreLanguageBtn').click();
+    await page.locator('dialog[data-ue-sheet="language"][open]').getByRole('button',{name:'한국어',exact:true}).click();
    assert.equal(await hub.getAttribute('lang'),'ko');
    assert.equal(await hub.locator('h1').innerText(),'CHITEKO NEWS');
    assert.equal(await hub.locator('.ctn-edition-name').innerText(),'치테코 뉴스');
@@ -765,12 +766,14 @@ try{
   await posterDownload(page,'#resultPosterBtn','result');
   await posterDownload(page,'#previewPosterBtn','preview');
   await page.screenshot({path:out+'/hub-report-dark-en.png'});
-  await page.locator('#langBtn').click();
+  await page.locator('#moreLanguageBtn').click();
+  await page.locator('dialog[data-ue-sheet="language"][open]').getByRole('button',{name:'한국어',exact:true}).click();
   await reportVisible(page,true);
   assert.equal(await hub.locator('#chitekoReportPanel').getAttribute('lang'),'ko');
   assert.equal(await hub.locator('.report-card-result .report-kicker').innerText(),'주차별 결과 리포트');
   assert.equal(await half.evaluate(e=>e.open),true);
-  await page.locator('#langBtn').click();
+  await page.locator('#moreLanguageBtn').click();
+  await page.locator('dialog[data-ue-sheet="language"][open]').getByRole('button',{name:'English',exact:true}).click();
   assert.equal(await hub.locator('#chitekoReportPanel').getAttribute('lang'),'en');
   await hub.locator('#chitekoNewsTab').click();
   assert.equal(await hub.locator('.ctn-detail-title').innerText(),storyTitle);
@@ -895,7 +898,8 @@ try{
   await toggle.check();assert.equal(await hub.locator('.ctn-story').count(),2);
   await hub.locator('[data-category="faCup2627"]').click();
   assert.equal(await hub.locator('.ctn-story-title').innerText(),older.ko.title);
-  await page.locator('#langBtn').click();
+  await page.locator('#moreLanguageBtn').click();
+  await page.locator('dialog[data-ue-sheet="language"][open]').getByRole('button',{name:'English',exact:true}).click();
   assert.equal(await hub.locator('.ctn-story-title').innerText(),older.en.title);
   assert.equal(await toggle.isChecked(),true);
   await hub.locator('.ctn-search-reset').click();
