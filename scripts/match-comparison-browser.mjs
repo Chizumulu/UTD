@@ -84,6 +84,67 @@ async function checkPanel(modal, competition, width, language = 'ko') {
   return geometry;
 }
 
+async function checkCrestTheme(modal, dark = false) {
+  const checks = await modal.evaluate((root, dark) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext('2d');
+    function rgb(color) {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = '#000';
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3));
+    }
+    function luminance(color) {
+      const [r,g,b] = rgb(color).map(v => {
+        v /= 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126*r + 0.7152*g + 0.0722*b;
+    }
+    function contrast(fg, bg) {
+      const a = luminance(fg), b = luminance(bg);
+      return (Math.max(a,b) + 0.05) / (Math.min(a,b) + 0.05);
+    }
+    const panels = [...root.querySelectorAll('.mc-broadcast-board .mc-team-col')].map(panel => {
+      const crest = panel.querySelector('.mc-team-logo');
+      const p = panel.getBoundingClientRect();
+      const image = crest?.getBoundingClientRect();
+      const bg = getComputedStyle(panel).backgroundColor;
+      return {
+        offset: image ? Math.abs(image.left + image.width/2 - p.left - p.width/2) : null,
+        margin: crest ? [getComputedStyle(crest).marginLeft, getComputedStyle(crest).marginRight] : null,
+        bg: rgb(bg),
+        contrast: [...panel.querySelectorAll('.mc-team-name,.mc-team-rank')].map(el => contrast(getComputedStyle(el).color,bg))
+      };
+    });
+    const predictions = [...root.querySelectorAll('.cup-prediction-scenario')].map(panel => {
+      const bg = getComputedStyle(panel).backgroundColor;
+      return {
+        bg: rgb(bg),
+        contrast: [...panel.querySelectorAll('.cup-prediction-label,.mc-ai-prob-label,.mc-ai-prob-label b')].map(el => contrast(getComputedStyle(el).color,bg))
+      };
+    });
+    return {panels,predictions};
+  }, dark);
+  assert.equal(checks.panels.length, 2);
+  for (const panel of checks.panels) {
+    if (panel.offset !== null) {
+      assert.ok(panel.offset <= 1, 'Crest horizontal offset: ' + panel.offset);
+      assert.deepEqual(panel.margin, ['0px','0px']);
+    }
+    if (dark) {
+      assert.ok(Math.max(...panel.bg) < 100, JSON.stringify(panel));
+      assert.ok(panel.contrast.every(v => v >= 4.5), JSON.stringify(panel));
+    }
+  }
+  if (dark) for (const panel of checks.predictions) {
+    assert.deepEqual(panel.bg, [30,34,48]);
+    assert.ok(panel.contrast.every(v => v >= 4.5), JSON.stringify(panel));
+  }
+}
+
 mkdirSync('compare-results', {recursive:true});
 const browser = await chromium.launch({args:['--no-sandbox']});
 const afterUrl = `http://127.0.0.1:${process.env.COMPARE_AFTER_PORT || 8092}/index.html`;
@@ -128,6 +189,7 @@ try {
           console.log('Panel geometry', competition, width, await checkPanel(modal, competition, width));
           const board=modal.locator('.mc-broadcast-board');
           assert.equal(await board.locator('.mc-team-col').count(),2);
+          await checkCrestTheme(modal);
           assert.ok(await board.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Board overflow at '+width);
           const records=modal.locator('.mc-broadcast-records');
           assert.ok(await records.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Lower panels overflow at '+width);
@@ -253,6 +315,7 @@ try {
         await checkPanel(modal, competition, width, language);
       }
       assert.equal(await information.locator('header').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(23, 46, 78)');
+      await checkCrestTheme(modal, true);
       await dismiss(page);
       await unobscured(page);
       await modal.screenshot({path:`compare-results/${competition}-${width}-${language}-dark.png`, animations:'disabled'});
