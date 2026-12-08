@@ -1052,6 +1052,8 @@
       const on = p.getAttribute('data-cup-panel') === id;
       p.classList.toggle('is-on', on); p.hidden = !on;
     });
+    const recordFooter = document.querySelector('#cupViewContent .cup-club-record-footer');
+    if (recordFooter) recordFooter.hidden = id === 'about';
     updateSegIndicator(document.getElementById('cupTabsWrap'));
     // 탭을 바꾸면 탭 바 바로 아래 내용 맨 위가 보이도록, 이미 스크롤된 경우에만 올려줍니다.
     const st = document.getElementById('cupTabsSticky');
@@ -1294,9 +1296,9 @@
     });
     const title = '<h3 class="cup-round-title cup-mymatch-title">' + (ko ? '치주물루 경기 일정' : 'Chizumulu fixtures') + '</h3>';
     if (!mine.length) {
-      return cupProgressHtml(c, mine) + '<section class="cup-mymatch">' + title + '<p class="cup-br-note">' + (ko ? '치주물루의 컵 경기 대진이 나오면 이곳에 표시돼요.' : 'Chizumulu\'s cup fixtures will appear here once the draw is out.') + '</p></section>';
+      return cupProgressHtml(c, mine) + cupClubRecordHtml(c, ko) + '<section class="cup-mymatch">' + title + '<p class="cup-br-note">' + (ko ? '치주물루의 컵 경기 대진이 나오면 이곳에 표시돼요.' : 'Chizumulu\'s cup fixtures will appear here once the draw is out.') + '</p></section>';
     }
-    return cupProgressHtml(c, mine) +
+    return cupProgressHtml(c, mine) + cupClubRecordHtml(c, ko) +
       '<section class="cup-mymatch">' + title + '<div class="round-match-list rmd-list cup-mymatch-list">' +
       mine.map(match => cupMatchCardHtml(match, undefined, c)).join('') + '</div></section>';
   }
@@ -2181,8 +2183,8 @@
       return '<div class="cup-panel' + (t.id === cupTab ? ' is-on' : '') + '" data-cup-panel="' + t.id + '"' + (t.id === cupTab ? '' : ' hidden') + '>' +
         (t.id === 'bracket' ? bracketPanel : t.html) + '</div>';
     }).join('') + '</div>';
-    // Shared footer follows the active tab's full content; never part of the sticky navigation.
-    html += cupClubRecordHtml(c, ko);
+    // Other tabs retain the record at the bottom; About places it below the progress path.
+    html += '<div class="cup-club-record-footer"' + (cupTab === 'about' ? ' hidden' : '') + '>' + cupClubRecordHtml(c, ko) + '</div>';
     root.innerHTML = html;
     setupMmbelwaTopScroll(root);
     applyCupKrw();
