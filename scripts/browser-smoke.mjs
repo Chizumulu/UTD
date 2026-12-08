@@ -1477,6 +1477,51 @@ try{
      const sc=document.querySelector('#mainMiniRankWrap .mini-rank-card');
      return {rank:rect('#mainMiniRankWrap'),cups:rect('#desktopHomeCups'),news:rect('.utd-desktop-news'),header:rect('#mainMiniTable thead th'),promo:rect('#promoRaceStrip'),footer:rect('.mini-rank-more-wrap'),scroll:sc.scrollTop,scrollHeight:sc.scrollHeight,client:sc.clientHeight,pageY:window.scrollY};
     });
+    // Inspect actual sticky-header viewport geometry, including both bounds.
+    // The temporary marker changes below are isolated to this browser page;
+    // no rankings, results or source files are changed.
+    const centered=()=>p.evaluate(()=>{
+     const sc=document.querySelector('#mainMiniRankWrap .mini-rank-card'),body=document.querySelector('#mainMiniTableBody'),row=body.querySelector('tr.my-team');
+     const promo=document.querySelector('#promoRaceStrip'),head=document.querySelector('#mainMiniTable thead');
+     if(!row)return null;
+     const reserve=(promo.hidden?0:promo.getBoundingClientRect().height)+head.getBoundingClientRect().height;
+     const middle=sc.getBoundingClientRect().top+sc.clientTop+(reserve+sc.clientHeight)/2;
+     const rect=row.getBoundingClientRect(),delta=rect.top+rect.height/2-middle;
+     const max=Math.max(0,sc.scrollHeight-sc.clientHeight);
+     return {actual:sc.scrollTop,expected:Math.max(0,Math.min(max,sc.scrollTop+delta)),max,delta,pageY:window.scrollY};
+    });
+    const settleRank=()=>p.waitForFunction(()=>{
+     const sc=document.querySelector('#mainMiniRankWrap .mini-rank-card'),row=document.querySelector('#mainMiniTableBody tr.my-team');
+     if(!row||!sc.clientHeight)return false;
+     const promo=document.querySelector('#promoRaceStrip'),head=document.querySelector('#mainMiniTable thead');
+     const reserve=(promo.hidden?0:promo.getBoundingClientRect().height)+head.getBoundingClientRect().height;
+     const r=row.getBoundingClientRect(),mid=sc.getBoundingClientRect().top+sc.clientTop+(reserve+sc.clientHeight)/2;
+     const target=Math.max(0,Math.min(sc.scrollHeight-sc.clientHeight,sc.scrollTop+r.top+r.height/2-mid));
+     return Math.abs(target-sc.scrollTop)<=2;
+    },null,{timeout:10000});
+    await settleRank();
+    const initialCenter=await centered();
+    assert.ok(initialCenter&&Math.abs(initialCenter.actual-initialCenter.expected)<=2,'initial club centering '+JSON.stringify(initialCenter));
+    if(width===1440&&initialCenter.max>0){
+     const originalIndex=await p.evaluate(()=>[...document.querySelectorAll('#mainMiniTableBody tr')].findIndex(r=>r.classList.contains('my-team')));
+     const markRow=async index=>{
+      await p.evaluate(i=>{
+       const rows=[...document.querySelectorAll('#mainMiniTableBody tr')];
+       const target=rows[i<0?rows.length-1:i];
+       rows.forEach(r=>r.classList.toggle('my-team',r===target));
+       window.dispatchEvent(new Event('resize'));
+      },index);
+      await settleRank();
+      return centered();
+     };
+     const top=await markRow(0);assert.ok(top.actual<=2,'rank top clamp '+JSON.stringify(top));
+     const middleIndex=await p.locator('#mainMiniTableBody tr').count().then(n=>Math.floor(n/2));
+     const mid=await markRow(middleIndex);
+     assert.ok(Math.abs(mid.actual-mid.expected)<=2,'middle rank centering '+JSON.stringify(mid));
+     if(mid.actual>2&&mid.actual<mid.max-2)assert.ok(Math.abs(mid.delta)<=2,'club row not centered');
+     const bottom=await markRow(-1);assert.ok(Math.abs(bottom.actual-bottom.max)<=2,'rank bottom clamp '+JSON.stringify(bottom));
+     await markRow(originalIndex);
+    }
     const before=await geom();
     const matchRows=await p.evaluate(()=>{
      const r=e=>{const x=e.getBoundingClientRect();return {top:x.top,bottom:x.bottom,left:x.left,right:x.right,height:x.height,width:x.width,center:x.top+x.height/2}};
@@ -1525,14 +1570,16 @@ try{
     // Normal viewport should show both cups; allow explicitly short or expanded hero.
     assert.ok(before.cups.bottom<=height+2,JSON.stringify(before));
     if(before.scrollHeight>before.client+2){
-     await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate(e=>{e.scrollTop=e.scrollHeight;});
+     await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate(e=>{e.dispatchEvent(new WheelEvent('wheel',{deltaY:100}));e.scrollTop=e.scrollHeight;window.dispatchEvent(new Event('resize'));});
+     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
      const after=await geom();
+     assert.ok(Math.abs(after.scroll-(after.scrollHeight-after.client))<=2,'manual scroll was reset');
      assert.ok(after.scroll>0&&after.pageY===before.pageY,'scroll escaped standings');
      assert.ok(Math.abs(after.header.top-before.header.top)<=2,'header did not stay fixed');
      assert.ok(Math.abs(after.promo.top-before.promo.top)<=2,'promo did not stay fixed');
      assert.ok(Math.abs(after.footer.top-before.footer.top)<=2,'footer did not stay fixed');
     }
-    await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate(e=>{e.scrollTop=0;});
+    await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate((e,y)=>{e.scrollTop=y;},initialCenter.actual);
     await p.screenshot({path:join(out,'desktop-home-'+width+'x'+height+'.png'),animations:'disabled'});
     if(width===1440){
      await p.evaluate(()=>{
