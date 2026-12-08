@@ -435,8 +435,9 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  body.utd-wide-home #nmHero{grid-template-columns:minmax(0,1fr);margin-top:0}
  /* Desktop home: one 26px toolbar. The preview toggle is absolutely
     positioned over this reserved row, while its expandable content stays
-    in normal flow. No negative margin on the broadcast panel or toolbar. */
- body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top){--nmh-row:26px;padding-bottom:0}
+    in normal flow. Remove the inherited 8px flex row gap so the preview
+    card starts exactly at the toolbar bottom, not one gap below it. */
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top){--nmh-row:26px;padding-bottom:0;row-gap:0}
  body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-top{margin-bottom:0}
  body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom{box-sizing:border-box;flex:0 0 var(--nmh-row);height:var(--nmh-row);min-height:var(--nmh-row);margin:0;padding-block:0;border-top:0;align-items:center;justify-content:flex-start}
  body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom > :is(.nms-ha,.match-weather,.nms-action-group){position:static;top:auto;align-self:center;transform:none;margin-block:0;line-height:1.2}
