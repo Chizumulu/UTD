@@ -23747,7 +23747,8 @@
       ? buildAiPredictionNarrative({
           homeName: homeShort, awayName: awayShort, pred,
           homeRank: home.rank, awayRank: away.rank,
-          homeForm: home.form, awayForm: away.form,
+          homeForm: computeOfficialFormGuide(homeEn, homeKo, { includeForfeits: false }),
+          awayForm: computeOfficialFormGuide(awayEn, awayKo, { includeForfeits: false }),
           isKorean
         })
       : [];
