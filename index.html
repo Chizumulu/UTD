@@ -2624,8 +2624,12 @@ document.addEventListener('DOMContentLoaded',function(){
  }
  // Capture the actual existing cup summary before the live engine replaces its panel.
  // Keep the original panel in its original location for mobile and the existing live event feed.
+ function clearCups(){
+  if(cards.childElementCount)cards.replaceChildren();
+  lastCups='';
+ }
  function copyCups(){
-  if(!active())return;
+  if(!active()){clearCups();return;}
   const source=panel.querySelector('.nmc-pcwrap');
   if(source){
    const entries=[...source.querySelectorAll(':scope > .nmc-pc-item')].sort((a,b)=>Number(b.dataset.cup==='mmbelwaCup')-Number(a.dataset.cup==='mmbelwaCup'));
@@ -2636,15 +2640,15 @@ document.addEventListener('DOMContentLoaded',function(){
  }
  const original=nmsSyncPanelLive;
  nmsSyncPanelLive=function(){
-  if(active())copyCups();
+  copyCups();
   const result=original.apply(this,arguments);
-  if(active())copyCups();
+  copyCups();
   return result;
  };
  function sync(){
   const on=active(),was=document.body.classList.contains('utd-wide-home');
   if(on!==was)document.body.classList.toggle('utd-wide-home',on);
-  if(!on)return;
+  if(!on){clearCups();return;}
   if(!was&&typeof renderCupHeroPanel==='function'&&!panel.querySelector('.nmc-pcwrap'))renderCupHeroPanel();
   copyCups();syncNews();
  }
