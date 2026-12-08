@@ -433,16 +433,20 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 @media(min-width:1200px){
  body.utd-wide-home{padding-top:max(5px,env(safe-area-inset-top))}
  body.utd-wide-home #nmHero{grid-template-columns:minmax(0,1fr);margin-top:0}
- /* Restore pre-compact broadcast panel proportions; retain reduced outer
-    top margin and compress only the shared preview/weather/action toolbar. */
- body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top){--nmh-row:28px;padding-bottom:4px}
- /* The broadcast panel extends 16px into the following row via a negative
-    margin. Cancel that overlap rather than hiding toolbar controls under it. */
+ /* Desktop home: one 26px toolbar. The preview toggle is absolutely
+    positioned over this reserved row, while its expandable content stays
+    in normal flow. No negative margin on the broadcast panel or toolbar. */
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top){--nmh-row:26px;padding-bottom:0}
  body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-top{margin-bottom:0}
- body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom{height:var(--nmh-row);min-height:var(--nmh-row);margin-top:0;padding-block:0}
- body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom > :is(.nms-ha,.match-weather,.nms-action-group){position:static;top:auto;align-self:center;transform:none}
- body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmp-card.nmp-merged > .nmp-toggle{height:var(--nmh-row);margin-block:0;padding-block:0}
- body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top):has(> #nextMatchPreviewCard.is-open){padding-bottom:0}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom{box-sizing:border-box;flex:0 0 var(--nmh-row);height:var(--nmh-row);min-height:var(--nmh-row);margin:0;padding-block:0;border-top:0;align-items:center;justify-content:flex-start}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom > :is(.nms-ha,.match-weather,.nms-action-group){position:static;top:auto;align-self:center;transform:none;margin-block:0;line-height:1.2}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom > .nms-ha{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:18px;padding-block:1px}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom > .match-weather{display:inline-flex;align-items:center;gap:4px}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom .nms-action-btn{width:22px;height:22px;flex:0 0 22px;align-items:center;justify-content:center}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmp-card.nmp-merged{position:relative;z-index:2;flex:none;margin:0;padding:0;border:0;overflow:visible;pointer-events:none}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmp-card.nmp-merged > .nmp-toggle{position:absolute;top:calc(-1 * var(--nmh-row));left:50%;transform:translateX(-50%);height:var(--nmh-row);min-height:0;box-sizing:border-box;margin:0;padding:0 8px;display:flex;align-items:center;justify-content:center;line-height:1;pointer-events:auto}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmp-card.nmp-merged > .nmp-toggle :is(.nmp-head,.nmp-toggle-hint){align-items:center;align-self:center;margin-block:0;padding-block:0}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmp-card.nmp-merged > .nmp-toggle .nmp-title{margin-block:0;line-height:1.2}
  body.utd-wide-home #rankView>.home-matches-row .home-match-card{padding:8px 14px 8px;min-width:0;display:flex;flex-direction:column}
  body.utd-wide-home #rankView>.home-matches-row .home-match-card-title{margin-bottom:10px;min-height:22px;display:flex;align-items:center;line-height:1.2}
  body.utd-wide-home #rankView>.home-matches-row .home-match-card--upcoming .home-match-card-title{padding-right:88px}
