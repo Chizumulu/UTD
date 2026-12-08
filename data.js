@@ -5883,8 +5883,8 @@ function historicalRecordYear(label) {
   return short ? 2000 + Number(short[1]) : null;
 }
 
-function computeOfficialFormGuide(nameEn, nameKo) {
-  const rows = collectOfficialFormMatches({ includeForfeits: true }).flatMap(m => {
+function computeOfficialFormGuide(nameEn, nameKo, { includeForfeits = true } = {}) {
+  const rows = collectOfficialFormMatches({ includeForfeits }).flatMap(m => {
     const home = m.homeEn === nameEn || (nameKo && m.homeKo === nameKo);
     const away = m.awayEn === nameEn || (nameKo && m.awayKo === nameKo);
     if (home === away) return [];
