@@ -1837,6 +1837,51 @@
       '<div class="cup-br-scroll"><div class="cup-br-grid">' + cols + '</div></div>' +
       '<p class="cup-br-note">' + (ko ? '1부 16개 팀은 32강 자동 진출 · 표시된 위치는 임시 배치이며, 대진은 추첨(지역 플레이오프 11/20, 전국 12/29) 후 확정돼요.' : 'The 16 top-flight teams enter the Round of 32 automatically. Their positions are provisional; the bracket is set after the draws (regional play-offs 20 Nov, national 29 Dec).') + '</p></section>';
   }
+  // Cup record: use registered results only, never projected or live scores.
+  function cupClubRecord(cup) {
+    const record = { played: 0, wins: 0, losses: 0, gf: 0, ga: 0, missing: 0, undecided: 0 };
+    const seen = new Set();
+    for (const round of cup.rounds || []) for (const m of round?.matches || []) {
+      if (!m || m.postponed || m.cancelled || m.canceled ||
+          ['live','in_play','in_progress','half_time','scheduled','upcoming'].includes(m.status)) continue;
+      const home = isMyTeamName(m.home, m.homeKo), away = isMyTeamName(m.away, m.awayKo);
+      if (home === away) continue;
+      const winner = cupWinnerSide(m);
+      const scored = Number.isInteger(m.homeScore) && m.homeScore >= 0 && Number.isInteger(m.awayScore) && m.awayScore >= 0;
+      if (!winner && !scored) continue;
+      const id = m.fixtureId || m.id;
+      if (id && seen.has(id)) continue;
+      if (id) seen.add(id);
+      record.played++;
+      if (winner) record[winner === (home ? 'home' : 'away') ? 'wins' : 'losses']++;
+      else record.undecided++;
+      if (scored) {
+        record.gf += home ? m.homeScore : m.awayScore;
+        record.ga += home ? m.awayScore : m.homeScore;
+      } else record.missing++;
+    }
+    return record;
+  }
+  function cupClubRecordHtml(cup, ko) {
+    const r = cupClubRecord(cup), gd = r.gf - r.ga;
+    const incomplete = r.missing > 0, known = r.played > r.missing;
+    const goals = value => incomplete ? (known ? String(value) + '*' : '—') : String(value);
+    const stats = [
+      [ko ? '경기' : 'P', String(r.played), ''],
+      [ko ? '승' : 'W', String(r.wins), r.wins ? ' is-positive' : ''],
+      [ko ? '패' : 'L', String(r.losses), r.losses ? ' is-negative' : ''],
+      [ko ? '득점' : 'GF', goals(r.gf), ''],
+      [ko ? '실점' : 'GA', goals(r.ga), ''],
+      [ko ? '골득실' : 'GD', goals((gd > 0 ? '+' : '') + gd), known ? (gd > 0 ? ' is-positive' : gd < 0 ? ' is-negative' : '') : '']
+    ];
+    const notes = [];
+    if (incomplete) notes.push(ko ? '* 스코어 미확인 ' + r.missing + '경기 제외 득실점' : '* Goal totals exclude ' + r.missing + ' match(es) with unknown scores');
+    if (r.undecided) notes.push(ko ? '승패 미확정 ' + r.undecided + '경기' : r.undecided + ' match(es) with outcome unconfirmed');
+    return '<section class="cup-club-record" aria-label="' + (ko ? '치주물루 대회 성적' : 'Chizumulu cup record') + '">' +
+      '<h3 class="cup-club-record-title">' + (ko ? '치주물루 대회 성적' : 'Chizumulu cup record') + '</h3>' +
+      '<dl class="cup-club-record-grid">' + stats.map(([label,value,cls]) => '<div class="cup-club-record-stat"><dt>' + label + '</dt><dd class="' + cls.trim() + '">' + value + '</dd></div>').join('') + '</dl>' +
+      (notes.length ? '<p class="cup-club-record-note">' + notes.join(' · ') + '</p>' : '') + '</section>';
+  }
   function renderCupView() {
     const root = document.getElementById('cupViewContent');
     const c = getSelectedCup();
@@ -1859,6 +1904,7 @@
       });
       html += '</div>';
     }
+    html += cupClubRecordHtml(c, ko);
     let heroHtml = '';
     heroHtml += '<div class="cup-hero">' +
       (c.logoSrc ? '<img class="cup-hero-logo" src="' + cupEsc(c.logoSrc) + '" alt="' + cupEsc((ko ? c.organizerKo : c.organizerEn) || '') + '">' :

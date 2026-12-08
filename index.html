@@ -32,7 +32,7 @@
   window.ASSET_VERSIONS = {
     style: '083',
     data: '020',
-    app: '081',
+    app: '082',
     chitekoNews: '073',
     report: '003',
     archive: '200',
@@ -188,6 +188,21 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   :root[data-theme="dark"] .match-alert-confirm-actions button { border-color: #454c68; color: #f3f5fb; background: #2c3348; }
   :root[data-theme="dark"] .match-alert-confirm-actions .match-alert-confirm-off { border-color: #b94a4a; background: #b94a4a; }
   :root[data-theme="dark"] .match-alert-confirm-actions .match-alert-confirm-repair { border-color: #426fcd; background: #426fcd; }
+</style>
+<style id="cupClubRecordStyles">
+#cupViewContent .cup-club-record{box-sizing:border-box;margin:8px 0 12px;padding:12px 14px;border:1px solid var(--color-border-light,#d4dcd6);border-radius:8px;background:var(--color-surface,#fff);color:var(--color-text-darkest,#17251e)}
+#cupViewContent .cup-club-record-title{font-size:13px;line-height:1.4;font-weight:700;margin:0 0 10px}
+#cupViewContent .cup-club-record-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin:0;padding:0}
+#cupViewContent .cup-club-record-stat{text-align:center;min-width:0;padding:0 2px;border-inline-start:1px solid var(--color-border-light,#d4dcd6)}
+#cupViewContent .cup-club-record-stat:first-child{border-inline-start:0}
+#cupViewContent .cup-club-record-stat dt{font-size:11px;line-height:1.4;color:var(--color-text-muted,#66746b);margin:0 0 4px;white-space:nowrap}
+#cupViewContent .cup-club-record-stat dd{font-size:clamp(16px,4.7vw,24px);line-height:1.2;font-weight:750;font-variant-numeric:tabular-nums;margin:0;overflow-wrap:anywhere}
+#cupViewContent .cup-club-record-stat dd.is-positive{color:#16764b}
+#cupViewContent .cup-club-record-stat dd.is-negative{color:#b43636}
+:root[data-theme="dark"] #cupViewContent .cup-club-record-stat dd.is-positive{color:#72d6a5}
+:root[data-theme="dark"] #cupViewContent .cup-club-record-stat dd.is-negative{color:#ff8f8f}
+#cupViewContent .cup-club-record-note{font-size:11px;line-height:1.5;color:var(--color-text-muted,#66746b);margin:8px 0 0}
+@media(max-width:360px){#cupViewContent .cup-club-record{padding:10px 7px}#cupViewContent .cup-club-record-stat dt{font-size:10px}#cupViewContent .cup-club-record-stat dd{font-size:17px}}
 </style>
 <style id="utdEditorialHeaderStyles">
 /* Mobile Sports Editorial header; legacy sidebar remains the fallback. */
