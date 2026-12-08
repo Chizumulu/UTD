@@ -753,13 +753,16 @@ try{
     const odds=strip.locator('[data-key="odds"].is-active');
     const dot=strip.getByRole('button',{name:lang==='ko'?'우승 확률':'Title odds',exact:true});
     const dots=strip.locator('.prs-dot');
+    const wideHome=await p.locator('body').evaluate(e=>e.classList.contains('utd-wide-home'));
+    const manualControls=await strip.locator('.prs-ctrl').isVisible();
+    if(wideHome){assert.equal(manualControls,false,'desktop home should not show arrows/dots');assert.ok(await strip.locator('.prs-progress').isVisible(),'progress bar must remain visible');}
     const swipe=()=>strip.evaluate(el=>{
      const touch=x=>new Touch({identifier:1,target:el,clientX:x,clientY:24});
      el.dispatchEvent(new TouchEvent('touchstart',{touches:[touch(106)],bubbles:true}));
      el.dispatchEvent(new TouchEvent('touchend',{changedTouches:[touch(32)],bubbles:true}));
     });
     const selectOdds=async()=>{
-     if(width>720)await dot.click();
+     if(manualControls)await dot.click();
      else{
       const count=await dots.count();
       for(let i=0;i<count&&!await odds.isVisible();i++)await swipe();
@@ -778,7 +781,7 @@ try{
     for(const field of ['centerOffset','edgeOffset','sizeOffset','verticalGap'])assert.ok(Math.abs(geometry[field])<=1,JSON.stringify(geometry));
     assert.ok(geometry.oddsFits,JSON.stringify(geometry));
     if(await dots.count()>1){
-     if(width<=720)await swipe();
+     if(!manualControls)await swipe();
      else await dots.nth(1).click();
      await p.waitForFunction(()=>document.querySelector('#promoRaceStrip .prs-slide.is-active')?.dataset.key!=='odds');
      await selectOdds();
@@ -791,7 +794,7 @@ try{
      const advance=async(previous)=>p.waitForFunction(k=>document.querySelector('#promoRaceStrip .prs-slide.is-active')?.dataset.key!==k && !!document.querySelector('#promoRaceStrip .prs-slide.is-active'),previous,{timeout:12000});
      await strip.hover();
      await advance(await key());
-     await dot.click();
+     if(manualControls)await dot.click();else await swipe();
      await advance(await key());
      console.log('Desktop promotion ticker auto-advances with reduced motion, hover and manual click');
     }
@@ -1477,6 +1480,51 @@ try{
      const sc=document.querySelector('#mainMiniRankWrap .mini-rank-card');
      return {rank:rect('#mainMiniRankWrap'),cups:rect('#desktopHomeCups'),news:rect('.utd-desktop-news'),header:rect('#mainMiniTable thead th'),promo:rect('#promoRaceStrip'),footer:rect('.mini-rank-more-wrap'),scroll:sc.scrollTop,scrollHeight:sc.scrollHeight,client:sc.clientHeight,pageY:window.scrollY};
     });
+    // Inspect actual sticky-header viewport geometry, including both bounds.
+    // The temporary marker changes below are isolated to this browser page;
+    // no rankings, results or source files are changed.
+    const centered=()=>p.evaluate(()=>{
+     const sc=document.querySelector('#mainMiniRankWrap .mini-rank-card'),body=document.querySelector('#mainMiniTableBody'),row=body.querySelector('tr.my-team');
+     const promo=document.querySelector('#promoRaceStrip'),head=document.querySelector('#mainMiniTable thead');
+     if(!row)return null;
+     const reserve=(promo.hidden?0:promo.getBoundingClientRect().height)+head.getBoundingClientRect().height;
+     const middle=sc.getBoundingClientRect().top+sc.clientTop+(reserve+sc.clientHeight)/2;
+     const rect=row.getBoundingClientRect(),delta=rect.top+rect.height/2-middle;
+     const max=Math.max(0,sc.scrollHeight-sc.clientHeight);
+     return {actual:sc.scrollTop,expected:Math.max(0,Math.min(max,sc.scrollTop+delta)),max,delta,pageY:window.scrollY};
+    });
+    const settleRank=()=>p.waitForFunction(()=>{
+     const sc=document.querySelector('#mainMiniRankWrap .mini-rank-card'),row=document.querySelector('#mainMiniTableBody tr.my-team');
+     if(!row||!sc.clientHeight)return false;
+     const promo=document.querySelector('#promoRaceStrip'),head=document.querySelector('#mainMiniTable thead');
+     const reserve=(promo.hidden?0:promo.getBoundingClientRect().height)+head.getBoundingClientRect().height;
+     const r=row.getBoundingClientRect(),mid=sc.getBoundingClientRect().top+sc.clientTop+(reserve+sc.clientHeight)/2;
+     const target=Math.max(0,Math.min(sc.scrollHeight-sc.clientHeight,sc.scrollTop+r.top+r.height/2-mid));
+     return Math.abs(target-sc.scrollTop)<=2;
+    },null,{timeout:10000});
+    await settleRank();
+    const initialCenter=await centered();
+    assert.ok(initialCenter&&Math.abs(initialCenter.actual-initialCenter.expected)<=2,'initial club centering '+JSON.stringify(initialCenter));
+    if(width===1440&&initialCenter.max>0){
+     const originalIndex=await p.evaluate(()=>[...document.querySelectorAll('#mainMiniTableBody tr')].findIndex(r=>r.classList.contains('my-team')));
+     const markRow=async index=>{
+      await p.evaluate(i=>{
+       const rows=[...document.querySelectorAll('#mainMiniTableBody tr')];
+       const target=rows[i<0?rows.length-1:i];
+       rows.forEach(r=>r.classList.toggle('my-team',r===target));
+       window.dispatchEvent(new Event('resize'));
+      },index);
+      await settleRank();
+      return centered();
+     };
+     const top=await markRow(0);assert.ok(top.actual<=2,'rank top clamp '+JSON.stringify(top));
+     const middleIndex=await p.locator('#mainMiniTableBody tr').count().then(n=>Math.floor(n/2));
+     const mid=await markRow(middleIndex);
+     assert.ok(Math.abs(mid.actual-mid.expected)<=2,'middle rank centering '+JSON.stringify(mid));
+     if(mid.actual>2&&mid.actual<mid.max-2)assert.ok(Math.abs(mid.delta)<=2,'club row not centered');
+     const bottom=await markRow(-1);assert.ok(Math.abs(bottom.actual-bottom.max)<=2,'rank bottom clamp '+JSON.stringify(bottom));
+     await markRow(originalIndex);
+    }
     const before=await geom();
     const matchRows=await p.evaluate(()=>{
      const r=e=>{const x=e.getBoundingClientRect();return {top:x.top,bottom:x.bottom,left:x.left,right:x.right,height:x.height,width:x.width,center:x.top+x.height/2}};
@@ -1499,10 +1547,18 @@ try{
     }
     assert.ok(Math.abs(matchRows.button.center-matchRows.title.center)<=2,'upcoming more button must align with header');
     if(matchRows.footer&&matchRows.toggle){
-     assert.ok(Math.abs(matchRows.footer.height-28)<=1,'preview toolbar height');
-     assert.ok(Math.abs(matchRows.footer.center-matchRows.toggle.center)<=2,'preview toolbar vertical alignment');
+     assert.ok(Math.abs(matchRows.footer.height-26)<=1,'preview toolbar height');
+     assert.ok(Math.abs(matchRows.footer.center-matchRows.toggle.center)<=2,'preview toolbar vertical alignment '+JSON.stringify({footer:matchRows.footer,toggle:matchRows.toggle,controls:matchRows.controls}));
      assert.ok(matchRows.footer.top>=matchRows.panel.bottom-1,'broadcast panel overlaps toolbar');
-     for(const c of matchRows.controls)assert.ok(c.top>=matchRows.footer.top-1&&c.bottom<=matchRows.footer.bottom+1,'preview side control clipped '+JSON.stringify(matchRows));
+     for(const c of matchRows.controls){
+      assert.ok(c.top>=matchRows.footer.top-1&&c.bottom<=matchRows.footer.bottom+1,'preview side control clipped '+JSON.stringify(matchRows));
+      assert.ok(Math.abs(c.center-matchRows.toggle.center)<=2,'preview control not vertically centered '+JSON.stringify(matchRows));
+     }
+     const band=await p.evaluate(()=>{
+      const strip=document.querySelector('#nextMatchStrip'),footer=strip.querySelector(':scope > .nmh-bottom'),card=strip.querySelector(':scope > .nmp-card.nmp-merged');
+      return {extra:strip.getBoundingClientRect().bottom-footer.getBoundingClientRect().bottom,open:card.classList.contains('is-open')};
+     });
+     if(!band.open)assert.ok(band.extra<=2,'collapsed preview reserves additional bottom space '+JSON.stringify(band));
     }
     const home=await p.evaluate(()=>{
      const hero=document.querySelector('#nmHero').getBoundingClientRect();
@@ -1517,14 +1573,16 @@ try{
     // Normal viewport should show both cups; allow explicitly short or expanded hero.
     assert.ok(before.cups.bottom<=height+2,JSON.stringify(before));
     if(before.scrollHeight>before.client+2){
-     await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate(e=>{e.scrollTop=e.scrollHeight;});
+     await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate(e=>{e.dispatchEvent(new WheelEvent('wheel',{deltaY:100}));e.scrollTop=e.scrollHeight;window.dispatchEvent(new Event('resize'));});
+     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
      const after=await geom();
+     assert.ok(Math.abs(after.scroll-(after.scrollHeight-after.client))<=2,'manual scroll was reset');
      assert.ok(after.scroll>0&&after.pageY===before.pageY,'scroll escaped standings');
      assert.ok(Math.abs(after.header.top-before.header.top)<=2,'header did not stay fixed');
      assert.ok(Math.abs(after.promo.top-before.promo.top)<=2,'promo did not stay fixed');
      assert.ok(Math.abs(after.footer.top-before.footer.top)<=2,'footer did not stay fixed');
     }
-    await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate(e=>{e.scrollTop=0;});
+    await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate((e,y)=>{e.scrollTop=y;},initialCenter.actual);
     await p.screenshot({path:join(out,'desktop-home-'+width+'x'+height+'.png'),animations:'disabled'});
     if(width===1440){
      await p.evaluate(()=>{
