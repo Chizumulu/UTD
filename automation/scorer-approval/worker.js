@@ -1,3 +1,4 @@
+import { dispatchMmbelwaResultsIfDue } from '../mmbelwa-sync/worker-result-dispatch.mjs';
 import { probeMmbelwaPreview } from '../mmbelwa-sync/worker-preview-probe.mjs';
 import { dashboardResponse } from '../admin-center/dashboard.mjs';
 import { monitorCredentialsIfDue } from '../admin-center/credentials.mjs';
@@ -71,6 +72,8 @@ export default {
       {name:"instagram",enabled:env.INSTAGRAM_LINEUP_ENABLED==="true",run:()=>scanInstagramLineups(env)},
       {name:"missing_matches",enabled:env.MATCH_MISSING_ENABLED==="true",run:()=>scanMissingMatches(env)}
     ];
+    // Trigger the existing strict publisher on fresh cup finals, independent of Actions cron.
+    tasks.push({name:"mmbelwa_results",enabled:env.MMBELWA_RESULT_DISPATCH_ENABLED!=="false",run:()=>dispatchMmbelwaResultsIfDue(env)});
     // Opt-in, read-only probe; disabled leaves existing task list and health shape unchanged.
     if (env.MMBELWA_PREVIEW_ENABLED === "true") tasks.push({name:"mmbelwa_preview",enabled:true,run:()=>probeMmbelwaPreview(env)});
     ctx.waitUntil(env.HEALTH_MONITOR_ENABLED==="true"

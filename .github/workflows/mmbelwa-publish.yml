@@ -11,6 +11,8 @@ on:
     workflows: ['Validate and deploy GitHub Pages', 'Live Match Notifications']
     types: [completed]
     branches: [main]
+  repository_dispatch:
+    types: [mmbelwa-results-observed]
   workflow_dispatch:
     inputs:
       dry_run:
