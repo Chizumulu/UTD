@@ -1465,7 +1465,7 @@ try{
  // Dedicated draw verification on the real PR Pages build. No production data or network writes.
 
  // Desktop editorial sidebar uses the original navigation and settings controls.
- if(base.hostname==='127.0.0.1')for(const [width,height,lang] of [[1280,720,'ko'],[1440,900,'en'],[1920,1080,'ko']]){
+ if(base.hostname==='127.0.0.1')for(const [width,height,lang] of [[1280,720,'ko'],[1366,768,'ko'],[1440,900,'en'],[1920,1080,'ko']]){
   await run('Desktop editorial sidebar '+width+'x'+height+' '+lang,async()=>{
    const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US',colorScheme:'light'});
    await blockAnalytics(ctx);
@@ -1479,18 +1479,26 @@ try{
      const r=e=>{const b=e.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height}};
      const brand=side.querySelector('.utd-pc-brand strong'),nav=side.querySelector('#viewToggleWrap');
      const buttons=[...nav.querySelectorAll(':scope > .view-toggle-btn')].filter(e=>e.getBoundingClientRect().height>0);
-     return {side:r(side),brand:r(brand),brandFits:brand.scrollWidth<=brand.clientWidth+1,brandWrap:getComputedStyle(brand).whiteSpace,nav:r(nav),buttons:buttons.map(e=>({id:e.id,...r(e)})),inbox:r(side.querySelector('.utd-editorial-pc-inbox')),settings:r(side.querySelector('.side-controls')),footer:r(side.querySelector('.site-footer')),scrollWidth:side.scrollWidth,clientWidth:side.clientWidth};
+     return {side:r(side),header:r(side.querySelector('.side-crest-row')),foot:r(side.querySelector('.side-foot')),crest:r(side.querySelector('.side-crest-row .club-logo')),brand:r(brand),brandFits:brand.scrollWidth<=brand.clientWidth+1,brandWrap:getComputedStyle(brand).whiteSpace,nav:r(nav),buttons:buttons.map(e=>({id:e.id,...r(e)})),inbox:r(side.querySelector('.utd-editorial-pc-inbox')),settings:r(side.querySelector('.side-controls')),footer:r(side.querySelector('.site-footer')),scrollWidth:side.scrollWidth,clientWidth:side.clientWidth};
     });
     assert.ok(layout.brandFits&&layout.brandWrap==='nowrap','desktop brand clipped '+JSON.stringify(layout));
+    assert.ok(layout.header.top>=layout.side.top-1&&layout.header.bottom<=layout.side.bottom+1&&layout.crest.top>=layout.header.top&&layout.brand.bottom<=layout.header.bottom,'header clipped by sidebar '+JSON.stringify(layout));
+    assert.ok(Math.abs(layout.nav.width-layout.foot.width)<=2&&Math.abs(layout.nav.left-layout.foot.left)<=2,'menu must fill entire sidebar content width '+JSON.stringify(layout));
     assert.equal(layout.buttons.length,11);
     assert.ok(layout.scrollWidth<=layout.clientWidth+1,'sidebar horizontal overflow');
     assert.ok(Math.abs(layout.buttons[0].width-layout.nav.width)<=2,'main tile must span both columns');
     for(let i=1;i<layout.buttons.length;i+=2){
      const a=layout.buttons[i],b=layout.buttons[i+1];
      assert.ok(Math.abs(a.top-b.top)<=1&&Math.abs(a.height-b.height)<=1&&Math.abs(a.width-b.width)<=1&&a.right<=b.left+1,'menu tile alignment '+JSON.stringify({a,b}));
+     assert.ok(Math.abs(a.left-layout.nav.left)<=2&&Math.abs(b.right-layout.nav.right)<=2,'menu tiles must span full row '+JSON.stringify({a,b,nav:layout.nav}));
     }
     assert.ok(layout.inbox.top>=layout.nav.bottom-1&&layout.settings.top>=layout.inbox.bottom-1,'inbox/settings order');
     assert.ok(!await sidebar.locator('#langBtn').isVisible()&&!await sidebar.locator('#langBtnNy').isVisible(),'legacy flag controls still visible');
+    await p.screenshot({path:join(out,'desktop-sidebar-initial-'+width+'x'+height+'-'+lang+'.png'),animations:'disabled'});
+    const dot=()=>sidebar.locator('#cupSoonBadge').evaluate(e=>{const hidden=e.hidden;e.hidden=false;const c=getComputedStyle(e,'::after'),result={width:c.width,height:c.height,background:c.backgroundColor,animation:c.animationName};e.hidden=hidden;return result});
+    assert.deepEqual(await dot(),{width:'6px',height:'6px',background:'rgb(227, 52, 70)',animation:'none'});
+    await p.emulateMedia({reducedMotion:'no-preference'});assert.equal((await dot()).animation,'utdDesktopCupDot');
+    await p.emulateMedia({reducedMotion:'reduce'});
     await sidebar.locator('#moreLanguageBtn').click();
     await visible(p,'dialog[data-ue-sheet="language"][open]');
     assert.equal(await p.locator('dialog[data-ue-sheet="language"] .ue-dialog-list button').count(),3);
@@ -1505,6 +1513,8 @@ try{
     await sidebar.locator('#viewRankBtn').click();await p.waitForFunction(()=>document.body.dataset.view==='rank');
     await sidebar.locator('.side-season-prev').click();await p.waitForFunction(()=>document.body.classList.contains('season-archive'));
     await sidebar.locator('.side-season-back').click();await p.waitForFunction(()=>!document.body.classList.contains('season-archive'));
+    const finalHeader=await sidebar.evaluate(e=>{const h=e.querySelector('.side-crest-row').getBoundingClientRect(),s=e.getBoundingClientRect();return h.top>=s.top-1&&h.bottom<=s.bottom+1});
+    assert.ok(finalHeader,'sidebar header clipped after navigation');
     await p.screenshot({path:join(out,'desktop-sidebar-'+width+'x'+height+'-'+lang+'.png'),animations:'disabled'});
     assert.deepEqual(faults,[]);
    }finally{await ctx.close();}
