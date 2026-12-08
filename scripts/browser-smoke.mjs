@@ -1478,6 +1478,15 @@ try{
      return {rank:rect('#mainMiniRankWrap'),cups:rect('#desktopHomeCups'),news:rect('.utd-desktop-news'),header:rect('#mainMiniTable thead th'),promo:rect('#promoRaceStrip'),footer:rect('.mini-rank-more-wrap'),scroll:sc.scrollTop,scrollHeight:sc.scrollHeight,client:sc.clientHeight,pageY:window.scrollY};
     });
     const before=await geom();
+    const home=await p.evaluate(()=>{
+     const hero=document.querySelector('#nmHero').getBoundingClientRect();
+     const list=document.querySelector('#desktopHomeNewsItems');
+     const items=[...list.querySelectorAll('a')];
+     return {heroTop:hero.top,heroHeight:hero.height,newsCount:items.length,newsHeight:list.clientHeight,newsWidth:list.clientWidth,newsScrollWidth:list.scrollWidth,newsFits:items.every(a=>a.getBoundingClientRect().bottom<=list.getBoundingClientRect().bottom+1)};
+    });
+    assert.ok(home.heroTop<=12,'desktop top margin excessive '+JSON.stringify(home));
+    assert.ok(home.newsScrollWidth<=home.newsWidth+1,'horizontal news overflow '+JSON.stringify(home));
+    assert.ok(home.newsCount<=5&&home.newsFits,'news rows clipped '+JSON.stringify(home));
     assert.ok(Math.abs(before.rank.bottom-before.cups.bottom)<=2,JSON.stringify(before));
     // Normal viewport should show both cups; allow explicitly short or expanded hero.
     assert.ok(before.cups.bottom<=height+2,JSON.stringify(before));
@@ -1500,7 +1509,9 @@ try{
      await visible(p,'#desktopHomeHeadline');
      const first=await p.locator('#desktopHomeHeadline').getAttribute('href');
      assert.match(first,/preview-test%3A[0-4]$/);
-     assert.equal(await p.locator('#desktopHomeNewsItems a').count(),5);
+     const newsLayout=await p.locator('#desktopHomeNewsItems').evaluate(e=>({height:e.clientHeight,count:e.querySelectorAll('a').length,width:e.clientWidth,scrollWidth:e.scrollWidth}));
+     assert.equal(newsLayout.count,newsLayout.height>=120?5:4);
+     assert.ok(newsLayout.scrollWidth<=newsLayout.width+1,'news must not scroll horizontally');
      assert.equal(await p.locator('#desktopHomeNewsItems a[href="'+first+'"]').count(),0);
      await p.waitForFunction(first=>document.querySelector('#desktopHomeHeadline').getAttribute('href')!==first,first,{timeout:10000});
      const headlineStyle=await p.locator('#desktopHomeHeadlineText').evaluate(e=>({whiteSpace:getComputedStyle(e).whiteSpace,fontSize:parseFloat(getComputedStyle(e).fontSize),height:e.clientHeight,lineHeight:parseFloat(getComputedStyle(e).lineHeight)}));
