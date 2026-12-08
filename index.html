@@ -438,6 +438,24 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  body.utd-wide-home #rankView>.content-row{display:grid;grid-template-columns:minmax(0,52fr) minmax(0,48fr);gap:12px;align-items:start}
  body.utd-wide-home #mainMiniRankWrap{min-width:0}
  body.utd-wide-home #mainMiniRankWrap .mini-rank-card{overflow-x:auto}
+ /* The ticker now lives in a narrower card, not the full desktop viewport.
+    Preserve centered odds, arrows, dots, progress and automatic rotation. */
+ body.utd-wide-home #promoRaceStrip .prs-title{padding-inline:8px 4px;gap:4px}
+ body.utd-wide-home #promoRaceStrip .prs-title-txt{display:none}
+ body.utd-wide-home #promoRaceStrip .prs-rank{padding-inline:6px}
+ body.utd-wide-home #promoRaceStrip .prs-ctrl{padding-inline:2px 6px;gap:2px}
+ body.utd-wide-home #promoRaceStrip .prs-dots{gap:3px}
+ body.utd-wide-home #promoRaceStrip .prs-slide{padding-inline:4px}
+ body.utd-wide-home #promoRaceStrip .prs-slide-in{gap:5px}
+ body.utd-wide-home #promoRaceStrip .prs-item-in{gap:4px}
+ body.utd-wide-home #promoRaceStrip .prs-sep{margin-inline:6px}
+ body.utd-wide-home #promoRaceStrip .prs-k-long,body.utd-wide-home #promoRaceStrip .prs-opt{display:none}
+ body.utd-wide-home #promoRaceStrip .prs-k-short{display:inline}
+ body.utd-wide-home #promoRaceStrip .prs-sc{padding:2px 5px;gap:3px}
+ body.utd-wide-home #promoRaceStrip .prs-scs{gap:3px}
+ body.utd-wide-home #promoRaceStrip .prs-slide:not([data-key="odds"]) .prs-delta{display:none}
+ body.utd-wide-home #promoRaceStrip .prs-slide[data-key="form"] .prs-k{display:none}
+
  body.utd-wide-home #mainMiniTable th,body.utd-wide-home #mainMiniTable td{padding-inline:4px}
  body.utd-wide-home #mainMiniTable .team{overflow-wrap:anywhere}
  body.utd-wide-home .utd-desktop-editorial{display:grid;min-width:0;gap:12px}
