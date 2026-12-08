@@ -2279,7 +2279,7 @@ document.addEventListener('DOMContentLoaded',function () {
   try{const fixtures=snapshotFixtures();if(Object.keys(fixtures).length){ingest('fixtures',fixtures);updateForecast(fixtures);}}catch{}
   try{const info=getMyRankedTeam();if(info&&Number.isFinite(info.team.pts)&&Number.isInteger(info.rank)){const id='standings:our-club';ingest('standings',{[id]:{id,sig:JSON.stringify([info.rank,info.team.pts]),ko:'치주물루 '+info.rank+'위 · 승점 '+info.team.pts+'점',en:'Chizumulu #'+info.rank+' · '+info.team.pts+' pts',kind:'standings',target:'standings',priority:90}});}}catch{}
   try{const rows=topScorersData.filter(p=>isMyTeamName(p.teamEn,p.teamKo));const entries={};for(const p of rows){const goals=p.goals;if(!Number.isFinite(goals)||!p.key)continue;const id='scorer:'+p.key;entries[id]={id,sig:String(goals),ko:(p.nameKo||p.nameEn)+' · '+goals+'골',en:p.nameEn+' · '+goals+' goals',kind:'scorer',target:'scorers',priority:55};}if(Object.keys(entries).length)ingest('scorers',entries);}catch{}
-  try{const p=typeof predictionCache!=='undefined'&&predictionCache?.results?.find(x=>isMyTeamName(x.nameEn,x.nameKo));if(p&&Number.isFinite(p.promotePct)&&p.promotePct>=0&&p.promotePct<=100){const id='prediction:our-club',value=p.promotePct.toFixed(1);ingest('prediction',{[id]:{id,sig:value,ko:'치주물루 승격 확률 '+value+'%',en:'Chizumulu promotion chance '+value+'%',kind:'prediction',target:'predict',priority:85}});}}catch{}
+  try{const p=typeof predictionCache!=='undefined'&&predictionCache?.results?.find(x=>isMyTeamName(x.nameEn,x.nameKo));if(p&&Number.isFinite(p.promotePct)&&p.promotePct>=0&&p.promotePct<=100){const id='prediction:our-club',value=(Number.isFinite(forecast?.pct)?forecast.pct:p.promotePct).toFixed(1);ingest('prediction',{[id]:{id,sig:value,ko:'치주물루 승격 확률 '+value+'%',en:'Chizumulu promotion chance '+value+'%',kind:'prediction',target:'predict',priority:85}});}}catch{}
   try{const feed=readChitekoFeed();if(feed&&!feed.preview){
    const entries={};
    for(const a of [...feed.articles,...feed.archive]){
@@ -2339,7 +2339,7 @@ document.addEventListener('DOMContentLoaded',function () {
   if(dialog.open){
    list.replaceChildren();
    const selected=filters.value||'all';
-    filters.replaceChildren(...[['all',tr('전체 소식','All updates')],['important',tr('주요 소식','Important')],['match',tr('경기·일정','Matches & fixtures')],['standings',tr('순위·승격','Standings & promotion')],['scorer',tr('선수 기록','Player records')],['news',tr('뉴스','News')]].map(([value,label])=>{const o=make('option','',label);o.value=value;return o;}));filters.value=selected;
+    if(filters.dataset.lang!==lang()){filters.replaceChildren(...[['all',tr('전체 소식','All updates')],['important',tr('주요 소식','Important')],['match',tr('경기·일정','Matches & fixtures')],['standings',tr('순위·승격','Standings & promotion')],['scorer',tr('선수 기록','Player records')],['news',tr('뉴스','News')]].map(([value,label])=>{const o=make('option','',label);o.value=value;return o;}));filters.value=selected;filters.dataset.lang=lang();}
     const rows=groups.filter(g=>selected==='all'||g.some(e=>selected==='important'?e.priority>=85:selected==='match'?['fixture','result'].includes(e.kind):selected==='standings'?['standings','prediction'].includes(e.kind):e.kind===selected));
    if(!rows.length)list.append(make('p','',tr('새로운 소식이 없어요.','You’re all caught up.')));
    for(const group of rows){
