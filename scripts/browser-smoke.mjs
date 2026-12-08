@@ -1542,7 +1542,7 @@ try{
       mobile:[...originalPanel.querySelectorAll(':scope > .nmc-sec')].map(n=>({cup:n.dataset.cup,box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,body:rect(n.querySelector('.nmc-body')),button:rect(n.querySelector('.nmc-btn')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),alignSelf:getComputedStyle(n).alignSelf,transform:getComputedStyle(n).transform,overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
       original:cupTournaments.find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches).find(m=>m.id==='mmbelwa-r1-14').home,
       source:[...originalPanel.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),text:[...n.children].map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()})),
-      rendered:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),text:[...n.children].filter(x=>!x.classList.contains('utd-cup-details')).map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()})),
+      rendered:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),text:[...n.children].filter(x=>!x.classList.contains('utd-cup-details')&&!x.classList.contains('utd-cup-meta')).map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()})),
       news:rect(document.querySelector('.utd-desktop-news'))};
    },mobile);
    const activate=async cup=>{
@@ -1605,6 +1605,22 @@ try{
       assert.ok(row.head.x>=row.box.x&&row.head.right<=row.box.right+1,'heading outside card');
       assert.ok(row.next.right<=row.box.right+1&&!row.overflow,'summary card overflow');
      }
+     const metadata=await p.evaluate(()=>[...document.querySelectorAll('#desktopHomeCups .nmc-pc-item')].map(card=>{
+      const cup=getDisplayCups().find(c=>c.id===card.dataset.cup),next=listMyCupFixtures(cup)[0];
+      const fallback=!next?nmcMyMatches(cup).find(({m})=>m.home&&m.away&&m.homeScore==null&&m.awayScore==null&&!cupWinnerSide(m)&&!m.date&&!m.cancelled&&!m.canceled)?.m:null;
+      const venue=next?.venueKo||fallback?.venueKo||next?.venueEn||fallback?.venueEn||'';
+      const meta=card.querySelector('.utd-cup-meta'),rows=[...meta.querySelectorAll('.utd-cup-meta-text')];
+      const rect=e=>e.getBoundingClientRect();
+      return {cup:cup.id,date:rows[0].textContent,venue:rows[1].textContent,expectedVenue:venue,expectedDate:next?.kickoffDate||'',type:card.querySelector('.utd-cup-venue-type')?.textContent||'',expectedType:next?.venueType||'',fits:rect(meta).top>=rect(card.querySelector('.nmc-pc-next')).bottom-1&&rect(meta).bottom<=rect(card.querySelector('.utd-cup-details')).top+1&&rows.every(row=>rect(row).bottom<=rect(card.querySelector('.utd-cup-details')).top+1)};
+     }));
+     for(const m of metadata){
+      assert.ok(m.date&&m.venue&&m.fits,'missing or clipped metadata '+JSON.stringify(m));
+      if(!m.expectedDate)assert.equal(m.date,lang==='ko'?'경기 일정 미정':'Date TBD');
+      else assert.match(m.date,/\d+\.\d+\(/);
+      if(m.expectedType==='neutral')assert.equal(m.type,lang==='ko'?'중립':'Neutral');
+      if(!m.expectedVenue)assert.equal(m.venue,lang==='ko'?'구장 미정':'Venue TBD');
+     }
+     report.metadata=metadata;
      report.checks.pcLayout=true;
     }else{
      assert.equal(actual.mobile.length,2);
