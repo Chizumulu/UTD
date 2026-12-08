@@ -211,6 +211,17 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
     if(!story.club&&!article.querySelector('.ctn-crest,.ctn-play'))article.querySelector('.ctn-visual').remove();
     content.append(article);
     articleHeading=article.querySelector('.ctn-detail-title');
+    if(!articleOnly&&feed.preview!==true){
+     let actions=[];try{actions=window.UTDNewsDataLinks?.(story)||[];}catch{}
+     if(actions.length){
+      const section=newsText('section','ctn-data-links');
+      const heading=newsText('h3','ctn-editorial-heading',language==='ko'?'관련 경기·선수 데이터':'Related match & player data');
+      heading.id='chitekoRelatedData';section.setAttribute('aria-labelledby',heading.id);
+      const links=newsText('div');
+      for(const action of actions)links.append(newsButton('ctn-data-link',language==='ko'?action.ko:action.en,action.run));
+      section.append(heading,links);content.append(section);
+     }
+    }
     if(!articleOnly){
      const teams=new Set(Array.isArray(story.teams)?story.teams:[]);
      const candidates=sortedCatalog().filter(a=>a.id!==story.id&&a.status!=='archived');
