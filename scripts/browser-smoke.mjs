@@ -1599,7 +1599,7 @@ try{
      assert.ok(actual.pc[0].box.right<=actual.pc[1].box.x+1,'cup cards overlap');
      for(const row of actual.pc){
       assert.ok(row.logoLoaded,'cup crest missing');
-      assert.ok(Math.abs(row.logo.width-30)<=1&&Math.abs(row.logo.height-30)<=1,'compact crest geometry');
+      assert.ok(Math.abs(row.logo.width-48)<=1&&Math.abs(row.logo.height-48)<=1,'enlarged crest geometry');
       assert.ok(row.logo.right<=row.head.x+1,'crest overlaps heading');
       assert.ok(Math.abs(row.stage.x-row.head.x)<=1&&row.stage.y>=row.head.y&&row.stage.bottom<=row.next.y+1,'round must be compact below cup name');
       assert.ok(row.head.x>=row.box.x&&row.head.right<=row.box.right+1,'heading outside card');
