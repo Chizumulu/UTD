@@ -1,0 +1,75 @@
+name: Desktop home preview (PR 314)
+on:
+  push:
+    branches: [desktop-wide-match-center-v2]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install Pillow==11.3.0
+      - run: npm install --no-save --package-lock=false playwright@1.56.1 terser@5.44.1 postcss@8.5.6 cssnano@7.1.2
+      - run: npx playwright install --with-deps chromium
+      - name: Build and serve PR locally
+        run: |
+          node scripts/build-pages.mjs "$RUNNER_TEMP/site/UTD"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" > "$RUNNER_TEMP/preview-server.log" 2>&1 &
+          for i in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:8080/UTD/ -o /dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Capture actual Korean desktop homepage
+        run: |
+          mkdir -p desktop-preview
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          import {writeFileSync} from 'node:fs';
+          const browser=await chromium.launch();
+          try {
+            const ctx=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1,locale:'ko-KR',serviceWorkers:'block',reducedMotion:'reduce'});
+            await ctx.route(/^https:\/\/(?:[^/]+\.)?(?:googletagmanager\.com|google-analytics\.com|analytics\.google\.com|clarity\.ms|doubleclick\.net)(?:\/|$)/i,r=>r.abort());
+            const page=await ctx.newPage();
+            const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            const response=await page.goto('http://127.0.0.1:8080/UTD/?lang=ko',{waitUntil:'domcontentloaded',timeout:45000});
+            assert.ok(response?.ok());
+            await page.waitForFunction(()=>document.querySelector('#mainMiniTableBody')?.children.length>0);
+            await page.locator('#desktopHomeCups .nmc-pc-item[data-cup="mmbelwaCup"]').waitFor({state:'visible',timeout:30000});
+            await page.locator('#desktopHomeCups .nmc-pc-item[data-cup="faCup2627"]').waitFor({state:'visible',timeout:30000});
+            await page.locator('#appSidebar').waitFor({state:'visible'});
+            await page.locator('#rankView').waitFor({state:'visible'});
+            const modals=[['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close']];
+            for(let i=0;i<10;i++){
+              for(const [modal,button] of modals){
+                if(await page.locator(modal).isVisible())await page.locator(modal+' '+button).first().click({timeout:5000});
+              }
+              await page.waitForTimeout(350);
+            }
+            await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo({top:0,behavior:'instant'});});
+            await page.waitForFunction(()=>Array.from(document.querySelectorAll('#rankView img, #nmHero img')).filter(i=>i.getBoundingClientRect().width>0).every(i=>i.complete),null,{timeout:20000});
+            for(const [modal] of modals)assert.equal(await page.locator(modal).isVisible(),false,'popup still visible: '+modal);
+            assert.equal(await page.locator('#desktopHomeCups .nmc-pc-item').count(),2);
+            assert.deepEqual(errors,[]);
+            await page.screenshot({path:'desktop-preview/desktop-home-1440.png',animations:'disabled'});
+            await page.screenshot({path:'desktop-preview/desktop-home-full.png',fullPage:true,animations:'disabled'});
+            const geometry=await page.evaluate(()=>Object.fromEntries(['appSidebar','nmHero','rankView','mainMiniRankWrap','desktopHomeEditorial','desktopHomeCups'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return [id,{x:r.x,y:r.y,width:r.width,height:r.height}]})));
+            writeFileSync('desktop-preview/preview.json',JSON.stringify({commit:process.env.GITHUB_SHA,url:page.url(),geometry,errors},null,2));
+          } finally {await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-home-preview
+          path: desktop-preview/
+          retention-days: 7
+          if-no-files-found: warn
