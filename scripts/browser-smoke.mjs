@@ -1499,10 +1499,18 @@ try{
     }
     assert.ok(Math.abs(matchRows.button.center-matchRows.title.center)<=2,'upcoming more button must align with header');
     if(matchRows.footer&&matchRows.toggle){
-     assert.ok(Math.abs(matchRows.footer.height-28)<=1,'preview toolbar height');
+     assert.ok(Math.abs(matchRows.footer.height-26)<=1,'preview toolbar height');
      assert.ok(Math.abs(matchRows.footer.center-matchRows.toggle.center)<=2,'preview toolbar vertical alignment');
      assert.ok(matchRows.footer.top>=matchRows.panel.bottom-1,'broadcast panel overlaps toolbar');
-     for(const c of matchRows.controls)assert.ok(c.top>=matchRows.footer.top-1&&c.bottom<=matchRows.footer.bottom+1,'preview side control clipped '+JSON.stringify(matchRows));
+     for(const c of matchRows.controls){
+      assert.ok(c.top>=matchRows.footer.top-1&&c.bottom<=matchRows.footer.bottom+1,'preview side control clipped '+JSON.stringify(matchRows));
+      assert.ok(Math.abs(c.center-matchRows.toggle.center)<=2,'preview control not vertically centered '+JSON.stringify(matchRows));
+     }
+     const band=await p.evaluate(()=>{
+      const strip=document.querySelector('#nextMatchStrip'),footer=strip.querySelector(':scope > .nmh-bottom'),card=strip.querySelector(':scope > .nmp-card.nmp-merged');
+      return {extra:strip.getBoundingClientRect().bottom-footer.getBoundingClientRect().bottom,open:card.classList.contains('is-open')};
+     });
+     if(!band.open)assert.ok(band.extra<=2,'collapsed preview reserves additional bottom space '+JSON.stringify(band));
     }
     const home=await p.evaluate(()=>{
      const hero=document.querySelector('#nmHero').getBoundingClientRect();
