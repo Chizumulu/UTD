@@ -26942,8 +26942,11 @@
         sync();
         return;
       }
-      if (!normHash(location.hash).startsWith('match/')) return;
-      if (history.state?.matchOverlay) history.back();
+      const path = normHash(location.hash);
+      const leagueMatch = path.startsWith('match/');
+      const cupMatch = /^cup\/[^/]+\/match\/[^/]+$/.test(path);
+      if (!leagueMatch && !cupMatch) return;
+      if (leagueMatch && history.state?.matchOverlay) history.back();
       else { writeUrl(buildHash(), true); recordAnalyticsScreen(); }
     };
 
@@ -27050,7 +27053,26 @@
           }
           showView('report');
         } else if (head === 'cup') {
+          const cup = parts[1] && getDisplayCups().find(entry => entry.id === parts[1]);
+          if (cup) cupSelectedId = cup.id;
           showCupView();
+          if (cup && parts.length === 4 && parts[2] === 'match') {
+            const slug = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+            const hits = (cup.rounds || []).flatMap((round, index) => (round.matches || [])
+              .filter(match => match && [match.home, match.away].includes('Chizumulu United FC'))
+              .filter(match => {
+                const key = typeof match.id === 'string' && /^[a-zA-Z0-9._-]{1,128}$/.test(match.id)
+                  ? match.id : 'r' + index + '-' + slug(match.home) + '-' + slug(match.away);
+                return key === parts[3];
+              })
+              .map(match => ({ round, match })));
+            if (hits.length === 1) {
+              openCupLinkedFixture(cup, hits[0].round, hits[0].match);
+              activeMatchPath = 'cup/' + encodeURIComponent(cup.id) + '/match/' + encodeURIComponent(parts[3]);
+            } else {
+              showToast(isKorean ? '해당 컵 경기를 찾을 수 없어요.' : 'Cup fixture unavailable.');
+            }
+          }
         } else {
           showView(PATH_VIEW[head] || 'rank');
         }

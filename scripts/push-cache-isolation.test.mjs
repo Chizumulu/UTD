@@ -44,3 +44,19 @@ test('existing UTD tab navigates and focuses exact match without another window'
  await w.emit('notificationclick',{notification:{data:{url},close(){}}});
  assert.equal(navigated,url);assert.equal(focused,1);assert.equal(w.opened.length,0);
 });
+
+test('cup push preserves the fixture link through notification click',async()=>{
+ const w=worker(),url=root+'#/cup/mmbelwaCup/match/mmbelwa-r1-14';
+ await w.emit('push',{data:{json:()=>({data:{url}})}});
+ const data=w.shown[0].options.data;
+ assert.equal(data.url,url);
+ await w.emit('notificationclick',{notification:{data,close(){}}});
+ assert.deepEqual(w.opened,[url]);
+});
+test('unsupported cup and invalid fixture paths fall back to the site root',async()=>{
+ const w=worker();
+ for(const hash of ['#/cup/other/match/example','#/cup/faCup2627/match/example/extra','#/cup/mmbelwaCup/match/%2F']){
+  await w.emit('notificationclick',{notification:{data:{url:root+hash},close(){}}});
+ }
+ assert.deepEqual(w.opened,[root,root,root]);
+});

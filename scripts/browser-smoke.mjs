@@ -1139,6 +1139,27 @@ try{
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
   }finally{await ctx.close();}
  });
+ // A cold push-link entry opens the registered cup fixture in the existing detail dialog.
+ if(base.hostname==='127.0.0.1')for(const [width,cup,id] of [
+  [390,'mmbelwaCup','mmbelwa-r1-14'],[1440,'faCup2627','north-r1-4']
+ ]){
+  await run('Cup notification deep link '+cup+' '+width,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<881,hasTouch:width<881,serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage();
+   try{
+    const hash='#/cup/'+cup+'/match/'+id;
+    await p.goto(new URL(hash,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await visible(p,'#matchDetailModal');
+    assert.equal(new URL(p.url()).hash,hash);
+    const detail=await p.evaluate(()=>({cup:activeLinkedFixture?.cupId,id:activeLinkedFixture?.cupFixture?.id}));
+    assert.deepEqual(detail,{cup,id});
+    await p.evaluate(()=>closeMatchDetail());
+    await p.locator('#matchDetailModal').waitFor({state:'hidden'});
+    await p.waitForFunction(()=>location.hash==='#/cup');
+   }finally{await ctx.close();}
+  });
+ }
  // Next-fixture notch and venue: real renderer with league, cup and new cup fixtures.
  if(base.hostname==='127.0.0.1')for(const width of [320,390,1440])for(const lang of ['ko','en']){
   await run('Next fixture competition notch '+width+' '+lang,async()=>{
