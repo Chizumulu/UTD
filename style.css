@@ -22956,11 +22956,16 @@ button.match-status:focus-visible {
   padding: clamp(4px,1vw,16px);
   gap: 10px;
   border-top: 5px solid var(--club-color);
-  background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb,var(--club-color) 6%,transparent) 14px 15px), color-mix(in srgb,var(--club-color) 9%,var(--color-white));
+  background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb,var(--club-color) 6%,transparent) 14px 15px), color-mix(in srgb,var(--club-color) 9%,var(--color-surface));
 }
-#matchCompareBody .mc-team-logo { width: min(90%,96px); height: auto; aspect-ratio: 1; }
+#matchCompareBody .mc-team-logo { width: min(90%,96px); height: auto; aspect-ratio: 1; margin: 0; align-self: center; object-position: center; }
 #matchCompareBody .mc-team-name { font-size: clamp(12px,2vw,22px); font-weight: 800; overflow-wrap: anywhere; }
 #matchCompareBody .mc-team-rank { font-size: var(--fs-sm); }
+:root[data-theme="dark"] #matchCompareBody .mc-team-name { color: var(--color-text-darkest); }
+:root[data-theme="dark"] #matchCompareBody .mc-team-rank { color: var(--color-text-secondary); }
+#matchCompareBody .cup-prediction-scenario { background: var(--color-surface); }
+#matchCompareBody .mc-ai-prob-label { color: var(--color-text-secondary); }
+#matchCompareBody .mc-ai-prob-label-draw b { color: var(--color-text-darkest); }
 #matchCompareBody .mc-broadcast-stats { min-width: 0; padding: 6px clamp(3px,1vw,14px); }
 #matchCompareBody .mc-vs { text-align: center; }
 #matchCompareBody .mc-vs:not(.mc-vs-score) { display: none; }
