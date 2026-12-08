@@ -1904,7 +1904,6 @@
       });
       html += '</div>';
     }
-    html += cupClubRecordHtml(c, ko);
     let heroHtml = '';
     heroHtml += '<div class="cup-hero">' +
       (c.logoSrc ? '<img class="cup-hero-logo" src="' + cupEsc(c.logoSrc) + '" alt="' + cupEsc((ko ? c.organizerKo : c.organizerEn) || '') + '">' :
@@ -2182,6 +2181,8 @@
       return '<div class="cup-panel' + (t.id === cupTab ? ' is-on' : '') + '" data-cup-panel="' + t.id + '"' + (t.id === cupTab ? '' : ' hidden') + '>' +
         (t.id === 'bracket' ? bracketPanel : t.html) + '</div>';
     }).join('') + '</div>';
+    // Shared footer follows the active tab's full content; never part of the sticky navigation.
+    html += cupClubRecordHtml(c, ko);
     root.innerHTML = html;
     setupMmbelwaTopScroll(root);
     applyCupKrw();
