@@ -517,7 +517,9 @@ async function pollCupNotifications(env, fixtures, now, sourceModifiedAt) {
 // UTC-day reservation; atomic SQL update avoids overlap and counts attempts
 // before fetch (including failures). No KV/D1 schema changes.
 async function reserveCupApiRequest(env,now){
-  return reserveCupBudget(env.DB,now,env.CUP_API_DAILY_FREE_LIMIT,env.CUP_API_DAILY_RESERVED_OTHER);
+  return reserveCupBudget(
+    env.DB, now, env.CUP_API_DAILY_FREE_LIMIT, env.CUP_API_DAILY_RESERVED_OTHER, env.CUP_API_DAILY_MAX_REQUESTS
+  );
 }
 
 async function serveLeagueCalendar(request, env) {

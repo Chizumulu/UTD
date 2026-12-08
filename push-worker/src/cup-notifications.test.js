@@ -106,6 +106,15 @@ test('SQLite reservation SQL enforces UTC-day cap and fails closed on corruption
   const t=Date.parse('2026-12-06T23:59:59Z');
   assert.equal(await reserveCupBudget(d1,t,100,undefined),false);
   assert.equal(db.prepare('SELECT count(*) AS n FROM app_settings').get().n,0);
+  const localDay=t-24*HOUR;
+  assert.equal(await reserveCupBudget(d1,localDay,100,undefined,5),false);
+  assert.equal(await reserveCupBudget(d1,localDay,undefined,undefined,'1.5'),false);
+  assert.equal(await reserveCupBudget(d1,localDay,undefined,undefined,'2'),true);
+  assert.equal(await reserveCupBudget(d1,localDay,undefined,undefined,'2'),true);
+  assert.equal(await reserveCupBudget(d1,localDay,undefined,undefined,'2'),false);
+  const combinedDay=t+48*HOUR;
+  assert.equal(await reserveCupBudget(d1,combinedDay,100,78,'1'),true);
+  assert.equal(await reserveCupBudget(d1,combinedDay,100,78,'1'),false);
   const attempts=await Promise.all(Array.from({length:30},()=>reserveCupBudget(d1,t,100,60)));
   assert.equal(attempts.filter(Boolean).length,20);
   assert.equal(db.prepare('SELECT value FROM app_settings WHERE key=?').get('cup_api_budget:2026-12-06').value,'20');
