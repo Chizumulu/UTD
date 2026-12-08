@@ -7315,7 +7315,7 @@
         const form = (typeof computeOfficialFormGuide === 'function') ? computeOfficialFormGuide(nm.oppEn, nm.oppKo) : null;
         const dots = (form && form.recentForm ? form.recentForm : []).map(m => {
           const lbl = m.result === 'W' ? (isKorean ? '승' : 'W') : (m.result === 'L' ? (isKorean ? '패' : 'L') : (isKorean ? '무' : 'D'));
-          return `<i class="nmp-form-dot is-${m.result}">${lbl}</i>`;
+          return `<i class="nmp-form-dot is-${m.result}${m.forfeit ? ' is-forfeit' : ''}"${m.forfeit ? ` title="${isKorean ? '몰수 경기' : 'Forfeit'}" aria-label="${lbl} · ${isKorean ? '몰수' : 'Forfeit'}"` : ''}>${lbl}</i>`;
         }).join('');
         // D-day: 상단 다음경기 칸과 같은 방식(KST 달력 기준 날짜 차이). 모바일에서만 CSS로 노출합니다.
         const kickoffMs = (typeof kickoffUTCMillis === 'function') ? kickoffUTCMillis(nm.kickoffDate, nm.kickoffTime) : null;
@@ -7420,12 +7420,12 @@
   // 최근 5경기 폼(computeFormGuide 결과)을 작은 배지 열로 그려줍니다.
   // "다음 경기" 카드에서 우리 팀 vs 다음 상대의 최근 폼을 나란히 비교하는 데 사용합니다.
   function h2hFormDotsHtml(form) {
-    const results = form ? form.recentForm.map(m => m.result) : [];
+    const results = form ? form.recentForm : [];
     if (!results.length) {
       return `<span class="ti-h2h-form-empty lbl" data-en="No matches yet" data-ko="경기 기록 없음">${isKorean ? '경기 기록 없음' : 'No matches yet'}</span>`;
     }
     const label = { W: isKorean ? '승' : 'W', D: isKorean ? '무' : 'D', L: isKorean ? '패' : 'L' };
-    return results.map(r => `<span class="ti-h2h-form-dot ti-h2h-form-${r.toLowerCase()}">${label[r]}</span>`).join('');
+    return results.map(m => `<span class="ti-h2h-form-dot ti-h2h-form-${m.result.toLowerCase()}${m.forfeit ? ' is-forfeit' : ''}"${m.forfeit ? ` title="${isKorean ? '몰수 경기' : 'Forfeit'}" aria-label="${label[m.result]} · ${isKorean ? '몰수' : 'Forfeit'}"` : ''}>${label[m.result]}</span>`).join('');
   }
 
   // "다음 경기" 카드용 각 팀의 최근 폼 배지 한 줄. 해당 팀 컬럼(로고/이름 아래)에
@@ -14778,7 +14778,7 @@
   const matchPreviewCache = new Map();
   function matchPreviewData(m, leagueReference) {
     const dataKey = (typeof _trackRecordDataKey === 'function') ? _trackRecordDataKey() : '';
-    const cupKey = JSON.stringify(collectOfficialFormMatches().filter(x => x.competition !== 'league'));
+    const cupKey = JSON.stringify(collectOfficialFormMatches({ includeForfeits: true }).map(x => [x.fixtureId,x.homeEn,x.awayEn,x.homeScore,x.awayScore,x.kickoffDate,x.kickoffTime,x.forfeit]));
     const key = [dataKey, cupKey, m.homeEn, m.awayEn, leagueReference ? 'reference' : 'prediction'].join('|');
     if (matchPreviewCache.has(key)) return matchPreviewCache.get(key);
     if (matchPreviewCache.size > 300) matchPreviewCache.clear(); // 오래된 데이터 키 찌꺼기 정리
@@ -23476,7 +23476,13 @@
       return `<span class="mc-form-empty lbl" data-en="No matches yet" data-ko="경기 기록 없음">${isKorean ? '경기 기록 없음' : 'No matches yet'}</span>`;
     }
     const label = { W: isKorean ? '승' : 'W', D: isKorean ? '무' : 'D', L: isKorean ? '패' : 'L' };
-    return results.map(m => { const r = m.result; const comp = m.competition === 'league' ? (isKorean ? '리그' : 'L') : m.competition === 'faCup2627' ? 'FA' : (isKorean ? '음벨' : 'MC'); return `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:2px" title="${escapeHtml(comp)}"><span class="mc-form-dot mc-form-${r.toLowerCase()}">${label[r]}</span>${m.competition ? `<small style="font-size:9px;line-height:1">${comp}</small>` : ''}</span>`; }).join('');
+    return results.map(m => {
+      const r = m.result;
+      const comp = m.competition === 'league' ? (isKorean ? '리그' : 'L') : m.competition === 'faCup2627' ? 'FA' : (isKorean ? '음벨' : 'MC');
+      const forfeit = isKorean ? '몰수' : 'FF';
+      const detail = (m.competition ? comp + ' · ' : '') + label[r] + (m.forfeit ? ' · ' + (isKorean ? '몰수 경기 (예측 제외)' : 'Forfeit (excluded from forecast)') : '');
+      return `<span class="mc-form-item${m.forfeit ? ' is-forfeit' : ''}" title="${escapeHtml(detail)}" aria-label="${escapeHtml(detail)}"><span class="mc-form-dot mc-form-${r.toLowerCase()}">${label[r]}</span>${m.competition || m.forfeit ? `<small class="mc-form-comp">${m.forfeit ? forfeit : comp}</small>` : ''}</span>`;
+    }).join('');
   }
 
   function mcStatRow(labelEn, labelKo, homeVal, awayVal, betterIsHigher) {
