@@ -1503,6 +1503,9 @@ try{
      assert.equal(await p.locator('#desktopHomeNewsItems a').count(),5);
      assert.equal(await p.locator('#desktopHomeNewsItems a[href="'+first+'"]').count(),0);
      await p.waitForFunction(first=>document.querySelector('#desktopHomeHeadline').getAttribute('href')!==first,first,{timeout:10000});
+     const headlineStyle=await p.locator('#desktopHomeHeadlineText').evaluate(e=>({whiteSpace:getComputedStyle(e).whiteSpace,fontSize:parseFloat(getComputedStyle(e).fontSize),height:e.clientHeight,lineHeight:parseFloat(getComputedStyle(e).lineHeight)}));
+     assert.equal(headlineStyle.whiteSpace,'nowrap');
+     assert.ok(headlineStyle.fontSize>=12&&headlineStyle.fontSize<=15&&headlineStyle.height<=headlineStyle.lineHeight+2,'headline must stay one line');
      const second=await p.locator('#desktopHomeHeadline').getAttribute('href');
      assert.match(second,/preview-test%3A[0-4]$/);
      assert.equal(await p.locator('#desktopHomeNewsItems a[href="'+second+'"]').count(),0);
@@ -1598,7 +1601,7 @@ try{
       assert.ok(row.logoLoaded,'cup crest missing');
       assert.ok(Math.abs(row.logo.width-30)<=1&&Math.abs(row.logo.height-30)<=1,'compact crest geometry');
       assert.ok(row.logo.right<=row.head.x+1,'crest overlaps heading');
-      assert.ok(Math.abs(row.stage.x+row.stage.width/2-row.next.x-row.next.width/2)<=1,'round and opponent panel not centered');
+      assert.ok(Math.abs(row.stage.x-row.head.x)<=1&&row.stage.y>=row.head.y&&row.stage.bottom<=row.next.y+1,'round must be compact below cup name');
       assert.ok(row.head.x>=row.box.x&&row.head.right<=row.box.right+1,'heading outside card');
       assert.ok(row.next.right<=row.box.right+1&&!row.overflow,'summary card overflow');
      }
