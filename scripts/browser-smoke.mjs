@@ -1478,6 +1478,29 @@ try{
      return {rank:rect('#mainMiniRankWrap'),cups:rect('#desktopHomeCups'),news:rect('.utd-desktop-news'),header:rect('#mainMiniTable thead th'),promo:rect('#promoRaceStrip'),footer:rect('.mini-rank-more-wrap'),scroll:sc.scrollTop,scrollHeight:sc.scrollHeight,client:sc.clientHeight,pageY:window.scrollY};
     });
     const before=await geom();
+    const matchRows=await p.evaluate(()=>{
+     const r=e=>{const x=e.getBoundingClientRect();return {top:x.top,bottom:x.bottom,height:x.height,width:x.width,center:x.top+x.height/2}};
+     const recent=document.querySelector('#homeRecentStrip'),upcoming=document.querySelector('#homeUpcomingStrip');
+     const rows=el=>[...el.querySelectorAll('.home-match-item')].map(item=>({logo:r(item.querySelector('.home-match-crest')),name:r(item.querySelector('.home-match-name')),round:r(item.querySelector('.home-match-date:last-child')),penalty:!!item.querySelector('.home-match-date:not(:last-child)')}));
+     const button=document.querySelector('.home-match-card--upcoming .home-match-more-btn'),title=document.querySelector('.home-match-card--upcoming .home-match-card-title');
+     const footer=document.querySelector('#nextMatchStrip.nms-merged > .nmh-bottom'),toggle=document.querySelector('#nextMatchStrip.nms-merged > .nmp-card.nmp-merged > .nmp-toggle');
+     return {recent:rows(recent),upcoming:rows(upcoming),button:r(button),title:r(title),footer:footer?r(footer):null,toggle:toggle?r(toggle):null};
+    });
+    const entries=[...matchRows.recent,...matchRows.upcoming];
+    if(entries.length){
+     const first=entries[0];
+     for(const e of entries){
+      assert.ok(Math.abs(e.logo.top-first.logo.top)<=2&&Math.abs(e.logo.height-first.logo.height)<=1,'match crest alignment '+JSON.stringify(matchRows));
+      assert.ok(Math.abs(e.name.top-first.name.top)<=2,'match name alignment '+JSON.stringify(matchRows));
+     }
+     const ordinary=entries.filter(e=>!e.penalty);
+     for(const e of ordinary)assert.ok(Math.abs(e.round.top-ordinary[0].round.top)<=2,'match round alignment '+JSON.stringify(matchRows));
+    }
+    assert.ok(Math.abs(matchRows.button.center-matchRows.title.center)<=2,'upcoming more button must align with header');
+    if(matchRows.footer&&matchRows.toggle){
+     assert.ok(Math.abs(matchRows.footer.height-24)<=1,'preview toolbar height');
+     assert.ok(Math.abs(matchRows.footer.center-matchRows.toggle.center)<=2,'preview toolbar vertical alignment');
+    }
     const home=await p.evaluate(()=>{
      const hero=document.querySelector('#nmHero').getBoundingClientRect();
      const list=document.querySelector('#desktopHomeNewsItems');

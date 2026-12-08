@@ -433,17 +433,30 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 @media(min-width:1200px){
  body.utd-wide-home{padding-top:max(5px,env(safe-area-inset-top))}
  body.utd-wide-home #nmHero{grid-template-columns:minmax(0,1fr);margin-top:0}
- /* Shorten only the resting home hero; live scores and expanded preview retain
-    their natural height and all existing controls, gradients and animation. */
- body.utd-wide-home #nextMatchStrip:not(.nms-live):has(> .nmh-top){--nmh-bar-h:64px;--nmh-fill:10px;--nmh-eyebrow-h:27px;--nmh-crest:56px;--nmh-name:16px;--nmh-pad-top:5px;--nmh-lift:calc(var(--nmh-pad-top) + var(--nmh-eyebrow-h) + 16px)}
- body.utd-wide-home #nextMatchStrip:not(.nms-live)>.nmh-top>.nmh-center{padding-top:calc(var(--nmh-eyebrow-h) + 6px);padding-bottom:5px}
- body.utd-wide-home #nextMatchStrip:not(.nms-live) .nmh-center .nmh-dday{font-size:26px}
- body.utd-wide-home #nextMatchStrip:not(.nms-live) .nmh-center .nmh-meta{margin-top:3px}
- body.utd-wide-home #nextMatchStrip:not(.nms-live)>.nmh-top>.nmh-center>:is(.nmh-dday,.nmh-dday-clock,.nmh-meta-line,.nmh-venue){top:0}
- body.utd-wide-home #rankView>.home-matches-row .home-match-card{padding:8px 14px 16px}
- body.utd-wide-home #rankView>.home-matches-row .home-match-card-title{margin-bottom:4px}
- body.utd-wide-home #rankView>.home-matches-row .home-match-item{gap:3px;padding:2px}
- body.utd-wide-home #rankView>.home-matches-row .home-match-crest.team-logo{width:26px;height:26px}
+ /* Restore pre-compact broadcast panel proportions; retain reduced outer
+    top margin and compress only the shared preview/weather/action toolbar. */
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top){--nmh-row:24px;padding-bottom:4px}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom{height:var(--nmh-row);min-height:var(--nmh-row);margin-top:0;padding-block:0}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom > :is(.nms-ha,.match-weather,.nms-action-group){position:static;top:auto;align-self:center;transform:none}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmp-card.nmp-merged > .nmp-toggle{height:var(--nmh-row);margin-block:0;padding-block:0}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top):has(> #nextMatchPreviewCard.is-open){padding-bottom:0}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-card{padding:8px 14px 8px;min-width:0;display:flex;flex-direction:column}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-card-title{margin-bottom:4px;min-height:22px;display:flex;align-items:center;line-height:1.2}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-card--upcoming .home-match-card-title{padding-right:88px}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-more-btn{top:8px;right:14px;bottom:auto;height:22px;align-items:center;line-height:1.2}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;align-items:start}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-empty{grid-column:1/-1}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-item{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:30px 18px 20px 18px minmax(18px,auto);align-items:center;align-content:start;justify-items:center;gap:2px;padding:2px;min-width:0}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-crest.team-logo{grid-row:1;width:26px;height:26px;margin:0;object-fit:contain;align-self:center}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-name{grid-row:2;min-width:0;max-width:100%;line-height:1.2}
+ body.utd-wide-home #homeRecentStrip .home-match-score{grid-row:3;line-height:1.2}
+ body.utd-wide-home #homeRecentStrip .home-match-result{grid-row:4;line-height:1.2}
+ body.utd-wide-home #homeUpcomingStrip .home-match-badges{grid-row:3 / span 2;align-self:start;max-width:100%;gap:3px}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-date:last-child{grid-row:5;line-height:1.2;text-align:center;max-width:100%}
+ /* Penalty results must remain visible without colliding with the round line. */
+ body.utd-wide-home #homeRecentStrip .home-match-item:has(.home-match-date:not(:last-child)){grid-template-rows:30px 18px 20px 18px 18px minmax(18px,auto)}
+ body.utd-wide-home #homeRecentStrip .home-match-item:has(.home-match-date:not(:last-child)) .home-match-date:not(:last-child){grid-row:5}
+ body.utd-wide-home #homeRecentStrip .home-match-item:has(.home-match-date:not(:last-child)) .home-match-date:last-child{grid-row:6}
  body.utd-wide-home #nmHero.nm-hero-live{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}
  body.utd-wide-home #nmHero #nmCupPanel:not(.nmc-live-feed){display:none!important}
  body.utd-wide-home #rankView>.home-matches-row{width:100%;margin:8px 0;gap:12px}
