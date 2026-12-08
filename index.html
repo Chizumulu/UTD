@@ -429,7 +429,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 </style>
 <style id="utdDesktopWideStyles">
 /* Desktop Wide Match Center v2 — existing match/standings components, PC only. */
-.utd-desktop-editorial,.utd-desktop-cup-nav{display:none}
+.utd-desktop-editorial{display:none}
 @media(min-width:1200px){
  body.utd-wide-home #nmHero{grid-template-columns:minmax(0,1fr);margin-top:0}
  body.utd-wide-home #nmHero.nm-hero-live{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}
@@ -457,16 +457,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  .utd-desktop-cups .nmc-pc-head b{font-size:12px;overflow-wrap:anywhere}
  .utd-desktop-cups .nmc-pc-stage,.utd-desktop-cups .nmc-pc-next{grid-column:1;grid-row:auto;min-width:0;max-width:100%;white-space:normal;text-align:left;justify-content:flex-start;flex-wrap:wrap;overflow-wrap:anywhere}
  .utd-desktop-cups .nmc-pc-next .nmc-opp,.utd-desktop-cups .nmc-pc-next .nmc-main{white-space:normal;overflow-wrap:anywhere;min-width:0}
- body:not(.season-archive) #appSidebar{background:linear-gradient(180deg,#172b49,#13233b);border-radius:0 16px 16px 0;box-shadow:0 4px 18px rgba(15,30,55,.14)}
- body:not(.season-archive) #appSidebar::before{content:none}
- body:not(.season-archive) #appSidebar .view-toggle-btn{border-left:0;border-radius:8px}
- body:not(.season-archive) #appSidebar .view-toggle-btn.active{background:#305b91;color:#fff;box-shadow:inset 3px 0 #9ac7ff}
- body:not(.season-archive) #appSidebar .view-toggle-btn:focus-visible,.utd-desktop-cup-nav button:focus-visible{outline:2px solid #a8ceff;outline-offset:-2px}
- body:not(.season-archive) #appSidebar #viewRankBtn,body:not(.season-archive) #appSidebar #viewScorersBtn,body:not(.season-archive) #appSidebar #viewReportBtn{margin-top:5px}
- body.utd-wide-home #cupToggleSide{display:none}
- body.utd-wide-home .utd-desktop-cup-nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px}
- .utd-desktop-cup-nav button{font:inherit;font-size:12px;color:#eef2fb;min-width:0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.13);padding:8px 4px;border-radius:8px;cursor:pointer}
- .utd-desktop-cup-nav button:hover{background:rgba(255,255,255,.16)}
 }
 @media(min-width:1200px) and (prefers-reduced-motion:reduce){body.utd-wide-home #nmHero{transition:none}}
 </style>
@@ -2622,22 +2612,16 @@ document.addEventListener('DOMContentLoaded',function(){
 document.addEventListener('DOMContentLoaded',function(){
  'use strict';
  const $=id=>document.getElementById(id);
- const panel=$('nmCupPanel'),rank=$('rankView'),cards=$('desktopHomeCups'),news=$('desktopHomeNewsItems'),more=$('desktopHomeNewsMore'),title=$('desktopHomeNewsTitle'),side=$('appSidebar');
- if(!panel||!rank||!cards||!news||!more||!side||typeof nmsSyncPanelLive!=='function')return;
+ const panel=$('nmCupPanel'),rank=$('rankView'),cards=$('desktopHomeCups'),news=$('desktopHomeNewsItems'),more=$('desktopHomeNewsMore'),title=$('desktopHomeNewsTitle');
+ if(!panel||!rank||!cards||!news||!more||typeof nmsSyncPanelLive!=='function')return;
  const mq=matchMedia('(min-width:1200px)');
  const ko=()=>document.documentElement.dataset.lang!=='en'&&!['ny','chichewa'].includes((new URLSearchParams(location.search).get('lang')||'').toLowerCase());
- const nav=document.createElement('div');nav.className='utd-desktop-cup-nav';
- for(const [id,k,e] of [['mmbelwaCup','음벨와컵','M’mbelwa Cup'],['faCup2627','FA컵','FA Cup']]){
-  const b=document.createElement('button');b.type='button';b.dataset.ko=k;b.dataset.en=e;b.textContent=ko()?k:e;b.onclick=()=>nmcOpenCup(id);nav.append(b);
- }
- $('cupToggleSide')?.after(nav);
  more.onclick=()=>openReportOrChitekoNews();
  let lastNews='',lastCups='';
  const active=()=>mq.matches&&!document.body.classList.contains('season-archive')&&(document.body.dataset.view||'rank')==='rank'&&rank.style.display!=='none';
  function syncNews(){
   if(!active())return;
   title.textContent=ko()?'치테코 뉴스':'Chiteko News';more.textContent=ko()?'전체 보기 ›':'All news ›';
-  for(const b of nav.children)b.textContent=ko()?b.dataset.ko:b.dataset.en;
   const feed=typeof readChitekoFeed==='function'?readChitekoFeed():null;
   const rows=feed&&!feed.preview?[...feed.articles,...feed.archive].filter(a=>a.id&&a.firstPublishedAt&&(ko()?a.ko?.title:a.en?.title)).sort((a,b)=>Date.parse(b.firstPublishedAt)-Date.parse(a.firstPublishedAt)).filter((a,i,all)=>all.findIndex(x=>x.id===a.id)===i).slice(0,3):[];
   const sig=JSON.stringify([ko(),rows.map(a=>[a.id,ko()?a.ko.title:a.en.title])]);
