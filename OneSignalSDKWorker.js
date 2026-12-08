@@ -32,7 +32,8 @@ function matchNotificationTarget(value) {
     try {
       var target = new URL(value);
       if (target.href === root || (target.origin === "https://chizumulu.github.io" &&
-          target.pathname === "/UTD/" && target.hash.startsWith("#/match/"))) return target.href;
+          target.pathname === "/UTD/" && (target.hash.startsWith("#/match/") ||
+          /^#\/cup\/(?:faCup2627|mmbelwaCup)\/match\/[a-zA-Z0-9._-]{1,128}$/.test(target.hash)))) return target.href;
     } catch (_error) {}
   }
   return root;
