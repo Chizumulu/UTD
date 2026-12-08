@@ -203,6 +203,27 @@ try {
             return {actual,expected,labels,formatted,probs};
           },competition);
           assert.deepEqual(engine.actual,engine.expected,'Displayed form must match official form');
+          const awarded = await page.evaluate(() => {
+            const club = 'Chizumulu United FC';
+            const displayed = computeOfficialFormGuide(club).recentForm;
+            const eligible = collectOfficialFormMatches();
+            const official = collectOfficialFormMatches({includeForfeits:true});
+            const formIds = displayed.filter(m=>m.forfeit).map(m=>m.fixtureId);
+            const board = document.querySelector('#matchCompareModal .mc-form-row');
+            const labelsOverlap = [...board.querySelectorAll('.mc-form-side')].some(side=>{
+              const boxes=[...side.querySelectorAll('.mc-form-comp')].map(n=>n.getBoundingClientRect());
+              return boxes.some((b,i)=>i>0&&b.left<boxes[i-1].right-0.5&&b.top<boxes[i-1].bottom-0.5);
+            });
+            return {formIds, excluded: eligible.every(m=>!m.forfeit),
+              officialHasAwarded:official.some(m=>m.forfeit),
+              marked:board.querySelectorAll('.mc-form-item.is-forfeit').length,labelsOverlap};
+          });
+          assert.ok(awarded.officialHasAwarded && awarded.excluded,'Forfeits must be excluded from prediction data only');
+          assert.ok(awarded.formIds.some(id=>id.endsWith('chizumulu-united-fc.lube-masters-fc')),'Latest official Lube forfeit must be displayed');
+          assert.ok(awarded.formIds.some(id=>id.endsWith('chizumulu-united-fc.mafu-stars-fc')),'Latest official Mafu forfeit must be displayed');
+          assert.ok(awarded.marked>=awarded.formIds.length,'Forfeit markers must be rendered');
+          assert.equal(awarded.labelsOverlap,false,'Competition labels must not overlap');
+
           if(engine.probs.length){
             assert.ok(engine.probs.every(p=>Number.isFinite(p)&&p>=0&&p<=100));
             assert.ok(Math.abs(engine.probs.reduce((s,p)=>s+p,0)-100)<1e-8);

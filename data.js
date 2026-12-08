@@ -5844,8 +5844,9 @@ function computePoissonGrid(expectedHomeGoals, expectedAwayGoals, maxGoals, rho)
 // 중립구장은 양 팀에 같은 득점 기준을 적용하고 홈·원정 전력 지수를 기하평균합니다.
 // Match Prediction 2.0: official form and bounded head-to-head residuals.
 // Keep league standings, simulation and historical calibration inputs unchanged.
-function collectOfficialFormMatches() {
-  const rows = collectPredictionMatches().map(m => ({ ...m, competition: 'league', recordYear: Number((m.kickoffDate || SEASON_START).slice(0, 4)) }));
+function collectOfficialFormMatches({ includeForfeits = false } = {}) {
+  // Display official results (including awarded scores) separately from played-match predictions.
+  const rows = (includeForfeits ? collectPlayedMatches() : collectPredictionMatches()).map(m => ({ ...m, competition: 'league', recordYear: Number((m.kickoffDate || SEASON_START).slice(0, 4)) }));
   const seen = new Set();
   const normalize = s => String(s || '').toLowerCase().normalize('NFKC').replace(/\bfc\b/g, '').replace(/[^a-z0-9가-힣]/g, '');
   function teamName(en, ko) {
@@ -5855,7 +5856,7 @@ function collectOfficialFormMatches() {
     return matches.length === 1 ? matches[0].nameEn : en;
   }
   for (const cup of getCups()) for (const round of cup.rounds || []) for (const m of round.matches || []) {
-    if (!m.home || !m.away || m.home.includes(' / ') || m.away.includes(' / ') || m.forfeit || m.postponed || m.cancelled ||
+    if (!m.home || !m.away || m.home.includes(' / ') || m.away.includes(' / ') || (!includeForfeits && m.forfeit) || m.postponed || m.cancelled ||
         ![m.homeScore, m.awayScore].every(v => Number.isInteger(v) && v >= 0)) continue;
     const id = JSON.stringify([cup.id, m.id || [round.id || round.labelEn, m.home, m.away, m.date]]);
     if (seen.has(id)) continue;
@@ -5865,7 +5866,7 @@ function collectOfficialFormMatches() {
     if (!Number.isInteger(recordYear) || recordYear < 1900) continue;
     rows.push({ homeEn: teamName(m.home, m.homeKo), awayEn: teamName(m.away, m.awayKo),
       homeKo: m.homeKo, awayKo: m.awayKo, homeScore: m.homeScore, awayScore: m.awayScore,
-      kickoffDate, kickoffTime: kickoffDate ? m.time : undefined, recordYear, competition: cup.id, fixtureId: id, predictionVenue: 'neutral', pso: m.pso });
+      kickoffDate, kickoffTime: kickoffDate ? m.time : undefined, recordYear, competition: cup.id, fixtureId: id, predictionVenue: 'neutral', pso: m.pso, forfeit: !!m.forfeit });
   }
   // Year-only results are eligible; do not invent a date or assert they are newer than dated results in that year.
   return rows.sort(compareOfficialRecordOrder);
@@ -5882,8 +5883,8 @@ function historicalRecordYear(label) {
   return short ? 2000 + Number(short[1]) : null;
 }
 
-function computeOfficialFormGuide(nameEn, nameKo) {
-  const rows = collectOfficialFormMatches().flatMap(m => {
+function computeOfficialFormGuide(nameEn, nameKo, { includeForfeits = true } = {}) {
+  const rows = collectOfficialFormMatches({ includeForfeits }).flatMap(m => {
     const home = m.homeEn === nameEn || (nameKo && m.homeKo === nameKo);
     const away = m.awayEn === nameEn || (nameKo && m.awayKo === nameKo);
     if (home === away) return [];
