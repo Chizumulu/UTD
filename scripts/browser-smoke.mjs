@@ -1548,7 +1548,7 @@ try{
     assert.ok(Math.abs(matchRows.button.center-matchRows.title.center)<=2,'upcoming more button must align with header');
     if(matchRows.footer&&matchRows.toggle){
      assert.ok(Math.abs(matchRows.footer.height-26)<=1,'preview toolbar height');
-     assert.ok(Math.abs(matchRows.footer.center-matchRows.toggle.center)<=2,'preview toolbar vertical alignment');
+     assert.ok(Math.abs(matchRows.footer.center-matchRows.toggle.center)<=2,'preview toolbar vertical alignment '+JSON.stringify({footer:matchRows.footer,toggle:matchRows.toggle,controls:matchRows.controls}));
      assert.ok(matchRows.footer.top>=matchRows.panel.bottom-1,'broadcast panel overlaps toolbar');
      for(const c of matchRows.controls){
       assert.ok(c.top>=matchRows.footer.top-1&&c.bottom<=matchRows.footer.bottom+1,'preview side control clipped '+JSON.stringify(matchRows));
