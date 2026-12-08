@@ -1283,6 +1283,51 @@
   // 카드 모양은 리그 일정/구단정보 경기결과의 "날짜 카드 + 경기 행"(rmd-day / rmd-row)을 그대로 씁니다.
   //  - 날짜(date)·시간(time)이 없으면 "일정 미정", 점수가 들어오면 "스코어 · 종료"로 바뀌고 헤더 오른쪽에 승/무/패 리본이 붙어요.
   //  - 버튼은 내용이 있을 때만 생겨요: 득점(scorersHome/scorersAway) · 하이라이트(highlight: 'URL').
+  // Count only resolved club fixtures; shootout kicks never contribute to goals.
+  function cupClubRecord(matches) {
+    const record = { wins: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, scored: 0, unknownScores: 0 };
+    const seen = new Set();
+    for (const { m } of matches) {
+      if (!m || m.postponed || m.cancelled || m.canceled ||
+          ['live','in_play','in_progress','half_time','halftime','scheduled','pending'].includes(String(m.status || '').toLowerCase()) ||
+          !m.home || !m.away || m.home.includes(' / ') || m.away.includes(' / ')) continue;
+      const home = isMyTeamName(m.home, m.homeKo), away = isMyTeamName(m.away, m.awayKo);
+      if (home === away) continue;
+      const winner = cupWinnerSide(m);
+      if (!winner) continue;
+      const id = m.fixtureId || m.id;
+      if (id && seen.has(id)) continue;
+      if (id) seen.add(id);
+      if ((winner === 'home') === home) record.wins++; else record.losses++;
+      if (Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore) && m.homeScore >= 0 && m.awayScore >= 0) {
+        record.goalsFor += home ? m.homeScore : m.awayScore;
+        record.goalsAgainst += home ? m.awayScore : m.homeScore;
+        record.scored++;
+      } else record.unknownScores++;
+    }
+    return record;
+  }
+
+  function cupClubRecordHtml(matches) {
+    const ko = isKorean, record = cupClubRecord(matches);
+    const total = record.wins + record.losses;
+    const diff = record.goalsFor - record.goalsAgainst;
+    const showGoals = !total || record.scored > 0;
+    const values = [
+      [ko ? '승' : 'W', record.wins, 'win'],
+      [ko ? '패' : 'L', record.losses, 'loss'],
+      [ko ? '득점' : 'GF', showGoals ? record.goalsFor : '–', ''],
+      [ko ? '실점' : 'GA', showGoals ? record.goalsAgainst : '–', ''],
+      [ko ? '골득실' : 'GD', showGoals ? (diff > 0 ? '+' + diff : String(diff)) : '–', showGoals && diff > 0 ? 'win' : showGoals && diff < 0 ? 'loss' : '']
+    ];
+    const note = !total ? (ko ? '확정된 경기 결과가 없습니다.' : 'No confirmed results yet.') :
+      record.unknownScores ? (ko ? '스코어 미확정 ' + record.unknownScores + '경기: 득점·실점·골득실 집계 제외.' : record.unknownScores + ' result(s) without confirmed scores excluded from goal totals.') : '';
+    return '<section class="cup-club-record" aria-label="' + (ko ? '치주물루 대회 성적' : 'Chizumulu cup record') + '">' +
+      '<div class="cup-club-record-head"><h3>' + (ko ? '치주물루 대회 성적' : 'Chizumulu cup record') + '</h3><span>' + total + (ko ? '경기' : ' matches') + '</span></div>' +
+      '<dl class="cup-club-record-grid">' + values.map(([label,value,tone]) => '<div data-tone="' + tone + '"><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('') + '</dl>' +
+      (note ? '<p>' + note + '</p>' : '') + '</section>';
+  }
+
   function cupMyMatchesHtml(c) {
     const ko = isKorean;
     const mine = [];
@@ -1294,9 +1339,9 @@
     });
     const title = '<h3 class="cup-round-title cup-mymatch-title">' + (ko ? '치주물루 경기 일정' : 'Chizumulu fixtures') + '</h3>';
     if (!mine.length) {
-      return cupProgressHtml(c, mine) + '<section class="cup-mymatch">' + title + '<p class="cup-br-note">' + (ko ? '치주물루의 컵 경기 대진이 나오면 이곳에 표시돼요.' : 'Chizumulu\'s cup fixtures will appear here once the draw is out.') + '</p></section>';
+      return cupProgressHtml(c, mine) + cupClubRecordHtml(mine) + '<section class="cup-mymatch">' + title + '<p class="cup-br-note">' + (ko ? '치주물루의 컵 경기 대진이 나오면 이곳에 표시돼요.' : 'Chizumulu\'s cup fixtures will appear here once the draw is out.') + '</p></section>';
     }
-    return cupProgressHtml(c, mine) +
+    return cupProgressHtml(c, mine) + cupClubRecordHtml(mine) +
       '<section class="cup-mymatch">' + title + '<div class="round-match-list rmd-list cup-mymatch-list">' +
       mine.map(match => cupMatchCardHtml(match, undefined, c)).join('') + '</div></section>';
   }
