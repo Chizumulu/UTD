@@ -5847,7 +5847,7 @@ function computePoissonGrid(expectedHomeGoals, expectedAwayGoals, maxGoals, rho)
 function collectOfficialFormMatches() {
   const rows = collectPredictionMatches().map(m => ({ ...m, competition: 'league' }));
   const seen = new Set();
-  const normalize = s => String(s || '').toLowerCase().normalize('NFKC').replace(/\\bfc\\b/g, '').replace(/[^a-z0-9가-힣]/g, '');
+  const normalize = s => String(s || '').toLowerCase().normalize('NFKC').replace(/\bfc\b/g, '').replace(/[^a-z0-9가-힣]/g, '');
   function teamName(en, ko) {
     const exact = leagueData.find(t => t.nameEn === en || (ko && t.nameKo === ko));
     if (exact) return exact.nameEn;
@@ -5856,7 +5856,7 @@ function collectOfficialFormMatches() {
   }
   for (const cup of getCups()) for (const round of cup.rounds || []) for (const m of round.matches || []) {
     if (!m.home || !m.away || m.home.includes(' / ') || m.away.includes(' / ') || m.forfeit || m.postponed || m.cancelled ||
-        !/^\\d{4}-\\d{2}-\\d{2}$/.test(m.date || '') ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(m.date || '') ||
         ![m.homeScore, m.awayScore].every(v => Number.isInteger(v) && v >= 0)) continue;
     const id = JSON.stringify([cup.id, m.id || [round.id || round.labelEn, m.home, m.away, m.date]]);
     if (seen.has(id)) continue;
@@ -5924,11 +5924,11 @@ function computeHeadToHeadAdjustment(strengths, firstEn, secondEn) {
   const history = opponent && computeH2HHistory().find(r => r.nameEn === opponent);
   // Historical notes do not establish the actual venue: treat as neutral.
   const previous = (history?.matches || []).filter(m => ['history', 'upcoming'].includes(m.source) &&
-    /2025[-/](?:20)?26|25\\/26/.test(m.comp || '') &&
+    /2025[-/](?:20)?26|25\/26/.test(m.comp || '') &&
     !/몰수|forfeit|walkover/i.test([m.resultText, m.scoreText].join(' ')))
     .map(m => ({ homeEn: club, awayEn: opponent, homeScore: m.myGoals, awayScore: m.oppGoals,
-      competition: 'historical', predictionVenue: 'neutral', kickoffDate: '2025-01-01',
-      historicalWeek: Number((m.comp || '').match(/(\\d+)주차/)?.[1] || 0) }))
+      competition: 'historical', predictionVenue: 'neutral',
+      historicalWeek: Number((m.comp || '').match(/(\d+)주차/)?.[1] || 0) }))
     .sort((a,b) => a.historicalWeek - b.historicalWeek);
   const meetings = previous.concat(rows).slice(-5);
   let residual = 0, sumWeight = 0, neutralCount = 0;
