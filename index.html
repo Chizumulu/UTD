@@ -2848,6 +2848,30 @@ document.addEventListener('DOMContentLoaded',function(){
   }
   if(typeof nmcSyncCupLiveStates==='function')nmcSyncCupLiveStates(cards);
  }
+ // Center the actual club row in the unobscured standings viewport, not
+ // the entire page. Clamp at both ends; never reorder the standings.
+ let rankManual=false;
+ const rankBody=$('mainMiniTableBody'),rankTable=$('mainMiniTable');
+ function centerMyRank(){
+  if(!active()||rankManual||!rankBody||!rankTable)return;
+  const row=rankBody.querySelector('tr.my-team');
+  if(!row||!mini.clientHeight)return;
+  const header=rankTable.tHead;
+  const reserved=(promo&&!promo.hidden?promo.getBoundingClientRect().height:0)+(header?header.getBoundingClientRect().height:0);
+  const area=mini.clientHeight-reserved;
+  if(area<=0)return;
+  const offset=row.getBoundingClientRect().top-mini.getBoundingClientRect().top-mini.clientTop+mini.scrollTop;
+  const target=Math.max(0,Math.min(mini.scrollHeight-mini.clientHeight,offset+row.getBoundingClientRect().height/2-reserved-area/2));
+  if(Math.abs(mini.scrollTop-target)>1)mini.scrollTop=target;
+ }
+ function preserveManualRank(){if(active())rankManual=true;}
+ mini.addEventListener('wheel',preserveManualRank,{passive:true});
+ mini.addEventListener('pointerdown',preserveManualRank,{passive:true});
+ mini.addEventListener('touchstart',preserveManualRank,{passive:true});
+ mini.addEventListener('keydown',e=>{
+  if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key))preserveManualRank();
+ });
+ if(rankBody)new MutationObserver(requestSize).observe(rankBody,{childList:true});
  function size(){
   resizeFrame=0;if(!active())return;fitHeadline();
   const top=lower.getBoundingClientRect().top+window.scrollY;
@@ -2859,7 +2883,7 @@ document.addEventListener('DOMContentLoaded',function(){
   if(lower.style.getPropertyValue('--utd-home-lower-height')!==value)lower.style.setProperty('--utd-home-lower-height',value);
   const ph=(promo&&!promo.hidden?promo.getBoundingClientRect().height:0)+'px';
   if(mini.style.getPropertyValue('--utd-promo-height')!==ph)mini.style.setProperty('--utd-promo-height',ph);
-  renderList();
+  renderList();centerMyRank();
  }
  function requestSize(){if(!resizeFrame)resizeFrame=requestAnimationFrame(size);}
  const original=nmsSyncPanelLive;
@@ -2868,7 +2892,7 @@ document.addEventListener('DOMContentLoaded',function(){
  if(originalNews)syncChitekoNavigation=function(){const result=originalNews.apply(this,arguments);syncNews();return result;};
  function sync(){
   const on=active(),was=document.body.classList.contains('utd-wide-home');
-  if(on!==was)document.body.classList.toggle('utd-wide-home',on);
+  if(on!==was){rankManual=false;document.body.classList.toggle('utd-wide-home',on);}
   if(!on){clearCups();stop();mini.removeAttribute('tabindex');mini.removeAttribute('role');mini.removeAttribute('aria-label');return;}
   mini.tabIndex=0;mini.setAttribute('role','region');mini.setAttribute('aria-label',ko()?'리그 순위표 스크롤 영역':'Scrollable league standings');
   if(!was&&typeof renderCupHeroPanel==='function'&&!panel.querySelector('.nmc-pcwrap'))renderCupHeroPanel();
@@ -2878,7 +2902,7 @@ document.addEventListener('DOMContentLoaded',function(){
  new MutationObserver(sync).observe(rank,{attributes:true,attributeFilter:['style']});
  new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
  const resize=new ResizeObserver(requestSize);
- for(const e of [$('nmHero'),rank.querySelector(':scope > .home-matches-row'),promo,news])if(e)resize.observe(e);
+ for(const e of [$('nmHero'),rank.querySelector(':scope > .home-matches-row'),promo,news,mini,rankTable])if(e)resize.observe(e);
  mq.addEventListener?.('change',sync);reduced.addEventListener?.('change',schedule);
  window.addEventListener('resize',requestSize);window.addEventListener('focus',sync);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else sync();});
