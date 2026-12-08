@@ -1283,6 +1283,45 @@
   // 카드 모양은 리그 일정/구단정보 경기결과의 "날짜 카드 + 경기 행"(rmd-day / rmd-row)을 그대로 씁니다.
   //  - 날짜(date)·시간(time)이 없으면 "일정 미정", 점수가 들어오면 "스코어 · 종료"로 바뀌고 헤더 오른쪽에 승/무/패 리본이 붙어요.
   //  - 버튼은 내용이 있을 때만 생겨요: 득점(scorersHome/scorersAway) · 하이라이트(highlight: 'URL').
+
+  function cupPerformanceStats(cup) {
+  const totals={played:0,won:0,lost:0,pendingDecision:0,goalsFor:0,goalsAgainst:0,unknownScores:0,penalties:0,forfeits:0};
+  const matches=new Map();
+  for(const round of cup.rounds||[]) for(const m of round?.matches||[]) {
+    if(!m||m.postponed||m.cancelled||m.canceled||['live','in_play','in_progress','half_time','halftime','suspended','interrupted','abandoned'].includes(String(m.status||'').toLowerCase()))continue;
+    const home=isMyTeamName(m.home,m.homeKo),away=isMyTeamName(m.away,m.awayKo);
+    if(home===away||!m.home||!m.away||[m.home,m.away].some(n=>String(n).includes(' / ')))continue;
+    const scored=Number.isInteger(m.homeScore)&&m.homeScore>=0&&Number.isInteger(m.awayScore)&&m.awayScore>=0;
+    const winner=cupWinnerSide(m);
+    if(!scored&&!winner)continue;
+    const key=m.fixtureId||m.id||JSON.stringify([round.labelEn||round.labelKo,m.home,m.away,m.date||'']);
+    const previous=matches.get(key);
+    if(!previous||scored&&!previous.scored||winner&&!previous.winner&&scored===previous.scored)matches.set(key,{m,home,scored,winner});
+  }
+  for(const {m,home,scored,winner} of matches.values()){
+    totals.played++;
+    if(winner)totals[winner===(home?'home':'away')?'won':'lost']++;
+    else totals.pendingDecision++;
+    if(scored){totals.goalsFor+=home?m.homeScore:m.awayScore;totals.goalsAgainst+=home?m.awayScore:m.homeScore;}
+    else totals.unknownScores++;
+    if(scored&&m.homeScore===m.awayScore&&winner&&/^\d+\s*:\s*\d+$/.test(m.pso||''))totals.penalties++;
+    if(m.forfeit)totals.forfeits++;
+  }
+  return totals;
+}
+
+  function cupPerformanceHtml(cup) {
+    const ko=isKorean, t=cupPerformanceStats(cup), gd=t.goalsFor-t.goalsAgainst;
+    const labels=ko?['승','패','득점','실점','골득실']:['W','L','GF','GA','GD'];
+    const values=[t.won,t.lost,t.goalsFor,t.goalsAgainst,gd>0?'+'+gd:String(gd)];
+    const notes=[ko?'승부차기 득점 제외 · 공식 몰수 스코어 포함':'Shootout goals excluded · Official forfeit scores included'];
+    if(t.unknownScores)notes.push(ko?'스코어 미확인 '+t.unknownScores+'경기: 승패만 집계':'Unknown scores: '+t.unknownScores+' match(es), outcome only');
+    if(t.pendingDecision)notes.push(ko?'승패 미확정 '+t.pendingDecision+'경기':'Outcome pending: '+t.pendingDecision+' match(es)');
+    return '<section class="cup-club-performance"><div class="cup-club-performance-head"><h3>'+ (ko?'치주물루 대회 성적':'Chizumulu cup record')+'</h3><span>'+t.played+(ko?'경기':' matches')+'</span></div>'+
+      '<dl class="cup-club-performance-grid">'+labels.map((label,i)=>'<div><dt>'+label+'</dt><dd'+(i===0&&t.won>0||i===4&&gd>0?' class="is-positive"':i===1&&t.lost>0||i===4&&gd<0?' class="is-negative"':'')+'>'+values[i]+'</dd></div>').join('')+'</dl>'+
+      '<p class="cup-club-performance-note">'+(t.played?'':(ko?'아직 확정된 경기 결과가 없어요. · ':'No confirmed results yet. · '))+notes.join(' · ')+'</p></section>';
+  }
+
   function cupMyMatchesHtml(c) {
     const ko = isKorean;
     const mine = [];
@@ -2010,7 +2049,7 @@
     const bracketHtml = cupBracketHtml(c, bracketTiers);
     const roundsList = (c.rounds || []).filter(function (r) { return r && r.matches && r.matches.length; });
     const panels = [
-      { id: 'about', ko: '소개', en: 'About', html: heroHtml + cupMyMatchesHtml(c) + kvBlock(ko ? '대회 안내' : 'About', rowsAbout) },
+      { id: 'about', ko: '소개', en: 'About', html: heroHtml + cupPerformanceHtml(c) + cupMyMatchesHtml(c) + kvBlock(ko ? '대회 안내' : 'About', rowsAbout) },
       { id: 'schedule', ko: '일정', en: 'Schedule', html: scheduleBlock(ko ? '일정' : 'Schedule', schedRows) },
       { id: 'teams', ko: '참가팀', en: 'Teams', html: kvBlock('', rowsTeams) + topFlightHtml + regionalHtml },
       { id: 'prize', ko: '상금', en: 'Prize', html: kvBlock('', rowsPrize) },
@@ -2050,7 +2089,7 @@
         '<span class="cup-fold-toggle"><span class="is-closed">' + (ko ? '펼쳐보기' : 'Show') + '</span><span class="is-open">' + (ko ? '접기' : 'Hide') + '</span></span></summary>' +
         '<div class="cup-fold-body">' + bracketHtml + '</div></details></div>'
       : '';
-    let bracketPanel = mainBracketFold + regionalBracketHtml;
+    let bracketPanel = cupPerformanceHtml(c) + mainBracketFold + regionalBracketHtml;
 
     const rounds = roundsList;
     const isMmbelwaDraw = c.id === 'mmbelwaCup';
