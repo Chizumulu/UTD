@@ -1479,12 +1479,12 @@ try{
     });
     const before=await geom();
     const matchRows=await p.evaluate(()=>{
-     const r=e=>{const x=e.getBoundingClientRect();return {top:x.top,bottom:x.bottom,height:x.height,width:x.width,center:x.top+x.height/2}};
+     const r=e=>{const x=e.getBoundingClientRect();return {top:x.top,bottom:x.bottom,left:x.left,right:x.right,height:x.height,width:x.width,center:x.top+x.height/2}};
      const recent=document.querySelector('#homeRecentStrip'),upcoming=document.querySelector('#homeUpcomingStrip');
-     const rows=el=>[...el.querySelectorAll('.home-match-item')].map(item=>({logo:r(item.querySelector('.home-match-crest')),name:r(item.querySelector('.home-match-name')),round:r(item.querySelector('.home-match-date:last-child')),penalty:!!item.querySelector('.home-match-date:not(:last-child)')}));
+     const rows=el=>[...el.querySelectorAll('.home-match-item')].map(item=>({logo:r(item.querySelector('.home-match-crest')),name:r(item.querySelector('.home-match-name')),round:r(item.querySelector('.home-match-date:last-child')),penalty:!!item.querySelector('.home-match-date:not(:last-child)'),score:item.querySelector('.home-match-score')?r(item.querySelector('.home-match-score')):null,result:item.querySelector('.home-match-result')?r(item.querySelector('.home-match-result')):null,badges:item.querySelector('.home-match-badges')?r(item.querySelector('.home-match-badges')):null}));
      const button=document.querySelector('.home-match-card--upcoming .home-match-more-btn'),title=document.querySelector('.home-match-card--upcoming .home-match-card-title');
      const footer=document.querySelector('#nextMatchStrip.nms-merged > .nmh-bottom'),toggle=document.querySelector('#nextMatchStrip.nms-merged > .nmp-card.nmp-merged > .nmp-toggle');
-     return {recent:rows(recent),upcoming:rows(upcoming),button:r(button),title:r(title),footer:footer?r(footer):null,toggle:toggle?r(toggle):null};
+     return {recent:rows(recent),upcoming:rows(upcoming),button:r(button),title:r(title),footer:footer?r(footer):null,toggle:toggle?r(toggle):null,panel:footer?r(document.querySelector('#nextMatchStrip > .nmh-top')):null,controls:footer?[...footer.querySelectorAll(':scope > :is(.nms-ha,.match-weather,.nms-action-group)')].filter(e=>e.getBoundingClientRect().height>0).map(r):[]};
     });
     const entries=[...matchRows.recent,...matchRows.upcoming];
     if(entries.length){
@@ -1493,13 +1493,16 @@ try{
       assert.ok(Math.abs(e.logo.top-first.logo.top)<=2&&Math.abs(e.logo.height-first.logo.height)<=1,'match crest alignment '+JSON.stringify(matchRows));
       assert.ok(Math.abs(e.name.top-first.name.top)<=2,'match name alignment '+JSON.stringify(matchRows));
      }
+     for(const e of matchRows.recent.filter(e=>e.score&&e.result))assert.ok(e.score.right<=e.result.left+1&&Math.abs(e.score.center-e.result.center)<=2,'score and result must share a row '+JSON.stringify(e));
      const ordinary=entries.filter(e=>!e.penalty);
      for(const e of ordinary)assert.ok(Math.abs(e.round.top-ordinary[0].round.top)<=2,'match round alignment '+JSON.stringify(matchRows));
     }
     assert.ok(Math.abs(matchRows.button.center-matchRows.title.center)<=2,'upcoming more button must align with header');
     if(matchRows.footer&&matchRows.toggle){
-     assert.ok(Math.abs(matchRows.footer.height-24)<=1,'preview toolbar height');
+     assert.ok(Math.abs(matchRows.footer.height-28)<=1,'preview toolbar height');
      assert.ok(Math.abs(matchRows.footer.center-matchRows.toggle.center)<=2,'preview toolbar vertical alignment');
+     assert.ok(matchRows.footer.top>=matchRows.panel.bottom-1,'broadcast panel overlaps toolbar');
+     for(const c of matchRows.controls)assert.ok(c.top>=matchRows.footer.top-1&&c.bottom<=matchRows.footer.bottom+1,'preview side control clipped '+JSON.stringify(matchRows));
     }
     const home=await p.evaluate(()=>{
      const hero=document.querySelector('#nmHero').getBoundingClientRect();
