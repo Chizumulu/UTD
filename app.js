@@ -26942,8 +26942,11 @@
         sync();
         return;
       }
-      if (!normHash(location.hash).startsWith('match/')) return;
-      if (history.state?.matchOverlay) history.back();
+      const path = normHash(location.hash);
+      const leagueMatch = path.startsWith('match/');
+      const cupMatch = /^cup\/[^/]+\/match\/[^/]+$/.test(path);
+      if (!leagueMatch && !cupMatch) return;
+      if (leagueMatch && history.state?.matchOverlay) history.back();
       else { writeUrl(buildHash(), true); recordAnalyticsScreen(); }
     };
 
