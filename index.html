@@ -476,21 +476,23 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  body.utd-wide-home #promoRaceStrip:not([hidden]){position:sticky;top:0;z-index:5;background:var(--color-surface)}
  body.utd-wide-home #mainMiniTable thead th{position:sticky;top:var(--utd-promo-height,40px);z-index:4;background:var(--color-navy);color:var(--color-white)}
  body.utd-wide-home #mainMiniTable{width:100%;overflow:visible}
- /* The ticker now lives in a narrower card, not the full desktop viewport.
-    Preserve centered odds, arrows, dots, progress and automatic rotation. */
+ /* PC home: reclaim the entire navigation column for the rotating stats.
+    Keep the existing odds slide centered on the full standings width. */
+ body.utd-wide-home #promoRaceStrip{grid-template-columns:auto minmax(0,1fr)}
+ body.utd-wide-home #promoRaceStrip:has(.prs-slide[data-key="odds"].is-active){grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
  body.utd-wide-home #promoRaceStrip .prs-title{padding-inline:8px 4px;gap:4px}
  body.utd-wide-home #promoRaceStrip .prs-title-txt{display:none}
  body.utd-wide-home #promoRaceStrip .prs-rank{padding-inline:6px}
- body.utd-wide-home #promoRaceStrip .prs-ctrl{padding-inline:2px 6px;gap:2px}
- body.utd-wide-home #promoRaceStrip .prs-dots{gap:3px}
- body.utd-wide-home #promoRaceStrip .prs-slide{padding-inline:4px}
- body.utd-wide-home #promoRaceStrip .prs-slide-in{gap:5px}
- body.utd-wide-home #promoRaceStrip .prs-item-in{gap:4px}
- body.utd-wide-home #promoRaceStrip .prs-sep{margin-inline:6px}
+ body.utd-wide-home #promoRaceStrip .prs-ctrl{display:none}
+ body.utd-wide-home #promoRaceStrip .prs-ticker{min-width:0}
+ body.utd-wide-home #promoRaceStrip .prs-slide{padding-inline:6px}
+ body.utd-wide-home #promoRaceStrip .prs-slide-in{gap:7px}
+ body.utd-wide-home #promoRaceStrip .prs-item-in{gap:6px}
+ body.utd-wide-home #promoRaceStrip .prs-sep{margin-inline:8px}
  body.utd-wide-home #promoRaceStrip .prs-k-long,body.utd-wide-home #promoRaceStrip .prs-opt{display:none}
  body.utd-wide-home #promoRaceStrip .prs-k-short{display:inline}
- body.utd-wide-home #promoRaceStrip .prs-sc{padding:2px 5px;gap:3px}
- body.utd-wide-home #promoRaceStrip .prs-scs{gap:3px}
+ body.utd-wide-home #promoRaceStrip .prs-sc{padding:3px 7px;gap:4px}
+ body.utd-wide-home #promoRaceStrip .prs-scs{gap:5px}
  body.utd-wide-home #promoRaceStrip .prs-slide:not([data-key="odds"]) .prs-delta{display:none}
  body.utd-wide-home #promoRaceStrip .prs-slide[data-key="form"] .prs-k{display:none}
 
