@@ -23119,3 +23119,21 @@ button.match-status:focus-visible {
 @media (min-width: 1000px) {
   #matchDetailBody .cup-match-lineup .match-detail-right { align-self: start; }
 }
+
+/* Official form: awarded result is visible without affecting forecasts. */
+.mc-form-item { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; flex: 0 0 auto; }
+.mc-form-comp { font-size: 10px; line-height: 1.15; white-space: nowrap; color: var(--color-text-secondary); }
+.mc-form-item.is-forfeit .mc-form-dot, .ti-h2h-form-dot.is-forfeit, .nmp-form-dot.is-forfeit { box-shadow: inset 0 0 0 1.5px #e4b34b; }
+.mc-form-item.is-forfeit .mc-form-comp { color: var(--color-text-secondary); font-weight: 700; }
+#matchCompareBody .mc-form-row { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+#matchCompareBody .mc-form-side { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; align-items: start; }
+#matchCompareBody .mc-form-empty { grid-column: 1 / -1; text-align: center; }
+@media (max-width: 600px) {
+  #matchCompareBody .mc-form-comp { font-size: 8px; }
+  #matchCompareBody .mc-form-item { gap: 3px; }
+}
+@media (max-width: 360px) {
+  #matchCompareBody .mc-form-comp { font-size: 7px; }
+  #matchCompareBody .mc-form-side { gap: 1px; }
+  #matchCompareBody .mc-form-row { gap: 4px; }
+}
