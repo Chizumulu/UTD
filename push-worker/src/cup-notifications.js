@@ -163,21 +163,27 @@ export function cupNotification(f,next,type){
  return {category:next.status==='full_time'?'result':'live',title,body,icon:'/UTD/apple-touch-icon.png',tag:'utd-'+f.fixtureId,renotify:true,data:{url:cupUrl(f)}};
 }
 
-// Explicit budget allocation is required; no guessed provider quota. The shared
-// account's measured other usage must be reserved before the feature is enabled.
+const MAX_CUP_API_REQUESTS_PER_DAY = 120;
+
+// Apply the provider allowance when both quota settings are available.
 export function cupDailyRequestCap(limit,reserved){
  if(limit===undefined||reserved===undefined||String(limit).trim()===''||String(reserved).trim()==='')return 0;
  const total=Number(limit),other=Number(reserved);
  if(!Number.isSafeInteger(total)||total<=0||!Number.isSafeInteger(other)||other<0)return 0;
  // Cap added calls at 120/day even if a large account allocation is available.
- return Math.max(0,Math.min(120,Math.floor(total*0.8)-other));
+ return Math.max(0,Math.min(MAX_CUP_API_REQUESTS_PER_DAY,Math.floor(total*0.8)-other));
 }
 
 // The reservation statement is used verbatim by the production adapter and
 // the SQLite regression. Invalid/corrupt counters fail closed, not reset to 0.
 export const CUP_BUDGET_RESERVATION_SQL="INSERT INTO app_settings (key,value) VALUES (?, '1') ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(value AS INTEGER)+1 AS TEXT) WHERE typeof(value)='text' AND length(value)>0 AND value NOT GLOB '*[^0-9]*' AND CAST(value AS INTEGER)>=0 AND CAST(value AS INTEGER)<?";
-export async function reserveCupBudget(db,now,limit,reserved){
- const cap=cupDailyRequestCap(limit,reserved);
+export async function reserveCupBudget(db,now,limit,reserved,localLimit){
+ const hasProviderBudget = limit !== undefined || reserved !== undefined;
+ if (!hasProviderBudget && localLimit === undefined) return false;
+ const providerCap = hasProviderBudget ? cupDailyRequestCap(limit,reserved) : MAX_CUP_API_REQUESTS_PER_DAY;
+ const localCap = localLimit === undefined ? providerCap : Number(localLimit);
+ if (!Number.isSafeInteger(localCap) || localCap <= 0) return false;
+ const cap = Math.min(providerCap, localCap);
  if(!cap||!Number.isFinite(now)||!Number.isFinite(new Date(now).getTime()))return false;
  const key="cup_api_budget:"+new Date(now).toISOString().slice(0,10);
  const result=await db.prepare(CUP_BUDGET_RESERVATION_SQL).bind(key,cap).run();
