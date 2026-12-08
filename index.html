@@ -427,6 +427,81 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  @media(prefers-reduced-motion:reduce){.ue-mobile-sheet[open]{animation:none!important}}
 }
 </style>
+<style id="utdDesktopSidebarStyles">
+.utd-pc-brand{display:none}
+@media(min-width:881px){
+ /* Existing sidebar dimensions, routes, mobile header and mobile sheet stay intact. */
+ #appSidebar{--ds-ink:var(--color-text-darkest);--ds-muted:var(--color-text-muted);--ds-blue:#153b70;--ds-tile:#eef3f8;--ds-line:#e2e8ef;background:var(--color-surface);color:var(--ds-ink);padding:0 12px 10px;box-shadow:0 4px 18px rgba(21,59,112,.12);gap:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto}
+ html[data-theme=dark] #appSidebar{--ds-blue:#c1dbff;--ds-tile:#273447;--ds-line:#344252}
+ #appSidebar::before{display:none}
+ #appSidebar>.side-crest-row{position:relative;isolation:isolate;overflow:hidden;flex:none;margin:0 -12px 10px;padding:12px 12px;gap:8px;min-height:62px;background:#123b72;color:#fff}
+ #appSidebar>.side-crest-row::before{content:"";position:absolute;inset:-30% -70%;z-index:-1;pointer-events:none;background:linear-gradient(100deg,transparent 42%,rgba(255,255,255,.05) 48%,rgba(80,185,198,.17) 50%,rgba(255,255,255,.05) 52%,transparent 58%);animation:sidebarWaterGlint 28s ease-in-out infinite}
+ #appSidebar .side-crest-row .club-logo{width:40px;height:40px;filter:none;flex:none}
+ #appSidebar .side-crest-text{flex:1;min-width:0}
+ #appSidebar .side-crest-text>h1{display:none}
+ #appSidebar .utd-pc-brand{display:flex;flex-direction:column;gap:3px;min-width:0}
+ #appSidebar .utd-pc-brand strong{font-size:clamp(14px,1.2vw,18px);font-weight:750;line-height:1.25;letter-spacing:-.035em;white-space:nowrap;color:#fff}
+ #appSidebar .utd-pc-brand>span{font-size:11px;line-height:1.2;color:#c2d5eb}
+ html[data-lang=en] #appSidebar .utd-pc-brand strong,html[lang=ny] #appSidebar .utd-pc-brand strong{font-size:clamp(13px,1.1vw,16px)}
+ #appSidebar .side-season-wrap{flex:none}
+ #appSidebar .side-season-row{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;align-items:center;gap:0;position:relative;box-sizing:border-box;margin:0 0 8px;padding:0;min-height:32px;border:0;background:var(--ds-tile);border-radius:6px}
+ #appSidebar .side-season-row::after{content:"›";grid-column:3;grid-row:1;text-align:center;color:var(--ds-muted);opacity:.45;font-size:18px;pointer-events:none}
+ body.season-archive #appSidebar .side-season-row::after{content:"‹";grid-column:1}
+ #appSidebar .side-season-row .side-season-seg{grid-row:1;color:var(--ds-blue);padding:0;background:none;border:0;box-shadow:none;height:32px;min-height:32px;line-height:1.2;white-space:nowrap}
+ #appSidebar .side-season-row .side-season-active{grid-column:2;font-size:13px;font-weight:650}
+ #appSidebar .side-season-prev{grid-column:1;font-size:0!important}
+ #appSidebar .side-season-back{grid-column:3;font-size:0!important}
+ #appSidebar .side-season-prev::after,#appSidebar .side-season-back::after{font-size:20px;line-height:1}
+ #appSidebar .side-season-prev::after{content:"‹"}
+ #appSidebar .side-season-back::after{content:"›"}
+ #appSidebar .side-foot{flex:none;margin:0;padding:0 0 8px;border-bottom:1px solid var(--ds-line)}
+ #appSidebar .side-week{background:none;border-radius:0;padding:5px 3px 8px;gap:5px;border-bottom:1px solid var(--ds-line)}
+ #appSidebar .side-week>.league-logo{display:none}
+ #appSidebar .side-week-text{color:var(--ds-muted);font-size:11px}
+ #appSidebar .side-week-text b{font-size:19px;color:var(--ds-blue);line-height:1.15}
+ #appSidebar .side-week-search{color:var(--ds-muted);border:0;flex-basis:32px;border-radius:5px}
+ #appSidebar .side-cup-btn{display:flex;align-items:center;justify-content:flex-start;gap:7px;width:100%;min-height:32px;margin:7px 0 0;padding:5px 8px;background:var(--ds-tile);border:0;box-shadow:none;color:var(--ds-blue);font-size:12px;border-radius:5px}
+ #appSidebar .side-cup-soon{margin-left:auto;background:none;color:var(--ds-blue);font-size:10px;padding:0;box-shadow:none;animation:none}
+ #appSidebar .side-cup-soon:not([hidden])::after{content:" ›"}
+ #appSidebar #viewToggleFade{flex:none;margin:8px 0 0}
+ #appSidebar #viewToggleWrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-items:stretch;padding:0;margin:0;overflow:visible}
+ #appSidebar #viewToggleWrap>.view-toggle-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;width:100%;min-height:clamp(42px,6.1vh,54px);padding:4px 2px;border:0;border-radius:6px;background:var(--ds-tile);color:var(--ds-ink);font-size:12px;line-height:1.15;text-align:center;white-space:normal;box-shadow:none}
+ #appSidebar #viewToggleWrap>.view-toggle-btn .side-nav-icon{width:19px;height:19px;color:var(--ds-blue);transform:none;flex:none}
+ #appSidebar #viewToggleWrap>.view-toggle-btn.active{background:#153b70;color:#fff}
+ #appSidebar #viewToggleWrap>.view-toggle-btn.active .side-nav-icon{color:#fff}
+ #appSidebar #viewToggleWrap>:is(#viewRankBtn,#archiveNavMain){grid-column:1/-1;flex-direction:row;min-height:34px;gap:6px}
+ #appSidebar #viewToggleWrap>.view-toggle-btn .view-toggle-label-full{display:none}
+ #appSidebar #viewToggleWrap>.view-toggle-btn .view-toggle-label-short{display:inline}
+ #appSidebar #viewToggleWrap>:is(#viewSquadBtn,#viewReportBtn){margin-top:5px}
+ #appSidebar #viewToggleWrap>:is(#viewVenuesBtn,.view-toggle-community){margin-top:5px}
+ #appSidebar #viewToggleWrap>:is(#viewSquadBtn,#viewReportBtn)::before{content:"";position:absolute;top:-5px;left:0;width:calc(200% + 4px);height:1px;background:var(--ds-line);pointer-events:none}
+ #appSidebar #viewToggleWrap>.view-toggle-sep{display:none}
+ #appSidebar #viewReportBtn .ctn-nav-new{position:absolute;top:5px;right:7px;width:6px;height:6px;padding:0;margin:0;font-size:0;background:#d84e48;border-radius:50%}
+ #appSidebar>.utd-editorial-pc-inbox{flex:none;display:flex;align-items:center;gap:7px;justify-content:flex-start;width:100%;min-height:30px;margin:9px 0 0;padding:7px 2px 4px;background:none;border:0;border-top:1px solid var(--ds-line);border-radius:0;color:var(--ds-ink);font-size:12px;font-weight:600;text-align:left}
+ #appSidebar .utd-pc-inbox-icon{display:flex;color:var(--ds-muted)}
+ #appSidebar .utd-pc-inbox-icon svg{width:17px;height:17px}
+ #appSidebar .utd-pc-inbox-count{margin-left:auto;color:var(--ds-blue);font-size:13px}
+ #appSidebar .utd-pc-inbox-arrow{color:var(--ds-muted);font-size:16px}
+ #appSidebar>.side-controls{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 0;padding:6px 0 4px;gap:2px;border-top:1px solid var(--ds-line)}
+ #appSidebar>.side-controls :is(#langBtn,#langBtnNy,.side-community-btn){display:none}
+ #appSidebar>.side-controls #moreLanguageBtn{display:flex}
+ #appSidebar>.side-controls button.theme-toggle-btn{flex-direction:column;justify-content:center;align-items:center;gap:3px;width:100%;height:auto;min-height:42px;padding:3px 1px;border:0;border-radius:5px;background:transparent;box-shadow:none;color:var(--ds-muted);font-size:10.5px;line-height:1.15;white-space:normal;text-align:center}
+ #appSidebar>.side-controls button.theme-toggle-btn .lbl{position:static;width:auto;height:auto;margin:0;padding:0;overflow:visible;clip:auto;white-space:normal;overflow-wrap:anywhere}
+ #appSidebar>.side-controls button.theme-toggle-btn svg{width:18px;height:18px;flex:none}
+ #appSidebar>.side-controls button.push-alert-btn.is-on{color:var(--ds-blue);background:none;border:0;font-weight:750}
+ #appSidebar>.side-controls button:disabled{opacity:.65}
+ #appSidebar>.side-controls .install-app-btn{grid-column:1/-1}
+ #appSidebar>.site-footer{display:flex;flex:none;margin-top:auto;padding:8px 0 0;gap:5px;border-top:1px solid var(--ds-line)}
+ #appSidebar>.site-footer .support-link{border:0;background:none;color:var(--ds-muted);padding:2px 4px;font-size:11px}
+ #appSidebar>.site-footer img{height:15px}
+ @media(hover:hover){
+ #appSidebar #viewToggleWrap>.view-toggle-btn:not(.active):hover,#appSidebar>.side-controls button.theme-toggle-btn:hover,#appSidebar .side-week-search:hover,#appSidebar .side-season-row button:hover,#appSidebar>.utd-editorial-pc-inbox:hover{background:var(--ds-tile);color:var(--ds-blue);border-color:transparent}
+ #appSidebar #viewToggleWrap>.view-toggle-btn:not(.active):hover{box-shadow:inset 0 0 0 1px var(--ds-blue)}
+ }
+ #appSidebar :is(button,a):focus-visible{outline:2px solid var(--ds-blue);outline-offset:-2px}
+}
+@media(min-width:881px) and (prefers-reduced-motion:reduce){#appSidebar>.side-crest-row::before{animation:none}}
+</style>
 <style id="utdDesktopWideStyles">
 /* PC home only. Other views, sidebar and mobile remain untouched. */
 .utd-desktop-editorial{display:none}
@@ -645,6 +720,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <img class="club-logo" src="./dd.svg" data-en-name="Chizumulu United FC" alt="Chizumulu United FC">
     <div class="side-crest-text">
       <h1 class="lbl" data-ko="<span class=&quot;sponsor-line&quot;>치웨미 인베스트먼트</span><span class=&quot;main-line&quot;>NRFA 리그 원</span>" data-en="<span class=&quot;sponsor-line&quot;>CHIWEMI INVESTMENT</span><span class=&quot;main-line&quot;>NRFA LEAGUE ONE</span>"><span class="sponsor-line">치웨미 인베스트먼트</span><span class="main-line">NRFA 리그 원</span></h1>
+      <div class="utd-pc-brand"><strong class="lbl" data-ko="치주물루 UTD" data-en="Chizumulu UTD">치주물루 UTD</strong><span class="lbl" data-ko="NRFA 리그 원" data-en="NRFA League One">NRFA 리그 원</span></div>
       <span class="side-live-badge lbl" id="sideLiveBadge" data-en="<span class=&quot;side-live-dot&quot;></span>LIVE" data-ko="<span class=&quot;side-live-dot&quot;></span>LIVE"><span class="side-live-dot"></span>LIVE</span>
     </div>
     <button type="button" class="cup-toggle-mobile" id="cupToggleMobile" onclick="toggleCupView()" aria-pressed="false">
@@ -2343,7 +2419,12 @@ document.addEventListener('DOMContentLoaded',function () {
  dialog.addEventListener('close',()=>lastTrigger?.focus?.({preventScroll:true}));
  const open=(trigger)=>{lastTrigger=trigger;if(!dialog.open)dialog.showModal();render();};
  const pc=btn('utd-editorial-pc-inbox','',()=>open(pc));
- const pcHost=sidebar.querySelector('.side-foot');if(pcHost)pcHost.append(pc);
+ const pcHost=sidebar.querySelector('.side-foot');
+ const pcIcon=make('span','utd-pc-inbox-icon');pcIcon.innerHTML=q('.ue-inbox svg').outerHTML;
+ const pcLabel=make('span','utd-pc-inbox-label'),pcCount=make('strong','utd-pc-inbox-count'),pcArrow=make('span','utd-pc-inbox-arrow','›');
+ pcArrow.setAttribute('aria-hidden','true');pc.append(pcIcon,pcLabel,pcCount,pcArrow);
+ // Keep the existing inbox/dialog and its read state; only relocate the button.
+ const pcNav=sidebar.querySelector('#viewToggleFade');if(pcNav)pcNav.after(pc);else if(pcHost)pcHost.append(pc);
  q('.ue-search').onclick=()=>openMoreSheet(q('.ue-search'));
  q('.ue-inbox').onclick=()=>open(q('.ue-inbox'));
  q('.ue-news').onclick=()=>openReportOrChitekoNews();
@@ -2504,7 +2585,9 @@ document.addEventListener('DOMContentLoaded',function () {
   q('.ue-language').textContent=lang()==='ko'?'EN':lang()==='ny'?'NY':'KO';
   q('.ue-language').setAttribute('aria-label','언어 / Language');
   const count=q('.ue-count');count.hidden=!unread;count.textContent=unread>99?'99+':String(unread);
-  pc.textContent=tr('새로운 소식','What’s new')+(unread?' · '+unread:'');
+  pcLabel.textContent=tr('새로운 소식','What’s new');
+  pcCount.textContent=unread>99?'99+':String(unread);
+  pc.setAttribute('aria-label',tr('새로운 소식 '+unread+'건','What’s new, '+unread+' unread'));
   q('.ue-week strong').textContent=$('weekBadgeNum')?.textContent||'';
   q('.ue-week small').textContent=tr('주차','WK','WK');
   q('.ue-week').setAttribute('aria-label',tr('리그 메인 · ','League home · ')+q('.ue-week strong').textContent+tr('주차',' week'));
