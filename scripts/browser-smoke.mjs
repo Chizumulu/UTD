@@ -1461,6 +1461,63 @@ try{
 
  // Dedicated draw verification on the real PR Pages build. No production data or network writes.
 
+ // Desktop home: use the real build and a clearly isolated synthetic feed
+ // only for deterministic news rotation/eligibility testing. Never publish it.
+ if(base.hostname==='127.0.0.1')for(const [width,height] of [[1280,720],[1440,900],[1920,1080]]){
+  await run('Desktop viewport home '+width+'x'+height,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage(),faults=[];p.on('pageerror',e=>faults.push(e.message));
+   try{
+    await p.goto(new URL('?lang=ko',base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await filled(p,'#mainMiniTableBody');await dismiss(p);await visible(p,'#desktopHomeCups .nmc-pc-item');
+    await p.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0);});
+    const geom=()=>p.evaluate(()=>{
+     const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height,width:r.width}};
+     const sc=document.querySelector('#mainMiniRankWrap .mini-rank-card');
+     return {rank:rect('#mainMiniRankWrap'),cups:rect('#desktopHomeCups'),news:rect('.utd-desktop-news'),header:rect('#mainMiniTable thead th'),promo:rect('#promoRaceStrip'),footer:rect('.mini-rank-more-wrap'),scroll:sc.scrollTop,scrollHeight:sc.scrollHeight,client:sc.clientHeight,pageY:window.scrollY};
+    });
+    const before=await geom();
+    assert.ok(Math.abs(before.rank.bottom-before.cups.bottom)<=2,JSON.stringify(before));
+    // Normal viewport should show both cups; allow explicitly short or expanded hero.
+    assert.ok(before.cups.bottom<=height+2,JSON.stringify(before));
+    if(before.scrollHeight>before.client+2){
+     await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate(e=>{e.scrollTop=e.scrollHeight;});
+     const after=await geom();
+     assert.ok(after.scroll>0&&after.pageY===before.pageY,'scroll escaped standings');
+     assert.ok(Math.abs(after.header.top-before.header.top)<=2,'header did not stay fixed');
+     assert.ok(Math.abs(after.promo.top-before.promo.top)<=2,'promo did not stay fixed');
+     assert.ok(Math.abs(after.footer.top-before.footer.top)<=2,'footer did not stay fixed');
+    }
+    await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate(e=>{e.scrollTop=0;});
+    await p.screenshot({path:join(out,'desktop-home-'+width+'x'+height+'.png'),animations:'disabled'});
+    if(width===1440){
+     await p.evaluate(()=>{
+      const now=Date.now(),make=(i,club)=>({id:'preview-test:'+i,club,competition:'league',type:'result',teams:club?['Chizumulu United FC']:['Other club'],firstPublishedAt:new Date(now-i*1000).toISOString(),ko:{title:'테스트 기사 '+i},en:{title:'Test article '+i}});
+      window.UTD_CHITEKO_NEWS_FEED={revision:'desktop-preview-test',articles:[...Array.from({length:5},(_,i)=>make(i,true)),...Array.from({length:6},(_,i)=>make(i+5,false))],archive:[]};
+      syncChitekoNavigation();
+     });
+     await visible(p,'#desktopHomeHeadline');
+     const first=await p.locator('#desktopHomeHeadline').getAttribute('href');
+     assert.match(first,/preview-test%3A[0-4]$/);
+     assert.equal(await p.locator('#desktopHomeNewsItems a').count(),5);
+     assert.equal(await p.locator('#desktopHomeNewsItems a[href="'+first+'"]').count(),0);
+     await p.waitForFunction(first=>document.querySelector('#desktopHomeHeadline').getAttribute('href')!==first,first,{timeout:10000});
+     const headlineStyle=await p.locator('#desktopHomeHeadlineText').evaluate(e=>({whiteSpace:getComputedStyle(e).whiteSpace,fontSize:parseFloat(getComputedStyle(e).fontSize),height:e.clientHeight,lineHeight:parseFloat(getComputedStyle(e).lineHeight)}));
+     assert.equal(headlineStyle.whiteSpace,'nowrap');
+     assert.ok(headlineStyle.fontSize>=12&&headlineStyle.fontSize<=15&&headlineStyle.height<=headlineStyle.lineHeight+2,'headline must stay one line');
+     const second=await p.locator('#desktopHomeHeadline').getAttribute('href');
+     assert.match(second,/preview-test%3A[0-4]$/);
+     assert.equal(await p.locator('#desktopHomeNewsItems a[href="'+second+'"]').count(),0);
+     await p.locator('#desktopHomeHeadline').focus();
+     await p.waitForTimeout(6500);
+     assert.equal(await p.locator('#desktopHomeHeadline').getAttribute('href'),second,'focused headline changed');
+    }
+    assert.deepEqual(faults,[]);
+   }finally{await ctx.close();}
+  });
+ }
+
  // Scope the home cup-summary regression to the built PR artifact.
  if(base.hostname==='127.0.0.1')for(const width of [390,1280,1440])for(const lang of ['ko','en']){
   const mobile=width===390,label='cup-summary-'+width+'-'+lang;
@@ -1468,7 +1525,7 @@ try{
    const ctx=await browser.newContext({viewport:{width,height:mobile?844:900},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
    await blockAnalytics(ctx);
    const p=await ctx.newPage(),faults=[];p.on('pageerror',e=>faults.push(e.message));
-   const root=p.locator('#nmCupPanel');
+   const root=p.locator(mobile?'#nmCupPanel':'#desktopHomeCups');
    const report={viewport:width,language:lang,actual:null,checks:{},screenshots:[],pageErrors:faults};
    const capture=async(name,locator)=>{
     const file=label+name+'.png';
@@ -1478,13 +1535,16 @@ try{
      report.screenshots.push(file);
     }catch(e){(report.captureErrors??=[]).push(String(e.message));}
    };
-   const measure=()=>p.evaluate(()=>{
-     const el=document.querySelector('#nmCupPanel'),rect=x=>{const r=x.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}};
+   const measure=()=>p.evaluate(mobile=>{
+     const originalPanel=document.querySelector('#nmCupPanel'),el=mobile?originalPanel:document.querySelector('#desktopHomeCups'),rect=x=>{const r=x.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}};
      return {viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,panel:rect(el),
-      pc:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,head:rect(n.querySelector('.nmc-pc-head b')),stage:rect(n.querySelector('.nmc-pc-stage')),next:rect(n.querySelector('.nmc-pc-next')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),divider:parseFloat(getComputedStyle(n,'::after').left),overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
-      mobile:[...el.querySelectorAll(':scope > .nmc-sec')].map(n=>({cup:n.dataset.cup,box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,body:rect(n.querySelector('.nmc-body')),button:rect(n.querySelector('.nmc-btn')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),alignSelf:getComputedStyle(n).alignSelf,transform:getComputedStyle(n).transform,overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
-      original:cupTournaments.find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches).find(m=>m.id==='mmbelwa-r1-14').home};
-   });
+      pc:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,box:rect(n),crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,head:rect(n.querySelector('.nmc-pc-head b')),stage:rect(n.querySelector('.nmc-pc-stage')),next:rect(n.querySelector('.nmc-pc-next')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),divider:parseFloat(getComputedStyle(n,'::after').left),overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
+      mobile:[...originalPanel.querySelectorAll(':scope > .nmc-sec')].map(n=>({cup:n.dataset.cup,box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,body:rect(n.querySelector('.nmc-body')),button:rect(n.querySelector('.nmc-btn')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),alignSelf:getComputedStyle(n).alignSelf,transform:getComputedStyle(n).transform,overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
+      original:cupTournaments.find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches).find(m=>m.id==='mmbelwa-r1-14').home,
+      source:[...originalPanel.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),text:[...n.children].map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()})),
+      rendered:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),text:[...n.children].filter(x=>!x.classList.contains('utd-cup-details')&&!x.classList.contains('utd-cup-meta')).map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()})),
+      news:rect(document.querySelector('.utd-desktop-news'))};
+   },mobile);
    const activate=async cup=>{
     await p.evaluate(id=>{const el=document.querySelector('#nmCupPanel');el.querySelectorAll(':scope > .nmc-sec').forEach(n=>{n.classList.toggle('is-active',n.dataset.cup===id);n.classList.remove('is-leaving');});},cup);
     await visible(p,'#nmCupPanel .nmc-sec.is-active .nmc-opp');
@@ -1494,7 +1554,7 @@ try{
     const url=new URL(base.href);url.searchParams.set('lang',lang);
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
     await dismiss(p);
-    await visible(p,'#nmCupPanel.nmc-dual:not(.nmc-live-feed)');
+    await visible(p,mobile?'#nmCupPanel.nmc-dual:not(.nmc-live-feed)':'#desktopHomeCups .nmc-pc-item[data-cup="mmbelwaCup"]');
     await p.evaluate(async()=>{await document.fonts.ready;});
     // Check the abbreviation independently of the currently selected round.
     const abbreviations=await p.evaluate(()=>[nmcCompactOpponent('친테체 유나이티드'),nmcCompactOpponent('Chintheche United')]);
@@ -1513,7 +1573,7 @@ try{
      name=String(name||'').replace(/\s+FC$/i,'').replace(/유나이티드/g,'UTD').replace(/\bUnited\b/gi,'UTD');
      return lang==='en'&&!/\bUTD\b/.test(name)?name.split(/\s+/)[0]:name;
     },lang);
-    await p.waitForFunction(()=>Array.from(document.querySelectorAll('#nmCupPanel img.nmc-logo')).every(i=>i.complete),null,{timeout:20000});
+    await p.waitForFunction(mobile=>Array.from(document.querySelectorAll((mobile?'#nmCupPanel':'#desktopHomeCups')+' img.nmc-logo')).every(i=>i.complete),mobile,{timeout:20000});
     const actual=await measure();report.actual=actual;
     if(mobile){
      // Capture both resting states before assertions, even if the layout is defective.
@@ -1526,23 +1586,41 @@ try{
     await capture('',root);
     assert.equal(actual.original,'Chintheche United FC','formal name was modified');
     assert.ok(actual.document<=actual.viewport+8,'document overflow');
-    assert.equal(actual.pc[1].opp,expected,'PC summary abbreviation');
+    assert.equal(actual.pc.find(n=>n.cup==='mmbelwaCup')?.opp,expected,'PC summary abbreviation');
     assert.equal(actual.mobile.find(n=>n.cup==='mmbelwaCup').opp,expected,'mobile summary abbreviation');
     if(!mobile){
      assert.equal(actual.pc.length,2);
      assert.ok(Math.abs(actual.pc[0].box.height-actual.pc[1].box.height)<=1,'summary cards unequal height');
-     const logoSize=width<1400?40:46,offset=width<1400?53:60,divider=width<1400?48:55;
+     assert.deepEqual(actual.pc.map(n=>n.cup),['mmbelwaCup','faCup2627'],'cup order');
+     assert.deepEqual(actual.rendered.slice().sort((a,b)=>a.cup.localeCompare(b.cup)),actual.source.slice().sort((a,b)=>a.cup.localeCompare(b.cup)),'cup text or original crest changed');
+     assert.ok(actual.news.height>0&&actual.news.bottom<=actual.panel.y+1,'news should appear above both cups');
+     assert.ok(Math.abs(actual.pc[0].box.y-actual.pc[1].box.y)<=1,'cards must share a row');
+     assert.ok(Math.abs(actual.pc[0].box.width-actual.pc[1].box.width)<=1,'card widths differ');
+     assert.ok(actual.pc[0].box.right<=actual.pc[1].box.x+1,'cup cards overlap');
      for(const row of actual.pc){
       assert.ok(row.logoLoaded,'cup crest missing');
-      assert.ok(Math.abs(row.logo.width-logoSize)<=1&&Math.abs(row.logo.height-logoSize)<=1,'crest size changed');
-      assert.ok(Math.abs(row.head.x-row.box.x-offset)<=1,'left area not compacted');
-      assert.ok(row.logo.right<=row.box.x+row.divider+1,'crest overlaps divider');
-      assert.ok(Math.abs(row.divider-divider)<=0.5,'divider moved');
-      assert.ok(Math.abs(row.head.x-row.stage.x)<=1&&Math.abs(row.head.x-row.next.x)<=1,'text rows misaligned');
-      assert.ok(Math.abs(row.head.x-row.box.x-row.divider-5)<=1,'divider-to-text gap must be 5px');
-      assert.ok(Math.abs((row.logo.y+row.logo.height/2)-(row.box.y+row.box.height/2))<=2,'crest not vertically centered');
+      assert.ok(Math.abs(row.logo.width-48)<=1&&Math.abs(row.logo.height-48)<=1,'enlarged crest geometry');
+      assert.ok(row.logo.right<=row.head.x+1,'crest overlaps heading');
+      assert.ok(Math.abs(row.stage.x-row.head.x)<=1&&row.stage.y>=row.head.y&&row.stage.bottom<=row.next.y+1,'round must be compact below cup name');
+      assert.ok(row.head.x>=row.box.x&&row.head.right<=row.box.right+1,'heading outside card');
       assert.ok(row.next.right<=row.box.right+1&&!row.overflow,'summary card overflow');
      }
+     const metadata=await p.evaluate(()=>[...document.querySelectorAll('#desktopHomeCups .nmc-pc-item')].map(card=>{
+      const cup=getDisplayCups().find(c=>c.id===card.dataset.cup),next=listMyCupFixtures(cup)[0];
+      const fallback=!next?nmcMyMatches(cup).find(({m})=>m.home&&m.away&&m.homeScore==null&&m.awayScore==null&&!cupWinnerSide(m)&&!m.date&&!m.cancelled&&!m.canceled)?.m:null;
+      const venue=next?.venueKo||fallback?.venueKo||next?.venueEn||fallback?.venueEn||'';
+      const meta=card.querySelector('.utd-cup-meta'),rows=[...meta.querySelectorAll('.utd-cup-meta-text')];
+      const rect=e=>e.getBoundingClientRect();
+      return {cup:cup.id,date:rows[0].textContent,venue:rows[1].textContent,expectedVenue:venue,expectedDate:next?.kickoffDate||'',type:card.querySelector('.utd-cup-venue-type')?.textContent||'',expectedType:next?.venueType||'',fits:rect(meta).top>=rect(card.querySelector('.nmc-pc-next')).bottom-1&&rect(meta).bottom<=rect(card.querySelector('.utd-cup-details')).top+1&&rows.every(row=>rect(row).bottom<=rect(card.querySelector('.utd-cup-details')).top+1)};
+     }));
+     for(const m of metadata){
+      assert.ok(m.date&&m.venue&&m.fits,'missing or clipped metadata '+JSON.stringify(m));
+      if(!m.expectedDate)assert.equal(m.date,lang==='ko'?'경기 일정 미정':'Date TBD');
+      else assert.match(m.date,/\d+\.\d+\(/);
+      if(m.expectedType==='neutral')assert.equal(m.type,lang==='ko'?'중립':'Neutral');
+      if(!m.expectedVenue)assert.equal(m.venue,lang==='ko'?'구장 미정':'Venue TBD');
+     }
+     report.metadata=metadata;
      report.checks.pcLayout=true;
     }else{
      assert.equal(actual.mobile.length,2);
@@ -1566,7 +1644,7 @@ try{
     }
     // Real detailed draw must still display the registered name.
     if(mobile)await p.locator('#nmCupPanel .nmc-sec.is-active .nmc-btn').click();
-    else await p.locator('#nmCupPanel .nmc-pc-item').nth(1).click();
+    else await root.locator('.nmc-pc-item[data-cup="mmbelwaCup"]').click();
     await visible(p,'#cupViewContent');
     await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
     await visible(p,'#cupViewContent [data-cup-panel="bracket"].is-on');

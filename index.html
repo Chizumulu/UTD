@@ -427,6 +427,102 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  @media(prefers-reduced-motion:reduce){.ue-mobile-sheet[open]{animation:none!important}}
 }
 </style>
+<style id="utdDesktopWideStyles">
+/* PC home only. Other views, sidebar and mobile remain untouched. */
+.utd-desktop-editorial{display:none}
+@media(min-width:1200px){
+ body.utd-wide-home #nmHero{grid-template-columns:minmax(0,1fr);margin-top:0}
+ body.utd-wide-home #nmHero.nm-hero-live{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}
+ body.utd-wide-home #nmHero #nmCupPanel:not(.nmc-live-feed){display:none!important}
+ body.utd-wide-home #rankView>.home-matches-row{width:100%;margin:12px 0;gap:12px}
+ body.utd-wide-home #rankView>.content-row{display:grid;grid-template-columns:minmax(0,52fr) minmax(0,48fr);gap:12px;align-items:stretch;min-height:0;height:var(--utd-home-lower-height,440px)}
+ body.utd-wide-home #mainMiniRankWrap{min-width:0;min-height:0;display:flex;flex-direction:column}
+ body.utd-wide-home #mainMiniRankWrap>.table-card-head{display:none}
+ body.utd-wide-home #mainMiniRankWrap .mini-rank-card{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1 1 0;scrollbar-width:thin;scrollbar-color:rgba(120,144,170,.6) transparent}
+ body.utd-wide-home #mainMiniRankWrap .mini-rank-more-wrap{flex:none;margin-top:4px}
+ body.utd-wide-home #promoRaceStrip:not([hidden]){position:sticky;top:0;z-index:5;background:var(--color-surface)}
+ body.utd-wide-home #mainMiniTable thead th{position:sticky;top:var(--utd-promo-height,40px);z-index:4;background:var(--color-navy);color:var(--color-white)}
+ body.utd-wide-home #mainMiniTable{width:100%;overflow:visible}
+ /* The ticker now lives in a narrower card, not the full desktop viewport.
+    Preserve centered odds, arrows, dots, progress and automatic rotation. */
+ body.utd-wide-home #promoRaceStrip .prs-title{padding-inline:8px 4px;gap:4px}
+ body.utd-wide-home #promoRaceStrip .prs-title-txt{display:none}
+ body.utd-wide-home #promoRaceStrip .prs-rank{padding-inline:6px}
+ body.utd-wide-home #promoRaceStrip .prs-ctrl{padding-inline:2px 6px;gap:2px}
+ body.utd-wide-home #promoRaceStrip .prs-dots{gap:3px}
+ body.utd-wide-home #promoRaceStrip .prs-slide{padding-inline:4px}
+ body.utd-wide-home #promoRaceStrip .prs-slide-in{gap:5px}
+ body.utd-wide-home #promoRaceStrip .prs-item-in{gap:4px}
+ body.utd-wide-home #promoRaceStrip .prs-sep{margin-inline:6px}
+ body.utd-wide-home #promoRaceStrip .prs-k-long,body.utd-wide-home #promoRaceStrip .prs-opt{display:none}
+ body.utd-wide-home #promoRaceStrip .prs-k-short{display:inline}
+ body.utd-wide-home #promoRaceStrip .prs-sc{padding:2px 5px;gap:3px}
+ body.utd-wide-home #promoRaceStrip .prs-scs{gap:3px}
+ body.utd-wide-home #promoRaceStrip .prs-slide:not([data-key="odds"]) .prs-delta{display:none}
+ body.utd-wide-home #promoRaceStrip .prs-slide[data-key="form"] .prs-k{display:none}
+
+
+ body.utd-wide-home #mainMiniTable th,body.utd-wide-home #mainMiniTable td{padding-inline:4px}
+ body.utd-wide-home #mainMiniTable .team{overflow-wrap:anywhere}
+ body.utd-wide-home .utd-desktop-editorial{display:grid;grid-template-rows:minmax(0,57fr) minmax(0,43fr);min-width:0;min-height:0;gap:10px}
+ .utd-desktop-news{min-width:0;min-height:0;padding:10px 14px;background:var(--color-surface);border-radius:var(--radius-xl);box-shadow:var(--card-shadow);display:flex;flex-direction:column;gap:6px}
+ .utd-desktop-news-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+ .utd-desktop-news-head h2{font-size:var(--fs-md);margin:0;color:var(--color-text-darkest)}
+ .utd-desktop-news-head button{border:0;background:none;color:var(--color-brand-text);font:inherit;font-size:var(--fs-xs);cursor:pointer;white-space:nowrap}
+ #desktopHomeHeadline{position:relative;display:flex;align-items:center;flex:none;min-height:42px;height:clamp(42px,5.5vh,60px);padding:7px 12px 10px;background:#153b70;color:#fff;text-decoration:none;border-radius:8px;overflow:hidden}
+ #desktopHomeHeadline[hidden]{display:none}
+ #desktopHomeHeadlineText{display:block;flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:15px;font-weight:600;line-height:1.35}
+ #desktopHomeHeadlineText.utd-headline-enter{animation:utdHeadlineEnter .32s ease-out}
+ #desktopHomeHeadlineProgress{position:absolute;bottom:5px;left:12px;right:12px;height:2px;background:rgba(255,255,255,.22);border-radius:2px;overflow:hidden}
+ #desktopHomeHeadlineProgress i{display:block;width:100%;height:100%;background:#c8defa;transform-origin:left center;transform:scaleX(0)}
+ @keyframes utdHeadlineEnter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+ #desktopHomeNewsItems{display:grid;grid-auto-rows:minmax(0,1fr);min-height:0;flex:1;overflow:auto;scrollbar-width:thin}
+ #desktopHomeNewsItems a,#desktopHomeNewsItems p{display:flex;align-items:center;gap:8px;min-height:20px;padding:2px 0;margin:0;color:var(--color-text-dark);font-size:var(--fs-sm);line-height:1.25;text-decoration:none}
+ #desktopHomeNewsItems a+a{border-top:1px solid var(--color-border-chip)}
+ #desktopHomeNewsItems a:hover .utd-news-text{text-decoration:underline}
+ .utd-news-category{order:1;flex:0 0 auto;max-width:70px;font-size:var(--fs-xs);color:var(--color-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .utd-news-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;padding-inline-start:9px;border-inline-start:2px solid rgba(65,104,142,.65)}
+ .utd-news-chevron{order:2;color:var(--color-text-muted);flex:none}
+ .utd-desktop-cups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;min-height:0}
+ .utd-desktop-cups .nmc-pc-item{--utd-cup-accent:#153b70;display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:24px 24px auto auto minmax(0,1fr);justify-items:stretch;align-content:stretch;gap:2px 9px;padding:10px 12px 7px;min-height:0;background:var(--color-surface);border-radius:var(--radius-xl);box-shadow:var(--card-shadow);border-bottom:3px solid var(--utd-cup-accent);margin:0;min-width:0;overflow:hidden;cursor:pointer;box-sizing:border-box}
+ .utd-desktop-cups [data-cup="mmbelwaCup"]{--utd-cup-accent:#225747}
+ .utd-desktop-cups .nmc-pc-item::before,.utd-desktop-cups .nmc-pc-item::after{content:none}
+ .utd-desktop-cups .nmc-pc-head{display:contents}
+ .utd-desktop-cups .nmc-pc-head .nmc-logo{grid-column:1;grid-row:1 / span 2;align-self:center;justify-self:start;width:48px;height:48px;flex:none;object-fit:contain}
+ .utd-desktop-cups .nmc-pc-head b{grid-column:2;grid-row:1;align-self:end;font-size:15px;font-weight:700;overflow-wrap:anywhere;color:var(--color-text-darkest);line-height:1.2}
+ .utd-desktop-cups .nmc-pc-head .nmc-sep{display:none}
+ .utd-desktop-cups .nmc-pc-stage{grid-column:2;grid-row:2;text-align:left;align-self:start;font-size:12px;font-weight:600;color:var(--color-text-muted);line-height:1.2;padding:0}
+ .utd-desktop-cups .nmc-pc-next{grid-column:1 / -1;grid-row:3;min-width:0;max-width:100%;margin:5px 0 0;padding:5px 0 0;border-top:1px solid var(--color-border-chip);background:transparent;white-space:normal;text-align:left;justify-content:space-between;align-items:center;align-content:start;flex-wrap:wrap;overflow-wrap:anywhere;gap:3px 6px}
+ .utd-desktop-cups .nmc-pc-next .nmc-opp,.utd-desktop-cups .nmc-pc-next .nmc-main{white-space:normal;overflow-wrap:anywhere;min-width:0;font-size:clamp(14px,1.15vw,17px);font-weight:750}
+ .utd-cup-meta{grid-column:1 / -1;grid-row:4;display:grid;align-content:start;gap:8px;min-width:0;min-height:0;padding-block:2px;color:var(--color-text-muted);font-size:13px;line-height:1.2}
+ .utd-cup-meta-row{display:flex;align-items:center;gap:5px;min-width:0}
+ .utd-cup-meta-row svg{width:13px;height:13px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+ .utd-cup-meta-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .utd-cup-venue-type{flex:none;color:var(--color-text-muted);font-size:10px}
+ .utd-cup-details{grid-column:1 / -1;grid-row:5;align-self:end;font-size:var(--fs-xs);color:var(--color-brand-text);text-align:right;font-weight:600;line-height:1.2}
+ .utd-desktop-cups .nmc-pc-item:focus-visible,#desktopHomeHeadline:focus-visible,#mainMiniRankWrap .mini-rank-card:focus-visible{outline:2px solid var(--color-teal);outline-offset:-2px}
+}
+@media(min-width:1200px) and (max-height:800px){
+ body.utd-wide-home #rankView>.home-matches-row{margin:8px 0}
+ body.utd-wide-home .utd-desktop-editorial{grid-template-rows:minmax(0,58fr) minmax(0,42fr);gap:8px}
+ .utd-desktop-news{padding:7px 10px;gap:3px}
+ #desktopHomeHeadline{height:38px;min-height:38px;padding:5px 9px 9px}
+ #desktopHomeNewsItems a,#desktopHomeNewsItems p{font-size:var(--fs-xs);min-height:18px;padding:1px 0}
+  .utd-desktop-cups .nmc-pc-item{grid-template-columns:36px minmax(0,1fr);grid-template-rows:18px 18px auto auto minmax(0,1fr);gap:1px 7px;padding:6px 9px 4px}
+ .utd-desktop-cups .nmc-pc-head .nmc-logo{width:36px;height:36px}
+ .utd-desktop-cups .nmc-pc-head b{font-size:13px}
+ .utd-desktop-cups .nmc-pc-stage{font-size:11px}
+ .utd-desktop-cups .nmc-pc-next .nmc-opp,.utd-desktop-cups .nmc-pc-next .nmc-main{font-size:14px}
+ .utd-desktop-cups .nmc-pc-next{margin-top:3px;padding-top:3px}
+ .utd-cup-meta{gap:5px;padding-block:1px;font-size:11px}
+ .utd-cup-meta-row svg{width:11px;height:11px}
+ .utd-cup-venue-type{font-size:9px}
+}
+@media(min-width:1200px) and (prefers-reduced-motion:reduce){
+ body.utd-wide-home #nmHero{transition:none}
+ #desktopHomeHeadlineText.utd-headline-enter{animation:none}
+}
+</style>
 </head>
 <body>
 <a class="skip-link lbl" href="#mainContent" data-ko="본문으로 바로가기" data-en="Skip to main content">본문으로 바로가기</a>
@@ -985,6 +1081,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div class="mini-rank-more-wrap">
   <button type="button" class="mini-rank-more-btn lbl" data-en="View full standings" data-ko="순위표 자세히 보기" onclick="showView('leagueRank')">순위표 자세히 보기</button>
 </div>
+</div>
+<div id="desktopHomeEditorial" class="utd-desktop-editorial" aria-label="Club news and cup competitions">
+  <section class="utd-desktop-news" aria-labelledby="desktopHomeNewsTitle">
+    <div class="utd-desktop-news-head"><h2 id="desktopHomeNewsTitle">치테코 뉴스</h2><button type="button" id="desktopHomeNewsMore">전체 보기 ›</button></div>
+    <a id="desktopHomeHeadline" hidden><span id="desktopHomeHeadlineText"></span><span id="desktopHomeHeadlineProgress" aria-hidden="true"><i></i></span></a>
+    <div id="desktopHomeNewsItems"></div>
+  </section>
+  <section id="desktopHomeCups" class="utd-desktop-cups" aria-label="Cup competitions"></section>
 </div>
 </div>
 </div>
@@ -2559,6 +2663,190 @@ document.addEventListener('DOMContentLoaded',function(){
  new MutationObserver(()=>{if(modal.style.display==='none')unlock();}).observe(modal,{attributes:true,attributeFilter:['style']});
  new MutationObserver(()=>{if(modal.style.display!=='none')renderMoreSearch();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
  modal.classList.add('pe-ready');renderMoreSearch();
+},{once:true});
+</script>
+<script id="utdDesktopWideMatchCenter">
+document.addEventListener('DOMContentLoaded',function(){
+ 'use strict';
+ const $=id=>document.getElementById(id);
+ const panel=$('nmCupPanel'),rank=$('rankView'),cards=$('desktopHomeCups'),news=$('desktopHomeNewsItems'),more=$('desktopHomeNewsMore'),title=$('desktopHomeNewsTitle'),headline=$('desktopHomeHeadline'),headlineText=$('desktopHomeHeadlineText'),progress=$('desktopHomeHeadlineProgress')?.firstElementChild,promo=$('promoRaceStrip'),mini=$('mainMiniRankWrap')?.querySelector('.mini-rank-card'),lower=rank?.querySelector(':scope > .content-row');
+ if(!panel||!rank||!cards||!news||!more||!headline||!headlineText||!progress||!mini||!lower||typeof nmsSyncPanelLive!=='function')return;
+ const mq=matchMedia('(min-width:1200px)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const ko=()=>typeof isKorean==='boolean'?isKorean:document.documentElement.dataset.lang!=='en';
+ const active=()=>mq.matches&&!document.body.classList.contains('season-archive')&&(document.body.dataset.view||'rank')==='rank'&&rank.style.display!=='none';
+ more.onclick=()=>openReportOrChitekoNews();
+ let lastNews='',lastCups='',selectionKey='',selectedAt=0,rows=[],featured=[],current=0,shownId='',timer=0,animation=null,resizeFrame=0;
+ const DELAY=6000;
+ const textFor=a=>ko()?a.ko?.title:a.en?.title;
+ const linkFor=a=>'#/news/article/'+encodeURIComponent(a.id);
+ const labels={league:['리그','League'],faCup2627:['FA컵','FA Cup'],mmbelwaCup:['음벨와컵','M’mbelwa'],video:['영상','Video'],club:['구단','Club'],instagram:['SNS','SNS']};
+ const category=a=>(labels[a.competition]|| (a.club?labels.club:null))?.[ko()?0:1]||'';
+ // Only published local feed articles. Existing club flag is editorial metadata,
+ // with team/title matching as a fallback; no guessing from images or results.
+ const clubArticle=a=>a.club===true||[...(Array.isArray(a.teams)?a.teams:[]),a.ko?.title,a.en?.title].some(v=>typeof v==='string'&&/chizumulu|치주물루/i.test(v));
+ function priority(a,now){
+  const age=Math.max(0,(now-Date.parse(a.firstPublishedAt))/3600000);
+  const type=String(a.type||'').toLowerCase(),title=String(a.ko?.title||'')+' '+String(a.en?.title||'');
+  const importance=/result|transfer|promotion|eliminat|qualif/.test(type)||/승격|우승|진출|탈락|영입|이적|승리|패배|promotion|transfer|advance|eliminat/i.test(title)?4:/fixture|schedule|match/.test(type)?2:1;
+  return importance*6-Math.log2(1+age)*9;
+ }
+ function stop(){clearTimeout(timer);timer=0;animation?.cancel();animation=null;}
+ function renderList(){
+  const list=rows.filter(a=>a.id!==shownId).slice(0,5);
+  const sig=JSON.stringify([ko(),list.map(a=>[a.id,textFor(a),category(a)])]);
+  if(sig===lastNews)return;lastNews=sig;news.replaceChildren();
+  if(!list.length){const p=document.createElement('p');p.textContent=ko()?'최신 소식은 치테코 뉴스에서 확인할 수 있어요.':'View the latest updates in Chiteko News.';news.append(p);return;}
+  for(const a of list){
+   const link=document.createElement('a');link.href=linkFor(a);link.title=textFor(a);
+   const tag=document.createElement('span');tag.className='utd-news-category';tag.textContent=category(a);
+   const text=document.createElement('span');text.className='utd-news-text';text.textContent=textFor(a);
+   const chevron=document.createElement('span');chevron.className='utd-news-chevron';chevron.textContent='›';chevron.setAttribute('aria-hidden','true');
+   link.append(tag,text,chevron);news.append(link);
+  }
+ }
+ function schedule(){
+  stop();
+  if(!active()||document.hidden||featured.length<2||headline.matches(':focus-within,:hover'))return;
+  if(!reduced.matches&&typeof progress.animate==='function')animation=progress.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:DELAY,fill:'forwards',easing:'linear'});
+  timer=setTimeout(()=>{current=(current+1)%featured.length;showHeadline();},DELAY);
+ }
+ function fitHeadline(){
+  if(headline.hidden||!headlineText.clientWidth)return;
+  headlineText.style.fontSize='15px';
+  for(let px=14;px>=12&&headlineText.scrollWidth>headlineText.clientWidth+1;px--)headlineText.style.fontSize=px+'px';
+ }
+ function showHeadline(){
+  const a=featured[current];
+  headline.hidden=!a;shownId=a?.id||'';
+  if(a){headline.href=linkFor(a);headline.title=textFor(a);headlineText.textContent=textFor(a);headlineText.classList.remove('utd-headline-enter');if(!reduced.matches){void headlineText.offsetWidth;headlineText.classList.add('utd-headline-enter');}}
+  fitHeadline();renderList();schedule();
+ }
+ function syncNews(){
+  if(!active())return;
+  title.textContent=ko()?'치테코 뉴스':'Chiteko News';more.textContent=ko()?'전체 보기 ›':'All news ›';
+  const feed=typeof readChitekoFeed==='function'?readChitekoFeed():null,now=Date.now();
+  rows=feed&&!feed.preview?[...feed.articles,...feed.archive].filter(a=>a.id&&Number.isFinite(Date.parse(a.firstPublishedAt))&&Date.parse(a.firstPublishedAt)<=now&&textFor(a)).sort((a,b)=>Date.parse(b.firstPublishedAt)-Date.parse(a.firstPublishedAt)).filter((a,i,all)=>all.findIndex(x=>x.id===a.id)===i):[];
+  const key=JSON.stringify([ko(),feed?.revision,rows.map(a=>[a.id,a.firstPublishedAt,textFor(a),a.club,a.type])]);
+  if(key!==selectionKey||now-selectedAt>=3600000){
+   selectionKey=key;selectedAt=now;
+   featured=rows.filter(clubArticle).sort((a,b)=>priority(b,now)-priority(a,now)||Date.parse(b.firstPublishedAt)-Date.parse(a.firstPublishedAt)).slice(0,5);
+   current=Math.max(0,featured.findIndex(a=>a.id===shownId));showHeadline();
+  }else{renderList();if(!timer)schedule();}
+ }
+ // Reuse original cup renderer and exact data, including live state.
+ function clearCups(){if(cards.childElementCount)cards.replaceChildren();lastCups='';}
+ // Match metadata is sourced from the same next fixture as the original cup
+ // summary. An undated draw can supply a venue but never a guessed date/time.
+ function cupMeta(cup){
+  const next=listMyCupFixtures(cup)[0];
+  const undated=!next?nmcMyMatches(cup).find(({m})=>m.home&&m.away&&m.homeScore==null&&m.awayScore==null&&!cupWinnerSide(m)&&!m.date&&!m.cancelled&&!m.canceled):null;
+  const m=undated?.m;
+  const date=next?.kickoffDate||'';
+  const time=next?.kickoffTime||'';
+  const raw=next&&getCups().find(c=>c.id===cup.id)?.rounds?.[next.cupRoundIndex]?.matches?.[next.cupMatchIndex];
+  const estimated=!!(time&&raw&&!raw.time);
+  const hasTime=/^\d{2}:\d{2}$/.test(time);
+  const hasDate=/^\d{4}-\d{2}-\d{2}$/.test(date);
+  let dateText=ko()?'경기 일정 미정':'Date TBD';
+  if(hasDate){
+   const kst=ko()||typeof IS_SEOUL_TZ!=='undefined'&&IS_SEOUL_TZ;
+   const zone=hasTime?(kst?'Asia/Seoul':'Africa/Blantyre'):'UTC';
+   const ms=hasTime?kickoffUTCMillis(date,time):Date.parse(date+'T00:00:00Z');
+   if(Number.isFinite(ms)){
+    const d=new Date(ms);
+    const fields=new Intl.DateTimeFormat(ko()?'ko-KR':'en-GB',{timeZone:zone,month:'numeric',day:'numeric',weekday:'short'}).formatToParts(d);
+    const part=t=>fields.find(x=>x.type===t)?.value||'';
+    dateText=part('month')+'.'+part('day')+'('+part('weekday')+')';
+    if(hasTime){
+     const clock=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d);
+     dateText+=' · '+clock+' '+(kst?'KST':'CAT')+(estimated?(ko()?' (예정)':' (est.)'):'');
+    }else dateText+=ko()?' · 시간 미정':' · Time TBD';
+   }
+  }
+  const vk=next?.venueKo||m?.venueKo||'',ve=next?.venueEn||m?.venueEn||'';
+  const alias=typeof nextMatchVenueNamesKo!=='undefined'?nextMatchVenueNamesKo.get(venueKey(ve||vk)):'';
+  let venue=ko()?(/[가-힣]/.test(vk)?vk:alias||vk||ve):ve||vk;
+  if(!venue||/^(TBD|TBC|미정)$/i.test(venue.trim()))venue=ko()?'구장 미정':'Venue TBD';
+  const vt=next?.venueType||(m?cupMyVenueType(cup.id==='faCup2627',m,isMyTeamName(m.home,m.homeKo),cup.id):'unknown');
+  const types={home:['홈','Home'],away:['원정','Away'],neutral:['중립','Neutral']};
+  return {date:dateText,venue,type:types[vt]?.[ko()?0:1]||''};
+ }
+ function renderCupMeta(card,meta){
+  let el=card.querySelector('.utd-cup-meta');
+  if(!el){el=document.createElement('div');el.className='utd-cup-meta';card.insertBefore(el,card.querySelector('.utd-cup-details'));}
+  const sig=JSON.stringify(meta);if(el.dataset.meta===sig)return;el.dataset.meta=sig;
+  el.replaceChildren();
+  const icons=['<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>','<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>'];
+  [meta.date,meta.venue].forEach((value,i)=>{
+   const row=document.createElement('div');row.className='utd-cup-meta-row';
+   const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML=icons[i];
+   const label=document.createElement('span');label.className='utd-cup-meta-text';label.textContent=value;label.title=value;
+   row.append(icon,label);
+   if(i===1&&meta.type){const type=document.createElement('span');type.className='utd-cup-venue-type';type.textContent=meta.type;row.append(type);}
+   el.append(row);
+  });
+ }
+ function copyCups(){
+  if(!active()){clearCups();return;}
+  const source=panel.querySelector('.nmc-pcwrap');
+  if(source){
+   const entries=[...source.querySelectorAll(':scope > .nmc-pc-item')].sort((a,b)=>Number(b.dataset.cup==='mmbelwaCup')-Number(a.dataset.cup==='mmbelwaCup'));
+   const html=entries.map(e=>e.outerHTML).join('');
+   const key=JSON.stringify([ko(),html]);
+   if(key!==lastCups){
+    lastCups=key;cards.innerHTML=html;
+    for(const card of cards.children){
+     // Avoid duplicated IDs from pending-opponent components in the hidden source.
+     for(const el of card.querySelectorAll('[id]'))el.removeAttribute('id');
+     const details=document.createElement('div');details.className='utd-cup-details';details.setAttribute('aria-hidden','true');details.textContent=ko()?'대회 보기 ›':'View cup ›';card.append(details);
+    }
+   }
+  }
+  const cups=getDisplayCups();
+  for(const card of cards.children){
+   const cup=cups.find(c=>c.id===card.dataset.cup);
+   if(cup)renderCupMeta(card,cupMeta(cup));
+  }
+  if(typeof nmcSyncCupLiveStates==='function')nmcSyncCupLiveStates(cards);
+ }
+ function size(){
+  resizeFrame=0;if(!active())return;fitHeadline();
+  const top=lower.getBoundingClientRect().top+window.scrollY;
+  // Viewport budget; retain usable content if the live/expanded hero needs
+  // additional room or the window is unusually short. Never lock page scrolling.
+  const min=innerHeight<=800?294:340;
+  const available=Math.max(min,Math.floor(innerHeight-top-12));
+  const value=available+'px';
+  if(lower.style.getPropertyValue('--utd-home-lower-height')!==value)lower.style.setProperty('--utd-home-lower-height',value);
+  const ph=(promo&&!promo.hidden?promo.getBoundingClientRect().height:0)+'px';
+  if(mini.style.getPropertyValue('--utd-promo-height')!==ph)mini.style.setProperty('--utd-promo-height',ph);
+ }
+ function requestSize(){if(!resizeFrame)resizeFrame=requestAnimationFrame(size);}
+ const original=nmsSyncPanelLive;
+ nmsSyncPanelLive=function(){copyCups();const result=original.apply(this,arguments);copyCups();requestSize();return result;};
+ const originalNews=typeof syncChitekoNavigation==='function'?syncChitekoNavigation:null;
+ if(originalNews)syncChitekoNavigation=function(){const result=originalNews.apply(this,arguments);syncNews();return result;};
+ function sync(){
+  const on=active(),was=document.body.classList.contains('utd-wide-home');
+  if(on!==was)document.body.classList.toggle('utd-wide-home',on);
+  if(!on){clearCups();stop();mini.removeAttribute('tabindex');mini.removeAttribute('role');mini.removeAttribute('aria-label');return;}
+  mini.tabIndex=0;mini.setAttribute('role','region');mini.setAttribute('aria-label',ko()?'리그 순위표 스크롤 영역':'Scrollable league standings');
+  if(!was&&typeof renderCupHeroPanel==='function'&&!panel.querySelector('.nmc-pcwrap'))renderCupHeroPanel();
+  copyCups();syncNews();requestSize();
+ }
+ new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
+ new MutationObserver(sync).observe(rank,{attributes:true,attributeFilter:['style']});
+ new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
+ const resize=new ResizeObserver(requestSize);
+ for(const e of [$('nmHero'),rank.querySelector(':scope > .home-matches-row'),promo])if(e)resize.observe(e);
+ mq.addEventListener?.('change',sync);reduced.addEventListener?.('change',schedule);
+ window.addEventListener('resize',requestSize);window.addEventListener('focus',sync);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else sync();});
+ headline.addEventListener('mouseenter',stop);headline.addEventListener('mouseleave',schedule);
+ headline.addEventListener('focusin',stop);headline.addEventListener('focusout',()=>setTimeout(schedule,0));
+ // Local feed only; no new remote requests.
+ setInterval(()=>{if(!document.hidden&&active())syncNews();},60000);
+ sync();
 },{once:true});
 </script>
 <script>
