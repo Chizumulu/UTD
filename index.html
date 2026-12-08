@@ -32,7 +32,7 @@
   window.ASSET_VERSIONS = {
     style: '083',
     data: '020',
-    app: '081',
+    app: '082',
     chitekoNews: '073',
     report: '003',
     archive: '200',
@@ -410,6 +410,23 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  @keyframes ue-sheet-enter{from{transform:translateY(100%)}to{transform:translateY(0)}}
  @media(prefers-reduced-motion:reduce){.ue-mobile-sheet[open]{animation:none!important}}
 }
+</style>
+
+<style id="utdCupClubRecordStyles">
+.cup-club-record{box-sizing:border-box;margin:12px 0;padding:14px 12px;border:1px solid var(--color-border-light,#d4dcd6);border-radius:10px;background:var(--color-surface,#fff);color:var(--color-text-darkest,#17251e)}
+.cup-club-record-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.cup-club-record-head h3{font-size:14px;line-height:1.4;margin:0;font-weight:700}
+.cup-club-record-head span,.cup-club-record p{font-size:11px;line-height:1.5;color:var(--color-text-muted,#66746b)}
+.cup-club-record-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;gap:0}
+.cup-club-record-grid>div{min-width:0;display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:4px;padding:4px 2px}
+.cup-club-record-grid>div+div{border-inline-start:1px solid var(--color-border-light,#d4dcd6)}
+.cup-club-record-grid dt{font-size:11px;line-height:1.3;white-space:nowrap;color:var(--color-text-muted,#66746b)}
+.cup-club-record-grid dd{margin:0;font-size:clamp(17px,4.7vw,25px);font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cup-club-record-grid [data-tone=win] dd{color:#227b4b}
+.cup-club-record-grid [data-tone=loss] dd{color:#bb4141}
+:root[data-theme=dark] .cup-club-record-grid [data-tone=win] dd{color:#7bd5a2}
+:root[data-theme=dark] .cup-club-record-grid [data-tone=loss] dd{color:#f59b9b}
+.cup-club-record p{margin:8px 0 0}
 </style>
 </head>
 <body>
