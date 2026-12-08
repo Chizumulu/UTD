@@ -20,7 +20,7 @@ const COMPETITIONS = {
 const HOUR = 60 * 60 * 1000;
 const MAX_AGE = 24 * HOUR;
 const RETRY_AFTER = 20 * 60 * 1000;
-const RUN_START_TIMEOUT = HOUR;
+const RUN_START_TIMEOUT = 30 * 60 * 1000;
 const MAX_ATTEMPTS = 3;
 const MAX_BYTES = 4 * 1024 * 1024;
 const FINAL = /^(?:full[_ -]?time|ft|finished|final|ended|completed|match[_ -]?ended)$/i;
@@ -90,12 +90,12 @@ async function syncCompetition(cup, evidence, env, requestGitHub, now, report) {
   const done = (ok, reason, details = {}) => report(ok, reason, {cup, ...details});
   const observed = await Promise.all(Array.from(evidence, async ([value, time]) => [await sha256(value), time]));
 
+  let stateChanged = false;
   if (state.pending) {
     const pending = state.pending;
     if (now - pending.at < 10 * 60 * 1000) return done(true, 'retry_cooldown', {evidenceHash: pending.id});
     const result = await checkRun(config, pending, requestGitHub, now);
-    if (result.reason === 'workflow_status_failed' || result.reason === 'workflow_pending' ||
-        result.reason === 'workflow_not_seen' && pending.accepted) {
+    if (['workflow_status_failed', 'workflow_pending', 'workflow_not_seen'].includes(result.reason)) {
       return done(result.reason !== 'workflow_status_failed', result.reason, {evidenceHash: pending.id, status: result.status});
     }
     if (result.reason !== 'workflow_succeeded' && now - pending.at < RETRY_AFTER) {
@@ -107,30 +107,35 @@ async function syncCompetition(cup, evidence, env, requestGitHub, now, report) {
       for (const id of Object.keys(state.done)) {
         if (now - state.done[id] > MAX_AGE) delete state.done[id];
       }
-      await save();
-      if (result.reason !== 'workflow_succeeded') return done(false, 'retry_exhausted', {evidenceHash: pending.id});
+      if (result.reason !== 'workflow_succeeded') {
+        await save();
+        return done(false, 'retry_exhausted', {evidenceHash: pending.id});
+      }
+      stateChanged = true;
       done(true, 'workflow_succeeded', {evidenceHash: pending.id});
     }
   }
 
   if (!state.pending) {
     const next = observed.filter(([id]) => !Object.hasOwn(state.done, id)).sort(([a], [b]) => a.localeCompare(b));
-    if (!next.length) return done(true, observed.length ? 'already_processed' : 'no_recent_final_evidence');
+    if (!next.length) {
+      if (stateChanged) await save();
+      return done(true, observed.length ? 'already_processed' : 'no_recent_final_evidence');
+    }
     state.pending = {id: await sha256(JSON.stringify(next.map(([id]) => id))), evidence: next, attempts: 0};
   }
 
   const pending = state.pending;
   pending.at = now;
   pending.attempts++;
-  pending.accepted = false;
+  // Persist once before POST so a transport failure can be reconciled by run
+  // title on the next tick without writing the same Workers KV key twice.
   await save();
   const response = await requestGitHub('/dispatches', {
     method: 'POST',
     body: JSON.stringify({event_type: config.event, client_payload: {evidenceHash: pending.id}})
   });
   if (!response.ok) return done(false, 'github_dispatch_failed', {status: response.status, evidenceHash: pending.id});
-  pending.accepted = true;
-  await save();
   return done(true, 'dispatch_accepted', {status: response.status, evidenceHash: pending.id, candidates: pending.evidence.length});
 }
 

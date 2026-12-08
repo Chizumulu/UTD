@@ -24,9 +24,13 @@ test('dispatch evidence recognizes separate cups and rejects live, invalid and c
 });
 
 function harness(initialItems) {
-  const kv = new Map(), posts = [], workflowRuns = new Map();
+  const kv = new Map(), writes = new Set(), posts = [], workflowRuns = new Map();
   const env = {GITHUB_TOKEN: 'test-token', GITHUB_REPOSITORY: 'Chizumulu/UTD',
-    APPROVALS: {get: async key => kv.get(key), put: async (key, value) => kv.set(key, value)}};
+    APPROVALS: {get: async key => kv.get(key), put: async (key, value) => {
+      assert.equal(writes.has(key), false, 'KV permits only one immediate write per key');
+      writes.add(key);
+      kv.set(key, value);
+    }} };
   const state = {items: initialItems, failure: null, apiGets: 0};
   const fetcher = async (url, options) => {
     if (url.startsWith('https://api.chizumulu.net/')) {
@@ -39,7 +43,10 @@ function harness(initialItems) {
     }
     return Response.json({workflow_runs: workflowRuns.get(url.includes('/cup-sync.yml') ? 'fa' : 'mmbelwa') ?? []});
   };
-  const tick = (minutes = 0) => dispatchCupResultsIfDue(env, {now: now + minutes * minute, fetcher, log: () => {}});
+  const tick = (minutes = 0) => {
+    writes.clear();
+    return dispatchCupResultsIfDue(env, {now: now + minutes * minute, fetcher, log: () => {}});
+  };
   function finish(cup, minutes, conclusion) {
     const post = posts.findLast(post => post.event_type === (cup === 'fa' ? 'fa-cup-results-observed' : 'mmbelwa-results-observed'));
     workflowRuns.set(cup, [{display_title: 'Cup auto sync ' + post.client_payload.evidenceHash,
@@ -58,9 +65,8 @@ test('one source read dispatches both cups and workflow success suppresses alrea
   assert.equal(h.posts.length, 2);
   h.finish('mmbelwa', 1, 'success');
   h.finish('fa', 2, 'success');
-  await h.tick(20);
   h.state.items.push(item(741, {...mmbelwa, homeScore: 2}));
-  await h.tick(30);
+  assert.equal((await h.tick(20)).ok, true);
   assert.deepEqual(h.posts.slice(2).map(p => p.event_type), ['mmbelwa-results-observed']);
 });
 
@@ -72,9 +78,10 @@ test('failed workflow and rejected dispatch retry within the same bounded batch'
   assert.equal(h.posts.length, 1);
   h.state.failure = 403;
   assert.equal((await h.tick(20)).ok, false);
-  assert.equal((await h.tick(40)).ok, false);
-  assert.equal((await h.tick(60)).ok, false);
-  assert.equal((await h.tick(80)).ok, true);
+  assert.equal((await h.tick(40)).ok, true);
+  assert.equal((await h.tick(50)).ok, false);
+  assert.equal((await h.tick(80)).ok, false);
+  assert.equal((await h.tick(90)).ok, true);
   assert.equal(h.posts.length, 3);
   assert.equal(new Set(h.posts.map(p => p.client_payload.evidenceHash)).size, 1);
 });
