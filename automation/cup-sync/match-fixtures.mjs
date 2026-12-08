@@ -12,10 +12,10 @@ export function normalizeTeam(value) {
 const cupSignal = /(?:\bpresidential[\s_-]*fa[\s_-]*cup\b|#PresidentialFACupPlayOffs\b)/i;
 const cupCode = /^(?:presidential_fa_cup|fam_presidential_fa_cup|fa_cup_presidential)$/i;
 const leagueSignal = /#(?:cinrfaleagueone|nrfadivisionleague2)\b|\bnrfa\s+(?:division\s+)?league\s*(?:one|two|1|2)\b/i;
-function eligible(item, m) {
+export function hasFaCupEvidence(item, m) {
   const s = item.structured;
   const codes = [s?.competition?.code,m.competitionCode].filter(Boolean);
-  if (s?.competition?.conflict || codes.some(c=>!cupCode.test(c))) return false;
+  if (s?.competition?.conflict || m.competitionConflict || codes.some(c=>!cupCode.test(c))) return false;
   const raw = item.latestObservation?.text ?? '';
   if (leagueSignal.test(raw) || /\bm['’]?mbelwa[\s_-]*cup\b/i.test(raw)) return false;
   return codes.some(c=>cupCode.test(c)) || cupSignal.test(m.competition ?? '') || cupSignal.test(raw);
@@ -61,7 +61,7 @@ export function matchCupItems(items, cup) {
       if (!m || typeof m !== 'object') continue;
       const source=item.rawUpdateId, index=m.index;
       const skip=reason=>skipped.push({source,index,reason});
-      if (!eligible(item,m)) { skip('not_fa_cup_or_conflict'); continue; }
+      if (!hasFaCupEvidence(item,m)) { skip('not_fa_cup_or_conflict'); continue; }
       const h=normalizeTeam(m.homeTeam), a=normalizeTeam(m.awayTeam);
       if (!h||!a||h===a) { skip('missing_or_invalid_teams'); continue; }
       const rk=roundKey(m.roundText), region=regionKey([m.roundText,m.competitionGroupText,m.competition].join(' '));

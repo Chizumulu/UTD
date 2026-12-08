@@ -1,46 +1,90 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recentFinalEvidence,dispatchMmbelwaResultsIfDue} from './worker-result-dispatch.mjs';
+import {recentFinalEvidence, dispatchCupResultsIfDue} from './worker-result-dispatch.mjs';
 
-const now=Date.parse('2026-12-08T15:00:00Z');
-const row={homeTeam:'Sonda United FC',awayTeam:'Mafu Stars FC',status:'full_time',homeScore:2,awayScore:1};
-const item=(match=row,ts=now,code='NRFA Mmbelwa Cup')=>({rawUpdateId:'test',sourceTimestamp:new Date(ts).toISOString(),structured:{competition:{name:code},matches:[match]}});
-test('fresh cup final only; ignore other cups, live, stale and invalid scores',()=>{
- assert.equal(recentFinalEvidence([item(),item(),item({...row,status:'live'}),item(row,now-13*3600000),item(row,now,'Presidential FA Cup'),item({...row,homeScore:null})],now).length,1);
-});
-test('draw evidence triggers verification rather than inventing winner',()=>{
- assert.equal(recentFinalEvidence([item({...row,homeScore:1})],now).length,1);
-});
-function harness(items,status=204){
- const kv=new Map(),calls=[];
- const env={GITHUB_TOKEN:'test-token',GITHUB_REPOSITORY:'Chizumulu/UTD',APPROVALS:{get:async k=>kv.get(k),put:async(k,v)=>kv.set(k,v)}};
- const fetcher=async(url,options)=>{calls.push({url,options});return url.includes('api.chizumulu.net')?Response.json({items}):new Response(null,{status});};
- const run=(at=now)=>dispatchMmbelwaResultsIfDue(env,{now:at,fetcher,log:()=>{}});
- return {env,calls,run,kv};
+const now = Date.parse('2026-12-08T15:20:00Z');
+const minute = 60000;
+const mmbelwa = {homeTeam: 'Sonda United FC', awayTeam: 'MAFU Stars FC', status: 'full_time', homeScore: 1, awayScore: 2};
+const fa = {homeTeam: 'Brazil Vuwa', awayTeam: 'Blue Sport', status: 'full_time', homeScore: 3, awayScore: 3};
+function item(id, match = mmbelwa, code = 'nrfa_mmbelwa_cup', text = '', time = now) {
+  return {rawUpdateId: id, sourceTimestamp: new Date(time).toISOString(), latestObservation: {text},
+    structured: {competition: {code}, matches: [match]}};
 }
-test('dispatches only signal, deduplicates, and bounds same-evidence retry',async()=>{
- const h=harness([item()]);
- assert.equal((await h.run()).reason,'dispatch_accepted');
- assert.equal((await h.run(now+10*60000)).reason,'duplicate_or_retry_cooldown');
- assert.equal((await h.run(now+40*60000)).reason,'dispatch_accepted');
- assert.equal((await h.run(now+80*60000)).reason,'duplicate_or_retry_cooldown');
- const posts=h.calls.filter(c=>c.options.method==='POST');
- assert.equal(posts.length,2);
- const body=JSON.parse(posts[0].options.body);
- assert.equal(body.event_type,'mmbelwa-results-observed');
- assert.deepEqual(Object.keys(body.client_payload),['evidenceHash']);
+
+test('dispatch evidence recognizes separate cups and rejects live, invalid and cross-competition rows', () => {
+  const evidence = recentFinalEvidence([
+    item(740), item(740), item(1, {...mmbelwa, status: 'live'}), item(2, {...mmbelwa, homeScore: null}),
+    item(3, mmbelwa, 'nrfa_mmbelwa_cup', '', now - 25 * 60 * minute),
+    item(4, fa, 'nrfa_league_one', '#PresidentialFACupPlayOffs'),
+    item(5, fa, 'nrfa_mmbelwa_cup', '#PresidentialFACupPlayOffs'),
+    item(732, fa, null, 'Penalties: 2-4\n#PresidentialFACupPlayOffs')
+  ], now);
+  assert.equal(evidence.mmbelwa.size, 1);
+  assert.equal(evidence.fa.size, 1);
 });
-test('no finals and kill switch never dispatch',async()=>{
- const h=harness([item({...row,status:'live'})]);
- assert.equal((await h.run()).reason,'no_recent_final_evidence');
- h.env.MMBELWA_RESULT_DISPATCH_ENABLED='false';
- assert.equal((await h.run()).reason,'disabled');
- assert.equal(h.calls.length,1);assert.equal(h.kv.size,0);
+
+function harness(initialItems) {
+  const kv = new Map(), posts = [], workflowRuns = new Map();
+  const env = {GITHUB_TOKEN: 'test-token', GITHUB_REPOSITORY: 'Chizumulu/UTD',
+    APPROVALS: {get: async key => kv.get(key), put: async (key, value) => kv.set(key, value)}};
+  const state = {items: initialItems, failure: null, apiGets: 0};
+  const fetcher = async (url, options) => {
+    if (url.startsWith('https://api.chizumulu.net/')) {
+      state.apiGets++;
+      return Response.json({items: state.items});
+    }
+    if (options.method === 'POST') {
+      posts.push(JSON.parse(options.body));
+      return new Response(null, {status: state.failure ?? 204});
+    }
+    return Response.json({workflow_runs: workflowRuns.get(url.includes('/cup-sync.yml') ? 'fa' : 'mmbelwa') ?? []});
+  };
+  const tick = (minutes = 0) => dispatchCupResultsIfDue(env, {now: now + minutes * minute, fetcher, log: () => {}});
+  function finish(cup, minutes, conclusion) {
+    const post = posts.findLast(post => post.event_type === (cup === 'fa' ? 'fa-cup-results-observed' : 'mmbelwa-results-observed'));
+    workflowRuns.set(cup, [{display_title: 'Cup auto sync ' + post.client_payload.evidenceHash,
+      created_at: new Date(now + minutes * minute).toISOString(), status: 'completed', conclusion}]);
+  }
+  return {env, state, posts, finish, tick};
+}
+
+test('one source read dispatches both cups and workflow success suppresses already processed evidence', async () => {
+  const h = harness([item(740), item(732, fa, null, '#PresidentialFACupPlayOffs')]);
+  assert.equal((await h.tick()).ok, true);
+  assert.equal(h.state.apiGets, 1);
+  assert.deepEqual(h.posts.map(p => p.event_type).sort(), ['fa-cup-results-observed', 'mmbelwa-results-observed']);
+  assert.deepEqual(Object.keys(h.posts[0].client_payload), ['evidenceHash']);
+  await h.tick(10);
+  assert.equal(h.posts.length, 2);
+  h.finish('mmbelwa', 1, 'success');
+  h.finish('fa', 2, 'success');
+  await h.tick(20);
+  h.state.items.push(item(741, {...mmbelwa, homeScore: 2}));
+  await h.tick(30);
+  assert.deepEqual(h.posts.slice(2).map(p => p.event_type), ['mmbelwa-results-observed']);
 });
-test('failed dispatch does not claim publication and remains bounded',async()=>{
- const h=harness([item()],403);
- assert.equal((await h.run()).ok,false);
- assert.equal((await h.run(now+10*60000)).reason,'duplicate_or_retry_cooldown');
- assert.equal((await h.run(now+40*60000)).ok,false);
- assert.equal((await h.run(now+80*60000)).reason,'duplicate_or_retry_cooldown');
+
+test('failed workflow and rejected dispatch retry within the same bounded batch', async () => {
+  const h = harness([item(740)]);
+  await h.tick();
+  h.finish('mmbelwa', 1, 'failure');
+  await h.tick(10);
+  assert.equal(h.posts.length, 1);
+  h.state.failure = 403;
+  assert.equal((await h.tick(20)).ok, false);
+  assert.equal((await h.tick(40)).ok, false);
+  assert.equal((await h.tick(60)).ok, false);
+  assert.equal((await h.tick(80)).ok, true);
+  assert.equal(h.posts.length, 3);
+  assert.equal(new Set(h.posts.map(p => p.client_payload.evidenceHash)).size, 1);
+});
+
+test('cup switches isolate dispatches and raw shootout evidence changes the signature', async () => {
+  const first = item(732, fa, null, '#PresidentialFACupPlayOffs');
+  const complete = item(732, fa, null, 'Penalties: 2-4\n#PresidentialFACupPlayOffs');
+  assert.notDeepEqual(recentFinalEvidence([first], now).fa, recentFinalEvidence([complete], now).fa);
+  const h = harness([item(740), complete]);
+  h.env.MMBELWA_RESULT_DISPATCH_ENABLED = 'false';
+  await h.tick();
+  assert.deepEqual(h.posts.map(p => p.event_type), ['fa-cup-results-observed']);
 });

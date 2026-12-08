@@ -1,4 +1,5 @@
 name: Publish corroborated Mmbelwa Cup results
+run-name: ${{ github.event_name == 'repository_dispatch' && format('Cup auto sync {0}', github.event.client_payload.evidenceHash) || 'Publish corroborated Mmbelwa Cup results' }}
 on:
   schedule:
     - cron: '7,17,27,37,47,57 * * * *'
