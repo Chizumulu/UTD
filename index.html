@@ -435,28 +435,32 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  body.utd-wide-home #nmHero{grid-template-columns:minmax(0,1fr);margin-top:0}
  /* Restore pre-compact broadcast panel proportions; retain reduced outer
     top margin and compress only the shared preview/weather/action toolbar. */
- body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top){--nmh-row:24px;padding-bottom:4px}
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top){--nmh-row:28px;padding-bottom:4px}
+ /* The broadcast panel extends 16px into the following row via a negative
+    margin. Cancel that overlap rather than hiding toolbar controls under it. */
+ body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-top{margin-bottom:0}
  body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom{height:var(--nmh-row);min-height:var(--nmh-row);margin-top:0;padding-block:0}
  body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmh-bottom > :is(.nms-ha,.match-weather,.nms-action-group){position:static;top:auto;align-self:center;transform:none}
  body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top) > .nmp-card.nmp-merged > .nmp-toggle{height:var(--nmh-row);margin-block:0;padding-block:0}
  body.utd-wide-home #nextMatchStrip.nms-merged:has(> .nmh-top):has(> #nextMatchPreviewCard.is-open){padding-bottom:0}
  body.utd-wide-home #rankView>.home-matches-row .home-match-card{padding:8px 14px 8px;min-width:0;display:flex;flex-direction:column}
- body.utd-wide-home #rankView>.home-matches-row .home-match-card-title{margin-bottom:4px;min-height:22px;display:flex;align-items:center;line-height:1.2}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-card-title{margin-bottom:10px;min-height:22px;display:flex;align-items:center;line-height:1.2}
  body.utd-wide-home #rankView>.home-matches-row .home-match-card--upcoming .home-match-card-title{padding-right:88px}
  body.utd-wide-home #rankView>.home-matches-row .home-match-more-btn{top:8px;right:14px;bottom:auto;height:22px;align-items:center;line-height:1.2}
  body.utd-wide-home #rankView>.home-matches-row .home-match-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;align-items:start}
  body.utd-wide-home #rankView>.home-matches-row .home-match-empty{grid-column:1/-1}
- body.utd-wide-home #rankView>.home-matches-row .home-match-item{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:30px 18px 20px 18px minmax(18px,auto);align-items:center;align-content:start;justify-items:center;gap:2px;padding:2px;min-width:0}
- body.utd-wide-home #rankView>.home-matches-row .home-match-crest.team-logo{grid-row:1;width:26px;height:26px;margin:0;object-fit:contain;align-self:center}
- body.utd-wide-home #rankView>.home-matches-row .home-match-name{grid-row:2;min-width:0;max-width:100%;line-height:1.2}
- body.utd-wide-home #homeRecentStrip .home-match-score{grid-row:3;line-height:1.2}
- body.utd-wide-home #homeRecentStrip .home-match-result{grid-row:4;line-height:1.2}
- body.utd-wide-home #homeUpcomingStrip .home-match-badges{grid-row:3 / span 2;align-self:start;max-width:100%;gap:3px}
- body.utd-wide-home #rankView>.home-matches-row .home-match-date:last-child{grid-row:5;line-height:1.2;text-align:center;max-width:100%}
- /* Penalty results must remain visible without colliding with the round line. */
- body.utd-wide-home #homeRecentStrip .home-match-item:has(.home-match-date:not(:last-child)){grid-template-rows:30px 18px 20px 18px 18px minmax(18px,auto)}
- body.utd-wide-home #homeRecentStrip .home-match-item:has(.home-match-date:not(:last-child)) .home-match-date:not(:last-child){grid-row:5}
- body.utd-wide-home #homeRecentStrip .home-match-item:has(.home-match-date:not(:last-child)) .home-match-date:last-child{grid-row:6}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:34px 18px 24px minmax(18px,auto);align-items:center;align-content:start;justify-items:center;gap:3px 4px;padding:2px;min-width:0}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-crest.team-logo{grid-column:1/-1;grid-row:1;width:30px;height:30px;margin:0;object-fit:contain;align-self:center}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-name{grid-column:1/-1;grid-row:2;min-width:0;max-width:100%;line-height:1.2}
+ body.utd-wide-home #homeRecentStrip .home-match-score{grid-row:3;grid-column:1;justify-self:end;line-height:1.2;white-space:nowrap}
+ body.utd-wide-home #homeRecentStrip .home-match-result{grid-row:3;grid-column:2;justify-self:start;line-height:1.2;padding-inline:5px;white-space:nowrap}
+ body.utd-wide-home #homeUpcomingStrip .home-match-badges{grid-column:1/-1;grid-row:3;align-self:center;max-width:100%;gap:3px}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-date:last-child{grid-column:1/-1;grid-row:4;line-height:1.2;text-align:center;max-width:100%}
+ /* If a shootout exists, reserve its extra row in both strips, without
+    changing the score or dropping the round label. */
+ body.utd-wide-home #rankView>.home-matches-row:has(#homeRecentStrip .home-match-date:not(:last-child)) .home-match-item{grid-template-rows:34px 18px 24px 18px minmax(18px,auto)}
+ body.utd-wide-home #homeRecentStrip .home-match-date:not(:last-child){grid-column:1/-1;grid-row:4}
+ body.utd-wide-home #rankView>.home-matches-row:has(#homeRecentStrip .home-match-date:not(:last-child)) .home-match-date:last-child{grid-row:5}
  body.utd-wide-home #nmHero.nm-hero-live{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}
  body.utd-wide-home #nmHero #nmCupPanel:not(.nmc-live-feed){display:none!important}
  body.utd-wide-home #rankView>.home-matches-row{width:100%;margin:8px 0;gap:12px}
@@ -489,7 +493,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
  body.utd-wide-home #mainMiniTable th,body.utd-wide-home #mainMiniTable td{padding-inline:4px}
  body.utd-wide-home #mainMiniTable .team{overflow-wrap:anywhere}
- body.utd-wide-home .utd-desktop-editorial{display:grid;grid-template-rows:minmax(0,57fr) minmax(0,43fr);min-width:0;min-height:0;gap:10px}
+ body.utd-wide-home .utd-desktop-editorial{display:grid;grid-template-rows:minmax(0,1fr) minmax(164px,43%);min-width:0;min-height:0;gap:10px}
  .utd-desktop-news{min-width:0;min-height:0;padding:10px 14px;background:var(--color-surface);border-radius:var(--radius-xl);box-shadow:var(--card-shadow);display:flex;flex-direction:column;gap:6px}
  .utd-desktop-news-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
  .utd-desktop-news-head h2{font-size:var(--fs-md);margin:0;color:var(--color-text-darkest)}
@@ -514,34 +518,34 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  .utd-desktop-cups .nmc-pc-item::before,.utd-desktop-cups .nmc-pc-item::after{content:none}
  .utd-desktop-cups .nmc-pc-head{display:contents}
  .utd-desktop-cups .nmc-pc-head .nmc-logo{grid-column:1;grid-row:1 / span 2;align-self:center;justify-self:start;width:48px;height:48px;flex:none;object-fit:contain}
- .utd-desktop-cups .nmc-pc-head b{grid-column:2;grid-row:1;align-self:end;font-size:15px;font-weight:700;overflow-wrap:anywhere;color:var(--color-text-darkest);line-height:1.2}
+ .utd-desktop-cups .nmc-pc-head b{grid-column:2;grid-row:1;align-self:end;font-size:16px;font-weight:700;overflow-wrap:anywhere;color:var(--color-text-darkest);line-height:1.2}
  .utd-desktop-cups .nmc-pc-head .nmc-sep{display:none}
- .utd-desktop-cups .nmc-pc-stage{grid-column:2;grid-row:2;text-align:left;align-self:start;font-size:12px;font-weight:600;color:var(--color-text-muted);line-height:1.2;padding:0}
+ .utd-desktop-cups .nmc-pc-stage{grid-column:2;grid-row:2;text-align:left;align-self:start;font-size:13px;font-weight:600;color:var(--color-text-dark);line-height:1.2;padding:0}
  .utd-desktop-cups .nmc-pc-next{grid-column:1 / -1;grid-row:3;min-width:0;max-width:100%;margin:5px 0 0;padding:5px 0 0;border-top:1px solid var(--color-border-chip);background:transparent;white-space:normal;text-align:left;justify-content:space-between;align-items:center;align-content:start;flex-wrap:wrap;overflow-wrap:anywhere;gap:3px 6px}
- .utd-desktop-cups .nmc-pc-next .nmc-opp,.utd-desktop-cups .nmc-pc-next .nmc-main{white-space:normal;overflow-wrap:anywhere;min-width:0;font-size:clamp(14px,1.15vw,17px);font-weight:750}
- .utd-cup-meta{grid-column:1 / -1;grid-row:4;display:grid;align-content:start;gap:8px;min-width:0;min-height:0;padding-block:2px;color:var(--color-text-muted);font-size:13px;line-height:1.2}
+ .utd-desktop-cups .nmc-pc-next .nmc-opp,.utd-desktop-cups .nmc-pc-next .nmc-main{white-space:normal;overflow-wrap:anywhere;min-width:0;font-size:clamp(16px,1.25vw,18px);font-weight:750}
+ .utd-cup-meta{grid-column:1 / -1;grid-row:4;display:grid;align-content:start;gap:8px;min-width:0;min-height:0;padding-block:2px;color:var(--color-text-dark);font-size:14px;line-height:1.25}
  .utd-cup-meta-row{display:flex;align-items:center;gap:5px;min-width:0}
  .utd-cup-meta-row svg{width:13px;height:13px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
  .utd-cup-meta-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .utd-cup-venue-type{flex:none;color:var(--color-text-muted);font-size:10px}
- .utd-cup-details{grid-column:1 / -1;grid-row:5;align-self:end;font-size:var(--fs-xs);color:var(--color-brand-text);text-align:right;font-weight:600;line-height:1.2}
+ .utd-cup-venue-type{flex:none;color:var(--color-text-dark);font-size:12px}
+ .utd-cup-details{grid-column:1 / -1;grid-row:5;align-self:end;font-size:13px;color:var(--color-brand-text);text-align:right;font-weight:600;line-height:1.2}
  .utd-desktop-cups .nmc-pc-item:focus-visible,#desktopHomeHeadline:focus-visible,#mainMiniRankWrap .mini-rank-card:focus-visible{outline:2px solid var(--color-teal);outline-offset:-2px}
 }
 @media(min-width:1200px) and (max-height:800px){
  body.utd-wide-home #rankView>.home-matches-row{margin:6px 0}
- body.utd-wide-home .utd-desktop-editorial{grid-template-rows:minmax(0,58fr) minmax(0,42fr);gap:8px}
+ body.utd-wide-home .utd-desktop-editorial{grid-template-rows:minmax(0,1fr) minmax(145px,42%);gap:8px}
  .utd-desktop-news{padding:7px 10px;gap:3px}
  #desktopHomeHeadline{height:38px;min-height:38px;padding:5px 9px 9px}
  #desktopHomeNewsItems a,#desktopHomeNewsItems p{font-size:var(--fs-xs);min-height:18px;padding:1px 0}
   .utd-desktop-cups .nmc-pc-item{grid-template-columns:36px minmax(0,1fr);grid-template-rows:18px 18px auto auto minmax(0,1fr);gap:1px 7px;padding:6px 9px 4px}
  .utd-desktop-cups .nmc-pc-head .nmc-logo{width:36px;height:36px}
- .utd-desktop-cups .nmc-pc-head b{font-size:13px}
- .utd-desktop-cups .nmc-pc-stage{font-size:11px}
- .utd-desktop-cups .nmc-pc-next .nmc-opp,.utd-desktop-cups .nmc-pc-next .nmc-main{font-size:14px}
+ .utd-desktop-cups .nmc-pc-head b{font-size:15px}
+ .utd-desktop-cups .nmc-pc-stage{font-size:12px}
+ .utd-desktop-cups .nmc-pc-next .nmc-opp,.utd-desktop-cups .nmc-pc-next .nmc-main{font-size:16px}
  .utd-desktop-cups .nmc-pc-next{margin-top:3px;padding-top:3px}
- .utd-cup-meta{gap:5px;padding-block:1px;font-size:11px}
+ .utd-cup-meta{gap:5px;padding-block:1px;font-size:13px}
  .utd-cup-meta-row svg{width:11px;height:11px}
- .utd-cup-venue-type{font-size:9px}
+ .utd-cup-venue-type{font-size:11px}
 }
 @media(min-width:1200px) and (prefers-reduced-motion:reduce){
  body.utd-wide-home #nmHero{transition:none}
