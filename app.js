@@ -6482,7 +6482,96 @@
     return squadData.find(p => p.number === st.number) || null;
   }
 
-  function nmpLineupHtml(nm) {
+  // Use only identifiable, completed matches with a recorded full starting XI.
+  function nmpLineupHistory(nm) {
+    const rows = [];
+    const played = m => m && !m.postponed && !m.forfeit && !m.cancelled && !m.canceled &&
+      Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore);
+    const add = (id, date, lineup, labelKo, labelEn) => {
+      if (!lineup || !Array.isArray(lineup.starters) || lineup.starters.length !== 11 ||
+          new Set(lineup.starters.map(p => String(p.statKey || p.number))).size !== 11 ||
+          !lineup.starters.every(p => Number.isInteger(p.number) && typeof p.pos === 'string') ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(date || '') ||
+          (nm?.kickoffDate && date >= nm.kickoffDate) || rows.some(r => r.id === id)) return;
+      rows.push({id,date,lineup,labelKo,labelEn});
+    };
+    for (const [key,lu] of Object.entries(typeof matchLineups === 'undefined' ? {} : matchLineups)) {
+      const m = findOurLineupMatch(key,lu);
+      if (!played(m)) continue;
+      const week = parseInt(key.replace('round',''),10);
+      add('league:'+key,m.kickoffDate,lu,wkKo(week),wkEn(week,'WK',' '));
+    }
+    const manual = collectCupAnalysisLineups(collectClubCupFixtures(),'Chizumulu United FC');
+    getDisplayCups().forEach((cup,ci) => (cup.rounds || []).forEach((round,ri) =>
+      (round.matches || []).forEach((m,mi) => {
+        if (!played(m) || (!isMyTeamName(m.home,m.homeKo) && !isMyTeamName(m.away,m.awayKo))) return;
+        const key = 'cup-'+ci+'-'+ri+'-'+mi;
+        const lu = manual[key] || cupAnnouncedLineup(m,cup.id,true);
+        add(cup.id+':'+(m.id || key),m.date,lu,
+          [cup.chipKo || cup.nameKo,round.labelKo].filter(Boolean).join(' '),
+          [cup.chipEn || cup.nameEn,round.labelEn].filter(Boolean).join(' '));
+      })));
+    return rows.sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id)).slice(0,5);
+  }
+
+  function nmpPredictLineup(history,squad) {
+    const recent = history.slice(0,5);
+    if (!recent.length) return null;
+    const weights = [8,5,3,2,1];
+    const formations = new Map();
+    const validShape = lu => lu.formation && lu.starters.every(p=>PITCH_COORDS[p.pos]) &&
+      new Set(lu.starters.map(p=>p.pos)).size===11;
+    for (const [i,row] of recent.entries()) {
+      const lu = row.lineup;
+      if (validShape(lu)) formations.set(lu.formation,(formations.get(lu.formation)||0)+weights[i]+(i===0?5:0));
+    }
+    const active = new Map(squad.filter(p=>Number.isInteger(p.number) &&
+      !['released','terminated','transferred','inactive'].includes(p.status)).map(p=>[p.number,p]));
+    const eligible = p=>!/^F\d+$/.test(String(p.statKey||''))&&active.has(p.number);
+    for (const [formation] of [...formations].sort((a,b)=>b[1]-a[1])) {
+      const anchor = recent.find(row=>row.lineup.formation===formation&&validShape(row.lineup));
+      const slots = anchor.lineup.starters.map(p=>p.pos);
+      const candidates = new Map();
+      for (const [i,row] of recent.entries()) for (const p of row.lineup.starters) {
+        if (!eligible(p)) continue;
+        const rec = candidates.get(p.number)||{player:active.get(p.number),scores:{},starts:0,minutes:0};
+        rec.starts += weights[i];
+        if (slots.includes(p.pos)) rec.scores[p.pos]=(rec.scores[p.pos]||0)+weights[i]*(row.lineup.formation===formation?2:1);
+        // Missing substitution information is not proof of 90 minutes.
+        const out = String(p.outMin??'').match(/^(\d{1,3})'?$/);
+        if (out&&Number(out[1])<=120) rec.minutes+=weights[i]*Number(out[1])/120;
+        candidates.set(p.number,rec);
+      }
+      // Maximum-weight assignment; never duplicate a player or invent a position.
+      let states=new Map([[0,{score:0,players:[]}]]);
+      for (const rec of candidates.values()) {
+        const next=new Map(states);
+        for (const [mask,state] of states) for (const [i,pos] of slots.entries()) {
+          if ((mask&(1<<i))||!rec.scores[pos]) continue;
+          const newMask=mask|(1<<i),score=state.score+rec.scores[pos]+rec.starts*.12+rec.minutes*.02;
+          if (!next.has(newMask)||score>next.get(newMask).score)
+            next.set(newMask,{score,players:[...state.players,{...rec.player,pos}]});
+        }
+        states=next;
+      }
+      const full=states.get((1<<slots.length)-1);
+      if (!full) continue;
+      const starters=slots.map(pos=>full.players.find(p=>p.pos===pos));
+      const captain=starters.find(p=>p.isCaptain)||starters.find(p=>p.isViceCaptain)||
+        starters.find(p=>anchor.lineup.starters.some(a=>a.number===p.number&&a.captain));
+      return {formation,starters:starters.map(p=>({...p,captain:p===captain})),anchor,fallback:false};
+    }
+    const fallback=recent.find(row=>row.lineup.starters.every(eligible));
+    return fallback?{...fallback.lineup,anchor:fallback,fallback:true}:null;
+  }
+
+  function nmpOfficialLineup(nm) {
+    if (nm?.comp === 'cup') {
+      const cup=getDisplayCups().find(c=>c.id===nm.cupId);
+      const fixture=cup?.rounds?.[nm.cupRoundIndex]?.matches?.[nm.cupMatchIndex];
+      if (!fixture||fixture.date!==nm.kickoffDate||fixture.home!==nm.homeEn||fixture.away!==nm.awayEn) return null;
+      return cupAnnouncedLineup(fixture,cup.id);
+    }
     const roundKey = nm && nm.roundKey;
     const officialMap = (typeof upcomingMatchLineups !== 'undefined' && upcomingMatchLineups)
       ? upcomingMatchLineups : {};
@@ -6511,41 +6600,31 @@
       Array.isArray(officialCandidate.starters) && officialCandidate.starters.length === 11
       ? officialCandidate : null;
 
-    let lastKey = null;
-    let last = null;
-    let recentKeys = [];
-    if (official) {
-      lastKey = roundKey;
-      last = official;
-    } else {
-      if (typeof matchLineups === 'undefined') return '';
-      const keys = Object.keys(matchLineups)
-        .filter(k => matchLineups[k] && Array.isArray(matchLineups[k].starters) && matchLineups[k].starters.length)
-        .sort((x, y) => parseInt(x.replace('round', ''), 10) - parseInt(y.replace('round', ''), 10));
-      if (!keys.length) return '';
-      lastKey = keys[keys.length - 1];
-      last = matchLineups[lastKey];
-      recentKeys = keys.slice(-5);
-    }
+    return official;
+  }
 
-    const keyOf = s => s.statKey || s.number;
-    const weekNum = parseInt(String(lastKey).replace('round', ''), 10);
-    const weekTxt = isKorean ? wkKo(weekNum) : wkEn(weekNum, 'WK', ' ');
+  function nmpLineupHtml(nm) {
+    const official=nmpOfficialLineup(nm);
+    const recent=official?[]:nmpLineupHistory(nm);
+    const predicted=official?null:nmpPredictLineup(recent,squadData);
+    const last=official||predicted;
+    if (!last) return '';
+    const keyOf=s=>s.statKey||s.number;
     const positions = last.starters.map(s => s.pos);
     const canField = positions.every(p => PITCH_COORDS[p]) && new Set(positions).size === positions.length;
 
     const nameOf = (st, sq) => nmpFirstName(isKorean
       ? (st.nameKo || (sq && sq.nameKo))
       : ((sq && sq.nameEn) || st.nameEn || st.nameKo));
-    const startsOf = (st) => recentKeys.filter(k => matchLineups[k].starters.some(s => keyOf(s) === keyOf(st))).length;
-    const showCnt = !official && recentKeys.length >= 2;
+    const startsOf = st => recent.filter(row => row.lineup.starters.some(s => keyOf(s) === keyOf(st))).length;
+    const showCnt = !official && recent.length >= 1;
 
     let body;
     if (canField) {
       body = `<div class="nmp-pitch">${last.starters.map(st => {
         const sq = nmpLookupPlayer(st);
         const [x, y] = PITCH_COORDS[st.pos];
-        const cnt = showCnt ? `<span class="nmp-slot-cnt">${startsOf(st)}/${recentKeys.length}</span>` : '';
+        const cnt = showCnt ? `<span class="nmp-slot-cnt">${startsOf(st)}/${recent.length}</span>` : '';
         return `
           <button type="button" class="nmp-slot lineup-squad-link" data-player-number="${keyOf(st)}" style="left:${x}%;top:${y}%">
             <span class="nmp-slot-dot">${st.number != null ? st.number : ''}${st.captain ? '<i class="nmp-slot-cap">C</i>' : ''}</span>
@@ -6561,14 +6640,14 @@
     }
 
     const note = isKorean
-      ? `숫자는 최근 ${recentKeys.length}경기 중 선발 횟수예요. 부상·징계는 반영되지 않아요.`
-      : `Numbers = starts in the last ${recentKeys.length} matches. Injuries and suspensions aren't factored in.`;
+      ? `리그·컵 최근 선발 기록 ${recent.length}경기 기준. 숫자는 선발 횟수이며 부상·징계는 미반영입니다.`
+      : `Based on ${recent.length} recorded league/cup XIs. Numbers show starts; injuries and suspensions are not included.`;
     const updatedAt = official && (official.updatedAt || official.updatedAtLabel)
       ? String(official.updatedAtLabel || official.updatedAt)
       : '';
     const officialSub = official
       ? (updatedAt ? `${last.formation || ''} · ${updatedAt}` : (last.formation || (isKorean ? '공식 발표' : 'Official')))
-      : `${last.formation || ''} · ${weekTxt} ${isKorean ? '선발 기준' : 'starters'}`;
+      : `${last.formation || ''} · ${predicted.fallback ? (isKorean ? '최근 실제 선발 참고' : 'Last recorded XI') : (isKorean ? '최근 경기 가중 예측' : 'Recent-match weighted XI')}`;
     return `
       <div class="nmp-sec${official ? ' is-official-lineup' : ''}">
         <div class="nmp-sec-title">
@@ -6578,7 +6657,7 @@
         </div>
         ${body}
         ${official ? announcedBenchHtml(official) : ''}
-        <div class="nmp-note">${showCnt ? note : ''}</div>
+        <div class="nmp-note">${showCnt ? note + ' ' + (isKorean ? '최근 기준: ' : 'Latest basis: ') + escapeHtml((isKorean ? predicted.anchor.labelKo : predicted.anchor.labelEn) + ' · ' + predicted.anchor.date) : ''}</div>
       </div>`;
   }
 
@@ -7216,11 +7295,13 @@
       const info = getMyRankedTeam();
       if (!info) { el.innerHTML = ''; return; }
       const t = info.team;
-      const nm = computeNextMatchPreview(t.nameEn, t.nameKo);
-      if (!nm) { el.innerHTML = ''; return; }   // 남은 예정 경기가 없으면 카드를 숨깁니다
+      const leaguePreview = computeNextMatchPreview(t.nameEn, t.nameKo);
+      const primary = pickNextMatchesForStrip(t).primary;
+      const nm = primary?.comp === 'cup' ? primary : leaguePreview;
+      if (!nm) { el.innerHTML = ''; return; }
 
       const weekNum = parseInt(String(nm.roundKey).replace('round', ''), 10);
-      const weekTxt = isKorean ? wkKo(weekNum) : wkEn(weekNum, 'WK', ' ');
+      const weekTxt = nm.comp === 'cup' ? cupLiveRoundLabel(nm) : (isKorean ? wkKo(weekNum) : wkEn(weekNum, 'WK', ' '));
 
       let headHtml;
       let sixNoteHtml = '';
@@ -7242,10 +7323,10 @@
           ? Math.max(0, Math.round((kstMidnightUTCMillis(kickoffMs) - kstMidnightUTCMillis(Date.now())) / 86400000))
           : null;
         const ddayTxt = daysLeft === null ? '' : (daysLeft === 0 ? 'D-DAY' : `D-${daysLeft}`);
-        const sixInfo = sixPointerInfo(t.nameEn, nm.oppEn);
+        const sixInfo = nm.comp === 'cup' ? null : sixPointerInfo(t.nameEn, nm.oppEn);
         sixNoteHtml = sixInfo ? `<p class="nmp-six-note">${sixNoteText(sixInfo)}</p>` : '';
         const oppName = isKorean ? nm.oppKo : nm.oppEn;
-        const ha = nm.homeAway === 'H' ? (isKorean ? '홈' : 'HOME') : (isKorean ? '원정' : 'AWAY');
+        const ha = nm.venueType === 'neutral' ? (isKorean ? '중립' : 'NEUTRAL') : nm.homeAway === 'H' ? (isKorean ? '홈' : 'HOME') : (isKorean ? '원정' : 'AWAY');
         headHtml = `
           <div class="nmp-head">
             <span class="nmp-title"><span class="nmp-title-full">${isKorean ? '다음 경기 미리보기' : 'Next Match Preview'}</span><span class="nmp-title-short">${isKorean ? '다음경기' : 'Next'}</span></span>
