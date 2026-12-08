@@ -38,7 +38,7 @@ async function recover(store,verify,pending,report,phase){
  }catch(error){report(receiptDiagnostic(error,phase));}
  return null;
 }
-export async function runPublicationCycle({mode='disabled',store,collect,publish,verify,report=()=>{},receiptOnly=false,editorial=null,rollbackHybrid=false,baselineFirst=false}={}){
+export async function runPublicationCycle({mode='disabled',store,collect,publish,verify,report=()=>{},receiptOnly=false,editorial=null,instagram=null,rollbackHybrid=false,baselineFirst=false}={}){
  if(mode==='disabled')return {status:'disabled'};
  if(!['rehearsal','production'].includes(mode)||typeof store?.read!=='function'||typeof store?.commit!=='function'||
   typeof collect!=='function'||typeof publish!=='function'||typeof verify!=='function')throw Error('Explicit rehearsal or production adapters required');
@@ -70,6 +70,12 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
      if(editorial && old.state.sourceCommit && !baselineDue){
       phase='editorial';
       old=await editorial({old,next,store,report});
+     }
+     if(instagram){
+      phase='instagram-editorial';
+      old=await instagram({old,next,store,report});
+     }
+     if((editorial && old.state.sourceCommit && !baselineDue)||instagram){
       next.sequence=old.state.sequence+1;
       phase='stage-feed';
       stageFeed(next,{acceptedAt:next.stage.generatedAt,teams:input.source.leagueData});
