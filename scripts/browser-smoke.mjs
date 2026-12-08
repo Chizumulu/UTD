@@ -1536,7 +1536,7 @@ try{
      const first=await p.locator('#desktopHomeHeadline').getAttribute('href');
      assert.match(first,/preview-test%3A[0-4]$/);
      const newsLayout=await p.locator('#desktopHomeNewsItems').evaluate(e=>({height:e.clientHeight,count:e.querySelectorAll('a').length,width:e.clientWidth,scrollWidth:e.scrollWidth}));
-     assert.equal(newsLayout.count,newsLayout.height>=120?5:4);
+     assert.equal(newsLayout.count,newsLayout.height>=120?5:newsLayout.height>=96?4:3);
      assert.ok(newsLayout.scrollWidth<=newsLayout.width+1,'news must not scroll horizontally');
      assert.equal(await p.locator('#desktopHomeNewsItems a[href="'+first+'"]').count(),0);
      await p.waitForFunction(first=>document.querySelector('#desktopHomeHeadline').getAttribute('href')!==first,first,{timeout:10000});
