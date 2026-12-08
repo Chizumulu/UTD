@@ -237,7 +237,10 @@ try {
   }
   // Real season data: the latest played cup XI must supersede stale league-only history.
   {
-    const page = await browser.newPage({viewport:{width:390,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block'});
+    const page = await browser.newPage({viewport:{width:390,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'});
+    // Use the supported saved dismissal preference; the unrelated welcome sheet
+    // must not interrupt this forecast-only test.
+    await page.addInitScript(()=>localStorage.setItem('nrfa-disclaimer-hide-until',String(Number.MAX_SAFE_INTEGER)));
     await watchNotices(page);
     await page.clock.setFixedTime(new Date('2026-12-08T00:00:00Z'));
     await page.route('https://api.open-meteo.com/**',route=>route.abort());
@@ -268,6 +271,10 @@ try {
     await dismiss(page);
     await page.evaluate(()=>renderNextMatchPreviewCard());
     const preview=page.locator('#nextMatchPreviewCard');
+    assert.match(await preview.locator('.nmp-sec-sub').first().textContent(),/4-4-2/);
+    assert.match(await preview.locator('.nmp-opp-text').textContent(),/칠룸바/);
+    await page.setViewportSize({width:1440,height:900});
+    await page.evaluate(()=>renderNextMatchPreviewCard());
     assert.match(await preview.locator('.nmp-sec-sub').first().textContent(),/4-4-2/);
     assert.match(await preview.locator('.nmp-opp-text').textContent(),/칠룸바/);
     await page.close();
