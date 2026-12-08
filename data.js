@@ -5845,7 +5845,7 @@ function computePoissonGrid(expectedHomeGoals, expectedAwayGoals, maxGoals, rho)
 // Match Prediction 2.0: official form and bounded head-to-head residuals.
 // Keep league standings, simulation and historical calibration inputs unchanged.
 function collectOfficialFormMatches() {
-  const rows = collectPredictionMatches().map(m => ({ ...m, competition: 'league' }));
+  const rows = collectPredictionMatches().map(m => ({ ...m, competition: 'league', recordYear: Number((m.kickoffDate || SEASON_START).slice(0, 4)) }));
   const seen = new Set();
   const normalize = s => String(s || '').toLowerCase().normalize('NFKC').replace(/\bfc\b/g, '').replace(/[^a-z0-9가-힣]/g, '');
   function teamName(en, ko) {
@@ -5856,16 +5856,30 @@ function collectOfficialFormMatches() {
   }
   for (const cup of getCups()) for (const round of cup.rounds || []) for (const m of round.matches || []) {
     if (!m.home || !m.away || m.home.includes(' / ') || m.away.includes(' / ') || m.forfeit || m.postponed || m.cancelled ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(m.date || '') ||
         ![m.homeScore, m.awayScore].every(v => Number.isInteger(v) && v >= 0)) continue;
     const id = JSON.stringify([cup.id, m.id || [round.id || round.labelEn, m.home, m.away, m.date]]);
     if (seen.has(id)) continue;
     seen.add(id);
+    const kickoffDate = /^\d{4}-\d{2}-\d{2}$/.test(m.date || '') ? m.date : undefined;
+    const recordYear = kickoffDate ? Number(kickoffDate.slice(0, 4)) : Number(cup.year);
+    if (!Number.isInteger(recordYear) || recordYear < 1900) continue;
     rows.push({ homeEn: teamName(m.home, m.homeKo), awayEn: teamName(m.away, m.awayKo),
       homeKo: m.homeKo, awayKo: m.awayKo, homeScore: m.homeScore, awayScore: m.awayScore,
-      kickoffDate: m.date, kickoffTime: m.time, competition: cup.id, fixtureId: id, predictionVenue: 'neutral', pso: m.pso });
+      kickoffDate, kickoffTime: kickoffDate ? m.time : undefined, recordYear, competition: cup.id, fixtureId: id, predictionVenue: 'neutral', pso: m.pso });
   }
-  return rows.sort(compareMatchKickoff);
+  // Year-only results are eligible; do not invent a date or assert they are newer than dated results in that year.
+  return rows.sort(compareOfficialRecordOrder);
+}
+
+function compareOfficialRecordOrder(a, b) {
+  return (a.recordYear || 0) - (b.recordYear || 0) || compareMatchKickoff(a, b);
+}
+
+function historicalRecordYear(label) {
+  const full = String(label || '').match(/\b(20\d{2})\b/);
+  if (full) return Number(full[1]);
+  const short = String(label || '').match(/(?:^|\s)(\d{2})(?=\s*시즌|\/\d{2})/);
+  return short ? 2000 + Number(short[1]) : null;
 }
 
 function computeOfficialFormGuide(nameEn, nameKo) {
@@ -5924,13 +5938,15 @@ function computeHeadToHeadAdjustment(strengths, firstEn, secondEn) {
   const history = opponent && computeH2HHistory().find(r => r.nameEn === opponent);
   // Historical notes do not establish the actual venue: treat as neutral.
   const previous = (history?.matches || []).filter(m => ['history', 'upcoming'].includes(m.source) &&
-    /2025[-/](?:20)?26|25\/26/.test(m.comp || '') &&
+    historicalRecordYear(m.comp || m.compEn) !== null &&
     !/몰수|forfeit|walkover/i.test([m.resultText, m.scoreText].join(' ')))
     .map(m => ({ homeEn: club, awayEn: opponent, homeScore: m.myGoals, awayScore: m.oppGoals,
-      competition: 'historical', predictionVenue: 'neutral',
-      historicalWeek: Number((m.comp || '').match(/(\d+)주차/)?.[1] || 0) }))
-    .sort((a,b) => a.historicalWeek - b.historicalWeek);
-  const meetings = previous.concat(rows).slice(-5);
+      competition: 'historical', predictionVenue: 'neutral', recordYear: historicalRecordYear(m.comp || m.compEn),
+      historicalCompetition: String(m.comp || m.compEn || '').replace(/\d+주차|\d+라운드/g, '').trim(),
+      historicalWeek: Number((m.comp || '').match(/(\d+)(?:주차|라운드)/)?.[1] || 0) }))
+    .sort((a,b) => compareOfficialRecordOrder(a,b) || a.historicalCompetition.localeCompare(b.historicalCompetition) || a.historicalWeek - b.historicalWeek);
+  const meetings = previous.concat(rows).sort(compareOfficialRecordOrder).slice(-5);
+  const newestYear = Math.max(0, ...meetings.map(m => m.recordYear || 0));
   let residual = 0, sumWeight = 0, neutralCount = 0;
   for (const [i, m] of meetings.entries()) {
     const firstWasHome = m.homeEn === firstEn;
@@ -5948,7 +5964,8 @@ function computeHeadToHeadAdjustment(strengths, firstEn, secondEn) {
     if (!expected) continue;
     const actualDiff = m.homeScore - m.awayScore;
     const expectedDiff = expected[0] - expected[1];
-    const w = Math.pow(0.75, meetings.length - 1 - i);
+    // Incomplete dates must not imply exact recency across competitions. Year-only meetings in the same year receive equal weight.
+    const w = Math.pow(0.75, newestYear - (m.recordYear || newestYear)) * (m.kickoffDate ? 1 : 0.65);
     residual += w * (firstWasHome ? 1 : -1) * Math.max(-3, Math.min(3, actualDiff - expectedDiff));
     sumWeight += w;
   }
