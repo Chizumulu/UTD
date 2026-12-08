@@ -185,7 +185,29 @@ try {
         }
         if (version === 'before') baseline = comparable;
         else {
-          assert.deepEqual(comparable,baseline);
+          // Prediction and form values intentionally change with Engine 2.0.
+          // Preserve strict parity for unaffected standings and historical records.
+          const stable = list => list.filter(([cls]) => !/^(?:mc-form-dot|mc-ai-|mc-played-note|neutral-prediction|cup-match-prediction)/.test(cls));
+          assert.deepEqual(stable(comparable),stable(baseline));
+          const engine = await page.evaluate(kind => {
+            const club = 'Chizumulu United FC';
+            const cupMatch = kind === 'mbelwa' ? getDisplayCups().find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches||[]).find(m=>m.id==='mmbelwa-r1-14') : null;
+            const names = cupMatch ? [cupMatch.home,cupMatch.away] : [club,kind==='league'?'Euthini Veterans FC':'Chilumba Barracks FC'];
+            const root = document.querySelector('#matchCompareModal');
+            const actual = [...root.querySelectorAll('.mc-form-side')].map(side=>[...side.querySelectorAll('.mc-form-dot')].map(n=>n.className.match(/mc-form-([wdl])\b/)?.[1].toUpperCase()));
+            const expected = names.map(n=>computeOfficialFormGuide(n,leagueData.find(t=>t.nameEn===n)?.nameKo || (cupMatch && (cupMatch.home===n?cupMatch.homeKo:cupMatch.awayKo))).recentForm.map(m=>m.result));
+            const pred = kind === 'fa' ? predictNeutralMatch(...names) : kind === 'league' ? predictSingleMatch(names[0],'',names[1],'') : null;
+            const labels = [...root.querySelectorAll('.mc-ai-prob-label b')].map(n=>n.textContent);
+            const probs = pred ? [pred.homeWinPct,pred.drawPct,pred.awayWinPct] : [];
+            const formatted = probs.map(v=>(kind==='fa'||v<10?v.toFixed(1):Math.round(v))+'%');
+            return {actual,expected,labels,formatted,probs};
+          },competition);
+          assert.deepEqual(engine.actual,engine.expected,'Displayed form must match official form');
+          if(engine.probs.length){
+            assert.ok(engine.probs.every(p=>Number.isFinite(p)&&p>=0&&p<=100));
+            assert.ok(Math.abs(engine.probs.reduce((s,p)=>s+p,0)-100)<1e-8);
+            assert.deepEqual(engine.labels,engine.formatted,'Displayed odds must match prediction engine');
+          }
           console.log('Panel geometry', competition, width, await checkPanel(modal, competition, width));
           const board=modal.locator('.mc-broadcast-board');
           assert.equal(await board.locator('.mc-team-col').count(),2);
