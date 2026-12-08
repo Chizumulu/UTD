@@ -235,6 +235,50 @@ try {
       }
     }
   }
+  // Real season data: the latest played cup XI must supersede stale league-only history.
+  {
+    const page = await browser.newPage({viewport:{width:390,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'});
+    // Use the supported saved dismissal preference; the unrelated welcome sheet
+    // must not interrupt this forecast-only test.
+    await page.addInitScript(()=>localStorage.setItem('nrfa-disclaimer-hide-until',String(Number.MAX_SAFE_INTEGER)));
+    await watchNotices(page);
+    await page.clock.setFixedTime(new Date('2026-12-08T00:00:00Z'));
+    await page.route('https://api.open-meteo.com/**',route=>route.abort());
+    await page.goto(afterUrl+'?lang=ko',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof nmpPredictLineup==='function'&&typeof leagueData!=='undefined');
+    const result=await page.evaluate(()=>{
+      const nm=listMyCupFixtures().find(m=>m.cupId==='faCup2627'&&m.oppEn==='Chilumba Barracks FC');
+      if(!nm) throw new Error('FA fixture missing');
+      const history=nmpLineupHistory(nm);
+      const prediction=nmpPredictLineup(history,squadData);
+      const reduced=nmpPredictLineup(history,squadData.filter(p=>p.number!==21));
+      return {
+        latest:history[0]?.id, dates:history.map(r=>r.date), formation:prediction?.formation,
+        starters:prediction?.starters.map(p=>p.number), reduced:reduced?.starters.map(p=>p.number)||[],
+        official:!!nmpOfficialLineup(nm), html:nmpLineupHtml(nm),
+        noData:nmpPredictLineup([],squadData)
+      };
+    });
+    assert.equal(result.latest,'mmbelwaCup:mmbelwa-r1-14');
+    assert.equal(result.formation,'4-4-2');
+    assert.equal(new Set(result.starters).size,11);
+    assert.ok(result.starters.includes(21),'Recent signing should be included on observed evidence');
+    assert.ok(!result.reduced.includes(21),'Removed player must not be predicted');
+    assert.equal(result.official,false,'Other cup announcement must not leak to FA fixture');
+    assert.equal(result.noData,null);
+    assert.deepEqual(result.dates,[...result.dates].sort().reverse());
+    assert.match(result.html,/최근 경기 가중 예측/);
+    await dismiss(page);
+    await page.evaluate(()=>renderNextMatchPreviewCard());
+    const preview=page.locator('#nextMatchPreviewCard');
+    assert.match(await preview.locator('.nmp-sec-sub').first().textContent(),/4-4-2/);
+    assert.match(await preview.locator('.nmp-opp-text').textContent(),/칠룸바/);
+    await page.setViewportSize({width:1440,height:900});
+    await page.evaluate(()=>renderNextMatchPreviewCard());
+    assert.match(await preview.locator('.nmp-sec-sub').first().textContent(),/4-4-2/);
+    assert.match(await preview.locator('.nmp-opp-text').textContent(),/칠룸바/);
+    await page.close();
+  }
   // Verify desktop recent results and mobile cup navigation against stored data, not a mock.
   for (const width of [390, 1440]) {
     const page = await browser.newPage({viewport:{width,height:900}, timezoneId:'Asia/Seoul', serviceWorkers:'block', reducedMotion:'reduce'});
