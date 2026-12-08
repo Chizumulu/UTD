@@ -2721,10 +2721,10 @@ document.addEventListener('DOMContentLoaded',function(){
  }
  function stop(){clearTimeout(timer);timer=0;animation?.cancel();animation=null;}
  function visibleNewsCount(){
-  // Measure the actual list budget (not physical display resolution or zoom).
-  // Keep at least four headlines on a normal desktop, with a fifth only
-  // when every row can remain readable. The full feed stays accessible.
-  return news.clientHeight>=120?5:4;
+  // Prefer readable rows to squeezing in another headline. Use the actual
+  // remaining list height, accounting for zoom and the cup card allocation.
+  // Featured headline is separate; the full feed is always accessible.
+  return news.clientHeight>=120?5:news.clientHeight>=96?4:3;
  }
  function renderList(){
   const list=rows.filter(a=>a.id!==shownId).slice(0,visibleNewsCount());
