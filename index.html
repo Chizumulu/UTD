@@ -431,10 +431,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 .utd-pc-brand{display:none}
 @media(min-width:881px){
  /* Existing sidebar dimensions, routes, mobile header and mobile sheet stay intact. */
- #appSidebar{--ds-ink:var(--color-text-darkest);--ds-muted:var(--color-text-muted);--ds-blue:#153b70;--ds-tile:#eef3f8;--ds-line:#e2e8ef;background:var(--color-surface);color:var(--ds-ink);padding:0 12px 10px;box-shadow:0 4px 18px rgba(21,59,112,.12);gap:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto}
+ #appSidebar{--ds-ink:var(--color-text-darkest);--ds-muted:var(--color-text-muted);--ds-blue:#153b70;--ds-tile:#eef3f8;--ds-line:#e2e8ef;background:var(--color-surface);color:var(--ds-ink);padding:0 12px 10px;box-shadow:0 4px 18px rgba(21,59,112,.12);gap:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overflow-anchor:none}
  html[data-theme=dark] #appSidebar{--ds-blue:#c1dbff;--ds-tile:#273447;--ds-line:#344252}
  #appSidebar::before{display:none}
- #appSidebar>.side-crest-row{position:relative;isolation:isolate;overflow:hidden;flex:none;margin:0 -12px 10px;padding:12px 12px;gap:8px;min-height:62px;background:#123b72;color:#fff}
+ #appSidebar>.side-crest-row{position:sticky;top:0;z-index:2;isolation:isolate;overflow:hidden;flex:none;align-self:stretch;box-sizing:border-box;display:flex;margin:0 -12px 10px;padding:10px 12px;gap:8px;min-height:62px;background:#123b72;color:#fff}
  #appSidebar>.side-crest-row::before{content:"";position:absolute;inset:-30% -70%;z-index:-1;pointer-events:none;background:linear-gradient(100deg,transparent 42%,rgba(255,255,255,.05) 48%,rgba(80,185,198,.17) 50%,rgba(255,255,255,.05) 52%,transparent 58%);animation:sidebarWaterGlint 28s ease-in-out infinite}
  #appSidebar .side-crest-row .club-logo{width:40px;height:40px;filter:none;flex:none}
  #appSidebar .side-crest-text{flex:1;min-width:0}
@@ -462,10 +462,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  #appSidebar .side-week-search{color:var(--ds-muted);border:0;flex-basis:32px;border-radius:5px}
  #appSidebar .side-cup-btn{display:flex;align-items:center;justify-content:flex-start;gap:7px;width:100%;min-height:32px;margin:7px 0 0;padding:5px 8px;background:var(--ds-tile);border:0;box-shadow:none;color:var(--ds-blue);font-size:12px;border-radius:5px}
  #appSidebar .side-cup-soon{margin-left:auto;background:none;color:var(--ds-blue);font-size:10px;padding:0;box-shadow:none;animation:none}
- #appSidebar .side-cup-soon:not([hidden])::after{content:" ›"}
- #appSidebar #viewToggleFade{flex:none;margin:8px 0 0}
- #appSidebar #viewToggleWrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-items:stretch;padding:0;margin:0;overflow:visible}
- #appSidebar #viewToggleWrap>.view-toggle-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;width:100%;min-height:clamp(42px,6.1vh,54px);padding:4px 2px;border:0;border-radius:6px;background:var(--ds-tile);color:var(--ds-ink);font-size:12px;line-height:1.15;text-align:center;white-space:normal;box-shadow:none}
+ #appSidebar #cupSoonBadge:not([hidden])::after{content:"";display:inline-block;vertical-align:middle;width:6px;height:6px;margin-left:5px;border-radius:50%;background:#e33446;box-shadow:0 0 5px #e3344670;animation:utdDesktopCupDot 1.8s ease-in-out infinite}
+ @keyframes utdDesktopCupDot{0%,100%{opacity:1}50%{opacity:.25}}
+ #appSidebar #viewToggleFade{flex:none;align-self:stretch;width:100%;max-width:none;min-width:0;margin:8px 0 0}
+ #appSidebar #viewToggleWrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-items:stretch;justify-content:stretch;width:100%;max-width:none;min-width:0;box-sizing:border-box;padding:0;margin:0;overflow:visible}
+ #appSidebar #viewToggleWrap>.view-toggle-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;width:100%;max-width:none;box-sizing:border-box;min-height:clamp(42px,6.1vh,54px);padding:4px 2px;border:0;border-radius:6px;background:var(--ds-tile);color:var(--ds-ink);font-size:12px;line-height:1.15;text-align:center;white-space:normal;box-shadow:none}
  #appSidebar #viewToggleWrap>.view-toggle-btn .side-nav-icon{width:19px;height:19px;color:var(--ds-blue);transform:none;flex:none}
  #appSidebar #viewToggleWrap>.view-toggle-btn.active{background:#153b70;color:#fff}
  #appSidebar #viewToggleWrap>.view-toggle-btn.active .side-nav-icon{color:#fff}
@@ -477,7 +478,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  #appSidebar #viewToggleWrap>:is(#viewSquadBtn,#viewReportBtn)::before{content:"";position:absolute;top:-5px;left:0;width:calc(200% + 4px);height:1px;background:var(--ds-line);pointer-events:none}
  #appSidebar #viewToggleWrap>.view-toggle-sep{display:none}
  #appSidebar #viewReportBtn .ctn-nav-new{position:absolute;top:5px;right:7px;width:6px;height:6px;padding:0;margin:0;font-size:0;background:#d84e48;border-radius:50%}
- #appSidebar>.utd-editorial-pc-inbox{flex:none;display:flex;align-items:center;gap:7px;justify-content:flex-start;width:100%;min-height:30px;margin:9px 0 0;padding:7px 2px 4px;background:none;border:0;border-top:1px solid var(--ds-line);border-radius:0;color:var(--ds-ink);font-size:12px;font-weight:600;text-align:left}
+ #appSidebar>.utd-editorial-pc-inbox{flex:none;display:flex;align-items:center;gap:7px;justify-content:flex-start;width:100%;min-height:30px;margin:auto 0 0;padding:7px 2px 4px;background:none;border:0;border-top:1px solid var(--ds-line);border-radius:0;color:var(--ds-ink);font-size:12px;font-weight:600;text-align:left}
  #appSidebar .utd-pc-inbox-icon{display:flex;color:var(--ds-muted)}
  #appSidebar .utd-pc-inbox-icon svg{width:17px;height:17px}
  #appSidebar .utd-pc-inbox-count{margin-left:auto;color:var(--ds-blue);font-size:13px}
@@ -488,10 +489,12 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  #appSidebar>.side-controls button.theme-toggle-btn{flex-direction:column;justify-content:center;align-items:center;gap:3px;width:100%;height:auto;min-height:42px;padding:3px 1px;border:0;border-radius:5px;background:transparent;box-shadow:none;color:var(--ds-muted);font-size:10.5px;line-height:1.15;white-space:normal;text-align:center}
  #appSidebar>.side-controls button.theme-toggle-btn .lbl{position:static;width:auto;height:auto;margin:0;padding:0;overflow:visible;clip:auto;white-space:normal;overflow-wrap:anywhere}
  #appSidebar>.side-controls button.theme-toggle-btn svg{width:18px;height:18px;flex:none}
+ #appSidebar #themeBtn .icon-moon{color:var(--ds-blue)}
+ html[data-theme=dark] #appSidebar #themeBtn .icon-sun{color:var(--ds-blue)}
  #appSidebar>.side-controls button.push-alert-btn.is-on{color:var(--ds-blue);background:none;border:0;font-weight:750}
  #appSidebar>.side-controls button:disabled{opacity:.65}
  #appSidebar>.side-controls .install-app-btn{grid-column:1/-1}
- #appSidebar>.site-footer{display:flex;flex:none;margin-top:auto;padding:8px 0 0;gap:5px;border-top:1px solid var(--ds-line)}
+ #appSidebar>.site-footer{display:flex;flex:none;margin-top:4px;padding:8px 0 0;gap:5px;border-top:1px solid var(--ds-line)}
  #appSidebar>.site-footer .support-link{border:0;background:none;color:var(--ds-muted);padding:2px 4px;font-size:11px}
  #appSidebar>.site-footer img{height:15px}
  @media(hover:hover){
@@ -500,7 +503,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  }
  #appSidebar :is(button,a):focus-visible{outline:2px solid var(--ds-blue);outline-offset:-2px}
 }
-@media(min-width:881px) and (prefers-reduced-motion:reduce){#appSidebar>.side-crest-row::before{animation:none}}
+@media(min-width:881px) and (prefers-reduced-motion:reduce){#appSidebar>.side-crest-row::before,#appSidebar #cupSoonBadge:not([hidden])::after{animation:none}}
 </style>
 <style id="utdDesktopWideStyles">
 /* PC home only. Other views, sidebar and mobile remain untouched. */
