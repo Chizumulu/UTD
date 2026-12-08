@@ -5842,23 +5842,147 @@ function computePoissonGrid(expectedHomeGoals, expectedAwayGoals, maxGoals, rho)
 }
 
 // 중립구장은 양 팀에 같은 득점 기준을 적용하고 홈·원정 전력 지수를 기하평균합니다.
-function predictNeutralMatch(firstEn, secondEn) {
-  const { teamHomeAway, leagueAvgGoals } = computeTeamHomeAwayStrengths();
-  const first = teamHomeAway[firstEn];
-  const second = teamHomeAway[secondEn];
-  if (!first || !second) return null;
+// Match Prediction 2.0: official form and bounded head-to-head residuals.
+// Keep league standings, simulation and historical calibration inputs unchanged.
+function collectOfficialFormMatches() {
+  const rows = collectPredictionMatches().map(m => ({ ...m, competition: 'league', recordYear: Number((m.kickoffDate || SEASON_START).slice(0, 4)) }));
+  const seen = new Set();
+  const normalize = s => String(s || '').toLowerCase().normalize('NFKC').replace(/\bfc\b/g, '').replace(/[^a-z0-9가-힣]/g, '');
+  function teamName(en, ko) {
+    const exact = leagueData.find(t => t.nameEn === en || (ko && t.nameKo === ko));
+    if (exact) return exact.nameEn;
+    const matches = leagueData.filter(t => normalize(t.nameEn) === normalize(en) || (ko && normalize(t.nameKo) === normalize(ko)));
+    return matches.length === 1 ? matches[0].nameEn : en;
+  }
+  for (const cup of getCups()) for (const round of cup.rounds || []) for (const m of round.matches || []) {
+    if (!m.home || !m.away || m.home.includes(' / ') || m.away.includes(' / ') || m.forfeit || m.postponed || m.cancelled ||
+        ![m.homeScore, m.awayScore].every(v => Number.isInteger(v) && v >= 0)) continue;
+    const id = JSON.stringify([cup.id, m.id || [round.id || round.labelEn, m.home, m.away, m.date]]);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const kickoffDate = /^\d{4}-\d{2}-\d{2}$/.test(m.date || '') ? m.date : undefined;
+    const recordYear = kickoffDate ? Number(kickoffDate.slice(0, 4)) : Number(cup.year);
+    if (!Number.isInteger(recordYear) || recordYear < 1900) continue;
+    rows.push({ homeEn: teamName(m.home, m.homeKo), awayEn: teamName(m.away, m.awayKo),
+      homeKo: m.homeKo, awayKo: m.awayKo, homeScore: m.homeScore, awayScore: m.awayScore,
+      kickoffDate, kickoffTime: kickoffDate ? m.time : undefined, recordYear, competition: cup.id, fixtureId: id, predictionVenue: 'neutral', pso: m.pso });
+  }
+  // Year-only results are eligible; do not invent a date or assert they are newer than dated results in that year.
+  return rows.sort(compareOfficialRecordOrder);
+}
 
-  const attack = team => applyRecentFormWeight(
-    Math.sqrt(team.homeAttack * team.awayAttack), team.recentFormAttackFactor, 1
-  );
-  const defense = team => applyRecentFormWeight(
-    Math.sqrt(team.homeDefense * team.awayDefense), team.recentFormDefenseFactor, 1
-  );
-  const firstGoals = leagueAvgGoals * attack(first) * defense(second);
-  const secondGoals = leagueAvgGoals * attack(second) * defense(first);
+function compareOfficialRecordOrder(a, b) {
+  return (a.recordYear || 0) - (b.recordYear || 0) || compareMatchKickoff(a, b);
+}
+
+function historicalRecordYear(label) {
+  const full = String(label || '').match(/\b(20\d{2})\b/);
+  if (full) return Number(full[1]);
+  const short = String(label || '').match(/(?:^|\s)(\d{2})(?=\s*시즌|\/\d{2})/);
+  return short ? 2000 + Number(short[1]) : null;
+}
+
+function computeOfficialFormGuide(nameEn, nameKo) {
+  const rows = collectOfficialFormMatches().flatMap(m => {
+    const home = m.homeEn === nameEn || (nameKo && m.homeKo === nameKo);
+    const away = m.awayEn === nameEn || (nameKo && m.awayKo === nameKo);
+    if (home === away) return [];
+    const myGoals = home ? m.homeScore : m.awayScore, oppGoals = home ? m.awayScore : m.homeScore;
+    return [{ ...m, myGoals, oppGoals, result: myGoals > oppGoals ? 'W' : myGoals < oppGoals ? 'L' : 'D' }];
+  });
+  return { recentForm: rows.slice(-5) };
+}
+
+function neutralFixtureExpectations(strengths, firstEn, secondEn, weight = 1) {
+  const first = strengths.teamHomeAway[firstEn], second = strengths.teamHomeAway[secondEn];
+  if (!first || !second) return null;
+  const attack = t => applyRecentFormWeight(Math.sqrt(t.homeAttack * t.awayAttack), t.recentFormAttackFactor, weight);
+  const defense = t => applyRecentFormWeight(Math.sqrt(t.homeDefense * t.awayDefense), t.recentFormDefenseFactor, weight);
+  return [strengths.leagueAvgGoals * attack(first) * defense(second), strengths.leagueAvgGoals * attack(second) * defense(first)];
+}
+
+// Adjust only single-match forecasts. Opponent-aware cup form cannot contaminate the league baseline.
+function computeSingleMatchStrengths() {
+  const strengths = computeTeamHomeAwayStrengths();
+  const rows = collectOfficialFormMatches();
+  for (const [name, team] of Object.entries(strengths.teamHomeAway)) {
+    const recent = rows.filter(m => m.homeEn === name || m.awayEn === name).slice(-5);
+    if (!recent.some(m => m.competition !== 'league')) continue;
+    let gf = 0, ga = 0, n = 0;
+    for (const m of recent) {
+      const home = m.homeEn === name;
+      const opponent = strengths.teamHomeAway[home ? m.awayEn : m.homeEn];
+      // Unknown cup opposition receives reduced influence, not an invented rating.
+      const w = m.competition !== 'league' && !opponent ? 0.25 : 1;
+      const defense = m.competition !== 'league' && opponent ? Math.sqrt(opponent.homeDefense * opponent.awayDefense) : 1;
+      const attack = m.competition !== 'league' && opponent ? Math.sqrt(opponent.homeAttack * opponent.awayAttack) : 1;
+      gf += w * (home ? m.homeScore : m.awayScore) / Math.max(0.2, defense);
+      ga += w * (home ? m.awayScore : m.homeScore) / Math.max(0.2, attack);
+      n += w;
+    }
+    if (n > 0 && strengths.leagueAvgGoals > 0) {
+      const w = n / 5;
+      team.recentFormAttackFactor = clampRecentFormFactor(1 + w * (gf / n / strengths.leagueAvgGoals - 1));
+      team.recentFormDefenseFactor = clampRecentFormFactor(1 + w * (ga / n / strengths.leagueAvgGoals - 1));
+      team.recentFormSample = n;
+    }
+  }
+  return strengths;
+}
+
+function computeHeadToHeadAdjustment(strengths, firstEn, secondEn) {
+  const rows = collectOfficialFormMatches().filter(m =>
+    (m.homeEn === firstEn && m.awayEn === secondEn) || (m.homeEn === secondEn && m.awayEn === firstEn));
+  const club = 'Chizumulu United FC';
+  const opponent = firstEn === club ? secondEn : secondEn === club ? firstEn : null;
+  const history = opponent && computeH2HHistory().find(r => r.nameEn === opponent);
+  // Historical notes do not establish the actual venue: treat as neutral.
+  const previous = (history?.matches || []).filter(m => ['history', 'upcoming'].includes(m.source) &&
+    historicalRecordYear(m.comp || m.compEn) !== null &&
+    !/몰수|forfeit|walkover/i.test([m.resultText, m.scoreText].join(' ')))
+    .map(m => ({ homeEn: club, awayEn: opponent, homeScore: m.myGoals, awayScore: m.oppGoals,
+      competition: 'historical', predictionVenue: 'neutral', recordYear: historicalRecordYear(m.comp || m.compEn),
+      historicalCompetition: String(m.comp || m.compEn || '').replace(/\d+주차|\d+라운드/g, '').trim(),
+      historicalWeek: Number((m.comp || '').match(/(\d+)(?:주차|라운드)/)?.[1] || 0) }))
+    .sort((a,b) => compareOfficialRecordOrder(a,b) || a.historicalCompetition.localeCompare(b.historicalCompetition) || a.historicalWeek - b.historicalWeek);
+  const meetings = previous.concat(rows).sort(compareOfficialRecordOrder).slice(-5);
+  const newestYear = Math.max(0, ...meetings.map(m => m.recordYear || 0));
+  let residual = 0, sumWeight = 0, neutralCount = 0;
+  for (const [i, m] of meetings.entries()) {
+    const firstWasHome = m.homeEn === firstEn;
+    const homeTeam = leagueData.find(t => t.nameEn === m.homeEn);
+    const knownLeagueVenue = m.competition === 'league' && !!(homeTeam?.venue?.nameEn || homeTeam?.venue?.nameKo || Number.isFinite(homeTeam?.venue?.lat))
+      && !['neutral','unknown'].includes(m.venueType) && m.haConfirmed !== false;
+    let expected;
+    if (knownLeagueVenue) {
+      const e = rawFixtureExpectations(strengths, m.homeEn, m.awayEn, 0, 0);
+      expected = [e.rawExpectedHomeGoals, e.rawExpectedAwayGoals];
+    } else {
+      neutralCount++;
+      expected = neutralFixtureExpectations(strengths, m.homeEn, m.awayEn, 0);
+    }
+    if (!expected) continue;
+    const actualDiff = m.homeScore - m.awayScore;
+    const expectedDiff = expected[0] - expected[1];
+    // Incomplete dates must not imply exact recency across competitions. Year-only meetings in the same year receive equal weight.
+    const w = Math.pow(0.75, newestYear - (m.recordYear || newestYear)) * (m.kickoffDate ? 1 : 0.65);
+    residual += w * (firstWasHome ? 1 : -1) * Math.max(-3, Math.min(3, actualDiff - expectedDiff));
+    sumWeight += w;
+  }
+  const delta = sumWeight ? Math.max(-0.05, Math.min(0.05, 0.05 * residual / (sumWeight + 3))) : 0;
+  return { firstFactor: 1 + delta, secondFactor: 1 - delta, sample: meetings.length, neutralCount };
+}
+
+function predictNeutralMatch(firstEn, secondEn) {
+  const strengths = computeSingleMatchStrengths();
+  const expected = neutralFixtureExpectations(strengths, firstEn, secondEn);
+  if (!expected) return null;
+  const h2h = computeHeadToHeadAdjustment(strengths, firstEn, secondEn);
+  const firstGoals = expected[0] * h2h.firstFactor;
+  const secondGoals = expected[1] * h2h.secondFactor;
   // 홈·원정별 득점 오차 보정은 제외하고 리그의 저득점 보정은 적용합니다.
   const { rho } = getDCRho();
-  return computePoissonGrid(firstGoals, secondGoals, undefined, rho);
+  return { ...computePoissonGrid(firstGoals, secondGoals, undefined, rho), h2h };
 }
 
 function predictSingleMatch(homeEn, homeKo, awayEn, awayKo) {
@@ -5866,7 +5990,7 @@ function predictSingleMatch(homeEn, homeKo, awayEn, awayKo) {
   // 예: homeHA.homeAttack — 이 팀이 "홈에서" 리그 평균 홈팀 대비 얼마나
   // 더/덜 넣는지. HOME_ADVANTAGE/AWAY_DISADVANTAGE는 homeBaseline/
   // awayBaseline 안에 이미 반영되어 있으므로 별도로 다시 곱하지 않습니다.
-  const strengths = computeTeamHomeAwayStrengths();
+  const strengths = computeSingleMatchStrengths();
   const { leagueAvgGoals } = strengths;
   const { homeHA, awayHA, homeAttack, homeDefense, awayAttack, awayDefense, sharedVenue,
     rawExpectedHomeGoals, rawExpectedAwayGoals } = rawFixtureExpectations(strengths, homeEn, awayEn);
@@ -5882,8 +6006,9 @@ function predictSingleMatch(homeEn, homeKo, awayEn, awayKo) {
   // 홈팀의 "홈에서의" 결정력 보정 + 원정팀의 "원정에서의" 결정력 보정을 각각
   // 팀별로 적용합니다(표본이 적은 팀은 리그 전역 계수 쪽으로 축소추정됩니다).
   const correction = getFixtureCorrectionFactors(homeEn, awayEn, track);
-  const expectedHomeGoals = applyGoalCorrection(rawExpectedHomeGoals, correction.mode, correction.homeFactor, correction.homeOffset);
-  const expectedAwayGoals = applyGoalCorrection(rawExpectedAwayGoals, correction.mode, correction.awayFactor, correction.awayOffset);
+  const h2h = computeHeadToHeadAdjustment(strengths, homeEn, awayEn);
+  const expectedHomeGoals = applyGoalCorrection(rawExpectedHomeGoals, correction.mode, correction.homeFactor, correction.homeOffset) * h2h.firstFactor;
+  const expectedAwayGoals = applyGoalCorrection(rawExpectedAwayGoals, correction.mode, correction.awayFactor, correction.awayOffset) * h2h.secondFactor;
 
   // Dixon-Coles 저득점 보정(ρ) — 표본이 부족하면 rho=0이라 아래 호출은
   // 순수 독립 포아송 격자와 동일합니다.
@@ -5897,7 +6022,7 @@ function predictSingleMatch(homeEn, homeKo, awayEn, awayKo) {
 
   return {
     expectedHomeGoals, expectedAwayGoals,
-    rawExpectedHomeGoals, rawExpectedAwayGoals,
+    rawExpectedHomeGoals, rawExpectedAwayGoals, h2h,
     homeWinPct, drawPct, awayWinPct, sharedVenue,
     topScorelines,
     predictedHomeGoals: topScorelines[0].home,

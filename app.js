@@ -7312,7 +7312,7 @@
             <span class="nmp-opp">${weekTxt} · ${isKorean ? '휴식주' : 'Bye week'}</span>
           </div>`;
       } else {
-        const form = (typeof computeFormGuide === 'function') ? computeFormGuide(nm.oppEn, nm.oppKo) : null;
+        const form = (typeof computeOfficialFormGuide === 'function') ? computeOfficialFormGuide(nm.oppEn, nm.oppKo) : null;
         const dots = (form && form.recentForm ? form.recentForm : []).map(m => {
           const lbl = m.result === 'W' ? (isKorean ? '승' : 'W') : (m.result === 'L' ? (isKorean ? '패' : 'L') : (isKorean ? '무' : 'D'));
           return `<i class="nmp-form-dot is-${m.result}">${lbl}</i>`;
@@ -7432,7 +7432,7 @@
   // 바로 붙여서 보여주므로, 팀 하나의 폼만 계산해서 돌려줍니다.
   function nextMatchTeamFormHtml(nameEn, nameKo) {
     if (typeof computeFormGuide !== 'function') return '';
-    const form = computeFormGuide(nameEn, nameKo);
+    const form = computeOfficialFormGuide(nameEn, nameKo);
     return `<div class="ti-next-match-team-form">${h2hFormDotsHtml(form)}</div>`;
   }
 
@@ -14778,7 +14778,8 @@
   const matchPreviewCache = new Map();
   function matchPreviewData(m, leagueReference) {
     const dataKey = (typeof _trackRecordDataKey === 'function') ? _trackRecordDataKey() : '';
-    const key = [dataKey, m.homeEn, m.awayEn, leagueReference ? 'reference' : 'prediction'].join('|');
+    const cupKey = JSON.stringify(collectOfficialFormMatches().filter(x => x.competition !== 'league'));
+    const key = [dataKey, cupKey, m.homeEn, m.awayEn, leagueReference ? 'reference' : 'prediction'].join('|');
     if (matchPreviewCache.has(key)) return matchPreviewCache.get(key);
     if (matchPreviewCache.size > 300) matchPreviewCache.clear(); // 오래된 데이터 키 찌꺼기 정리
     let data = null;
@@ -14788,8 +14789,8 @@
         const pred = leagueReference ? null : predictSingleMatch(m.homeEn, m.homeKo, m.awayEn, m.awayKo);
         data = {
           pred,
-          homeForm: (typeof computeFormGuide === 'function') ? computeFormGuide(m.homeEn, m.homeKo) : null,
-          awayForm: (typeof computeFormGuide === 'function') ? computeFormGuide(m.awayEn, m.awayKo) : null,
+          homeForm: computeOfficialFormGuide(m.homeEn, m.homeKo),
+          awayForm: computeOfficialFormGuide(m.awayEn, m.awayKo),
           meetings: (typeof computeTeamSeasonMeetings === 'function')
             ? computeTeamSeasonMeetings(m.homeEn, m.homeKo, m.awayEn, m.awayKo).filter(mt => mt.played)
             : []
@@ -14841,18 +14842,18 @@
     const awayName = isKorean ? m.awayKo : m.awayEn;
     const homeShort = escapeHtml(String(homeName).split(' ')[0]);
     const awayShort = escapeHtml(String(awayName).split(' ')[0]);
-    const titleTxt = isKorean ? (leagueReference ? '리그 기록 프리뷰' : '경기 프리뷰') : (leagueReference ? 'League Form and Results' : 'Match Preview');
-    const formLabel = isKorean ? (leagueReference ? '최근 5경기' : '최근 폼') : (leagueReference ? 'Last 5 matches' : 'Recent form');
+    const titleTxt = isKorean ? '경기 프리뷰' : 'Match Preview';
+    const formLabel = isKorean ? '최근 5경기 · 전체' : 'Last 5 · All competitions';
 
     return `
       <div class="rmc-preview" role="group" aria-label="${titleTxt}">
         <div class="rmc-pv-head">
-          <span class="rmc-pv-title lbl" data-en="${leagueReference ? 'League Form and Results' : 'Match Preview'}" data-ko="${leagueReference ? '리그 기록 프리뷰' : '경기 프리뷰'}">${titleTxt}</span>
+          <span class="rmc-pv-title lbl" data-en="Match Preview" data-ko="경기 프리뷰">${titleTxt}</span>
           ${d.pred ? `<span class="rmc-pv-score">${isKorean ? '예상' : 'Pred.'} <b>${d.pred.predictedHomeGoals} : ${d.pred.predictedAwayGoals}</b></span>` : ''}
         </div>
         <div class="rmc-pv-form">
           <div class="rmc-pv-form-side">${mcFormDotsHtml(d.homeForm)}</div>
-          <span class="rmc-pv-cap lbl" data-en="${leagueReference ? 'Last 5 matches' : 'Recent form'}" data-ko="${leagueReference ? '최근 5경기' : '최근 폼'}">${formLabel}</span>
+          <span class="rmc-pv-cap lbl" data-en="Last 5 · All competitions" data-ko="최근 5경기 · 전체">${formLabel}</span>
           <div class="rmc-pv-form-side is-away">${mcFormDotsHtml(d.awayForm)}</div>
         </div>
         ${d.pred ? mcAiProbBarHtml(d.pred, homeShort, awayShort) : ''}
@@ -23465,17 +23466,17 @@
     const idx = ranked.findIndex(t => t.nameEn === nameEn);
     const team = idx !== -1 ? ranked[idx] : leagueData.find(t => t.nameEn === nameEn);
     const rank = idx !== -1 ? idx + 1 : null;
-    const form = (typeof computeFormGuide === 'function') ? computeFormGuide(nameEn, nameKo) : null;
+    const form = (typeof computeOfficialFormGuide === 'function') ? computeOfficialFormGuide(nameEn, nameKo) : null;
     return { team, rank, form };
   }
 
   function mcFormDotsHtml(form) {
-    const results = form ? form.recentForm.map(m => m.result) : [];
+    const results = form ? form.recentForm : [];
     if (!results.length) {
       return `<span class="mc-form-empty lbl" data-en="No matches yet" data-ko="경기 기록 없음">${isKorean ? '경기 기록 없음' : 'No matches yet'}</span>`;
     }
     const label = { W: isKorean ? '승' : 'W', D: isKorean ? '무' : 'D', L: isKorean ? '패' : 'L' };
-    return results.map(r => `<span class="mc-form-dot mc-form-${r.toLowerCase()}">${label[r]}</span>`).join('');
+    return results.map(m => { const r = m.result; const comp = m.competition === 'league' ? (isKorean ? '리그' : 'L') : m.competition === 'faCup2627' ? 'FA' : (isKorean ? '음벨' : 'MC'); return `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:2px" title="${escapeHtml(comp)}"><span class="mc-form-dot mc-form-${r.toLowerCase()}">${label[r]}</span>${m.competition ? `<small style="font-size:9px;line-height:1">${comp}</small>` : ''}</span>`; }).join('');
   }
 
   function mcStatRow(labelEn, labelKo, homeVal, awayVal, betterIsHigher) {
@@ -23684,8 +23685,8 @@
         : [cupVenue, 'neutral'];
     const title = isKorean ? '정규시간 승무패 예측' : 'Win, draw or loss in regulation';
     const basis = cupVenue === 'unknown'
-      ? (isKorean ? '리그 기록 기준 · 홈·원정 미정' : 'Based on league results · home team TBD')
-      : (isKorean ? '리그 기록 기준' : 'Based on league results');
+      ? (isKorean ? '리그 전력 + 최근 경기·상대전적 · 홈·원정 미정' : 'League strength + recent form & H2H · venue TBD')
+      : (isKorean ? '리그 전력 + 최근 경기·상대전적' : 'League strength + recent form & H2H');
     const rows = scenarios.map(side => {
       const isNeutral = side === 'neutral';
       const mineFirst = side !== 'away';
@@ -24162,12 +24163,10 @@
         </div>`;
     }
 
-    const compareNote = leagueReference
-      ? (isKorean ? '순위와 최근 5경기는 리그 기록 기준이에요.' : 'Standings and the last five results are from the league.')
-      : played
-        ? (isKorean ? '순위와 폼은 경기 당시가 아닌 현재 기준이에요.' : 'Standings and form shown are as of now, not at kickoff.')
-        : '';
-    const formLabel = leagueReference ? ['최근 5경기', 'Last 5 matches'] : ['최근 폼', 'Recent Form'];
+    const compareNote = played
+      ? (isKorean ? '현재 기준 · 순위 및 통계는 리그' : 'Current data · League standings and stats')
+      : (isKorean ? '순위 및 통계는 리그 기준' : 'League standings and stats');
+    const formLabel = ['최근 5경기 · 전체 공식 대회', 'Last 5 · All official competitions'];
     const meetingsLabel = leagueReference ? ['이번 시즌 리그 맞대결', 'League Head-to-Head This Season'] : ['이번 시즌 맞대결', 'Season Head-to-Head'];
     const bodyEl = document.getElementById('matchCompareBody');
     const clubColor = name => (typeof TEAM_COLORS !== 'undefined' && TEAM_COLORS[name]?.main) || 'var(--primary, #164f91)';
