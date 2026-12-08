@@ -753,13 +753,16 @@ try{
     const odds=strip.locator('[data-key="odds"].is-active');
     const dot=strip.getByRole('button',{name:lang==='ko'?'우승 확률':'Title odds',exact:true});
     const dots=strip.locator('.prs-dot');
+    const wideHome=await p.locator('body').evaluate(e=>e.classList.contains('utd-wide-home'));
+    const manualControls=await strip.locator('.prs-ctrl').isVisible();
+    if(wideHome){assert.equal(manualControls,false,'desktop home should not show arrows/dots');assert.ok(await strip.locator('.prs-progress').isVisible(),'progress bar must remain visible');}
     const swipe=()=>strip.evaluate(el=>{
      const touch=x=>new Touch({identifier:1,target:el,clientX:x,clientY:24});
      el.dispatchEvent(new TouchEvent('touchstart',{touches:[touch(106)],bubbles:true}));
      el.dispatchEvent(new TouchEvent('touchend',{changedTouches:[touch(32)],bubbles:true}));
     });
     const selectOdds=async()=>{
-     if(width>720)await dot.click();
+     if(manualControls)await dot.click();
      else{
       const count=await dots.count();
       for(let i=0;i<count&&!await odds.isVisible();i++)await swipe();
@@ -778,7 +781,7 @@ try{
     for(const field of ['centerOffset','edgeOffset','sizeOffset','verticalGap'])assert.ok(Math.abs(geometry[field])<=1,JSON.stringify(geometry));
     assert.ok(geometry.oddsFits,JSON.stringify(geometry));
     if(await dots.count()>1){
-     if(width<=720)await swipe();
+     if(!manualControls)await swipe();
      else await dots.nth(1).click();
      await p.waitForFunction(()=>document.querySelector('#promoRaceStrip .prs-slide.is-active')?.dataset.key!=='odds');
      await selectOdds();
@@ -791,7 +794,7 @@ try{
      const advance=async(previous)=>p.waitForFunction(k=>document.querySelector('#promoRaceStrip .prs-slide.is-active')?.dataset.key!==k && !!document.querySelector('#promoRaceStrip .prs-slide.is-active'),previous,{timeout:12000});
      await strip.hover();
      await advance(await key());
-     await dot.click();
+     if(manualControls)await dot.click();else await swipe();
      await advance(await key());
      console.log('Desktop promotion ticker auto-advances with reduced motion, hover and manual click');
     }
