@@ -23519,7 +23519,7 @@
     return { team, rank, form };
   }
 
-  function mcFormDotsHtml(form) {
+  function mcFormDotsHtml(form, { separateLabels = false } = {}) {
     const results = form ? form.recentForm : [];
     if (!results.length) {
       return `<span class="mc-form-empty lbl" data-en="No matches yet" data-ko="경기 기록 없음">${isKorean ? '경기 기록 없음' : 'No matches yet'}</span>`;
@@ -23530,7 +23530,10 @@
       const comp = m.competition === 'league' ? (isKorean ? '리그' : 'L') : m.competition === 'faCup2627' ? 'FA' : (isKorean ? '음벨' : 'MC');
       const forfeit = isKorean ? '몰수' : 'FF';
       const detail = (m.competition ? comp + ' · ' : '') + label[r] + (m.forfeit ? ' · ' + (isKorean ? '몰수 경기 (예측 제외)' : 'Forfeit (excluded from forecast)') : '');
-      return `<span class="mc-form-item${m.forfeit ? ' is-forfeit' : ''}" title="${escapeHtml(detail)}" aria-label="${escapeHtml(detail)}"><span class="mc-form-dot mc-form-${r.toLowerCase()}">${label[r]}</span>${m.competition || m.forfeit ? `<small class="mc-form-comp">${m.forfeit ? forfeit : comp}</small>` : ''}</span>`;
+      const labels = separateLabels
+        ? `<small class="mc-form-comp tc-form-competition">${m.competition ? comp : ''}</small><small class="mc-form-comp tc-form-status">${m.forfeit ? forfeit : ''}</small>`
+        : (m.competition || m.forfeit ? `<small class="mc-form-comp">${m.forfeit ? forfeit : comp}</small>` : '');
+      return `<span class="mc-form-item${m.forfeit ? ' is-forfeit' : ''}" title="${escapeHtml(detail)}" aria-label="${escapeHtml(detail)}"><span class="mc-form-dot mc-form-${r.toLowerCase()}">${label[r]}</span>${labels}</span>`;
     }).join('');
   }
 
@@ -24876,13 +24879,35 @@
     openMatchCompareModal(f.homeEn, f.homeKo, f.awayEn, f.awayKo, f.roundKey);
   }
 
-  function tcSnapshot(ranked, nameEn) {
+  // Official display only: keep the league-only forecasts and standings untouched.
+  function tcAllCompetitionForm(nameEn, nameKo, rows) {
+    const sequence = rows.flatMap(m => {
+      const home = m.homeEn === nameEn || (nameKo && m.homeKo === nameKo);
+      const away = m.awayEn === nameEn || (nameKo && m.awayKo === nameKo);
+      if (home === away) return [];
+      const myGoals = home ? m.homeScore : m.awayScore;
+      const oppGoals = home ? m.awayScore : m.homeScore;
+      const penalties = /^\d+\s*:\s*\d+$/.test(m.pso || '') ? m.pso.split(':').map(Number) : [0, 0];
+      const margin = myGoals - oppGoals || (m.competition !== 'league' ? (home ? 1 : -1) * (penalties[0] - penalties[1]) : 0);
+      return [{ ...m, myGoals, oppGoals, result: margin > 0 ? 'W' : margin < 0 ? 'L' : 'D' }];
+    });
+    let best = 0, wins = 0, unbeaten = 0;
+    for (const m of sequence) {
+      wins = m.result === 'W' ? wins + 1 : 0;
+      unbeaten = m.result !== 'L' ? unbeaten + 1 : 0;
+      best = Math.max(best, wins);
+    }
+    return { sequence, recentForm: sequence.slice(-5), longestWinStreak: { count: best },
+      currentWinStreak: wins, currentUnbeatenStreak: unbeaten };
+  }
+
+  function tcSnapshot(ranked, nameEn, formRows) {
     const idx = ranked.findIndex(t => t.nameEn === nameEn);
     const team = ranked[idx];
     return {
       team,
       rank: idx + 1,
-      form: computeFormGuide(team.nameEn, team.nameKo),
+      form: tcAllCompetitionForm(team.nameEn, team.nameKo, formRows),
       split: computeHomeAwaySplit(team.nameEn, team.nameKo)
     };
   }
@@ -25047,8 +25072,10 @@
   }
 
   function tcResultHtml(ranked, aEn, bEn) {
-    const A = tcSnapshot(ranked, aEn);
-    const B = tcSnapshot(ranked, bEn);
+    const officialRows = collectOfficialFormMatches({ includeForfeits: true })
+      .filter(m => ['league', 'faCup2627', 'mmbelwaCup'].includes(m.competition) && !m.cancelled);
+    const A = tcSnapshot(ranked, aEn, officialRows);
+    const B = tcSnapshot(ranked, bEn, officialRows);
     const a = A.team, b = B.team;
     const rankTxt = (S) => `${isKorean ? `${S.rank}위` : `#${S.rank}`} · ${S.team.pts}${isKorean ? '점' : ' pts'}`;
     const perGame = (t, v) => t.played > 0 ? (v / t.played).toFixed(2) : '-';
@@ -25077,7 +25104,7 @@
     const dashIfNone = (fs, v) => fs.n > 0 ? v : '-';
     const lw = (form) => form ? form.longestWinStreak.count : 0;
     const formRows = [
-      mcStatRow('Last 5 Points', '최근 5경기 승점', dashIfNone(fa, fa.pts), dashIfNone(fb, fb.pts), true),
+      mcStatRow('Last 5 Form Points', '최근 5경기 환산점수', dashIfNone(fa, fa.pts), dashIfNone(fb, fb.pts), true),
       mcStatRow('Last 5 Goal Diff', '최근 5경기 득실', dashIfNone(fa, tcSigned(fa.gd)), dashIfNone(fb, tcSigned(fb.gd)), true),
       mcStatRow('Longest Win Streak', '시즌 최다 연승', lw(A.form), lw(B.form), true)
     ].join('');
@@ -25101,12 +25128,13 @@
         </section>
 
         <section class="tc-card">
-          ${title('Recent Form', '최근 폼')}
+          ${title('Recent Form · League & Cups', '최근 폼 · 리그 + 컵')}
           <div class="mc-form-row tc-form-row">
-            <div class="tc-form-col"><div class="mc-form-side">${mcFormDotsHtml(A.form)}</div>${tcStreakHtml(A.form)}</div>
-            <div class="tc-form-col"><div class="mc-form-side">${mcFormDotsHtml(B.form)}</div>${tcStreakHtml(B.form)}</div>
+            <div class="tc-form-col"><div class="mc-form-side">${mcFormDotsHtml(A.form, { separateLabels: true })}</div>${tcStreakHtml(A.form)}</div>
+            <div class="tc-form-col"><div class="mc-form-side">${mcFormDotsHtml(B.form, { separateLabels: true })}</div>${tcStreakHtml(B.form)}</div>
           </div>
           <div class="mc-stats-block tc-block">${formRows}</div>
+          <p class="tc-note">${isKorean ? '승 3 · 무 1 · 패 0점 환산 (승부차기 득점은 득실 제외)' : 'Form points: W 3 · D 1 · L 0 (shootout goals excluded from GD)'}</p>
         </section>
 
         <section class="tc-card tc-card-wide">
