@@ -23168,3 +23168,55 @@ button.match-status:focus-visible {
   .tc-form-row .mc-form-item { grid-template-rows: 18px 12px 12px; }
   .tc-form-row .mc-form-comp { font-size: 8px; }
 }
+
+
+/* A-2a next-match identity: typography only, original team fills and chevrons retained. */
+#nextMatchStrip:has(> .nmh-top) > .nmh-eyebrow { border-radius: 0 0 12px 12px; }
+#nextMatchStrip .nmh-top > .nmh-team > span:not(.nms-opp-rank):not(.nmh-crest) {
+  font-weight: 750;
+}
+#nextMatchStrip .nmh-top > .nmh-team .nms-opp-rank:not(.nmh-rank-live) {
+  align-items: baseline;
+  gap: 1px;
+  background: none;
+  border: 0;
+  padding: 0;
+  line-height: 1;
+}
+#nextMatchStrip .nmh-top > .nmh-team .nms-opp-rank:not(.nmh-rank-live) > span {
+  color: inherit;
+  overflow: visible;
+  line-height: 1;
+  white-space: nowrap;
+}
+#nextMatchStrip .nms-opp-rank:not(.nmh-rank-live) > .nms-rank-number {
+  font-size: 23px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+#nextMatchStrip .nms-opp-rank:not(.nmh-rank-live) > .nms-rank-unit {
+  font-size: 12px;
+  font-weight: 500;
+}
+@media (min-width: 721px) {
+  #nextMatchStrip:has(> .nmh-top) > .nmh-eyebrow { top: calc(-1 * var(--nmh-pad-top, 8px)); }
+  #nextMatchStrip:has(> .nmh-top) { --nmh-crest: 78px; --nmh-name: 20px; }
+  #nextMatchStrip .nmh-top > .nmh-team.nmh-kit-mid > span:not(.nms-opp-rank):not(.nmh-crest),
+  #nextMatchStrip .nmh-top > .nmh-team.nmh-kit-mid > .nms-opp-rank:not(.nmh-rank-live) {
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0,0,0,.45);
+  }
+}
+@media (min-width: 721px) and (max-width: 1100px) {
+  #nextMatchStrip:has(> .nmh-top) { --nmh-crest: 71px; --nmh-name: 19px; }
+}
+@media (max-width: 720px) {
+  #nextMatchStrip:has(> .nmh-top) { --nmh-crest: clamp(37px, 11.5vw, 55px); --nmh-name: 14px; }
+  #nextMatchStrip .nmh-top > .nmh-team .nmh-crest.team-logo,
+  #nextMatchStrip .nmh-top > .nmh-team .skeleton-crest {
+    width: var(--nmh-crest);
+    height: var(--nmh-crest);
+  }
+  #nextMatchStrip .nms-opp-rank:not(.nmh-rank-live) > .nms-rank-number { font-size: 17px; }
+  #nextMatchStrip .nms-opp-rank:not(.nmh-rank-live) > .nms-rank-unit { font-size: 11px; }
+}

@@ -4662,6 +4662,15 @@
   // 카드를 통째로 다시 그릴 때마다 갱신되고, 컵 경기이거나 경기가 없으면 null입니다.
   let nmsStripLiveCtx = null;
 
+  function nmsRankTypographyHtml(value) {
+    const text = String(value || '');
+    const match = /^(#?)(\d+)(위?)$/.exec(text);
+    if (!match) return escapeHtml(text);
+    return (match[1] ? '<span class="nms-rank-unit">#</span>' : '') +
+      '<span class="nms-rank-number">' + match[2] + '</span>' +
+      (match[3] ? '<span class="nms-rank-unit">위</span>' : '');
+  }
+
   function renderNextMatchStripInner() {
     const el = document.getElementById('nextMatchStrip');
     if (!el) return;
@@ -4789,23 +4798,23 @@
     const kit = (typeof getMatchKitColors === 'function') ? getMatchKitColors(nmx.oppEn, nmx.homeAway) : null;
     const kitAttr = (hex) => hex ? ` style="--tc:${hex}"` : '';
     // 팀 색으로 패널 전체를 칠하므로, 밝은 색(노랑·흰색 등)이면 글자를 어둡게 바꾸기 위한 nmh-kit-light 클래스를 붙입니다.
-    const kitIsLight = (hex) => {
+    const kitLuminance = (hex) => {
       const n = parseInt(hex.replace('#', ''), 16);
       const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-      return (0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)) > 0.2;
+      return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
     };
-    const kitCls = (hex) => hex ? ` nmh-kit${hex.toUpperCase() === '#FFFFFF' ? ' nmh-kit-white' : ''}${kitIsLight(hex) ? ' nmh-kit-light' : ''}` : '';
+    const kitCls = (hex) => hex ? ` nmh-kit${hex.toUpperCase() === '#FFFFFF' ? ' nmh-kit-white' : ''}${kitLuminance(hex) > 0.2 ? ' nmh-kit-light' : ''}${kitLuminance(hex) > 0.2 && kitLuminance(hex) <= 0.3 ? ' nmh-kit-mid' : ''}` : '';
     const myTeamHtml = `
         <div class="nmh-team nmh-team-mine${kitCls(kit && kit.mine)}"${kitAttr(kit && kit.mine)}>
           <img class="team-logo nmh-crest" src="./dd.svg" alt="Chizumulu United FC">
           <span class="lbl" data-en="${nmEscAttr(nmNameHtml(t.nameEn))}" data-ko="${nmEscAttr(nmNameHtml(t.nameKo))}" title="${myNameFull}">${nmNameHtml(myNameFull)}</span>
-          ${myRankTxt ? `<span class="nms-opp-rank">${myRankTxt}</span>` : ''}
+          ${myRankTxt ? `<span class="nms-opp-rank">${nmsRankTypographyHtml(myRankTxt)}</span>` : ''}
         </div>`;
     const oppTeamHtml = `
         <div class="nmh-team${kitCls(kit && kit.opp)}"${kitAttr(kit && kit.opp)}>
           ${nmx.oppLogo ? `<img class="team-logo nmh-crest opp-logo" data-en-name="${nmx.oppEn}" data-ko-name="${nmx.oppKo}" title="${oppNameFull}" src="${nmx.oppLogo}" alt="${nmx.oppEn}">` : `<span class="team-logo nmh-crest opp-logo nmh-crest-fallback" title="${oppNameFull}">${String(nmx.oppEn || '?').trim().charAt(0).toUpperCase()}</span>`}
           <span title="${oppNameFull}">${nmNameHtml(oppNameFull)}</span>
-          ${oppRankTxt ? `<span class="nms-opp-rank">${oppRankTxt}</span>` : ''}
+          ${oppRankTxt ? `<span class="nms-opp-rank">${nmsRankTypographyHtml(oppRankTxt)}</span>` : ''}
         </div>`;
     // 모바일: 날짜와 날씨를 같은 줄(캘린더·공유 버튼 왼쪽)에 보여주기 위한 날씨 사본(기본은 CSS로 숨김, 모바일에서만 표시).
     const inlineWeatherHtml = weatherHtml
@@ -5025,7 +5034,7 @@
       if (orig && eyebrow) eyebrow.innerHTML = orig.eyebrowHtml;
       el.querySelectorAll('.nmh-live-goals').forEach(n => n.remove());
       el.querySelectorAll('.nms-opp-rank[data-orig]').forEach(n => {
-        n.textContent = n.getAttribute('data-orig');
+        n.innerHTML = nmsRankTypographyHtml(n.getAttribute('data-orig'));
         n.removeAttribute('data-orig');
         n.classList.remove('nmh-rank-live');
       });
@@ -5112,7 +5121,7 @@
         const rk = teamEl.querySelector('.nms-opp-rank');
         if (!rk || !r || !r.before || !r.after) return;
         if (!rk.hasAttribute('data-orig')) rk.setAttribute('data-orig', rk.textContent);
-        if (r.before === r.after) { rk.textContent = rk.getAttribute('data-orig'); rk.classList.remove('nmh-rank-live'); return; }
+        if (r.before === r.after) { rk.innerHTML = nmsRankTypographyHtml(rk.getAttribute('data-orig')); rk.classList.remove('nmh-rank-live'); return; }
         const fmt = (n) => isKorean ? `${n}위` : `#${n}`;
         const up = r.after < r.before;
         rk.innerHTML = `<span class="r-from">${fmt(r.before)}</span><span class="r-arrow">→</span><span class="r-to">${up ? '▲' : '▼'} ${fmt(r.after)}</span>`;
