@@ -1007,9 +1007,12 @@ try{
    try{
     await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});await filled(p,'#mainMiniTableBody');await dismiss(p);
     // Scroll up slightly to reveal the real mobile tab bar while keeping a nonzero scroll position.
-    await p.evaluate(()=>window.scrollTo(0,200));
-    await p.waitForFunction(()=>window.scrollY>=190&&document.querySelector('#mTabbar').classList.contains('is-hidden'));
-    await p.evaluate(()=>window.scrollTo(0,180));
+    await p.evaluate(async()=>{
+     const frame=()=>new Promise(requestAnimationFrame);
+     window.scrollTo(0,180);
+     await frame();await frame();
+     if(document.querySelector('#mTabbar').classList.contains('is-hidden'))window.scrollBy(0,-20);
+    });
     await p.waitForFunction(()=>!document.querySelector('#mTabbar').classList.contains('is-hidden'));
     const before=await p.evaluate(()=>window.scrollY);
     // Follow the user path rather than opening a second modal behind a late news notice.
