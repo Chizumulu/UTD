@@ -322,6 +322,39 @@ try {
     assert.match(await preview.locator('.nmp-opp-text').textContent(),/칠룸바/);
     await page.close();
   }
+  // Team compare: combined official results, shootout winner and fixed badge alignment.
+  for (const width of [390, 1440]) {
+    const page = await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'});
+    await page.addInitScript(()=>localStorage.setItem('nrfa-disclaimer-hide-until',String(Number.MAX_SAFE_INTEGER)));
+    await watchNotices(page);
+    await page.route('https://api.open-meteo.com/**',route=>route.abort());
+    await page.goto(afterUrl+'?lang=ko',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof showView==='function'&&typeof leagueData!=='undefined');
+    await dismiss(page);
+    await page.evaluate(()=>showView('teamCompare'));
+    const compare=page.locator('#teamCompareBody');
+    const teams=await page.evaluate(()=>({
+      mine:leagueData.find(t=>/Chizumulu United/i.test(t.nameEn)).nameEn,
+      lube:leagueData.find(t=>/Lube Masters/i.test(t.nameEn)).nameEn
+    }));
+    await page.locator('#tcSelectA').selectOption(teams.mine);
+    await page.locator('#tcSelectB').selectOption(teams.lube);
+    const cols=compare.locator('.tc-form-col');
+    assert.equal(await cols.count(),2);
+    for (const col of await cols.all()) {
+      assert.equal(await col.locator('.mc-form-dot').count(),5);
+      assert.equal(await col.locator('.tc-form-competition').count(),5);
+      assert.equal(await col.locator('.tc-form-status').count(),5);
+      const tops=await col.locator('.mc-form-dot').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
+      assert.ok(Math.max(...tops)-Math.min(...tops)<1,'Form circles must share a baseline');
+    }
+    assert.equal(await cols.first().locator('.mc-form-item').last().locator('.tc-form-competition').innerText(),'음벨');
+    assert.equal(await cols.first().locator('.mc-form-item').last().locator('.mc-form-dot').innerText(),'승');
+    const lubeCup=cols.last().locator('.mc-form-item').filter({has:page.locator('.tc-form-competition',{hasText:'음벨'})}).last();
+    assert.equal(await lubeCup.locator('.mc-form-dot').innerText(),'승','Lube won its cup tie on penalties');
+    assert.match(await compare.innerText(),/최근 5경기 환산점수/);
+    await page.close();
+  }
   // Verify desktop recent results and mobile cup navigation against stored data, not a mock.
   for (const width of [390, 1440]) {
     const page = await browser.newPage({viewport:{width,height:900}, timezoneId:'Asia/Seoul', serviceWorkers:'block', reducedMotion:'reduce'});
