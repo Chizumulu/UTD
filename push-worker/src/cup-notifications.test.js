@@ -27,7 +27,15 @@ test('published Mmbelwa result and registered FA Cup fixture parse together', ()
 test('active cup fixture, date, CAT time and no unresolved opponents',()=>{
  assert.ok(f);assert.equal(f.cupId,'mmbelwaCup');assert.equal(f.kickoffAt,Date.parse('2026-12-06T12:30:00Z'));
  assert.equal(f.awayEn,'Chizumulu United FC');assert.ok(fixtures.every(x=>[x.homeEn,x.awayEn].includes('Chizumulu United FC')));
- assert.ok(!fixtures.some(x=>x.rawId==='mmbelwa-r2-6'));
+ // The second-round opponents are now published, but no kickoff is confirmed.
+ const second=fixtures.find(x=>x.rawId==='mmbelwa-r2-6');
+ assert.ok(second);assert.equal(second.homeEn,'Masamba Asiyana FC');
+ assert.equal(second.status,'undated');assert.equal(cupActive(second,now),false);
+ // Keep the unresolved-opponent regression independent of the current draw.
+ const secondRow=source.split('\n').find(line=>line.includes('"id":"mmbelwa-r2-6"'));
+ assert.ok(secondRow);
+ const unresolved=source.replace(secondRow,secondRow.replace('"home":"Masamba Asiyana FC"','"home":"Masamba Asiyana FC / TBD"'));
+ assert.ok(!readCupFixtures(unresolved).some(x=>x.rawId==='mmbelwa-r2-6'));
  assert.ok(fixtures.some(x=>x.cupId==='faCup2627'));assert.ok(cupActive(f,now));
  assert.match(cupUrl(f),/#\/cup\/mmbelwaCup\/match\/mmbelwa-r1-14$/);
 });
