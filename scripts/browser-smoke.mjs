@@ -1006,9 +1006,17 @@ try{
    const p=await ctx.newPage();
    try{
     await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});await filled(p,'#mainMiniTableBody');await dismiss(p);
-    await p.evaluate(()=>{window.scrollTo(0,180);});
+    // Scroll up slightly to reveal the real mobile tab bar while keeping a nonzero scroll position.
+    await p.evaluate(async()=>{
+     const frame=()=>new Promise(requestAnimationFrame);
+     window.scrollTo(0,180);
+     await frame();await frame();
+     if(document.querySelector('#mTabbar').classList.contains('is-hidden'))window.scrollBy(0,-20);
+    });
+    await p.waitForFunction(()=>!document.querySelector('#mTabbar').classList.contains('is-hidden'));
     const before=await p.evaluate(()=>window.scrollY);
-    await p.evaluate(()=>openMoreSheet());await visible(p,'#moreSheetModal.pe-ready');
+    // Follow the user path rather than opening a second modal behind a late news notice.
+    await clickPastNewsNotice(p,'#mTabbar button[data-view="more"]');await visible(p,'#moreSheetModal.pe-ready');
     const input=p.locator('#moreSearchInput'),sheet=p.locator('#moreSheetModal .more-sheet-content');
     const settings=sheet.locator('#moreSheetSettings'),tabs=sheet.locator('.pe-tabs'),scroll=sheet.locator('.pe-scroll');
     const language=settings.locator('#moreLanguageBtn'),theme=settings.locator('#themeBtn'),alerts=settings.locator('#pushAlertBtn'),install=settings.locator('#installAppBtn');
