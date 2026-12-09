@@ -23137,3 +23137,34 @@ button.match-status:focus-visible {
   #matchCompareBody .mc-form-side { gap: 1px; }
   #matchCompareBody .mc-form-row { gap: 4px; }
 }
+
+
+/* Team comparison: reserve both label lines even for non-forfeit matches. */
+.tc-form-row { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.tc-form-row .mc-form-side {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  width: 100%;
+  max-width: 150px;
+  gap: 3px;
+  align-items: start;
+}
+.tc-form-row .mc-form-item {
+  display: grid;
+  grid-template-rows: 22px 12px 12px;
+  justify-items: center;
+  align-items: center;
+  gap: 2px;
+}
+.tc-form-row .mc-form-comp { line-height: 12px; min-height: 12px; font-weight: 400; }
+.tc-form-row .tc-form-status { font-weight: 700; }
+.tc-form-row .mc-form-empty { grid-column: 1 / -1; text-align: center; min-height: 50px; }
+@media (max-width: 600px) {
+  .tc-form-row .mc-form-side { gap: 1px; }
+  .tc-form-row .mc-form-comp { font-size: 9px; }
+}
+@media (max-width: 360px) {
+  .tc-form-row .mc-form-dot { width: 18px; height: 18px; }
+  .tc-form-row .mc-form-item { grid-template-rows: 18px 12px 12px; }
+  .tc-form-row .mc-form-comp { font-size: 8px; }
+}
