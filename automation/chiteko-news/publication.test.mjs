@@ -261,9 +261,22 @@ test('Pages rejects failed and forged evidence and recovers the same bytes and f
   assert.equal(pendingPublication(retry.state),null);
   assert.deepEqual(await reconcilePagesPublication(restarted,{fetcher:()=>assert.fail('already recorded')}),retry);
 
-  const unchanged=reservePublication(p(retry.state,D,rss(v)));
+  // A receipt-only metadata change must publish once, even when all copy is unchanged.
+  const syncPreview=p(retry.state,D,rss(v));
+  const sync=reservePublication(syncPreview);
+  const syncPending=pendingPublication(sync);
+  assert.ok(syncPending);
+  assert.notEqual(syncPending.revision,pending.revision);
+  assert.equal(JSON.parse(syncPending.body).articles[0].firstPublishedAt,D);
+  assert.equal(JSON.parse(syncPending.body).articles[0].acceptedAt,C);
+  persist(store,syncPreview);
+  persist(store,sync);
+  const synced=await reconcilePagesPublication(restarted,{token:'read-token',fetcher:pagesFixture(syncPending),clock:()=>new Date(E)});
+  assert.equal(synced.state.firstPublished[article.id],D);
+  const unchangedPreview=p(synced.state,E,rss(v));
+  const unchanged=reservePublication(unchangedPreview);
   assert.equal(unchanged.stage,null);
-  persist(store,p(retry.state,D,rss(v)));
+  persist(store,unchangedPreview);
   persist(store,unchanged);
   const changed=p(unchanged,E,rss({...v,title:'Updated title'},recoveredVideo));
   const latest=reservePublication(changed);
