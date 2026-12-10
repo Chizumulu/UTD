@@ -238,9 +238,6 @@ function renderPopupScoreboard(matchday,results,fixtures,lang,shortNames){
  return section;
 }
 
-function firstPublication(a){
- return a.firstPublishedAt??(!Object.hasOwn(a,'firstPublishedAt')?a.publishedAt:null);
-}
 export function chitekoDisplayDate(a,preview){
  return chitekoArticleTimestamp(a,preview)?.value??'';
 }
@@ -248,23 +245,19 @@ const importancePoints=a=>Number.isFinite(a.points)?a.points:0;
 
 export function sortChitekoLatest(rows,preview=false){
  return [...rows].sort((a,b)=>{
-  if(!preview){
-   const publishedOrder=(firstPublication(b)??'').localeCompare(firstPublication(a)??'');
-   if(publishedOrder)return publishedOrder;
-  }
   return chitekoDisplayDate(b,preview).localeCompare(chitekoDisplayDate(a,preview))||
    (!preview&&importancePoints(b)-importancePoints(a))||a.id.localeCompare(b.id);
  });
 }
 
 function isRecentClubStory(a,preview,now){
- return a.club===true&&a.status!=='archived'&&a.firstPublishedAt&&newBadgeUntil(a,preview,now);
+ return a.club===true&&a.status!=='archived'&&newBadgeUntil(a,preview,now);
 }
 export function rankChitekoTopStories(rows,preview=false,now=Date.now()){
  if(preview)return rows;
  const recent=[],other=[];
  for(const a of rows)(isRecentClubStory(a,preview,now)?recent:other).push(a);
- recent.sort((a,b)=>b.firstPublishedAt.localeCompare(a.firstPublishedAt)||importancePoints(b)-importancePoints(a));
+ recent.sort((a,b)=>chitekoDisplayDate(b,preview).localeCompare(chitekoDisplayDate(a,preview))||importancePoints(b)-importancePoints(a));
  return recent.concat(other);
 }
 

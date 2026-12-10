@@ -104,6 +104,15 @@ export function abandonStage(state,{expectedDigest,reason}={}){
  const next=clone(state);next.stage=null;next.sequence++;return validateCheckpoint(next);
 }
 
+// Include receipt-backed first-publication metadata in the change detector.
+// Keep the legacy fingerprint for feeds with no recorded timestamps.
+export function publicationRevision(state){
+ const preview=JSON.parse(state.stage.body);
+ const ids=[...new Set([...preview.articles,...preview.archive].map(a=>a.id))].sort();
+ const firstPublished=ids.filter(id=>state.firstPublished?.[id]).map(id=>[id,state.firstPublished[id]]);
+ return fingerprint(firstPublished.length?{preview,firstPublished}:preview);
+}
+
 // Explicit opt-in only. Persist the reservation before handing its bytes to a publisher.
 export function reservePublication(state){
  validateCheckpoint(state);
@@ -112,7 +121,7 @@ export function reservePublication(state){
  if(stage.publication)return clone(state);
  const preview=JSON.parse(stage.body);
  if(preview.preview!==true)throw Error('Invalid preview feed');
- const revision=fingerprint(preview);
+ const revision=publicationRevision(state);
  const next=clone(state);
  next.sequence++;
  if(state.publicationReceipt?.revision===revision){
