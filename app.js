@@ -4657,6 +4657,27 @@
       (match[3] ? '<span class="nms-rank-unit">위</span>' : '');
   }
 
+  function nmsKitContrast(hex) {
+    if (typeof hex !== 'string' || !/^#[0-9a-f]{6}$/i.test(hex)) return null;
+    const rgb = hex.slice(1).match(/../g).map(v => parseInt(v, 16));
+    const lum = channels => {
+      const linear = channels.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    };
+    const original = lum(rgb);
+    // Keep the broadcast-style white type on moderately bright team colours.
+    // Darken the panel only as far as needed, with a small margin above AA.
+    const darkText = original > 0.3;
+    const foreground = darkText ? '#111827' : '#FFFFFF';
+    let panel = rgb;
+    if (!darkText) {
+      for (let step = 1; 1.05 / (lum(panel) + 0.05) < 4.8 && step <= 100; step++) {
+        panel = rgb.map(v => Math.floor(v * (1 - step / 100)));
+      }
+    }
+    return { background: '#' + panel.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(), foreground, darkText, corrected: panel !== rgb };
+  }
+
   function renderNextMatchStripInner() {
     const el = document.getElementById('nextMatchStrip');
     if (!el) return;
@@ -4786,14 +4807,14 @@
       ? (getMatchKitColors(nmx.oppEn, isCupNext ? 'H' : nmx.homeAway) ||
         (isCupNext ? { mine: MY_TEAM_KIT.home, opp: '#FFFFFF' } : null))
       : null;
-    const kitAttr = (hex) => hex ? ` style="--tc:${hex}"` : '';
-    // 팀 색으로 패널 전체를 칠하므로, 밝은 색(노랑·흰색 등)이면 글자를 어둡게 바꾸기 위한 nmh-kit-light 클래스를 붙입니다.
-    const kitLuminance = (hex) => {
-      const n = parseInt(hex.replace('#', ''), 16);
-      const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-      return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+    const kitAttr = (hex) => {
+      const colors = nmsKitContrast(hex);
+      return colors ? ` style="--tc:${colors.background};--nmh-kit-fg:${colors.foreground}"` : '';
     };
-    const kitCls = (hex) => hex ? ` nmh-kit${hex.toUpperCase() === '#FFFFFF' ? ' nmh-kit-white' : ''}${kitLuminance(hex) > 0.2 ? ' nmh-kit-light' : ''}${kitLuminance(hex) > 0.2 && kitLuminance(hex) <= 0.3 ? ' nmh-kit-mid' : ''}` : '';
+    const kitCls = (hex) => {
+      const colors = nmsKitContrast(hex);
+      return colors ? ` nmh-kit${hex.toUpperCase() === '#FFFFFF' ? ' nmh-kit-white' : ''}${colors.darkText ? ' nmh-kit-light' : ''}` : '';
+    };
     const myTeamHtml = `
         <div class="nmh-team nmh-team-mine${kitCls(kit && kit.mine)}"${kitAttr(kit && kit.mine)}>
           <img class="team-logo nmh-crest" src="./dd.svg" alt="Chizumulu United FC">
