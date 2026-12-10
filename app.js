@@ -4780,11 +4780,11 @@
     el.classList.toggle('nms-matchday', daysLeft === 0);
 
     // 홈이면 우리 팀이 왼쪽, 원정이면 우리 팀이 오른쪽에 오도록 팀 블록의 순서를 바꿉니다.
-    // 팀 색상: 치주물루는 홈=파랑/원정=흰색, 상대는 로고 대표색(우리와 비슷하면 보조색). 컵 상대 등 색 정보가 없으면 기본 모양.
+    // 팀 색상: 치주물루는 홈=파랑/원정=흰색, 상대는 로고 대표색(우리와 비슷하면 보조색). 컵 상대의 색 정보가 없으면 흰색으로 표시합니다.
     // 컵은 중립 구장에서도 치주물루 홈 유니폼색을 사용합니다. 팀 순서와 장소 구분은 변경하지 않습니다.
     const kit = (typeof getMatchKitColors === 'function')
       ? (getMatchKitColors(nmx.oppEn, isCupNext ? 'H' : nmx.homeAway) ||
-        (isCupNext ? { mine: MY_TEAM_KIT.home, opp: null } : null))
+        (isCupNext ? { mine: MY_TEAM_KIT.home, opp: '#FFFFFF' } : null))
       : null;
     const kitAttr = (hex) => hex ? ` style="--tc:${hex}"` : '';
     // 팀 색으로 패널 전체를 칠하므로, 밝은 색(노랑·흰색 등)이면 글자를 어둡게 바꾸기 위한 nmh-kit-light 클래스를 붙입니다.
