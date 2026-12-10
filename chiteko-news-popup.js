@@ -257,7 +257,7 @@ export function rankChitekoTopStories(rows,preview=false,now=Date.now()){
  if(preview)return rows;
  const recent=[],other=[];
  for(const a of rows)(isRecentClubStory(a,preview,now)?recent:other).push(a);
- recent.sort((a,b)=>chitekoDisplayDate(b,preview).localeCompare(chitekoDisplayDate(a,preview))||importancePoints(b)-importancePoints(a)||a.id.localeCompare(b.id));
+ recent.sort((a,b)=>chitekoDisplayDate(b,preview).localeCompare(chitekoDisplayDate(a,preview))||importancePoints(b)-importancePoints(a));
  return recent.concat(other);
 }
 
