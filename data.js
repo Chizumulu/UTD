@@ -774,7 +774,106 @@ const squadPlayerStats = computeSquadPlayerStats();
 // cupMatchLineups는 matchLineups와 똑같은 모양입니다. 키는 'cup1', 'cup2' …처럼 쓰고,
 // 라운드 이름을 화면에 띄우려면 항목마다 roundLabelKo: '16강', roundLabelEn: 'Round of 16' 을 넣어 주세요.
 // 입력하면 선수 상세 창의 "컵" 탭 기록(출전/득점/도움/MOTM/출전 기록)이 자동으로 계산됩니다.
-const cupMatchLineups = {};
+const cupMatchLineups = {
+  "mmbelwaCup:mmbelwa-r1-14": {
+    "cupId": "mmbelwaCup",
+    "fixtureId": "mmbelwa-r1-14",
+    "date": "2026-12-06",
+    "formation": "4-4-2",
+    "opponentKo": "친테체 유나이티드 FC",
+    "opponentEn": "Chintheche United FC",
+    "result": "4-1 승",
+    "roundLabelKo": "1라운드",
+    "roundLabelEn": "Round 1",
+    "starters": [
+      {
+        "number": 22,
+        "nameKo": "티모시 카타파",
+        "pos": "LS",
+        "goals": [
+          "35'"
+        ],
+        "assists": [
+          7
+        ]
+      },
+      {
+        "number": 21,
+        "nameKo": "디자이어 에노시",
+        "pos": "RS",
+        "goals": [
+          "5'",
+          "85'"
+        ],
+        "assists": [
+          "-",
+          22
+        ]
+      },
+      {
+        "number": 80,
+        "nameKo": "다니엘 스쿠카",
+        "pos": "LM",
+        "outMin": "후반"
+      },
+      {
+        "number": 98,
+        "nameKo": "스티브 피리",
+        "pos": "LCM"
+      },
+      {
+        "number": 99,
+        "nameKo": "패트릭 지야",
+        "pos": "RCM",
+        "goals": [
+          "7'"
+        ],
+        "assists": [
+          21
+        ]
+      },
+      {
+        "number": 7,
+        "nameKo": "디킨스 니렌다",
+        "pos": "RM"
+      },
+      {
+        "number": 77,
+        "nameKo": "제임스 귄도안",
+        "pos": "LB"
+      },
+      {
+        "number": 13,
+        "nameKo": "조셉 반다",
+        "pos": "LCB"
+      },
+      {
+        "number": 4,
+        "nameKo": "켈빈 반다",
+        "pos": "RCB"
+      },
+      {
+        "number": 15,
+        "nameKo": "만토 카망가",
+        "pos": "RB",
+        "captain": true
+      },
+      {
+        "number": 88,
+        "nameKo": "티나시 카삼발라",
+        "pos": "GK"
+      }
+    ],
+    "subsIn": [
+      {
+        "number": 11,
+        "nameKo": "해리 바튼",
+        "pos": "LM",
+        "inMin": "후반"
+      }
+    ]
+  }
+};
 const cupTeamAwards = { motm: { 'mmbelwaCup:mmbelwa-r1-14': [21] } };
 
 function cupMotmNumbers(cupId, fixtureId, lineupKey) {
