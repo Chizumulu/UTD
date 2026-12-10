@@ -271,9 +271,10 @@ test('Pages rejects failed and forged evidence and recovers the same bytes and f
   assert.equal(JSON.parse(syncPending.body).articles[0].acceptedAt,C);
   persist(store,syncPreview);
   persist(store,sync);
-  const synced=await reconcilePagesPublication(restarted,{token:'read-token',fetcher:pagesFixture(syncPending),clock:()=>new Date(E)});
+  const syncAt='2026-11-30T11:02:00.000Z';
+  const synced=await reconcilePagesPublication(restarted,{token:'read-token',fetcher:pagesFixture(syncPending),clock:()=>new Date(syncAt)});
   assert.equal(synced.state.firstPublished[article.id],D);
-  const unchangedPreview=p(synced.state,E,rss(v));
+  const unchangedPreview=p(synced.state,syncAt,rss(v));
   const unchanged=reservePublication(unchangedPreview);
   assert.equal(unchanged.stage,null);
   persist(store,unchangedPreview);
