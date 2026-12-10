@@ -814,7 +814,8 @@ const cupMatchLineups = {
         "number": 80,
         "nameKo": "다니엘 스쿠카",
         "pos": "LM",
-        "outMin": "후반"
+        "outMin": "후반",
+        "replacedBy": 11
       },
       {
         "number": 98,
