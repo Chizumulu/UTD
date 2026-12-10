@@ -23235,3 +23235,30 @@ button.match-status:focus-visible {
 #nextMatchStrip .nmh-top > .nmh-team.nmh-kit-white {
   border-color: #c3cad6;
 }
+
+/* Mobile next-match crest E: identical alpha-edge halo and shadow on both teams.
+   Keep the previous outer footprint (image + 4px padding on each side), but
+   reclaim half of the padding for the artwork. No circular backing or clipping. */
+@media (max-width: 720px) {
+  #nextMatchStrip .nmh-top > .nmh-team > .nmh-crest.team-logo {
+    box-sizing: border-box;
+    width: calc(var(--nmh-crest) + 8px);
+    height: calc(var(--nmh-crest) + 8px);
+    padding: 2px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    object-fit: contain;
+    filter: drop-shadow(0 0 1px rgba(255,255,255,.7)) drop-shadow(0 1px 2px rgba(0,0,0,.28));
+  }
+  #nextMatchStrip .nmh-top > .nmh-team > .nmh-crest-fallback.team-logo {
+    color: var(--nmh-kit-fg, var(--color-text-dark));
+  }
+  #nextMatchStrip .nmh-top > .nmh-team > .skeleton-crest {
+    width: calc(var(--nmh-crest) + 8px);
+    height: calc(var(--nmh-crest) + 8px);
+    box-sizing: border-box;
+  }
+}
