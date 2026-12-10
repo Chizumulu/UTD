@@ -881,17 +881,11 @@
     return match.haConfirmed ?? !!(match.venueKo || match.venueEn);
   }
   // 우리 팀 입장에서 본 컵 경기의 장소 구분: 'home' | 'away' | 'neutral' | 'unknown'
-  //  - data.js 경기에 venueType: 'neutral' 을 적으면 어느 컵이든 중립 경기로 봅니다.
-  //  - FA컵은 venueType('home'/'away')이 있어야 홈/원정으로 보고, 없으면 미정입니다.
-  //  - 그 밖의 컵은 home/away 순서와 haConfirmed(또는 경기장 등록 여부)로 판단합니다.
+  //  - 치주물루의 모든 컵 경기는 구장명 확정 여부와 무관하게 중립으로 표시합니다.
+  //  - 대진의 home/away 순서는 결과와 API 매칭을 위해 유지합니다.
   function cupMyVenueType(isFaCup, m, iAmHome, cupId) {
     const isMine = iAmHome || isMyTeamName(m.away, m.awayKo);
-    if (isMine && (cupId === 'mmbelwaCup' || String(m.id || '').startsWith('mmbelwa-'))) {
-      const venue = [m.venueEn, m.venueKo].filter(Boolean).join(' ').trim();
-      if (!venue || /^(?:TBD|TBC|미정)(?:\s+(?:TBD|TBC|미정))*$/i.test(venue)) return 'unknown';
-      return /\bchiteko\b|치테코/i.test(venue) ? 'home' : 'neutral';
-    }
-    if (isMine && m.venueType === 'neutral') return 'neutral';
+    if (isMine) return 'neutral';
     if (isFaCup) return isMine && ['home', 'away'].includes(m.venueType) ? m.venueType : 'unknown';
     return cupHomeAwayKnown(m) ? (iAmHome ? 'home' : 'away') : 'unknown';
   }
@@ -934,7 +928,7 @@
           const finished = (m.homeScore != null && m.awayScore != null) || cupWinnerSide(m);
           const time = cup.id === 'mmbelwaCup' ? mmbelwaDisplayKickoff(cup.id, m) :
             m.time || (mine && m.date && !m.postponed && !finished ? '15:00' : m.time);
-          return { ...m, venueKo, time };
+          return { ...m, venueKo, time, ...(mine ? { venueType: 'neutral' } : {}) };
         })
       }))
     }));
@@ -2130,17 +2124,9 @@
           const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
           rhtml += '<div class="cup-match">' + drawTeamHtml(m, 'home') + '<div class="cup-match-mid">' + mid + '</div>' +
             drawTeamHtml(m, 'away') +
-            (venue ? '<div class="cup-venue">' + cupEsc(venue) +
-              ((c.id === 'faCup2627' || c.id === 'mmbelwaCup' || m.venueType === 'neutral') &&
-               (isMyTeamName(m.home, m.homeKo) ||
-                isMyTeamName(m.away, m.awayKo)) &&
-               ['home', 'away', 'neutral'].includes(cupMyVenueType(c.id === 'faCup2627', m, isMyTeamName(m.home, m.homeKo), c.id))
-                ? ' · ' + ({
-                    home: ko ? '홈' : 'Home',
-                    away: ko ? '원정' : 'Away',
-                    neutral: ko ? '중립' : 'Neutral'
-                  })[cupMyVenueType(c.id === 'faCup2627', m, isMyTeamName(m.home, m.homeKo), c.id)]
-                : '') + '</div>' : '') +
+            ((venue || isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo)) ? '<div class="cup-venue">' + (venue ? cupEsc(venue) : '') +
+               ((isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo))
+                 ? (venue ? ' · ' : '') + (ko ? '중립' : 'Neutral') : '') + '</div>' : '') +
             (c.id === 'faCup2627' && played &&
              !m.forfeit && !m.postponed &&
              (isMyTeamName(m.home, m.homeKo) ||
@@ -4751,7 +4737,7 @@
     const oppRankTxt = oppRank ? (isKorean ? `${oppRank}위` : `#${oppRank}`) : '';
     const myRankTxt = info.rank ? (isKorean ? `${info.rank}위` : `#${info.rank}`) : '';
     const haInfoX = upcomingHaInfo(nmx, 'caps');
-    const haClass = haInfoX ? 'ha-' + haInfoX.cls : 'ha-tbd';
+    const haClass = haInfoX ? 'ha-' + (isCupNext && haInfoX.cls === 'neutral' ? 'home' : haInfoX.cls) : 'ha-tbd';
     const haLabel = haInfoX ? haInfoX.label : (isKorean ? '홈/원정 미정' : 'TBD');
     const oppNameFull = isKorean ? nmx.oppKo : nmx.oppEn;
     const myNameFull = isKorean ? t.nameKo : t.nameEn;
@@ -4794,8 +4780,12 @@
     el.classList.toggle('nms-matchday', daysLeft === 0);
 
     // 홈이면 우리 팀이 왼쪽, 원정이면 우리 팀이 오른쪽에 오도록 팀 블록의 순서를 바꿉니다.
-    // 팀 색상: 치주물루는 홈=파랑/원정=흰색, 상대는 로고 대표색(우리와 비슷하면 보조색). 컵 상대 등 색 정보가 없으면 기본 모양.
-    const kit = (typeof getMatchKitColors === 'function') ? getMatchKitColors(nmx.oppEn, nmx.homeAway) : null;
+    // 팀 색상: 치주물루는 홈=파랑/원정=흰색, 상대는 로고 대표색(우리와 비슷하면 보조색). 컵 상대의 색 정보가 없으면 흰색으로 표시합니다.
+    // 컵은 중립 구장에서도 치주물루 홈 유니폼색을 사용합니다. 팀 순서와 장소 구분은 변경하지 않습니다.
+    const kit = (typeof getMatchKitColors === 'function')
+      ? (getMatchKitColors(nmx.oppEn, isCupNext ? 'H' : nmx.homeAway) ||
+        (isCupNext ? { mine: MY_TEAM_KIT.home, opp: '#FFFFFF' } : null))
+      : null;
     const kitAttr = (hex) => hex ? ` style="--tc:${hex}"` : '';
     // 팀 색으로 패널 전체를 칠하므로, 밝은 색(노랑·흰색 등)이면 글자를 어둡게 바꾸기 위한 nmh-kit-light 클래스를 붙입니다.
     const kitLuminance = (hex) => {
@@ -7391,7 +7381,7 @@
             <span class="nmp-opp">
               ${nm.oppLogo ? `<img src="${nm.oppLogo}" alt="">` : ''}
               <span class="nmp-opp-text"><span class="nmp-opp-wk">${weekTxt} · vs </span><span class="nmp-opp-full">${oppName}</span><span class="nmp-opp-short">${nmpFirstName(oppName)}</span></span>
-              <span class="nmp-ha ${nm.homeAway === 'H' ? 'home' : 'away'}">${ha}</span>
+              <span class="nmp-ha ${nm.venueType === 'neutral' || nm.homeAway === 'H' ? 'home' : 'away'}">${ha}</span>
               ${ddayTxt ? `<span class="nmp-dday">${ddayTxt}</span>` : ''}
               ${sixTagHtml(sixInfo)}
             </span>
@@ -24099,9 +24089,7 @@
     if (fixture.venueType === 'neutral') return 'neutral';
     const isClubHome = isMyTeamName(fixture.home, fixture.homeKo);
     const isClubMatch = isClubHome || isMyTeamName(fixture.away, fixture.awayKo);
-    if (isClubMatch && ['home', 'away'].includes(fixture.venueType)) {
-      return (fixture.venueType === 'home') === isClubHome ? 'home' : 'away';
-    }
+    if (isClubMatch) return 'neutral';
     if (!isClubMatch && ['home', 'away'].includes(fixture.venueType)) return fixture.venueType;
     return fixture.haConfirmed === true && cupHomeAwayKnown(fixture) ? 'home' : 'unknown';
   }
