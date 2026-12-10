@@ -13,7 +13,7 @@ test('mobile E crest has one symmetric silhouette treatment', () => {
   assert.doesNotMatch(block, /first-child|last-child|nmh-team-mine|opp-logo|data-theme/);
   assert.match(rule, /background: none/);
   assert.match(rule, /border-radius: 0/);
-  assert.match(rule, /filter: drop-shadow\(0 0 1px rgba\(255,255,255,\.7\)\) drop-shadow\(0 1px 2px rgba\(0,0,0,\.28\)\)/);
+  assert.match(rule, /filter: drop-shadow\(0 0 2px rgba\(255,255,255,\.85\)\) drop-shadow\(0 1px 2px rgba\(0,0,0,\.28\)\)/);
   assert.match(app, /class="team-logo nmh-crest"/);
   assert.match(app, /class="team-logo nmh-crest opp-logo"/);
 });
