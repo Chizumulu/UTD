@@ -142,7 +142,14 @@ try {
         assert.equal(await opponentGoals.count(),1);
         assert.match(await opponentGoals.innerText(), /90\s*\+\s*5/);
         assert.deepEqual(await modal.locator('.mcenter-halves .mcenter-half-score').allTextContents(), ['3 : 0','1 : 1','4 : 1']);
-        assert.equal(await modal.locator('.mcenter-ev-sub, .mcenter-assist').count(),0);
+        const assists = modal.locator('.mcenter-ev-goal .mcenter-assist [data-player-number]');
+        assert.deepEqual(await assists.evaluateAll(nodes => nodes.map(n => Number(n.dataset.playerNumber))), [21,7,22]);
+        assert.equal(await modal.locator('.mcenter-ev-goal').first().locator('.mcenter-assist').count(),0,'The fifth-minute assist is unconfirmed');
+        const substitution = modal.locator('.mcenter-ev-sub');
+        assert.equal(await substitution.count(),1);
+        assert.equal(await substitution.locator('.mcenter-min-sub').innerText(),lang === 'ko' ? '후반' : '2nd half');
+        assert.match(await substitution.locator('.mcenter-in .mcenter-name').innerText(),lang === 'ko' ? /해리/ : /Harry/i);
+        assert.match(await substitution.locator('.mcenter-out .mcenter-name').innerText(),lang === 'ko' ? /다니엘/ : /Daniel/i);
         if (cupDimensions) {
           await modal.locator('.close-btn').click();
           await modal.waitFor({state:'hidden'});
