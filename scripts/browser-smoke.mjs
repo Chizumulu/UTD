@@ -55,14 +55,17 @@ async function dismiss(page){
   await page.waitForTimeout(250);
  }
 }
-// Unrelated navigation checks must tolerate a late asynchronous news notice.
-async function clickPastNewsNotice(page,selector){
+// Unrelated UI checks must tolerate a late asynchronous news notice.
+async function actPastNewsNotice(page,action){
  for(let attempt=0;attempt<3;attempt++){
   const notice=page.locator('dialog.ctn-dialog[open]');
   if(await notice.isVisible())await notice.locator('.ctn-snooze').first().click({timeout:5000});
-  try{await page.locator(selector).click({timeout:5000});return;}
+  try{await action();return;}
   catch(error){if(attempt===2||!await notice.isVisible())throw error;}
  }
+}
+async function clickPastNewsNotice(page,selector){
+ await actPastNewsNotice(page,()=>page.locator(selector).click({timeout:5000}));
 }
 async function layout(page,mobile){
  const m=await page.evaluate(()=>{
@@ -762,7 +765,7 @@ try{
      el.dispatchEvent(new TouchEvent('touchend',{changedTouches:[touch(32)],bubbles:true}));
     });
     const selectOdds=async()=>{
-     if(manualControls)await dot.click();
+     if(manualControls)await actPastNewsNotice(p,()=>dot.click({timeout:5000}));
      else{
       const count=await dots.count();
       for(let i=0;i<count&&!await odds.isVisible();i++)await swipe();
@@ -782,7 +785,7 @@ try{
     assert.ok(geometry.oddsFits,JSON.stringify(geometry));
     if(await dots.count()>1){
      if(!manualControls)await swipe();
-     else await dots.nth(1).click();
+     else await actPastNewsNotice(p,()=>dots.nth(1).click({timeout:5000}));
      await p.waitForFunction(()=>document.querySelector('#promoRaceStrip .prs-slide.is-active')?.dataset.key!=='odds');
      await selectOdds();
     }
@@ -792,9 +795,9 @@ try{
     if(width===1440 && await dots.count()>1){
      const key=()=>strip.locator('.prs-slide.is-active').getAttribute('data-key');
      const advance=async(previous)=>p.waitForFunction(k=>document.querySelector('#promoRaceStrip .prs-slide.is-active')?.dataset.key!==k && !!document.querySelector('#promoRaceStrip .prs-slide.is-active'),previous,{timeout:12000});
-     await strip.hover();
+     await actPastNewsNotice(p,()=>strip.hover({timeout:5000}));
      await advance(await key());
-     if(manualControls)await dot.click();else await swipe();
+     if(manualControls)await actPastNewsNotice(p,()=>dot.click({timeout:5000}));else await swipe();
      await advance(await key());
      console.log('Desktop promotion ticker auto-advances with reduced motion, hover and manual click');
     }
