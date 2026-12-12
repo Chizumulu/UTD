@@ -75,6 +75,8 @@ jobs:
         id: publication
         env:
           CHITEKO_NEWS_ENABLED: ${{ vars.CHITEKO_NEWS_ENABLED }}
+          CHITEKO_INSTAGRAM_MODE: ${{ vars.CHITEKO_INSTAGRAM_MODE }}
+          CHITEKO_INSTAGRAM_FEED_TOKEN: ${{ secrets.CHITEKO_INSTAGRAM_FEED_TOKEN }}
           CHITEKO_STATE_REPO: ${{ vars.CHITEKO_STATE_REPO }}
           CHITEKO_STATE_REPO_ID: ${{ vars.CHITEKO_STATE_REPO_ID }}
           CHITEKO_STATE_TOKEN: ${{ secrets.CHITEKO_STATE_TOKEN }}

@@ -6,6 +6,7 @@ import { monitorCron, healthResponse } from '../health-monitor/health.mjs';
 import { scanMissingMatches } from '../match-monitor/missing.mjs';
 import { validateReviewMatches, lineupMessageValues, validatePartialLineup, correctLineupSlot } from '../instagram-lineup/review-message.mjs';
 import { fetchLineupFeed, scanInstagramLineups } from '../instagram-lineup/discover.mjs';
+import { EDITORIAL_FEED_PATH, serveEditorialFeed } from '../instagram-lineup/editorial-feed.mjs';
 import { planCupForfeits } from '../forfeit-approval/plan-cup-forfeits.mjs';
 import { scanYoutubeHighlights } from '../youtube-highlights/rss.mjs';
 import { detectForfeit } from '../forfeit-approval/detect-forfeit.mjs';
@@ -18,6 +19,7 @@ const FINISHED_STATUS = /^(full[_\s-]?time|ft|finished|final|ended|completed|mat
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === EDITORIAL_FEED_PATH) return serveEditorialFeed(request, env, constantTimeEqual);
     if (url.pathname.startsWith("/admin/dashboard")) {
       const response = await dashboardResponse(request, env);
       if (response) return response;

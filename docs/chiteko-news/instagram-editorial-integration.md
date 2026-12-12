@@ -19,3 +19,13 @@ The caption-only writer and separate bilingual audit use the existing shared quo
 ## Shadow public feed rehearsal
 
 Caption drafts that pass an independent bilingual verdict can now be materialized against the exact public feed schema in an isolated shadow feed. Test cases exercise immutable article IDs, exposure timestamps, rejected audit, stale evidence, approved image links, and duplicate candidates. The rehearsal output is explicitly nonpublishable and never touches the production publisher or checkpoint. A real authenticated source, durable pending-candidate queue, verified usage accounting shared with the existing lineup client, rights-approved assets and real model audit remain activation prerequisites. Do not deploy or present the shadow feed as public news.
+
+## Shared scanner and publication staging
+
+The lineup scanner caches up to 48 hours of caption metadata from its existing authenticated Business Discovery scan. The integration does not add a Meta API request. The read-only Worker endpoint serves the snapshot only when the same dedicated read token is configured on the Worker and in the `chiteko-news-production` environment. It uses the existing KV binding and a short cache expiry.
+
+The publisher is off unless `CHITEKO_INSTAGRAM_MODE` is set. In `shadow`, it verifies the source, stores a private checkpoint and runs the existing caption-only writer and independent bilingual audit without adding any article to the feed. Switch to `publish` only after verifying the live transport and at least one real independent audit. Switching modes starts a new observation cutoff. Older posts are not backfilled. The editorial rollback flag pauses this integration.
+
+Only supported training and club announcements are eligible for automatic publication. Lineup, transfer, highlights, fixture and result posts stay with their established editorial pipelines. The private queue deduplicates by official post ID, retries transient editorial failures, and keeps review decisions tied to the caption version. A missing or stale cache never withdraws a public article. The public feed includes the original post link without Instagram images or extracted media. The existing publisher and Pages receipt process publish and verify the staged bytes.
+
+An overlap gap is reported and pauses ingestion. To recover, first verify the source coverage and preserve the accepted archive before resetting the private observation cutoff. Runtime validation must confirm the official account, fresh coverage and two independent verified free editorial providers before enabling publication.
