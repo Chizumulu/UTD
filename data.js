@@ -1906,7 +1906,7 @@ const scheduledRounds = {
     { fixtureId: "utd-2026.chintheche-united-fc.jenda-united-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2026-12-12", kickoffTime: "15:00", postponed: true },
     { fixtureId: "utd-2026.chihame-all-stars-fc.ekwendeni-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-12-13", kickoffTime: "15:00", postponed: true },
     { fixtureId: "utd-2026.mafu-stars-fc.lube-masters-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-13", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.chizumulu-united-fc.euthini-veterans-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2026-12-15", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.chizumulu-united-fc.euthini-veterans-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2026-12-15", kickoffTime: "15:00", postponed: true },
     { byeKo: "라이플리 FC", byeEn: "Raiply FC" }
   ],
   // ── 정규 22주차 (엑셀 "Week 22") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
