@@ -216,12 +216,26 @@ function renderPopupScoreboard(matchday,results,fixtures,lang,shortNames){
    if(m.club)row.dataset.club='true';
    const finished=finishedMatch(m),score=matchScore(m),middle=newsText('div','ctn-score-mid');
    const time=(ko?m.timeKo:m.timeEn)?.split(' (')[0];
-   const winner=m.winnerSide==='home'?(ko?'홈 승리':'Home win'):(ko?'원정 승리':'Away win');
+   const winnerOnly=finished&&!score&&['home','away'].includes(m.winnerSide);
    const state=finished?(m.forfeit?(ko?'몰수':'Forfeit'):(ko?'종료':'FT')):m.live?(ko?'진행 중':'Live'):(ko?'예정':'Scheduled');
-   middle.append(newsText('strong','ctn-score-value',finished?(score||winner):m.live?(score||'VS'):time),
-    newsText('span','ctn-score-status',state));
+   if(winnerOnly){
+    row.dataset.winnerOnly='true';
+    middle.append(newsText('strong','ctn-score-status',state));
+   }else{
+    middle.append(newsText('strong','ctn-score-value',finished?score:m.live?(score||'VS'):time),
+     newsText('span','ctn-score-status',state));
+   }
+   const team=side=>{
+    const teamEl=matchdayTeam(m,side,lang,shortNames);
+    if(!winnerOnly)return teamEl;
+    const won=m.winnerSide===side,wrap=newsText('div','ctn-score-side');
+    const result=newsText('span','ctn-score-team-result',ko?(won?'승':'패'):(won?'W':'L'));
+    result.dataset.outcome=won?'win':'loss';
+    result.setAttribute('aria-label',ko?(won?'승리':'패배'):(won?'Win':'Loss'));
+    wrap.append(teamEl,result);return wrap;
+   };
    const pens=popupPenaltyScore(m,lang);if(pens)middle.append(pens);
-   row.append(matchdayTeam(m,'home',lang,shortNames),middle,matchdayTeam(m,'away',lang,shortNames),
+   row.append(team('home'),middle,team('away'),
     newsText('span','ctn-score-round',ko?m.labelKo:m.labelEn));
    return row;
   };

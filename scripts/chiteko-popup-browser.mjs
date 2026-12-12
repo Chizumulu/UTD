@@ -195,7 +195,9 @@ try{
    const row={homeEn:'Other A FC',awayEn:'Other B FC',labelKo:'음벨와컵',labelEn:'Mmbelwa Cup',timeKo:'22:00 KST',timeEn:'15:00 CAT'};
    const club={...row,homeEn:'Chizumulu United FC',homeKo:'치주물루',awayEn:'Club Opponent FC',club:true,cupPriority:0};
    const matchday={date:'2026-12-06',yesterday:'2026-12-05',
-    matches:[row,club,club],results:[{...row,score:[2,1]},{...club,score:[1,1],pso:'5:4',winnerSide:'home'},{...row,score:[2,1]}]};
+    matches:[row,club,club],results:[{...row,score:[2,1]},{...club,score:[1,1],pso:'5:4',winnerSide:'home'},{...row,score:[2,1]},
+     {...row,homeEn:'Winner Only A',awayEn:'Winner Only B',winnerSide:'away',cupPriority:1},
+     {...row,homeEn:'Winner Only C',awayEn:'Winner Only D',winnerSide:'home',cupPriority:2}]};
    window.news=createChitekoNewsPopup({...window.props,language,matchday});
   },language);
   await page.locator('#open').click();
@@ -203,9 +205,16 @@ try{
   const groups=board.locator('.ctn-score-group');
   assert.equal(await groups.count(),3);
   assert.deepEqual(await groups.locator('time').evaluateAll(els=>els.map(e=>e.dateTime)),['2026-12-06','2026-12-05','2026-12-06']);
-  assert.equal(await board.locator('.ctn-score-row').count(),4);
+  assert.equal(await board.locator('.ctn-score-row').count(),6);
   assert.deepEqual(await board.locator('.ctn-score-row').evaluateAll(els=>els.map(e=>[e.dataset.club==='true',e.querySelector('.ctn-score-status').textContent])),
-   language==='ko'?[[true,'예정'],[true,'종료'],[false,'종료'],[false,'예정']]:[[true,'Scheduled'],[true,'FT'],[false,'FT'],[false,'Scheduled']]);
+   language==='ko'?[[true,'예정'],[true,'종료'],[false,'종료'],[false,'종료'],[false,'종료'],[false,'예정']]:[[true,'Scheduled'],[true,'FT'],[false,'FT'],[false,'FT'],[false,'FT'],[false,'Scheduled']]);
+  const winnerOnly=board.locator('[data-winner-only]');
+  assert.equal(await winnerOnly.count(),2);
+  assert.equal(await winnerOnly.locator('.ctn-score-value').count(),0);
+  assert.deepEqual(await winnerOnly.locator('.ctn-score-team-result').allTextContents(),language==='ko'?['패','승','승','패']:['L','W','W','L']);
+  assert.deepEqual(await winnerOnly.locator('.ctn-score-team-result').evaluateAll(els=>els.map(e=>e.dataset.outcome)),['loss','win','win','loss']);
+  assert.equal(await board.locator('.ctn-score-team-result').count(),4);
+  assert.equal(await board.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
   const pk=board.locator('.ctn-pk-score');
   assert.equal(await pk.count(),1,'only final tied match has a penalty row');
   assert.equal((await pk.innerText()).replace(/\s+/g,''),'PK5:4');
