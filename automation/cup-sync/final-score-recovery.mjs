@@ -40,7 +40,13 @@ export function pendingClubFinals(data,{now=Date.now(),competition}={}){
  }
  const out=[];
  for(const xs of grouped.values()){
-  if(xs.some(f=>f.homeScore!=null||f.awayScore!=null||f.pso!=null||f.winnerSide!=null||f.forfeit||f.postponed||f.cancelled||f.canceled||terminal.test(f.status??'')||terminal.test(f.resultType??'')))continue;
+  if(xs.some(f=>{
+   // A known FA qualifier without a score is still eligible for score recovery.
+   const winnerOnly=competition==='faCup2627'&&f.competition==='faCup2627'&&['home','away'].includes(f.winnerSide)&&f.homeScore==null&&f.awayScore==null&&f.pso==null;
+   const closed=/^(?:forfeit|postponed|cancelled|canceled|abandoned|awarded|walk[ _-]?over)$/i;
+   if(f.forfeit||f.postponed||f.cancelled||f.canceled||closed.test(f.status??'')||closed.test(f.resultType??''))return true;
+   return f.homeScore!=null||f.awayScore!=null||f.pso!=null||(!winnerOnly&&(f.winnerSide!=null||terminal.test(f.status??'')||terminal.test(f.resultType??'')));
+  }))continue;
   const f=xs[0],k=kickoff(f.date,f.time);
   const h=team(f.homeName),a=team(f.awayName);
   const allFa=competition==='faCup2627'&&f.competition==='faCup2627';
