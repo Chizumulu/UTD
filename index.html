@@ -31,7 +31,7 @@
 <script>
   window.ASSET_VERSIONS = {
     style: '083',
-    data: '020',
+    data: '021',
     app: '085',
     chitekoNews: '073',
     report: '003',
@@ -2511,7 +2511,7 @@ document.addEventListener('DOMContentLoaded',function () {
    if(['fixture','result'].includes(e.kind)){const [date,time,postponed,cancelled,h,a,w,f]=JSON.parse(e.beforeSig);if(Number.isFinite(h)&&Number.isFinite(a))return h+':'+a+(f?tr(' · 몰수',' · Forfeit'):'');if(postponed)return tr('연기','Postponed');if(cancelled)return tr('취소','Cancelled');if(w)return tr('승패 확정','Result confirmed');return [date,time].filter(Boolean).join(' ')||tr('일정 미정','Date TBA');}
   }catch{}return '';
  }
- const forecastKey='utd:forecast-return:v1';
+ const forecastKey='utd:forecast-return:v2'; // 난수 엔진 변경 전 예측값과 직접 비교하지 않음
  let forecast=null,forecastChange=null,forecastRef=null;
  try{const stored=JSON.parse(localStorage.getItem(forecastKey)||'null');forecast=stored?.forecast||null;forecastChange=stored?.change||null;}catch{}
  function updateForecast(fixtures){
@@ -2529,7 +2529,8 @@ document.addEventListener('DOMContentLoaded',function () {
    if(!old?.context||fingerprint(old.context)!==fingerprint(context)){
     if(old?.context&&Number.isFinite(old.pct)){
      const updates=Object.entries(context).filter(([id,e])=>old.context[id]?.sig!==e.sig).map(([,e])=>e);
-     forecastChange={before:old.pct,after:fresh.pct,rankBefore:old.rank,rankAfter:fresh.rank,ptsBefore:old.pts,ptsAfter:fresh.pts,updates:updates.sort((a,b)=>Number(b.mine)-Number(a.mine)||Number(b.kind==='result')-Number(a.kind==='result')).slice(0,5),count:updates.length,removed:Object.keys(old.context).filter(id=>!context[id]).length,at:Date.now()};
+     const scheduleOnly=updates.length>0&&Object.keys(old.context).every(id=>context[id])&&Object.entries(context).filter(([id,e])=>old.context[id]?.sig!==e.sig).every(([id,e])=>{const prev=old.context[id];if(!prev||prev.kind!=='fixture'||e.kind!=='fixture')return false;return JSON.stringify(JSON.parse(prev.sig).slice(3))===JSON.stringify(JSON.parse(e.sig).slice(3));});
+     forecastChange={scheduleOnly,before:old.pct,after:fresh.pct,rankBefore:old.rank,rankAfter:fresh.rank,ptsBefore:old.pts,ptsAfter:fresh.pts,updates:updates.sort((a,b)=>Number(b.mine)-Number(a.mine)||Number(b.kind==='result')-Number(a.kind==='result')).slice(0,5),count:updates.length,removed:Object.keys(old.context).filter(id=>!context[id]).length,at:Date.now()};
     }
     forecast=fresh;try{localStorage.setItem(forecastKey,JSON.stringify({forecast,change:forecastChange}));}catch{}
    }
@@ -2542,6 +2543,7 @@ document.addEventListener('DOMContentLoaded',function () {
   const messages=[tr('최근 데이터 변경 전후 승격 전망','Promotion outlook before/after latest data change'),change.before.toFixed(1)+'% → '+change.after.toFixed(1)+'% ('+(diff>0?'+':'')+diff.toFixed(1)+'%p)',tr('변경된 리그 데이터 '+change.count+'건'+(change.removed?' · 삭제 '+change.removed+'건':''),change.count+' league updates'+(change.removed?' · '+change.removed+' removed':''))];
   if([change.rankBefore,change.rankAfter,change.ptsBefore,change.ptsAfter].every(Number.isFinite))messages.push(tr('순위 '+change.rankBefore+' → '+change.rankAfter+'위 · 승점 '+change.ptsBefore+' → '+change.ptsAfter,'Rank '+change.rankBefore+' → '+change.rankAfter+' · Points '+change.ptsBefore+' → '+change.ptsAfter));
   for(const e of Array.isArray(change.updates)?change.updates:[])messages.push(lang()==='ko'?e.ko:e.en);
+  if(change.scheduleOnly)messages.push(tr('일정만 변경되었습니다. 최근 폼 반영 순서가 달라질 수 있으나 동일 대진의 난수 조건은 유지됩니다.','Schedule only: recent-form weights may change, while random streams stay fixed for unchanged fixtures.'));
   messages.push(tr('함께 변경된 실제 데이터입니다. 경기별 확률 기여도는 별도 계산하지 않았습니다.','Observed input changes, not calculated per-match causal contributions.'));
   const sig=JSON.stringify(messages);if(panel.dataset.signature!==sig){panel.dataset.signature=sig;panel.replaceChildren(...messages.map((m,i)=>make(i===0?'h3':i===1?'strong':'p','',m)));}
  }
