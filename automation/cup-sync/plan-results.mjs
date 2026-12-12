@@ -1,5 +1,5 @@
 import {explicitRescheduleEvidence,validRecoveryClock,recoveryStateChanges} from './delayed-fixture-recovery.mjs';
-import {matchCupItems,normalizeTeam} from './match-fixtures.mjs';
+import {matchCupItems,normalizeTeam,nrfaFaResultsHeading} from './match-fixtures.mjs';
 import {parseDate} from './plan-schedule.mjs';
 const score=n=>Number.isSafeInteger(n)&&n>=0;
 const finalStatus=new Set(['full_time','finished','ended']);
@@ -75,6 +75,8 @@ export function planResults(items,cup,{now=Date.now()}={}){
   const rawRows=rawPairResults(item,m);
   if(rawRows.length>1){hold('conflicting_raw_pair_results');continue;}
   let raw=rawRows[0];
+  // Short-title regional results need exact score-line corroboration, not just a guessed API classification.
+  if(nrfaFaResultsHeading(item)&&!raw){hold('unverified_regional_result_line');continue;}
   if(!raw||!raw.penalties){
    const narrative=namedShootout(item,m);
    const narrativeDate=narrative&&(!raw||raw.regulation.join(':')===narrative.regulation.join(':'))&&(parseDate(m.dateText)??(!present(m.dateText)?recoverMissingDate(item,f,raw??narrative,now):null));
