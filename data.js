@@ -6772,7 +6772,7 @@ const cupTournaments = [
         { id: 'north-playoff-2-karonga', home: 'Karonga Pirates FC', homeKo: '카롱가 파이리츠 FC', away: 'Emazwini / Chandamale winner', awayKo: '에마즈위니 / 찬다말레 승자', awayWinnerOf: 'north-playoff-1', date: '2026-12-06', time: '15:00', venueEn: 'Chisumbu', venueKo: '치숨부', homeScore: 0, awayScore: 0, pso: "5:3" }
       ] },
       { labelKo: '지역 1라운드', labelEn: 'First Round – Regional', matches: [
-        { id: 'north-r1-1', home: 'Mzwawa FC', homeKo: '음즈와와 FC', away: 'Embangweni United FC', awayKo: '엠방웨니 유나이티드 FC', date: '2026-12-12', time: '15:00', venueEn: 'Rumphi Ground', venueKo: '룸피 그라운드' },
+        { id: 'north-r1-1', home: 'Mzwawa FC', homeKo: '음즈와와 FC', away: 'Embangweni United FC', awayKo: '엠방웨니 유나이티드 FC', date: '2026-12-12', time: '15:00', venueEn: 'Rumphi Ground', venueKo: '룸피 그라운드', homeScore: 0, awayScore: 2, winnerSide: 'away', winnerSource: 'User-confirmed result (2026-12-13)' },
         { id: 'north-r1-2', home: 'Bwabwa FC', homeKo: '브와브와 FC', away: 'Mzuzu City Hammers FC', awayKo: '음주주 시티 해머스 FC', date: '2026-12-19', time: '15:00', venueEn: 'Mzuzu Ground', venueKo: '음주주 그라운드' },
         { id: 'north-r1-3', home: 'Songwe Border United FC', homeKo: '송궤 보더 유나이티드 FC', away: 'Raiply FC', awayKo: '라이플리 FC', date: '2026-12-20', time: '15:00', venueEn: 'Rumphi Ground', venueKo: '룸피 그라운드' },
         { id: 'north-r1-4', home: 'Chizumulu United FC', homeKo: '치주물루 유나이티드 FC', away: 'Chilumba Barracks FC', awayKo: '칠룸바 배럭스 FC', date: '2026-12-13', time: '15:00', venueEn: 'Masamba Asiyana Ground', venueKo: '마삼바 아시야나 그라운드', venueType: 'neutral' },
