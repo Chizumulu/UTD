@@ -4525,7 +4525,7 @@ function poissonRandom(lambda, rand) {
 // ===== 시드 난수 (공통 난수열: Common Random Numbers) =====
 // 우승 확률 기준값과 '승/무/패일 때' 확률은 서로 다른 시뮬레이션이라, 난수가 다르면
 // 이겨도 확률이 내려가는 것처럼 보이는 무작위 오차가 생깁니다.
-// (시뮬레이션 번호, 경기 번호)마다 독립된 난수열을 만들어 쓰면, 결과를 고정한 경기 말고는
+// (시뮬레이션 번호, 고유 대진 ID)마다 독립된 난수열을 만들어 쓰면, 결과를 고정한 경기 말고는
 // 모든 경기가 기준 시뮬레이션과 똑같이 나와서 그 오차가 사라집니다.
 function mcMulberry32(a) {
   return function () {
@@ -4535,10 +4535,10 @@ function mcMulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-function mcMixSeed(base, sim, fxIdx) {
+function mcMixSeed(base, sim, fixtureKey) {
   let h = (base ^ Math.imul(sim + 1, 0x9E3779B1)) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x85EBCA6B) >>> 0;
-  h = (h ^ Math.imul(fxIdx + 1, 0xC2B2AE35)) >>> 0;
+  h = (h ^ Math.imul(fixtureKey + 1, 0xC2B2AE35)) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 0x27D4EB2F) >>> 0;
   return (h ^ (h >>> 16)) >>> 0;
 }
@@ -4547,6 +4547,12 @@ function mcHashString(str) {
   let h = 0x811C9DC5;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return h >>> 0;
+}
+
+// 일정 재편성은 대진 ID 집합을 바꾸지 않으므로 공통 난수 기준도 유지합니다.
+function mcFixtureBaseSeed(baseStats, fixtureIds) {
+  const stats = Object.keys(baseStats).sort().map(id => [id, baseStats[id]]);
+  return mcHashString(JSON.stringify(stats) + '|' + JSON.stringify(fixtureIds.slice().sort()));
 }
 
 // ============================================================
@@ -5619,6 +5625,7 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
   const fixtures = snapshot ? snapshot.fixtures : generateRemainingFixtures(official);
   // 결과 고정: 남은 경기에 실제로 존재하는 대진만, 유효한 값(H/D/A)만 받아들입니다.
   const fixtureIds = fixtures.map(fx => whatIfFixtureId(fx.home.nameEn, fx.away.nameEn));
+  const fixtureRandomKeys = fixtureIds.map(mcHashString);
   const forcedByIdx = fixtureIds.map(id => {
     const v = overrides && overrides[id];
     // 'H'/'D'/'A'(승/무/패) 외에, 점수차까지 지정하는 'H1'/'H2'/'A1'/'A2'도 받습니다.
@@ -5737,7 +5744,7 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
   // 공통 난수열의 기준 시드: 직접 받았으면 그 값, 아니면 리그 데이터에서 계산(결과 고정 여부와 무관).
   const mcBaseSeed = (typeof seed === 'number' && isFinite(seed))
     ? (seed >>> 0)
-    : mcHashString(JSON.stringify(baseStats) + '|' + fixtureIds.join(','));
+    : mcFixtureBaseSeed(baseStats, fixtureIds);
 
   for (let sim = 0; sim < N; sim++) {
     const simH2HMatches = [];
@@ -5752,9 +5759,9 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
 
     let myW = 0, myD = 0; // 이번 반복에서 치주물루의 남은 경기 승/무 횟수
     fixtures.forEach((fx, fxIdx) => {
-      // 이 (시뮬레이션, 경기) 전용 난수열 — 다른 경기의 결과 고정/기각 샘플링이 난수를 얼마나
+      // 이 (시뮬레이션, 고유 대진 ID) 전용 난수열 — 일정 정렬이나 다른 경기의 결과 고정/기각 샘플링이 난수를 얼마나
       // 쓰든 이 경기의 첫 번째 뽑기는 항상 같습니다.
-      const fxRand = mcMulberry32(mcMixSeed(mcBaseSeed, sim, fxIdx));
+      const fxRand = mcMulberry32(mcMixSeed(mcBaseSeed, sim, fixtureRandomKeys[fxIdx]));
       const drawScore = () => scoreSamplers[fxIdx](fxRand);
       let drawn = drawScore();
       const forced = forcedByIdx[fxIdx];

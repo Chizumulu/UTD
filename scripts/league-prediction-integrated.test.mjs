@@ -41,3 +41,23 @@ assert.equal(new Set(evidence.fixtureCounts).size,1);
 assert.ok(Math.abs(evidence.promotionSum-100)<1e-7);
 assert.ok(Math.abs(evidence.relegationSum-300)<1e-7);
 console.log('LEAGUE_PREDICTION_COMPARISON '+JSON.stringify(evidence));
+
+// Schedule-only changes must preserve the random streams; actual form decay may still change.
+const scheduleEvidence = vm.runInContext(`(() => {
+  const official=collectPlayedMatches(), fixtures=generateRemainingFixtures(official);
+  const id=fx=>whatIfFixtureId(fx.home.nameEn,fx.away.nameEn);
+  const scheduled=fixtures.filter(f=>f.leg!==2), pending=fixtures.filter(f=>f.leg===2);
+  const reordered=scheduled.concat(pending.slice().reverse());
+  const stats={B:{pts:3,gf:1,ga:0},A:{pts:0,gf:0,ga:1}};
+  const a=mcFixtureBaseSeed(stats,fixtures.map(id)), b=mcFixtureBaseSeed({A:stats.A,B:stats.B},reordered.map(id));
+  const streams=fixtures.every(f=>[0,1,999].every(sim=>mcMulberry32(mcMixSeed(a,sim,mcHashString(id(f))))()===mcMulberry32(mcMixSeed(b,sim,mcHashString(id(f))))()));
+  const training=collectPredictionMatches(official), correctionTrack=computeAiPredictionTrackRecord();
+  const snapshot={official,training,correctionTrack};
+  const first=runMonteCarloSimulation(256,null,undefined,{...snapshot,fixtures});
+  const second=runMonteCarloSimulation(256,null,undefined,{...snapshot,fixtures:reordered});
+  const target=scheduled.find(f=>f.home.nameEn==='Chizumulu United FC'||f.away.nameEn==='Chizumulu United FC')||scheduled[0];
+  const delayed=target?fixtures.filter(f=>f!==target).concat({...target,leg:2,kickoffDate:undefined,kickoffTime:undefined}):fixtures;
+  return {pending:pending.length, sameSeed:a===b, streams, sameResults:JSON.stringify(first.results)===JSON.stringify(second.results), delayedSameSeed:a===mcFixtureBaseSeed(stats,delayed.map(id)), uniqueKeys:new Set(fixtures.map(f=>mcHashString(id(f)))).size===fixtures.length, delayedCount:delayed.length===fixtures.length};
+})()`,ctx);
+for(const k of ['sameSeed','streams','sameResults','delayedSameSeed','uniqueKeys','delayedCount']) assert.equal(scheduleEvidence[k],true,k);
+console.log('LEAGUE_PREDICTION_SCHEDULE_STABILITY '+JSON.stringify(scheduleEvidence));
