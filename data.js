@@ -2845,7 +2845,7 @@ function normalizeH2HCompetitionLabel(comp) {
     .replace(/시즌|\bseason\b/g, '').replace(/[\s·:()–—-]+/g, '');
 }
 
-function computeH2HHistory({ includeCupResults = true } = {}) {
+function computeH2HHistory({ includeCupResults = true, includeFriendlies = false } = {}) {
   const table = {};
   const cupRecordKeys = new Set(), cupFixtureKeys = new Set(), historyKeys = new Set();
   const cupRecordKey = (oppKey, comp, gf, ga) =>
@@ -2997,6 +2997,16 @@ function computeH2HHistory({ includeCupResults = true } = {}) {
     });
   }
 
+  if (includeFriendlies) for (const m of collectFriendlyH2HMatches()) {
+    const home = isUs(m.home, m.homeKo);
+    const info = resolveH2HOpponent(home ? m.awayKo : m.homeKo, home ? m.away : m.home);
+    const gf = home ? m.homeScore : m.awayScore, ga = home ? m.awayScore : m.homeScore;
+    applyResult(ensure(info), gf, ga, { source: 'friendly', fixtureId: m.id, date: m.date,
+      comp: `${m.date} · 친선경기`, compEn: `${m.date} · Friendly`,
+      scoreText: `${m.homeKo} ${m.homeScore} : ${m.awayScore} ${m.awayKo}`,
+      scoreEn: `${m.home} ${m.homeScore} : ${m.awayScore} ${m.away}`,
+      resultText: gf > ga ? '치주물루 승' : gf === ga ? '무승부' : `${info.nameKo} 승` });
+  }
   const list = Object.keys(table).map(k => {
     const rec = table[k];
     rec.goalDiff = rec.goalsFor - rec.goalsAgainst;
@@ -6108,6 +6118,57 @@ function computeHeadToHeadAdjustment(strengths, firstEn, secondEn, { rows: formR
   }
   const delta = sumWeight ? Math.max(-0.05, Math.min(0.05, 0.05 * residual / (sumWeight + 3))) : 0;
   return { firstFactor: 1 + delta, secondFactor: 1 - delta, sample: meetings.length, neutralCount };
+}
+
+// Opt-in display / cup-only evidence. Never added to official training or simulation inputs.
+function collectFriendlyH2HMatches(firstEn = null, secondEn = null, beforeDate = null) {
+  const seen = new Set();
+  return (typeof CLUB_FRIENDLIES === 'undefined' ? [] : CLUB_FRIENDLIES).filter(m => {
+    if (!m.id || seen.has(m.id) || !m.date || m.forfeit || m.postponed || m.cancelled ||
+        ![m.homeScore, m.awayScore].every(n => Number.isInteger(n) && n >= 0) ||
+        (beforeDate && m.date >= beforeDate) ||
+        (firstEn && !((m.home === firstEn && m.away === secondEn) || (m.home === secondEn && m.away === firstEn)))) return false;
+    seen.add(m.id);
+    return true;
+  }).sort((a,b) => a.date.localeCompare(b.date));
+}
+
+// 35% of an official observation, bounded to a three-goal margin and +/-5% goal-rate effect.
+// Unknown opposition receives an explicit league-average prior, not a registered rating.
+function predictCupMatchWithFriendlyEvidence(firstEn, secondEn, neutral, beforeDate = null) {
+  const club = 'Chizumulu United FC';
+  if (firstEn !== club && secondEn !== club) return null;
+  const rows = collectFriendlyH2HMatches(firstEn, secondEn, beforeDate || new Date().toISOString().slice(0,10)).slice(-5);
+  if (!rows.length) return null;
+  const strengths = computeSingleMatchStrengths();
+  const unknown = !strengths.teamHomeAway[firstEn] || !strengths.teamHomeAway[secondEn];
+  const prior = {homeAttack:1,homeDefense:1,awayAttack:1,awayDefense:1,homeSample:0,awaySample:0,recentFormAttackFactor:1,recentFormDefenseFactor:1};
+  if (!strengths.teamHomeAway[firstEn]) strengths.teamHomeAway[firstEn] = {...prior};
+  if (!strengths.teamHomeAway[secondEn]) strengths.teamHomeAway[secondEn] = {...prior};
+  let x, y, rho;
+  if (!unknown && !neutral) {
+    const base = predictSingleMatch(firstEn, '', secondEn, '');
+    x = base.expectedHomeGoals; y = base.expectedAwayGoals;
+    rho = getDCRho().rho;
+  } else {
+    const raw = neutral ? neutralFixtureExpectations(strengths, firstEn, secondEn) : (() => {
+      const v = rawFixtureExpectations(strengths, firstEn, secondEn);
+      return [v.rawExpectedHomeGoals, v.rawExpectedAwayGoals];
+    })();
+    const h = computeHeadToHeadAdjustment(strengths, firstEn, secondEn);
+    x = raw[0]*h.firstFactor; y = raw[1]*h.secondFactor;
+    rho = getDCRho().rho;
+  }
+  const weight = 0.35;
+  let evidence = 0;
+  for (const m of rows) {
+    const firstHome = m.home === firstEn;
+    const diff = (m.homeScore - m.awayScore) * (firstHome ? 1 : -1);
+    evidence += weight * Math.max(-3, Math.min(3, diff));
+  }
+  const delta = Math.max(-0.05, Math.min(0.05, 0.05 * evidence / (3 + rows.length * weight)));
+  const g = computePoissonGrid(x*(1+delta),y*(1-delta),undefined,rho);
+  return {...g, predictedHomeGoals:g.bestH, predictedAwayGoals:g.bestA, friendlySample:rows.length, friendlyWeight:weight, unknownOpponentPrior:unknown};
 }
 
 function predictNeutralMatch(firstEn, secondEn) {
