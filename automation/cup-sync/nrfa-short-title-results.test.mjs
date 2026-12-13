@@ -15,6 +15,12 @@ const cup={id:'faCup2627',rounds:[{labelEn:'First Round – Regional',matches:[
  fixture('north-r1-1','Mzwawa FC','Embangweni United FC',{homeScore:0,awayScore:2}),
  fixture('north-r1-5','Chipelembe FC','Karonga Pirates FC',{winnerSide:'away'})
 ]}]};
+const withKarongaFixture=(changes)=>{
+ const round=cup.rounds.find(({labelEn})=>labelEn==='First Round – Regional');
+ const target=round.matches.find(({id})=>id==='north-r1-5');
+ assert.ok(target,'Karonga verification fixture is required');
+ return {...cup,rounds:[{...round,matches:[{...target,...changes}]}]};
+};
 const match=(homeTeam,awayTeam,homeScore,awayScore)=>({homeTeam,awayTeam,homeScore,awayScore,status:'full_time',roundText:'Round 1',dateText:null});
 const item={rawUpdateId:'synthetic-nrfa-dec12',sourceTimestamp:timestamp,latestObservation:{text:raw},structured:{competition:{code:null,conflict:false},matches:[
  match('Mzwawa FC','Embangweni United FC',0,2),
@@ -40,12 +46,12 @@ test('foreign competitions and conflicting region or raw score fail closed',()=>
  assert.equal(matchCupItems([conflict],cup).matched.length,0);
  const wrong={...item,structured:{...item.structured,matches:[{...item.structured.matches[1],awayScore:4}]}};
  assert.equal(planResults([wrong],cup,{now}).proposals.length,0);
- const wrongWinner={...cup,rounds:[{...cup.rounds[0],matches:[{...cup.rounds[0].matches[1],winnerSide:'home'}]}]};
+ const wrongWinner=withKarongaFixture({winnerSide:'home'});
  assert.equal(planResults([item],wrongWinner,{now}).proposals.length,0);
 });
 test('FA recovery gate includes winner-only scores but not finished or forfeited matches',()=>{
  const data={cupTournaments:[cup]};
  assert.deepEqual(pendingClubFinals(data,{now,competition:'faCup2627'}).map(x=>x.id),['north-r1-5']);
- const blocked={...cup,rounds:[{...cup.rounds[0],matches:[{...cup.rounds[0].matches[1],forfeit:true}]}]};
+ const blocked=withKarongaFixture({forfeit:true});
  assert.equal(pendingClubFinals({cupTournaments:[blocked]},{now,competition:'faCup2627'}).length,0);
 });
