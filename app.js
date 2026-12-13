@@ -1334,8 +1334,11 @@
   }
 
   function cupAnnouncedLineupHtml(m, cupId, allowFinished = false) {
-    const lineup = cupAnnouncedLineup(m, cupId, allowFinished);
-    if (!lineup) return '';
+    return announcedStartingXIHtml(cupAnnouncedLineup(m, cupId, allowFinished));
+  }
+
+  function announcedStartingXIHtml(lineup, friendly = false) {
+    if (!lineup || !Array.isArray(lineup.starters) || lineup.starters.length !== 11) return '';
     const positions = lineup.starters.map(p => p.pos);
     const canField = positions.every(p => PITCH_COORDS[p]) &&
       new Set(positions).size === 11;
@@ -1362,15 +1365,15 @@
     return `<div class="nmp-sec is-official-lineup">
       <div class="nmp-sec-title">
         <span>${isKorean ? '선발 라인업' : 'Starting XI'}</span>
-        <span class="nmp-lineup-updated-badge">${isKorean ? '공식 발표' : 'Official'}</span>
+        <span class="nmp-lineup-updated-badge">${friendly ? (isKorean ? '선발 확인' : 'Confirmed starters') : (isKorean ? '공식 발표' : 'Official')}</span>
         <span class="nmp-sec-sub">${cupEsc(lineup.formation || '')}</span>
       </div>
       <div class="${canField ? 'nmp-pitch' : 'nmp-chips'}">${players}</div>
-      ${announcedBenchHtml(lineup)}
+      ${friendly ? `<p class="club-comp-note">${isKorean ? '칠룸바전 발표 명단과 동일한 선발 11명 · 이번 친선경기 한정 · 교체 및 득점 기록 미확인' : 'Same starting XI as the Chilumba announcement · this friendly only · substitutions and scorers unconfirmed'}</p>` : announcedBenchHtml(lineup)}
     </div>`;
   }
 
-  function cupMatchCardHtml({ r, m }, competition, cup) {
+  function cupMatchCardHtml({ r, m }, competition, cup, friendly = false) {
     const ko = isKorean;
     const pad2 = function (n) { return String(n).padStart(2, '0'); };
     const noFc = function (s) { return String(s == null ? '' : s).replace(/\s*FC\s*$/i, '').trim(); };
@@ -1403,7 +1406,7 @@
     // 포스터에서 가져온 팀 순서는 홈·원정이 확정되기 전까지 사용하지 않습니다.
     const isFaCup = getSelectedCup()?.id === 'faCup2627';
     const isMine = iAmHome || isMyTeamName(m.away, m.awayKo);
-    const cupVenue = cupMyVenueType(isFaCup, m, iAmHome, getSelectedCup()?.id);
+    const cupVenue = friendly ? m.venueType : cupMyVenueType(isFaCup, m, iAmHome, getSelectedCup()?.id);
     const haKnown = cupVenue === 'home' || cupVenue === 'away';
     const physicalHome = cupVenue === 'home' ? iAmHome : !iAmHome;
     const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
@@ -1457,7 +1460,7 @@
     const hlUrl = (m.highlight && /^https?:\/\//i.test(m.highlight)) ? m.highlight : '';
     const leagueHome = leagueData.find(t => t.nameEn === m.home || (m.homeKo && t.nameKo === m.homeKo));
     const leagueAway = leagueData.find(t => t.nameEn === m.away || (m.awayKo && t.nameKo === m.awayKo));
-    const canCompare = leagueHome && leagueAway && leagueHome !== leagueAway && (leagueHome.played > 0 || leagueAway.played > 0);
+    const canCompare = !friendly && leagueHome && leagueAway && leagueHome !== leagueAway && (leagueHome.played > 0 || leagueAway.played > 0);
     const hasPreview = canCompare && !finished;
     const roundIndex = cup?.rounds?.indexOf(r) ?? -1;
     const matchIndex = r.matches?.indexOf(m) ?? -1;
@@ -1487,9 +1490,9 @@
         (haKnown && !physicalHome ? '<span class="rmd-home-chip">' + (ko ? '홈' : 'HOME') + '</span>' : '') + '</div></div></div>' +
       (btns ? '<div class="rmd-end">' + btns + '</div>' : '') +
       (hasPreview ? '<div class="rmd-pv"></div>' : '') +
-      (isMine && !finished ? cupAnnouncedLineupHtml(m, cup?.id || getSelectedCup()?.id) : '') +
+      (!friendly && isMine && !finished ? cupAnnouncedLineupHtml(m, cup?.id || getSelectedCup()?.id) : '') +
       (hasSc ? '<div class="rmd-sc rmd-sc-home">' + homeSc + '</div><div class="rmd-sc rmd-sc-away">' + awaySc + '</div>' : '') +
-      '</div></div></section>';
+      '</div>' + (friendly && m.startingXISource?.sameStartersConfirmed ? announcedStartingXIHtml(m.startingXISource, true) : '') + '</div></section>';
   }
 
   function cupProgressHtml(cup, matches) {
@@ -12077,6 +12080,27 @@
       </details>`;
   }
 
+  // Friendlies are isolated from league/cup datasets and official player/prediction stats.
+  function clubFriendlyResults() {
+    return (typeof CLUB_FRIENDLIES === 'undefined' ? [] : CLUB_FRIENDLIES).filter(m =>
+      Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore) &&
+      (isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo)));
+  }
+
+  function clubResultsSummaryHtml(mode) {
+    if (mode !== 'all' && mode !== 'friendly') return '';
+    const rows = mode === 'all' ? collectMyTeamResults('total') : [];
+    for (const m of clubFriendlyResults()) {
+      const home = isMyTeamName(m.home, m.homeKo);
+      const gf = home ? m.homeScore : m.awayScore, ga = home ? m.awayScore : m.homeScore;
+      rows.push({ gf, ga, res: gf > ga ? 'W' : gf < ga ? 'L' : 'D' });
+    }
+    const w = rows.filter(m => m.res === 'W').length, d = rows.filter(m => m.res === 'D').length;
+    const l = rows.length - w - d, gf = rows.reduce((n, m) => n + m.gf, 0), ga = rows.reduce((n, m) => n + m.ga, 0);
+    const gd = gf - ga, diff = (gd > 0 ? '+' : '') + gd;
+    return `<div class="ti-card"><p class="club-comp-note">${isKorean ? `${rows.length}경기 · ${w}승 ${d}무 ${l}패 · ${gf}득점 ${ga}실점 · 득실차 ${diff}` : `${rows.length} matches · ${w}W ${d}D ${l}L · GF ${gf} GA ${ga} · GD ${diff}`}</p><small>${isKorean ? (mode === 'all' ? '공식전 및 친선경기 합산 · 확정 스코어 기준' : '친선경기만 집계 · 공식전 통계 제외') : (mode === 'all' ? 'Official matches and friendlies · confirmed scores' : 'Friendlies only · excluded from official statistics')}</small></div>`;
+  }
+
   let teamResultsCompetition = 'all';
   function renderTeamResultsTab() {
     const el = document.getElementById('teamInfoResultsTab');
@@ -12084,13 +12108,16 @@
     const info = getMyRankedTeam();
 
     if (!info) { el.replaceChildren(); return; }
-    const filters = [['all', '전체', 'All'], ['league', '리그', 'League'], ['cup', '컵', 'Cup']];
+    const filters = [['all', '종합', 'All'], ['league', '리그', 'League'], ['cup', '컵', 'Cup']];
+    if (clubFriendlyResults().length) filters.push(['friendly', '친선경기', 'Friendlies']);
+    if (!filters.some(([key]) => key === teamResultsCompetition)) teamResultsCompetition = 'all';
     const buttons = filters.map(([key, ko, en]) => `<button type="button" class="round-mode-chip lbl" data-comp="${key}"
       data-ko="${ko}" data-en="${en}">${isKorean ? ko : en}</button>`).join('');
 
     el.innerHTML = `<div class="ti-results-stack">
       <div class="team-results-filters" role="group" aria-label="${isKorean ? '대회 필터' : 'Competition filter'}">${buttons}</div>
       <div class="team-results-next"></div>
+      <div class="team-results-summary"></div>
       <div class="round-match-list rmd-list" id="teamResultsRmdList"></div></div>`;
     const next = el.querySelector('.team-results-next');
     const list = el.querySelector('#teamResultsRmdList');
@@ -12104,6 +12131,9 @@
       next.innerHTML = teamResultsCompetition === 'league'
         ? `<div class="ti-next-mini">${nextMatchOpponentHtml(info.team, info.rank)}</div>` : '';
       next.hidden = !next.innerHTML;
+      const summary = el.querySelector('.team-results-summary');
+      summary.innerHTML = clubResultsSummaryHtml(teamResultsCompetition);
+      summary.hidden = !summary.innerHTML;
       renderTeamResultsDayCards(list, info.team.nameEn, info.team.nameKo, teamResultsCompetition);
     };
     controls.forEach(button => button.addEventListener('click', () => {
@@ -14660,7 +14690,7 @@
       if (rk && !g.rks.includes(rk)) g.rks.push(rk);
       g.items.push(item);
     };
-    const leagueRounds = competition === 'cup' ? [] : completedRoundKeysIncludingScheduled();
+    const leagueRounds = ['league', 'all'].includes(competition) ? completedRoundKeysIncludingScheduled() : [];
     if (competition === 'all' && nextPv?.roundKey && !leagueRounds.includes(nextPv.roundKey)) leagueRounds.push(nextPv.roundKey);
     leagueRounds.forEach(rk => {
       const wn = roundKeyPos(rk);
@@ -14678,7 +14708,7 @@
         else put('wk:' + rk, roundDate + ' ' + pad2(wn), rk, { match: m });
       });
     });
-    if (competition !== 'league') {
+    if (competition === 'all' || competition === 'cup') {
       getDisplayCups().forEach(cup => nmcMyMatches(cup).forEach((match, index) => {
         if (!match.m.home || !match.m.away) return;
         const date = match.m.date || '';
@@ -14687,6 +14717,14 @@
       }));
     }
 
+    if ((competition === 'all' || competition === 'friendly') && isMyTeamName(teamEn, teamKo)) {
+      for (const m of clubFriendlyResults()) {
+        const r = { labelKo: '친선경기', labelEn: 'Friendly' };
+        const venueLabel = m.venueType === 'away' ? (isKorean ? '원정' : 'Away') : m.venueType === 'home' ? (isKorean ? '홈' : 'Home') : m.venueType === 'neutral' ? (isKorean ? '중립' : 'Neutral') : (isKorean ? '친선경기' : 'Friendly');
+        put(`friendly:${m.id}`, (m.date || '0000-00-00') + ' 99 ' + (m.time || ''), null,
+          { cupCard: cupMatchCardHtml({ r, m }, venueLabel, null, true) });
+      }
+    }
     const sorted = Array.from(groups.values()).sort((a, b) => a.sortKey < b.sortKey ? 1 : (a.sortKey > b.sortKey ? -1 : 0));
     if (!sorted.length) {
       const ko = competition === 'cup' ? '등록된 컵 경기가 없어요.' : '아직 치른 경기가 없어요. 경기가 끝나면 여기에 보여드릴게요.';
