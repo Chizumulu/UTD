@@ -6359,7 +6359,7 @@
       // (d) 상대 전적: 다음 경기 상대와의 통산 전적
       try {
         const opp = heroPrimary && heroPrimary.oppEn ? heroPrimary : (fx ? { oppEn: fx.oppEn, oppKo: fx.oppKo } : null);
-        const list = (opp && typeof computeH2HHistory === 'function') ? computeH2HHistory() : null;
+        const list = (opp && typeof computeH2HHistory === 'function') ? computeH2HHistory({ includeFriendlies: true }) : null;
         const rec = list ? list.find(r => r.nameEn === opp.oppEn || r.nameKo === opp.oppKo) : null;
         if (rec && rec.played > 0) {
           const gd = rec.goalsFor - rec.goalsAgainst;
@@ -8986,7 +8986,7 @@
             <span class="ti-h2h-wdl-item ti-h2h-l"><b>${rec.lost}</b><small class="lbl" data-en="L" data-ko="패">${isKorean ? '패' : 'L'}</small></span>
           </div>
           <div class="ti-h2h-stats">
-            <span class="ti-h2h-played">${playedLabel}</span>
+            <span class="ti-h2h-played">${playedLabel}${rec.friendlyCount ? (isKorean ? ` · 친선 ${rec.friendlyCount}` : ` · ${rec.friendlyCount} friendly`) : ''} </span>
             <span class="ti-h2h-gd ${gdClass}">${rec.goalDiff}</span>
           </div>
         </div>`;
@@ -8998,16 +8998,23 @@
 
   function collectScopedClubH2H(scope) {
     const opponents = new Map();
-    for (const match of collectMyTeamResults(scope)) {
+    const matches = collectMyTeamResults(scope);
+    if (scope === 'total') for (const m of clubFriendlyResults()) {
+      const home = isMyTeamName(m.home, m.homeKo), gf = home ? m.homeScore : m.awayScore, ga = home ? m.awayScore : m.homeScore;
+      matches.push({ oppEn: home ? m.away : m.home, oppKo: home ? m.awayKo : m.homeKo, gf, ga, res: gf > ga ? 'W' : gf < ga ? 'L' : 'D', friendly: true });
+    }
+    for (const match of matches) {
       if (!opponents.has(match.oppEn)) {
         opponents.set(match.oppEn, {
           nameEn: match.oppEn, nameKo: match.oppKo || match.oppEn, played: 0, won: 0, drawn: 0, lost: 0,
           goalsFor: 0, goalsAgainst: 0, goalDiff: 0,
-          logoSrc: leagueData.find(team => team.nameEn === match.oppEn)?.logoSrc
+          friendlyCount: 0,
+          logoSrc: leagueData.find(team => team.nameEn === match.oppEn)?.logoSrc || cupLogoSrc(match.oppEn)
         });
       }
       const record = opponents.get(match.oppEn);
       record.played++;
+      if (match.friendly) record.friendlyCount++;
       record[{ W: 'won', D: 'drawn', L: 'lost' }[match.res]]++;
       record.goalsFor += match.gf;
       record.goalsAgainst += match.ga;
@@ -23483,7 +23490,9 @@
     }
     const knownLineup = !cup && played && ownMatch
       && isMatchDetailAvailable(match.roundKey, mineHome ? match.awayKo : match.homeKo, match.forfeit);
-    const preview = !cup && !played && !pending && !live && !inLiveWindow && fixtureHasPreview(match) ? matchPreviewHtml(match) : '';
+    const friendlyEvidence = cup && ownMatch && collectFriendlyH2HMatches(match.homeEn, match.awayEn, match.kickoffDate || new Date().toISOString().slice(0,10)).length;
+    const preview = !cup && !played && !pending && !live && !inLiveWindow && fixtureHasPreview(match) ? matchPreviewHtml(match) :
+      friendlyEvidence && !played && !winner && !live && !match.postponed ? cupMatchPredictionHtml(match, match.cupVenue || 'unknown', true) + priorMeetingsSectionHtml(getPastSeasonMeetingsForMatch(match.homeEn, match.homeKo, match.awayEn, match.awayKo, null, match.kickoffDate), true) : '';
     const scoreText = score ? `${score.home ?? '–'} : ${score.away ?? '–'}` : winner ? (isKorean ? (winner === 'home' ? '승 : 패' : '패 : 승') : (winner === 'home' ? 'W : L' : 'L : W')) : '';
     const note = cup ? (!played && winner ? (isKorean ? '스코어 미확인' : 'Score unknown') : '') : played ? recordedLeagueResultText() : pending ? pendingLeagueResultText() : live ? leagueLiveRefreshText() : '';
     const info = [[isKorean ? '일시' : 'Kickoff', kickoff], [isKorean ? '구장' : 'Venue', venue && escapeHtml((isKorean ? venue.nameKo : venue.nameEn) || '')]].filter(([, value]) => value);
@@ -23515,8 +23524,8 @@
         ${goals.length ? `<div class="fixture-info-goals"><h3>${isKorean ? '득점자' : 'Scorers'}</h3>${goals.map(([nameEn, name, scorers]) => `<div class="fixture-info-goal-row">${crest(nameEn, name)}<div><b>${escapeHtml(name)}</b><p>${renderScorerNamesHtml(scorers, isKorean)}</p></div></div>`).join('')}</div>` : ''}
         ${cupFeed.length?'<div class="fixture-info-goals"><h3>'+(isKorean?'경기 진행 소식':'Match updates')+'</h3><div class="nmc-feed-list">'+cupFeed.map(r=>'<div class="nmc-feed-row"><span class="nmc-feed-time">'+escapeHtml(r.t)+'</span><span class="nmc-feed-text">'+r.icon+' '+escapeHtml(r.text)+'</span></div>').join('')+'</div></div>':''}
         ${preview}
-        ${teamLinks.length === 2 || knownLineup ? `<div class="fixture-info-actions">
-          ${teamLinks.length === 2 ? `<button type="button" class="rmd-act-btn fixture-info-compare" data-fixture-action="compare" aria-haspopup="dialog">${isKorean ? '전적 비교' : 'Compare teams'}</button>` : ''}
+        ${teamLinks.length === 2 || friendlyEvidence || knownLineup ? `<div class="fixture-info-actions">
+          ${teamLinks.length === 2 || friendlyEvidence ? `<button type="button" class="rmd-act-btn fixture-info-compare" data-fixture-action="compare" aria-haspopup="dialog">${isKorean ? '전적 비교' : 'Compare teams'}</button>` : ''}
           ${knownLineup ? `<button type="button" class="rmd-act-btn" data-fixture-action="lineup">${isKorean ? '라인업·상세 기록' : 'Lineup and match report'}</button>` : ''}
         </div>` : ''}
         ${teamLinks.length ? `<div class="fixture-info-teams" role="group" aria-label="${isKorean ? '구단 정보' : 'Club information'}">${teamLinks.map(([nameEn, name]) =>
@@ -23660,14 +23669,14 @@
   //  - 이번 시즌 경기는 확정 스코어가 있는 roundsData/scheduledRounds 기록으로 만들고, 메모(26/27 ...)에 적힌 같은 경기는
   //    중복되므로 제외합니다. 같은 경기가 여러 라운드 메모에 적혀 있어도 한 번만 나오게 합니다.
   // 치주물루가 없는 매치업은 null → 아무것도 표시하지 않습니다.
-  function getPastSeasonMeetingsForMatch(homeEn, homeKo, awayEn, awayKo, roundKey) {
+  function getPastSeasonMeetingsForMatch(homeEn, homeKo, awayEn, awayKo, roundKey, beforeDate = null) {
     const homeIsMine = isMyTeamName(homeEn, homeKo);
     const awayIsMine = isMyTeamName(awayEn, awayKo);
     if (!homeIsMine && !awayIsMine) return null;
     if (typeof computeH2HHistory !== 'function') return null;
     const oppEn = homeIsMine ? awayEn : homeEn;
     const oppKo = homeIsMine ? awayKo : homeKo;
-    const rec = computeH2HHistory().find(r => r.nameEn === oppEn || r.nameKo === oppKo);
+    const rec = computeH2HHistory({ includeFriendlies: true }).find(r => r.nameEn === oppEn || r.nameKo === oppKo);
     if (!rec) return null;
 
     const posOf = k => parseInt(String(k || '').replace('round', ''), 10);
@@ -23692,7 +23701,7 @@
         return { comp: `26/27 시즌 ${wk}`, score: scoreText, result };
       });
 
-    const list = thisSeason.concat(buildCupAndHistoricalH2HList(rec));
+    const list = thisSeason.concat(buildCupAndHistoricalH2HList({ ...rec, matches: rec.matches.filter(m => m.source !== 'friendly' || !beforeDate || m.date < beforeDate) }));
     return list.length ? { list, historySummary: '' } : null;
   }
 
@@ -23790,7 +23799,7 @@
       </div>`;
   }
 
-  function cupMatchPredictionHtml({ homeEn, homeKo, awayEn, awayKo }, cupVenue, fixtureOrder = false) {
+  function cupMatchPredictionHtml({ homeEn, homeKo, awayEn, awayKo, kickoffDate }, cupVenue, fixtureOrder = false) {
     if (typeof predictSingleMatch !== 'function') return '';
     const [mine, opponent] = isMyTeamName(homeEn, homeKo)
       ? [{ en: homeEn, ko: homeKo }, { en: awayEn, ko: awayKo }]
@@ -23801,6 +23810,9 @@
         ? ['home', 'away', 'neutral']
         : [cupVenue, 'neutral'];
     const title = isKorean ? '정규시간 승무패 예측' : 'Win, draw or loss in regulation';
+    const friendlyRows = collectFriendlyH2HMatches(mine.en, opponent.en, kickoffDate || new Date().toISOString().slice(0,10));
+    const unknown = !leagueData.some(t => t.nameEn === opponent.en);
+    if (unknown && !friendlyRows.length) return '';
     const basis = cupVenue === 'unknown'
       ? (isKorean ? '리그 전력 + 최근 경기·상대전적 · 홈·원정 미정' : 'League strength + recent form & H2H · venue TBD')
       : (isKorean ? '리그 전력 + 최근 경기·상대전적' : 'League strength + recent form & H2H');
@@ -23808,9 +23820,9 @@
       const isNeutral = side === 'neutral';
       const mineFirst = side !== 'away';
       const [first, second] = mineFirst ? [mine, opponent] : [opponent, mine];
-      const pred = isNeutral
+      const pred = predictCupMatchWithFriendlyEvidence(first.en, second.en, isNeutral, kickoffDate) || (isNeutral
         ? predictNeutralMatch(first.en, second.en)
-        : predictSingleMatch(first.en, first.ko, second.en, second.ko);
+        : predictSingleMatch(first.en, first.ko, second.en, second.ko));
       if (!pred) return '';
 
       const wdl = {
@@ -23835,7 +23847,7 @@
     }).join('');
     return `<div class="cup-match-prediction" role="group" aria-label="${title}">
       <div class="cup-prediction-head">
-        <strong>${title}</strong><span>${basis}</span>
+        <strong>${title}</strong><span>${basis}${friendlyRows.length ? (isKorean ? ' · 친선전 35% 가중치' : ' · friendlies weighted 35%') : ''}${unknown ? (isKorean ? ' · 상대 전력 자료 부족: 리그 평균 가정, 낮은 신뢰도' : ' · limited opponent data: league-average prior, low confidence') : ''}</span>
       </div>
       <div class="cup-prediction-scenarios">${rows}</div>
     </div>`;
@@ -24335,13 +24347,13 @@
           ${aiPredictionBlockHtml(homeEn, homeKo, awayEn, awayKo, home, away, true)}
           ${mcTitleImpactContainerHtml(homeEn, awayEn, played)}
         </div>` : ''}
-        ${cupVenue && !played && bothKnown ? cupMatchPredictionHtml({ homeEn, homeKo, awayEn, awayKo }, cupVenue, true) : ''}
+        ${cupVenue && !played && (bothKnown || collectFriendlyH2HMatches(homeEn, awayEn, fixture?.kickoffDate || new Date().toISOString().slice(0,10)).length) ? cupMatchPredictionHtml({ homeEn, homeKo, awayEn, awayKo, kickoffDate: fixture?.kickoffDate }, cupVenue, true) : ''}
         <div class="mc-compare-meet mc-col-meet">
           <div class="mc-h2h-block">
             <div class="mc-form-title">${meetingsLabel[isKorean ? 0 : 1]}</div>
             ${h2hHtml}
           </div>
-          ${priorMeetingsSectionHtml(getPastSeasonMeetingsForMatch(homeEn, homeKo, awayEn, awayKo, roundKey), true)}
+          ${priorMeetingsSectionHtml(getPastSeasonMeetingsForMatch(homeEn, homeKo, awayEn, awayKo, roundKey, fixture?.kickoffDate), true)}
 
         </div>
       </div>
