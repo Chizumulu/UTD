@@ -1334,8 +1334,11 @@
   }
 
   function cupAnnouncedLineupHtml(m, cupId, allowFinished = false) {
-    const lineup = cupAnnouncedLineup(m, cupId, allowFinished);
-    if (!lineup) return '';
+    return announcedStartingXIHtml(cupAnnouncedLineup(m, cupId, allowFinished));
+  }
+
+  function announcedStartingXIHtml(lineup, friendly = false) {
+    if (!lineup || !Array.isArray(lineup.starters) || lineup.starters.length !== 11) return '';
     const positions = lineup.starters.map(p => p.pos);
     const canField = positions.every(p => PITCH_COORDS[p]) &&
       new Set(positions).size === 11;
@@ -1362,11 +1365,11 @@
     return `<div class="nmp-sec is-official-lineup">
       <div class="nmp-sec-title">
         <span>${isKorean ? '선발 라인업' : 'Starting XI'}</span>
-        <span class="nmp-lineup-updated-badge">${isKorean ? '공식 발표' : 'Official'}</span>
+        <span class="nmp-lineup-updated-badge">${friendly ? (isKorean ? '선발 확인' : 'Confirmed starters') : (isKorean ? '공식 발표' : 'Official')}</span>
         <span class="nmp-sec-sub">${cupEsc(lineup.formation || '')}</span>
       </div>
       <div class="${canField ? 'nmp-pitch' : 'nmp-chips'}">${players}</div>
-      ${announcedBenchHtml(lineup)}
+      ${friendly ? `<p class="club-comp-note">${isKorean ? '칠룸바전 발표 명단과 동일한 선발 11명 · 이번 친선경기 한정 · 교체 및 득점 기록 미확인' : 'Same starting XI as the Chilumba announcement · this friendly only · substitutions and scorers unconfirmed'}</p>` : announcedBenchHtml(lineup)}
     </div>`;
   }
 
@@ -1489,7 +1492,7 @@
       (hasPreview ? '<div class="rmd-pv"></div>' : '') +
       (!friendly && isMine && !finished ? cupAnnouncedLineupHtml(m, cup?.id || getSelectedCup()?.id) : '') +
       (hasSc ? '<div class="rmd-sc rmd-sc-home">' + homeSc + '</div><div class="rmd-sc rmd-sc-away">' + awaySc + '</div>' : '') +
-      '</div>' + (friendly && m.startingXISource?.sameStartersConfirmed ? '<div class="rmd-meta"><span class="rmd-venue-name">' + (ko ? '선발 11명: 12월 13일 칠룸바전 발표 명단과 동일 (개별 명단 확인 대기)' : 'Starting XI: same as announced for the 13 December Chilumba match (individual names pending verification)') + '</span></div>' : '') + '</div></section>';
+      '</div>' + (friendly && m.startingXISource?.sameStartersConfirmed ? announcedStartingXIHtml(m.startingXISource, true) : '') + '</div></section>';
   }
 
   function cupProgressHtml(cup, matches) {
