@@ -1460,12 +1460,16 @@
     const hlUrl = (m.highlight && /^https?:\/\//i.test(m.highlight)) ? m.highlight : '';
     const leagueHome = leagueData.find(t => t.nameEn === m.home || (m.homeKo && t.nameKo === m.homeKo));
     const leagueAway = leagueData.find(t => t.nameEn === m.away || (m.awayKo && t.nameKo === m.awayKo));
-    const canCompare = !friendly && leagueHome && leagueAway && leagueHome !== leagueAway && (leagueHome.played > 0 || leagueAway.played > 0);
-    const hasPreview = canCompare && !finished;
+    const leagueCompare = !friendly && leagueHome && leagueAway && leagueHome !== leagueAway && (leagueHome.played > 0 || leagueAway.played > 0);
     const roundIndex = cup?.rounds?.indexOf(r) ?? -1;
     const matchIndex = r.matches?.indexOf(m) ?? -1;
+    const friendlyCompare = !friendly && isMine && cup && roundIndex >= 0 && matchIndex >= 0 &&
+      m.home && m.away && m.home !== m.away &&
+      collectFriendlyH2HMatches(m.home, m.away, m.date || new Date().toISOString().slice(0,10)).length > 0;
+    const canCompare = leagueCompare || friendlyCompare;
+    const hasPreview = leagueCompare && !finished;
     const leagueAttrs = canCompare
-      ? ` data-cup-league-home="${cupEsc(leagueHome.nameEn)}" data-cup-league-away="${cupEsc(leagueAway.nameEn)}" data-cup-venue="${cupVenue}" data-cup-id="${cupEsc(cup?.id || '')}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}"` : '';
+      ? ` data-cup-league-home="${cupEsc(leagueHome?.nameEn || m.home)}" data-cup-league-away="${cupEsc(leagueAway?.nameEn || m.away)}" data-cup-venue="${cupVenue}" data-cup-id="${cupEsc(cup?.id || '')}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}"` : '';
     let btns = cup && roundIndex >= 0 && matchIndex >= 0 ? `<button type="button" class="rmd-btn" data-cup-league-action="info" data-cup-id="${cupEsc(cup.id)}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}" aria-haspopup="dialog">${isMine && finished ? (ko ? '상세보기' : 'Match details') : (ko ? '경기 정보' : 'Match info')}</button>` : '';
     if (friendly && played) btns += `<button type="button" class="rmd-btn" data-cup-league-action="friendly-info" data-friendly-id="${cupEsc(m.id)}" aria-haspopup="dialog">${ko ? '상세보기' : 'Match details'}</button>`;
     if (hasPreview) btns += '<button type="button" class="rmd-pvbtn" data-cup-league-action="preview" aria-expanded="false"><span>' +
@@ -1583,8 +1587,20 @@
     }
     const home = leagueData.find(t => t.nameEn === row.dataset.cupLeagueHome);
     const away = leagueData.find(t => t.nameEn === row.dataset.cupLeagueAway);
-    if (!home || !away) return;
     const options = { cupVenue: row.dataset.cupVenue };
+    if (!home || !away) {
+      if (action !== 'compare') return;
+      const fixture = matchCompareCupFixture(row.dataset.cupId, Number(row.dataset.cupRound), Number(row.dataset.cupMatch));
+      if (!fixture?.home || !fixture.away ||
+          fixture.home !== row.dataset.cupLeagueHome || fixture.away !== row.dataset.cupLeagueAway ||
+          !collectFriendlyH2HMatches(fixture.home, fixture.away, fixture.kickoffDate || new Date().toISOString().slice(0,10)).length) return;
+      options.cupFixture = fixture;
+      const played = Number.isInteger(fixture.homeScore) && Number.isInteger(fixture.awayScore)
+        ? { homeScore: fixture.homeScore, awayScore: fixture.awayScore } : undefined;
+      openMatchCompareModal(fixture.home, fixture.homeKo || home?.nameKo || fixture.home,
+        fixture.away, fixture.awayKo || away?.nameKo || fixture.away, null, played, options);
+      return;
+    }
 
     if (action === 'preview') {
       const panel = row.querySelector('.rmd-pv');
