@@ -100,9 +100,26 @@ test('repository replay verifies every staged result against the source and keep
   assert.equal(article.eventDate,raw.kickoffDate??raw.date??null,id);
  }
  for(const raw of leagueRows)check(fixtureId(raw),raw,'league');
+ // Explicit bracket IDs can coexist with stable, already published article IDs.
+ // Keep these expected identities independent of the engine's migration map.
+ const northernFaPublishedIds=new Map([
+  ['north-r1-1','pair-0d988b72961b873664a91dec'],
+  ['north-r1-2','pair-ef4982698f2bdcb37effab40'],
+  ['north-r1-3','pair-977dd7f29ba1d14ea3f27c38'],
+  ['north-r1-4','pair-2bbeb97618fedfb8413533ad'],
+  ['north-r1-5','pair-7a46ca5f48be456590801056'],
+  ['north-r1-7','pair-45feeeb2e18d79e68fe28155'],
+  ['north-r1-8','pair-ce9f690effd03ca9f8e7a7dc'],
+ ]);
  for(const {cup,round,match} of cupRows){
+  const publishedId=cup==='faCup2627'?northernFaPublishedIds.get(match.id):undefined;
+  const key=publishedId??match.id;
   const fact=atoms.find(f=>f.competition===cup&&f.round===round&&
-   (match.id?f.id===cup+':'+match.id:f.home===match.home&&f.away===match.away));
+   (key?f.id===cup+':'+key:f.home===match.home&&f.away===match.away));
+  if(publishedId){
+   assert.ok(fact?.resolved,[cup,round,match.id,publishedId].join('/'));
+   assert.deepEqual([fact.home,fact.away],[match.home,match.away],publishedId);
+  }
   if(!fact?.resolved){
    assert.ok(!fact?.result,[cup,round,match.id].join('/'));
    continue;
