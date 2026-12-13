@@ -1489,7 +1489,7 @@
       (hasPreview ? '<div class="rmd-pv"></div>' : '') +
       (!friendly && isMine && !finished ? cupAnnouncedLineupHtml(m, cup?.id || getSelectedCup()?.id) : '') +
       (hasSc ? '<div class="rmd-sc rmd-sc-home">' + homeSc + '</div><div class="rmd-sc rmd-sc-away">' + awaySc + '</div>' : '') +
-      '</div></div></section>';
+      '</div>' + (friendly && m.startingXISource?.sameStartersConfirmed ? '<div class="rmd-meta"><span class="rmd-venue-name">' + (ko ? '선발 11명: 12월 13일 칠룸바전 발표 명단과 동일 (개별 명단 확인 대기)' : 'Starting XI: same as announced for the 13 December Chilumba match (individual names pending verification)') + '</span></div>' : '') + '</div></section>';
   }
 
   function cupProgressHtml(cup, matches) {
