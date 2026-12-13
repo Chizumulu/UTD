@@ -997,7 +997,13 @@
           "time": "15:00",
           "venueEn": "Masamba Asiyana Ground",
           "venueKo": "마삼바 아시야나 그라운드",
-          "venueType": "neutral"
+          "venueType": "neutral",
+          "homeScore": 3,
+          "awayScore": 0,
+          "forfeit": true,
+          "chizumuluScorers": [],
+          "winnerSide": "home",
+          "winnerSource": "Club Facebook walkover announcement (2026-12-13; standard 3-0 awarded score)"
         },
         {
           "id": "north-r1-5",
@@ -1091,14 +1097,15 @@
         },
         {
           "id": "north-r2-4",
-          "home": "Chizumulu United FC / Chilumba Barracks FC winner",
-          "homeKo": "치주물루 유나이티드 FC / 칠룸바 배럭스 FC 승자",
+          "home": "Chizumulu United FC",
+          "homeKo": "치주물루 유나이티드 FC",
           "away": "Karonga Pirates FC",
-          "awayKo": "치펠렘베 FC / 카롱가 파이리츠 FC 승자",
+          "awayKo": "카롱가 파이리츠 FC",
           "homeWinnerOf": "north-r1-4",
           "awayWinnerOf": "north-r1-5",
           "date": "2026-12-27",
-          "time": "15:00"
+          "time": "15:00",
+          "venueType": "neutral"
         }
       ]
     }
