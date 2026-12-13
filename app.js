@@ -1467,6 +1467,8 @@
     const leagueAttrs = canCompare
       ? ` data-cup-league-home="${cupEsc(leagueHome.nameEn)}" data-cup-league-away="${cupEsc(leagueAway.nameEn)}" data-cup-venue="${cupVenue}" data-cup-id="${cupEsc(cup?.id || '')}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}"` : '';
     let btns = cup && roundIndex >= 0 && matchIndex >= 0 ? `<button type="button" class="rmd-btn" data-cup-league-action="info" data-cup-id="${cupEsc(cup.id)}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}" aria-haspopup="dialog">${isMine && finished ? (ko ? '상세보기' : 'Match details') : (ko ? '경기 정보' : 'Match info')}</button>` : '';
+    const friendlyLineup = friendly && m.startingXISource?.sameStartersConfirmed ? announcedStartingXIHtml(m.startingXISource, true) : '';
+    if (friendlyLineup) btns += '<button type="button" class="rmd-pvbtn" data-cup-league-action="friendly-lineup" aria-expanded="false"><span>' + (ko ? '라인업' : 'Lineup') + '</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
     if (hasPreview) btns += '<button type="button" class="rmd-pvbtn" data-cup-league-action="preview" aria-expanded="false"><span>' +
       (ko ? '프리뷰' : 'Preview') + '</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
     if (canCompare) btns += '<button type="button" class="rmd-btn" data-cup-league-action="compare" aria-haspopup="dialog">' + (ko ? '전적 비교' : 'Compare') + '</button>';
@@ -1489,10 +1491,10 @@
       '<div class="rmd-team rmd-away' + (awayWin ? ' is-winner' : '') + '">' + logoOf(m.away, !iAmHome, awayName) + '<div class="rmd-team-text"><div class="rmd-team-name"><span>' + cupEsc(awayName) + '</span>' +
         (haKnown && !physicalHome ? '<span class="rmd-home-chip">' + (ko ? '홈' : 'HOME') + '</span>' : '') + '</div></div></div>' +
       (btns ? '<div class="rmd-end">' + btns + '</div>' : '') +
-      (hasPreview ? '<div class="rmd-pv"></div>' : '') +
+      (hasPreview || friendlyLineup ? '<div class="rmd-pv">' + friendlyLineup + '</div>' : '') +
       (!friendly && isMine && !finished ? cupAnnouncedLineupHtml(m, cup?.id || getSelectedCup()?.id) : '') +
       (hasSc ? '<div class="rmd-sc rmd-sc-home">' + homeSc + '</div><div class="rmd-sc rmd-sc-away">' + awaySc + '</div>' : '') +
-      '</div>' + (friendly && m.startingXISource?.sameStartersConfirmed ? announcedStartingXIHtml(m.startingXISource, true) : '') + '</div></section>';
+      '</div></div></section>';
   }
 
   function cupProgressHtml(cup, matches) {
@@ -1566,6 +1568,10 @@
     const action = tg.dataset.cupLeagueAction;
     if (!action) {
       tg.setAttribute('aria-expanded', String(row.classList.toggle('is-open')));
+      return;
+    }
+    if (action === 'friendly-lineup') {
+      tg.setAttribute('aria-expanded', String(row.classList.toggle('is-pv-open')));
       return;
     }
     if (action === 'info') {
