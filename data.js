@@ -7456,3 +7456,8 @@ const announcedMatchLineups = {
 // END AUTOMATED ANNOUNCED LINEUPS
 
 updateCupPlayerStats();
+
+// Club friendlies: CAT local kickoff time; never included in official fixture datasets.
+const CLUB_FRIENDLIES = [
+  { id: 'friendly-2026-12-13-masamba', date: '2026-12-13', time: '15:30', home: 'Masamba Asiyana FC', homeKo: '마삼바 아시야나 FC', away: 'Chizumulu United FC', awayKo: '치주물루 유나이티드 FC', homeScore: 1, awayScore: 6, venueEn: 'Masamba Asiyana Ground', venueKo: '마삼바 아시야나 그라운드', venueType: 'away', source: 'Club Instagram pinned comment; kickoff and venue confirmed by site owner' }
+];
