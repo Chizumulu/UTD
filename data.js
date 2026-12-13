@@ -2561,7 +2561,7 @@ const leagueData = [
 ];
 
 // ===== 팀 대표색 (다음 경기 카드의 팀 색상용) =====
-// 로고 이미지에서 뽑은 대표색(main)과 보조색(sub)입니다. 키는 leagueData의 nameEn과 같아야 합니다.
+// 로고 이미지 기준 대표색(main)과 보조색(sub)입니다. 키는 리그 또는 컵 대진의 영문 구단명과 같아야 합니다.
 // 치주물루는 여기 없이 아래 MY_TEAM_KIT(홈=파랑, 원정=흰색)을 씁니다.
 const TEAM_COLORS = {
   "Chibavi Real Stars FC":  { main: "#101739", sub: "#DAAC40" },
@@ -2577,7 +2577,8 @@ const TEAM_COLORS = {
   "Raiply FC":              { main: "#D92325", sub: "#010101" },
   "Euthini Veterans FC":    { main: "#737D38", sub: "#C3D465" },
   "Vision S Academy":       { main: "#1C2755", sub: "#E5B52E" },
-  "Luviri FC":              { main: "#05205C", sub: "#F00707" }
+  "Luviri FC":              { main: "#05205C", sub: "#F00707" },
+  "Karonga Pirates FC":     { main: "#174B32", sub: "#E2E8E4" }
 };
 // 치주물루 유니폼 색: 홈 = 파랑, 원정 = 흰색
 const MY_TEAM_KIT = { home: "#03398F", away: "#FFFFFF" };
