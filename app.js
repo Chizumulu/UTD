@@ -2016,9 +2016,23 @@
     // 탭 분류: 행 제목으로 '참가 팀' / '상금' / 나머지(소개)로 나눕니다.
     const TEAM_RE = /참가\s*팀|participating|teams/i, PRIZE_RE = /상금|지원금|prize/i;
     const allInfo = Array.isArray(infoRows) ? infoRows : [];
-    const rowsPrize = allInfo.filter(function (r) { return PRIZE_RE.test(String(r[0])); });
-    const rowsTeams = allInfo.filter(function (r) { return !PRIZE_RE.test(String(r[0])) && TEAM_RE.test(String(r[0])); });
-    const rowsAbout = allInfo.filter(function (r) { return rowsPrize.indexOf(r) < 0 && rowsTeams.indexOf(r) < 0; });
+    // Keep the Mmbelwa format together in About, including English district slots.
+    const formatLabels = new Set(['본선 진출 방식','별도 지역 예선 진출권 (7팀)','본선 진행','Main draw qualification','District qualifier slots (7 teams)','Main draw stages']);
+    const formatRows = c.id === 'mmbelwaCup' ? allInfo.filter(r => formatLabels.has(String(r[0]))) : [];
+    const standardInfo = allInfo.filter(r => !formatRows.includes(r));
+    const rowsPrize = standardInfo.filter(function (r) { return PRIZE_RE.test(String(r[0])); });
+    const rowsTeams = standardInfo.filter(function (r) { return !PRIZE_RE.test(String(r[0])) && TEAM_RE.test(String(r[0])); });
+    const rowsAbout = standardInfo.filter(function (r) { return rowsPrize.indexOf(r) < 0 && rowsTeams.indexOf(r) < 0; });
+    const mmbelwaFormatHtml = c.id === 'mmbelwaCup' ? kvBlock(ko ? '대회 진행 방식 · 본선 진출' : 'Competition format · Qualification', [
+      ...formatRows.slice(0,1),
+      [ko ? '예선 구분' : 'Qualification routes', [
+        { tag: ko ? '리그' : 'League', name: ko ? '3·4부 리그 지역 라운드' : 'Tier 3/4 regional rounds', sub: ko ? '플레이오프 · 지역 1라운드 · 지역 2라운드 / 치주물루 참가 경로' : 'Play-offs · Regional Rounds 1 and 2 / Chizumulu’s route', meta: ko ? '9팀' : '9 teams' },
+        { tag: ko ? '지역' : 'District', name: ko ? '별도 지역별 예선' : 'Separate district qualifiers', sub: ko ? '7개 지역에서 각 1팀씩 본선 진출' : 'One qualifier from each of seven areas', meta: ko ? '7팀' : '7 teams' },
+        { tag: ko ? '본선' : 'Main', name: ko ? '본선 16강' : 'Main Round of 16', meta: ko ? '16팀' : '16 teams', hl: true }
+      ]],
+      ...formatRows.slice(1),
+      [ko ? '확인 대기' : 'Pending confirmation', ko ? '9팀의 세부 선발 방식, 각 지역 진출팀, 본선 대진 및 일정은 추가 확인 후 반영합니다.' : 'The detailed selection process for the nine league qualifiers, district qualifiers, main draw and dates will be updated once confirmed.']
+    ]) : '';
     // 1부 리그(32강 자동 진출) 팀 목록: 대진표 뼈대의 첫 라운드 entrants 를 그대로 보여줍니다.
     const teamListSection = function (titleKo, titleEn, list, tagKo, tagEn, badgeKo, badgeEn, asOf, lgKo, lgEn) {
       if (!Array.isArray(list) || !list.length) return '';
@@ -2088,7 +2102,7 @@
       return r && r.matches && r.matches.length && (!isMmbelwaDraw || !/^(?:Round of 16|Quarter[- ]?finals?|Semi[- ]?finals?|Final)$/i.test(r.labelEn || '') && !/^(?:본선\s*)?(?:16강|8강|4강|준결승|결승)$/.test(r.labelKo || ''));
     });
     const panels = [
-      { id: 'about', ko: '소개', en: 'About', html: heroHtml + cupMyMatchesHtml(c) + kvBlock(ko ? '대회 안내' : 'About', rowsAbout) },
+      { id: 'about', ko: '소개', en: 'About', html: heroHtml + cupMyMatchesHtml(c) + mmbelwaFormatHtml + kvBlock(ko ? '대회 안내' : 'About', rowsAbout) },
       { id: 'schedule', ko: '일정', en: 'Schedule', html: scheduleBlock(ko ? '일정' : 'Schedule', schedRows) },
       { id: 'teams', ko: '참가팀', en: 'Teams', html: kvBlock('', rowsTeams) + topFlightHtml + regionalHtml },
       { id: 'prize', ko: '상금', en: 'Prize', html: kvBlock('', rowsPrize) },
