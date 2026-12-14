@@ -6862,8 +6862,8 @@ const cupTournaments = [
     chipKo: '음벨와컵', chipEn: "M'mbelwa Cup",
     status: 'upcoming',
     registeredTeamCount: 41,
-    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회로, 2026년 12월 5~8일에 개막 일정이 예정돼 있어요. 북부지역 청소년들이 축구 재능을 펼칠 기회를 마련하는 것이 주된 목적이며, 잉코시 야 마코시 음벨와 5세가 K50M 규모로 후원해요. 등록 팀은 총 41팀으로 알려졌어요. 플레이오프 1·2R과 1라운드·확정 2라운드 8경기를 표시해요. 플레이오프 1R은 기존 복합 상대 표기를 선행 경기로 해석했으며 발표된 날짜와 경기장을 반영했어요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
-    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), with opening fixtures scheduled for 5–8 December 2026. It aims to provide young people in the Northern Region with a platform to showcase their football talents and is sponsored by Inkosi ya Makhosi M\'mbelwa V to the tune of K50M. A total of 41 teams have reportedly registered. Play-off Rounds 1 and 2, Round 1 and eight confirmed Round 2 ties are shown. Play-off Round 1 interprets the composite opponent as a feeder match; the supplied date and venue are reflected. Remaining ties and dates will be added once confirmed.',
+    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회로, 2026년 12월 5~8일에 개막 일정이 예정돼 있어요. 북부지역 청소년들이 축구 재능을 펼칠 기회를 마련하는 것이 주된 목적이며, 잉코시 야 마코시 음벨와 5세가 K50M 규모로 후원해요. 등록 팀은 총 41팀으로 알려졌어요. 플레이오프 1·2R과 지역 1라운드·확정 지역 2라운드 8경기를 표시해요. 전달받은 대회 방식에 따르면 3·4부 리그 라운드 통과 9팀과 별도 지역 예선 통과 7팀이 본선 16강에 진출해요. 이후 본선 8강, 본선 4강, 본선 결승 순으로 진행되며 본선 대진은 발표 전까지 미정이에요. 플레이오프 1R은 기존 복합 상대 표기를 선행 경기로 해석했으며 발표된 날짜와 경기장을 반영했어요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
+    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), with opening fixtures scheduled for 5–8 December 2026. It aims to provide young people in the Northern Region with a platform to showcase their football talents and is sponsored by Inkosi ya Makhosi M\'mbelwa V to the tune of K50M. A total of 41 teams have reportedly registered. Play-off Rounds 1 and 2, Regional Round 1 and eight confirmed Regional Round 2 ties are shown. Under the reported format, nine teams from the tier 3/4 league rounds and seven from separate district qualifiers advance to the main Round of 16, followed by the main quarter-finals, semi-finals and final. The main draw is pending. Play-off Round 1 interprets the composite opponent as a feeder match; the supplied date and venue are reflected. Remaining ties and dates will be added once confirmed.',
     infoKo: [
       ['주최', 'NRFA (북부 지역 축구협회)'],
       ['개최 기간', '2026년 12월 5~8일 (개막 일정)'],
@@ -6871,6 +6871,8 @@ const cupTournaments = [
       ['우승 상금', [{ tag: '우승', name: '우승팀', meta: 'K8M', hl: true }, { note: '※ M = 100만 콰차. 후원 규모와 우승 상금은 별도 항목이에요. 원화 환산은 참고용이며 기존 공식·비공식 환율 기준을 적용해요.' }]],
       ['후원 규모 (상금과 별도)', [{ tag: '후원', name: '전체 대회 후원 규모', meta: 'K50M' }]],
       ['등록 팀 수', '총 41팀 (발표 기준)'],
+      ['본선 진출 방식', '3·4부 리그 라운드 9팀 + 별도 지역 예선 7팀 = 본선 16강 (전달받은 방식)'],
+      ['본선 진행', '본선 16강 → 본선 8강 → 본선 4강 → 본선 결승 (대진 미정)'],
       ['참가 팀', [
         { tag: '등록', name: '실제 등록팀', meta: '41팀', hl: true },
         { tag: '3부', name: '지역 1부 리그 (리그 원)', sub: 'Regional League One · NRFA 명단 표기: Division 1', meta: '15팀' },
@@ -6885,6 +6887,8 @@ const cupTournaments = [
       ['Winner’s prize', [{ tag: 'Winner', name: 'Champions', meta: 'K8M', hl: true }, { note: '* M = million kwacha. Sponsorship and the winner’s prize are separate items. KRW conversions are indicative and use the existing official and unofficial exchange-rate assumptions.' }]],
       ['Sponsorship (separate from prize money)', [{ tag: 'Sponsor', name: 'Total tournament sponsorship', meta: 'K50M' }]],
       ['Registered teams', '41 teams (reported)'],
+      ['Main draw qualification', '9 from tier 3/4 league rounds + 7 from separate district qualifiers = main Round of 16 (reported format)'],
+      ['Main draw stages', 'Main Round of 16 → Main quarter-finals → Main semi-finals → Main final (draw pending)'],
       ['Teams', [
         { tag: 'Registered', name: 'Actual registrations', meta: '41 teams', hl: true },
         { tag: 'T3', name: 'Regional League One', sub: 'Listed by the NRFA as Division 1', meta: '15 teams' },
@@ -6975,7 +6979,7 @@ const cupTournaments = [
       { labelKo: "플레이오프 2R", labelEn: "Play-off Round 2", matches: [
         {"id":"mmbelwa-playoff-1","home":"Chibavi Real Stars FC","homeKo":"치바비 리얼 스타즈 FC","away":"Likoma United FC / Moyale Reserve FC winner","awayKo":"리코마 유나이티드 FC / 모얄레 리저브 FC 승자","awayWinnerOf":"mmbelwa-playoff-r1"}
       ] },
-      { labelKo: "1라운드", labelEn: "Round 1", matches: [
+      { labelKo: "지역 1라운드", labelEn: "Round 1", matches: [
         {"id":"mmbelwa-r1-5","home":"Bwabwa United","homeKo":"브와브와 유나이티드","away":"Madede FC","awayKo":"마데데 FC","date":"2026-12-05","venueEn":"Kapando Primary School Ground","homeScore":2,"awayScore":1},
         {"id":"mmbelwa-r1-1","home":"Chipolopolo Boys FC","homeKo":"치폴로폴로 보이즈 FC","away":"NAD FC","awayKo":"나드 FC","date":"2026-12-05","venueEn":"Thumbi Ground","homeScore":0,"awayScore":0,"pso":"4:2"},
         {"id":"mmbelwa-r1-3","home":"Kapotolora FC","homeKo":"카포톨로라 FC","away":"Chilumba Barracks FC","awayKo":"칠룸바 배럭스 FC","date":"2026-12-05","venueEn":"Rumphi Stadium","homeScore":3,"awayScore":1},
@@ -6996,7 +7000,7 @@ const cupTournaments = [
         {"id":"mmbelwa-r1-9","home":"Sonda United FC","homeKo":"손다 유나이티드 FC","away":"Mafu Stars FC","awayKo":"마푸 스타즈 FC","date":"2026-12-08","venueEn":"Masamba Asiyana Ground","homeScore":1,"awayScore":2},
         {"id":"mmbelwa-r1-6","home":"Blue Spot FC","homeKo":"블루 스팟 FC","away":"Malidade FC","awayKo":"말리다데 FC"}
       ] },
-      { labelKo: "2라운드", labelEn: "Round 2", matches: [
+      { labelKo: "지역 2라운드", labelEn: "Round 2", matches: [
         {"id":"mmbelwa-r2-1","home":"Chipolopolo Boys FC","homeKo":"치폴로폴로 보이즈 FC","away":"Kapotolora FC","awayKo":"카포톨로라 FC","homeWinnerOf":"mmbelwa-r1-1","awayWinnerOf":"mmbelwa-r1-3"},
         {"id":"mmbelwa-r2-2","home":"Mzwawa FC","homeKo":"음즈와와 FC","away":"Thumbi FC","awayKo":"툼비 FC","homeWinnerOf":"mmbelwa-r1-4","awayWinnerOf":"mmbelwa-r1-2"},
         {"id":"mmbelwa-r2-3","home":"Chipohlambo/Mpherembe","homeKo":"치폴람보/음페렘베","away":"Bwabwa United","awayKo":"브와브와 유나이티드","homeWinnerOf":"mmbelwa-r1-8","awayWinnerOf":"mmbelwa-r1-5"},
