@@ -24,6 +24,7 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/comparison-base" "$BASE_SHA"
           python3 -m http.server 8091 --directory "$RUNNER_TEMP/comparison-base" > /tmp/compare-base.log 2>&1 &
           python3 -m http.server 8092 > /tmp/compare-head.log 2>&1 &
+          if ! git diff --quiet "$BASE_SHA" HEAD -- data.js; then export COMPARE_DATA_CHANGED=1; fi
           node scripts/match-comparison-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
