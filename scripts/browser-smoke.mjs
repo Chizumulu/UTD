@@ -2679,6 +2679,8 @@ try{
    await blockAnalytics(ctx);
    try{
     const p=await ctx.newPage();
+    p.on('console',msg=>{if(/Friendly full match detail|Friendly previous meetings|Friendly lineup rendering/.test(msg.text()))console.log('Friendly renderer diagnostic: '+msg.text());});
+    p.on('pageerror',err=>console.log('Friendly browser exception: '+err.message));
     await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
     await filled(p,'#mainMiniTableBody');await dismiss(p);
     await p.evaluate(()=>{goToTeamInfo('Chizumulu United FC');switchTeamInfoTab('results');});
@@ -2687,7 +2689,7 @@ try{
     const button='#teamInfoResultsTab [data-cup-league-action="friendly-info"]';
     await visible(p,button);
     await clickPastNewsNotice(p,button);
-    await visible(p,'#matchDetailModal .match-detail-left');
+    try { await visible(p,'#matchDetailModal .match-detail-left'); } catch(error) { console.log('Friendly modal DOM: '+await p.locator('#matchDetailBody').innerHTML().then(s=>s.slice(0,1400))); throw error; }
     const modal=p.locator('#matchDetailModal');
     const pitch=modal.locator('[data-lineup-mode="pitch"]');
     await pitch.click();
