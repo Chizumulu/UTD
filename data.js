@@ -6167,6 +6167,24 @@ function predictCupMatchWithFriendlyEvidence(firstEn, secondEn, neutral, beforeD
   }
   const key = s => aliases.get(normalize(s)) || normalize(s);
   const first = key(firstEn), second = key(secondEn);
+  // Fixture-scoped historical achievements: not match results, league membership,
+  // goal samples, or evidence of winning either district final.
+  const karonga = key('Karonga Pirates FC');
+  const karongaFixture = beforeDate === '2026-12-27' &&
+    ((first === key(club) && second === karonga) || (second === key(club) && first === karonga)) &&
+    (fa?.rounds || []).some(r => (r.matches || []).some(m => m.id === 'north-r2-4' &&
+      m.date === beforeDate && [key(m.home),key(m.away)].includes(karonga) &&
+      [key(m.home),key(m.away)].includes(key(club)));
+  const districtFinals = karongaFixture ? [
+    { date: '2024-08-31', competition: 'Castel Challenge Cup', stage: 'Karonga district final', opponent: 'Chicago FC', source: 'https://malawiguardian.com/five-north-castel-challenge-cup-district-finals-set/' },
+    { date: '2026-01-04', competition: 'NBM U23 Championship 2025/26', stage: 'Karonga district final', opponent: 'Karonga United Reserves', source: 'https://fam.mw/national-bank-championship-district-finals-set-to-ignite-this-weekend/' }
+  ].filter(e => e.date < cutoff) : [];
+  // At most 0.20 of the existing cup-form signal; decay older evidence with a
+  // one-year half-life and halve youth-tournament relevance to senior football.
+  const districtFinalSignal = Math.min(0.20, districtFinals.reduce((sum,e) =>
+    sum + 0.10 * Math.pow(0.5,(Date.parse(cutoff)-Date.parse(e.date))/(365.25*86400000)) *
+      (e.competition.startsWith('NBM U23') ? 0.5 : 1), 0));
+  const cupExperience = districtFinalSignal * (first === karonga ? 1 : -1);
   const seen = new Set(), rows = [];
   function add(m) {
     if (!eligible(m) || !confirmed(m.homeEn) || !confirmed(m.awayEn) || key(m.homeEn) === key(m.awayEn)) return;
@@ -6222,7 +6240,7 @@ function predictCupMatchWithFriendlyEvidence(firstEn, secondEn, neutral, beforeD
   // Neutral venue contributes zero (no speculative travel penalty); common opposition is part of form.
   const signal = 0.30*leagueSignal + 0.30*clamp(form(recentA)-form(recentB)+0.35*commonSignal,-1.5,1.5)
     + 0.20*clamp(scoredRate(a)-scoredRate(b),-1.5,1.5)
-    + 0.10*clamp(form(ca)-form(cb),-1.5,1.5)
+    + 0.10*clamp(form(ca)-form(cb)+cupExperience,-1.5,1.5)
     + 0.05*0 + 0.05*clamp(form(af)-form(bf),-1,1);
   const effective = rs => rs.reduce((n,m)=>n+m.weight,0);
   const sample = Math.min(effective(a),effective(b));
@@ -6247,7 +6265,7 @@ function predictCupMatchWithFriendlyEvidence(firstEn, secondEn, neutral, beforeD
     scoredSample:actual.filter(m=>m.competition!=='friendly'&&m.score).length,
     outcomeOnlySample:actual.filter(m=>m.competition!=='friendly'&&!m.score).length,
     friendlySample:actual.filter(m=>m.competition==='friendly').length,friendlyWeight:0.05,
-    commonSample:common.length,unknownOpponentPrior:!firstTier||!secondTier,firstTier:firstTier||null,secondTier:secondTier||null};
+    commonSample:common.length,districtFinalEvidence:districtFinals,districtFinalSignal,unknownOpponentPrior:!firstTier||!secondTier,firstTier:firstTier||null,secondTier:secondTier||null};
 }
 
 function predictNeutralMatch(firstEn, secondEn) {
