@@ -4609,7 +4609,7 @@
           cupId: cup.id, cupRoundIndex: cup.rounds.indexOf(r), cupMatchIndex: r.matches.indexOf(m),
           venueType: cupMyVenueType(cup.id === 'faCup2627', m, iAmHome, cup.id),
           oppEn: oppEn, oppKo: (iAmHome ? m.awayKo : m.homeKo) || (oppTeam && oppTeam.nameKo) || oppEn,
-          oppLogo: oppTeam ? oppTeam.logoSrc : undefined,
+          oppLogo: cupLogoSrc(oppEn),
           kickoffDate: m.date, kickoffTime: m.time,
           homeEn: m.home, homeKo: m.homeKo || (iAmHome ? '치주물루 유나이티드 FC' : ((oppTeam && oppTeam.nameKo) || m.home)),
           awayEn: m.away, awayKo: m.awayKo || (iAmHome ? ((oppTeam && oppTeam.nameKo) || m.away) : '치주물루 유나이티드 FC'),
