@@ -1574,6 +1574,7 @@
       return;
     }
     if (action === 'friendly-info') {
+      e.preventDefault();
       const m = clubFriendlyResults().find(item => item.id === tg.dataset.friendlyId);
       if (m) openFriendlyLinkedFixture(m);
       return;
@@ -23563,7 +23564,7 @@
     const friendlyLineup = friendlySource ? {
       ...friendlySource,
       starters: friendlySource.starters.map(p => ({ ...p, goals: friendlyGoals.filter(g => g.number === p.number).map(g => String(g.minute)), assists: [] })),
-      subsIn: [], subsUnused: [], officialOnly: true, hasSubsIn: false, hasSubsUnused: false
+      subsIn: [], subsUnused: [], officialOnly: true, cupRecord: true, hasSubsIn: false, hasSubsUnused: false
     } : null;
     if (friendly) {
       currentMatchDetailLineup = friendlyLineup;
@@ -23596,16 +23597,25 @@
         ${teamLinks.length ? `<div class="fixture-info-teams" role="group" aria-label="${isKorean ? '구단 정보' : 'Club information'}">${teamLinks.map(([nameEn, name]) =>
           `<button type="button" class="rmd-act-btn" data-fixture-team="${escapeHtml(nameEn)}" aria-label="${escapeHtml(isKorean ? name + ' 구단 정보' : name + ' club information')}"><span>${escapeHtml(name)}</span><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}
       </section>
-      ${friendlyLineup ? `<section id="friendlyMatchDetail" hidden><div class="lineup-formation-tag">${escapeHtml(friendlyLineup.formation || '')} · ${isKorean ? '선발 확인' : 'Confirmed starters'}</div>${renderMatchLineupLayout(friendlyLineup, `<p class="mcenter-note">${isKorean ? '이번 친선경기 한정 · 교체 기록 및 도움 미확인 · 공식전 통계 제외' : 'This friendly only · substitutions and assists unconfirmed · excluded from official stats'}</p>`)}</section>` : ''}
+      ${friendlyLineup ? '<section id="friendlyMatchDetail" hidden></section>' : ''}
     `;
     body.querySelector('[data-fixture-action="friendly-detail"]')?.addEventListener('click', event => {
       const panel = body.querySelector('#friendlyMatchDetail');
       if (!panel) return;
-      panel.hidden = !panel.hidden;
-      panel.classList.toggle('cup-match-lineup', !panel.hidden);
-      event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+      const opening = panel.hidden;
+      if (opening && !panel.hasChildNodes()) {
+        try {
+          panel.innerHTML = '<div class="lineup-formation-tag">' + escapeHtml(friendlyLineup.formation || '') + ' · ' + (isKorean ? '선발 확인' : 'Confirmed starters') + '</div>' + renderMatchLineupLayout(friendlyLineup, '<p class="mcenter-note">' + (isKorean ? '이번 친선경기 한정 · 교체 기록 및 도움 미확인 · 공식전 통계 제외' : 'This friendly only · substitutions and assists unconfirmed · excluded from official stats') + '</p>');
+        } catch (error) {
+          console.warn('Friendly lineup rendering failed', error);
+          panel.innerHTML = announcedStartingXIHtml(friendlySource, true);
+        }
+      }
+      panel.hidden = !opening;
+      panel.classList.toggle('cup-match-lineup', opening);
+      event.currentTarget.setAttribute('aria-expanded', String(opening));
       event.currentTarget.textContent = panel.hidden ? (isKorean ? '상세보기' : 'Match details') : (isKorean ? '접기' : 'Collapse details');
-      if (!panel.hidden) panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (opening) requestAnimationFrame(() => panel.scrollIntoView({ block: 'start', behavior: 'auto' }));
     });
     body.querySelector('[data-fixture-action="compare"]')?.addEventListener('click', () => {
       matchCompareFromFixture = true;

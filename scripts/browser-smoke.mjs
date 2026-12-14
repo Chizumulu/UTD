@@ -2673,6 +2673,35 @@ try{
    await analyticsScreen(p,'report');
   }finally{await ctx.close();}
  });
+ for(const width of [390,1440]){
+  await run('Friendly detail actual click '+width,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<720,hasTouch:width<720,serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+   await blockAnalytics(ctx);
+   try{
+    const p=await ctx.newPage();
+    await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
+    await filled(p,'#mainMiniTableBody');await dismiss(p);
+    await p.evaluate(()=>{goToTeamInfo('Chizumulu United FC');switchTeamInfoTab('results');});
+    await visible(p,'#teamInfoResultsTab [data-comp="friendly"]');
+    await clickPastNewsNotice(p,'#teamInfoResultsTab [data-comp="friendly"]');
+    const button='#teamInfoResultsTab [data-cup-league-action="friendly-info"]';
+    await visible(p,button);
+    await clickPastNewsNotice(p,button);
+    await visible(p,'#matchDetailModal .linked-fixture-info');
+    const details=p.locator('#friendlyMatchDetail');
+    const toggle=p.locator('#matchDetailBody [data-fixture-action="friendly-detail"]');
+    assert.equal(await details.isVisible(),false);
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    assert.ok(await p.locator('#matchDetailBody .fixture-info-goal-row').count()>=6);
+    await toggle.click();
+    await details.waitFor({state:'visible'});
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+    assert.equal(await details.locator('.pp-slot,.nmp-slot').count(),11);
+    await toggle.click();
+    await details.waitFor({state:'hidden'});
+   }finally{await ctx.close();}
+  });
+ }
  const seoContext=await browser.newContext({serviceWorkers:'block'});
  await blockAnalytics(seoContext);
  try{
