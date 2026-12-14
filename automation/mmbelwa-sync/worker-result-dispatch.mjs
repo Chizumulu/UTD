@@ -154,7 +154,7 @@ export async function dispatchCupResultsIfDue(env, {
   if (inFlight) return report(true, 'scan_in_progress');
   inFlight = true;
   const requestGitHub = (path, options = {}) => fetcher(REPOSITORY + path, {
-    ...options, signal, redirect: 'error', headers: {
+    ...options, signal, redirect: 'manual', headers: {
       // The repository's run list is public. The existing Worker token is
       // needed only for dispatch, which already uses Contents write.
       ...(options.method === 'POST' ? {authorization: 'Bearer ' + env.GITHUB_TOKEN} : {}),
@@ -162,10 +162,16 @@ export async function dispatchCupResultsIfDue(env, {
       'x-github-api-version': '2022-11-28', 'user-agent': 'utd-cup-result-dispatch'
     }
   });
+  let sourceStage = 'source_fetch';
   try {
-    const response = await fetcher(SOURCE, {signal, redirect: 'error', headers: {accept: 'application/json'}});
+    // Use the same public-source redirect behavior as the existing Worker scans.
+    // No credential is attached; GitHub requests above still reject redirects via !response.ok.
+    const response = await fetcher(SOURCE, {signal, headers: {accept: 'application/json'}});
     if (!response.ok) return report(false, 'source_http_error', {status: response.status});
-    const evidence = recentFinalEvidence((await readJson(response)).items, now);
+    sourceStage = 'source_decode';
+    const payload = await readJson(response);
+    sourceStage = 'source_evidence';
+    const evidence = recentFinalEvidence(payload.items, now);
     const results = await Promise.all(Object.entries(evidence).map(async ([cup, rows]) => {
       try {
         return await syncCompetition(cup, rows, env, requestGitHub, now, report);
@@ -176,7 +182,7 @@ export async function dispatchCupResultsIfDue(env, {
     const ok = results.every(result => result.ok);
     return {ok, reason: ok ? 'cups_checked' : 'cup_dispatch_incomplete', results};
   } catch {
-    return report(false, 'source_scan_failed');
+    return report(false, 'source_scan_failed', {stage: sourceStage});
   } finally {
     inFlight = false;
   }
