@@ -332,7 +332,17 @@ try {
       for(const width of [390,1440]){
         await page.setViewportSize({width,height:900});
         await page.evaluate(()=>renderNextMatchPreviewCard());
-        assert.ok((await page.locator('#nextMatchPreviewCard').innerText()).includes(result.oppKo.split(' ')[0]));
+        const preview=page.locator('#nextMatchPreviewCard');
+        // The merged preview intentionally hides its duplicate opponent title.
+        // Check the actual full name in the DOM, even at mobile widths.
+        await preview.locator('.nmp-opp-full').waitFor({state:'attached'});
+        assert.equal((await preview.locator('.nmp-opp-full').textContent()).trim(),result.oppKo);
+        if(!(await preview.locator('.nmp-opp-full').isVisible())&&!(await preview.locator('.nmp-opp-short').isVisible())){
+          assert.ok(await preview.evaluate(n=>n.classList.contains('nmp-merged')),'Only a merged header may hide both opponent labels');
+          const strip=page.locator('#nextMatchStrip');
+          assert.ok(await strip.isVisible(),'Merged preview must have its visible parent strip');
+          assert.ok((await strip.innerText()).includes(result.oppKo.split(' ')[0]),'Merged strip must display opponent');
+        }
       }
     }else console.log('No current upcoming club fixture for lineup prediction');
     await page.close();
