@@ -223,10 +223,12 @@ try {
             return {actual,expected,labels,formatted:probs.map(v=>(v<10?v.toFixed(1):Math.round(v))+'%'),probs};
           },fixture);
           assert.deepEqual(engine.actual,engine.expected,'Displayed form must match official form');
-          if(fixture.cupId&&!fixture.played&&fixture.side==='neutral'){
+          if(fixture.cupId&&!fixture.played&&fixture.side==='neutral'&&[fixture.homeEn,fixture.awayEn].includes('Chizumulu United FC')){
             const neutral=modal.locator('.cup-match-prediction [data-cup-prediction-side="neutral"]');
             assert.equal(await neutral.count(),1);
-            assert.equal(await neutral.locator('.mc-ai-prob-label').count(),3);
+            assert.equal(await neutral.locator('.mc-ai-prob-label').count(),5);
+            const groups=await neutral.locator('.mc-ai-prob-labels').evaluateAll(nodes=>nodes.map(n=>[...n.querySelectorAll('b')].reduce((sum,x)=>sum+Math.round(parseFloat(x.textContent)*10),0)));
+            assert.deepEqual(groups,[1000,1000]);
           }
           const awarded = await page.evaluate(names => {
             const displayed = names.flatMap(n=>computeOfficialFormGuide(n).recentForm);
@@ -299,6 +301,30 @@ try {
         await page.close();
       }
     }
+  }
+  // External-opponent cup preview: actual fixture, dedicated mobile and desktop check.
+  for(const width of [320,390,1440]){
+    const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block'});
+    await page.clock.setFixedTime(new Date('2026-12-15T06:00:00Z'));
+    await page.route('https://api.open-meteo.com/**',route=>route.abort());
+    await page.goto(afterUrl,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof openMatchCompareModal==='function');
+    await dismiss(page);
+    await page.evaluate(()=>{
+      const cup=getCups().find(c=>c.id==='faCup2627');
+      const ri=cup.rounds.findIndex(r=>r.matches?.some(m=>m.id==='north-r2-4'));
+      const mi=cup.rounds[ri].matches.findIndex(m=>m.id==='north-r2-4');
+      const f=matchCompareCupFixture(cup.id,ri,mi);
+      openMatchCompareModal(f.home,f.homeKo,f.away,f.awayKo,null,null,{cupVenue:'neutral',cupFixture:f});
+    });
+    const panel=page.locator('#matchCompareModal .cup-match-prediction');
+    await panel.waitFor({state:'visible'});
+    assert.equal(await panel.locator('.mc-ai-prob-label').count(),5);
+    assert.deepEqual(await panel.locator('.mc-ai-prob-labels').evaluateAll(nodes=>nodes.map(n=>[...n.querySelectorAll('b')].reduce((s,x)=>s+Math.round(parseFloat(x.textContent)*10),0))),[1000,1000]);
+    assert.ok(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Cup prediction overflow '+width);
+    await dismiss(page);
+    await panel.screenshot({path:'compare-results/karonga-'+width+'.png'});
+    await page.close();
   }
   // Current next fixture and historical lineups, independent of a specific date.
   {
