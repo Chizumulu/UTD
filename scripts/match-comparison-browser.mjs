@@ -366,7 +366,27 @@ try {
     await page.locator('#tcSelectB').selectOption(teams.lube);
     const cols=compare.locator('.tc-form-col');
     assert.equal(await cols.count(),2);
-    const expected=await page.evaluate(names=>names.map(n=>computeOfficialFormGuide(n).recentForm.map(m=>m.result)),[teams.mine,teams.lube]);
+    // Team compare counts a shootout win/loss as W/L for form points,
+    // whereas the regulation-time prediction form can record it as D.
+    // Derive the displayed results independently from official score and PK data.
+    const expected=await page.evaluate(names=>{
+      const rows=collectOfficialFormMatches({includeForfeits:true}).filter(m=>['league','faCup2627','mmbelwaCup'].includes(m.competition)&&!m.cancelled);
+      return names.map(n=>{
+        const ko=leagueData.find(t=>t.nameEn===n)?.nameKo;
+        return rows.flatMap(m=>{
+          const home=m.homeEn===n||!!(ko&&m.homeKo===ko);
+          const away=m.awayEn===n||!!(ko&&m.awayKo===ko);
+          if(home===away)return [];
+          const score=home?m.homeScore-m.awayScore:m.awayScore-m.homeScore;
+          let margin=score;
+          if(!margin&&m.competition!=='league'&&/^\d+\s*:\s*\d+$/.test(m.pso||'')){
+            const [h,a]=m.pso.split(':').map(Number);
+            margin=home?h-a:a-h;
+          }
+          return [margin>0?'W':margin<0?'L':'D'];
+        }).slice(-5);
+      });
+    },[teams.mine,teams.lube]);
     for (const [i,col] of (await cols.all()).entries()) {
       const actual=await col.locator('.mc-form-dot').evaluateAll(nodes=>nodes.map(n=>n.className.match(/mc-form-([wdl])\b/)?.[1].toUpperCase()));
       assert.deepEqual(actual,expected[i]);
