@@ -6133,42 +6133,121 @@ function collectFriendlyH2HMatches(firstEn = null, secondEn = null, beforeDate =
   }).sort((a,b) => a.date.localeCompare(b.date));
 }
 
-// 35% of an official observation, bounded to a three-goal margin and +/-5% goal-rate effect.
-// Unknown opposition receives an explicit league-average prior, not a registered rating.
-function predictCupMatchWithFriendlyEvidence(firstEn, secondEn, neutral, beforeDate = null) {
+// Cup Prediction Engine 1.0 — isolated read-only inference, never a league training input.
+// Only dated, completed evidence strictly before both the prediction day and target fixture.
+function predictCupMatchWithFriendlyEvidence(firstEn, secondEn, neutral, beforeDate = null, asOf = new Date(Date.now() + 7200000).toISOString().slice(0,10)) {
   const club = 'Chizumulu United FC';
-  if (firstEn !== club && secondEn !== club) return null;
-  const rows = collectFriendlyH2HMatches(firstEn, secondEn, beforeDate || new Date().toISOString().slice(0,10)).slice(-5);
-  if (!rows.length) return null;
-  const strengths = computeSingleMatchStrengths();
-  const unknown = !strengths.teamHomeAway[firstEn] || !strengths.teamHomeAway[secondEn];
-  const prior = {homeAttack:1,homeDefense:1,awayAttack:1,awayDefense:1,homeSample:0,awaySample:0,recentFormAttackFactor:1,recentFormDefenseFactor:1};
-  if (!strengths.teamHomeAway[firstEn]) strengths.teamHomeAway[firstEn] = {...prior};
-  if (!strengths.teamHomeAway[secondEn]) strengths.teamHomeAway[secondEn] = {...prior};
-  let x, y, rho;
-  if (!unknown && !neutral) {
-    const base = predictSingleMatch(firstEn, '', secondEn, '');
-    x = base.expectedHomeGoals; y = base.expectedAwayGoals;
-    rho = getDCRho().rho;
-  } else {
-    const raw = neutral ? neutralFixtureExpectations(strengths, firstEn, secondEn) : (() => {
-      const v = rawFixtureExpectations(strengths, firstEn, secondEn);
-      return [v.rawExpectedHomeGoals, v.rawExpectedAwayGoals];
-    })();
-    const h = computeHeadToHeadAdjustment(strengths, firstEn, secondEn);
-    x = raw[0]*h.firstFactor; y = raw[1]*h.secondFactor;
-    rho = getDCRho().rho;
+  const confirmed = name => typeof name === 'string' && name.trim() && !/\s\/\s|\bwinner\b|\bTBD\b|\bTBA\b/i.test(name);
+  if (!confirmed(firstEn) || !confirmed(secondEn) || firstEn === secondEn || ![firstEn, secondEn].includes(club)) return null;
+  const date = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  const cutoff = date(beforeDate) && beforeDate < asOf ? beforeDate : asOf;
+  const eligible = m => date(m.kickoffDate) && m.kickoffDate < cutoff && !m.forfeit && !m.cancelled && !m.canceled && !m.postponed && !m.movedToWeek;
+  const scored = m => [m.homeScore,m.awayScore].every(n => Number.isInteger(n) && n >= 0);
+  const clamp = (n, min, max) => Math.max(min,Math.min(max,n));
+  const normalize = s => String(s || '').toLowerCase().normalize('NFKC').replace(/\bfc\b/g,'').replace(/[^a-z0-9가-힣]/g,'');
+  const cups = getCups();
+  const tiers = new Map(), aliases = new Map();
+  const register = (name, tier, names = []) => {
+    if (!name) return;
+    const key = normalize(name);
+    if (tier && !tiers.has(key)) tiers.set(key,tier);
+    for (const alias of names) aliases.set(normalize(alias),key);
+  };
+  for (const t of leagueData) register(t.nameEn,3,[t.nameKo]);
+  const fa = cups.find(c => c.id === 'faCup2627');
+  if (fa) {
+    if (fa.divisionTwoAsOf < cutoff) for (const t of fa.divisionTwo || []) register(t.en,2,[t.ko,...(t.aliases || [])]);
+    for (const r of fa.stages || fa.bracket || []) if (r.entrantsAsOf < cutoff) for (const t of r.entrants || []) register(t.en,1,[t.ko]);
+    for (const region of fa.regionalQualifiers || []) for (const group of region.groups || []) {
+      // District cup winners are not evidence of league membership.
+      const tier = {'National Division League':2,'Regional League One':3,'Regional League Two':4}[group.labelEn];
+      const knownAt = group.rankAsOf || group.clusterAsOf || fa.divisionTwoAsOf;
+      for (const t of group.teams || []) register(t.en,knownAt < cutoff ? tier : null,[t.ko,...(t.aliases || [])]);
+    }
   }
-  const weight = 0.35;
-  let evidence = 0;
-  for (const m of rows) {
-    const firstHome = m.home === firstEn;
-    const diff = (m.homeScore - m.awayScore) * (firstHome ? 1 : -1);
-    evidence += weight * Math.max(-3, Math.min(3, diff));
+  const key = s => aliases.get(normalize(s)) || normalize(s);
+  const first = key(firstEn), second = key(secondEn);
+  const seen = new Set(), rows = [];
+  function add(m) {
+    if (!eligible(m) || !confirmed(m.homeEn) || !confirmed(m.awayEn) || key(m.homeEn) === key(m.awayEn)) return;
+    const home = key(m.homeEn), away = key(m.awayEn);
+    const id = [m.competition,m.kickoffDate,...[home,away].sort()].join('|');
+    if (seen.has(id)) return;
+    const score = scored(m) && !m.scoreUnknown;
+    if (!score && !['home','away'].includes(m.winnerSide)) return;
+    seen.add(id);
+    rows.push({...m,home,away,score,weight:score ? 1 : 0.35});
   }
-  const delta = Math.max(-0.05, Math.min(0.05, 0.05 * evidence / (3 + rows.length * weight)));
-  const g = computePoissonGrid(x*(1+delta),y*(1-delta),undefined,rho);
-  return {...g, predictedHomeGoals:g.bestH, predictedAwayGoals:g.bestA, friendlySample:rows.length, friendlyWeight:weight, unknownOpponentPrior:unknown};
+  const training = collectPredictionMatches().filter(m => eligible(m) && scored(m));
+  for (const m of training) add({...m,competition:'league'});
+  for (const cup of cups) for (const round of cup.rounds || []) for (const m of round.matches || []) {
+    const scoreUnknown = m.scoreUnknown || /score (?:unknown|unconfirmed|unavailable)|listed as qualifier/i.test(m.winnerSource || '');
+    add({...m,homeEn:m.home,awayEn:m.away,kickoffDate:m.date,competition:cup.id,
+      scoreUnknown,winnerSide:m.winnerSide || cupWinnerSide(m)});
+  }
+  for (const m of collectFriendlyH2HMatches(null,null,cutoff)) add({...m,homeEn:m.home,awayEn:m.away,kickoffDate:m.date,competition:'friendly'});
+  rows.sort((a,b) => a.kickoffDate.localeCompare(b.kickoffDate));
+  const sideRows = (name, source = rows) => source.flatMap(m => {
+    if (m.home !== name && m.away !== name) return [];
+    const home = m.home === name;
+    const gf = m.score ? (home ? m.homeScore : m.awayScore) : null;
+    const ga = m.score ? (home ? m.awayScore : m.homeScore) : null;
+    return [{...m,opponent:home ? m.away : m.home,gf,ga,
+      result:m.score ? Math.sign(gf-ga) : (m.winnerSide === (home ? 'home' : 'away') ? 1 : -1)}];
+  });
+  const official = rows.filter(m => m.competition !== 'friendly');
+  const a = sideRows(first,official), b = sideRows(second,official);
+  const af = sideRows(first,rows.filter(m=>m.competition==='friendly')), bf = sideRows(second,rows.filter(m=>m.competition==='friendly'));
+  if (!(a.length+b.length+af.length+bf.length) ||
+      (!a.length && !af.length && !tiers.has(first)) || (!b.length && !bf.length && !tiers.has(second))) return null;
+  const strengths = computeTeamHomeAwayStrengths(training);
+  // Same-tier baseline via shared neutral rating; unknown tier receives average prior.
+  const rating = name => {
+    const t = strengths.teamHomeAway[name];
+    return t ? clamp(Math.log(Math.sqrt(t.homeAttack*t.awayAttack)/Math.sqrt(t.homeDefense*t.awayDefense)),-1,1) : 0;
+  };
+  const firstTier = tiers.get(first), secondTier = tiers.get(second);
+  const leagueSignal = clamp(rating(firstEn)-rating(secondEn)+(firstTier && secondTier ? (secondTier-firstTier)*0.55 : 0),-1.5,1.5);
+  const form = (rs, prior = 4) => rs.reduce((s,m)=>s+m.weight*m.result,0)/(prior+rs.reduce((s,m)=>s+m.weight,0));
+  const recentA = a.slice(-5), recentB = b.slice(-5);
+  const cupRows = rs => rs.filter(m=>m.competition!=='league');
+  const ca = cupRows(a), cb = cupRows(b);
+  const scoredRate = rs => {
+    const ss = rs.filter(m=>m.score).slice(-10);
+    return ss.reduce((s,m)=>s+clamp(m.gf-m.ga,-3,3),0)/(5+ss.length)/2;
+  };
+  const common = [...new Set(a.map(m=>m.opponent))].filter(n=>b.some(m=>m.opponent===n) && n!==first && n!==second);
+  const commonSignal = common.length ? common.reduce((sum,n)=>sum+form(a.filter(m=>m.opponent===n),2)-form(b.filter(m=>m.opponent===n),2),0)/common.length : 0;
+  // Fixed weights; missing features remain zero instead of reallocating to scarce evidence.
+  // Neutral venue contributes zero (no speculative travel penalty); common opposition is part of form.
+  const signal = 0.30*leagueSignal + 0.30*clamp(form(recentA)-form(recentB)+0.35*commonSignal,-1.5,1.5)
+    + 0.20*clamp(scoredRate(a)-scoredRate(b),-1.5,1.5)
+    + 0.10*clamp(form(ca)-form(cb),-1.5,1.5)
+    + 0.05*0 + 0.05*clamp(form(af)-form(bf),-1,1);
+  const effective = rs => rs.reduce((n,m)=>n+m.weight,0);
+  const sample = Math.min(effective(a),effective(b));
+  const confidence = sample >= 10 && firstTier && secondTier ? 'high' : sample >= 5 ? 'medium' : sample > 0 ? 'low' : 'insufficient';
+  const shrink = 0.35+0.65*sample/(sample+4);
+  const edge = clamp(signal*shrink,-0.75,0.75);
+  const avg = clamp(strengths.leagueAvgGoals,0.9,2.3);
+  const g = computePoissonGrid(avg*Math.exp(edge),avg*Math.exp(-edge));
+  const shootouts = (rs,name) => rs.filter(m=>m.score && m.gf===m.ga && /^\d+\s*:\s*\d+$/.test(m.pso || '')).map(m=>{
+    const [h,a] = m.pso.split(':').map(Number);
+    return (m.home===name ? h>a : a>h) ? 1 : 0;
+  });
+  const pa = shootouts(a,first), pb = shootouts(b,second);
+  const penaltyAssumption = pa.length<5 || pb.length<5;
+  const pkRate = p => (p.reduce((s,v)=>s+v,0)+3)/(p.length+6);
+  const penaltyFirst = penaltyAssumption ? 0.5 : clamp(0.5+(pkRate(pa)-pkRate(pb))/2,0.3,0.7);
+  const firstAdvancePct = g.homeWinPct + g.drawPct*penaltyFirst;
+  const actual = rows.filter(m=>[first,second].includes(m.home)||[first,second].includes(m.away));
+  return {...g, predictedHomeGoals:g.bestH,predictedAwayGoals:g.bestA,
+    firstAdvancePct,secondAdvancePct:100-firstAdvancePct,penaltyAssumption,penaltyFirst,confidence,
+    firstSample:a.length,secondSample:b.length,officialSample:actual.filter(m=>m.competition!=='friendly').length,
+    scoredSample:actual.filter(m=>m.competition!=='friendly'&&m.score).length,
+    outcomeOnlySample:actual.filter(m=>m.competition!=='friendly'&&!m.score).length,
+    friendlySample:actual.filter(m=>m.competition==='friendly').length,friendlyWeight:0.05,
+    commonSample:common.length,unknownOpponentPrior:!firstTier||!secondTier,firstTier:firstTier||null,secondTier:secondTier||null};
 }
 
 function predictNeutralMatch(firstEn, secondEn) {

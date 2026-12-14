@@ -176,6 +176,19 @@
   })();
 
   var DICT = {
+    // Cup Prediction Engine 1.0
+    'Regulation forecast': 'Zoneneratu za mphindi 90',
+    'Advancement probability': 'Mwayi wopita ku gawo lotsatira',
+    'Insufficient data · forecast withheld': 'Deta ndi yochepa · palibe zoneneratu',
+    'Confidence: High': 'Chidaliro: Chachikulu',
+    'Confidence: Medium': 'Chidaliro: Chapakati',
+    'Confidence: Low': 'Chidaliro: Chochepa',
+    'Confidence: Insufficient data': 'Chidaliro: Deta ndi yochepa',
+    'Neutral · forfeits excluded · friendlies 5%': 'Bwalo losakondera · masewera osaseweredwa sanaphatikizidwe · ochezeka 5%',
+    'Neutral · forfeits excluded · friendlies 5% · Unknown league: average-strength prior': 'Bwalo losakondera · masewera osaseweredwa sanaphatikizidwe · ochezeka 5% · ligi yosadziwika: mphamvu yapakati',
+    'Draw: assumes 50:50 penalty shootout': 'Atafananamo: mwayi wa mapenaliti ukuganiziridwa 50:50',
+    'Shootout estimate from records': 'Kuyerekeza mapenaliti potengera mbiri',
+    'Assumes single-match winner advances': 'Akuyerekezera kuti wopambana masewerawa apita patsogolo',
     // --- 메뉴 / 탭 ---
     'Main': 'Tsamba Lalikulu', 'Club Info': 'Za Gulu', 'League Ranking': 'Udindo mu Ligi',
     'Weekly Standings': 'Udindo wa Sabata', 'Weekly Report': 'Lipoti la Sabata', 'Top Scorers': 'Osewera Opambana Zigoli',
@@ -211,6 +224,7 @@
   window.NY_PATTERNS = null; // 아래 PATTERNS 와 같은 배열 (lang-ny-ext3.js 가 패턴을 추가) // lang-ny-ext.js 등 확장 사전이 여기에 합쳐집니다.
 
   var PATTERNS = [
+    [/^(\d+) official \((\d+) scored, (\d+) result only\) · (\d+) friendlies · (\d+) common opponents$/, 'Masewera ovomerezeka $1 (zigoli zodziwika $2, zotsatira zokha $3) · ochezeka $4 · otsutsana nawo ofanana $5'],
     [/^Round (\d+)$/i, 'Gawo $1'], [/^Week (\d+)$/i, 'Sabata $1'], [/^Matchweek (\d+)$/i, 'Sabata la Masewera $1'],
     [/^(\d+) wins?$/i, 'Zopambana $1'], [/^(\d+) draws?$/i, 'Zofanana $1'], [/^(\d+) loss(?:es)?$/i, 'Zolephera $1'],
     [/^(\d+) pts?$/i, 'Mapointi $1'], [/^(\d+) goals?$/i, 'Zigoli $1'], [/^(\d+)(?:st|nd|rd|th)$/i, 'Wa $1']
