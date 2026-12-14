@@ -2679,6 +2679,8 @@ try{
    await blockAnalytics(ctx);
    try{
     const p=await ctx.newPage();
+    p.on('console',msg=>{if(/Friendly full match detail|Friendly previous meetings|Friendly lineup rendering/.test(msg.text()))console.log('Friendly renderer diagnostic: '+msg.text());});
+    p.on('pageerror',err=>console.log('Friendly browser exception: '+err.message));
     await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
     await filled(p,'#mainMiniTableBody');await dismiss(p);
     await p.evaluate(()=>{goToTeamInfo('Chizumulu United FC');switchTeamInfoTab('results');});
@@ -2687,18 +2689,19 @@ try{
     const button='#teamInfoResultsTab [data-cup-league-action="friendly-info"]';
     await visible(p,button);
     await clickPastNewsNotice(p,button);
-    await visible(p,'#matchDetailModal .linked-fixture-info');
-    const details=p.locator('#friendlyMatchDetail');
-    const toggle=p.locator('#matchDetailBody [data-fixture-action="friendly-detail"]');
-    assert.equal(await details.isVisible(),false);
-    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
-    assert.ok(await p.locator('#matchDetailBody .fixture-info-goal-row').count()>=6);
-    await toggle.click();
-    await details.waitFor({state:'visible'});
-    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
-    assert.equal(await details.locator('.pp-slot,.nmp-slot').count(),11);
-    await toggle.click();
-    await details.waitFor({state:'hidden'});
+    try { await visible(p,'#matchDetailModal .match-detail-left'); } catch(error) { console.log('Friendly modal DOM: '+await p.locator('#matchDetailBody').innerHTML().then(s=>s.slice(0,1400))); throw error; }
+    const modal=p.locator('#matchDetailModal');
+    const pitch=modal.locator('[data-lineup-mode="pitch"]');
+    await pitch.click();
+    assert.equal(await modal.locator('.pp-slot').count(),11);
+    assert.match(await modal.locator('#matchDetailTitle').textContent(),/6\s*:\s*1/);
+    assert.equal(await modal.locator('.match-goals-panel .mgp-row').count(),6);
+    assert.match(await modal.locator('.match-goals-panel').textContent(),/PK/);
+    assert.equal(await modal.locator('.linked-fixture-info').count(),0);
+    await modal.locator('[data-lineup-mode="list"]').click();
+    await visible(p,'#matchDetailModal .lineup-cell');
+    await pitch.click();
+    assert.equal(await modal.locator('.pp-slot').count(),11);
    }finally{await ctx.close();}
   });
  }

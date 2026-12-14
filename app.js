@@ -23339,6 +23339,8 @@
 
   function openFriendlyLinkedFixture(m) {
     returnToPlayerAfterMatch = null;
+    lineupViewMode = 'pitch';
+    lineupShowSubs = false;
     currentMatchDetailLineup = null;
     currentMatchDetailAway = m.venueType === 'away';
     activeLinkedFixture = {
@@ -23563,7 +23565,7 @@
     const friendlySource = friendly && match.startingXISource?.sameStartersConfirmed && Array.isArray(match.startingXISource.starters) && match.startingXISource.starters.length === 11 ? match.startingXISource : null;
     const friendlyLineup = friendlySource ? {
       ...friendlySource,
-      starters: friendlySource.starters.map(p => ({ ...p, goals: friendlyGoals.filter(g => g.number === p.number).map(g => String(g.minute)), assists: [] })),
+      starters: friendlySource.starters.map(p => ({ ...p, nameEn: p.nameEn || nmpLookupPlayer(p)?.nameEn || p.nameKo, goals: friendlyGoals.filter(g => g.number === p.number).map(g => String(g.minute)) })),
       subsIn: [], subsUnused: [], officialOnly: true, cupRecord: true, hasSubsIn: false, hasSubsUnused: false
     } : null;
     if (friendly) {
@@ -23571,6 +23573,35 @@
       currentMatchDetailAway = match.venueType === 'away';
     }
     const body = document.getElementById('matchDetailBody');
+    // Completed friendlies with a confirmed XI use the same full match-detail
+    // layout as league matches; the compact summary remains an error fallback.
+    if (friendlyLineup && played && ownMatch) {
+      try {
+        const opponent = mineHome ? away : home;
+        const ownScore = mineHome ? match.homeScore : match.awayScore;
+        const opponentScore = mineHome ? match.awayScore : match.homeScore;
+        const outcome = ownScore === opponentScore ? (isKorean ? '무' : 'D') : ownScore > opponentScore ? (isKorean ? '승' : 'W') : (isKorean ? '패' : 'L');
+        const result = ownScore + ' : ' + opponentScore;
+        const goalsHtml = friendlyGoals.length ? '<div class="match-goals-section"><div class="lineup-subs-title">' + (isKorean ? '득점자' : 'Scorers') + '</div><ul class="match-goals-panel">' + friendlyGoals.map(g =>
+          '<li class="mgp-row"><div class="mgp-line mgp-scorer"><span class="mgp-lbl">' + escapeHtml(String(g.minute)) + '′</span><span class="mgp-name lineup-squad-link" data-player-number="' + escapeHtml(String(g.number)) + '">' + escapeHtml(isKorean ? g.nameKo : g.nameEn) + (g.penalty ? ' (PK)' : '') + '</span></div></li>').join('') + '</ul></div>' : '';
+        const summary = '<div class="lineup-history-section"><div class="lineup-subs-title">' + (isKorean ? '경기 결과' : 'Match result') + '</div><div class="h2h-card"><div class="h2h-comp">' + escapeHtml(linkedFixtureHeading(match)) + '</div><div class="h2h-score">' + escapeHtml(result) + '</div><div class="h2h-result">' + escapeHtml(opponent) + '</div>' + info.map(([label,value]) => '<p class="mcenter-note">' + label + ' · ' + value + '</p>').join('') + '</div></div>';
+        let historyHtml = '';
+        try {
+          const prior = getPastSeasonMeetingsForMatch(match.homeEn, match.homeKo, match.awayEn, match.awayKo, null, match.kickoffDate);
+          historyHtml = priorMeetingsSectionHtml(prior, true);
+        } catch (error) {
+          console.warn('Friendly previous meetings unavailable', error);
+        }
+        const details = renderMatchLineupLayout(friendlyLineup, summary + goalsHtml +
+          '<p class="mcenter-note">' + (isKorean ? '선발 11명 확인 · 교체 기록 및 도움 미확인 · 공식전 통계 제외' : 'Confirmed starting XI · substitutions and assists unconfirmed · excluded from official stats') + '</p>' +
+          historyHtml);
+        document.getElementById('matchDetailTitle').textContent = linkedFixtureHeading(match) + ' vs ' + opponent + ' (' + result + ' ' + outcome + ')';
+        body.innerHTML = '<div class="lineup-formation-tag">' + escapeHtml(friendlyLineup.formation || '') + '</div>' + details;
+        return;
+      } catch (error) {
+        console.warn('Friendly full match detail rendering failed', error);
+      }
+    }
     body.innerHTML = `
       ${cupLineup}
       <section class="linked-fixture-info">
