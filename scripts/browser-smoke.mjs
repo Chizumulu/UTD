@@ -2692,6 +2692,10 @@ try{
     const toggle=p.locator('#matchDetailBody [data-fixture-action="friendly-detail"]');
     assert.equal(await details.isVisible(),false);
     assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    const xi=p.locator('#matchDetailBody .fixture-info-xi-list');
+    await xi.waitFor({state:'visible'});
+    assert.equal(await xi.locator('li').count(),11);
+    assert.match(await p.locator('#matchDetailBody .fixture-info-starting-xi h3').textContent(),/4-4-2/);
     assert.ok(await p.locator('#matchDetailBody .fixture-info-goal-row').count()>=6);
     await toggle.click();
     await details.waitFor({state:'visible'});
