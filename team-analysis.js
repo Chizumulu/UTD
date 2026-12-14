@@ -1370,7 +1370,7 @@
       return '<p class="metric-summary-note">' + T('이 범위에서 분석할 수 있는 경기 결과가 아직 없어요.', 'There are no match results to analyse in this view yet.') + '</p>';
     }
     var scope = ctx.competitionScope === 'cup' ? T('컵', 'Cup')
-      : ctx.competitionScope === 'total' ? T('토탈', 'Total') : T('리그', 'League');
+      : ctx.competitionScope === 'friendly' ? T('친선', 'Friendly') : ctx.competitionScope === 'total' ? T('토탈', 'Total') : T('리그', 'League');
     var metrics = [
 
       winMode(ctx) ? {
