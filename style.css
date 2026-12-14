@@ -20891,6 +20891,13 @@ button.match-status:focus-visible {
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
 }
+.linked-fixture-info .fixture-info-starting-xi h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.linked-fixture-info .fixture-info-starting-xi h3 small { font-size: var(--fs-xs); color: var(--color-text-secondary); font-weight: 600; }
+.linked-fixture-info .fixture-info-xi-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 12px; list-style: none; padding: 0; margin: 4px 0; }
+.linked-fixture-info .fixture-info-xi-list li { display: grid; grid-template-columns: 24px minmax(0,1fr) auto; align-items: baseline; gap: 5px; padding: 7px 0; border-bottom: 1px solid var(--color-border-light); font-size: var(--fs-xs); color: var(--color-text-dark); overflow-wrap: anywhere; }
+.linked-fixture-info .fixture-info-xi-number { color: var(--color-brand-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.linked-fixture-info .fixture-info-xi-list small { color: var(--color-text-secondary); }
+@media (max-width: 360px) { .linked-fixture-info .fixture-info-xi-list { grid-template-columns: minmax(0,1fr); } }
 .linked-fixture-info .rmc-preview { margin: 0; }
 .linked-fixture-info .fixture-info-actions,
 .linked-fixture-info .fixture-info-teams {
