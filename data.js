@@ -6174,7 +6174,7 @@ function predictCupMatchWithFriendlyEvidence(firstEn, secondEn, neutral, beforeD
     ((first === key(club) && second === karonga) || (second === key(club) && first === karonga)) &&
     (fa?.rounds || []).some(r => (r.matches || []).some(m => m.id === 'north-r2-4' &&
       m.date === beforeDate && [key(m.home),key(m.away)].includes(karonga) &&
-      [key(m.home),key(m.away)].includes(key(club)));
+      [key(m.home),key(m.away)].includes(key(club))));
   const districtFinals = karongaFixture ? [
     { date: '2024-08-31', competition: 'Castel Challenge Cup', stage: 'Karonga district final', opponent: 'Chicago FC', source: 'https://malawiguardian.com/five-north-castel-challenge-cup-district-finals-set/' },
     { date: '2026-01-04', competition: 'NBM U23 Championship 2025/26', stage: 'Karonga district final', opponent: 'Karonga United Reserves', source: 'https://fam.mw/national-bank-championship-district-finals-set-to-ignite-this-weekend/' }
