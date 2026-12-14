@@ -26400,6 +26400,25 @@
         });
       });
     } catch (e) {}
+    // 치테코 스코어보드에는 확정된 구단 친선전도 포함합니다. 공식전 집계/알림에는 영향 없음.
+    if (scoreboard) for (const fm of clubFriendlyResults()) {
+      if (!fm.home || !fm.away || !fm.date || fm.cancelled || fm.canceled ||
+          fm.homeScore < 0 || fm.awayScore < 0) continue;
+      const ms = kickoffUTCMillis(fm.date, fm.time);
+      if ((ms ? kstDateKey(ms) : fm.date) !== dateKey) continue;
+      const id = 'friendly|' + (fm.id || [fm.home, fm.away, fm.date, fm.time].join('|'));
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({
+        m: {
+          homeEn: fm.home, homeKo: fm.homeKo || fm.home,
+          awayEn: fm.away, awayKo: fm.awayKo || fm.away,
+          kickoffDate: fm.date, kickoffTime: fm.time,
+          homeScore: fm.homeScore, awayScore: fm.awayScore
+        },
+        ms: ms || 0, pos: 0, friendly: true
+      });
+    }
     // 컵 경기가 리그 경기보다 위, 같은 종류끼리는 우리 경기 먼저, 그다음 킥오프 순
     out.sort(function(a, b) {
       const ac = a.cup ? 0 : 1, bc = b.cup ? 0 : 1;
@@ -26586,16 +26605,16 @@
   function chitekoMatchdayRows(list, liveMatches = []) {
     const leagueLabel = it => [wkKo(it.pos), wkEn(it.pos, 'Week', ' ')];
     return list.map(it => {
-      const m = it.m, label = it.cup ? [[it.cup.compKo,it.cup.roundKo].filter(Boolean).join(' · '),[it.cup.compEn,it.cup.roundEn].filter(Boolean).join(' · ')] : leagueLabel(it);
+      const m = it.m, label = it.friendly ? ['친선경기','Friendly'] : it.cup ? [[it.cup.compKo,it.cup.roundKo].filter(Boolean).join(' · '),[it.cup.compEn,it.cup.roundEn].filter(Boolean).join(' · ')] : leagueLabel(it);
       const hasScore = [m.homeScore,m.awayScore].every(x=>Number.isInteger(x)&&x>=0);
-      const live = !it.cup && !hasScore && !m.winnerSide && !m.forfeit &&
+      const live = !it.cup && !it.friendly && !hasScore && !m.winnerSide && !m.forfeit &&
         liveMatches.find(row=>(row.homeEn===m.homeEn&&row.awayEn===m.awayEn) || (row.homeEn===m.awayEn&&row.awayEn===m.homeEn));
       const liveScore = live && (live.homeEn===m.homeEn ? [live.hs,live.as] : [live.as,live.hs]);
       const kst = it.ms ? new Date(it.ms + KST_OFFSET_MS) : null;
       const kt = kst ? String(kst.getUTCHours()).padStart(2,'0')+':'+String(kst.getUTCMinutes()).padStart(2,'0') : '';
       const cat = m.kickoffTime || '';
       return {homeEn:m.homeEn,homeKo:m.homeKo,awayEn:m.awayEn,awayKo:m.awayKo,
-        homeCrest:getTeamLogo(m.homeEn),awayCrest:getTeamLogo(m.awayEn),
+        homeCrest:it.friendly?cupLogoSrc(m.homeEn):getTeamLogo(m.homeEn),awayCrest:it.friendly?cupLogoSrc(m.awayEn):getTeamLogo(m.awayEn),
         club:it.cupPriority===0||isMyTeamName(m.homeEn,m.homeKo)||isMyTeamName(m.awayEn,m.awayKo),
         cupPriority:it.cupPriority,
         labelKo:label[0],labelEn:label[1],timeKo:cat&&kt?kt+' KST ('+cat+' CAT)':'시간 미정',
