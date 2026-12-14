@@ -36,15 +36,17 @@ test('startup avoids rewriting identical localized markup without changing later
 
 test('static startup scripts preserve exact execution order, cache URLs and push scripts',()=>{
  const html=readFileSync('index.html','utf8');
- const versions={style:'1111111111111111',data:'2222222222222222',app:'3333333333333333',a11y:'4444444444444444'};
+ const lang=html.match(/lang-ny\.js\?v=([a-zA-Z0-9.-]+)/)?.[1];
+ assert.ok(lang,'Missing language script version');
+ const versions={style:'1111111111111111',data:'2222222222222222',app:'3333333333333333',a11y:'4444444444444444',lang};
  const preloaded=preloadInitialAssets(html,versions);
  const output=staticStartupScripts(preloaded,versions);
- const expected=['data.js?v='+versions.data,'app.js?v='+versions.app,'lang-ny.js?v=002','a11y.js?v='+versions.a11y].map(src=>'<script src="'+src+'"></script>').join('\n');
+ const expected=['data.js?v='+versions.data,'app.js?v='+versions.app,'lang-ny.js?v='+lang,'a11y.js?v='+versions.a11y].map(src=>'<script src="'+src+'"></script>').join('\n');
  assert.ok(output.includes(expected));
  assert.equal(output.slice(0,output.indexOf(expected)),preloaded.slice(0,preloaded.indexOf('<script>\n  document.write(\'<script src="data.js')));
  assert.equal(output.slice(output.indexOf(expected)+expected.length),'\n</body>\n</html>\n');
  const hashedLang='5555555555555555';
- const hashed=preloaded.replace('lang-ny.js?v=002','lang-ny.js?v='+hashedLang);
+ const hashed=preloaded.replace('lang-ny.js?v='+lang,'lang-ny.js?v='+hashedLang);
  assert.ok(staticStartupScripts(hashed,{...versions,lang:hashedLang}).includes('<script src="lang-ny.js?v='+hashedLang+'"></script>'));
  assert.throws(()=>staticStartupScripts(preloaded,{...versions,a11y:'bad'}));
 });
