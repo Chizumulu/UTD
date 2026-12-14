@@ -67,6 +67,18 @@ const cupEvidence = vm.runInContext(`(() => {
   const get=(team=opponent)=>predictCupMatchWithFriendlyEvidence(own,team,true,'2026-12-27',cutoff);
   const snapshot=()=>JSON.stringify(runMonteCarloSimulation(128,null,20261215).results);
   const baseline=snapshot(), actual=get();
+  const otherDate=predictCupMatchWithFriendlyEvidence(own,opponent,true,'2026-12-28',cutoff);
+  const historical=predictCupMatchWithFriendlyEvidence(own,opponent,true,'2026-12-27','2025-01-01');
+  const scoped=actual.districtFinalEvidence.length===2 && actual.districtFinalSignal>0 &&
+    actual.districtFinalSignal<=0.20 && otherDate.districtFinalEvidence.length===0 &&
+    otherDate.districtFinalSignal===0 && actual.awayWinPct>otherDate.awayWinPct &&
+    (!historical || historical.districtFinalEvidence.every(e=>e.date<'2025-01-01'));
+  const karongaRows=getCups().find(c=>c.id==='faCup2627').rounds.flatMap(r=>r.matches);
+  const playoff=karongaRows.find(m=>m.id==='north-playoff-2-karonga');
+  const firstRound=karongaRows.find(m=>m.id==='north-r1-5');
+  const faEvidence=playoff.away==='Chandamale FC' && playoff.homeScore===0 &&
+    playoff.awayScore===0 && playoff.pso==='5:3' && firstRound.winnerSide==='away' &&
+    /score unknown/i.test(firstRound.winnerSource) && actual.secondSample>=2;
   const league=get('Mafu Stars FC');
   const reverse=predictCupMatchWithFriendlyEvidence(opponent,own,true,'2026-12-27',cutoff);
   const fixture={id:'audit-cup-result',home:own,away:opponent,date:'2026-12-14',homeScore:2,awayScore:2,pso:'5:4'};
@@ -84,12 +96,12 @@ const cupEvidence = vm.runInContext(`(() => {
   const missing=get('Unregistered audit opponent');
   return {actual:{win:actual.homeWinPct,draw:actual.drawPct,loss:actual.awayWinPct,advance:actual.firstAdvancePct,
     confidence:actual.confidence,firstSample:actual.firstSample,secondSample:actual.secondSample,scoreOnly:actual.outcomeOnlySample},
-    totals:sum(actual)&&sum(league)&&sum(changed), unknown:actual.secondTier===null,
+    scoped,faEvidence,totals:sum(actual)&&sum(league)&&sum(changed), unknown:actual.secondTier===null,
     lowConfidence:['low','insufficient'].includes(actual.confidence), reverse:Math.abs(reverse.awayWinPct-actual.homeWinPct)<1e-8,
     prior:actual.penaltyAssumption&&Math.abs(actual.firstAdvancePct-actual.homeWinPct-actual.drawPct/2)<1e-8,
     filter:changed.officialSample===actual.officialSample+2 && changed.scoredSample===actual.scoredSample+1 && changed.outcomeOnlySample===actual.outcomeOnlySample+1,
     pkSeparate:Math.abs(changed.homeWinPct-otherPK.homeWinPct)<1e-8,
     withheld:missing===null && get('A / B winner')===null, isolated:snapshot()===baseline};
 })()`,ctx);
-for(const k of ['totals','unknown','lowConfidence','reverse','prior','filter','pkSeparate','withheld','isolated']) assert.equal(cupEvidence[k],true,k);
+for(const k of ['scoped','faEvidence','totals','unknown','lowConfidence','reverse','prior','filter','pkSeparate','withheld','isolated']) assert.equal(cupEvidence[k],true,k);
 console.log('CUP_PREDICTION_ENGINE '+JSON.stringify(cupEvidence));
