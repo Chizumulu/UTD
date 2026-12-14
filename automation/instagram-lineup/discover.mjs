@@ -1,4 +1,5 @@
 // Read-only discovery; no media URLs or credentials are persisted or dispatched.
+import {captureEditorialFeed} from './editorial-feed.mjs';
 export const ACCOUNT_ID='17841454923295450';
 export const USERNAME='chizumuluutd';
 export const PREFIX='instagram-lineup:v1:';
@@ -45,13 +46,15 @@ export async function discoverLineups(env,{now=Date.now(),fetcher=fetch}={}){
  let raw=await kv.get(PREFIX+'cutoff');
  if(raw===null){
   // Initialize only after an authenticated API request succeeds.
-  await fetchLineupFeed(env.UTD_INSTAGRAM_TOKEN,{fetcher,cutoff:now});
+  const posts=await fetchLineupFeed(env.UTD_INSTAGRAM_TOKEN,{fetcher,cutoff:now});
+  await captureEditorialFeed(env, posts, {account:USERNAME, now, cutoff:now});
   await kv.put(PREFIX+'cutoff',String(now));
   return {enabled:true,initialized:true,cutoff:new Date(now).toISOString(),queued:0};
  }
  const cutoff=Number(raw);
  if(!Number.isFinite(cutoff)||cutoff<=0||cutoff>now)throw Error('Invalid persisted Instagram cutoff');
  const posts=await fetchLineupFeed(env.UTD_INSTAGRAM_TOKEN,{fetcher,cutoff});
+ await captureEditorialFeed(env, posts, {account:USERNAME, now, cutoff});
  let queued=0;
  for(const post of selectNewLineups(posts,cutoff,now)){
   const key=PREFIX+'pending:'+post.id;

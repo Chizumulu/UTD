@@ -9,6 +9,7 @@ import {collectNewsInputs} from './collect-inputs.mjs';
 import {createProductionPublisher} from './production-publisher.mjs';
 import {publicationTrigger,nativeSuiteResumeKey} from './publication-trigger.mjs';
 import {runBoundedPublication} from './publication-cycle.mjs';
+import {prepareInstagramPublication} from './instagram-production.mjs';
 import {pendingPublication} from './publication.mjs';
 import {snapshot} from './engine.mjs';
 import {reviewedRecoveryRequests,missingClubEvents} from './match-backfill.mjs';
@@ -95,7 +96,9 @@ export async function runProduction(env=process.env){
   const schedule=await inspectPublicationSchedule({token:cfg.readToken});
   console.log(JSON.stringify({event:'chiteko-schedule-health',...schedule}));
   if(['delayed','no-evidence','unavailable','failed'].includes(schedule.status))console.log('::warning::Chiteko scheduled execution evidence '+schedule.status);
-  const options={mode:'production',store,receiptOnly:trigger.mode==='receipt-only',editorial,rollbackHybrid,
+  const instagram=!rollbackHybrid&&['shadow','publish'].includes(env.CHITEKO_INSTAGRAM_MODE)
+   ? args=>prepareInstagramPublication({...args,env}) : null;
+  const options={mode:'production',store,receiptOnly:trigger.mode==='receipt-only',editorial,instagram,rollbackHybrid,
    baselineFirst:env.CHITEKO_EDITORIAL_BASELINE_FIRST==='true',
    collect:async({checkpoint})=>{
     const input=await collectNewsInputs({checkpoint,token:cfg.readToken,includePredictionSource:true});

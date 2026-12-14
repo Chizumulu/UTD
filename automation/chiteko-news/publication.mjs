@@ -7,6 +7,7 @@ import {assertLedger,emptyLedger,reconcile} from './ledger.mjs';
 import {projectNews} from './popup-projection.mjs';
 import {reconcileRss,validateRssHealth} from './rss-recovery.mjs';
 import {maintainHybridRevisions,validateHybridState} from './hybrid-runner.mjs';
+import {projectInstagramPublication,validateInstagramPublication} from './instagram-production.mjs';
 const utc=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -17,10 +18,12 @@ export function validateCheckpoint(s){
  if(s?.version!==1||!Number.isSafeInteger(s.sequence)||s.sequence<0||(s.sequence>0&&!sha(s.sourceCommit))||typeof s.rssInitialized!=='boolean'||(s.rssInitialized&&(!utc(s.rssCutoff)||!utc(s.rssLastSuccess)||s.rssCutoff>s.rssLastSuccess)))throw Error('Invalid checkpoint');
  assertLedger(s.ledger);
  validateHybridState(s.hybridEditorial);
+ validateInstagramPublication(s.instagram);
  if(s.rssHealth!==undefined)validateRssHealth(s.rssHealth,s.rssLastSuccess,s.ledger.snapshot?.observedAt);
  if(s.firstPublished!==undefined){
   if(!s.firstPublished||typeof s.firstPublished!=='object'||Array.isArray(s.firstPublished))throw Error('Invalid first-publication history');
   const accepted=new Map(s.ledger.articles.map(article=>[article.id,article.publishedAt]));
+  for(const {article} of s.instagram?.articles??[])accepted.set(article.id,article.acceptedAt);
   for(const [id,at] of Object.entries(s.firstPublished)){
    if(!utc(at)||!accepted.has(id)||accepted.get(id)>at)throw Error('Invalid first-publication history');
   }
@@ -81,7 +84,9 @@ export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observe
 export function stageFeed(next,{acceptedAt,teams}){
  const projected=projectNews(next.ledger,{now:acceptedAt,teams});
  // Do not let score-decay or routine scans create a new popup revision.
- const articles=projected.articles.map(stripArticle),archive=projected.archive.map(stripArticle);
+ const instagram=projectInstagramPublication(next.instagram,acceptedAt);
+ const articles=[...projected.articles,...instagram.articles].map(stripArticle);
+ const archive=[...projected.archive,...instagram.archive].map(stripArticle);
  const revision=fingerprint({articles,archive});
  const feed={version:1,preview:true,revision,articles,archive,crestByTeam:projected.crestByTeam};
  const body=JSON.stringify(feed)+'\n',digest=bytesHash(body);

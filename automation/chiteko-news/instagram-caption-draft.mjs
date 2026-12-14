@@ -12,7 +12,7 @@ function evidence(item){
  const p=buildInstagramEditorialPreview(item);
  if(p.status!=='editorial-preview')return null;
  // Strict text-only allowlist: no image URLs, image bytes, OCR or media metadata.
- return {id:p.id,category:p.category,caption:p.auditInput.caption,account:p.auditInput.account,publishedAt:p.auditInput.publishedAt,evidenceHash:p.auditInput.evidenceHash};
+ return {id:p.id,category:p.category,caption:p.auditInput.caption.replace(/https?:\/\/[^\s<]+/giu, '[link omitted]'),account:p.auditInput.account,publishedAt:p.auditInput.publishedAt,evidenceHash:p.auditInput.evidenceHash};
 }
 export function captionDraftPlan(item){
  const e=evidence(item);if(!e)return null;

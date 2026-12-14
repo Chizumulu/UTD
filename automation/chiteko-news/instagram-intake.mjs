@@ -48,13 +48,13 @@ export function classifyInstagramPost(p){
 }
 const utc=n=>new Date(n).toISOString();
 export function emptyInstagramPreview(){return {version:1,account:USERNAME,cutoff:null,lastSuccess:null,seen:[]};}
-function validateState(state){
+export function validateInstagramPreviewState(state){
  if(state?.version!==1||state.account!==USERNAME||!Array.isArray(state.seen)||new Set(state.seen.map(x=>x.id)).size!==state.seen.length||state.seen.some(x=>!/^instagram:\d{5,30}$/u.test(x.id)||!/^[a-f0-9]{64}$/u.test(x.hash)||!Number.isFinite(Date.parse(x.at)))||(state.cutoff===null)!==(state.lastSuccess===null))throw Error('Invalid Instagram checkpoint');
  if(state.cutoff===null&&state.seen.length)throw Error('Invalid uninitialized Instagram checkpoint');
  if(state.cutoff!==null&&(date(state.cutoff)>date(state.lastSuccess)))throw Error('Invalid Instagram checkpoint chronology');
 }
 export function planInstagramPreview(state,batch,{now=Date.now()}={}){
- validateState(state);
+ validateInstagramPreviewState(state);
  if(!Number.isFinite(now)||(state.lastSuccess!==null&&now<date(state.lastSuccess)))throw Error('Invalid Instagram observation time');
  if(batch?.ok!==true||batch.complete!==true||batch.account!==USERNAME||!Array.isArray(batch.posts)||batch.posts.length>MAX_POSTS)return {status:'unavailable',state,items:[]};
  const records=new Map(),urls=new Map();
