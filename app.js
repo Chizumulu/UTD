@@ -23339,6 +23339,8 @@
 
   function openFriendlyLinkedFixture(m) {
     returnToPlayerAfterMatch = null;
+    lineupViewMode = 'pitch';
+    lineupShowSubs = false;
     currentMatchDetailLineup = null;
     currentMatchDetailAway = m.venueType === 'away';
     activeLinkedFixture = {
