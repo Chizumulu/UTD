@@ -1,3 +1,4 @@
+import {handleNewsAnalytics} from './news-analytics.js';
 import { dispatchCupResultsIfDue } from '../mmbelwa-sync/worker-result-dispatch.mjs';
 import { probeMmbelwaPreview } from '../mmbelwa-sync/worker-preview-probe.mjs';
 import { dashboardResponse } from '../admin-center/dashboard.mjs';
@@ -18,6 +19,7 @@ const FINISHED_STATUS = /^(full[_\s-]?time|ft|finished|final|ended|completed|mat
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/news/analytics") return handleNewsAnalytics(request, env);
     if (url.pathname.startsWith("/admin/dashboard")) {
       const response = await dashboardResponse(request, env);
       if (response) return response;
