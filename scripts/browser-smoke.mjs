@@ -55,14 +55,17 @@ async function dismiss(page){
   await page.waitForTimeout(250);
  }
 }
-// Unrelated navigation checks must tolerate a late asynchronous news notice.
-async function clickPastNewsNotice(page,selector){
+// Unrelated UI checks must tolerate a late asynchronous news notice.
+async function actPastNewsNotice(page,action){
  for(let attempt=0;attempt<3;attempt++){
   const notice=page.locator('dialog.ctn-dialog[open]');
   if(await notice.isVisible())await notice.locator('.ctn-snooze').first().click({timeout:5000});
-  try{await page.locator(selector).click({timeout:5000});return;}
+  try{await action();return;}
   catch(error){if(attempt===2||!await notice.isVisible())throw error;}
  }
+}
+async function clickPastNewsNotice(page,selector){
+ await actPastNewsNotice(page,()=>page.locator(selector).click({timeout:5000}));
 }
 async function layout(page,mobile){
  const m=await page.evaluate(()=>{
@@ -762,7 +765,7 @@ try{
      el.dispatchEvent(new TouchEvent('touchend',{changedTouches:[touch(32)],bubbles:true}));
     });
     const selectOdds=async()=>{
-     if(manualControls)await dot.click();
+     if(manualControls)await actPastNewsNotice(p,()=>dot.click({timeout:5000}));
      else{
       const count=await dots.count();
       for(let i=0;i<count&&!await odds.isVisible();i++)await swipe();
@@ -782,7 +785,7 @@ try{
     assert.ok(geometry.oddsFits,JSON.stringify(geometry));
     if(await dots.count()>1){
      if(!manualControls)await swipe();
-     else await dots.nth(1).click();
+     else await actPastNewsNotice(p,()=>dots.nth(1).click({timeout:5000}));
      await p.waitForFunction(()=>document.querySelector('#promoRaceStrip .prs-slide.is-active')?.dataset.key!=='odds');
      await selectOdds();
     }
@@ -792,9 +795,9 @@ try{
     if(width===1440 && await dots.count()>1){
      const key=()=>strip.locator('.prs-slide.is-active').getAttribute('data-key');
      const advance=async(previous)=>p.waitForFunction(k=>document.querySelector('#promoRaceStrip .prs-slide.is-active')?.dataset.key!==k && !!document.querySelector('#promoRaceStrip .prs-slide.is-active'),previous,{timeout:12000});
-     await strip.hover();
+     await actPastNewsNotice(p,()=>strip.hover({timeout:5000}));
      await advance(await key());
-     if(manualControls)await dot.click();else await swipe();
+     if(manualControls)await actPastNewsNotice(p,()=>dot.click({timeout:5000}));else await swipe();
      await advance(await key());
      console.log('Desktop promotion ticker auto-advances with reduced motion, hover and manual click');
     }
@@ -1006,9 +1009,17 @@ try{
    const p=await ctx.newPage();
    try{
     await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});await filled(p,'#mainMiniTableBody');await dismiss(p);
-    await p.evaluate(()=>{window.scrollTo(0,180);});
+    // Scroll up slightly to reveal the real mobile tab bar while keeping a nonzero scroll position.
+    await p.evaluate(async()=>{
+     const frame=()=>new Promise(requestAnimationFrame);
+     window.scrollTo(0,180);
+     await frame();await frame();
+     if(document.querySelector('#mTabbar').classList.contains('is-hidden'))window.scrollBy(0,-20);
+    });
+    await p.waitForFunction(()=>!document.querySelector('#mTabbar').classList.contains('is-hidden'));
     const before=await p.evaluate(()=>window.scrollY);
-    await p.evaluate(()=>openMoreSheet());await visible(p,'#moreSheetModal.pe-ready');
+    // Follow the user path rather than opening a second modal behind a late news notice.
+    await clickPastNewsNotice(p,'#mTabbar button[data-view="more"]');await visible(p,'#moreSheetModal.pe-ready');
     const input=p.locator('#moreSearchInput'),sheet=p.locator('#moreSheetModal .more-sheet-content');
     const settings=sheet.locator('#moreSheetSettings'),tabs=sheet.locator('.pe-tabs'),scroll=sheet.locator('.pe-scroll');
     const language=settings.locator('#moreLanguageBtn'),theme=settings.locator('#themeBtn'),alerts=settings.locator('#pushAlertBtn'),install=settings.locator('#installAppBtn');
@@ -2662,6 +2673,38 @@ try{
    await analyticsScreen(p,'report');
   }finally{await ctx.close();}
  });
+ for(const width of [390,1440]){
+  await run('Friendly detail actual click '+width,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<720,hasTouch:width<720,serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+   await blockAnalytics(ctx);
+   try{
+    const p=await ctx.newPage();
+    p.on('console',msg=>{if(/Friendly full match detail|Friendly previous meetings|Friendly lineup rendering/.test(msg.text()))console.log('Friendly renderer diagnostic: '+msg.text());});
+    p.on('pageerror',err=>console.log('Friendly browser exception: '+err.message));
+    await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
+    await filled(p,'#mainMiniTableBody');await dismiss(p);
+    await p.evaluate(()=>{goToTeamInfo('Chizumulu United FC');switchTeamInfoTab('results');});
+    await visible(p,'#teamInfoResultsTab [data-comp="friendly"]');
+    await clickPastNewsNotice(p,'#teamInfoResultsTab [data-comp="friendly"]');
+    const button='#teamInfoResultsTab [data-cup-league-action="friendly-info"]';
+    await visible(p,button);
+    await clickPastNewsNotice(p,button);
+    try { await visible(p,'#matchDetailModal .match-detail-left'); } catch(error) { console.log('Friendly modal DOM: '+await p.locator('#matchDetailBody').innerHTML().then(s=>s.slice(0,1400))); throw error; }
+    const modal=p.locator('#matchDetailModal');
+    const pitch=modal.locator('[data-lineup-mode="pitch"]');
+    await pitch.click();
+    assert.equal(await modal.locator('.pp-slot').count(),11);
+    assert.match(await modal.locator('#matchDetailTitle').textContent(),/6\s*:\s*1/);
+    assert.equal(await modal.locator('.match-goals-panel .mgp-row').count(),6);
+    assert.match(await modal.locator('.match-goals-panel').textContent(),/PK/);
+    assert.equal(await modal.locator('.linked-fixture-info').count(),0);
+    await modal.locator('[data-lineup-mode="list"]').click();
+    await visible(p,'#matchDetailModal .lineup-cell');
+    await pitch.click();
+    assert.equal(await modal.locator('.pp-slot').count(),11);
+   }finally{await ctx.close();}
+  });
+ }
  const seoContext=await browser.newContext({serviceWorkers:'block'});
  await blockAnalytics(seoContext);
  try{

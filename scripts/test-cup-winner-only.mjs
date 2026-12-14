@@ -105,7 +105,24 @@ for(const isKorean of [true,false]){
  const compact=(h,a)=>bracket.penalty({homeScore:0,awayScore:0,pso:h+':'+a},isKorean);
  assert.ok(html.includes(compact(5,3)),'Missing Karonga penalty result');
  assert.ok(html.includes(compact(2,4)),'Missing Blue Spot penalty result');
- assert.equal((html.match(/class="cup-pk-score"/g)||[]).length,2,'Unexpected penalty markup on pending or normal FA fixture');
+ assert.ok(html.includes(compact(5,6)),'Missing Jenda penalty result');
+ // New verified shootouts should not break a hard-coded count, but must render once each.
+ const expected=new Map();
+ for(const {matches} of fa.rounds)for(const m of matches){
+  if(m.forfeit||m.postponed||m.cancelled||m.canceled||!Number.isSafeInteger(m.homeScore)||
+    m.homeScore<0||m.homeScore!==m.awayScore)continue;
+  const score=typeof m.pso==='string'&&m.pso.match(/^(\d+)\s*:\s*(\d+)$/);
+  if(!score)continue;
+  const [h,a]=score.slice(1).map(Number);
+  if(!Number.isSafeInteger(h)||!Number.isSafeInteger(a)||h===a||
+    (m.winnerSide&&m.winnerSide!==(h>a?'home':'away')))continue;
+  const mark=compact(h,a);
+  assert.ok(mark,'Valid shootout has no compact markup');
+  expected.set(mark,(expected.get(mark)??0)+1);
+ }
+ for(const [mark,count] of expected)assert.equal(html.split(mark).length-1,count);
+ assert.equal((html.match(/class="cup-pk-score"/g)||[]).length,
+  [...expected.values()].reduce((sum,count)=>sum+count,0),'Unexpected penalty markup on pending or normal FA fixture');
  const noVenue=structuredClone(fa);
  const k=noVenue.rounds.flatMap(r=>r.matches).find(m=>m.id==='north-playoff-2-karonga');
  delete k.date;delete k.time;delete k.venueKo;delete k.venueEn;

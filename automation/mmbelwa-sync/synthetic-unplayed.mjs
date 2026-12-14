@@ -21,7 +21,11 @@ export function unplayedMmbelwaSource(source){
   visiting.delete(id);edited.set(id,f);return f;
  }
  for(const f of fixtures)reset(f.id);
- return source.replace(/^([ \t]*)(\{"id":"mmbelwa-[a-z0-9-]+"[^\r\n]*\})(,?)(\r?)$/gm,(line,indent,json,comma,eol)=>{
+ // Manual lineups are result-dependent too. Tests that need one add it explicitly.
+ const declaration=/^const cupMatchLineups = (?:\{\};|\{[\s\S]*?^\}[ \t]*;)/m;
+ if(!declaration.test(source))throw Error('Missing synthetic cup lineup declaration');
+ const isolated=source.replace(declaration,'const cupMatchLineups = {};');
+ return isolated.replace(/^([ \t]*)(\{"id":"mmbelwa-[a-z0-9-]+"[^\r\n]*\})(,?)(\r?)$/gm,(line,indent,json,comma,eol)=>{
   const original=JSON.parse(json),f=edited.get(original.id);
   return f?indent+JSON.stringify(f)+comma+eol:line;
  });

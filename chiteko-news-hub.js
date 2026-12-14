@@ -4,6 +4,8 @@ import {
  createChitekoStoryRenderer,newsButton,newsText,renderChitekoMatchday,appendNewsPages,NEWS_PAGE_SIZE,newsNewBadge
 } from './chiteko-news-popup.js';
 
+import {createNewsAnalytics} from './chiteko-analytics.js?v=1';
+
 const categories=['all','club','league','faCup2627','mmbelwaCup','video']; // SNS posts appear in the existing club category.
 const HUB={
  ko:{all:'전체',video:'영상',filters:'뉴스 분류',news:'뉴스',report:'주차별 리포트',missing:'이 분류에 새로 등록된 뉴스가 없어요.',unavailable:'이용할 수 없는 기사입니다.',home:'홈으로',search:'기사 검색',searchHint:'제목·구단명·대회 검색',month:'기사 날짜',allDates:'전체 날짜',archive:'지난 뉴스 포함',results:'검색 결과',archiveTitle:'전체 기사',noResults:'조건에 맞는 기사가 없어요.',clear:'초기화',more:'더 보기',archived:'지난 뉴스',count:n=>n+'건'},
@@ -46,6 +48,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
  let feed,language='ko',matchday,category='all',selection=null,activeTab='news',newsDirty=true,articleOnly=false;
  let listHeading,articleHeading,selectedButton,returnId=null,stopPaging,listPosition=null,optionsOpen=false;
  let stories=[],byId=new Map(),catalog=null,query='',month='',includeArchive=false,visibleLimit=pageSize;
+ const analytics=createNewsAnalytics();
  const searchable=new Map(),monthCache=new Map(),availableMonths=new Map();
  function sortedCatalog(){
   if(!catalog)catalog=sortChitekoLatest(byId.values(),feed.preview===true);
@@ -210,6 +213,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
     if(!hasDeck(story))subtitle.remove();
     if(!story.club&&!article.querySelector('.ctn-crest,.ctn-play'))article.querySelector('.ctn-visual').remove();
     content.append(article);
+    if(!feed.preview){analytics.label(article.querySelector('.ctn-meta'),story.id,language);analytics.view(story.id,language);}
     articleHeading=article.querySelector('.ctn-detail-title');
     if(!articleOnly&&feed.preview!==true){
      let actions=[];try{actions=window.UTDNewsDataLinks?.(story)||[];}catch{}
@@ -322,7 +326,8 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
     const excerpt=copy.paragraphs.find(p=>comparable(p)&&![comparable(copy.title),comparable(copy.subtitle)].includes(comparable(p)));
     if(excerpt)body.append(newsText('p','ctn-excerpt',excerpt));
    }
-   body.append(meta(a));
+   const metadata=meta(a);body.append(metadata);
+   if(!feed.preview)analytics.label(metadata,a.id,language);
    node.append(body);
    if(placement!=='related'&&a.id===returnId)selectedButton={id:a.id,button:link};
    return node;
@@ -386,6 +391,18 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   dates.addEventListener('change',()=>{month=dates.value;syncOptions();update();});
   archive.addEventListener('change',()=>{includeArchive=archive.checked;syncOptions();update();});
   drawResults();
+  if(!feed.preview&&category==='all'&&!query&&!month&&!includeArchive){
+   const panel=newsText('section','ctn-related');
+   analytics.popular().then(rows=>{
+    if(!results.isConnected||selection!==null||category!=='all'||query||month||includeArchive)return;
+    const ranked=rows.filter(row=>byId.has(row.id)&&row.week>0).slice(0,5);
+    if(!ranked.length)return;
+    panel.append(newsText('h3','ctn-editorial-heading',language==='ko'?'많이 본 뉴스 · 최근 7일':'Most read · last 7 days'));
+    const list=newsText('ol','ctn-related-links');
+    for(const row of ranked){const li=newsText('li');li.append(storyLink(byId.get(row.id)),newsText('span','ctn-meta',' · '+row.week.toLocaleString()));list.append(li);}
+    panel.append(list);results.append(panel);
+   });
+  }
 
   function hasDeck(a){
    const copy=a[language];

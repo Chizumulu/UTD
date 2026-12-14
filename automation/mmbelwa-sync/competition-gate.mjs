@@ -2,7 +2,7 @@
 // has yet been verified against a real Mmbelwa match response.
 const norm=v=>typeof v==='string'?v.normalize('NFKC').toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim():'';
 const cupSignal=v=>/\bmmbelwa cup\b/.test(norm(v));
-const foreign=v=>/\b(?:presidential|fam)\s+fa\s+cup\b|\bfa\s+cup\b|\bnrfa\s+(?:division\s+)?league\s*(?:one|two|1|2)\b|\b(?:ci)?nrfaleague(?:one|two)\b|\bnrfadivisionleague[12]\b/.test(norm(v));
+const foreign=v=>/\b(?:presidential|fam)\s+fa\s+cup\b|\bfa\s+cup\b|\bpresidentialfacup(?:playoffs)?\b|\bnrfa\s+(?:division\s+)?league\s*(?:one|two|1|2)\b|\b(?:ci)?nrfaleague(?:one|two)\b|\bnrfadivisionleague[12]\b/.test(norm(v));
 const provisionalCodes=new Set(['mmbelwa cup','nrfa mmbelwa cup']);
 const present=v=>v!==null&&v!==undefined&&v!=='';
 export function competitionGate(item,m){

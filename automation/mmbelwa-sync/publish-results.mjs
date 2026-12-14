@@ -20,6 +20,8 @@ const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
  .replace(/(\d)\uFE0F?\u20E3/g,'$1').replace(/[’']/g,'').replace(/[–—➖]/g,'-')
  .replace(/[^\p{L}\p{N}():-]+/gu,' ').replace(/\s+/g,' ').trim();
 const finals=new Set(['full_time','finished','ended']);
+const sourceMatchId=value=>typeof value==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value)?value.toLowerCase():null;
+const fullTimeHeading=/^(?:full[ -]?time|ft|final score|final result)(?:$|[\s:-])/;
 function corroborationReason(item,match){
  if(!match||!finals.has(match.status))return 'not_final';
  const gate=competitionGate(item,match);if(gate)return gate;
@@ -91,8 +93,8 @@ export function publicationDiagnostics(source,items){
  return {counts,rows,truncated:Object.values(counts).reduce((a,b)=>a+b,0)>rows.length};
 }
 // Recover only missing metadata, not a conflicting value. A unique registered
-// Round 1 pair, matching earlier API schedule and same CAT publication day are
-// required before a missing date can be supplied. No result or fixture is invented.
+// pair and earlier API evidence are required. A same-day kickoff post sharing
+// the API match ID can anchor an undated full-time report for that registered tie.
 export function reconcileFinalIdentity(source,items){
  const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
  const registry=buildTeamRegistry(),fixtures=indexFixtures(cup,registry);
@@ -101,12 +103,23 @@ export function reconcileFinalIdentity(source,items){
  const present=v=>v!==null&&v!==undefined&&v!=='';
  const pair=m=>{const h=registry.resolve(m?.homeTeam)?.id,a=registry.resolve(m?.awayTeam)?.id;return h&&a&&h!==a?[h,a].sort().join('|'):null;};
  const key=f=>f.homeId&&f.awayId?[f.homeId,f.awayId].sort().join('|'):null;
- const schedules=new Map(),recovered=[];
+ const schedules=new Map(),kickoffs=new Map(),recovered=[];
  for(const item of items)for(const m of item?.structured?.matches??[]){
-  if(!m||m.status!=='scheduled'||competitionGate(item,m))continue;
+  if(!m||competitionGate(item,m))continue;
   const p=pair(m),date=parseMmbelwaDate(m.dateText,cup.year),at=validTime(item.sourceTimestamp);
-  if(!p||!date||!Number.isFinite(at)||!item.rawUpdateId)continue;
-  const list=schedules.get(p)??[];list.push({date,at,source:String(item.rawUpdateId),round:m.roundText});schedules.set(p,list);
+  if(!p||!Number.isFinite(at)||!item.rawUpdateId)continue;
+  const evidence={date,at,source:String(item.rawUpdateId),round:m.roundText};
+  if(m.status==='scheduled'&&date){
+   const list=schedules.get(p)??[];
+   list.push(evidence);
+   schedules.set(p,list);
+  }
+  const matchId=sourceMatchId(m.matchId);
+  if(m.status==='live'&&matchId&&Array.isArray(m.events)&&m.events.some(event=>event?.type==='kickoff')&&m.homeScore==null&&m.awayScore==null){
+   const list=kickoffs.get(matchId)??[];
+   list.push({...evidence,pair:p,rawDate:m.dateText});
+   kickoffs.set(matchId,list);
+  }
  }
  const output=items.map(item=>{
   if(!Array.isArray(item?.structured?.matches))return item;
@@ -115,17 +128,25 @@ export function reconcileFinalIdentity(source,items){
    const p=pair(m),hits=p?fixtures.filter(f=>key(f)===p):[];
    if(hits.length!==1)return m;
    const f=hits[0],date=f.fixture.date,at=validTime(item.sourceTimestamp);
-   if(f.round!=='r1'||f.provisional||!date||!Number.isFinite(at)||!item.rawUpdateId)return m;
+   if(f.provisional||!date||!Number.isFinite(at)||!item.rawUpdateId)return m;
    if(present(m.roundText)&&roundKey(m.roundText)!==f.round)return m;
    if(present(m.dateText)&&parseMmbelwaDate(m.dateText,cup.year)!==date)return m;
    const missingRound=!present(m.roundText),missingDate=!present(m.dateText);
    if(!missingRound&&!missingDate)return m;
    if(m.internalFixtureId&&m.internalFixtureId!==f.id)return m;
-   const prior=(schedules.get(p)??[]).filter(s=>s.at<at&&s.source!==String(item.rawUpdateId));
-   if(!prior.length||prior.some(s=>s.date!==date||present(s.round)&&roundKey(s.round)!==f.round))return m;
    if(missingDate&&localDay(at)!==date)return m;
-   recovered.push({source:String(item.rawUpdateId),index,fixtureId:f.id,date,round:'Round 1',missingRound,missingDate,scheduleSources:[...new Set(prior.map(s=>s.source))]});
-   return {...m,...(missingRound?{roundText:'Round 1'}:{}),...(missingDate?{dateText:date}:{})};
+   const isEarlier=s=>s.at<at&&s.source!==String(item.rawUpdateId);
+   const conflictingRound=s=>present(s.round)&&roundKey(s.round)!==f.round;
+   const prior=(schedules.get(p)??[]).filter(isEarlier);
+   if(prior.some(s=>s.date!==date||conflictingRound(s)))return m;
+   const kickoff=(kickoffs.get(sourceMatchId(m.matchId))??[]).filter(isEarlier);
+   const kickoffProof=kickoff.length>0&&localDay(at)===date&&corroboratedFinal(item,m)&&
+    fullTimeHeading.test(normalize(String(item.latestObservation?.text??'').trim().split(/\r?\n/,1)[0]))&&
+    kickoff.every(s=>s.pair===p&&localDay(s.at)===date&&(!present(s.rawDate)||s.date===date)&&!conflictingRound(s));
+   if(!(f.round==='r1'&&prior.length)&&!kickoffProof)return m;
+   const round={r1:'Round 1',r2:'Round 2',p1:'Playoff 1',p2:'Playoff 2'}[f.round];
+   recovered.push({source:String(item.rawUpdateId),index,fixtureId:f.id,date,round,missingRound,missingDate,scheduleSources:[...new Set(prior.map(s=>s.source))],...(kickoffProof?{kickoffSources:[...new Set(kickoff.map(s=>s.source))]}:{})});
+   return {...m,...(missingRound?{roundText:round}:{}),...(missingDate?{dateText:date}:{})};
   })}};
  });
  return {items:output,recovered};
@@ -329,6 +350,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const collection=await collectPagination();
  if(!['cursor_end','page_limit'].includes(collection.stop)||collection.conflictingIds.length){
   console.log(JSON.stringify({decision:'held',reason:collection.stop,conflictingSources:collection.conflictingIds.length}));
+  if(!['cursor_end','page_limit'].includes(collection.stop))throw Error('Cup feed collection failed: '+collection.stop);
  }else{
   const trailer='Mmbelwa-Published-Fields: ';
   const log=execFileSync('git',['log','--format=%B','--grep=^'+trailer,'HEAD'],{encoding:'utf8'});

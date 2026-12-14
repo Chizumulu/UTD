@@ -367,7 +367,15 @@
 }
 .ctn-score-row[data-club]{background:var(--ctn-soft)}
 .ctn-score-row .ctn-matchday-team{flex-direction:row;justify-content:flex-start;text-align:start;font-size:12px;gap:4px}
-.ctn-score-row .ctn-matchday-team:nth-child(3){flex-direction:row-reverse;text-align:end}
+.ctn-score-row > .ctn-matchday-team:nth-child(3),.ctn-score-side:nth-child(3) .ctn-matchday-team{flex-direction:row-reverse;text-align:end}
+.ctn-score-side{display:grid;gap:2px;min-width:0;justify-items:start}
+.ctn-score-side:nth-child(3){justify-items:end}
+.ctn-score-team-result{font-size:11px;font-weight:800;line-height:1.25}
+.ctn-score-team-result[data-outcome="win"]{color:#187347}
+.ctn-score-team-result[data-outcome="loss"]{color:#b42332}
+:root[data-theme="dark"] .ctn-score-team-result[data-outcome="win"]{color:#82e4ae}
+:root[data-theme="dark"] .ctn-score-team-result[data-outcome="loss"]{color:#ff9da7}
+.ctn-score-row[data-winner-only] .ctn-score-status{font-size:12px;font-weight:700}
 .ctn-score-mid{display:grid;justify-items:center;gap:1px;color:var(--ctn-muted);font-size:10px;text-align:center}
 .ctn-score-value{font-size:14px;color:var(--ctn-text);font-variant-numeric:tabular-nums}
 .ctn-score-round{grid-column:1/-1;color:var(--ctn-muted);font-size:10px;text-align:center}

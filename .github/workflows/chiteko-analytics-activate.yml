@@ -1,0 +1,66 @@
+name: Activate Chiteko News Analytics
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/chiteko-analytics-activate.yml']
+permissions:
+  contents: read
+concurrency:
+  group: chiteko-analytics-activation
+  cancel-in-progress: false
+jobs:
+  activate:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_SEND_METRICS: 'false'
+    steps:
+      - name: Require existing deployment authorization
+        shell: bash
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo '::error::Cloudflare deployment credentials are not configured. No resources changed.'
+            exit 1
+          fi
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Guard existing Worker bindings
+        shell: bash
+        run: |
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/utd/settings" > "$RUNNER_TEMP/utd-settings.json"
+          jq -e '.success and (.result.bindings|type=="array") and ([.result.bindings[]|select(.name=="APPROVALS" and .type=="kv_namespace")]|length==1) and ([.result.bindings[]|select(.type!="plain_text" and .type!="secret_text" and .name!="APPROVALS" and .name!="NEWS_ANALYTICS")]|length==0)' "$RUNNER_TEMP/utd-settings.json" >/dev/null
+          rm -f "$RUNNER_TEMP/utd-settings.json"
+          curl -fsS https://utd.likey00700.workers.dev/health >/dev/null
+      - name: Provision and bind dedicated analytics database
+        working-directory: automation/scorer-approval
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 d1 list --json > "$RUNNER_TEMP/utd-d1.json"
+          id=$(jq -r '[.[]|select(.name=="utd-news-analytics")][0].uuid // empty' "$RUNNER_TEMP/utd-d1.json")
+          if [[ -z "$id" ]]; then
+            npx --yes wrangler@4 d1 create utd-news-analytics
+            npx --yes wrangler@4 d1 list --json > "$RUNNER_TEMP/utd-d1.json"
+            id=$(jq -r '[.[]|select(.name=="utd-news-analytics")][0].uuid // empty' "$RUNNER_TEMP/utd-d1.json")
+          fi
+          [[ "$id" =~ ^[a-fA-F0-9-]{36}$ ]]
+          if ! grep -q 'binding = "NEWS_ANALYTICS"' wrangler.toml; then
+            printf '\n[[d1_databases]]\nbinding = "NEWS_ANALYTICS"\ndatabase_name = "utd-news-analytics"\ndatabase_id = "%s"\n' "$id" >> wrangler.toml
+          else
+            grep -F "database_id = \"$id\"" wrangler.toml >/dev/null
+          fi
+          npx --yes wrangler@4 d1 execute utd-news-analytics --remote --file=news-analytics.sql --yes
+          npx --yes wrangler@4 deploy --dry-run --keep-vars
+          npx --yes wrangler@4 deploy --keep-vars
+          echo "D1 database ID: $id" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify analytics endpoint and existing Worker
+        shell: bash
+        run: |
+          curl -fsS --retry 4 --retry-all-errors https://utd.likey00700.workers.dev/health >/dev/null
+          curl -fsS --retry 4 --retry-all-errors -H 'Origin: https://chizumulu.github.io' https://utd.likey00700.workers.dev/news/analytics | jq -e '.articles|type=="array"' >/dev/null

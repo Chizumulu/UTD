@@ -13,3 +13,8 @@ id = "ea154a24db70473380edd9553f27624a"
 [observability.logs]
 enabled = true
 invocation_logs = true
+
+[[d1_databases]]
+binding = "NEWS_ANALYTICS"
+database_name = "utd-news-analytics"
+database_id = "a4eeb684-06be-4f30-a614-ba4eb1eb6452"

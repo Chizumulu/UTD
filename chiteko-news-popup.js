@@ -216,12 +216,26 @@ function renderPopupScoreboard(matchday,results,fixtures,lang,shortNames){
    if(m.club)row.dataset.club='true';
    const finished=finishedMatch(m),score=matchScore(m),middle=newsText('div','ctn-score-mid');
    const time=(ko?m.timeKo:m.timeEn)?.split(' (')[0];
-   const winner=m.winnerSide==='home'?(ko?'홈 승리':'Home win'):(ko?'원정 승리':'Away win');
+   const winnerOnly=finished&&!score&&['home','away'].includes(m.winnerSide);
    const state=finished?(m.forfeit?(ko?'몰수':'Forfeit'):(ko?'종료':'FT')):m.live?(ko?'진행 중':'Live'):(ko?'예정':'Scheduled');
-   middle.append(newsText('strong','ctn-score-value',finished?(score||winner):m.live?(score||'VS'):time),
-    newsText('span','ctn-score-status',state));
+   if(winnerOnly){
+    row.dataset.winnerOnly='true';
+    middle.append(newsText('strong','ctn-score-status',state));
+   }else{
+    middle.append(newsText('strong','ctn-score-value',finished?score:m.live?(score||'VS'):time),
+     newsText('span','ctn-score-status',state));
+   }
+   const team=side=>{
+    const teamEl=matchdayTeam(m,side,lang,shortNames);
+    if(!winnerOnly)return teamEl;
+    const won=m.winnerSide===side,wrap=newsText('div','ctn-score-side');
+    const result=newsText('span','ctn-score-team-result',ko?(won?'승':'패'):(won?'W':'L'));
+    result.dataset.outcome=won?'win':'loss';
+    result.setAttribute('aria-label',ko?(won?'승리':'패배'):(won?'Win':'Loss'));
+    wrap.append(teamEl,result);return wrap;
+   };
    const pens=popupPenaltyScore(m,lang);if(pens)middle.append(pens);
-   row.append(matchdayTeam(m,'home',lang,shortNames),middle,matchdayTeam(m,'away',lang,shortNames),
+   row.append(team('home'),middle,team('away'),
     newsText('span','ctn-score-round',ko?m.labelKo:m.labelEn));
    return row;
   };
@@ -238,9 +252,6 @@ function renderPopupScoreboard(matchday,results,fixtures,lang,shortNames){
  return section;
 }
 
-function firstPublication(a){
- return a.firstPublishedAt??(!Object.hasOwn(a,'firstPublishedAt')?a.publishedAt:null);
-}
 export function chitekoDisplayDate(a,preview){
  return chitekoArticleTimestamp(a,preview)?.value??'';
 }
@@ -248,23 +259,19 @@ const importancePoints=a=>Number.isFinite(a.points)?a.points:0;
 
 export function sortChitekoLatest(rows,preview=false){
  return [...rows].sort((a,b)=>{
-  if(!preview){
-   const publishedOrder=(firstPublication(b)??'').localeCompare(firstPublication(a)??'');
-   if(publishedOrder)return publishedOrder;
-  }
   return chitekoDisplayDate(b,preview).localeCompare(chitekoDisplayDate(a,preview))||
    (!preview&&importancePoints(b)-importancePoints(a))||a.id.localeCompare(b.id);
  });
 }
 
 function isRecentClubStory(a,preview,now){
- return a.club===true&&a.status!=='archived'&&a.firstPublishedAt&&newBadgeUntil(a,preview,now);
+ return a.club===true&&a.status!=='archived'&&newBadgeUntil(a,preview,now);
 }
 export function rankChitekoTopStories(rows,preview=false,now=Date.now()){
  if(preview)return rows;
  const recent=[],other=[];
  for(const a of rows)(isRecentClubStory(a,preview,now)?recent:other).push(a);
- recent.sort((a,b)=>b.firstPublishedAt.localeCompare(a.firstPublishedAt)||importancePoints(b)-importancePoints(a));
+ recent.sort((a,b)=>chitekoDisplayDate(b,preview).localeCompare(chitekoDisplayDate(a,preview))||importancePoints(b)-importancePoints(a));
  return recent.concat(other);
 }
 

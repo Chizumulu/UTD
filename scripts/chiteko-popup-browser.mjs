@@ -195,7 +195,9 @@ try{
    const row={homeEn:'Other A FC',awayEn:'Other B FC',labelKo:'음벨와컵',labelEn:'Mmbelwa Cup',timeKo:'22:00 KST',timeEn:'15:00 CAT'};
    const club={...row,homeEn:'Chizumulu United FC',homeKo:'치주물루',awayEn:'Club Opponent FC',club:true,cupPriority:0};
    const matchday={date:'2026-12-06',yesterday:'2026-12-05',
-    matches:[row,club,club],results:[{...row,score:[2,1]},{...club,score:[1,1],pso:'5:4',winnerSide:'home'},{...row,score:[2,1]}]};
+    matches:[row,club,club],results:[{...row,score:[2,1]},{...club,score:[1,1],pso:'5:4',winnerSide:'home'},{...row,score:[2,1]},
+     {...row,homeEn:'Winner Only A',awayEn:'Winner Only B',winnerSide:'away',cupPriority:1},
+     {...row,homeEn:'Winner Only C',awayEn:'Winner Only D',winnerSide:'home',cupPriority:2}]};
    window.news=createChitekoNewsPopup({...window.props,language,matchday});
   },language);
   await page.locator('#open').click();
@@ -203,9 +205,16 @@ try{
   const groups=board.locator('.ctn-score-group');
   assert.equal(await groups.count(),3);
   assert.deepEqual(await groups.locator('time').evaluateAll(els=>els.map(e=>e.dateTime)),['2026-12-06','2026-12-05','2026-12-06']);
-  assert.equal(await board.locator('.ctn-score-row').count(),4);
+  assert.equal(await board.locator('.ctn-score-row').count(),6);
   assert.deepEqual(await board.locator('.ctn-score-row').evaluateAll(els=>els.map(e=>[e.dataset.club==='true',e.querySelector('.ctn-score-status').textContent])),
-   language==='ko'?[[true,'예정'],[true,'종료'],[false,'종료'],[false,'예정']]:[[true,'Scheduled'],[true,'FT'],[false,'FT'],[false,'Scheduled']]);
+   language==='ko'?[[true,'예정'],[true,'종료'],[false,'종료'],[false,'종료'],[false,'종료'],[false,'예정']]:[[true,'Scheduled'],[true,'FT'],[false,'FT'],[false,'FT'],[false,'FT'],[false,'Scheduled']]);
+  const winnerOnly=board.locator('[data-winner-only]');
+  assert.equal(await winnerOnly.count(),2);
+  assert.equal(await winnerOnly.locator('.ctn-score-value').count(),0);
+  assert.deepEqual(await winnerOnly.locator('.ctn-score-team-result').allTextContents(),language==='ko'?['패','승','승','패']:['L','W','W','L']);
+  assert.deepEqual(await winnerOnly.locator('.ctn-score-team-result').evaluateAll(els=>els.map(e=>e.dataset.outcome)),['loss','win','win','loss']);
+  assert.equal(await board.locator('.ctn-score-team-result').count(),4);
+  assert.equal(await board.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
   const pk=board.locator('.ctn-pk-score');
   assert.equal(await pk.count(),1,'only final tied match has a penalty row');
   assert.equal((await pk.innerText()).replace(/\s+/g,''),'PK5:4');
@@ -513,16 +522,16 @@ try{
   const edited=article('edited','최근 수정한 기사',{published:'2026-11-27T10:00:00.000Z',updated:'2026-12-02T09:55:00.000Z',points:99});
   const tieLow=article('tie-a','같은 시각 낮은 점수',{published:'2026-12-02T09:40:00.000Z',points:70});
   const tieHigh=article('tie-z','같은 시각 높은 점수',{published:'2026-12-02T09:40:00.000Z',points:90});
-  const unconfirmed=article('unconfirmed','공개 시각 미확인',{published:null,accepted:'2026-12-02T09:58:00.000Z',club:true,points:100});
+  const unconfirmed=article('unconfirmed','공개 시각 미확인 신규 영상',{published:null,accepted:'2026-12-02T09:58:00.000Z',club:true,points:53,video:true});
   const feed={...appPreview,preview:false,articles:[indirect,expired,earlier,edited,tieLow,tieHigh,unconfirmed],archive:[video]};
   const s=await appPage({feed,notice:true,freshPosts:false,clockDate:'2026-12-02'});
   const {page,hub}=s;
   const popup=page.locator('.ctn-dialog');
   await popup.waitFor();
   const titles=articles=>articles.map(a=>a.ko.title);
-  assert.deepEqual(await popup.locator('.ctn-popup-leads .ctn-popup-title-text').evaluateAll(rows=>rows.slice(0,2).map(row=>row.textContent)),titles([video,earlier]));
+  assert.deepEqual(await popup.locator('.ctn-popup-leads .ctn-popup-title-text').evaluateAll(rows=>rows.slice(0,2).map(row=>row.textContent)),titles([unconfirmed,video]));
   assert.equal(await popup.locator('.ctn-popup-leads .ctn-story').first().locator('.ctn-priority').textContent(),'일반 뉴스');
-  await popup.locator('.ctn-popup-leads .ctn-read').first().click();
+  await popup.locator('.ctn-popup-leads .ctn-read').nth(1).click();
   await hub.locator('.ctn-detail-title').waitFor();
   assert.equal(await hub.locator('.ctn-detail-title').textContent(),video.ko.title);
   const embedded='https://www.youtube-nocookie.com/embed/h2xBSNZxSSw?autoplay=1&playsinline=1';
@@ -533,12 +542,12 @@ try{
   assert.equal(await hub.locator('.ctn-watch').getAttribute('href'),video.links[0].url);
   await hub.locator('.ctn-back').click();
   assert.equal(await hub.locator('.ctn-video-player').count(),0);
-  assert.deepEqual(await hub.locator('.ctn-lead-layout .ctn-story-title').allTextContents(),titles([video,earlier,indirect,expired]));
-  assert.deepEqual(await hub.locator('.ctn-editorial-rows .ctn-story-title').allTextContents(),titles([tieHigh,tieLow,edited,unconfirmed]));
+  assert.deepEqual(await hub.locator('.ctn-lead-layout .ctn-story-title').allTextContents(),titles([unconfirmed,video,earlier,indirect]));
+  assert.deepEqual(await hub.locator('.ctn-editorial-rows .ctn-story-title').allTextContents(),titles([tieHigh,tieLow,expired,edited]));
   await hub.locator('.ctn-search-toggle').click();
   await hub.locator('#chitekoIncludeArchive').check();
   assert.deepEqual(await hub.locator('.ctn-editorial-rows .ctn-story-title').allTextContents(),
-   titles([tieHigh,tieLow,video,earlier,expired,indirect,edited,unconfirmed]));
+   titles([unconfirmed,tieHigh,tieLow,video,earlier,expired,indirect,edited]));
   await finish(s,'recent club lead, publication order, importance ties and inline YouTube player');
  }
  for(const width of [390,1440]){

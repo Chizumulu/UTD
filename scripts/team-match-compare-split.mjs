@@ -19,7 +19,7 @@ export async function splitTeamMatchCompare(app) {
     const code=await minifyJs('(function(){\n'+source+'\nwindow.'+entry+'='+fn+';\n})();');
     return {file,code,url:file+'?v='+createHash('sha256').update(code).digest('hex').slice(0,16)};
   };
-  const team=take('  function tcSnapshot(ranked, nameEn) {','  // ===== 날짜 / 시즌 정보 유틸');
+  const team=take('  function tcAllCompetitionForm(nameEn, nameKo, rows) {','  // ===== 날짜 / 시즌 정보 유틸');
   const teamAsset=await asset('team-compare.js',team.replace('function renderTeamCompareView()','function renderTeamCompareLoaded()'),'__utdTeamCompare','renderTeamCompareLoaded');
   const related=take('  function relIsPlayed(m) {','  // 관련 블록 칩 클릭:');
   const modal=take('  function openMatchCompareModal(homeEn, homeKo, awayEn, awayKo, roundKey, played, { cupVenue, cupFixture } = {}) {','  // ===== 전적 비교: 경기 결과');

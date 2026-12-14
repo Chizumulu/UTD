@@ -13,7 +13,7 @@ export async function splitMatchDetail(app){
  const start=detail.indexOf('    const isKo = isKorean;');
  if(start<0)throw Error('Missing detail renderer start');
  const render=detail.slice(start).replace('    activeLinkedFixture = null;\n    setActiveMatchPath(fixture);\n','');
- const code=await minifyJs('(function(){\n'+helpers+coords+renderers+cupDetail+'function renderMatchDetailLoaded(roundKey,weekNum){\nconst lineup=matchLineups[roundKey];\nif(!lineup)return;\n'+render+'\nwindow.__utdMatchDetail=renderMatchDetailLoaded;\nwindow.__utdMatchDetail.cup=cupFinishedDetailHtml;\n})();');
+ const code=await minifyJs('(function(){\n'+helpers+coords+renderers+cupDetail+'function renderMatchDetailLoaded(roundKey,weekNum){\nconst lineup=matchLineups[roundKey];\nif(!lineup)return;\n'+render+'\nwindow.__utdMatchDetail=renderMatchDetailLoaded;\nwindow.__utdMatchDetail.cup=cupFinishedDetailHtml;\nwindow.__utdMatchDetail.layout=renderMatchLineupLayout;\n})();');
  const file='match-detail.js',url=file+'?v='+createHash('sha256').update(code).digest('hex').slice(0,16);
  replace('  function openLinkedFixture(match, showSummary = false) {',`  let matchDetailLoadToken = 0;
   function loadMatchDetailRenderers() {
@@ -22,6 +22,10 @@ export async function splitMatchDetail(app){
 
   function cupFinishedDetailHtml(match, mineHome, played) {
     return window.__utdMatchDetail.cup(match, mineHome, played);
+  }
+
+  function renderMatchLineupLayout(lineup, rightHtml) {
+    return window.__utdMatchDetail.layout(lineup, rightHtml);
   }
 
   function renderOptionalCupLineup(match, mineHome, played) {
@@ -93,6 +97,26 @@ export async function splitMatchDetail(app){
     ++matchDetailLoadToken;
     document.getElementById('matchDetailBody')?.removeAttribute('aria-busy');`);
  replace('cupLineup = renderCupLineup(match, mineHome, played);','cupLineup = renderOptionalCupLineup(match, mineHome, played);');
+ replace('  function openFriendlyLinkedFixture(m) {','  function openFriendlyLinkedFixture(m) {\n    ++matchDetailLoadToken;\n    document.getElementById("matchDetailBody")?.removeAttribute("aria-busy");');
+ replace('  function renderLinkedFixtureSummary(liveRefresh = false) {','  function renderLinkedFixtureSummary(liveRefresh = false, friendlyLoadFailed = false) {');
+ replace('    if (friendlyLineup && played && ownMatch) {',`    if (friendlyLineup && played && ownMatch && !friendlyLoadFailed &&
+        (typeof window.__utdMatchDetail?.layout !== 'function' || !clubDetailCssReady.has('matchdetail'))) {
+      const token = ++matchDetailLoadToken;
+      body.setAttribute('aria-busy','true');
+      body.innerHTML = '<div class="report-empty match-detail-load-status" role="status">' + (isKorean ? '불러오는 중…' : 'Loading…') + '</div>';
+      const complete = failed => {
+        if (token !== matchDetailLoadToken || activeLinkedFixture !== match) return;
+        body.removeAttribute('aria-busy');
+        renderLinkedFixtureSummary(false, failed);
+      };
+      loadMatchDetailRenderers().then(() => complete(false), error => {
+        console.warn('Friendly full match detail asset load failed', error);
+        complete(true);
+      });
+      return;
+    }
+    if (friendlyLineup && played && ownMatch && !friendlyLoadFailed) {`);
+
  for(const name of ['dismissLinkedFixtureForNavigation','closeMatchDetail'])replace('  function '+name+'() {','  function '+name+'() {\n    ++matchDetailLoadToken;\n    document.getElementById("matchDetailBody")?.removeAttribute("aria-busy");');
  return {app,file,code};
 }

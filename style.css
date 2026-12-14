@@ -23137,3 +23137,128 @@ button.match-status:focus-visible {
   #matchCompareBody .mc-form-side { gap: 1px; }
   #matchCompareBody .mc-form-row { gap: 4px; }
 }
+
+
+/* Team comparison: reserve both label lines even for non-forfeit matches. */
+.tc-form-row { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.tc-form-row .mc-form-side {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  width: 100%;
+  max-width: 150px;
+  gap: 3px;
+  align-items: start;
+}
+.tc-form-row .mc-form-item {
+  display: grid;
+  grid-template-rows: 22px 12px 12px;
+  justify-items: center;
+  align-items: center;
+  gap: 2px;
+}
+.tc-form-row .mc-form-comp { line-height: 12px; min-height: 12px; font-weight: 400; }
+.tc-form-row .tc-form-status { font-weight: 700; }
+.tc-form-row .mc-form-empty { grid-column: 1 / -1; text-align: center; min-height: 50px; }
+@media (max-width: 600px) {
+  .tc-form-row .mc-form-side { gap: 1px; }
+  .tc-form-row .mc-form-comp { font-size: 9px; }
+}
+@media (max-width: 360px) {
+  .tc-form-row .mc-form-dot { width: 18px; height: 18px; }
+  .tc-form-row .mc-form-item { grid-template-rows: 18px 12px 12px; }
+  .tc-form-row .mc-form-comp { font-size: 8px; }
+}
+
+
+/* A-2a next-match identity: typography only, original team fills and chevrons retained. */
+#nextMatchStrip:has(> .nmh-top) > .nmh-eyebrow { border-radius: 0 0 12px 12px; }
+#nextMatchStrip .nmh-top > .nmh-team > span:not(.nms-opp-rank):not(.nmh-crest) {
+  font-weight: 750;
+}
+#nextMatchStrip .nmh-top > .nmh-team .nms-opp-rank:not(.nmh-rank-live) {
+  align-items: baseline;
+  gap: 1px;
+  background: none;
+  border: 0;
+  padding: 0;
+  line-height: 1;
+}
+#nextMatchStrip .nmh-top > .nmh-team .nms-opp-rank:not(.nmh-rank-live) > span {
+  color: inherit;
+  overflow: visible;
+  line-height: 1;
+  white-space: nowrap;
+}
+#nextMatchStrip .nms-opp-rank:not(.nmh-rank-live) > .nms-rank-number {
+  font-size: 23px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+#nextMatchStrip .nms-opp-rank:not(.nmh-rank-live) > .nms-rank-unit {
+  font-size: 12px;
+  font-weight: 500;
+}
+@media (min-width: 721px) {
+  #nextMatchStrip:has(> .nmh-top) > .nmh-eyebrow { top: calc(-1 * var(--nmh-pad-top, 8px)); }
+  #nextMatchStrip:has(> .nmh-top) { --nmh-crest: 78px; --nmh-name: 20px; }
+}
+@media (min-width: 721px) and (max-width: 1100px) {
+  #nextMatchStrip:has(> .nmh-top) { --nmh-crest: 71px; --nmh-name: 19px; }
+}
+@media (max-width: 720px) {
+  #nextMatchStrip:has(> .nmh-top) { --nmh-crest: clamp(37px, 11.5vw, 55px); --nmh-name: 14px; }
+  #nextMatchStrip .nmh-top > .nmh-team .nmh-crest.team-logo,
+  #nextMatchStrip .nmh-top > .nmh-team .skeleton-crest {
+    width: var(--nmh-crest);
+    height: var(--nmh-crest);
+  }
+  #nextMatchStrip .nms-opp-rank:not(.nmh-rank-live) > .nms-rank-number { font-size: 17px; }
+  #nextMatchStrip .nms-opp-rank:not(.nmh-rank-live) > .nms-rank-unit { font-size: 11px; }
+}
+
+/* Next-match automatic contrast: same solid panel and opaque text in every theme/viewport.
+   Keep the existing crest, chevrons, spacing and live-rank arrows. */
+#nextMatchStrip .nmh-top > .nmh-team.nmh-kit {
+  background: var(--tc);
+  border-color: var(--tc);
+}
+#nextMatchStrip .nmh-top > .nmh-team.nmh-kit > span:not(.nms-opp-rank):not(.nmh-crest),
+#nextMatchStrip .nmh-top > .nmh-team.nmh-kit > .nms-opp-rank,
+#nextMatchStrip .nmh-top > .nmh-team.nmh-kit > .nms-opp-rank > span,
+#nextMatchStrip .nmh-top > .nmh-team.nmh-kit .nmh-live-goals .nmh-live-goal,
+#nextMatchStrip .nmh-top > .nmh-team.nmh-kit .nmh-live-goals .nmh-live-goal b {
+  color: var(--nmh-kit-fg);
+}
+#nextMatchStrip .nmh-top > .nmh-team.nmh-kit > .nms-opp-rank {
+  background: none;
+}
+#nextMatchStrip .nmh-top > .nmh-team.nmh-kit-white {
+  border-color: #c3cad6;
+}
+
+/* Mobile next-match crest E: identical alpha-edge halo and shadow on both teams.
+   Keep the previous outer footprint (image + 4px padding on each side), but
+   reclaim half of the padding for the artwork. No circular backing or clipping. */
+@media (max-width: 720px) {
+  #nextMatchStrip .nmh-top > .nmh-team > .nmh-crest.team-logo {
+    box-sizing: border-box;
+    width: calc(var(--nmh-crest) + 8px);
+    height: calc(var(--nmh-crest) + 8px);
+    padding: 2px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    object-fit: contain;
+    filter: drop-shadow(0 0 2px rgba(255,255,255,.85)) drop-shadow(0 1px 2px rgba(0,0,0,.28));
+  }
+  #nextMatchStrip .nmh-top > .nmh-team > .nmh-crest-fallback.team-logo {
+    color: var(--nmh-kit-fg, var(--color-text-dark));
+  }
+  #nextMatchStrip .nmh-top > .nmh-team > .skeleton-crest {
+    width: calc(var(--nmh-crest) + 8px);
+    height: calc(var(--nmh-crest) + 8px);
+    box-sizing: border-box;
+  }
+}

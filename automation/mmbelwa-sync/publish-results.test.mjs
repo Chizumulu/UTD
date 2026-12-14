@@ -180,3 +180,32 @@ test('recent matchday audit includes the Dec 6 club fixture and its verified sco
  assert.equal(match.finalsFound[0].source,'1001');
  assert.equal(auditRegisteredMatchday(source,[],now+9*86400000).rows.some(r=>r.fixtureId==='mmbelwa-r1-14'),false);
 });
+
+test('production API 738/740: a same-day kickoff ID anchors the registered Sonda–Mafu result', () => {
+ const base=readFileSync('data.js','utf8').replace(/^([ \t]*)(\{"id":"mmbelwa-r1-9"[^\r\n]*\})(,?)(\r?)$/m,(_line,indent,json,comma,eol)=>{
+  const match=JSON.parse(json);
+  for(const key of ['homeScore','awayScore','pso','winnerSide','winnerSource','status','resultType'])delete match[key];
+  return indent+JSON.stringify(match)+comma+eol;
+ });
+ const code='nrfa_mmbelwa_cup', matchId='153d6ab9-196e-45a1-ad54-4e42112d46b5';
+ const pair={matchId,homeTeam:'Sonda United FC',awayTeam:'MAFU Stars FC',dateText:null,roundText:null,competitionCode:code};
+ const item=(id,at,text,match)=>({rawUpdateId:id,sourceTimestamp:at,latestObservation:{text},
+  structured:{competition:{code},matches:[{...pair,...match}]}});
+ const kickoff=item(738,'2026-12-08T07:50:40Z',"MATCHDAY live\n\nSonda United FC vs MAFU Stars FC @Masamba Asiyana Ground\n\n#NRFA-M'mbelwaCup",
+  {status:'live',homeScore:null,awayScore:null,events:[{type:'kickoff'}]});
+ const final=item(740,'2026-12-08T15:10:06Z',"Fulltime\n\nSonda United FC 1️⃣-2️⃣ MAFU Stars FC\n\n#NRFA-M'mbelwaCup",
+  {status:'full_time',homeScore:1,awayScore:2});
+ const opts={now:Date.parse('2026-12-08T15:20:00Z')};
+ const result=preparePublication(base,[final,kickoff],opts);
+ assert.equal(result.decision,'publishable');
+ const cup=readSeoData(result.source).cupTournaments.find(c=>c.id==='mmbelwaCup');
+ const fixtures=cup.rounds.flatMap(r=>r.matches);
+ const tie=fixtures.find(f=>f.id==='mmbelwa-r1-9');
+ assert.deepEqual([tie.homeScore,tie.awayScore],[1,2]);
+ assert.equal(fixtures.find(f=>f.id==='mmbelwa-r2-5').home,'Mafu Stars FC');
+ for(const wrong of [
+  {...kickoff,sourceTimestamp:'2026-12-07T07:50:40Z'},
+  {...kickoff,structured:{...kickoff.structured,matches:[{...kickoff.structured.matches[0],matchId:'153d6ab9-196e-45a1-ad54-4e42112d46b6'}]}},
+ ])assert.equal(reconcileFinalIdentity(base,[final,wrong]).recovered.length,0);
+ assert.equal(reconcileFinalIdentity(base,[final]).recovered.length,0);
+});

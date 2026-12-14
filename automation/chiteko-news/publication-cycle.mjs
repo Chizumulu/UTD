@@ -1,6 +1,6 @@
 // 4-D orchestration. Disabled by default; only an explicit isolated rehearsal is supported.
 // No scheduler, production credentials, remote creation or deployment in this module.
-import {prepare,reservePublication,pendingPublication,validateCheckpoint,stageFeed} from './publication.mjs';
+import {prepare,reservePublication,pendingPublication,validateCheckpoint,stageFeed,publicationRevision} from './publication.mjs';
 import {fingerprint} from './engine.mjs';
 import {publicationHealth} from './recovery-health.mjs';
 import {publicationFailureDiagnostic,receiptDiagnostic} from './recovery-diagnostics.mjs';
@@ -65,7 +65,7 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
      if(input.verifiedPreviousCommit!==(old.state.sourceCommit??null))throw Error('Collected predecessor mismatch');
      phase='prepare';
      const next=prepare(old.state,{...input,rollbackHybrid,verifyAncestry:(a,b)=>a===input.verifiedPreviousCommit&&b===input.sourceCommit});
-     const baselineDue=baselineFirst && fingerprint(JSON.parse(next.stage.body))!==old.state.publicationReceipt?.revision;
+     const baselineDue=baselineFirst && publicationRevision(next)!==old.state.publicationReceipt?.revision;
      if(baselineDue && editorial)report({event:'chiteko-baseline-first',reason:'changed-public-feed'});
      if(editorial && old.state.sourceCommit && !baselineDue){
       phase='editorial';

@@ -1,4 +1,5 @@
 name: FA Cup schedule and result sync
+run-name: ${{ github.event_name == 'repository_dispatch' && format('Cup auto sync {0}', github.event.client_payload.evidenceHash) || 'FA Cup schedule and result sync' }}
 on:
   schedule:
     - cron: '4,14,24,34,44,54 * * * *'
@@ -6,6 +7,8 @@ on:
     workflows: ['Validate and deploy GitHub Pages', 'Live Match Notifications']
     types: [completed]
     branches: [main]
+  repository_dispatch:
+    types: [fa-cup-results-observed]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -40,7 +43,17 @@ jobs:
         if: github.event_name != 'workflow_run' || steps.recovery.outputs.eligible == 'true'
         run: |
           mkdir -p work
-          curl --fail --silent --show-error --retry 3 --max-time 60 'https://api.chizumulu.net/v1/structured?limit=40' -o work/cup-api.json
+          node --input-type=module <<'NODE'
+          import {writeFileSync} from 'node:fs';
+          import {collectPagination} from './automation/mmbelwa-sync/pagination-audit.mjs';
+          const result = await collectPagination();
+          if (!['page_limit', 'cursor_end'].includes(result.stop) || result.conflictingIds.length) {
+            throw new Error('Cup source collection failed: ' + result.stop);
+          }
+          const items = [...new Map(result.pages.flatMap(page => page.items).map(item => [String(item.rawUpdateId), item])).values()];
+          console.log(JSON.stringify({pages: result.pages.length, items: items.length}));
+          writeFileSync('work/cup-api.json', JSON.stringify({items}));
+          NODE
       - name: Validate and sync
         if: github.event_name != 'workflow_run' || steps.recovery.outputs.eligible == 'true'
         env:

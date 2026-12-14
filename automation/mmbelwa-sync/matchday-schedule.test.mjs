@@ -10,6 +10,10 @@ const source=readFileSync('data.js','utf8').replace(/^([ \t]*)(\{"id":"mmbelwa-[
  for(const key of ['homeScore','awayScore','pso','winnerSide','winnerSource','status','resultType','chizumuluScorers','matchdayNoticeAt','matchdayNoticeSource'])delete f[key];
  return indent+JSON.stringify(f)+comma+eol;
 });
+// Use an unplayed FA baseline for historical schedule tests. Current site data
+// already contains the December 6 final and is covered by the protection test.
+const faSource=source.replace(/^([^\r\n]*\bid: 'north-playoff-2-brazil'[^\r\n]*)$/m,line=>
+ line.replace(/, (?:homeScore|awayScore|pso|winnerSide|status|resultType|matchdayNoticeAt|matchdayNoticeSource): (?:"[^"]*"|'[^']*'|\d+)/g,''));
 const now=Date.parse('2026-12-06T08:00:00Z');
 const raw="MATCHDAY live\nNRFA M'MBELWA CUP\n#SUN 06-12-2026\n. Likoma United 🆚 Moyale Reserve @Mpamba Ground\n. Wovwe Vision FC 🆚 Thumbi FC @Kakuyu Ground\n. Euthini Arrows 🆚 Euthini Veterans FC @Euthini CDSS Ground\n. Chamaliwa FC 🆚 Chipohlambo United @Kapando Primary School Ground\n. Mzwawa Fc 🆚 AirSport FC @Thazima Ground.\n. Chintheche United FC 🆚 Chizumulu United FC @Mkondezi Ground\nM'mbelwa Warriors 🆚 Danger Boys @Kavitowo Primary School Ground\n. Luviri Sundowns 🆚 Esigohleni FC @Jenda Community Ground\n. Raiply FC 🆚 Solola FC @Kazomba Ground\n. Mzuzu Tough Rangers 🆚 Masamba Asiyana @RTC Ground\nChikaya FC 🆚 Jenda United @Chibanja Ground\nKick off 2:30pm\n#NRFA-TransformingTheGame";
 const get=(s,c,id)=>readSeoData(s).cupTournaments.find(x=>x.id===c).rounds.flatMap(r=>r.matches).find(f=>f.id===id);
@@ -33,7 +37,7 @@ test('Dec 6 screenshot grammar: eleven existing ties, CAT 14:30, two venue chang
 });
 test('FA Cup same-day schedule uses its own registered pairing and leaves Mmbelwa intact',()=>{
  const text='MATCHDAY live\nNRFA PRESIDENTIAL FA CUP\n#SUN 06-12-2026\nBrazil Vuwa FC VS Blue Spot FC @New Ground\nKick off 2:30pm';
- const r=reconcileMatchdaySchedules(source,[item(text,'presidential_fa_cup')],{now});
+ const r=reconcileMatchdaySchedules(faSource,[item(text,'presidential_fa_cup')],{now});
  const f=get(r.source,'faCup2627','north-playoff-2-brazil');
  assert.equal(f.time,'14:30');assert.equal(f.venueEn,'New Ground');assert.equal(f.venueKo,null);
  assert.equal(JSON.stringify(readSeoData(r.source).cupTournaments.find(c=>c.id==='mmbelwaCup')),JSON.stringify(readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup')));
@@ -77,9 +81,15 @@ test('actual API shape with absent kickoff preserves time; raw explicit kickoff 
  for(const m of explicit.structured.matches)Object.assign(m,{dateText:'SUN 06-12-2026',roundText:null,timeText:null});
  assert.equal(get(reconcileMatchdaySchedules(source,[explicit],{now}).source,'mmbelwaCup','mmbelwa-r1-14').time,'14:30');
  const fa=item('MATCHDAY live\n#FAM PRESIDENTIAL FA CUP\n#SUN 06-12-2026\nBrazil Vuwa FC VS Blue Spot FC @New Ground','presidential_fa_cup');
- const changed=reconcileMatchdaySchedules(source,[fa],{now});
+ const changed=reconcileMatchdaySchedules(faSource,[fa],{now});
  assert.equal(get(changed.source,'faCup2627','north-playoff-2-brazil').time,get(source,'faCup2627','north-playoff-2-brazil').time);
  assert.equal(get(changed.source,'faCup2627','north-playoff-2-brazil').venueEn,'New Ground');
  const late={...missing,sourceTimestamp:'2026-12-06T11:00:00Z'};
  assert.equal(reconcileMatchdaySchedules(source,[late],{now:Date.parse('2026-12-06T11:30:00Z')}).source,source);
+});
+
+test('FA Cup matchday notice cannot rewrite a recorded result',()=>{
+ const text='MATCHDAY live\n#FAM PRESIDENTIAL FA CUP\n#SUN 06-12-2026\nBrazil Vuwa FC VS Blue Spot FC @New Ground';
+ const finished=faSource.replace(/^(.*\bid: 'north-playoff-2-brazil'.*) \}/m,'$1, homeScore: 3, awayScore: 3, pso: "2:4" }');
+ assert.equal(reconcileMatchdaySchedules(finished,[item(text,'presidential_fa_cup')],{now}).source,finished);
 });

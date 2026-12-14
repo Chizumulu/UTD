@@ -16,7 +16,7 @@ const snapshot=(matches)=>({type:'snapshot',matches,finishedWithinHours:6,asOf:n
 const board=matches=>({matches,finishedWithinHours:6,asOf:now});
 // Replay the historical pre-kickoff state in the browser only, before app init.
 // Recorded production results must remain authoritative outside this test.
-async function installReplayFixture(page){
+async function installReplayFixture(page,{includeFa=false}={}){
  await page.route(/\/data\.js(?:\?|$)/,async route=>{
   const response=await route.fetch();
   const body=await response.text();
@@ -24,7 +24,17 @@ async function installReplayFixture(page){
    const c=cupTournaments.find(c=>c.id==='mmbelwaCup');
    const m=c.rounds.flatMap(r=>r.matches||[]).find(m=>m.id==='mmbelwa-r1-14');
    if(!m)throw Error('Missing replay fixture');
-   for(const key of ['homeScore','awayScore','winnerSide','pso','chizumuluScorers','forfeit','postponed'])delete m[key];
+   const resetResult=m=>{
+    for(const key of ['homeScore','awayScore','winnerSide','winnerSource','pso','chizumuluScorers','forfeit','postponed','cancelled','canceled'])delete m[key];
+   };
+   resetResult(m);
+   if(${includeFa}){
+    const faCup=cupTournaments.find(c=>c.id==='faCup2627');
+    const fixture=faCup?.rounds.flatMap(r=>r.matches||[]).find(m=>m.id==='north-r1-4');
+    if(!fixture)throw Error('Missing FA replay fixture');
+    resetResult(fixture);
+    Object.assign(fixture,{id:'pilot-fa-1',date:'2026-12-06',time:'14:30'});
+   }
   }\n`});
  });
 }
@@ -77,7 +87,7 @@ try{
  }
  for(const width of [390,1440]){
   const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'});
-   await installReplayFixture(page);
+  await installReplayFixture(page,{includeFa:true});
   let connections=0,peer=null,mode='normal',items=[],counts={live:0,structured:0,scoreboard:0,changes:0};
   await page.clock.setFixedTime(new Date(now));
   await page.route('https://api.chizumulu.net/**',async route=>{
@@ -102,14 +112,6 @@ try{
   await page.goto(origin,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>typeof liveEngine2Enabled==='function'&&typeof getCups==='function');
   assert.equal(await page.evaluate(()=>liveEngine2Enabled()),true);
-  // FA fixture has no published date/ID. Inject a test-only fixture in this
-  // browser session; do not modify the production data file.
-  await page.evaluate(()=>{
-   const c=cupTournaments.find(c=>c.id==='faCup2627');
-   const r=c.rounds.find(r=>r.matches?.some(m=>m.home==='Chizumulu United FC'&&m.away==='Chilumba Barracks FC'));
-   const m=r.matches.find(m=>m.home==='Chizumulu United FC'&&m.away==='Chilumba Barracks FC');
-   Object.assign(m,{id:'pilot-fa-1',date:'2026-12-06',time:'14:30'});
-  });
   await page.evaluate(async()=>{await syncLiveEngine2();liveEngine2Redraw();});
   await page.waitForFunction(()=>liveEngine2Transport?.connected&&liveEngine2Board?.matches.length===3);
   await page.waitForFunction(()=>liveEngine2CupRows.some(m=>m.cupId==='faCup2627'));
