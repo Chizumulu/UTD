@@ -1833,7 +1833,14 @@
     });
   }
   function cupBracketHtml(c, tiers) {
-    const defs = c.bracket;
+    const mmbelwa = c.id === 'mmbelwaCup';
+    // Display-only main draw skeleton: no invented fixtures, teams or dates.
+    const defs = mmbelwa && !c.bracket?.length ? [
+      { labelKo: '본선 16강', labelEn: 'Round of 16', count: 8 },
+      { labelKo: '본선 8강', labelEn: 'Quarter-finals', count: 4 },
+      { labelKo: '본선 4강', labelEn: 'Semi-finals', count: 2 },
+      { labelKo: '본선 결승', labelEn: 'Final', count: 1 }
+    ] : c.bracket;
     if (!Array.isArray(defs) || !defs.length) return '';
     const ko = isKorean;
     const found = function (def) {
@@ -1853,12 +1860,12 @@
           row(m && m.away, m && m.awayKo, cupBracketScore(m, 'away'), w === 'a') + '</div></div>';
       }
       cols += '<div class="cup-br-col' + (di === defs.length - 1 ? ' is-last' : '') + '"><div class="cup-br-head"><b>' + cupEsc(ko ? def.labelKo : def.labelEn) +
-        '</b><small>' + cupEsc(ko ? def.dateKo : def.dateEn) + '</small></div><div class="cup-br-cells">' + cells + '</div></div>';
+        '</b><small>' + cupEsc((ko ? def.dateKo : def.dateEn) || (mmbelwa ? (ko ? '일정 미정' : 'Date TBD') : '')) + '</small></div><div class="cup-br-cells">' + cells + '</div></div>';
     });
     return '<section class="cup-bracket"><h3 class="cup-round-title">' + (ko ? '대진표' : 'Bracket') + '</h3>' +
       '<div class="cup-br-hint" aria-hidden="true"><span>' + (ko ? '옆으로 밀어서 다음 라운드 보기' : 'Swipe sideways to see more rounds') + '</span><i>›</i></div>' +
       '<div class="cup-br-scroll"><div class="cup-br-grid">' + cols + '</div></div>' +
-      '<p class="cup-br-note">' + (ko ? '1부 16개 팀은 32강 자동 진출 · 표시된 위치는 임시 배치이며, 대진은 추첨(지역 플레이오프 11/20, 전국 12/29) 후 확정돼요.' : 'The 16 top-flight teams enter the Round of 32 automatically. Their positions are provisional; the bracket is set after the draws (regional play-offs 20 Nov, national 29 Dec).') + '</p></section>';
+      '<p class="cup-br-note">' + (mmbelwa ? (ko ? '3·4부 리그 지역 라운드 9팀 + 별도 지역별 예선 7팀이 본선 16강에 진출해요. 치티파·카롱가·음주주·룸피·음짐바·은카타베이·리코마에서 각 1팀씩 진출하며, 미확정 대진과 일정은 미정으로 표시해요.' : 'Nine teams from the tier 3/4 regional rounds and seven district qualifiers enter the Round of 16. One team each from Chitipa, Karonga, Mzuzu, Rumphi, Mzimba, Nkhata Bay and Likoma qualifies. Unconfirmed pairings and dates remain TBD.') : (ko ? '1부 16개 팀은 32강 자동 진출 · 표시된 위치는 임시 배치이며, 대진은 추첨(지역 플레이오프 11/20, 전국 12/29) 후 확정돼요.' : 'The 16 top-flight teams enter the Round of 32 automatically. Their positions are provisional; the bracket is set after the draws (regional play-offs 20 Nov, national 29 Dec).')) + '</p></section>';
   }
   // Cup record: use registered results only, never projected or live scores.
   function cupClubRecord(cup) {
@@ -2074,9 +2081,12 @@
       }).join('');
       return '<section class="cup-info cup-rq">' + head + body + '</section>';
     }).join('');
+    const isMmbelwaDraw = c.id === 'mmbelwaCup';
     const bracketTiers = cupBracketTeamTiers(c);
     const bracketHtml = cupBracketHtml(c, bracketTiers);
-    const roundsList = (c.rounds || []).filter(function (r) { return r && r.matches && r.matches.length; });
+    const roundsList = (c.rounds || []).filter(function (r) {
+      return r && r.matches && r.matches.length && (!isMmbelwaDraw || !/^(?:Round of 16|Quarter[- ]?finals?|Semi[- ]?finals?|Final)$/i.test(r.labelEn || '') && !/^(?:본선\s*)?(?:16강|8강|4강|준결승|결승)$/.test(r.labelKo || ''));
+    });
     const panels = [
       { id: 'about', ko: '소개', en: 'About', html: heroHtml + cupMyMatchesHtml(c) + kvBlock(ko ? '대회 안내' : 'About', rowsAbout) },
       { id: 'schedule', ko: '일정', en: 'Schedule', html: scheduleBlock(ko ? '일정' : 'Schedule', schedRows) },
@@ -2114,14 +2124,13 @@
     // 본선 대진표(32강~결승)는 접어 두고(기본 닫힘), 그 아래에 지역 플레이오프 대진을 둡니다.
     const mainBracketFold = bracketHtml
       ? '<div class="cup-folds cup-rqb-fold"><details class="cup-fold"><summary><span class="cup-fold-title">' + (ko ? '본선 대진표' : 'Main bracket') + '</span>' +
-        '<span class="cup-fold-meta">' + (ko ? '32강 ~ 결승' : 'Round of 32 – Final') + '</span>' +
+        '<span class="cup-fold-meta">' + (isMmbelwaDraw ? (ko ? '16강 ~ 결승' : 'Round of 16 – Final') : (ko ? '32강 ~ 결승' : 'Round of 32 – Final')) + '</span>' +
         '<span class="cup-fold-toggle"><span class="is-closed">' + (ko ? '펼쳐보기' : 'Show') + '</span><span class="is-open">' + (ko ? '접기' : 'Hide') + '</span></span></summary>' +
         '<div class="cup-fold-body">' + bracketHtml + '</div></details></div>'
       : '';
     let bracketPanel = mainBracketFold + regionalBracketHtml;
 
     const rounds = roundsList;
-    const isMmbelwaDraw = c.id === 'mmbelwaCup';
     const mmbelwaRanks = isMmbelwaDraw ? mmbelwaRankIndex(c) : null;
     const mmbelwaFeeders = new Map(isMmbelwaDraw ? rounds.filter(r=>r.labelEn==='Round 1'||r.labelEn==='Play-off Round 1').flatMap(r=>r.matches.map((m,i)=>[m.id,{m,i,playoff:r.labelEn==='Play-off Round 1'}])) : []);
     const drawTeamHtml = (m, side) => {
@@ -2181,6 +2190,7 @@
       });
     }
     const regionalDrawHtml = isMmbelwaDraw ? cupMmbelwaDrawHtml(c, bracketTiers, mmbelwaRanks) : cupRegionalDrawHtml(c, bracketTiers);
+    if (isMmbelwaDraw) bracketPanel += '<h3 class="cup-round-title">' + (ko ? '지역 라운드 예선 대진표' : 'Regional league qualifier bracket') + '</h3>';
     if (regionalDrawHtml) {
       if (cupRegionalView !== 'table') cupRegionalView = 'bracket';
       const tgl = function (v, label) {
