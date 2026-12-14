@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/deploy-utd-worker.yml'
       - 'automation/scorer-approval/wrangler.toml'
+      - 'automation/mmbelwa-sync/worker-result-dispatch.mjs'
 permissions:
   contents: read
 concurrency:
