@@ -23559,7 +23559,16 @@
     const teamPanel = ([nameEn, name], side) => `<div class="fixture-info-side fixture-info-${side}">
       ${crest(nameEn, name)}<span class="fixture-info-side-name">${escapeHtml(name)}</span>
     </div>`;
-    const friendlyLineup = friendly && match.startingXISource?.sameStartersConfirmed ? announcedStartingXIHtml(match.startingXISource, true) : '';
+    const friendlySource = friendly && match.startingXISource?.sameStartersConfirmed && Array.isArray(match.startingXISource.starters) && match.startingXISource.starters.length === 11 ? match.startingXISource : null;
+    const friendlyLineup = friendlySource ? {
+      ...friendlySource,
+      starters: friendlySource.starters.map(p => ({ ...p, goals: friendlyGoals.filter(g => g.number === p.number).map(g => String(g.minute)), assists: [] })),
+      subsIn: [], subsUnused: [], officialOnly: true, hasSubsIn: false, hasSubsUnused: false
+    } : null;
+    if (friendly) {
+      currentMatchDetailLineup = friendlyLineup;
+      currentMatchDetailAway = match.venueType === 'away';
+    }
     const body = document.getElementById('matchDetailBody');
     body.innerHTML = `
       ${cupLineup}
@@ -23575,18 +23584,28 @@
           ${teamPanel(teams[1], 'away')}
         </div>
         ${info.length ? `<dl class="fixture-info-meta">${info.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>` : ''}
-        ${friendlyGoals.length ? `<div class="fixture-info-goals"><h3>${isKorean ? '치주물루 득점 기록' : 'Chizumulu goal timeline'}</h3><div class="nmc-feed-list">${friendlyGoals.map(g => `<div class="nmc-feed-row"><span class="nmc-feed-time">${escapeHtml(String(g.minute))}′</span><span class="nmc-feed-text">⚽ ${escapeHtml(isKorean ? g.nameKo : g.nameEn)}${g.penalty ? ' (PK)' : ''}</span></div>`).join('')}</div><p class="club-comp-note">${isKorean ? '상대 득점자 및 도움 미확인 · 공식전 통계 제외' : 'Opposition scorer and assists unconfirmed · excluded from official stats'}</p></div>` : ''}
+        ${friendlyGoals.length ? `<div class="fixture-info-goals"><h3>${isKorean ? '득점자' : 'Scorers'}</h3>${friendlyGoals.map(g => `<div class="fixture-info-goal-row"><span>${escapeHtml(String(g.minute))}′</span><div><b>⚽ ${escapeHtml(isKorean ? g.nameKo : g.nameEn)}${g.penalty ? ' (PK)' : ''}</b></div></div>`).join('')}<p class="club-comp-note">${isKorean ? '상대 득점자 및 도움 미확인 · 공식전 통계 제외' : 'Opposition scorer and assists unconfirmed · excluded from official stats'}</p></div>` : ''}
         ${goals.length ? `<div class="fixture-info-goals"><h3>${isKorean ? '득점자' : 'Scorers'}</h3>${goals.map(([nameEn, name, scorers]) => `<div class="fixture-info-goal-row">${crest(nameEn, name)}<div><b>${escapeHtml(name)}</b><p>${renderScorerNamesHtml(scorers, isKorean)}</p></div></div>`).join('')}</div>` : ''}
         ${cupFeed.length?'<div class="fixture-info-goals"><h3>'+(isKorean?'경기 진행 소식':'Match updates')+'</h3><div class="nmc-feed-list">'+cupFeed.map(r=>'<div class="nmc-feed-row"><span class="nmc-feed-time">'+escapeHtml(r.t)+'</span><span class="nmc-feed-text">'+r.icon+' '+escapeHtml(r.text)+'</span></div>').join('')+'</div></div>':''}
         ${preview}
-        ${!friendly && (teamLinks.length === 2 || friendlyEvidence || knownLineup) ? `<div class="fixture-info-actions">
-          ${teamLinks.length === 2 || friendlyEvidence ? `<button type="button" class="rmd-act-btn fixture-info-compare" data-fixture-action="compare" aria-haspopup="dialog">${isKorean ? '전적 비교' : 'Compare teams'}</button>` : ''}
+        ${((!friendly && (teamLinks.length === 2 || friendlyEvidence || knownLineup)) || friendlyLineup) ? `<div class="fixture-info-actions">
+          ${!friendly && (teamLinks.length === 2 || friendlyEvidence) ? `<button type="button" class="rmd-act-btn fixture-info-compare" data-fixture-action="compare" aria-haspopup="dialog">${isKorean ? '전적 비교' : 'Compare teams'}</button>` : ''}
           ${knownLineup ? `<button type="button" class="rmd-act-btn" data-fixture-action="lineup">${isKorean ? '라인업·상세 기록' : 'Lineup and match report'}</button>` : ''}
+          ${friendlyLineup ? `<button type="button" class="rmd-act-btn" data-fixture-action="friendly-detail" aria-controls="friendlyMatchDetail" aria-expanded="false">${isKorean ? '상세보기' : 'Match details'}</button>` : ''}
         </div>` : ''}
         ${teamLinks.length ? `<div class="fixture-info-teams" role="group" aria-label="${isKorean ? '구단 정보' : 'Club information'}">${teamLinks.map(([nameEn, name]) =>
           `<button type="button" class="rmd-act-btn" data-fixture-team="${escapeHtml(nameEn)}" aria-label="${escapeHtml(isKorean ? name + ' 구단 정보' : name + ' club information')}"><span>${escapeHtml(name)}</span><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}
       </section>
-      ${friendlyLineup}`;
+      ${friendlyLineup ? `<section id="friendlyMatchDetail" class="cup-match-lineup" hidden><div class="lineup-formation-tag">${escapeHtml(friendlyLineup.formation || '')} · ${isKorean ? '선발 확인' : 'Confirmed starters'}</div>${renderMatchLineupLayout(friendlyLineup, `<p class="mcenter-note">${isKorean ? '이번 친선경기 한정 · 교체 기록 및 도움 미확인 · 공식전 통계 제외' : 'This friendly only · substitutions and assists unconfirmed · excluded from official stats'}</p>`)}</section>` : ''}
+    `;
+    body.querySelector('[data-fixture-action="friendly-detail"]')?.addEventListener('click', event => {
+      const panel = body.querySelector('#friendlyMatchDetail');
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+      event.currentTarget.textContent = panel.hidden ? (isKorean ? '상세보기' : 'Match details') : (isKorean ? '접기' : 'Collapse details');
+      if (!panel.hidden) panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
     body.querySelector('[data-fixture-action="compare"]')?.addEventListener('click', () => {
       matchCompareFromFixture = true;
       openMatchCompareModal(match.homeEn, match.homeKo, match.awayEn, match.awayKo, match.roundKey,
