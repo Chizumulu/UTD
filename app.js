@@ -23588,6 +23588,11 @@
         ${friendlyGoals.length ? `<div class="fixture-info-goals"><h3>${isKorean ? '득점자' : 'Scorers'}</h3>${friendlyGoals.map(g => `<div class="fixture-info-goal-row"><span>${escapeHtml(String(g.minute))}′</span><div><b>⚽ ${escapeHtml(isKorean ? g.nameKo : g.nameEn)}${g.penalty ? ' (PK)' : ''}</b></div></div>`).join('')}<p class="club-comp-note">${isKorean ? '상대 득점자 및 도움 미확인 · 공식전 통계 제외' : 'Opposition scorer and assists unconfirmed · excluded from official stats'}</p></div>` : ''}
         ${goals.length ? `<div class="fixture-info-goals"><h3>${isKorean ? '득점자' : 'Scorers'}</h3>${goals.map(([nameEn, name, scorers]) => `<div class="fixture-info-goal-row">${crest(nameEn, name)}<div><b>${escapeHtml(name)}</b><p>${renderScorerNamesHtml(scorers, isKorean)}</p></div></div>`).join('')}</div>` : ''}
         ${cupFeed.length?'<div class="fixture-info-goals"><h3>'+(isKorean?'경기 진행 소식':'Match updates')+'</h3><div class="nmc-feed-list">'+cupFeed.map(r=>'<div class="nmc-feed-row"><span class="nmc-feed-time">'+escapeHtml(r.t)+'</span><span class="nmc-feed-text">'+r.icon+' '+escapeHtml(r.text)+'</span></div>').join('')+'</div></div>':''}
+        ${friendlySource ? `<section class="fixture-info-goals fixture-info-starting-xi"><h3>${isKorean ? '선발 라인업 (STARTING XI)' : 'Starting XI'} <small>${escapeHtml(friendlySource.formation || '')}</small></h3><ul class="fixture-info-xi-list">${friendlySource.starters.map(p => {
+          const sq = nmpLookupPlayer(p);
+          const name = isKorean ? p.nameKo : (p.nameEn || sq?.nameEn || p.nameKo);
+          return `<li><span class="fixture-info-xi-number">${escapeHtml(String(p.number))}</span><span>${escapeHtml(name)}${p.captain ? ' (C)' : ''}</span><small>${escapeHtml(p.pos || '')}</small></li>`;
+        }).join('')}</ul><p class="club-comp-note">${isKorean ? '선발 11명 확인 · 교체 기록 미확인' : 'Confirmed starting XI · substitutions unconfirmed'}</p></section>` : ''}
         ${preview}
         ${((!friendly && (teamLinks.length === 2 || friendlyEvidence || knownLineup)) || friendlyLineup) ? `<div class="fixture-info-actions">
           ${!friendly && (teamLinks.length === 2 || friendlyEvidence) ? `<button type="button" class="rmd-act-btn fixture-info-compare" data-fixture-action="compare" aria-haspopup="dialog">${isKorean ? '전적 비교' : 'Compare teams'}</button>` : ''}
