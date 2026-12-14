@@ -5812,6 +5812,16 @@
         cupFixture: { cup, round, match: m }
       });
     })));
+    if (typeof CLUB_FRIENDLIES !== 'undefined') for (const m of CLUB_FRIENDLIES) {
+      if (!m?.home || !m.away || m.postponed || m.cancelled || m.canceled || ![m.homeScore,m.awayScore].every(v=>Number.isSafeInteger(v)&&v>=0)) continue;
+      const home = isMyTeamName(m.home,m.homeKo);
+      if (!home && !isMyTeamName(m.away,m.awayKo)) continue;
+      const key = 'friendly:' + (m.id || JSON.stringify([m.home,m.away,m.date,m.time]));
+      if (seen.has(key)) continue; seen.add(key);
+      const oppEn = home ? m.away : m.home, oppKo = (home ? m.awayKo : m.homeKo) || oppEn;
+      const myGoals = home ? m.homeScore : m.awayScore, oppGoals = home ? m.awayScore : m.homeScore;
+      out.push({ comp:'friendly', oppEn, oppKo, oppLogo:cupLogoSrc(oppEn), kickoffDate:m.date, kickoffTime:m.time, myGoals, oppGoals, result:myGoals>oppGoals?'W':myGoals<oppGoals?'L':'D', friendlyFixture:m });
+    }
     return out.sort(compareMatchKickoff).slice(-n);
   }
 
@@ -6484,13 +6494,15 @@
         const cupLabel = isKorean ? m.cupLabelKo : m.cupLabelEn;
         const cupRound = isKorean ? m.cupRoundKo : m.cupRoundEn;
         const shortRound = String(cupRound || '').replace(/(\d+)\s*라운드/g, '$1R').replace(/\bRound\s+(\d+)\b/gi, 'R$1');
-        const weekTxt = isCup ? [cupLabel, shortRound].filter(Boolean).join(' · ') : (isKorean ? wkKo(m.weekNum) : wkEn(m.weekNum, 'WK', ''));
+        const weekTxt = m.comp === 'friendly' ? (isKorean ? '친선경기' : 'Friendly') : isCup ? [cupLabel, shortRound].filter(Boolean).join(' · ') : (isKorean ? wkKo(m.weekNum) : wkEn(m.weekNum, 'WK', ''));
         const scoreText = m.myGoals == null || m.oppGoals == null ? '–' : m.myGoals + '-' + m.oppGoals;
         const pkText = m.penalty ? 'PK ' + m.penalty.join('-') : '';
         // 리그는 기존 라인업 조건을 유지하고, 컵은 공식 결과 상세를 공통 모달에서 엽니다.
         const canOpen = !!(m.roundKey && isMatchDetailAvailable(m.roundKey, m.oppKo, m.forfeit));
         const detailHint = isKorean ? '경기 상세보기' : 'Match details';
-        const openAttrs = isCup
+        const openAttrs = m.comp === 'friendly'
+          ? ` is-clickable" role="button" tabindex="0" title="${detailHint}" aria-label="${escapeHtml(oppName + ' ' + scoreText + ' ' + detailHint)}" data-home-recent-friendly="${recent.indexOf(m)}`
+          : isCup
           ? ` is-clickable" role="button" tabindex="0" title="${detailHint}" aria-label="${escapeHtml(oppName + ' ' + scoreText + ' ' + detailHint)}" data-home-recent-cup="${recent.indexOf(m)}`
           : canOpen
           ? ` is-clickable" role="button" tabindex="0" title="${detailHint}" aria-label="${oppName} ${m.myGoals}-${m.oppGoals} ${detailHint}" onclick="openMatchDetail('${m.roundKey}', ${roundKeyPos(m.roundKey)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMatchDetail('${m.roundKey}', ${roundKeyPos(m.roundKey)});}`
@@ -6513,6 +6525,13 @@
         el.addEventListener('keydown', event => {
           if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); }
         });
+      });
+      recentEl.querySelectorAll('[data-home-recent-friendly]').forEach(el => {
+        const f = recent[Number(el.dataset.homeRecentFriendly)]?.friendlyFixture;
+        if (!f) return;
+        const open = () => openFriendlyLinkedFixture(f);
+        el.addEventListener('click', open);
+        el.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
       });
       animateEntranceIn(recentEl, '.home-match-item');
     }
