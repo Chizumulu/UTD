@@ -22767,7 +22767,7 @@
     });
     (lineup.announcedBench || []).forEach(p => benchRaw.push({
       key: p.statKey || p.number, number: p.number, sq: lookup(p), pos: p.pos,
-      name: nameOf(p), used: false
+      name: nameOf(p), used: !!(p.goals || []).length, goalN: (p.goals || []).length
     }));
     const benchRows = benchRaw.map(b => ({
       ...b, group: (b.sq && b.sq.position) || groupOfPos(b.pos || '')
@@ -23398,7 +23398,7 @@
       awayEn: m.away, awayKo: m.awayKo || m.away,
       kickoffDate: m.date, kickoffTime: m.time, venueKo: m.venueKo, venueEn: m.venueEn,
       homeScore: m.homeScore, awayScore: m.awayScore, venueType: m.venueType,
-      startingXISource: m.startingXISource, friendlyGoals: m.goals, scorersHome: m.scorersHome, scorersAway: m.scorersAway
+      startingXISource: m.startingXISource, friendlyBench: m.bench || [], friendlyGoals: m.goals, scorersHome: m.scorersHome, scorersAway: m.scorersAway
     };
     setActiveMatchPath(null);
     renderLinkedFixtureSummary();
@@ -23616,6 +23616,7 @@
     const friendlyLineup = friendlySource ? {
       ...friendlySource,
       starters: friendlySource.starters.map(p => ({ ...p, nameEn: p.nameEn || nmpLookupPlayer(p)?.nameEn || p.nameKo, goals: friendlyGoals.filter(g => g.number === p.number).map(g => String(g.minute)) })),
+      announcedBench: (match.friendlyBench || []).map(p => ({...p, goals: friendlyGoals.filter(g => g.number === p.number).map(g => String(g.minute))})),
       subsIn: [], subsUnused: [], officialOnly: true, cupRecord: true, hasSubsIn: false, hasSubsUnused: false
     } : null;
     if (friendly) {
@@ -23634,7 +23635,7 @@
         const result = ownScore + ' : ' + opponentScore;
         const goalsHtml = friendlyGoals.length ? '<div class="match-goals-section"><div class="lineup-subs-title">' + (isKorean ? '득점자' : 'Scorers') + '</div><ul class="match-goals-panel">' + friendlyGoals.map(g =>
           '<li class="mgp-row"><div class="mgp-line mgp-scorer"><span class="mgp-lbl">' + escapeHtml(String(g.minute)) + '′</span><span class="mgp-name lineup-squad-link" data-player-number="' + escapeHtml(String(g.number)) + '">' + escapeHtml(isKorean ? g.nameKo : g.nameEn) + (g.penalty ? ' (PK)' : '') + '</span></div></li>').join('') + '</ul></div>' : '';
-        const summary = '<div class="lineup-history-section"><div class="lineup-subs-title">' + (isKorean ? '경기 결과' : 'Match result') + '</div><div class="h2h-card"><div class="h2h-comp">' + escapeHtml(linkedFixtureHeading(match)) + '</div><div class="fixture-info-hero">' + teamPanel(teams[0], 'home') + '<div class="fixture-info-score"><strong>' + escapeHtml(scoreText) + '</strong></div>' + teamPanel(teams[1], 'away') + '</div>' + info.map(([label,value]) => '<p class="mcenter-note">' + label + ' · ' + value + '</p>').join('') + '</div></div>';
+        const summary = '<div class="lineup-history-section"><div class="lineup-subs-title">' + (isKorean ? '경기 결과' : 'Match result') + '</div><div class="h2h-card"><div class="h2h-comp">' + escapeHtml(linkedFixtureHeading(match)) + '</div><div class="friendly-result-scoreboard" style="display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;text-align:center;margin:8px 0">' + teams.map(([en,name],i) => '<div style="min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;overflow-wrap:anywhere">' + crest(en,name) + '<span>' + escapeHtml(name) + '</span></div>' + (i===0 ? '<strong style="font-size:20px;white-space:nowrap">' + escapeHtml(scoreText) + '</strong>' : '')).join('') + '</div>' + info.map(([label,value]) => '<p class="mcenter-note">' + label + ' · ' + value + '</p>').join('') + '</div></div>';
         let historyHtml = '';
         try {
           const prior = getPastSeasonMeetingsForMatch(match.homeEn, match.homeKo, match.awayEn, match.awayKo, null, match.kickoffDate);
@@ -23642,7 +23643,7 @@
         } catch (error) {
           console.warn('Friendly previous meetings unavailable', error);
         }
-        const details = renderMatchLineupLayout(friendlyLineup, summary + goalsHtml +
+        const details = renderMatchLineupLayout(friendlyLineup, summary + goalsHtml + announcedBenchHtml({bench:friendlyLineup.announcedBench}) +
           '<p class="mcenter-note">' + (isKorean ? '선발 11명 확인 · 교체 기록 및 도움 미확인 · 공식전 통계 제외' : 'Confirmed starting XI · substitutions and assists unconfirmed · excluded from official stats') + '</p>' +
           historyHtml);
         document.getElementById('matchDetailTitle').textContent = linkedFixtureHeading(match) + ' vs ' + opponent + ' (' + result + ' ' + outcome + ')';
