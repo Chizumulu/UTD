@@ -12793,7 +12793,12 @@
     const keyOf = p => former.includes(p) ? 'F' + p.number : String(p.number);
     const totalsOf = p => {
       const key = keyOf(p), l = squadPlayerStats[key] || {}, c = cup[key] || {};
-      return { g: (l.goals || 0) + (c.goals || 0), a: (l.assists || 0) + (c.assists || 0) };
+      const friendlyGoals = total && !former.includes(p) && typeof CLUB_FRIENDLIES !== 'undefined'
+        ? CLUB_FRIENDLIES.reduce((sum, m) => {
+          if (!m || m.cancelled || m.canceled || m.postponed || !Number.isInteger(m.homeScore) || !Number.isInteger(m.awayScore) || (!isMyTeamName(m.home,m.homeKo) && !isMyTeamName(m.away,m.awayKo))) return sum;
+          return sum + (m.goals || []).filter(g => g.number === p.number && g.nameKo === p.nameKo).length;
+        }, 0) : 0;
+      return { g: (l.goals || 0) + (c.goals || 0) + friendlyGoals, a: (l.assists || 0) + (c.assists || 0) };
     };
     const rows = players.map(p => {
       const {g, a} = totalsOf(p);
@@ -12863,8 +12868,8 @@
     }).join('');
 
     const titleKo = '10-10 클럽', titleEn = '10-10 Club';
-    const noteKo = total ? '리그 + FA컵 + 음벨와컵 · 등록된 득점·도움 합산 기준' : `골 + 도움을 모두 채운 선수 · 시즌 ${CLUB_SEASON_GAMES}경기 중 ${played}경기 치렀어요`;
-    const noteEn = total ? 'League + FA Cup + Mmbelwa Cup · recorded goals and assists combined' : `Goals + assists, both reached · ${played} of ${CLUB_SEASON_GAMES} games played`;
+    const noteKo = total ? '리그 + FA컵 + 음벨와컵 + 친선 · 확인된 득점·도움 합산 (친선 도움 미확인)' : `골 + 도움을 모두 채운 선수 · 시즌 ${CLUB_SEASON_GAMES}경기 중 ${played}경기 치렀어요`;
+    const noteEn = total ? 'League + FA Cup + Mmbelwa Cup + friendlies · confirmed goals and assists (friendly assists unconfirmed)' : `Goals + assists, both reached · ${played} of ${CLUB_SEASON_GAMES} games played`;
     return `
       <div class="ti-card ti-club-card">
         <div class="ti-card-title lbl" data-en="${titleEn}" data-ko="${titleKo}">${isKorean ? titleKo : titleEn}</div>
