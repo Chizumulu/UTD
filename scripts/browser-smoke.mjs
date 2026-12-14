@@ -2687,7 +2687,7 @@ try{
     const button='#teamInfoResultsTab [data-cup-league-action="friendly-info"]';
     await visible(p,button);
     await clickPastNewsNotice(p,button);
-    await visible(p,'#matchDetailModal .match-detail-layout');
+    await visible(p,'#matchDetailModal .match-detail-left');
     const modal=p.locator('#matchDetailModal');
     const pitch=modal.locator('[data-lineup-mode="pitch"]');
     await pitch.click();
