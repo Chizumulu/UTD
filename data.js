@@ -6862,8 +6862,8 @@ const cupTournaments = [
     chipKo: '음벨와컵', chipEn: "M'mbelwa Cup",
     status: 'upcoming',
     registeredTeamCount: 41,
-    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회로, 2026년 12월 5~8일에 개막 일정이 예정돼 있어요. 북부지역 청소년들이 축구 재능을 펼칠 기회를 마련하는 것이 주된 목적이며, 잉코시 야 마코시 음벨와 5세가 K50M 규모로 후원해요. 등록 팀은 총 41팀으로 알려졌어요. 플레이오프 1·2R과 지역 1라운드·확정 지역 2라운드 8경기를 표시해요. 전달받은 대회 방식에 따르면 3·4부 리그 라운드 통과 9팀과 별도 지역 예선 통과 7팀이 본선 16강에 진출해요. 이후 본선 8강, 본선 4강, 본선 결승 순으로 진행되며 본선 대진은 발표 전까지 미정이에요. 플레이오프 1R은 기존 복합 상대 표기를 선행 경기로 해석했으며 발표된 날짜와 경기장을 반영했어요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
-    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), with opening fixtures scheduled for 5–8 December 2026. It aims to provide young people in the Northern Region with a platform to showcase their football talents and is sponsored by Inkosi ya Makhosi M\'mbelwa V to the tune of K50M. A total of 41 teams have reportedly registered. Play-off Rounds 1 and 2, Regional Round 1 and eight confirmed Regional Round 2 ties are shown. Under the reported format, nine teams from the tier 3/4 league rounds and seven from separate district qualifiers advance to the main Round of 16, followed by the main quarter-finals, semi-finals and final. The main draw is pending. Play-off Round 1 interprets the composite opponent as a feeder match; the supplied date and venue are reflected. Remaining ties and dates will be added once confirmed.',
+    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회로, 2026년 12월 5~8일에 개막 일정이 예정돼 있어요. 북부지역 청소년들이 축구 재능을 펼칠 기회를 마련하는 것이 주된 목적이며, 잉코시 야 마코시 음벨와 5세가 K50M 규모로 후원해요. 등록 팀은 총 41팀으로 알려졌어요. 플레이오프 1·2R과 지역 1라운드·확정 지역 2라운드 8경기를 표시해요. 전달받은 대회 방식에 따르면 3·4부 리그 라운드 통과 9팀과 별도 지역 예선 통과 7팀(치티파·카롱가·음주주·룸피·음짐바·은카타베이·리코마에서 각 1팀)이 본선 16강에 진출해요. 이후 본선 8강, 본선 4강, 본선 결승 순으로 진행되며 본선 대진은 발표 전까지 미정이에요. 플레이오프 1R은 기존 복합 상대 표기를 선행 경기로 해석했으며 발표된 날짜와 경기장을 반영했어요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
+    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), with opening fixtures scheduled for 5–8 December 2026. It aims to provide young people in the Northern Region with a platform to showcase their football talents and is sponsored by Inkosi ya Makhosi M\'mbelwa V to the tune of K50M. A total of 41 teams have reportedly registered. Play-off Rounds 1 and 2, Regional Round 1 and eight confirmed Regional Round 2 ties are shown. Under the reported format, nine teams from the tier 3/4 league rounds and seven from separate district qualifiers (one each from Chitipa, Karonga, Mzuzu, Rumphi, Mzimba, Nkhata Bay and Likoma) advance to the main Round of 16, followed by the main quarter-finals, semi-finals and final. The main draw is pending. Play-off Round 1 interprets the composite opponent as a feeder match; the supplied date and venue are reflected. Remaining ties and dates will be added once confirmed.',
     infoKo: [
       ['주최', 'NRFA (북부 지역 축구협회)'],
       ['개최 기간', '2026년 12월 5~8일 (개막 일정)'],
@@ -6872,6 +6872,15 @@ const cupTournaments = [
       ['후원 규모 (상금과 별도)', [{ tag: '후원', name: '전체 대회 후원 규모', meta: 'K50M' }]],
       ['등록 팀 수', '총 41팀 (발표 기준)'],
       ['본선 진출 방식', '3·4부 리그 라운드 9팀 + 별도 지역 예선 7팀 = 본선 16강 (전달받은 방식)'],
+      ['별도 지역 예선 진출권 (7팀)', [
+        { tag: '예선', name: '치티파', sub: '진출팀 미정', meta: '1팀' },
+        { tag: '예선', name: '카롱가', sub: '진출팀 미정', meta: '1팀' },
+        { tag: '예선', name: '음주주', sub: '진출팀 미정', meta: '1팀' },
+        { tag: '예선', name: '룸피', sub: '진출팀 미정', meta: '1팀' },
+        { tag: '예선', name: '음짐바', sub: '진출팀 미정', meta: '1팀' },
+        { tag: '예선', name: '은카타베이', sub: '진출팀 미정', meta: '1팀' },
+        { tag: '예선', name: '리코마', sub: '진출팀 미정', meta: '1팀' }
+      ]],
       ['본선 진행', '본선 16강 → 본선 8강 → 본선 4강 → 본선 결승 (대진 미정)'],
       ['참가 팀', [
         { tag: '등록', name: '실제 등록팀', meta: '41팀', hl: true },
@@ -6888,6 +6897,15 @@ const cupTournaments = [
       ['Sponsorship (separate from prize money)', [{ tag: 'Sponsor', name: 'Total tournament sponsorship', meta: 'K50M' }]],
       ['Registered teams', '41 teams (reported)'],
       ['Main draw qualification', '9 from tier 3/4 league rounds + 7 from separate district qualifiers = main Round of 16 (reported format)'],
+      ['District qualifier slots (7 teams)', [
+        { tag: 'Qualifier', name: 'Chitipa', sub: 'Qualifier TBD', meta: '1 team' },
+        { tag: 'Qualifier', name: 'Karonga', sub: 'Qualifier TBD', meta: '1 team' },
+        { tag: 'Qualifier', name: 'Mzuzu', sub: 'Qualifier TBD', meta: '1 team' },
+        { tag: 'Qualifier', name: 'Rumphi', sub: 'Qualifier TBD', meta: '1 team' },
+        { tag: 'Qualifier', name: 'Mzimba', sub: 'Qualifier TBD', meta: '1 team' },
+        { tag: 'Qualifier', name: 'Nkhata Bay', sub: 'Qualifier TBD', meta: '1 team' },
+        { tag: 'Qualifier', name: 'Likoma', sub: 'Qualifier TBD', meta: '1 team' }
+      ]],
       ['Main draw stages', 'Main Round of 16 → Main quarter-finals → Main semi-finals → Main final (draw pending)'],
       ['Teams', [
         { tag: 'Registered', name: 'Actual registrations', meta: '41 teams', hl: true },
