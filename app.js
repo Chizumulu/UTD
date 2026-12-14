@@ -23585,10 +23585,16 @@
         const goalsHtml = friendlyGoals.length ? '<div class="match-goals-section"><div class="lineup-subs-title">' + (isKorean ? '득점자' : 'Scorers') + '</div><ul class="match-goals-panel">' + friendlyGoals.map(g =>
           '<li class="mgp-row"><div class="mgp-line mgp-scorer"><span class="mgp-lbl">' + escapeHtml(String(g.minute)) + '′</span><span class="mgp-name lineup-squad-link" data-player-number="' + escapeHtml(String(g.number)) + '">' + escapeHtml(isKorean ? g.nameKo : g.nameEn) + (g.penalty ? ' (PK)' : '') + '</span></div></li>').join('') + '</ul></div>' : '';
         const summary = '<div class="lineup-history-section"><div class="lineup-subs-title">' + (isKorean ? '경기 결과' : 'Match result') + '</div><div class="h2h-card"><div class="h2h-comp">' + escapeHtml(linkedFixtureHeading(match)) + '</div><div class="h2h-score">' + escapeHtml(result) + '</div><div class="h2h-result">' + escapeHtml(opponent) + '</div>' + info.map(([label,value]) => '<p class="mcenter-note">' + label + ' · ' + value + '</p>').join('') + '</div></div>';
-        const prior = getPastSeasonMeetingsForMatch(match.homeEn, match.homeKo, match.awayEn, match.awayKo, null, match.kickoffDate);
+        let historyHtml = '';
+        try {
+          const prior = getPastSeasonMeetingsForMatch(match.homeEn, match.homeKo, match.awayEn, match.awayKo, null, match.kickoffDate);
+          historyHtml = priorMeetingsSectionHtml(prior, true);
+        } catch (error) {
+          console.warn('Friendly previous meetings unavailable', error);
+        }
         const details = renderMatchLineupLayout(friendlyLineup, summary + goalsHtml +
           '<p class="mcenter-note">' + (isKorean ? '선발 11명 확인 · 교체 기록 및 도움 미확인 · 공식전 통계 제외' : 'Confirmed starting XI · substitutions and assists unconfirmed · excluded from official stats') + '</p>' +
-          priorMeetingsSectionHtml(prior, true));
+          historyHtml);
         document.getElementById('matchDetailTitle').textContent = linkedFixtureHeading(match) + ' vs ' + opponent + ' (' + result + ' ' + outcome + ')';
         body.innerHTML = '<div class="lineup-formation-tag">' + escapeHtml(friendlyLineup.formation || '') + '</div>' + details;
         return;
