@@ -8209,7 +8209,7 @@
     filter.setAttribute('role', 'group');
     filter.setAttribute('aria-label', isKorean ? '집계 대회' : 'Competition scope');
     if (!filter.children.length) {
-      filter.innerHTML = [['league', '리그', 'League'], ['cup', '컵', 'Cup'], ['total', '토탈', 'Total']]
+      filter.innerHTML = [['league', '리그', 'League'], ['cup', '컵', 'Cup'], ...(id === 'teamAnalysisCompFilter' ? [['friendly', '친선', 'Friendly']] : []), ['total', '토탈', 'Total']]
         .map(([key, ko, en]) => `<button type="button" class="round-mode-chip lbl" data-comp="${key}"
           data-ko="${ko}" data-en="${en}"></button>`).join('');
     }
@@ -12429,11 +12429,25 @@
       return;
     }
     const scope = teamAnalysisCompetition;
-    const cupFixtures = scope === 'league' ? [] : collectClubCupFixtures();
+    const cupFixtures = ['cup', 'total'].includes(scope) ? collectClubCupFixtures() : [];
     const cupLineups = collectCupAnalysisLineups(cupFixtures, mine.team.nameEn);
+    const friendlies = ['friendly', 'total'].includes(scope) && typeof CLUB_FRIENDLIES !== 'undefined' ? CLUB_FRIENDLIES.filter(m => Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore) && !m.cancelled && !m.postponed && (m.home === mine.team.nameEn || m.away === mine.team.nameEn)) : [];
+    const friendlyResults = [];
+    for (const m of friendlies) {
+      const home = m.home === mine.team.nameEn, key = 'friendly:' + m.id;
+      const gf = home ? m.homeScore : m.awayScore, ga = home ? m.awayScore : m.homeScore;
+      const oppEn = home ? m.away : m.home, oppKo = (home ? m.awayKo : m.homeKo) || oppEn;
+      const labels = { ko: '친선경기', en: 'Friendly' };
+      cupFixtures.push({ key, labels, cupId: 'friendly', match: { homeEn:m.home, homeKo:m.homeKo || m.home, awayEn:m.away, awayKo:m.awayKo || m.away, homeScore:m.homeScore, awayScore:m.awayScore, kickoffDate:m.date, kickoffTime:m.time, venueType:m.venueType || 'unknown' } });
+      friendlyResults.push({ gf, ga, res:gf>ga?'W':gf<ga?'L':'D', date:m.date, oppEn, oppKo, isHome:m.venueType==='home'?true:m.venueType==='away'?false:null });
+      const source = m.startingXISource;
+      if (source?.sameStartersConfirmed && Array.isArray(source.starters) && source.starters.length === 11 && new Set(source.starters.map(p=>p.number)).size === 11) {
+        cupLineups[key] = { formation:source.formation, opponentKo:oppKo, starters:source.starters.map(p=>({...p, goals:(m.goals || []).filter(g=>g.number===p.number && g.nameKo===p.nameKo).map(g=>String(g.minute)), assists:[]})), subsIn:[], subsUnused:[], friendly:true };
+      }
+    }
     const cupLabels = new Map(cupFixtures.map(fixture => [fixture.key, fixture.labels]));
     const rankedTeams = getRankedTeams('all');
-    const opponents = new Map((scope === 'cup' ? [] : rankedTeams).map(team => [team.nameEn, team]));
+    const opponents = new Map((['cup','friendly'].includes(scope) ? [] : rankedTeams).map(team => [team.nameEn, team]));
     cupFixtures.forEach(({ match }) => {
       if (match.homeEn !== mine.team.nameEn && match.awayEn !== mine.team.nameEn) return;
       for (const [nameEn, nameKo] of [[match.homeEn, match.homeKo], [match.awayEn, match.awayKo]]) {
@@ -12446,11 +12460,11 @@
       rankedTeams,
       opponents: [...opponents.values()],
       competitionScope: scope,
-      scoreMarginHtml: renderClubScoreBreakdown(collectMyTeamResults(scope), 'margin'),
-      roundsData: scope === 'cup' ? {} : roundsData,
-      scheduledRounds: scope === 'cup' ? {} : scheduledRounds,
+      scoreMarginHtml: renderClubScoreBreakdown((scope === 'friendly' ? [] : collectMyTeamResults(scope)).concat(friendlyResults), 'margin'),
+      roundsData: ['cup','friendly'].includes(scope) ? {} : roundsData,
+      scheduledRounds: ['cup','friendly'].includes(scope) ? {} : scheduledRounds,
       cupFixtures,
-      matchLineups: scope === 'cup' ? cupLineups : { ...matchLineups, ...cupLineups },
+      matchLineups: ['cup','friendly'].includes(scope) ? cupLineups : { ...matchLineups, ...cupLineups },
       squadData: squadData,
       formerSquadData: (typeof formerSquadData !== 'undefined' && Array.isArray(formerSquadData)) ? formerSquadData : [],
       topScorers: scope === 'league' ? topScorersData : [],
@@ -12474,8 +12488,8 @@
     }
     try {
       ctx.scopeNote = scope === 'league' ? '' : `<p class="club-comp-note">${isKorean
-        ? '컵 경기 결과와 등록된 라인업을 반영해요. 상대 등급은 리그 순위를 참고해요.'
-        : 'Includes recorded cup results and lineups. Opponent tiers use league rank.'}</p>`;
+        ? (scope === 'cup' ? '컵 경기 결과와 등록된 라인업을 반영해요. 상대 등급은 리그 순위를 참고해요.' : '친선경기 결과와 확인된 선발을 포함해요. 친선 도움·교체 기록은 미확인이며, 상대 등급은 리그 순위를 참고해요.')
+        : (scope === 'cup' ? 'Includes recorded cup results and lineups. Opponent tiers use league rank.' : 'Includes friendly results and confirmed starters. Friendly assists and substitutions are unconfirmed; opponent tiers use league rank.')}</p>`;
       el.innerHTML = TeamAnalysis.render(ctx);
       TeamAnalysis.bind(el, ctx);
       teamAnalysisRendered = true;
