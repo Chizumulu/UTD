@@ -23842,7 +23842,9 @@
       const n = isKorean ? t.nameKo : t.nameEn;
       return n === full || n === short || n.startsWith(short + ' ');
     });
-    const logo = getTeamLogo(teamEn || (matches.length === 1 ? matches[0].nameEn : ''));
+    const extraAliases = { '카롱가 파이리츠': 'Karonga Pirates FC', '카롱가 파이리츠 FC': 'Karonga Pirates FC', 'Karonga Pirates': 'Karonga Pirates FC' };
+    const extraName = extraAliases[full] || (Object.prototype.hasOwnProperty.call(CUP_EXTRA_LOGO_SRC, full) ? full : '');
+    const logo = cupLogoSrc(teamEn || (matches.length === 1 ? matches[0].nameEn : extraName));
     return `<span class="mc-record-team" title="${escapeHtml(full)}">${logo ? `<img class="mc-record-crest" src="${escapeHtml(logo)}" alt="" loading="lazy">` : ""}<span>${escapeHtml(short)}${short !== full ? `<span class="mc-record-long">${escapeHtml(full.slice(short.length))}</span>` : ""}</span></span>`;
   }
 
@@ -24365,8 +24367,8 @@
       }, played ? 'compare_open_played' : 'compare_open_upcoming');
     }
 
-    const homeLogo = getTeamLogo(homeEn);
-    const awayLogo = getTeamLogo(awayEn);
+    const homeLogo = cupLogoSrc(homeEn);
+    const awayLogo = cupLogoSrc(awayEn);
     const homeName = isKorean ? homeKo : homeEn;
     const awayName = isKorean ? awayKo : awayEn;
     const rankTxt = (r) => r ? (isKorean ? `${r}위` : `#${r}`) : '-';
@@ -25254,7 +25256,7 @@
     const noteTxt = isKorean
       ? `※ 치주물루 기준 승·무·패 · 통산 득실 ${rec.goalsFor}득점 ${rec.goalsAgainst}실점 (${gdTxt})`
       : `※ W/D/L from Chizumulu's side · all-time goals ${rec.goalsFor} for, ${rec.goalsAgainst} against (${gdTxt})`;
-    return priorMeetingsSectionHtml({ list, allTime: true }) + `<p class="tc-note">${noteTxt}</p>`;
+    return priorMeetingsSectionHtml({ list, allTime: true }, true) + `<p class="tc-note">${noteTxt}</p>`;
   }
 
   function tcResultHtml(ranked, aEn, bEn) {
