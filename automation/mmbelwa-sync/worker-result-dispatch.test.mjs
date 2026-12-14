@@ -33,10 +33,13 @@ function harness(initialItems) {
     }} };
   const state = {items: initialItems, failure: null, apiGets: 0};
   const fetcher = async (url, options) => {
+    assert.notEqual(options.redirect, 'error', 'Worker-compatible redirect mode');
     if (url.startsWith('https://api.chizumulu.net/')) {
+      assert.equal(options.headers.authorization, undefined, 'public API never receives GitHub credentials');
       state.apiGets++;
       return Response.json({items: state.items});
     }
+    assert.equal(options.redirect, 'manual', 'GitHub redirects must never forward credentials');
     if (options.method === 'POST') {
       posts.push(JSON.parse(options.body));
       return new Response(null, {status: state.failure ?? 204});
@@ -94,4 +97,12 @@ test('cup switches isolate dispatches and raw shootout evidence changes the sign
   h.env.MMBELWA_RESULT_DISPATCH_ENABLED = 'false';
   await h.tick();
   assert.deepEqual(h.posts.map(p => p.event_type), ['fa-cup-results-observed']);
+});
+
+
+test('source failure reports only the safe diagnostic stage and never dispatches', async () => {
+  const h = harness([item(740)]);
+  const result = await dispatchCupResultsIfDue(h.env, {now, log: () => {}, fetcher: async () => { throw new Error('private upstream details'); }});
+  assert.deepEqual(result, {ok: false, reason: 'source_scan_failed', stage: 'source_fetch'});
+  assert.equal(h.posts.length, 0);
 });
