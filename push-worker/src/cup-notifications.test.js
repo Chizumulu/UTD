@@ -89,9 +89,9 @@ test('daily cap fails closed and leaves 20 percent reserve',()=>{
 test('published winner link confirms progression; no invented opponent or premature elimination',()=>{
  const raw=source.replace('"id":"mmbelwa-r1-14","home":','"id":"mmbelwa-r1-14","homeScore":1,"awayScore":1,"pso":"3:4","home":');
  const won=readCupFixtures(raw).find(x=>x.rawId===f.rawId);
- assert.equal(won.progression,'advanced');assert.equal(won.nextRound,'2라운드');
+ assert.equal(won.progression,'advanced');assert.equal(won.nextRound,'지역 2라운드');
  const result=cupPublishedFinal(won,now+2*HOUR);
- assert.match(cupNotification(won,result,'full_time').body,/2라운드 진출 확정/);
+ assert.match(cupNotification(won,result,'full_time').body,/지역 2라운드 진출 확정/);
  const lost=readCupFixtures(raw.replace('"pso":"3:4","home":"Chintheche United FC"','"pso":"4:3","home":"Chintheche United FC"')).find(x=>x.rawId===f.rawId);
  assert.equal(lost.winner,'home');assert.equal(lost.progression,null);
  const noLink=readCupFixtures(raw.replace('"awayWinnerOf":"mmbelwa-r1-14"','"awayWinnerOf":"unknown-fixture"')).find(x=>x.rawId===f.rawId);
