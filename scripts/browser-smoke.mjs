@@ -1410,7 +1410,7 @@ try{
      for(const item of [
       {id:'mmbelwa-playoff-1',match:'mmbelwa-playoff-r1',ko:'음벨와컵 · 플레이오프 1R',en:"M'mbelwa Cup · Play-off Round 1"},
       {id:'mmbelwa-playoff-2',match:'mmbelwa-playoff-1',ko:'음벨와컵 · 플레이오프 2R',en:"M'mbelwa Cup · Play-off Round 2"},
-      {id:'mmbelwa-r2',match:'mmbelwa-r2-6',ko:'음벨와컵 · 2라운드',en:"M'mbelwa Cup · Round 2"}
+      {id:'mmbelwa-r2',match:'mmbelwa-r2-6',ko:'음벨와컵 · 지역 2라운드',en:"M'mbelwa Cup · Round 2"}
      ]){
       await p.evaluate(id=>{
        const c=getCups().find(x=>x.id==='mmbelwaCup');
