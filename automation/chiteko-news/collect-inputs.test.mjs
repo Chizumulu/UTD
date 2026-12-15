@@ -87,9 +87,15 @@ test('verified revised Mmbelwa draw can retire only its undated, resultless plac
  const checkpoint=await base(retired);
  const next=await run(mock(),{checkpoint,clock});
  assert.equal(next.verifiedPreviousCommit,P);
+ const verifyAncestry=(a,b)=>a===P&&b===A;
+ const staged=prepare(checkpoint,{...next,verifyAncestry});
+ assert.equal(staged.sourceCommit,A);
+ assert.ok(!staged.ledger.snapshot.facts.some(f=>f.id==='mmbelwaCup:mmbelwa-r2-9'));
  const noReplacement=Buffer.from(current.replace(replacement,replacement.replace('2026-12-19','2026-12-20')));
  await assert.rejects(run(mock({bytes:noReplacement}),{checkpoint,clock}),/Previously accepted fixture missing/);
  for(const row of [{...retired,id:'other-retired'},{...retired,date:'2026-12-20'},{...retired,homeScore:1,awayScore:0}]){
-  await assert.rejects(run(mock(),{checkpoint:await base(row),clock}),/Previously accepted fixture missing/);
+  const blocked=await base(row);
+  await assert.rejects(run(mock(),{checkpoint:blocked,clock}),/Previously accepted fixture missing/);
+  assert.throws(()=>prepare(blocked,{...next,verifyAncestry}),/Missing previously accepted fixture/);
  }
 });
