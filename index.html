@@ -295,6 +295,38 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 }
 </style>
 
+<style id="utdForecastChangeStyles">
+#utdForecastChange{box-sizing:border-box;min-width:0;background:var(--color-surface);color:var(--color-text-darkest);border:1px solid var(--color-border-chip);border-radius:var(--radius-lg);box-shadow:var(--card-shadow);padding:clamp(14px,2vw,20px);font-variant-numeric:tabular-nums}
+#utdForecastChange .ufc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#utdForecastChange .ufc-head h3{margin:0;font-size:var(--fs-md);font-weight:700;line-height:1.4}
+#utdForecastChange .ufc-count{font-size:var(--fs-xs);font-weight:600;color:var(--color-text-muted)}
+#utdForecastChange .ufc-odds{display:flex;align-items:baseline;flex-wrap:wrap;gap:7px 10px;margin-top:12px}
+#utdForecastChange .ufc-before{font-size:var(--fs-xl);font-weight:600;color:var(--color-text-muted)}
+#utdForecastChange .ufc-arrow{font-size:var(--fs-md);color:var(--color-text-muted)}
+#utdForecastChange .ufc-after{font-size:clamp(1.65rem,3.1vw,2.15rem);line-height:1.15;font-weight:800;color:var(--color-brand-text)}
+#utdForecastChange .ufc-delta{font-size:var(--fs-xs);font-weight:700;white-space:nowrap;padding:4px 8px;border-radius:var(--radius-sm);background:var(--color-bg-stripe)}
+#utdForecastChange .ufc-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--color-bg-stripe);border-radius:var(--radius-md);margin-top:12px}
+#utdForecastChange .ufc-stat{min-width:0;padding:9px 12px;display:flex;flex-direction:column;gap:3px}
+#utdForecastChange .ufc-stat+.ufc-stat{border-inline-start:1px solid var(--color-border-chip)}
+#utdForecastChange .ufc-stat-label{font-size:var(--fs-xs);font-weight:600;color:var(--color-text-muted)}
+#utdForecastChange .ufc-stat strong{font-size:var(--fs-md);font-weight:700;overflow-wrap:anywhere}
+#utdForecastChange .ufc-detail{border-top:1px solid var(--color-border-chip);margin-top:12px}
+#utdForecastChange .ufc-detail summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;cursor:pointer;list-style:none;font-size:var(--fs-sm);font-weight:700;color:var(--color-text-darkest)}
+#utdForecastChange .ufc-detail summary::-webkit-details-marker{display:none}
+#utdForecastChange .ufc-detail summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-inline-end:5px;flex:none}
+#utdForecastChange .ufc-detail[open] summary::after{transform:rotate(225deg)}
+#utdForecastChange .ufc-detail summary:focus-visible{outline:2px solid var(--color-brand-text);outline-offset:2px;border-radius:4px}
+#utdForecastChange .ufc-list{list-style:none;margin:0;padding:0}
+#utdForecastChange .ufc-row{display:flex;align-items:center;gap:9px;padding:10px 0;border-top:1px solid var(--color-border-chip)}
+#utdForecastChange .ufc-row-text{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+#utdForecastChange .ufc-team{font-size:var(--fs-sm);font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+#utdForecastChange .ufc-meta,#utdForecastChange .ufc-note,#utdForecastChange .ufc-more{font-size:var(--fs-xs);color:var(--color-text-muted);line-height:1.5}
+#utdForecastChange .ufc-tag{flex:none;font-size:var(--fs-xs);font-weight:700;white-space:nowrap;padding:4px 7px;background:var(--color-bg-stripe);color:var(--color-text-muted);border-radius:var(--radius-sm)}
+#utdForecastChange .ufc-tag[data-kind="scheduled"],#utdForecastChange .ufc-tag[data-kind="result"]{color:var(--color-brand-text)}
+#utdForecastChange .ufc-note{margin:8px 0 0;padding:9px 10px;background:var(--color-bg-stripe);border-radius:var(--radius-sm)}
+#utdForecastChange .ufc-more{margin:8px 0 0}
+@media(max-width:480px){#utdForecastChange .ufc-stat{padding:8px 10px}#utdForecastChange .ufc-row{gap:6px}#utdForecastChange .ufc-odds{gap:6px 8px}}
+</style>
 <style id="utdPersonalExperienceStyles">
 #moreSheetModal.pe-ready .pe-body{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 #moreSheetModal.pe-ready .pe-scroll{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;-webkit-overflow-scrolling:touch}
@@ -2540,13 +2572,49 @@ document.addEventListener('DOMContentLoaded',function () {
   let panel=$('utdForecastChange');
   if(!change||!Number.isFinite(change.before)||!Number.isFinite(change.after)){panel?.remove();return;}
   if(!panel){panel=make('section','utd-forecast-change');panel.id='utdForecastChange';host.after(panel);}
-  const diff=change.after-change.before;
-  const messages=[tr('최근 데이터 변경 전후 승격 전망','Promotion outlook before/after latest data change'),change.before.toFixed(1)+'% → '+change.after.toFixed(1)+'% ('+(diff>0?'+':'')+diff.toFixed(1)+'%p)',tr('변경된 리그 데이터 '+change.count+'건'+(change.removed?' · 삭제 '+change.removed+'건':''),change.count+' league updates'+(change.removed?' · '+change.removed+' removed':''))];
-  if([change.rankBefore,change.rankAfter,change.ptsBefore,change.ptsAfter].every(Number.isFinite))messages.push(tr('순위 '+change.rankBefore+' → '+change.rankAfter+'위 · 승점 '+change.ptsBefore+' → '+change.ptsAfter,'Rank '+change.rankBefore+' → '+change.rankAfter+' · Points '+change.ptsBefore+' → '+change.ptsAfter));
-  for(const e of Array.isArray(change.updates)?change.updates:[])messages.push(lang()==='ko'?e.ko:e.en);
-  if(change.scheduleOnly)messages.push(tr('일정만 변경되었습니다. 최근 폼 반영 순서가 달라질 수 있으나 동일 대진의 난수 조건은 유지됩니다.','Schedule only: recent-form weights may change, while random streams stay fixed for unchanged fixtures.'));
-  messages.push(tr('함께 변경된 실제 데이터입니다. 경기별 확률 기여도는 별도 계산하지 않았습니다.','Observed input changes, not calculated per-match causal contributions.'));
-  const sig=JSON.stringify(messages);if(panel.dataset.signature!==sig){panel.dataset.signature=sig;panel.replaceChildren(...messages.map((m,i)=>make(i===0?'h3':i===1?'strong':'p','',m)));}
+  // Presentation only: retain the persisted forecast, comparison metric, and input signatures.
+  const diff=Number((change.after-change.before).toFixed(1));
+  const sig=JSON.stringify([lang(),change]);
+  if(panel.dataset.signature===sig)return;
+  const wasOpen=!!panel.querySelector('details[open]');
+  panel.dataset.signature=sig;
+  const head=make('div','ufc-head');
+  const heading=make('h3','',tr('최근 승격 전망 변화','Recent promotion outlook change'));heading.id='utdForecastChangeTitle';
+  panel.setAttribute('aria-labelledby',heading.id);
+  const updates=Array.isArray(change.updates)?change.updates:[];
+  const count=Number.isFinite(change.count)?change.count:updates.length,removed=Number.isFinite(change.removed)?change.removed:0;
+  head.append(heading,make('span','ufc-count',tr('데이터 변경 '+count+'건'+(removed?' · 삭제 '+removed+'건':''),count+' updates'+(removed?' · '+removed+' removed':''))));
+  const odds=make('div','ufc-odds');
+  odds.setAttribute('aria-label',tr('승격 확률 변화','Promotion chance change'));
+  const arrow=make('span','ufc-arrow','→');arrow.setAttribute('aria-hidden','true');
+  odds.append(make('span','ufc-before',change.before.toFixed(1)+'%'),arrow,make('strong','ufc-after',change.after.toFixed(1)+'%'),make('span','ufc-delta',(diff>0?'+':'')+diff.toFixed(1)+'%p'));
+  const stats=make('div','ufc-stats');
+  const addStat=(label,value)=>{const item=make('div','ufc-stat');item.append(make('span','ufc-stat-label',label),make('strong','',value));stats.append(item);};
+  if([change.rankBefore,change.rankAfter].every(Number.isFinite))addStat(tr('현재 순위','Current rank'),change.rankBefore===change.rankAfter?tr(change.rankAfter+'위 유지','#'+change.rankAfter+' unchanged'):tr(change.rankBefore+'위 → '+change.rankAfter+'위','#'+change.rankBefore+' → #'+change.rankAfter));
+  if([change.ptsBefore,change.ptsAfter].every(Number.isFinite))addStat(tr('현재 승점','Current points'),change.ptsBefore===change.ptsAfter?tr(change.ptsAfter+'점 유지',change.ptsAfter+' pts unchanged'):change.ptsBefore+' → '+change.ptsAfter);
+  const details=make('details','ufc-detail');details.open=wasOpen;
+  details.append(make('summary','',tr('변경 경기 및 반영 기준 보기','View changed fixtures and methodology')));
+  const list=make('ul','ufc-list');
+  for(const e of updates){
+   if(!e||typeof e!=='object')continue;
+   const raw=String((lang()==='ko'?e.ko:e.en)||'');
+   let parsed=[];try{const value=JSON.parse(e.sig);if(Array.isArray(value))parsed=value;}catch{}
+   const [date,time,postponed,cancelled,h,a,w]=parsed;
+   const scored=Number.isFinite(h)&&Number.isFinite(a);
+   const kind=scored||w?'result':cancelled?'cancelled':postponed?'postponed':date?'scheduled':'pending';
+   const label=({result:tr('결과','Result'),cancelled:tr('취소','Cancelled'),postponed:tr('연기','Postponed'),scheduled:tr('일정 확정','Scheduled'),pending:tr('일정 미정','Date TBD')})[kind];
+   let name=raw.split(' · ')[0];if(scored)name=name.replace(/\s+\d+:\d+$/,'');
+   const row=make('li','ufc-row'),body=make('div','ufc-row-text'),tag=make('span','ufc-tag',label);tag.dataset.kind=kind;
+   body.append(make('span','ufc-team',name));
+   if(scored)body.append(make('span','ufc-meta',h+' : '+a));
+   else if(kind==='scheduled')body.append(make('span','ufc-meta',[date,time].filter(Boolean).join(' ')+(time?' CAT':'')));
+   row.append(body,tag);list.append(row);
+  }
+  details.append(list);
+  if(count>updates.length)details.append(make('p','ufc-more',tr('주요 '+updates.length+'건 표시 · 외 '+(count-updates.length)+'건','Showing '+updates.length+' key updates · '+(count-updates.length)+' more')));
+  const note=change.scheduleOnly?tr('일정 재편성만 반영했습니다. 최근 폼 반영 순서는 달라질 수 있으며 동일 대진의 난수 조건은 유지됩니다.','Schedule-only changes may alter recent-form order; unchanged fixtures retain their random streams.')+' ':'';
+  details.append(make('p','ufc-note',note+tr('변경된 입력 데이터이며, 경기별 확률 기여도는 별도 계산하지 않았습니다.','These are observed input changes, not calculated per-match causal contributions.')));
+  panel.replaceChildren(head,odds,...(stats.childElementCount?[stats]:[]),details);
  }
  function refreshData(){
   try{const fixtures=snapshotFixtures();if(Object.keys(fixtures).length){ingest('fixtures',fixtures);updateForecast(fixtures);}}catch{}
