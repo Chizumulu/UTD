@@ -70,3 +70,26 @@ test('predecessor ancestry verified and unrelated source rejected without alteri
  const next=prepare(checkpoint,{...result,verifyAncestry:(a,b)=>a===result.verifiedPreviousCommit&&b===result.sourceCommit});
  assert.equal(next.sourceCommit,A);
 });
+
+test('verified revised Mmbelwa draw can retire only its undated, resultless placeholder',async()=>{
+ const current=original.toString();
+ const replacement=current.split('\n').find(line=>line.includes('"id":"mmbelwa-r2-8"'));
+ assert.match(replacement,/"home":"Jenda United FC".*"away":"Danger Boys FC".*"date":"2026-12-19"/);
+ const retired={id:'mmbelwa-r2-9',home:'Danger Boys FC',away:'Luviri FC'};
+ const withOld=row=>Buffer.from(current.replace(replacement,'        '+JSON.stringify(row)+',\n'+replacement));
+ const at='2026-12-15T05:37:27.000Z';
+ const base=async row=>{
+  const input=await run(mock({bytes:withOld(row),heads:[P,P]}),{clock:()=>new Date(at)});
+  const first=prepare(emptyCheckpoint(),input);
+  return acknowledge(first,{sourceCommit:P,pagesCommit:T,availableAt:first.stage.generatedAt,body:first.stage.body});
+ };
+ const clock=()=>new Date('2026-12-15T06:04:11.000Z');
+ const checkpoint=await base(retired);
+ const next=await run(mock(),{checkpoint,clock});
+ assert.equal(next.verifiedPreviousCommit,P);
+ const noReplacement=Buffer.from(current.replace(replacement,replacement.replace('2026-12-19','2026-12-20')));
+ await assert.rejects(run(mock({bytes:noReplacement}),{checkpoint,clock}),/Previously accepted fixture missing/);
+ for(const row of [{...retired,id:'other-retired'},{...retired,date:'2026-12-20'},{...retired,homeScore:1,awayScore:0}]){
+  await assert.rejects(run(mock(),{checkpoint:await base(row),clock}),/Previously accepted fixture missing/);
+ }
+});
