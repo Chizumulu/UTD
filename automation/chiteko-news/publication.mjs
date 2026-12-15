@@ -1,3 +1,4 @@
+import {hasMissingAcceptedFixture} from './accepted-fixtures.mjs';
 import {promotionEvidence} from './promotion-engine.mjs';
 // 3-H durable checkpoint and staged feed; never enables a production publisher.
 import {MAX_FEED_BYTES} from '../../chiteko-public-feed.js';
@@ -71,10 +72,7 @@ export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observe
  if(snap.issues.some(x=>['conflicting-id','missing-league-id'].includes(x.code)))throw Error('Conflicting official fixture source');
  const league=snap.facts.filter(f=>f.competition==='league');
  if(league.length!==210||league.some(f=>!f.resolved)||new Set(source.leagueData.map(t=>t.nameEn)).size!==15||!['faCup2627','mmbelwaCup'].every(id=>snap.facts.some(f=>f.competition===id)))throw Error('Incomplete season source');
- if(state.ledger.snapshot){
-  const ids=new Set(snap.facts.map(f=>f.id));
-  if(state.ledger.snapshot.facts.some(f=>f.kind==='match'&&f.resolved&&!ids.has(f.id)))throw Error('Missing previously accepted fixture; review required');
- }
+ if(hasMissingAcceptedFixture(state.ledger.snapshot,snap))throw Error('Missing previously accepted fixture; review required');
  next.ledger=reconcile(state.ledger,snap,{acceptedAt,teams:source.leagueData,sourceComplete:true,reviewedMatches,recoverMissingClub,editorialReports,playerNames:source.playerDirectory?{directory:source.playerDirectory,aliases:source.nameAliases,squad:source.squadData}:null});
  next.sourceCommit=sourceCommit;
  if(next.hybridEditorial)maintainHybridRevisions(next.ledger,acceptedAt,{rollback:rollbackHybrid});
