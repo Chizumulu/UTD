@@ -1523,7 +1523,7 @@
       const state = !played && !winner ? 'next' : difference > 0 ? 'won' : difference < 0 ? 'lost' : 'played';
       const score = played ? (home ? `${m.homeScore}–${m.awayScore}` : `${m.awayScore}–${m.homeScore}`) : '';
       const round = planned.find(item => item.labelKo && item.labelKo === r.labelKo || item.labelEn && item.labelEn === r.labelEn) || r;
-      Object.assign(steps.get(roundKey(round)), { opponent, state, score, penalties: difference && homePens !== awayPens && m.homeScore === m.awayScore });
+      Object.assign(steps.get(roundKey(round)), { opponent, state, score, drawPending: !!m.drawPending, penalties: difference && homePens !== awayPens && m.homeScore === m.awayScore });
     }
     const roadmap = [...steps.values()];
     const lastKnown = roadmap.findLastIndex(step => step.state);
@@ -1542,7 +1542,7 @@
       if (ko && step.round.labelKo === '32강') return '본선 32강';
       return fullLabel(step);
     };
-    const status = step => labels[step.state] || labels.waiting;
+    const status = step => step.drawPending ? (ko ? '진출 확정 · 대진 발표 대기' : 'Qualified · awaiting draw') : labels[step.state] || labels.waiting;
     const result = step => status(step) + (step.score ? ' · ' + step.score : '') +
       (step.penalties ? (ko ? ' (승부차기)' : ' (pens)') : '');
     return `<section class="cup-progress">
@@ -1634,7 +1634,7 @@
   }
   function cupBracketTeamHtml(tiers, nameEn, nameKo, score, isWin, rankHtml = '') {
     const ko = isKorean;
-    if (!nameEn) return '<div class="cup-br-team is-tbd"><span class="cup-br-name">' + (ko ? '미정' : 'TBD') + '</span></div>';
+    if (!nameEn || nameEn === 'TBD') return '<div class="cup-br-team is-tbd"><span class="cup-br-name">' + (ko ? (nameKo || '미정') : 'TBD') + '</span></div>';
     if (nameEn.includes(' / ')) {
       return '<div class="cup-br-team is-tbd" title="' + cupEsc(ko ? (nameKo || nameEn) : nameEn) + '"><i class="cup-br-dot"></i><span class="cup-br-name">' + (ko ? '앞 경기 승자' : 'Winner TBD') + '</span></div>';
     }
@@ -1681,7 +1681,7 @@
     const box=(m,x,cy,playoffLabel='')=>{
       const venue=ko?(m.venueKo||m.venueEn):(m.venueEn||m.venueKo);
       const when=[m.date,m.time,cupKstLabel(m,ko)].filter(Boolean).join(' · ');
-      const label=playoffLabel||'Game '+gameNo(m);
+      const label=playoffLabel||(m.drawPending?(ko?'2R 진출 확정':'Qualified for R2'):'Game '+gameNo(m));
       const meta=when||venue?'<div class="cup-br-meta"><span>'+cupEsc(when||(ko?'일정 미정':'Date TBD'))+'</span><span>'+cupEsc(venue||(ko?'장소 미정':'Venue TBD'))+'</span></div>':'<div class="cup-br-meta is-tbd"><span>'+(ko?'일정·장소 미정':'Date & venue TBD')+'</span></div>';
       return '<div class="cup-br-match cup-rd-box" data-mmbelwa-match="'+cupEsc(m.id)+'" style="left:'+x+'%;top:'+(cy-H/2)+'px;width:'+PW+'%"><div class="cup-mmbelwa-game-no">'+cupEsc(label)+(m.pso?' · '+cupPenaltyScoreHtml(m,ko):'')+'</div>'+team(m,'home')+team(m,'away')+meta+'</div>';
     };
@@ -1700,15 +1700,18 @@
     ordered.forEach((m,i)=>{html+=box(m,X[2],y(i));});
     r2.matches.forEach((m,i)=>{
       const refs=[m.homeWinnerOf,m.awayWinnerOf], ys=refs.map(ref=>centers.get(ref));
-      const valid=ys.every(n=>typeof n==='number'), cy=valid?(ys[0]+ys[1])/2:y(i*2);
+      const valid=ys.every(n=>typeof n==='number'), single=m.drawPending?ys.find(n=>typeof n==='number'):undefined, cy=valid?(ys[0]+ys[1])/2:(single??y(i*2));
       if(valid){
         const mid=(X[2]+PW+X[3])/2;
         refs.forEach((ref,j)=>{html+=h(X[2]+PW,mid,ys[j],'data-mmbelwa-feeder="'+cupEsc(ref)+'" data-mmbelwa-target="'+cupEsc(m.id)+'"');});
         html+=v(mid,ys[0],ys[1])+h(mid,X[3],cy);
+      } else if(single!==undefined){
+        const ref=refs[ys.indexOf(single)];
+        html+=h(X[2]+PW,X[3],cy,'data-mmbelwa-feeder="'+cupEsc(ref)+'" data-mmbelwa-target="'+cupEsc(m.id)+'"');
       }
       html+=box(m,X[3],cy);
     });
-    const note=ko?'플레이오프 1R은 기존 복합 상대를 선행 경기로 해석했어요. 플레이오프 2R과 1R Game 11·13·19의 후속 대진은 미확정이에요. 1R은 연결 관계에 맞춰 정렬하며 원래 경기 번호는 유지해요.':'Play-off R1 interprets the composite opponent as a feeder match. Progression from Play-off R2 and Round 1 Games 11, 13 and 19 is unconfirmed. Round 1 is arranged by feeder links; original game numbers are retained.';
+    const note=ko?'공식 발표 대진을 우선 반영했어요. 치주물루는 지역 2라운드 진출 확정이며 상대·일정·장소는 미정이에요. 다른 미발표 대진도 확정되면 반영해요.':'Officially announced pairings take priority. Chizumulu have qualified for Regional Round 2; opponent, date and venue are TBD. Other unpublished pairings await confirmation.';
     return '<section class="cup-bracket cup-rdraw cup-mmbelwa-bracket"><div class="cup-br-hint" aria-hidden="true"><span>'+(ko?'옆으로 밀어서 다음 라운드 보기':'Swipe sideways to see more rounds')+'</span><i>›</i></div><div class="cup-mmbelwa-top-scroll" role="region" aria-label="'+(ko?'대진표 가로 스크롤':'Bracket horizontal scroll')+'" tabindex="0" hidden><div></div></div><div class="cup-br-scroll"><div class="cup-rd-canvas" style="height:'+(HEAD+STEP*Math.max(ordered.length,po1.matches.length,po2.matches.length)+8)+'px">'+html+'</div></div><p class="cup-br-note">'+cupEsc(note)+'</p></section>';
   }
   function setupMmbelwaTopScroll(root) {
@@ -7141,7 +7144,7 @@
     }
     info.pendingOpp = nmcPendingOpponent(info.opp);
     info.opp = nmcCompactOpponent(info.opp.replace(/\s+FC$/i, '')); // 요약 카드에서만 FC 생략, United → UTD
-    if (!ko && !/\bUTD\b/.test(info.opp)) info.opp = info.opp.split(/\s+/)[0]; // 기존 영문 축약 유지 (United 구단은 UTD까지 표시)
+    if (!ko && !/\bUTD\b/.test(info.opp)) info.opp = info.opp === 'TBD' ? 'Opponent TBD' : info.opp.split(/\s+/)[0]; // 기존 영문 축약 유지 (United 구단은 UTD까지 표시)
     return info;
   }
   function nmcPcCupBlock(cup, info, alt) {
