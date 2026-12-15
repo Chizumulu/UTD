@@ -12262,6 +12262,7 @@
   function setActiveTeamInfoButton(tab) {
     const buttons = {
       overview: 'tiOverviewBtn',
+      about: 'tiAboutBtn',
       story: 'tiStoryBtn',
       squad: 'tiSquadBtn',
       honors: 'tiHonorsBtn',
@@ -12324,7 +12325,7 @@
   // 예전에는 8개 섹션을 한 페이지에 다 늘어놓고 앵커 스크롤 + IntersectionObserver로
   // "지금 보고 있는 섹션"만 추정해서 탭을 하이라이트했습니다. 지금은 4개 탭으로
   // 정리하면서 실제로 선택한 탭의 .ti-tabpage만 보여주고 나머지는 숨깁니다.
-  const TEAM_INFO_TABS = ['overview', 'story', 'squad', 'honors', 'results', 'predict', 'analysis'];
+  const TEAM_INFO_TABS = ['overview', 'about', 'story', 'squad', 'honors', 'results', 'predict', 'analysis'];
   let teamAnalysisRendered = false;
   function applyTeamInfoTab(tab) {
     if (TEAM_INFO_TABS.indexOf(tab) === -1) tab = 'overview';
