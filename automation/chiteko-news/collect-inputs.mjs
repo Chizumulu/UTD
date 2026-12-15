@@ -43,7 +43,13 @@ function verifyFacts(source,observedAt,previous){
  const league=s.facts.filter(f=>f.kind==='match'&&f.competition==='league');
  if(league.length!==210||league.some(f=>!f.resolved)||!['faCup2627','mmbelwaCup'].every(id=>s.facts.some(f=>f.competition===id)))throw Error('Incomplete season source');
  const ids=new Set(s.facts.map(f=>f.id));
- if(previous?.facts.some(f=>f.kind==='match'&&f.resolved&&!ids.has(f.id)))throw Error('Previously accepted fixture missing');
+ // The Dec 15 NRFA draw replaced the undated Danger Boys–Luviri placeholder.
+ // Permit only this retired pairing, only when the confirmed replacement is present.
+ const revisedDraw=s.facts.some(f=>f.id==='mmbelwaCup:mmbelwa-r2-8'&&f.resolved&&
+  f.home==='Jenda United FC'&&f.away==='Danger Boys FC'&&f.date==='2026-12-19');
+ const retiredPlaceholder=f=>revisedDraw&&f.id==='mmbelwaCup:mmbelwa-r2-9'&&
+  f.home==='Danger Boys FC'&&f.away==='Luviri FC'&&f.date===null&&f.time===null&&!f.result;
+ if(previous?.facts.some(f=>f.kind==='match'&&f.resolved&&!ids.has(f.id)&&!retiredPlaceholder(f)))throw Error('Previously accepted fixture missing');
  return s;
 }
 export async function collectNewsInputs({checkpoint,token,fetcher=fetch,rssFetcher=fetch,clock=()=>new Date(),timeoutMs=5000,includePredictionSource=false}={}){

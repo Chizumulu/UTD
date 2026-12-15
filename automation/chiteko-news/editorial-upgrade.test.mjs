@@ -53,7 +53,11 @@ test('actual registered Luke Jere and Raiply results, cup path and historical mi
  assert.equal(s.editorial[luke.id].stars[0].count,4);
  const raiply=s.facts.find(f=>f.home==='Chihame All Stars FC'&&f.away==='Raiply FC'&&f.result?.score?.[1]===5);
  assert.ok(raiply);assert.equal(s.editorial[raiply.id].stars[0].name,'DAVIE NGOMA');
- assert.equal(s.editorial['mmbelwaCup:mmbelwa-r1-10'].cupRelevance,'related');
+ // The revised draw no longer sends the Masamba tie into Chizumulu's path.
+ assert.equal(s.editorial['mmbelwaCup:mmbelwa-r1-10'].cupRelevance,'other');
+ assert.equal(s.editorial['mmbelwaCup:mmbelwa-r1-14'].cupRelevance,'club');
+ const pending=s.facts.find(f=>f.id==='mmbelwaCup:mmbelwa-r2-pending-chizumulu');
+ assert.ok(pending&&!pending.resolved&&!pending.result);
  const old=structuredClone(s);delete old.editorial;
  const baseline=reconcile(emptyLedger(),old,{acceptedAt:A,sourceComplete:true,teams:data.leagueData});
  const next=reconcile(baseline,snapshot(data,{previous:old,observedAt:B}),{acceptedAt:B,sourceComplete:true,teams:data.leagueData,editorialReports:true});

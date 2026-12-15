@@ -1339,7 +1339,7 @@ try{
     };
     const real=[
      {cup:'faCup2627',id:'fa-regional',ko:'FA컵 · 지역 예선 1라운드',en:'FA Cup · First Round – Regional Qualifier'},
-     {cup:'mmbelwaCup',id:'mmbelwa-r1',ko:'음벨와컵 · 1라운드',en:"M'mbelwa Cup · Round 1"}
+     {cup:'mmbelwaCup',id:'mmbelwa-r1',ko:'음벨와컵 · 지역 1라운드',en:"M'mbelwa Cup · Round 1"}
     ];
     for(const theme of ['light','dark']){
      await p.evaluate(theme=>applyTheme(theme),theme);
@@ -1410,7 +1410,7 @@ try{
      for(const item of [
       {id:'mmbelwa-playoff-1',match:'mmbelwa-playoff-r1',ko:'음벨와컵 · 플레이오프 1R',en:"M'mbelwa Cup · Play-off Round 1"},
       {id:'mmbelwa-playoff-2',match:'mmbelwa-playoff-1',ko:'음벨와컵 · 플레이오프 2R',en:"M'mbelwa Cup · Play-off Round 2"},
-      {id:'mmbelwa-r2',match:'mmbelwa-r2-6',ko:'음벨와컵 · 2라운드',en:"M'mbelwa Cup · Round 2"}
+      {id:'mmbelwa-r2',match:'mmbelwa-r2-6',ko:'음벨와컵 · 지역 2라운드',en:"M'mbelwa Cup · Round 2"}
      ]){
       await p.evaluate(id=>{
        const c=getCups().find(x=>x.id==='mmbelwaCup');
@@ -1751,6 +1751,7 @@ try{
      else {
       const m=nmcMyMatches(c).find(({m})=>m.home&&m.away&&m.homeScore==null&&m.awayScore==null&&!cupWinnerSide(m)&&!m.date)?.m;
       if(!m)throw Error('No registered next cup opponent');
+      if(m.drawPending)return lang==='ko'?'상대 미정':'Opponent TBD';
       const home=isMyTeamName(m.home,m.homeKo);
       name=lang==='ko'?(home?m.awayKo:m.homeKo):(home?m.away:m.home);
      }
@@ -1930,7 +1931,8 @@ try{
     assert.deepEqual(actual.rounds.map(r=>r.matches.length),[1,1,19,8]);
     assert.equal(await rows().count(),29);
     assert.deepEqual(actual.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>m.names.map(n=>n.name))})),expected.rounds.map(r=>({label:r.label,matches:r.matches.map(m=>m.names)})));
-    assert.deepEqual(expected.refs,[[1,3],[4,2],[8,5],[6,7],[9,12],[10,14],[15,16],[17,18]].map(pair=>pair.map(n=>'mmbelwa-r1-'+n)));
+    assert.deepEqual(expected.refs,[[1,3],[4,2],[8,5],[6,7],[9,13],[10,12],[16,17],[undefined,14]].map(pair=>pair.map(n=>n===undefined?undefined:'mmbelwa-r1-'+n)));
+    assert.deepEqual(actualMatch(actual,'mmbelwa-r2-pending-chizumulu').names.map(n=>n.name),['상대 미정','치주물루 유나이티드 FC']);
     assert.deepEqual(actual.rounds.map(r=>r.matches.map(m=>m.names.map(n=>({name:n.name,candidates:n.candidates})))),expected.rounds.map(r=>r.matches.map(m=>m.slots)),'winner labels and candidates');
     assert.ok(actual.rounds.every(r=>r.matches.every(m=>Math.abs(m.box.height-r.matches[0].box.height)<=1)),'card heights vary within a round');
     assert.ok(actualRound(actual,'Round 1').matches.every(m=>m.box.height>=72),'two-line card height missing');
@@ -1951,7 +1953,8 @@ try{
     assert.equal(new Set(graph.ids).size,29);
     assert.equal(graph.ids.length,29);
     assert.ok(!graph.ids.includes('mmbelwa-r2-7'));
-    assert.deepEqual(graph.edges,[['mmbelwa-playoff-r1','mmbelwa-playoff-1'],...expected.refs.flatMap((refs,i)=>refs.map(ref=>[ref,'mmbelwa-r2-'+[1,2,3,4,5,6,8,9][i]]))]);
+    assert.ok(!graph.ids.includes('mmbelwa-r2-9'));
+    assert.deepEqual(graph.edges,[['mmbelwa-playoff-r1','mmbelwa-playoff-1'],...expected.refs.flatMap((refs,i)=>refs.filter(Boolean).map(ref=>[ref,'mmbelwa-r2-'+[1,2,3,4,5,6,8,'pending-chizumulu'][i]]))]);
     assert.equal(graph.names.find(n=>n.id==='mmbelwa-r1-7').names[1],expectedMatch('mmbelwa-r1-7').names[1]);
     assert.deepEqual(graph.names.find(n=>n.id==='mmbelwa-r1-7').tiers,['4부','3부']);
     assert.ok(graph.overflow<=8,'bracket overflows document');
@@ -1960,7 +1963,7 @@ try{
     await p.locator(root+' .cup-view-toggle [data-v="table"]').click();
     assert.equal(await bracket.isVisible(),false);
     await visible(p,root+' [data-rview="table"]');
-    report.checks.bracket29And17Edges=true;
+    report.checks.bracket29And16Edges=true;
     const expectedRanks=await p.evaluate(()=>{
      const c=getCups().find(c=>c.id==='mmbelwaCup'), live=getMiniLiveMatches();
      const league=(live.length?getLiveProjectedRanking(live).teams:getRankedTeams('all')).map(t=>t.nameEn);
@@ -2047,8 +2050,8 @@ try{
     restored=await p.evaluate(()=>{
      const c=cupTournaments.find(c=>c.id==='mmbelwaCup'),fixtures=c.rounds.flatMap(r=>r.matches);
      const match=n=>fixtures.find(m=>m.id==='mmbelwa-r1-'+n);
-     const sources=[10,14,15,16,17,18].map(match);
-     const targets=[6,8,9].map(n=>fixtures.find(m=>m.id==='mmbelwa-r2-'+n));
+     const sources=[10,12,16,17].map(match);
+     const targets=[6,8].map(n=>fixtures.find(m=>m.id==='mmbelwa-r2-'+n));
      const saved=[...sources,...targets].map(m=>structuredClone(m));
      // Published advancement is intentionally immutable in the renderer. Reset
      // only the isolated synthetic targets to unresolved feeder slots so the
@@ -2063,8 +2066,7 @@ try{
       for(const key of ['homeScore','awayScore','pso','winnerSide','postponed','cancelled','canceled','forfeit'])delete source[key];
      }
      Object.assign(match(10),{homeScore:1,awayScore:1,pso:'4:3'});
-     Object.assign(match(14),{homeScore:0,awayScore:1});
-     for(const [n,h,a] of [[15,2,0],[16,0,1],[17,1,0],[18,0,2]])Object.assign(match(n),{homeScore:h,awayScore:a});
+     for(const [n,h,a] of [[12,0,1],[16,0,1],[17,1,0]])Object.assign(match(n),{homeScore:h,awayScore:a});
      return saved;
     });
     await select('mmbelwaCup');
@@ -2072,21 +2074,21 @@ try{
     const advanced=await inspect(),last=actualMatch(advanced,'mmbelwa-r2-6');
     report.simulatedRound2=last;
     await shot('round2-simulated',tableRound('Round 2'));
-    assert.deepEqual(last.names.map(n=>n.name),expectedMatch('mmbelwa-r1-10').names.slice(0,1).concat(expectedMatch('mmbelwa-r1-14').names.slice(1)));
-    assert.ok(last.logo[1]?.loaded,'advancing Chizumulu crest missing');
+    assert.deepEqual(last.names.map(n=>n.name),expectedMatch('mmbelwa-r1-10').names.slice(0,1).concat(expectedMatch('mmbelwa-r1-12').names.slice(1)));
+    assert.ok(last.logo[1]?.loaded,'advancing Lube Masters crest missing');
     assert.ok(last.names.every(n=>n.candidates.length===0&&!n.clipped),'resolved slots still display candidates or clipping');
-    const added=['mmbelwa-r2-8','mmbelwa-r2-9'].map(id=>actualMatch(advanced,id));
-    assert.deepEqual(added.map(m=>m.names.map(n=>n.name)),[[expectedMatch('mmbelwa-r1-15').names[0],expectedMatch('mmbelwa-r1-16').names[1]],[expectedMatch('mmbelwa-r1-17').names[0],expectedMatch('mmbelwa-r1-18').names[1]]]);
+    const added=[actualMatch(advanced,'mmbelwa-r2-8')];
+    assert.deepEqual(added.map(m=>m.names.map(n=>n.name)),[[expectedMatch('mmbelwa-r1-16').names[1],expectedMatch('mmbelwa-r1-17').names[0]]]);
     assert.ok(added.every(m=>m.names.every(n=>n.candidates.length===0&&!n.clipped)));
     await p.locator(root+' .cup-view-toggle [data-v="bracket"]').click();
     await bracket.waitFor({state:'visible'});
     const winners=await bracket.locator('[data-mmbelwa-match="mmbelwa-r2-6"] .cup-br-name').allTextContents();
     assert.deepEqual(winners,last.names.map(n=>n.name));
-    const advancingRank=bracket.locator('[data-mmbelwa-match="mmbelwa-r2-6"] [data-mmbelwa-live-rank="Chizumulu United FC"]');
-    assert.equal(await advancingRank.count(),1,'bracket advancing Chizumulu rank element count');
+    const advancingRank=bracket.locator('[data-mmbelwa-match="mmbelwa-r2-6"] [data-mmbelwa-live-rank="Lube Masters FC"]');
+    assert.equal(await advancingRank.count(),1,'bracket advancing Lube Masters rank element count');
     await advancingRank.waitFor({state:'visible'});
     const bracketRankText=(await advancingRank.innerText()).trim();
-    assert.ok(bracketRankText.endsWith(expectedRanks['Chizumulu United FC'].rank+'위'),'bracket advancing rank value');
+    assert.ok(bracketRankText.endsWith(expectedRanks['Lube Masters FC'].rank+'위'),'bracket advancing rank value');
     // Role locators exclude hidden headings by default. Validate the table after switching to it.
     const tableView=p.locator(panel+' [data-rview="table"]');
     assert.equal(await tableView.isVisible(),false,'table must be hidden during bracket view');
@@ -2099,11 +2101,11 @@ try{
     const advancingMatch=tableMatch('mmbelwa-r2-6');
     await advancingMatch.waitFor({state:'visible'});
     assert.equal(await advancingMatch.count(),1,'unique advancing fixture');
-    const tableRank=advancingMatch.locator('[data-mmbelwa-live-rank="Chizumulu United FC"]');
-    assert.equal(await tableRank.count(),1,'table advancing Chizumulu rank element count');
+    const tableRank=advancingMatch.locator('[data-mmbelwa-live-rank="Lube Masters FC"]');
+    assert.equal(await tableRank.count(),1,'table advancing Lube Masters rank element count');
     await tableRank.waitFor({state:'visible'});
     const tableRankText=(await tableRank.innerText()).trim();
-    assert.ok(tableRankText.endsWith(expectedRanks['Chizumulu United FC'].rank+'위'),'table advancing rank value');
+    assert.ok(tableRankText.endsWith(expectedRanks['Lube Masters FC'].rank+'위'),'table advancing rank value');
     report.advancingRankViews={bracket:bracketRankText,table:tableRankText};
     report.checks.visibleTableWinnerRank=true;
     report.checks.bracketWinnerResolved=true;
@@ -2380,6 +2382,8 @@ try{
    const p=await ctx.newPage(),faults=[];
    p.on('pageerror',e=>faults.push(e.message));
    try{
+    // Exercise an already-acknowledged visitor; disclaimer interactions are tested separately.
+    await p.addInitScript(()=>localStorage.setItem('nrfa-disclaimer-hide-until',String(Date.now()+86400000)));
     await p.goto(new URL('?lang='+lang+'#/compare/chizumulu-united-fc/mafu-stars-fc',base).href,{waitUntil:'domcontentloaded',timeout:45000});
     await dismiss(p);
     await visible(p,'#teamCompareBody .tc-h2h-card');

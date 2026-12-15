@@ -19,9 +19,14 @@ class CrestTests(unittest.TestCase):
                 for y in range(100, 540):
                     image.putpixel((x, y), ((x*y)%256, x%256, y%256, 255))
             image.save(root / name)
+            (root / "app.js").write_text("const CUP_EXTRA_LOGO_SRC = {'Cup FC':'./cup.webp'}; const unrelated = './unused.webp';", encoding="utf-8")
+            image.save(root / "cup.webp", quality=90)
+            image.save(root / "unused.webp", quality=90)
             before = (root / name).read_bytes()
             manifest = module.generate(root)
             self.assertEqual(before, (root / name).read_bytes())
+            self.assertIn("cup.webp", manifest)
+            self.assertNotIn("unused.webp", manifest)
             variants = manifest[name]["variants"]
             self.assertEqual([max(v["width"], v["height"]) for v in variants], [64,128,256])
             for v in variants:

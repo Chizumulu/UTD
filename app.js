@@ -23475,16 +23475,16 @@
       if (lu.cupId && lu.cupId !== match.cupId) return false;
       if (lu.fixtureId && lu.fixtureId !== fixture.id) return false;
       if (lu.date && lu.date !== fixture.date) return false;
-      if (lu.roundLabelKo && lu.roundLabelKo !== match.roundLabelKo) return false;
-      if (lu.roundLabelEn && lu.roundLabelEn !== match.roundLabelEn) return false;
+      if (!lu.fixtureId && lu.roundLabelKo && lu.roundLabelKo !== match.roundLabelKo) return false;
+      if (!lu.fixtureId && lu.roundLabelEn && lu.roundLabelEn !== match.roundLabelEn) return false;
       if (!(lu.opponentEn && normalize(lu.opponentEn) === normalize(opponentEn)) &&
           !(lu.opponentKo && normalize(lu.opponentKo) === normalize(opponentKo))) return false;
       // Legacy records without a fixture ID must identify just one completed fixture.
       const possible = getCups().flatMap(cup => (cup.rounds || []).flatMap(round =>
         (round.matches || []).filter(m => {
           if (lu.cupId && lu.cupId !== cup.id || lu.fixtureId && lu.fixtureId !== m.id ||
-              lu.date && lu.date !== m.date || lu.roundLabelKo && lu.roundLabelKo !== round.labelKo ||
-              lu.roundLabelEn && lu.roundLabelEn !== round.labelEn || m.forfeit || m.postponed ||
+              lu.date && lu.date !== m.date || !lu.fixtureId && lu.roundLabelKo && lu.roundLabelKo !== round.labelKo ||
+              !lu.fixtureId && lu.roundLabelEn && lu.roundLabelEn !== round.labelEn || m.forfeit || m.postponed ||
               !Number.isInteger(m.homeScore) || !Number.isInteger(m.awayScore)) return false;
           const home = isMyTeamName(m.home, m.homeKo);
           if (!home && !isMyTeamName(m.away, m.awayKo)) return false;
