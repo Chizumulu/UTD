@@ -13,6 +13,12 @@ def generate(root):
     source = (root / "data.js").read_text(encoding="utf-8")
     names = set(re.findall(r"""\blogoSrc\s*:\s*["']([^"']+)["']""", source))
     names.update(("fa-cup-logo.png", "ddds.webp"))
+    app = root / "app.js"
+    if app.is_file():
+        # Cup opponents are sourced from this map rather than league data's logoSrc.
+        extras = re.search(r"\bconst CUP_EXTRA_LOGO_SRC\s*=\s*\{([^}]*)\}", app.read_text(encoding="utf-8"))
+        if extras:
+            names.update(re.findall(r"""[: ]\s*["']\./([^"']+)["']""", extras.group(1)))
     normalization = root / "crest-normalization.json"
     if normalization.exists():
         names.update(json.loads(normalization.read_text(encoding="utf8"))["mapping"].values())
