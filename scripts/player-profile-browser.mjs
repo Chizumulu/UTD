@@ -129,6 +129,18 @@ try{
   await p.locator('[data-dpp-back]').click();await visible(p,'#squadView');
   assert.equal(await p.locator('#playerProfileView').isVisible(),false);
   assert.deepEqual(faults,[]);
+  // Both very short and long source portraits must reach the hero baseline.
+  for(const number of [21,9]){
+   await p.goto(new URL('#/player/'+number,base).href,{waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');
+   await p.waitForFunction(()=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0});
+   const g=await p.locator('#dpp-player-photo').evaluate(img=>{
+    const box=img.getBoundingClientRect(),slot=img.parentElement.getBoundingClientRect(),hero=img.closest('.dpp-hero').getBoundingClientRect();
+    return {top:box.top,slotTop:slot.top,bottom:box.bottom,heroBottom:hero.bottom,width:box.width,slotWidth:slot.width,visibleFraction:(hero.bottom-box.top)/box.height};
+   });
+   assert.ok(Math.abs(g.top-g.slotTop)<=2&&g.bottom>=g.heroBottom-2&&g.width<=g.slotWidth+2,JSON.stringify({width,number,g}));
+   assert.ok(g.visibleFraction>=armBottom[number]-.01,JSON.stringify({width,number,g}));
+   await p.locator('.dpp-hero').screenshot({path:join(output,'mobile-portrait-'+width+'-'+number+'.png'),animations:'disabled'});
+  }
   console.log('PASS mobile standalone profile '+width+' '+scheme);
  }finally{await ctx.close()}
  }
