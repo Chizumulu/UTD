@@ -8,6 +8,10 @@ const output=process.env.PLAYER_PROFILE_OUTPUT||'/tmp/utd-player-profile-results
 mkdirSync(output,{recursive:true});
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
 const feed=JSON.parse(readFileSync(new URL('../chiteko-news-feed.json',import.meta.url),'utf8'));
+// Independent visual inspection of each current source: bottom of the visible arms/hands.
+// Cropping must preserve at least these fractions of the original vertical image.
+const armBottom = {1:.90,2:.97,3:.92,4:.62,5:.84,6:.92,7:.82,8:.85,9:1,10:1,11:.85,13:.78,15:.80,20:.77,21:1,22:.82,25:.88,49:.77,66:.78,77:.78,80:.79,88:.77,90:.74,98:.81,99:.77};
+
 async function setup(width,height,colorScheme='light'){
  const ctx=await browser.newContext({viewport:{width,height},colorScheme,reducedMotion:'reduce',serviceWorkers:'block'});
  // This test runs against local site data and never sends visitor analytics.
@@ -62,24 +66,35 @@ try{
    await p.goto(new URL('#/player/F9',base).href,{waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');
    assert.match(await p.locator('#dpp-player-name').textContent(),/Emmanuel/i);
    assert.match(await p.locator('#dpp-panel-overview .dpp-facts').innerText(),/Nationality\s*Malawi/);
+   await p.waitForFunction(()=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0});
+   assert.equal(await p.locator('.dpp-portrait').evaluate(e=>e.classList.contains('has-cutout')),false,'former rectangular fallback has no glow');
    await p.goto(new URL('#/player/not-a-player',base).href,{waitUntil:'domcontentloaded'});await visible(p,'#squadView');
    assert.equal(await p.locator('#playerProfileView').isVisible(),false);
-   // Long photos are deliberately enlarged and only their lower edge is cropped.
-   // Short original photos and the mobile deep-link retain their proportions.
-   for(const number of [4,22,88,90]){
+   // All current cutout photos: maintain the Kelvin-style framing where possible,
+   // but protect the whole forearm region when the original pose sits lower.
+   for(const [id,minimum] of Object.entries(armBottom)){
+    const number=Number(id);
     await p.goto(new URL('#/player/'+number,base).href,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(n=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0&&new URL(img.src).pathname.endsWith('/'+n+'L.png')},number);
     const crop=await p.locator('#dpp-player-photo').evaluate(img=>{
-     const a=img.getBoundingClientRect(),b=img.parentElement.getBoundingClientRect(),hero=img.closest('.dpp-hero').getBoundingClientRect(),style=getComputedStyle(img);
-     return {top:a.top-b.top,bottom:a.bottom-hero.bottom,width:a.width,parentWidth:b.width,parentHeight:b.height,height:a.height,ratio:img.naturalWidth/img.naturalHeight,fit:style.objectFit,position:style.objectPosition};
+     const a=img.getBoundingClientRect(),parent=img.parentElement,b=parent.getBoundingClientRect(),hero=img.closest('.dpp-hero').getBoundingClientRect(),style=getComputedStyle(img);
+     const ratio=img.naturalWidth/img.naturalHeight,renderedHeight=Math.min(a.height,a.width/ratio),renderedWidth=renderedHeight*ratio;
+     return {top:a.top-b.top,bottom:a.top+renderedHeight-hero.bottom,width:renderedWidth,parentWidth:b.width,parentHeight:b.height,height:renderedHeight,ratio,fit:style.objectFit,position:style.objectPosition,visibleFraction:Math.min(1,(hero.bottom-a.top)/renderedHeight),cutout:parent.classList.contains('has-cutout'),filter:style.filter,halo:getComputedStyle(parent,'::before').backgroundImage};
     });
     assert.ok(crop.top>=0&&crop.top<=crop.parentHeight*.05,'head anchored safely '+number+' '+JSON.stringify(crop));
-    assert.ok(crop.bottom>10,'lower edge cropped '+number+' '+JSON.stringify(crop));
+    assert.ok(crop.visibleFraction>=minimum-.006,'all visible forearms/hands preserved '+number+' '+JSON.stringify(crop));
     assert.ok(crop.width<=crop.parentWidth+1,'no horizontal clipping '+number);
-    assert.ok(crop.width>=Math.min(crop.parentWidth,crop.parentHeight*.76)-1,'upper body enlarged '+number);
-    assert.ok(Math.abs(crop.width/crop.height-crop.ratio)<.02||crop.fit==='contain','no stretching '+number);
+    assert.ok(crop.height>=Math.min(crop.parentHeight*.98,crop.parentWidth/crop.ratio)-1,'at least original fit scale '+number);
+    assert.equal(crop.fit,'contain');
     assert.match(crop.position,/top|0%/);
-    if(width===1440)await p.locator('.dpp-hero').screenshot({path:join(output,'portrait-'+number+'.png'),animations:'disabled'});
+    assert.equal(crop.cutout,true,'reviewed cutout '+number);
+    assert.equal((crop.filter.match(/drop-shadow\(/g)||[]).length,3,'subtle rim/halo filter '+number);
+    assert.match(crop.halo,/radial-gradient/);
+    if(number===4){
+     assert.ok(crop.bottom>10,'Kelvin keeps lower crop');
+     assert.ok(crop.width>=Math.min(crop.parentWidth,crop.parentHeight*.76)-1,'Kelvin keeps previous upper body scale');
+    }
+    if(width===1440&&[2,4,22,88,90].includes(number))await p.locator('.dpp-hero').screenshot({path:join(output,'portrait-'+number+'.png'),animations:'disabled'});
    }
    await p.evaluate(()=>openSquadPlayerProfile(squadData[0].number));await visible(p,'#playerProfileView');
    await p.evaluate(()=>showCupView());await visible(p,'#cupView');assert.equal(await p.locator('#playerProfileView').isVisible(),false);
@@ -97,6 +112,7 @@ try{
   assert.equal(await p.locator('#squadPlayerModal').isVisible(),false);
   await p.waitForFunction(()=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0});
   assert.match(await p.locator('#dpp-player-photo').evaluate(img=>getComputedStyle(img).objectPosition),/bottom|100%/);
+  assert.equal(await p.locator('#dpp-player-photo').evaluate(img=>(getComputedStyle(img).filter.match(/drop-shadow\(/g)||[]).length),1,'mobile portrait effect unchanged');
   const layout=await p.locator('#playerProfileView').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));
   assert.ok(layout.scroll<=layout.width+2);
   assert.deepEqual(faults,[]);

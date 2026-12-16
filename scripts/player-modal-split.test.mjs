@@ -49,3 +49,17 @@ test('every present and former UTD player has confirmed bilingual nationality',(
   assert.equal(p.nationalityEn,'Malawi',p.nameEn);
  }
 });
+
+
+test('reviewed desktop portrait framing matches source PNG dimensions',()=>{
+ const source=readFileSync('app.js','utf8');
+ const entries=[...source.matchAll(/'(\d+L\.png)': \[(\d+), (\d+), ([\d.]+)\]/g)];
+ assert.ok(entries.length>=25);
+ for(const [,path,w,h,fraction] of entries){
+  const png=readFileSync(path);
+  assert.equal(png.toString('ascii',1,4),'PNG',path);
+  assert.equal(png.readUInt32BE(16),Number(w),path);
+  assert.equal(png.readUInt32BE(20),Number(h),path);
+  assert.ok(Number(fraction)>0&&Number(fraction)<=1,path);
+ }
+});
