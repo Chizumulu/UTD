@@ -114,6 +114,19 @@ try{
   await p.waitForFunction(()=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0});
   assert.match(await p.locator('#dpp-player-photo').evaluate(img=>getComputedStyle(img).objectPosition),/top|0%/);
   assert.equal(await p.locator('#dpp-player-photo').evaluate(img=>(getComputedStyle(img).filter.match(/drop-shadow\(/g)||[]).length),3,'mobile portrait rim light');
+  // Both very short and long source portraits must reach the hero baseline.
+  for(const number of [21,9]){
+   await p.evaluate(n=>openSquadPlayerProfile(n),number);
+   await p.waitForFunction(()=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0});
+   const g=await p.locator('#dpp-player-photo').evaluate(img=>{
+    const box=img.getBoundingClientRect(),slot=img.parentElement.getBoundingClientRect(),hero=img.closest('.dpp-hero').getBoundingClientRect();
+    return {top:box.top,slotTop:slot.top,bottom:box.bottom,heroBottom:hero.bottom,width:box.width,slotWidth:slot.width,visibleFraction:(hero.bottom-box.top)/box.height};
+   });
+   assert.ok(Math.abs(g.top-g.slotTop)<=2&&g.bottom>=g.heroBottom-2&&g.width<=g.slotWidth+2,JSON.stringify({width,number,g}));
+   assert.ok(g.visibleFraction>=armBottom[number]-.01,JSON.stringify({width,number,g}));
+   await p.locator('.dpp-hero').screenshot({path:join(output,'mobile-portrait-'+width+'-'+number+'.png'),animations:'disabled'});
+  }
+  await p.evaluate(()=>openSquadPlayerProfile(21));
   await visible(p,'[data-dpp-share]');
   for(const tab of ['overview','season','history','news']){
    await p.locator('[data-dpp-tab="'+tab+'"]').click();await visible(p,'[data-dpp-panel="'+tab+'"]');
