@@ -103,20 +103,33 @@ try{
    console.log('PASS desktop profile '+width+' '+scheme);
   }finally{await ctx.close()}
  }
- const {ctx,p,faults}=await setup(390,844);
+ for(const [width,scheme] of [[320,'light'],[390,'dark'],[430,'light']]){
+ const {ctx,p,faults}=await setup(width,844,scheme);
  try{
   await p.goto(new URL('#/club/chizumulu-united-fc/squad',base).href,{waitUntil:'domcontentloaded'});await dismiss(p);await visible(p,'#squadView');
   await p.evaluate(()=>openSquadPlayerProfile(21));
-  await visible(p,'#squadPlayerModal');assert.equal(await p.locator('#playerProfileView').isVisible(),false);
-  await p.evaluate(()=>closeSquadPlayerModal());
-  await p.goto(new URL('#/player/21',base).href,{waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');
+  await visible(p,'#playerProfileView');
+  assert.match(new URL(p.url()).hash,/player\\/21$/);
   assert.equal(await p.locator('#squadPlayerModal').isVisible(),false);
   await p.waitForFunction(()=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0});
-  assert.match(await p.locator('#dpp-player-photo').evaluate(img=>getComputedStyle(img).objectPosition),/bottom|100%/);
-  assert.equal(await p.locator('#dpp-player-photo').evaluate(img=>(getComputedStyle(img).filter.match(/drop-shadow\(/g)||[]).length),1,'mobile portrait effect unchanged');
-  const layout=await p.locator('#playerProfileView').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));
-  assert.ok(layout.scroll<=layout.width+2);
+  assert.match(await p.locator('#dpp-player-photo').evaluate(img=>getComputedStyle(img).objectPosition),/top|0%/);
+  assert.equal(await p.locator('#dpp-player-photo').evaluate(img=>(getComputedStyle(img).filter.match(/drop-shadow\\(/g)||[]).length),3,'mobile portrait rim light');
+  await visible(p,'[data-dpp-share]');
+  for(const tab of ['overview','season','history','news']){
+   await p.locator('[data-dpp-tab="'+tab+'"]').click();await visible(p,'[data-dpp-panel="'+tab+'"]');
+   const layout=await p.locator('#playerProfileView').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));
+   assert.ok(layout.scroll<=layout.width+2,JSON.stringify({width,tab,layout}));
+  }
+  await p.locator('[data-dpp-tab="history"]').click();
+  const match=p.locator('#dpp-panel-history .dpp-history-table tbody tr').first();
+  if(await match.count())assert.equal(await match.evaluate(e=>getComputedStyle(e).display),'grid');
+  await p.locator('[data-dpp-tab="overview"]').click();
+  await p.screenshot({path:join(output,'mobile-'+width+'-'+scheme+'.png'),animations:'disabled',fullPage:true});
+  await p.reload({waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');await dismiss(p);
+  await p.locator('[data-dpp-back]').click();await visible(p,'#squadView');
+  assert.equal(await p.locator('#playerProfileView').isVisible(),false);
   assert.deepEqual(faults,[]);
-  console.log('PASS mobile entry unchanged and deep link usable');
+  console.log('PASS mobile standalone profile '+width+' '+scheme);
  }finally{await ctx.close()}
+ }
 }finally{await browser.close()}
