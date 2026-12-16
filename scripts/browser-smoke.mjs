@@ -348,6 +348,12 @@ try{
       assert.equal((await analyticsEvents(page)).length,count,'re-render must not add a screen view');
      }
      if(view==='squad'){
+      await page.locator('#tiAboutBtn').click({timeout:10000});
+      await visible(page,'#tiSection-about #csClubLocation');
+      assert.equal(await page.locator('#csClubLocation strong').getAttribute('data-ko'),"말라위 북부주 리코마현 치주물루섬 치테코 지역");
+      assert.match(await page.locator('#csClubLocation strong').textContent(),/치테코|Chiteko/);
+      const locationFits=await page.locator('#csClubLocation').evaluate(e=>e.scrollWidth<=e.clientWidth+2);
+      assert.ok(locationFits,'club location must fit the about facts card');
       await page.locator('#tiSquadBtn').click({timeout:10000});
       await filled(page,'#squadGroups');
       await analyticsScreen(page,'club',{screen_tab:'squad'});
