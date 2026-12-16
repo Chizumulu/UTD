@@ -2232,79 +2232,6 @@
     updateSegIndicator(document.getElementById('cupTabsWrap'));
   }
 
-  // ===== Independent league information view =====
-  function setLeagueInfoTab(key, focus = false) {
-    const root = document.getElementById('leagueInfoView');
-    if (!root) return;
-    const tabs = Array.from(root.querySelectorAll('[data-li-tab]'));
-    const selected = tabs.find(tab => tab.dataset.liTab === key) || tabs[0];
-    if (!selected) return;
-    tabs.forEach(tab => {
-      const active = tab === selected;
-      tab.setAttribute('aria-selected', String(active));
-      tab.tabIndex = active ? 0 : -1;
-      const panel = document.getElementById(tab.getAttribute('aria-controls'));
-      if (panel) panel.hidden = !active;
-    });
-    if (focus) selected.focus();
-    if (selected.dataset.liTab === 'clubs') renderLeagueInfoView();
-  }
-
-  function renderLeagueInfoView() {
-    const root = document.getElementById('leagueInfoView');
-    if (!root) return;
-    const teams = leagueData.slice().sort((a, b) => a.nameEn.localeCompare(b.nameEn));
-    const ny = !isKorean && ['ny','chichewa'].includes((new URLSearchParams(location.search).get('lang') || '').toLowerCase());
-    const put = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = String(value); };
-    put('liClubCount', teams.length);
-    const { promote, relegate } = LEAGUE_RULES;
-    put('liPromote', isKorean ? '상위 ' + promote + '팀' : ny ? 'Matimu ' + promote + ' apamwamba' : 'Top ' + promote + (promote === 1 ? ' club' : ' clubs'));
-    put('liRelegate', isKorean ? '하위 ' + relegate + '팀' : ny ? 'Matimu ' + relegate + ' omaliza' : 'Bottom ' + relegate + (relegate === 1 ? ' club' : ' clubs'));
-    put('liGames', Math.max(0, (teams.length - 1) * 2));
-    const grid = document.getElementById('liClubGrid');
-    if (grid) {
-      grid.replaceChildren();
-      teams.forEach(team => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'li-club' + (isMyTeamName(team.nameEn, team.nameKo) ? ' is-mine' : '');
-        const img = document.createElement('img');
-        img.src = team.logoSrc;
-        img.alt = '';
-        img.width = 48;
-        img.height = 48;
-        img.loading = 'lazy';
-        const text = document.createElement('span');
-        const name = document.createElement('strong');
-        name.textContent = isKorean ? team.nameKo : team.nameEn;
-        const venue = document.createElement('small');
-        venue.textContent = (isKorean ? team.venue?.nameKo : team.venue?.nameEn) || (isKorean ? '홈구장 미확인' : ny ? 'Bwalo silinatsimikizidwe' : 'Home ground unconfirmed');
-        text.append(name, venue);
-        card.append(img, text);
-        card.addEventListener('click', () => goToTeamInfo(team.nameEn));
-        grid.append(card);
-      });
-      attachImageFallback();
-    }
-    if (!root.dataset.liBound) {
-      root.dataset.liBound = '1';
-      const tablist = root.querySelector('.li-tabs');
-      tablist.addEventListener('click', event => {
-        const tab = event.target.closest('[data-li-tab]');
-        if (tab) setLeagueInfoTab(tab.dataset.liTab);
-      });
-      tablist.addEventListener('keydown', event => {
-        const tabs = Array.from(tablist.querySelectorAll('[data-li-tab]'));
-        const idx = tabs.indexOf(event.target);
-        if (idx < 0 || !['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) return;
-        event.preventDefault();
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 :
-          (idx + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-        setLeagueInfoTab(tabs[next].dataset.liTab, true);
-      });
-    }
-  }
-
   function showView(view) {
     chitekoNavigation++;
     const embeddedReport=view==='newsReport'&&chitekoHub&&readChitekoFeed();
@@ -2464,6 +2391,79 @@
 
     refreshScrollFadeHints();
     try { centerActiveTeamInfoTab(false); } catch (e) {}
+  }
+
+  // ===== Independent league information view =====
+  function setLeagueInfoTab(key, focus = false) {
+    const root = document.getElementById('leagueInfoView');
+    if (!root) return;
+    const tabs = Array.from(root.querySelectorAll('[data-li-tab]'));
+    const selected = tabs.find(tab => tab.dataset.liTab === key) || tabs[0];
+    if (!selected) return;
+    tabs.forEach(tab => {
+      const active = tab === selected;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      const panel = document.getElementById(tab.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !active;
+    });
+    if (focus) selected.focus();
+    if (selected.dataset.liTab === 'clubs') renderLeagueInfoView();
+  }
+
+  function renderLeagueInfoView() {
+    const root = document.getElementById('leagueInfoView');
+    if (!root) return;
+    const teams = leagueData.slice().sort((a, b) => a.nameEn.localeCompare(b.nameEn));
+    const ny = !isKorean && ['ny','chichewa'].includes((new URLSearchParams(location.search).get('lang') || '').toLowerCase());
+    const put = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = String(value); };
+    put('liClubCount', teams.length);
+    const { promote, relegate } = LEAGUE_RULES;
+    put('liPromote', isKorean ? '상위 ' + promote + '팀' : ny ? 'Matimu ' + promote + ' apamwamba' : 'Top ' + promote + (promote === 1 ? ' club' : ' clubs'));
+    put('liRelegate', isKorean ? '하위 ' + relegate + '팀' : ny ? 'Matimu ' + relegate + ' omaliza' : 'Bottom ' + relegate + (relegate === 1 ? ' club' : ' clubs'));
+    put('liGames', Math.max(0, (teams.length - 1) * 2));
+    const grid = document.getElementById('liClubGrid');
+    if (grid) {
+      grid.replaceChildren();
+      teams.forEach(team => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'li-club' + (isMyTeamName(team.nameEn, team.nameKo) ? ' is-mine' : '');
+        const img = document.createElement('img');
+        img.src = team.logoSrc;
+        img.alt = '';
+        img.width = 48;
+        img.height = 48;
+        img.loading = 'lazy';
+        const text = document.createElement('span');
+        const name = document.createElement('strong');
+        name.textContent = isKorean ? team.nameKo : team.nameEn;
+        const venue = document.createElement('small');
+        venue.textContent = (isKorean ? team.venue?.nameKo : team.venue?.nameEn) || (isKorean ? '홈구장 미확인' : ny ? 'Bwalo silinatsimikizidwe' : 'Home ground unconfirmed');
+        text.append(name, venue);
+        card.append(img, text);
+        card.addEventListener('click', () => goToTeamInfo(team.nameEn));
+        grid.append(card);
+      });
+      attachImageFallback();
+    }
+    if (!root.dataset.liBound) {
+      root.dataset.liBound = '1';
+      const tablist = root.querySelector('.li-tabs');
+      tablist.addEventListener('click', event => {
+        const tab = event.target.closest('[data-li-tab]');
+        if (tab) setLeagueInfoTab(tab.dataset.liTab);
+      });
+      tablist.addEventListener('keydown', event => {
+        const tabs = Array.from(tablist.querySelectorAll('[data-li-tab]'));
+        const idx = tabs.indexOf(event.target);
+        if (idx < 0 || !['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 :
+          (idx + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        setLeagueInfoTab(tabs[next].dataset.liTab, true);
+      });
+    }
   }
 
   let predictionCache = null;
