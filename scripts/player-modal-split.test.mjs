@@ -38,3 +38,14 @@ test('per-cup player records reconcile with the unchanged combined records',()=>
  for(const [cup,players] of Object.entries(by))for(const player of Object.values(players))
   for(const match of player.history)assert.equal(match.cupId,cup);
 });
+
+
+test('every present and former UTD player has confirmed bilingual nationality',()=>{
+ const source=readFileSync('data.js','utf8');
+ const players=JSON.parse(runInNewContext(source+'\nJSON.stringify([...squadData,...formerSquadData])',{console:{log(){},warn(){},error(){},info(){}}}));
+ assert.ok(players.length>0);
+ for(const p of players){
+  assert.equal(p.nationalityKo,'말라위',p.nameEn);
+  assert.equal(p.nationalityEn,'Malawi',p.nameEn);
+ }
+});
