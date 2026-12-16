@@ -37,6 +37,7 @@ try{
    await p.waitForFunction(id=>location.hash==='#/player/'+id,String(first.number));
    assert.equal(await p.locator('#squadPlayerModal').isVisible(),false);
    assert.equal(await p.locator('#squadView').isVisible(),false);
+   assert.match(await p.locator('.dpp-facts').innerText(),/국적\s*말라위/);
    await p.waitForFunction(()=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0});
    const fixtureStats=await p.evaluate(()=>{const c=findProfilePlayer(desktopPlayerIdentifier),s=getDesktopPlayerStats(c);return {total:s.total,official:s.official,fa:s.fa,mmbelwa:s.mmbelwa,cup:s.cup,other:s.otherCup};});
    for(const key of ['appearances','starts','goals','assists'])assert.equal(fixtureStats[ 'cup'][key]||0,(fixtureStats.fa[key]||0)+(fixtureStats.mmbelwa[key]||0)+(fixtureStats.other[key]||0),key);
@@ -53,12 +54,14 @@ try{
    await p.screenshot({path:join(output,'desktop-'+width+'-'+scheme+'.png'),animations:'disabled',fullPage:true});
    await p.evaluate(()=>toggleLang());
    assert.equal(await p.locator('#dpp-tab-overview').textContent(),'Overview');
+   assert.match(await p.locator('.dpp-facts').innerText(),/Nationality\s*Malawi/);
    await p.reload({waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');await dismiss(p);
    assert.equal(await p.locator('#squadPlayerModal').isVisible(),false);
    await p.goBack();await visible(p,'#squadView');
    assert.equal(await p.locator('#playerProfileView').isVisible(),false);
    await p.goto(new URL('#/player/F9',base).href,{waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');
    assert.match(await p.locator('#dpp-player-name').textContent(),/Emmanuel/i);
+   assert.match(await p.locator('.dpp-facts').innerText(),/Nationality\s*Malawi/);
    await p.goto(new URL('#/player/not-a-player',base).href,{waitUntil:'domcontentloaded'});await visible(p,'#squadView');
    assert.equal(await p.locator('#playerProfileView').isVisible(),false);
    await p.evaluate(()=>openSquadPlayerProfile(squadData[0].number));await visible(p,'#playerProfileView');

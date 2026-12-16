@@ -522,38 +522,38 @@ const squadData = [
   //   aliasesKo: 한글 별칭. 예) ["군도"]   — 라인업 이름 검증에서 같은 선수로 인정
   //   aliasesEn: 영문 별칭. 예) ["TK", "TEEKAY"] — 득점자 표기(대소문자 무관)와 라인업 검증에서 같은 선수로 인정
   //              득점 순위·득점자 번역에는 아래 nameAliases 에 자동으로 합쳐집니다.
-  { number: 1, position: "GK", nameKo: "기프트 길버트", nameEn: "Gift Gilbert", photoSrc: "no1.png" },
-  { number: 2, position: "DF", nameKo: "로날드 은달라마", nameEn: "Ronald Ndalama", photoSrc: "no2.png" },
-  { number: 3, position: "DF", nameKo: "알란 음롱골라", nameEn: "Allan Mlongola", isViceCaptain: true, photoSrc: "no3.png" },
-  { number: 5, position: "DF", nameKo: "라반 롱웨", nameEn: "Laban Longwe", aliasesEn: ["Raban Longwe"], photoSrc: "no5.png" },
-  { number: 6, position: "MF", nameKo: "벤자민 니렌다", nameEn: "Benjamin Nyirenda", photoSrc: "no6.png" },
-  { number: 7, position: "MF", nameKo: "디킨스 니렌다", nameEn: "Dickies Nyirenda", aliasesEn: ["Dickens Nyirenda"], photoSrc: "no7.png" },
-  { number: 8, position: "MF", nameKo: "엑스퍼트 카망가", nameEn: "Expert Kamanga", photoSrc: "no8.png" },
-  { number: 9, position: "FW", nameKo: "제임스 헤르메스", nameEn: "James Hermes", aliasesEn: ["James Herms"], isLoan: true, loanClubKo: "칠롭웨 유나이티드 FC", loanClubEn: "Chilobwe United FC", loanClubLogo: "칠롭웨.webp", photoSrc: "헤르메스.png" },
-  { number: 4, position: "DF", nameKo: "켈빈 반다", nameEn: "Kelvin Banda", aliasesEn: ["Kelvin William Banda"], isLoan: true, loanClubKo: "칠롭웨 유나이티드 FC", loanClubEn: "Chilobwe United FC", loanClubLogo: "칠롭웨.webp", photoSrc: "켈빈.png" },
-  { number: 10, position: "MF", nameKo: "찰스 데야", nameEn: "Charles Deya", aliasesEn: ["Charles KapandaPanda"], photoSrc: "no10.png" },
-  { number: 11, position: "FW", nameKo: "해리 바튼", nameEn: "Harry Barton", aliasesEn: ["Harrison Phiri", "Harley Phiri"], photoSrc: "no11.png" },
-  { number: 13, position: "DF", nameKo: "조셉 반다", nameEn: "Joseph Banda", photoSrc: "no13.png" },
-  { number: 15, position: "DF", nameKo: "만토 카망가", nameEn: "Mantoh Kamanga", aliasesEn: ["Matins Chilala"], isCaptain: true, photoSrc: "no15.png" },
-  { number: 20, position: "DF", nameKo: "프란시스 피리", nameEn: "Francis Phiri", photoSrc: "no20.png" },
-  { number: 21, position: "FW", nameKo: "디자이어 에노시", nameEn: "Desire Enosi", aliasesEn: ["Desire E Ngozo", "Desire Enosi Ngozo"] },
-  { number: 22, position: "FW", nameKo: "티모시 카타파", nameEn: "Timothy Katapa", aliasesEn: ["TK", "TEEKAY"], photoSrc: "no22.png" },
-  { number: 25, position: "DF", nameKo: "모버트 카타파", nameEn: "Movert Katapa", aliasesEn: ["Willington Katapah"], photoSrc: "no25.png" },
-  { number: 49, position: "FW", nameKo: "쿰부카니 바냐", nameEn: "Kumbukani Banya", photoSrc: "no49.png" },
-  { number: 66, position: "DF", nameKo: "조던 칠와", nameEn: "Jordon Chirwa", aliasesEn: ["Jordan Chirwa"], photoSrc: "no66.png" },
-  { number: 77, position: "DF", nameKo: "제임스 귄도안", nameEn: "James Gundogan", aliasesKo: ["군도"], aliasesEn: ["James Phiri"], photoSrc: "no77.png" },
-  { number: 80, position: "FW", nameKo: "다니엘 스쿠카", nameEn: "Daniel Scuka", photoSrc: "no80.png" },
-  { number: 88, position: "GK", nameKo: "티나시 카삼발라", nameEn: "Tinashe Kasambala", aliasesEn: ["Reagan Tinashe Kasambala"], photoSrc: "no88.png" },
-  { number: 90, position: "GK", nameKo: "마야미코 치우시와", nameEn: "Mayamiko Chiusiwa", aliasesEn: ["Mayamiko Chisiwa"], photoSrc: "no90.png", nationalBadge: { flag: "MW", labelKo: "U-23 국가대표", labelEn: "U-23 International" } },
-  { number: 98, position: "MF", nameKo: "스티브 피리", nameEn: "Steve Phiri", aliasesEn: ["Steven Phiri"], photoSrc: "no98.png" },
-  { number: 99, position: "MF", nameKo: "패트릭 지야", nameEn: "Patrick Jiya", photoSrc: "no99.png" }
+  { number: 1, position: "GK", nameKo: "기프트 길버트", nameEn: "Gift Gilbert", nationalityKo: "말라위", nationalityEn: "Malawi", photoSrc: "no1.png" },
+  { number: 2, position: "DF", nameKo: "로날드 은달라마", nameEn: "Ronald Ndalama", nationalityKo: "말라위", nationalityEn: "Malawi", photoSrc: "no2.png" },
+  { number: 3, position: "DF", nameKo: "알란 음롱골라", nameEn: "Allan Mlongola", nationalityKo: "말라위", nationalityEn: "Malawi", isViceCaptain: true, photoSrc: "no3.png" },
+  { number: 5, position: "DF", nameKo: "라반 롱웨", nameEn: "Laban Longwe", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["Raban Longwe"], photoSrc: "no5.png" },
+  { number: 6, position: "MF", nameKo: "벤자민 니렌다", nameEn: "Benjamin Nyirenda", nationalityKo: "말라위", nationalityEn: "Malawi", photoSrc: "no6.png" },
+  { number: 7, position: "MF", nameKo: "디킨스 니렌다", nameEn: "Dickies Nyirenda", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["Dickens Nyirenda"], photoSrc: "no7.png" },
+  { number: 8, position: "MF", nameKo: "엑스퍼트 카망가", nameEn: "Expert Kamanga", nationalityKo: "말라위", nationalityEn: "Malawi", photoSrc: "no8.png" },
+  { number: 9, position: "FW", nameKo: "제임스 헤르메스", nameEn: "James Hermes", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["James Herms"], isLoan: true, loanClubKo: "칠롭웨 유나이티드 FC", loanClubEn: "Chilobwe United FC", loanClubLogo: "칠롭웨.webp", photoSrc: "헤르메스.png" },
+  { number: 4, position: "DF", nameKo: "켈빈 반다", nameEn: "Kelvin Banda", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["Kelvin William Banda"], isLoan: true, loanClubKo: "칠롭웨 유나이티드 FC", loanClubEn: "Chilobwe United FC", loanClubLogo: "칠롭웨.webp", photoSrc: "켈빈.png" },
+  { number: 10, position: "MF", nameKo: "찰스 데야", nameEn: "Charles Deya", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["Charles KapandaPanda"], photoSrc: "no10.png" },
+  { number: 11, position: "FW", nameKo: "해리 바튼", nameEn: "Harry Barton", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["Harrison Phiri", "Harley Phiri"], photoSrc: "no11.png" },
+  { number: 13, position: "DF", nameKo: "조셉 반다", nameEn: "Joseph Banda", nationalityKo: "말라위", nationalityEn: "Malawi", photoSrc: "no13.png" },
+  { number: 15, position: "DF", nameKo: "만토 카망가", nameEn: "Mantoh Kamanga", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["Matins Chilala"], isCaptain: true, photoSrc: "no15.png" },
+  { number: 20, position: "DF", nameKo: "프란시스 피리", nameEn: "Francis Phiri", nationalityKo: "말라위", nationalityEn: "Malawi", photoSrc: "no20.png" },
+  { number: 21, position: "FW", nameKo: "디자이어 에노시", nameEn: "Desire Enosi", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["Desire E Ngozo", "Desire Enosi Ngozo"] },
+  { number: 22, position: "FW", nameKo: "티모시 카타파", nameEn: "Timothy Katapa", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["TK", "TEEKAY"], photoSrc: "no22.png" },
+  { number: 25, position: "DF", nameKo: "모버트 카타파", nameEn: "Movert Katapa", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["Willington Katapah"], photoSrc: "no25.png" },
+  { number: 49, position: "FW", nameKo: "쿰부카니 바냐", nameEn: "Kumbukani Banya", nationalityKo: "말라위", nationalityEn: "Malawi", photoSrc: "no49.png" },
+  { number: 66, position: "DF", nameKo: "조던 칠와", nameEn: "Jordon Chirwa", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["Jordan Chirwa"], photoSrc: "no66.png" },
+  { number: 77, position: "DF", nameKo: "제임스 귄도안", nameEn: "James Gundogan", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesKo: ["군도"], aliasesEn: ["James Phiri"], photoSrc: "no77.png" },
+  { number: 80, position: "FW", nameKo: "다니엘 스쿠카", nameEn: "Daniel Scuka", nationalityKo: "말라위", nationalityEn: "Malawi", photoSrc: "no80.png" },
+  { number: 88, position: "GK", nameKo: "티나시 카삼발라", nameEn: "Tinashe Kasambala", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["Reagan Tinashe Kasambala"], photoSrc: "no88.png" },
+  { number: 90, position: "GK", nameKo: "마야미코 치우시와", nameEn: "Mayamiko Chiusiwa", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["Mayamiko Chisiwa"], photoSrc: "no90.png", nationalBadge: { flag: "MW", labelKo: "U-23 국가대표", labelEn: "U-23 International" } },
+  { number: 98, position: "MF", nameKo: "스티브 피리", nameEn: "Steve Phiri", nationalityKo: "말라위", nationalityEn: "Malawi", aliasesEn: ["Steven Phiri"], photoSrc: "no98.png" },
+  { number: 99, position: "MF", nameKo: "패트릭 지야", nameEn: "Patrick Jiya", nationalityKo: "말라위", nationalityEn: "Malawi", photoSrc: "no99.png" }
 ];
 
 // ===== 방출 · 계약종료 선수단 =====
 // status: "released"(방출) 또는 "terminated"(계약종료)
 // number, photoSrc는 선택 항목이며 없으면 자동으로 대체 표시됩니다.
 const formerSquadData = [
-  { number: 9, position: "FW", nameKo: "임마누엘 음칸다위레", nameEn: "Emmanuel Mkandawire", status: "released", photoSrc: "no9.png" }
+  { number: 9, position: "FW", nameKo: "임마누엘 음칸다위레", nameEn: "Emmanuel Mkandawire", nationalityKo: "말라위", nationalityEn: "Malawi", status: "released", photoSrc: "no9.png" }
 ];
 
 // 공식 날짜가 확인된 선수단 변동은 nameEn, type, date(YYYY-MM-DD)로 추가합니다.
