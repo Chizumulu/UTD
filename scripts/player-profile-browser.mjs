@@ -10,7 +10,8 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXEC
 const feed=JSON.parse(readFileSync(new URL('../chiteko-news-feed.json',import.meta.url),'utf8'));
 // Independent visual inspection of each current source: bottom of the visible arms/hands.
 // Cropping must preserve at least these fractions of the original vertical image.
-const armBottom = {1:.90,2:.97,3:.92,4:.62,5:.84,6:.92,7:.82,8:.85,9:1,10:1,11:.85,13:.78,15:.80,20:.77,21:1,22:.82,25:.88,49:.77,66:.78,77:.78,80:.79,88:.77,90:.74,98:.81,99:.77};
+// Hermes is the only approved exception: preserve the raised forearm, crop the hanging arm.
+const armBottom = {1:.90,2:.97,3:.92,4:.62,5:.84,6:.92,7:.82,8:.85,9:.73,10:1,11:.85,13:.78,15:.80,20:.77,21:1,22:.82,25:.88,49:.77,66:.78,77:.78,80:.79,88:.77,90:.74,98:.81,99:.77};
 
 async function setup(width,height,colorScheme='light'){
  const ctx=await browser.newContext({viewport:{width,height},colorScheme,reducedMotion:'reduce',serviceWorkers:'block'});
@@ -90,11 +91,11 @@ try{
     assert.equal(crop.cutout,true,'reviewed cutout '+number);
     assert.equal((crop.filter.match(/drop-shadow\(/g)||[]).length,3,'subtle rim/halo filter '+number);
     assert.match(crop.halo,/radial-gradient/);
-    if(number===4){
-     assert.ok(crop.bottom>10,'Kelvin keeps lower crop');
-     assert.ok(crop.width>=Math.min(crop.parentWidth,crop.parentHeight*.76)-1,'Kelvin keeps previous upper body scale');
+    if(number===4||number===9){
+     assert.ok(crop.bottom>10,'Kelvin/Hermes lower crop '+number);
+     assert.ok(crop.width>=Math.min(crop.parentWidth,crop.parentHeight*.76)-1,'Kelvin/Hermes upper body scale '+number);
     }
-    if(width===1440&&[2,4,22,88,90].includes(number))await p.locator('.dpp-hero').screenshot({path:join(output,'portrait-'+number+'.png'),animations:'disabled'});
+    if(width===1440&&[2,4,9,22,88,90].includes(number))await p.locator('.dpp-hero').screenshot({path:join(output,'portrait-'+number+'.png'),animations:'disabled'});
    }
    await p.evaluate(()=>openSquadPlayerProfile(squadData[0].number));await visible(p,'#playerProfileView');
    await p.evaluate(()=>showCupView());await visible(p,'#cupView');assert.equal(await p.locator('#playerProfileView').isVisible(),false);
