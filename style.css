@@ -23436,3 +23436,12 @@ button.match-status:focus-visible {
 }
 @media(min-width:1400px){.ti-staff-grid-support{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:360px){.ti-staff-grid{gap:7px}.ti-staff-member.is-support{gap:6px;padding:7px}.ti-staff-member.is-support .ti-staff-avatar{width:30px;height:30px}.ti-staff-member.is-core .ti-staff-details{padding:8px}.ti-staff-member-name{font-size:14px}}
+
+
+/* Mobile staff portraits: retain the tall panel and crop only the lower body.
+   Per-person variables allow tuning without changing the original image or other cards. */
+@media(max-width:1023px){
+ .ti-staff-member.is-core .ti-staff-avatar svg{inset:0;margin:auto;width:86%;height:auto;aspect-ratio:4/3}
+ .ti-staff-member.is-core .ti-staff-avatar img{transform:translate(var(--staff-mobile-x,0%),var(--staff-mobile-y,0%)) scale(var(--staff-mobile-scale,1));transform-origin:center top}
+ .ti-staff-member.is-core:has(.ti-staff-member-name[data-en="Mcfallen Mafuta"]){--staff-mobile-scale:1.24;--staff-mobile-y:-1%}
+}
