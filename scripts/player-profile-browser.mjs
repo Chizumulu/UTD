@@ -1,0 +1,83 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {readFileSync,mkdirSync} from 'node:fs';
+import {join} from 'node:path';
+
+const base=new URL(process.env.SITE_URL||'http://127.0.0.1:8080/UTD/');
+const output=process.env.PLAYER_PROFILE_OUTPUT||'/tmp/utd-player-profile-results';
+mkdirSync(output,{recursive:true});
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
+const feed=JSON.parse(readFileSync(new URL('../chiteko-news-feed.json',import.meta.url),'utf8'));
+async function setup(width,height,colorScheme='light'){
+ const ctx=await browser.newContext({viewport:{width,height},colorScheme,reducedMotion:'reduce',serviceWorkers:'block'});
+ // This test runs against local site data and never sends visitor analytics.
+ await ctx.route('**/*',r=>new URL(r.request().url()).origin===base.origin?r.continue():r.abort());
+ await ctx.addInitScript(f=>{localStorage.setItem('nrfa-disclaimer-hide-until',String(Date.now()+86400000));window.UTD_CHITEKO_NEWS_FEED=f;},feed);
+ const p=await ctx.newPage();const faults=[];p.on('pageerror',e=>faults.push(e.message));
+ return {ctx,p,faults};
+}
+async function dismiss(p){
+ for(let i=0;i<3;i++){
+  for(const [modal,btn] of [['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close'],['dialog.ctn-dialog[open]','.ctn-close']]){
+   if(await p.locator(modal).isVisible())await p.locator(modal+' '+btn).first().click({timeout:4000});
+  }
+ }
+}
+async function visible(p,sel){await p.locator(sel).first().waitFor({state:'visible',timeout:15000});}
+try{
+ for(const [width,height,scheme] of [[1440,900,'light'],[1280,900,'dark']]){
+  const {ctx,p,faults}=await setup(width,height,scheme);
+  try{
+   await p.goto(new URL('#/club/chizumulu-united-fc/squad',base).href,{waitUntil:'domcontentloaded'});await dismiss(p);
+   await visible(p,'#squadView');
+   const first=await p.evaluate(()=>squadData.find(x=>x.number===21)||squadData.find(x=>x.number!=null));
+   const selector='#squadView .squad-card[data-player-number="'+first.number+'"],#squadView .squad-pcard[data-player-number="'+first.number+'"],#squadView .sqt-row[data-player-key="'+first.number+'"]';
+   await p.locator(selector.split(',').map(s=>s+':visible').join(',')).first().click({timeout:15000});
+   await visible(p,'#playerProfileView');
+   await p.waitForFunction(id=>location.hash==='#/player/'+id,String(first.number));
+   assert.equal(await p.locator('#squadPlayerModal').isVisible(),false);
+   assert.equal(await p.locator('#squadView').isVisible(),false);
+   await p.waitForFunction(()=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0});
+   const fixtureStats=await p.evaluate(()=>{const c=findProfilePlayer(desktopPlayerIdentifier),s=getDesktopPlayerStats(c);return {total:s.total,official:s.official,fa:s.fa,mmbelwa:s.mmbelwa,cup:s.cup,other:s.otherCup};});
+   for(const key of ['appearances','starts','goals','assists'])assert.equal(fixtureStats[ 'cup'][key]||0,(fixtureStats.fa[key]||0)+(fixtureStats.mmbelwa[key]||0)+(fixtureStats.other[key]||0),key);
+   const numbers=await p.locator('.dpp-stat-strip strong').allTextContents();
+   assert.deepEqual(numbers,['appearances','starts','goals','assists'].map(k=>String(fixtureStats.official[k]||0)));
+   for(const tab of ['season','history','news','overview']){
+    await p.locator('#dpp-tab-'+tab).click();
+    await visible(p,'#dpp-panel-'+tab);
+    assert.equal(await p.locator('#dpp-tab-'+tab).getAttribute('aria-selected'),'true');
+   }
+   assert.ok(await p.locator('#dpp-panel-overview [data-dpp-news] a').count(),'real related news');
+   const geometry=await p.locator('#playerProfileView').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,main:document.getElementById('mainContent').clientWidth}));
+   assert.ok(geometry.scroll<=geometry.width+2,'player view does not overflow '+JSON.stringify(geometry));
+   await p.screenshot({path:join(output,'desktop-'+width+'-'+scheme+'.png'),animations:'disabled',fullPage:true});
+   await p.evaluate(()=>toggleLang());
+   assert.equal(await p.locator('#dpp-tab-overview').textContent(),'Overview');
+   await p.reload({waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');await dismiss(p);
+   assert.equal(await p.locator('#squadPlayerModal').isVisible(),false);
+   await p.goBack();await visible(p,'#squadView');
+   assert.equal(await p.locator('#playerProfileView').isVisible(),false);
+   await p.goto(new URL('#/player/F9',base).href,{waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');
+   assert.match(await p.locator('#dpp-player-name').textContent(),/Emmanuel/i);
+   await p.goto(new URL('#/player/not-a-player',base).href,{waitUntil:'domcontentloaded'});await visible(p,'#squadView');
+   assert.equal(await p.locator('#playerProfileView').isVisible(),false);
+   await p.evaluate(()=>openSquadPlayerProfile(squadData[0].number));await visible(p,'#playerProfileView');
+   await p.evaluate(()=>showCupView());await visible(p,'#cupView');assert.equal(await p.locator('#playerProfileView').isVisible(),false);
+   assert.deepEqual(faults,[]);
+   console.log('PASS desktop profile '+width+' '+scheme);
+  }finally{await ctx.close()}
+ }
+ const {ctx,p,faults}=await setup(390,844);
+ try{
+  await p.goto(new URL('#/club/chizumulu-united-fc/squad',base).href,{waitUntil:'domcontentloaded'});await dismiss(p);await visible(p,'#squadView');
+  await p.evaluate(()=>openSquadPlayerProfile(21));
+  await visible(p,'#squadPlayerModal');assert.equal(await p.locator('#playerProfileView').isVisible(),false);
+  await p.evaluate(()=>closeSquadPlayerModal());
+  await p.goto(new URL('#/player/21',base).href,{waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');
+  assert.equal(await p.locator('#squadPlayerModal').isVisible(),false);
+  const layout=await p.locator('#playerProfileView').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));
+  assert.ok(layout.scroll<=layout.width+2);
+  assert.deepEqual(faults,[]);
+  console.log('PASS mobile entry unchanged and deep link usable');
+ }finally{await ctx.close()}
+}finally{await browser.close()}

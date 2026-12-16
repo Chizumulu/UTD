@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
-import {Script} from 'node:vm';
+import {Script,runInNewContext} from 'node:vm';
 import {minifyJs} from './minify-pages-assets.mjs';
 import {splitPlayerModals} from './player-modal-split.mjs';
 
@@ -22,4 +22,19 @@ test('player modal renderers move to optional asset; shared lifecycle stays',asy
  assert.ok(savings>0);
  console.log('Player modals initial app bytes saved: '+(Buffer.byteLength(before)-Buffer.byteLength(after))+'; gzip bytes saved: '+savings+'; optional asset bytes: '+Buffer.byteLength(code));
  await assert.rejects(()=>splitPlayerModals('bad'));
+});
+
+test('per-cup player records reconcile with the unchanged combined records',()=>{
+ const source=readFileSync('data.js','utf8');
+ const json=runInNewContext(source+'\nJSON.stringify({all:squadPlayerStatsCup,by:squadPlayerStatsByCup})',{console:{log(){},warn(){},error(){},info(){}}});
+ const {all,by}=JSON.parse(json);
+ assert.ok(by.faCup2627&&by.mmbelwaCup);
+ for(const [key,total] of Object.entries(all)){
+  const fa=by.faCup2627[key]||{}, mb=by.mmbelwaCup[key]||{};
+  for(const metric of ['appearances','starts','subApps','goals','assists','motmCount','captainCount']){
+   assert.ok((fa[metric]||0)+(mb[metric]||0)<=(total[metric]||0),key+' '+metric);
+  }
+ }
+ for(const [cup,players] of Object.entries(by))for(const player of Object.values(players))
+  for(const match of player.history)assert.equal(match.cupId,cup);
 });

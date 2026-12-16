@@ -881,6 +881,8 @@ function cupMotmNumbers(cupId, fixtureId, lineupKey) {
   return cupTeamAwards.motm[lineupKey] ?? cupTeamAwards.motm[`${cupId}:${fixtureId}`] ?? [];
 }
 const squadPlayerStatsCup = {};
+// Same confirmed cup data, separated by competition for the full player page.
+const squadPlayerStatsByCup = {};
 
 // ============================================================
 // 어시스트 콤비 / 어시스트 기록 현황 (computeAssistCombos)
@@ -7420,6 +7422,8 @@ function updateCupPlayerStats() {
   const statsLineups = { ...cupMatchLineups };
   const motm = { ...cupTeamAwards.motm };
   const completedMatches = [];
+  const lineupCupIds = new Map(Object.entries(cupMatchLineups).map(([key, lu]) => [key, lu.cupId]));
+  const lineupFixtureInfo = new Map();
   for (const cup of cups) for (const [ri, round] of (cup.rounds || []).entries()) {
     for (const [mi, m] of (round.matches || []).entries()) {
       if (m.forfeit || m.postponed) continue;
@@ -7469,14 +7473,34 @@ function updateCupPlayerStats() {
           roundLabelEn: round.labelEn
         };
       }
-      if (lineupKey) motm[lineupKey] = cupMotmNumbers(cup.id, fixtureId, lineupKey);
-      completedMatches.push({ m, home, lineupKey });
+      if (lineupKey) {
+        motm[lineupKey] = cupMotmNumbers(cup.id, fixtureId, lineupKey);
+        lineupCupIds.set(lineupKey, cup.id);
+        lineupFixtureInfo.set(lineupKey, { date: m.date, opponentEn, opponentKo });
+      }
+      completedMatches.push({ m, home, lineupKey, cupId: cup.id });
     }
   }
 
   Object.assign(squadPlayerStatsCup, computeSquadPlayerStats(statsLineups, { ...cupTeamAwards, motm }));
 
-  for (const { m, home, lineupKey } of completedMatches) {
+  // Preserve the existing aggregate and its scorer-only supplementation. Split only
+  // where the recorded lineup or confirmed fixture explicitly identifies the cup.
+  for (const cup of cups) {
+    const lineups = Object.fromEntries(Object.entries(statsLineups).filter(([key]) => lineupCupIds.get(key) === cup.id));
+    const scopedMotm = Object.fromEntries(Object.entries(motm).filter(([key]) => Object.hasOwn(lineups, key)));
+    const scoped = computeSquadPlayerStats(lineups, { motm: scopedMotm });
+    for (const stats of Object.values(scoped)) {
+      stats.history = stats.history.map(h => ({
+        ...h, ...lineupFixtureInfo.get(h.roundKey), cupId: cup.id,
+        date: lineupFixtureInfo.get(h.roundKey)?.date || lineups[h.roundKey]?.date || '',
+        opponentEn: lineupFixtureInfo.get(h.roundKey)?.opponentEn || lineups[h.roundKey]?.opponentEn || ''
+      }));
+    }
+    squadPlayerStatsByCup[cup.id] = scoped;
+  }
+
+  for (const { m, home, lineupKey, cupId } of completedMatches) {
     const goals = m.chizumuluScorers;
     if (!Array.isArray(goals) || !goals.length) continue;
     const lineup = statsLineups[lineupKey];
@@ -7531,6 +7555,16 @@ function updateCupPlayerStats() {
 
       const h = st.history.find(x => x.roundKey === lineupKey);
       if (h) h.goals += g.count;
+      const scoped = squadPlayerStatsByCup[cupId];
+      if (scoped) {
+        const cs = scoped[key] ??= {
+          number: key, appearances: 0, starts: 0, subApps: 0,
+          goals: 0, assists: 0, captainCount: 0, motmCount: 0, unusedCount: 0, history: []
+        };
+        cs.goals += g.count;
+        const ch = cs.history.find(x => x.roundKey === lineupKey);
+        if (ch) ch.goals += g.count;
+      }
     }
   }
 }

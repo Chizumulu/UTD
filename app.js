@@ -484,7 +484,7 @@
           showTeamInfoForKey(club.nameEn);
           applyTeamInfoTab('squad');
           window.scrollTo(0, 0);
-          openSquadPlayerModal(identifier);
+          openSquadPlayerProfile(identifier);
         }
       });
     });
@@ -1102,7 +1102,7 @@
     setArchiveMode(false);
     currentView = 'cup';
     document.body.setAttribute('data-view', 'cup');
-    ['rankView', 'leagueRankView', 'leagueInfoView', 'squadView', 'roundsView', 'statsView', 'scorersView', 'predictView',
+    ['rankView', 'leagueRankView', 'leagueInfoView', 'squadView', 'playerProfileView', 'roundsView', 'statsView', 'scorersView', 'predictView',
      'venuesView', 'teamCompareView', 'reportView', 'chitekoNewsView', 'nextMatchStrip', 'nextMatchPreviewCard'].forEach(function (id) {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
@@ -2254,6 +2254,7 @@
     const leagueRankView = document.getElementById('leagueRankView');
     const leagueInfoView = document.getElementById('leagueInfoView');
     const squadView = document.getElementById('squadView');
+    const playerProfileView = document.getElementById('playerProfileView');
     const roundsView = document.getElementById('roundsView');
     const statsView = document.getElementById('statsView');
     const scorersView = document.getElementById('scorersView');
@@ -2280,6 +2281,7 @@
     if (leagueRankView) leagueRankView.style.display = 'none';
     if (leagueInfoView) leagueInfoView.style.display = 'none';
     squadView.style.display = 'none';
+    if (playerProfileView) playerProfileView.style.display = 'none';
     roundsView.style.display = 'none';
     statsView.style.display = 'none';
     scorersView.style.display = 'none';
@@ -2303,7 +2305,11 @@
     if (teamCompareBtn) teamCompareBtn.classList.remove('active');
     if (reportBtn) reportBtn.classList.remove('active');
 
-    if (view === 'leagueInfo') {
+    if (view === 'player' && playerProfileView) {
+      playerProfileView.style.display = '';
+      squadBtn.classList.add('active');
+      renderDesktopPlayerProfile();
+    } else if (view === 'leagueInfo') {
       if (leagueInfoView) leagueInfoView.style.display = '';
       if (leagueInfoBtn) leagueInfoBtn.classList.add('active');
       renderLeagueInfoView();
@@ -13502,7 +13508,7 @@
         ${escapeHtml(isKorean ? player.nameKo || player.nameEn : player.nameEn)}
       </button></th>${fields.map(([key]) => `<td>${stats[key]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     el.querySelectorAll('[data-record-player]').forEach(button => button.addEventListener('click', () => {
-      openSquadPlayerModal(button.dataset.recordPlayer);
+      openSquadPlayerProfile(button.dataset.recordPlayer);
     }));
   }
 
@@ -13668,7 +13674,7 @@
       if (player) {
         name.type = 'button';
         const identifier = player.number == null ? player.nameEn : former.includes(player) ? 'F' + player.number : player.number;
-        name.addEventListener('click', () => openSquadPlayerModal(identifier));
+        name.addEventListener('click', () => openSquadPlayerProfile(identifier));
       }
       const detail = document.createElement('span');
       const club = isKorean ? move.clubKo || move.clubEn : move.clubEn || move.clubKo;
@@ -13841,7 +13847,7 @@
     }
     const row = event.target.closest('.sqt-row');
     if (row && row.dataset.playerKey) {
-      openSquadPlayerModal(row.dataset.playerKey);
+      openSquadPlayerProfile(row.dataset.playerKey);
     }
   });
   document.addEventListener('keydown', function(event) {
@@ -21379,7 +21385,7 @@
   document.addEventListener('click', function(event) {
     const link = event.target.closest('.player-name-link');
     if (link && link.dataset.playerKey) {
-      openPlayerModal(link.dataset.playerKey);
+      openRosterPlayerFromScorer(link.dataset.playerKey);
     }
   });
 
@@ -21719,6 +21725,262 @@
   }
 
   // ===== 스쿼드 선수 통산 기록 모달 (Squad Player Career Stats Modal) =====
+  // ===== Standalone squad player profile (PC-first, existing mobile modal retained) =====
+  let desktopPlayerIdentifier = null;
+  let desktopPlayerTab = 'overview';
+  let desktopPlayerOrigin = null;
+  let capturePlayerPageOrigin = () => ({ hash: location.hash.replace(/^#\/?/, ''), top: window.scrollY });
+  const desktopPlayerTabs = ['overview', 'season', 'history', 'news'];
+  const desktopPlayerFields = ['appearances', 'starts', 'subApps', 'goals', 'assists', 'captainCount', 'motmCount'];
+  function desktopProfileViewport() { return window.matchMedia('(min-width: 1024px)').matches; }
+  function findProfilePlayer(identifier) {
+    const former = Array.isArray(formerSquadData) ? formerSquadData : [];
+    const id = String(identifier);
+    const f = /^F(\d+)$/.exec(id);
+    const num = /^\d+$/.test(id) ? Number(id) : null;
+    const player = f ? former.find(p => p.number === Number(f[1])) :
+      num !== null ? (squadData.find(p => p.number === num) || former.find(p => p.number === num)) :
+      [...squadData, ...former].find(p => p.number == null && p.nameEn === id);
+    if (!player) return null;
+    const isFormer = former.includes(player);
+    const canonicalId = player.number == null ? player.nameEn : (isFormer ? 'F' : '') + player.number;
+    return { player, isFormer, id: canonicalId, hasNumber: player.number != null };
+  }
+  function openSquadPlayerProfile(identifier) {
+    if (!desktopProfileViewport()) { openSquadPlayerModal(identifier); return false; }
+    return openDesktopPlayerProfile(identifier);
+  }
+  // Only our identified roster players have full profiles. Other clubs' scoring
+  // timelines retain the original interface, rather than inventing roster data.
+  function openRosterPlayerFromScorer(key) {
+    const scorer = topScorersData.find(p => p.key === key);
+    if (desktopProfileViewport() && scorer && isMyTeamName(scorer.teamEn, scorer.teamKo)) {
+      const norm = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+      const names = new Set([scorer.nameKo, scorer.nameEn].map(norm).filter(Boolean));
+      const found = [...squadData, ...formerSquadData].filter(p =>
+        [p.nameKo,p.nameEn,...(p.aliasesKo || []),...(p.aliasesEn || [])].some(n => names.has(norm(n))));
+      if (found.length === 1) {
+        const p = found[0];
+        return openDesktopPlayerProfile(p.number == null ? p.nameEn : (formerSquadData.includes(p) ? 'F' : '') + p.number);
+      }
+    }
+    openPlayerModal(key);
+    return false;
+  }
+  function openDesktopPlayerProfile(identifier, fromRoute = false) {
+    const context = findProfilePlayer(identifier);
+    if (!context) return false;
+    if (currentView !== 'player' || desktopPlayerIdentifier !== context.id) {
+      desktopPlayerTab = 'overview';
+      desktopPlayerOrigin = fromRoute ? history.state?.playerOrigin || null : capturePlayerPageOrigin();
+    }
+    desktopPlayerIdentifier = context.id;
+    // A lineup link may originate inside the fixture modal. Its URL is kept as
+    // the return destination but no overlay is left above the standalone page.
+    if (activeMatchPath || document.getElementById('matchDetailModal')?.style.display === 'flex') {
+      dismissLinkedFixtureForNavigation();
+    }
+    if (currentSquadPlayerModalNumber !== null) closeSquadPlayerModal();
+    if (currentPlayerModalKey !== null) closePlayerModal();
+    showView('player');
+    if (!fromRoute) trackUtdAction('utd_player_open', context.isFormer ? 'former_squad' : 'squad');
+    return true;
+  }
+  function backFromDesktopPlayer() {
+    if (history.state?.playerOrigin && desktopPlayerOrigin) { history.back(); return; }
+    currentTeamInfoKey = REPORT_TEAM_EN;
+    currentTeamInfoTab = 'squad';
+    showView('squad');
+    applyTeamInfoTab('squad');
+  }
+  function emptyPlayerProfileStats() {
+    return { appearances:0, starts:0, subApps:0, goals:0, assists:0, captainCount:0, motmCount:0, history:[] };
+  }
+  function getSquadPlayerFriendlyStats(player, isFormerPlayer, hasNumber) {
+    const friendlyStats = emptyPlayerProfileStats();
+    if (!isFormerPlayer && hasNumber && typeof CLUB_FRIENDLIES !== 'undefined') {
+      for (const m of CLUB_FRIENDLIES) {
+        if (!Number.isInteger(m.homeScore) || !Number.isInteger(m.awayScore)) continue;
+        const mineHome = isMyTeamName(m.home, m.homeKo);
+        if (!mineHome && !isMyTeamName(m.away, m.awayKo)) continue;
+        const source = m.startingXISource;
+        const starter = source?.sameStartersConfirmed && source.starters?.find(p => p.number === player.number && p.nameKo === player.nameKo);
+        const goals = (m.goals || []).filter(g => g.number === player.number && g.nameKo === player.nameKo);
+        if (!starter && !goals.length) continue;
+        const gf = mineHome ? m.homeScore : m.awayScore, ga = mineHome ? m.awayScore : m.homeScore;
+        friendlyStats.appearances++; friendlyStats.starts += starter ? 1 : 0;
+        friendlyStats.goals += goals.length;
+        friendlyStats.history.push({ _friendly: true, fixture: m, date: m.date, roundKey: m.id, opponentKo: mineHome ? m.awayKo : m.homeKo, opponentEn: mineHome ? m.away : m.home, result: `${gf} : ${ga} ${gf > ga ? '승' : gf < ga ? '패' : '무'}`, wasStarter: !!starter, goals: goals.length, assists: 0 });
+      }
+    }
+    return friendlyStats;
+  }
+  function getDesktopPlayerStats(context) {
+    const { player, hasNumber, isFormer } = context;
+    const read = stats => hasNumber ? (stats?.[context.id] || emptyPlayerProfileStats()) : null;
+    const league = read(squadPlayerStats), cup = read(squadPlayerStatsCup);
+    const fa = read(squadPlayerStatsByCup.faCup2627), mmbelwa = read(squadPlayerStatsByCup.mmbelwaCup);
+    const friendly = hasNumber ? getSquadPlayerFriendlyStats(player, isFormer, hasNumber) : null;
+    const sum = (...rows) => hasNumber ? Object.fromEntries(desktopPlayerFields.map(key => [key, rows.reduce((n,r) => n + (r?.[key] || 0),0)])) : null;
+    const otherCup = hasNumber ? Object.fromEntries(desktopPlayerFields.map(key => [key,Math.max(0,(cup[key] || 0)-(fa[key] || 0)-(mmbelwa[key] || 0))])) : null;
+    const groupedCupHistory = [...(fa?.history || []), ...(mmbelwa?.history || [])];
+    const assignedKeys = new Set(groupedCupHistory.map(h => h.roundKey));
+    const unknownCup = (cup?.history || []).filter(h => !assignedKeys.has(h.roundKey)).map(h => ({...h, cupId:'cup'}));
+    const histories = [
+      ...(league?.history || []).map(h => ({...h, cupId:'league', date: findOurLineupMatch(h.roundKey,{opponentKo:h.opponentKo})?.kickoffDate || ''})),
+      ...groupedCupHistory, ...unknownCup,
+      ...(friendly?.history || []).map(h => ({...h, cupId:'friendly'}))
+    ].sort((a,b) => (b.date || '').localeCompare(a.date || '') || (b.weekNum || 0)-(a.weekNum || 0));
+    return { league, cup, fa, mmbelwa, friendly, otherCup, official:sum(league,cup), total:sum(league,cup,friendly), histories };
+  }
+  function desktopPlayerCompetition(id, short = false) {
+    const name = {
+      league:['리그 원','League One'], faCup2627:[short?'FA컵':'대통령배 FA컵','FA Cup'],
+      mmbelwaCup:['음벨와컵','M’mbelwa Cup'], friendly:['친선경기','Friendly'],
+      cup:['기타 컵 기록','Other cup records'], official:['공식 경기 합계','Official total'], total:['전체 합계','Overall total']
+    }[id] || ['컵대회','Cup'];
+    return name[isKorean ? 0 : 1];
+  }
+  function desktopPlayerNewsHtml(context, limit) {
+    const feed = readChitekoFeed();
+    if (!feed) return '<p class="dpp-empty">'+(isKorean?'관련 기사 데이터를 불러오는 중이거나 아직 제공되지 않아요.':'Related news is loading or unavailable.')+'</p>';
+    const p = context.player;
+    const names = [p.nameKo,p.nameEn,...(p.aliasesKo || []),...(p.aliasesEn || [])].map(n => String(n || '').normalize('NFKC').toLowerCase()).filter(n => n.length >= 4);
+    const seen = new Set();
+    const articles = [...feed.articles,...feed.archive].filter(a => {
+      if (!a?.id || seen.has(a.id) || !['active','archived'].includes(a.status)) return false;
+      seen.add(a.id);
+      const text = [a.ko,a.en].map(x => [x?.title,x?.subtitle,...(x?.paragraphs || [])].join(' ')).join(' ').normalize('NFKC').toLowerCase();
+      return names.some(n => text.includes(n));
+    }).sort((a,b) => String(b.firstPublishedAt || b.updatedAt || '').localeCompare(String(a.firstPublishedAt || a.updatedAt || ''))).slice(0,limit);
+    if (!articles.length) return '<p class="dpp-empty">'+(isKorean?'관련 기사가 아직 없어요.':'No related news yet.')+'</p>';
+    return '<div class="dpp-news-list">'+articles.map(a => {
+      const title = (isKorean ? a.ko?.title : a.en?.title) || a.ko?.title || a.en?.title || '';
+      const date = String(a.firstPublishedAt || a.updatedAt || '').slice(0,10);
+      return '<a class="dpp-news-link" href="#/news/article/'+encodeURIComponent(a.id)+'"><span>'+escapeHtml(title)+'</span><time>'+escapeHtml(date)+'</time></a>';
+    }).join('')+'</div>';
+  }
+  function refreshDesktopPlayerNews() {
+    if (currentView !== 'player') return;
+    const context = findProfilePlayer(desktopPlayerIdentifier);
+    if (!context) return;
+    document.querySelectorAll('#playerProfileView [data-dpp-news]').forEach(el => { el.innerHTML=desktopPlayerNewsHtml(context, Number(el.dataset.dppNews)); });
+  }
+  function setDesktopPlayerTab(tab, focus = false) {
+    desktopPlayerTab = desktopPlayerTabs.includes(tab) ? tab : 'overview';
+    const root = document.getElementById('playerProfileView');
+    root.querySelectorAll('[data-dpp-tab]').forEach(button => {
+      const selected = button.dataset.dppTab === desktopPlayerTab;
+      button.setAttribute('aria-selected',String(selected)); button.tabIndex=selected ? 0 : -1;
+      if (selected && focus) button.focus();
+    });
+    root.querySelectorAll('[data-dpp-panel]').forEach(panel => {panel.hidden=panel.dataset.dppPanel !== desktopPlayerTab;});
+  }
+  function renderDesktopPlayerProfile() {
+    const root = document.getElementById('playerProfileView');
+    const context = findProfilePlayer(desktopPlayerIdentifier);
+    if (!root || !context) return;
+    const { player:p, hasNumber, isFormer } = context;
+    const t = (ko,en) => isKorean ? ko : en;
+    const esc = escapeHtml;
+    const stats = getDesktopPlayerStats(context);
+    const empty = '–';
+    const val = (obj,k) => obj == null ? empty : String(obj[k] || 0);
+    const special = isFormer ? (FORMER_STATUS_LABEL[p.status] || FORMER_STATUS_LABEL.released) : null;
+    const move = (typeof squadMoveHistory !== 'undefined' ? squadMoveHistory : []).filter(e => e.nameEn === p.nameEn);
+    const latestMove = move[move.length-1];
+    const club = leagueData.find(team => team.nameEn === REPORT_TEAM_EN);
+    const clubName = club ? t(club.nameKo,club.nameEn) : REPORT_TEAM_EN;
+    const position = POSITION_LABEL[p.position] || {};
+    const positionName = t(position.ko,position.en) || p.position || empty;
+    const profileName = t(p.nameKo,p.nameEn) || p.nameEn;
+    const field = (label, value) => '<div><dt>'+esc(label)+'</dt><dd>'+esc(value || empty)+'</dd></div>';
+    const card = (title,body) => '<article class="dpp-card"><h3>'+esc(title)+'</h3>'+body+'</article>';
+    const rows = [['league',stats.league],['faCup2627',stats.fa],['mmbelwaCup',stats.mmbelwa]];
+    if (stats.otherCup && desktopPlayerFields.some(k => stats.otherCup[k])) rows.push(['cup',stats.otherCup]);
+    rows.push(['friendly',stats.friendly],['official',stats.official],['total',stats.total]);
+    const header = labels => '<thead><tr>'+labels.map(l => '<th scope="col">'+esc(l)+'</th>').join('')+'</tr></thead>';
+    const records = '<p class="dpp-card-meta">'+t('2026/27 시즌 · 확인된 경기 기록 기준','2026/27 season · recorded match data')+'</p><div class="dpp-table-wrap"><table class="dpp-table">'+header([t('대회','Competition'),t('출전','Apps'),t('선발','Starts'),t('득점','Goals'),t('도움','Assists')])+'<tbody>'+rows.map(([id,r]) =>
+      '<tr class="'+(id==='official'||id==='total'?'dpp-total':'')+'"><th scope="row">'+esc(desktopPlayerCompetition(id))+'</th><td>'+val(r,'appearances')+'</td><td>'+val(r,'starts')+'</td><td>'+val(r,'goals')+'</td><td>'+(id==='friendly'?empty:val(r,'assists'))+'</td></tr>').join('')+'</tbody></table></div><p class="dpp-note">'+t('친선 도움·미확인 교체는 집계하지 않음. 전체 도움은 확인된 공식전 기록만 표시.','Friendly assists and unconfirmed substitutions are excluded. Total assists include recorded official matches only.')+'</p>';
+    const matches = (limit) => {
+      const hs = stats.histories.slice(0,limit);
+      if (!hs.length) return '<p class="dpp-empty">'+t('등록된 출전 기록이 없어요.','No recorded appearances.')+'</p>';
+      return '<div class="dpp-table-wrap"><table class="dpp-table dpp-history-table">'+header([t('일자 / 대회','Date / Competition'),t('상대','Opponent'),t('결과','Result'),t('출전','Role'),t('득점','Goals'),t('도움','Assists')])+'<tbody>'+hs.map(h => {
+        const team = leagueData.find(x => x.nameKo === h.opponentKo || x.nameEn === h.opponentEn);
+        const name = team ? t(team.nameKo,team.nameEn) : t(h.opponentKo,h.opponentEn || h.opponentKo);
+        const round = h.cupId === 'league' ? t(wkKo(h.weekNum),wkEn(h.weekNum,'Week',' ')) : t(h.roundLabelKo,h.roundLabelEn);
+        const result = t(h.result, String(h.result || '').replace('승','W').replace('무','D').replace('패','L')) || empty;
+        const crest = team?.logoSrc || (h.opponentEn ? getTeamLogo(h.opponentEn) : '');
+        return '<tr><td><div class="dpp-match-date">'+esc(h.date || round || empty)+'</div><small>'+esc(desktopPlayerCompetition(h.cupId,true))+'</small></td><td><span class="dpp-opponent">'+(crest?'<img src="'+esc(crest)+'" alt="" loading="lazy">':'')+esc(name || empty)+'</span></td><td>'+esc(result)+'</td><td>'+t(h.wasStarter?'선발':h._friendly?'출전':'교체',h.wasStarter?'Start':h._friendly?'Played':'Sub')+'</td><td>'+val(h,'goals')+'</td><td>'+(h._friendly?empty:val(h,'assists'))+'</td></tr>';
+      }).join('')+'</tbody></table></div>';
+    };
+    const info = '<dl class="dpp-facts">'+field(t('구단','Club'),clubName)+field(t('포지션','Position'),positionName)+field(t('등번호','Number'),hasNumber?String(p.number):empty)+field(t('국적','Nationality'),p.nationalityKo || p.nationalityEn ? t(p.nationalityKo,p.nationalityEn):empty)+field(t('이전 소속팀','Previous club'),latestMove?t(latestMove.clubKo,latestMove.clubEn):empty)+field(t('입단일','Joined'),latestMove?.date)+
+      (p.isLoan?field(t('원소속팀','Parent club'),t(p.loanClubKo,p.loanClubEn)):'')+(latestMove?.contractEndSeason?field(t('계약 종료 시즌','Contract through'),latestMove.contractEndSeason):'')+'</dl>';
+    const moveHtml = move.length ? '<ol class="dpp-moves">'+move.slice().reverse().map(m => '<li><strong>'+esc(t(m.clubKo,m.clubEn) || empty)+'</strong><span>'+esc(m.date || t('영입일 미확인','Date unconfirmed'))+' · '+esc(({signed:t('영입','Signed'),loan:t('임대','Loan'),returned:t('복귀','Returned'),released:t('방출','Released'),terminated:t('계약종료','Terminated')})[m.type] || m.type)+'</span></li>').join('')+'</ol>' : '<p class="dpp-empty">'+t('등록된 이적 이력이 없어요.','No recorded transfers.')+'</p>';
+    const labels = {overview:t('개요','Overview'),season:t('시즌 기록','Season stats'),history:t('경기 기록','Match history'),news:t('관련 뉴스','Related news')};
+    const panel = (key,body) => '<section id="dpp-panel-'+key+'" role="tabpanel" data-dpp-panel="'+key+'" aria-labelledby="dpp-tab-'+key+'"'+(key!==desktopPlayerTab?' hidden':'')+'>'+body+'</section>';
+    const league = stats.league;
+    const extra = [
+      [t('교체 출전','Sub appearances'),val(stats.official,'subApps')],
+      [t('MOTM','MOTM'),val(stats.official,'motmCount')],
+      [t('주장 출전','Captain appearances'),val(stats.official,'captainCount')],
+      [t('이달의 선수','Player of the month'),val(league,'potmCount')],
+      [t('이달의 골','Goal of the month'),val(league,'gotmCount')]
+    ];
+    if (p.position==='GK' && hasNumber && !isFormer) {
+      const gk = computeGoalkeeperRecords().find(r=>r.number===p.number);
+      extra.push([t('리그 선발 GK 클린시트','League GK clean sheets (starts)'),String(gk?.cleanSheets || 0)],[t('리그 선발 GK 실점','League GK goals conceded'),String(gk?.goalsConceded || 0)]);
+    }
+    const officialMetrics = '<dl class="dpp-facts">'+extra.map(([k,v])=>field(k,v)).join('')+'</dl>';
+    const statKey = isFormer ? context.id : p.number;
+    const relation = hasNumber ? computeAssistRelationsForPlayer(statKey) : null;
+    const topPartner = list => {
+      if (!list?.length) return empty;
+      return list.filter(x=>x.count===list[0].count).map(x=>{
+        const teammate=findProfilePlayer(x.key)?.player;
+        return (teammate ? t(teammate.nameKo,teammate.nameEn) : '#'+x.key)+' ('+x.count+')';
+      }).join(', ');
+    };
+    const confirmedGoals = (relation?.assistedGoals || 0)+(relation?.unassistedGoals || 0);
+    const assistHtml = relation ? '<dl class="dpp-facts">'+
+      field(t('가장 많이 도운 선수','Most assisted teammate'),topPartner(relation.assistedTo))+
+      field(t('가장 많이 도움받은 선수','Most assisted by'),topPartner(relation.assistedBy))+
+      field(t('도움받은 득점 비율','Share of goals assisted'),confirmedGoals?Math.round(relation.assistedGoals/confirmedGoals*100)+'%':empty)+'</dl>'+
+      '<p class="dpp-note">'+t('리그 라인업 기준 · 도움 미확인 골 제외','League lineups · unconfirmed assists excluded')+'</p>' : '';
+    const impact = hasNumber ? computeKeyPlayerImpact(statKey) : null;
+    const impactHtml = impact && impact.with.matches ? '<dl class="dpp-facts">'+[[t('선발한 경기','When starting'),impact.with],[t('미출전 경기','Not played'),impact.without]].map(([label,r])=>
+      field(label,r.matches ? t(r.wins+'승 '+r.draws+'무 '+r.losses+'패',r.wins+'W '+r.draws+'D '+r.losses+'L')+' · '+r.ptsPerGame+' '+t('승점/경기','pts/game') : empty)).join('')+'</dl><p class="dpp-note">'+t('확인된 리그 라인업 기준 · 교체 출전은 제외 · 단순 성적 비교','Recorded league lineups · substitutes excluded · descriptive comparison only')+'</p>' : '';
+    const formHistory = stats.histories.slice(0,12).reverse();
+    const formHtml = formHistory.length ? '<div class="dpp-form">'+formHistory.map(h=>{
+      const won=/승|W$/.test(h.result||''),lost=/패|L$/.test(h.result||''),draw=/무|D$/.test(h.result||'');
+      return '<span class="dpp-form-item '+(won?'is-win':lost?'is-loss':'is-draw')+'" title="'+esc((h.opponentKo || h.opponentEn || '')+' '+(h.result || ''))+'"><b>'+t(won?'승':lost?'패':draw?'무':'–',won?'W':lost?'L':draw?'D':'–')+'</b><small>'+esc(h.date ? h.date.slice(5) : h.weekNum ? String(h.weekNum) : '')+'</small></span>';
+    }).join('')+'</div><p class="dpp-note">'+t('등록된 최근 출전 기준','Latest recorded appearances')+'</p>' : '<p class="dpp-empty">'+t('등록된 출전 기록이 없어요.','No recorded appearances.')+'</p>';
+    root.innerHTML = '<div class="dpp-crumb"><button type="button" data-dpp-back>‹ '+t('뒤로가기','Back')+'</button><span>'+esc(clubName)+' / '+t('선수 프로필','Player profile')+'</span></div>'+
+      '<header class="dpp-hero"><div class="dpp-hero-number" aria-hidden="true">'+esc(hasNumber?String(p.number):'')+'</div><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc || 'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+esc(hasNumber?String(p.number):empty)+' <span>|</span> '+esc(p.position || empty)+'</div><h2 id="dpp-player-name">'+esc(p.nameEn || profileName)+'</h2>'+(isKorean&&p.nameKo?'<p class="dpp-korean-name">'+esc(p.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>'+esc(positionName)+'</span>'+(p.isCaptain?'<span>'+t('주장','Captain')+'</span>':'')+(p.isLoan?'<span>'+t('임대','On loan')+'</span>':'')+(special?'<span>'+esc(t(special.ko,special.en))+'</span>':'')+(p.nationalBadge?'<span>'+esc(t(p.nationalBadge.labelKo,p.nationalBadge.labelEn))+'</span>':'')+'</div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img id="dpp-player-photo" alt="'+esc(profileName)+'" hidden></div></header>'+
+      '<div class="dpp-stat-strip" aria-label="'+t('공식 경기 핵심 기록','Official match stats')+'">'+[[t('출전','Apps'),'appearances'],[t('선발','Starts'),'starts'],[t('득점','Goals'),'goals'],[t('도움','Assists'),'assists']].map(([label,key])=>'<div><span>'+label+'</span><strong>'+val(stats.official,key)+'</strong></div>').join('')+'</div>'+
+      '<div class="dpp-tabs" role="tablist" aria-label="'+t('선수 정보','Player information')+'">'+desktopPlayerTabs.map(key=>'<button id="dpp-tab-'+key+'" type="button" role="tab" data-dpp-tab="'+key+'" aria-controls="dpp-panel-'+key+'">'+labels[key]+'</button>').join('')+'</div>'+
+      panel('overview','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 기록','Competition stats'),records)+card(t('최근 경기','Recent matches'),matches(5))+'</div><div class="dpp-column">'+card(t('선수 정보','Player information'),info)+card(t('관련 뉴스','Related news'),'<div data-dpp-news="3">'+desktopPlayerNewsHtml(context,3)+'</div>')+card(t('이적 이력','Transfer history'),moveHtml)+'</div></div>')+
+      panel('season','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 시즌 기록','Season stats by competition'),records)+card(t('최근 출전 흐름','Recent form'),formHtml)+(impactHtml?card(t('리그 팀 성적과의 관계','League team results'),impactHtml):'')+'</div><div class="dpp-column">'+card(t('공식 경기 세부 기록','Official match details'),officialMetrics)+(assistHtml?card(t('리그 도움 관계','League assist connections'),assistHtml):'')+'</div></div>')+
+      panel('history',card(t('경기별 출전 기록','Match history'),matches(Infinity)))+
+      panel('news',card(t('관련 뉴스','Related news'),'<div data-dpp-news="40">'+desktopPlayerNewsHtml(context,40)+'</div>'));
+    root.querySelector('[data-dpp-back]').onclick=backFromDesktopPlayer;
+    root.querySelectorAll('[data-dpp-tab]').forEach(button => {button.onclick=()=>setDesktopPlayerTab(button.dataset.dppTab);});
+    root.querySelector('.dpp-tabs').onkeydown = e => {
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+      e.preventDefault(); const i=desktopPlayerTabs.indexOf(desktopPlayerTab);
+      setDesktopPlayerTab(desktopPlayerTabs[e.key==='Home'?0:e.key==='End'?3:(i+(e.key==='ArrowRight'?1:3))%4],true);
+    };
+    setDesktopPlayerTab(desktopPlayerTab);
+    const photo = root.querySelector('#dpp-player-photo');
+    const candidates = [...(hasNumber && !isFormer ? LINEUP_PHOTO_EXTS.map(ext=>p.number+'L.'+ext) : []), ...(p.photoSrc?[p.photoSrc]:[])];
+    let i=0;
+    const nextPhoto=()=>{ if (i>=candidates.length) {photo.hidden=true; return;} photo.src=candidates[i++]; };
+    photo.onload=()=>{photo.hidden=false;photo.previousElementSibling.hidden=true;photo.parentElement.classList.toggle('is-face',photo.naturalWidth>photo.naturalHeight*0.95);};
+    photo.onerror=nextPhoto; nextPhoto();
+    root.querySelectorAll('.dpp-opponent img').forEach(img=>img.onerror=()=>{img.hidden=true;});
+  }
+
+
   // 선수 상세 창의 리그/컵 기록 토글 상태
   let squadPlayerCompMode = 'total';
   let squadPlayerPaneRenderer = null;
@@ -21768,22 +22030,7 @@
     });
     const leagueStats = (hasNumber ? squadPlayerStats[statsKey] : null) || emptyStats();
     const cupStats = (hasNumber && typeof squadPlayerStatsCup !== 'undefined' ? squadPlayerStatsCup[statsKey] : null) || emptyStats();
-    const friendlyStats = emptyStats();
-    if (!isFormerPlayer && hasNumber && typeof CLUB_FRIENDLIES !== 'undefined') {
-      for (const m of CLUB_FRIENDLIES) {
-        if (!Number.isInteger(m.homeScore) || !Number.isInteger(m.awayScore)) continue;
-        const mineHome = isMyTeamName(m.home, m.homeKo);
-        if (!mineHome && !isMyTeamName(m.away, m.awayKo)) continue;
-        const source = m.startingXISource;
-        const starter = source?.sameStartersConfirmed && source.starters?.find(p => p.number === player.number && p.nameKo === player.nameKo);
-        const goals = (m.goals || []).filter(g => g.number === player.number && g.nameKo === player.nameKo);
-        if (!starter && !goals.length) continue;
-        const gf = mineHome ? m.homeScore : m.awayScore, ga = mineHome ? m.awayScore : m.homeScore;
-        friendlyStats.appearances++; friendlyStats.starts += starter ? 1 : 0;
-        friendlyStats.goals += goals.length;
-        friendlyStats.history.push({ _friendly: true, fixture: m, date: m.date, roundKey: m.id, opponentKo: mineHome ? m.awayKo : m.homeKo, opponentEn: mineHome ? m.away : m.home, result: `${gf} : ${ga} ${gf > ga ? '승' : gf < ga ? '패' : '무'}`, wasStarter: !!starter, goals: goals.length, assists: 0 });
-      }
-    }
+    const friendlyStats = getSquadPlayerFriendlyStats(player, isFormerPlayer, hasNumber);
     // Display-only total includes friendlies; official stats remain unchanged.
     const sumKeys = ['appearances', 'starts', 'subApps', 'goals', 'assists', 'captainCount', 'motmCount'];
     const totalStats = Object.assign(emptyStats(), leagueStats);
@@ -22356,29 +22603,29 @@
   document.addEventListener('click', function(event) {
     const card = event.target.closest('.squad-card, .squad-pcard');
     if (card && (card.dataset.playerNumber || card.dataset.playerKey)) {
-      openSquadPlayerModal(card.dataset.playerNumber || card.dataset.playerKey);
+      openSquadPlayerProfile(card.dataset.playerNumber || card.dataset.playerKey);
     }
   });
 
   document.addEventListener('click', function(event) {
     const lineupLink = event.target.closest('.lineup-squad-link');
     if (lineupLink && lineupLink.dataset.playerNumber) {
-      openSquadPlayerModal(lineupLink.dataset.playerNumber);
-      if (lineupLink.dataset.playerComp === 'total') setSquadPlayerComp('total');
+      const standalone = openSquadPlayerProfile(lineupLink.dataset.playerNumber);
+      if (!standalone && lineupLink.dataset.playerComp === 'total') setSquadPlayerComp('total');
     }
   });
 
   document.addEventListener('click', function(event) {
     const gkCard = event.target.closest('.ti-gk-card-item');
     if (gkCard && gkCard.dataset.playerNumber) {
-      openSquadPlayerModal(gkCard.dataset.playerNumber);
+      openSquadPlayerProfile(gkCard.dataset.playerNumber);
     }
   });
 
   document.addEventListener('click', function(event) {
     const awardCard = event.target.closest('.ti-award-card-item, .pcard-award');
     if (awardCard && awardCard.dataset.playerNumber) {
-      openSquadPlayerModal(awardCard.dataset.playerNumber);
+      openSquadPlayerProfile(awardCard.dataset.playerNumber);
     }
   });
 
@@ -25700,6 +25947,8 @@
       renderAiTrackRecord();
     } else if (currentView === 'leagueInfo') {
       renderLeagueInfoView();
+    } else if (currentView === 'player') {
+      renderDesktopPlayerProfile();
     } else if (currentView === 'squad') {
       showTeamInfoForKey(currentTeamInfoKey);
     } else if (currentView === 'rounds') {
@@ -26700,6 +26949,7 @@
           chitekoPublicFeed=await chitekoPublicLoader.get();
         } catch {chitekoPublicFeed=null;}
         syncChitekoNavigation();
+        refreshDesktopPlayerNews();
         if (currentView === 'report' && isKorean && typeof latestReportReadyRoundKey === 'function' &&
             publishedChitekoWeeklyReport(latestReportReadyRoundKey())) {
           renderRoundResultReport();
@@ -27015,8 +27265,8 @@
   // 해당 선수의 상세 모달을 이어서 띄웁니다.
   function openPlayerFromNewsPopup(number) {
     closeNewsPopup(true);
-    if (typeof openSquadPlayerModal === 'function') {
-      openSquadPlayerModal(number);
+    if (typeof openSquadPlayerProfile === 'function') {
+      openSquadPlayerProfile(number);
     }
   }
 
@@ -27257,7 +27507,7 @@
       try {
         const language = new URLSearchParams(location.search).get('lang') === 'ny' ? 'ny' : (isKorean ? 'ko' : 'en');
         const route=buildHash();
-        window.UTDAnalytics?.screen({ route: route==='news/report'?'report':route.startsWith('news/article')?'news':route, cupId: currentView === 'cup' ? getSelectedCup()?.id : undefined, cupTab, language });
+        window.UTDAnalytics?.screen({ route: route==='news/report'?'report':route.startsWith('news/article')?'news':route.startsWith('player/')?'club/chizumulu-united-fc/squad':route, cupId: currentView === 'cup' ? getSelectedCup()?.id : undefined, cupTab, language });
       } catch (_) { /* analytics is never required for navigation */ }
     }
 
@@ -27267,6 +27517,7 @@
       if (archiveMode) {
         return 'archive' + (archiveTab === 'weekly' || archiveTab === 'clubs' ? '/' + archiveTab : '');
       }
+      if (currentView === 'player' && desktopPlayerIdentifier !== null) return 'player/' + encodeURIComponent(desktopPlayerIdentifier);
       if (currentView==='report'&&chitekoReportActive) return 'news/report';
       if (currentView==='news'&&chitekoHub?.articleId()!=null) {
         const id=chitekoHub.articleId();
@@ -27297,6 +27548,8 @@
       return head;
     }
 
+    capturePlayerPageOrigin = () => ({ hash: normHash(location.hash), top: window.scrollY });
+
     // 구단 정보 안에서 탭만 바뀐 경우는 뒤로가기 기록을 쌓지 않고 덮어씁니다.
     function sameBase(a, b) {
       if (a.split('?')[0] === b.split('?')[0] && /^rounds(?:\/|\?|$)/.test(a)) return true;
@@ -27307,7 +27560,7 @@
 
     function writeUrl(hash, replace) {
       const url = location.pathname + location.search + (hash ? '#/' + hash : '');
-      try { history[replace ? 'replaceState' : 'pushState']({ matchOverlay: !replace && hash.startsWith('match/') }, '', url); } catch (e) { return; }
+      try { history[replace ? 'replaceState' : 'pushState']({ matchOverlay: !replace && hash.startsWith('match/'), ...(hash.startsWith('player/') && desktopPlayerOrigin ? {playerOrigin:desktopPlayerOrigin} : {}) }, '', url); } catch (e) { return; }
       lastHash = hash;
     }
 
@@ -27418,6 +27671,13 @@
         } else if (head === 'predict') {
           showView('predict');
           setPredictTab(parts[1] || 'outlook');
+        } else if (head === 'player') {
+          if (parts.length !== 2 || !openDesktopPlayerProfile(parts[1], true)) {
+            currentTeamInfoKey = REPORT_TEAM_EN;
+            currentTeamInfoTab = 'squad';
+            showView('squad');
+            applyTeamInfoTab('squad');
+          }
         } else if (head === 'club') {
           const team = findTeamBySlug(parts[1]);
           if (team) currentTeamInfoKey = team.nameEn;
@@ -27508,8 +27768,12 @@
         });
         return;
       }
+      const playerReturn = lastHash.startsWith('player/') && target === desktopPlayerOrigin?.hash
+        ? desktopPlayerOrigin : null;
       applyRoute();
-      if (currentView !== 'rounds') window.scrollTo(0, 0);
+      if (playerReturn) {
+        requestAnimationFrame(() => { if (normHash(location.hash) === target) window.scrollTo(0, playerReturn.top); });
+      } else if (currentView !== 'rounds') window.scrollTo(0, 0);
     }
     window.addEventListener('popstate', onNav);
     window.addEventListener('hashchange', onNav);

@@ -30,9 +30,9 @@
      data.js 버전까지 전부 이 객체 하나에서만 나옵니다 — 다른 곳은 고칠 필요 없습니다. -->
 <script>
   window.ASSET_VERSIONS = {
-    style: '083',
-    data: '023',
-    app: '093',
+    style: '084',
+    data: '024',
+    app: '094',
     chitekoNews: '074',
     report: '003',
     archive: '200',
@@ -1557,6 +1557,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <div id="otherTeamFullBody"></div>
   </div>
 </div>
+<section id="playerProfileView" style="display:none;" aria-labelledby="dpp-player-name"></section>
 <div id="roundsView" style="display:none;">
   <div class="round-controls">
     <div class="round-mode-bar">
@@ -2902,7 +2903,7 @@ document.addEventListener('DOMContentLoaded',function () {
   const articleText=' '+norm([story.en?.title,story.en?.subtitle,...(story.en?.paragraphs||[])].join(' '))+' ';
   const roster=typeof squadData==='undefined'?[]:squadData;
   const players=roster.filter(p=>{const name=norm(p.nameEn);return name.includes(' ')&&name.length>=7&&articleText.includes(' '+name+' ')&&roster.filter(other=>norm(other.nameEn)===name).length===1;});
-  for(const p of players.slice(0,4))add(p.nameKo||p.nameEn,p.nameEn,()=>openSquadPlayerModal(p.number??p.nameEn));
+  for(const p of players.slice(0,4))add(p.nameKo||p.nameEn,p.nameEn,()=>openSquadPlayerProfile(p.number??p.nameEn));
   return actions;
  };
  const extraStyle=make('style');extraStyle.textContent='.ue-update-filter{margin:6px 0 10px;max-width:100%;min-height:36px;color:inherit;background:transparent;border:1px solid var(--color-border-light,#ccc);border-radius:6px;padding:6px}.ue-update-before{font-size:12px}.utd-forecast-change{margin:12px 0;padding:12px 14px;border:1px solid var(--color-border-light,#ddd);border-radius:8px;overflow-wrap:anywhere}.utd-forecast-change h3{font-size:14px;margin:0 0 7px}.utd-forecast-change strong{font-size:18px}.utd-forecast-change p{font-size:12px;margin:5px 0}.ctn-data-links{margin:18px 0}.ctn-data-links div{display:flex;flex-wrap:wrap;gap:8px}.ctn-data-links button{font:inherit;color:inherit;border:1px solid var(--color-border-light,#ccc);background:transparent;border-radius:5px;padding:9px 12px;cursor:pointer;text-align:start}';document.head.append(extraStyle);

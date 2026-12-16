@@ -23262,3 +23262,86 @@ button.match-status:focus-visible {
     box-sizing: border-box;
   }
 }
+
+/* Standalone player profile: scoped so the existing club, mobile popup and other views remain unchanged. */
+#playerProfileView{width:100%;min-width:0;color:var(--color-text-darkest);font-size:var(--fs-md)}
+#playerProfileView [hidden]{display:none!important}
+#playerProfileView .dpp-crumb{display:flex;align-items:center;gap:14px;margin:0 0 14px;min-width:0;color:var(--color-text-muted);font-size:var(--fs-sm)}
+#playerProfileView .dpp-crumb button{min-height:44px;padding:8px 14px;border:1px solid var(--color-border-chip);border-radius:8px;background:var(--color-surface);color:var(--color-brand-text);font:inherit;font-weight:750;white-space:nowrap;cursor:pointer}
+#playerProfileView .dpp-hero{position:relative;isolation:isolate;overflow:hidden;min-height:298px;display:flex;align-items:center;padding:29px clamp(24px,4vw,56px);border-radius:14px 14px 0 0;color:white;background:radial-gradient(ellipse at 82% 35%,#0f5bc5 0%,#083d88 36%,#071d42 82%);box-shadow:var(--card-shadow)}
+#playerProfileView .dpp-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(115deg,transparent 58%,#dceaff0c 58.15%,transparent 58.55%,transparent 65%,#dceaff0a 65.15%,transparent 65.5%);pointer-events:none}
+#playerProfileView .dpp-hero-number{position:absolute;right:15%;bottom:-.17em;z-index:-1;color:#b0d6ff26;font-size:clamp(190px,23vw,380px);font-weight:900;line-height:.95;letter-spacing:-.09em;user-select:none;pointer-events:none}
+#playerProfileView .dpp-hero-copy{position:relative;z-index:2;max-width:58%;min-width:0}
+#playerProfileView .dpp-team{display:flex;align-items:center;gap:9px;color:#dfebff;font-size:var(--fs-sm);font-weight:700;margin-bottom:12px}
+#playerProfileView .dpp-team img{width:26px;height:26px;object-fit:contain;flex:none}
+#playerProfileView .dpp-kicker{font-size:var(--fs-xl);font-weight:800;letter-spacing:.04em;line-height:1.2;margin-bottom:7px}
+#playerProfileView .dpp-kicker span{opacity:.5}
+#playerProfileView #dpp-player-name{color:#fff;font-size:clamp(32px,4vw,62px);line-height:1.04;letter-spacing:-.035em;font-weight:900;margin:0;overflow-wrap:anywhere;text-transform:uppercase;text-shadow:0 2px 16px #07172e66}
+#playerProfileView .dpp-korean-name{font-size:var(--fs-2xl);font-weight:800;letter-spacing:-.04em;margin:10px 0 7px;color:#fff}
+#playerProfileView .dpp-tags{display:flex;flex-wrap:wrap;gap:8px;color:#e2efff;font-weight:650;font-size:var(--fs-md);margin-top:8px}
+#playerProfileView .dpp-tags span+span::before{content:"·";margin-right:8px;opacity:.7}
+#playerProfileView .dpp-portrait{position:absolute;right:3%;bottom:0;width:43%;height:99%;display:grid;place-items:end center;pointer-events:none}
+#playerProfileView .dpp-portrait img{position:absolute;inset:auto 0 0;margin:auto;height:100%;width:100%;max-width:none;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 10px 22px #071b3a60)}
+#playerProfileView .dpp-portrait.is-face img{height:82%;width:82%;object-fit:contain;object-position:center bottom}
+#playerProfileView .dpp-placeholder{position:relative;width:64%;height:85%;align-self:end;display:block;opacity:.25}
+#playerProfileView .dpp-placeholder::before{content:"";position:absolute;top:7%;left:32%;width:36%;aspect-ratio:1;border-radius:50%;background:#d5e5ff}
+#playerProfileView .dpp-placeholder::after{content:"";position:absolute;left:9%;right:9%;bottom:0;height:52%;border-radius:55% 55% 0 0;background:#d5e5ff}
+#playerProfileView .dpp-stat-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--color-surface);border:1px solid var(--color-border-chip);border-top:0;border-radius:0 0 12px 12px;padding:13px 0;box-shadow:var(--card-shadow);margin-bottom:12px}
+#playerProfileView .dpp-stat-strip>div{display:grid;justify-items:center;gap:4px;border-right:1px solid var(--color-border-chip)}
+#playerProfileView .dpp-stat-strip>div:last-child{border:0}
+#playerProfileView .dpp-stat-strip span{font-weight:650;font-size:var(--fs-sm);color:var(--color-text-muted)}
+#playerProfileView .dpp-stat-strip strong{font-variant-numeric:tabular-nums;font-size:32px;font-weight:850;line-height:1.1;color:var(--color-text-darkest)}
+#playerProfileView .dpp-tabs{display:flex;gap:10px;overflow-x:auto;border-bottom:1px solid var(--color-border-chip);margin-bottom:17px}
+#playerProfileView .dpp-tabs button{flex:0 0 auto;min-height:48px;padding:0 23px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--color-text-muted);font:inherit;font-weight:750;cursor:pointer}
+#playerProfileView .dpp-tabs button[aria-selected=true]{color:var(--color-brand-text);border-bottom-color:var(--color-brand-text)}
+#playerProfileView .dpp-tabs button:hover{background:var(--color-bg-btn-hover)}
+#playerProfileView .dpp-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr);gap:16px;align-items:start}
+#playerProfileView .dpp-column{min-width:0;display:grid;gap:16px}
+#playerProfileView .dpp-card{min-width:0;background:var(--color-surface);border:1px solid var(--color-border-chip);border-radius:12px;padding:18px;box-shadow:var(--card-shadow)}
+#playerProfileView .dpp-card h3{font-size:var(--fs-xl);font-weight:800;margin:0 0 14px;color:var(--color-text-darkest);letter-spacing:-.03em}
+#playerProfileView .dpp-card-meta{font-size:var(--fs-sm);color:var(--color-text-muted);margin:-8px 0 14px;line-height:1.5}
+#playerProfileView .dpp-table-wrap{overflow-x:auto;width:100%;min-width:0}
+#playerProfileView .dpp-table{width:100%;border-collapse:collapse;table-layout:auto;box-shadow:none;font-size:var(--fs-md);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--color-text-darkest)}
+#playerProfileView .dpp-table th,#playerProfileView .dpp-table td{padding:10px 8px;text-align:center;border:0;border-bottom:1px solid var(--color-border-chip);height:auto;font-size:inherit;color:inherit;background:transparent}
+#playerProfileView .dpp-table thead th{background:var(--color-bg-table-alt);font-weight:750;color:var(--color-text-darkest);font-size:var(--fs-sm)}
+#playerProfileView .dpp-table thead th:first-child{border-radius:7px 0 0 7px}
+#playerProfileView .dpp-table thead th:last-child{border-radius:0 7px 7px 0}
+#playerProfileView .dpp-table tbody th,#playerProfileView .dpp-table th:first-child,#playerProfileView .dpp-table td:first-child{text-align:left}
+#playerProfileView .dpp-table tbody th{font-weight:650}
+#playerProfileView .dpp-table tbody tr.dpp-total{background:var(--color-bg-stripe);font-weight:800}
+#playerProfileView .dpp-table tr:last-child td,#playerProfileView .dpp-table tr:last-child th{border-bottom:0}
+#playerProfileView .dpp-table tbody tr:nth-child(even):not(.dpp-total){background:none}
+#playerProfileView .dpp-note{margin:10px 0 0;color:var(--color-text-muted);font-size:var(--fs-sm);line-height:1.5}
+#playerProfileView .dpp-empty{margin:0;padding:14px 4px;color:var(--color-text-muted);font-size:var(--fs-md);line-height:1.5}
+#playerProfileView .dpp-match-date{font-weight:650}
+#playerProfileView .dpp-history-table small{font-size:var(--fs-xs);color:var(--color-text-muted)}
+#playerProfileView .dpp-opponent{display:inline-flex;align-items:center;gap:7px;white-space:normal;min-width:105px;text-align:left}
+#playerProfileView .dpp-opponent img{width:25px;height:25px;object-fit:contain;flex:none}
+#playerProfileView .dpp-facts{display:grid;gap:0;margin:0}
+#playerProfileView .dpp-facts>div{display:grid;grid-template-columns:minmax(90px,39%) minmax(0,1fr);border-bottom:1px solid var(--color-border-chip)}
+#playerProfileView .dpp-facts>div:last-child{border-bottom:0}
+#playerProfileView .dpp-facts dt,#playerProfileView .dpp-facts dd{padding:11px 12px;margin:0;overflow-wrap:anywhere;font-size:var(--fs-md)}
+#playerProfileView .dpp-facts dt{background:var(--color-bg-table-alt);font-weight:650;color:var(--color-text-secondary)}
+#playerProfileView .dpp-facts dd{font-weight:650;color:var(--color-text-darkest)}
+#playerProfileView .dpp-news-list{display:grid}
+#playerProfileView .dpp-news-link{display:grid;gap:6px;padding:13px 0;border-bottom:1px solid var(--color-border-chip);text-decoration:none;color:var(--color-text-darkest);font-size:var(--fs-md);font-weight:700;line-height:1.5}
+#playerProfileView .dpp-news-link:first-child{padding-top:0}
+#playerProfileView .dpp-news-link:last-child{border:0;padding-bottom:0}
+#playerProfileView .dpp-news-link:hover{color:var(--color-brand-text);text-decoration:underline}
+#playerProfileView .dpp-news-link time{font-size:var(--fs-xs);font-weight:500;color:var(--color-text-muted)}
+#playerProfileView .dpp-moves{margin:0;padding:0 0 0 14px;list-style:none;border-left:2px solid var(--color-brand-text)}
+#playerProfileView .dpp-moves li{display:grid;gap:4px;padding:5px 0 12px}
+#playerProfileView .dpp-moves li:last-child{padding-bottom:0}
+#playerProfileView .dpp-moves span{color:var(--color-text-muted);font-size:var(--fs-sm)}
+#playerProfileView button:focus-visible,#playerProfileView a:focus-visible{outline:2px solid var(--color-brand-text);outline-offset:2px}
+@media(max-width:1199px){#playerProfileView .dpp-grid{grid-template-columns:minmax(0,1.5fr) minmax(230px,1fr)}#playerProfileView .dpp-card{padding:14px}}
+/* Shared deep links and resized windows remain usable at smaller sizes; normal
+   mobile entry points still use the existing modal until the mobile rollout. */
+@media(max-width:850px){#playerProfileView .dpp-hero{min-height:268px;padding:24px 18px}#playerProfileView .dpp-hero-copy{max-width:61%}#playerProfileView .dpp-portrait{right:0;width:47%;height:92%}#playerProfileView #dpp-player-name{font-size:clamp(25px,5vw,40px)}#playerProfileView .dpp-korean-name{font-size:var(--fs-lg)}#playerProfileView .dpp-grid{grid-template-columns:1fr}#playerProfileView .dpp-tabs{gap:0}#playerProfileView .dpp-tabs button{padding:0 12px}#playerProfileView .dpp-crumb{gap:8px}#playerProfileView .dpp-stat-strip strong{font-size:var(--fs-2xl)}#playerProfileView .dpp-table th,#playerProfileView .dpp-table td{font-size:var(--fs-sm);padding:8px 6px}}
+
+#playerProfileView .dpp-form{display:flex;gap:8px;flex-wrap:wrap}
+#playerProfileView .dpp-form-item{display:grid;justify-items:center;gap:5px;min-width:38px}
+#playerProfileView .dpp-form-item b{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:var(--color-neutral-badge);color:white;font-weight:800}
+#playerProfileView .dpp-form-item.is-win b{background:var(--color-green)}
+#playerProfileView .dpp-form-item.is-loss b{background:var(--color-red)}
+#playerProfileView .dpp-form-item small{font-size:var(--fs-xs);color:var(--color-text-muted)}
