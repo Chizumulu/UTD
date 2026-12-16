@@ -23443,5 +23443,7 @@ button.match-status:focus-visible {
 @media(max-width:1023px){
  .ti-staff-member.is-core .ti-staff-avatar svg{inset:0;margin:auto;width:86%;height:auto;aspect-ratio:4/3}
  .ti-staff-member.is-core .ti-staff-avatar img{transform:translate(var(--staff-mobile-x,0%),var(--staff-mobile-y,0%)) scale(var(--staff-mobile-scale,1));transform-origin:center top}
- .ti-staff-member.is-core:has(.ti-staff-member-name[data-en="Mcfallen Mafuta"]){--staff-mobile-scale:1.24;--staff-mobile-y:-1%}
+ /* Coach source is a 232 × 406 transparent cutout. Fill the panel by width,
+    not by height, so its hard side edges fall outside the card. */
+ .ti-staff-member.is-core:has(.ti-staff-member-name[data-en="Mcfallen Mafuta"]) .ti-staff-avatar img{inset:-1% auto auto -2%;width:104%;height:auto;max-width:none;max-height:none;aspect-ratio:auto;object-fit:contain;object-position:center top;transform:none}
 }
