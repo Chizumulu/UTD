@@ -8901,7 +8901,7 @@
       const fallback = core
         ? '<svg viewBox="0 0 160 120" aria-hidden="true"><circle cx="80" cy="39" r="23"/><path d="M30 120v-9c0-30 22-43 50-43s50 13 50 43v9z"/></svg>'
         : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[s.roleEn] || personIcon)+'</svg>';
-      return `<div class="ti-staff-avatar" aria-hidden="true">${fallback}${src ? '<img hidden alt="" loading="lazy" decoding="async" src="'+esc(src)+'" onload="this.hidden=false" onerror="this.remove()">' : ''}</div>`;
+      return `<div class="ti-staff-avatar" aria-hidden="true">${fallback}${src ? '<img hidden alt="" decoding="async" src="'+esc(src)+'" onload="this.hidden=false" onerror="this.remove()">' : ''}</div>`;
     };
     const person = (p,s,core) => {
       const nameEn = p.nameEn || p.nameKo;
