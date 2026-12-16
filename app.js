@@ -21732,6 +21732,20 @@
   let capturePlayerPageOrigin = () => ({ hash: location.hash.replace(/^#\/?/, ''), top: window.scrollY });
   const desktopPlayerTabs = ['overview', 'season', 'history', 'news'];
   const desktopPlayerFields = ['appearances', 'starts', 'subApps', 'goals', 'assists', 'captainCount', 'motmCount'];
+  // Reviewed transparent source portraits: [natural width, natural height, safe lower crop fraction].
+  // The fraction includes the crossed forearms/hands plus a little breathing room.
+  // Do not reuse a crop for a different source/dimension; unknown photos use full height.
+  const desktopPortraitFrames = {
+    '1L.png': [525, 777, 0.925], '2L.png': [378, 581, 0.990], '3L.png': [341, 555, 0.940],
+    '4L.png': [195, 362, 0.650], '5L.png': [363, 602, 0.870], '6L.png': [337, 547, 0.950],
+    '7L.png': [360, 623, 0.840], '8L.png': [340, 568, 0.870], '9L.png': [245, 381, 1.000],
+    '10L.png': [488, 660, 1.000], '11L.png': [342, 562, 0.880], '13L.png': [367, 595, 0.810],
+    '15L.png': [356, 622, 0.830], '20L.png': [325, 582, 0.800], '21L.png': [273, 293, 1.000],
+    '22L.png': [362, 551, 0.850], '25L.png': [360, 583, 0.910], '49L.png': [350, 563, 0.800],
+    '66L.png': [341, 581, 0.810], '77L.png': [337, 566, 0.810], '80L.png': [357, 592, 0.820],
+    '88L.png': [368, 690, 0.810], '90L.png': [352, 683, 0.770], '98L.png': [375, 572, 0.840],
+    '99L.png': [382, 588, 0.800],
+  };
   function desktopProfileViewport() { return window.matchMedia('(min-width: 1024px)').matches; }
   function findProfilePlayer(identifier) {
     const former = Array.isArray(formerSquadData) ? formerSquadData : [];
@@ -21978,10 +21992,13 @@
     photo.onload=()=>{
       const isFace = photo.naturalWidth > photo.naturalHeight * 0.95;
       photo.parentElement.classList.toggle('is-face', isFace);
-      // Normalize tall portrait width to 80% of the available height, rather than
-      // fitting the entire body. Already short portraits still fill the hero.
-      // The desktop CSS anchors the unmodified image at the top and clips its lower edge.
-      const cropHeight = Math.max(0.98, 0.80 * photo.naturalHeight / photo.naturalWidth);
+      const framing = desktopPortraitFrames[candidates[i-1]];
+      const reviewedCutout = !!(framing && framing[0] === photo.naturalWidth && framing[1] === photo.naturalHeight);
+      photo.parentElement.classList.toggle('has-cutout', reviewedCutout);
+      // Keep the same upper-body target as before, capped by the protected forearm region
+      // measured for that particular source. Unreviewed/fallback images stay fully visible.
+      const target = Math.max(0.98, 0.80 * photo.naturalHeight / photo.naturalWidth);
+      const cropHeight = reviewedCutout ? Math.min(target, 0.98 / framing[2]) : 0.98;
       photo.style.setProperty('--dpp-crop-height', (cropHeight * 100) + '%');
       photo.hidden=false;photo.previousElementSibling.hidden=true;
     };
