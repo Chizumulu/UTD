@@ -22013,6 +22013,12 @@
       const target = Math.max(0.98, 0.80 * photo.naturalHeight / photo.naturalWidth);
       const cropHeight = reviewedCutout ? Math.min(target, 0.98 / framing[2]) : 0.98;
       photo.style.setProperty('--dpp-crop-height', (cropHeight * 100) + '%');
+      // Mobile uses a bottom-aligned portrait frame sized for the shortest
+      // reviewed cutout. Crop longer originals only below their protected arms.
+      if (reviewedCutout) {
+        const mobileFraction = Math.max(framing[2], photo.naturalWidth / photo.naturalHeight * 293 / 273);
+        photo.style.setProperty('--dpp-mobile-height', (100 / Math.min(1, mobileFraction)) + '%');
+      } else photo.style.removeProperty('--dpp-mobile-height');
       photo.hidden=false;photo.previousElementSibling.hidden=true;
     };
     photo.onerror=nextPhoto; nextPhoto();
