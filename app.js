@@ -8881,27 +8881,46 @@
       </div>`;
   }
 
-  // 스태프 명단 카드 렌더링 (staffData 기반)
+  // Staff cards: leadership and support share the same portrait registry.
   function renderTeamStaffCard() {
     if (typeof staffData === 'undefined' || !staffData.length) return '';
-
-    const rowsHtml = staffData.map(s => {
-      const peopleHtml = s.people.map(p => {
-        const name = isKorean ? p.nameKo : (p.nameEn || p.nameKo);
-        return `<span class="ti-staff-person">${name}</span>`;
-      }).join('');
-      return `
-        <div class="ti-staff-row">
-          <span class="ti-staff-role lbl" data-en="${s.roleEn}" data-ko="${s.roleKo}">${isKorean ? s.roleKo : s.roleEn}</span>
-          <span class="ti-staff-people">${peopleHtml}</span>
-        </div>`;
-    }).join('');
-
-    return `
-      <div class="ti-card ti-staff-card">
-        <div class="ti-card-title lbl" data-en="Staff" data-ko="스태프">${isKorean ? '스태프' : 'Staff'}</div>
-        ${rowsHtml}
-      </div>`;
+    const coreRoles = new Set(['Chairman', 'Head Coach', 'Assistant Coach', 'Goalkeeper Coach']);
+    const esc = escapeHtml;
+    const label = (ko,en) => `data-ko="${esc(ko)}" data-en="${esc(en)}"`;
+    const icons = {
+      'Team Doctor':'<path d="M12 5v14M5 12h14"/>',
+      'Kit Master':'<path d="m8 4-5 3 2 5 3-1v9h8v-9l3 1 2-5-5-3-2 3h-4z"/>',
+      'Media':'<rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="m7 6 2-3h6l2 3"/>',
+      'Performance Analyst':'<path d="M4 4v16h16M8 15l4-5 4 2 4-7"/>',
+      'Driver':'<rect x="4" y="3" width="16" height="16" rx="3"/><path d="M4 12h16M8 19v2m8-2v2M8 16h1m6 0h1"/>'
+    };
+    const personIcon = '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>';
+    const registry = typeof staffPortraits === 'undefined' ? {} : staffPortraits;
+    const portrait = (p, s, core) => {
+      const src = p.photoSrc || registry[p.nameEn];
+      const fallback = core
+        ? '<svg viewBox="0 0 160 120" aria-hidden="true"><circle cx="80" cy="39" r="23"/><path d="M30 120v-9c0-30 22-43 50-43s50 13 50 43v9z"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[s.roleEn] || personIcon)+'</svg>';
+      return `<div class="ti-staff-avatar" aria-hidden="true">${fallback}${src ? '<img hidden alt="" decoding="async" src="'+esc(src)+'" onload="this.hidden=false" onerror="this.remove()">' : ''}</div>`;
+    };
+    const person = (p,s,core) => {
+      const nameEn = p.nameEn || p.nameKo;
+      return `<article class="ti-staff-member ${core?'is-core':'is-support'}">${portrait(p,s,core)}
+        <div class="ti-staff-details">
+          <span class="ti-staff-position lbl" ${label(s.roleKo,s.roleEn)}>${esc(isKorean?s.roleKo:s.roleEn)}</span>
+          <strong class="ti-staff-member-name lbl" ${label(p.nameKo,nameEn)}>${esc(isKorean?p.nameKo:nameEn)}</strong>
+        </div>
+      </article>`;
+    };
+    const group = (ko,en,core) => {
+      const people = staffData.filter(s => coreRoles.has(s.roleEn) === core).flatMap(s=>s.people.map(p=>person(p,s,core)));
+      return people.length ? `<section class="ti-staff-group"><h3 class="ti-staff-heading lbl" ${label(ko,en)}>${isKorean?ko:en}</h3><div class="ti-staff-grid ${core?'ti-staff-grid-core':'ti-staff-grid-support'}">${people.join('')}</div></section>` : '';
+    };
+    return `<div class="ti-card ti-staff-card">
+      <div class="ti-card-title lbl" data-en="Staff" data-ko="스태프">${isKorean?'스태프':'Staff'}</div>
+      ${group('핵심 스태프','Leadership & Coaching',true)}
+      ${group('운영 및 지원 스태프','Operations & Support',false)}
+    </div>`;
   }
 
   // 기록 카드 마크업 — 우리 팀(치주물루) 뿐 아니라 다른 팀에도 그대로 재사용할 수 있도록

@@ -564,6 +564,11 @@ const squadMoveHistory = [
 ];
 
 // ===== 스태프 명단 =====
+// Optional staff portraits: key by exact English name, value is an image filename.
+// A shared entry automatically covers all roles held by the same person.
+const staffPortraits = {
+  // 'Robert Mzizimanga': 'staff-robert.webp',
+};
 const staffData = [
   { roleKo: "구단주", roleEn: "Chairman", people: [
     { nameKo: "이동훈", nameEn: "Lee Dong-hoon" }
