@@ -109,11 +109,11 @@ try{
   await p.goto(new URL('#/club/chizumulu-united-fc/squad',base).href,{waitUntil:'domcontentloaded'});await dismiss(p);await visible(p,'#squadView');
   await p.evaluate(()=>openSquadPlayerProfile(21));
   await visible(p,'#playerProfileView');
-  assert.match(new URL(p.url()).hash,/player\\/21$/);
+  assert.match(new URL(p.url()).hash,/player\/21$/);
   assert.equal(await p.locator('#squadPlayerModal').isVisible(),false);
   await p.waitForFunction(()=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0});
   assert.match(await p.locator('#dpp-player-photo').evaluate(img=>getComputedStyle(img).objectPosition),/top|0%/);
-  assert.equal(await p.locator('#dpp-player-photo').evaluate(img=>(getComputedStyle(img).filter.match(/drop-shadow\\(/g)||[]).length),3,'mobile portrait rim light');
+  assert.equal(await p.locator('#dpp-player-photo').evaluate(img=>(getComputedStyle(img).filter.match(/drop-shadow\(/g)||[]).length),3,'mobile portrait rim light');
   await visible(p,'[data-dpp-share]');
   for(const tab of ['overview','season','history','news']){
    await p.locator('[data-dpp-tab="'+tab+'"]').click();await visible(p,'[data-dpp-panel="'+tab+'"]');
