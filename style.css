@@ -23360,8 +23360,8 @@ button.match-status:focus-visible {
  #playerProfileView .dpp-crumb{gap:8px;margin-bottom:9px}
  #playerProfileView .dpp-crumb>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  #playerProfileView .dpp-crumb button{padding:7px 10px;font-size:13px}
- #playerProfileView .dpp-hero{min-height:254px;padding:20px 14px;align-items:center}
- #playerProfileView .dpp-hero-copy{width:55%;max-width:55%}
+ #playerProfileView .dpp-hero{min-height:clamp(185px,56vw,254px);padding:20px 14px;align-items:center}
+ #playerProfileView .dpp-hero-copy{width:52%;max-width:52%}
  #playerProfileView .dpp-team{font-size:11px;line-height:1.3;gap:6px;margin-bottom:12px}
  #playerProfileView .dpp-team img{width:22px;height:22px}
  #playerProfileView .dpp-kicker{font-size:18px}
@@ -23369,9 +23369,9 @@ button.match-status:focus-visible {
  #playerProfileView .dpp-korean-name{font-size:16px;margin:8px 0 5px;overflow-wrap:anywhere}
  #playerProfileView .dpp-tags{font-size:12px;gap:4px;line-height:1.35}
  #playerProfileView .dpp-tags span+span::before{margin-right:4px}
- #playerProfileView .dpp-hero-number{font-size:clamp(170px,52vw,300px);right:4%;bottom:-.12em}
- #playerProfileView .dpp-portrait{right:0;width:45%;height:96%}
- #playerProfileView .dpp-portrait.has-cutout:not(.is-face) img{inset:2% 0 auto;margin:0 auto;height:var(--dpp-crop-height,98%);width:auto;max-width:100%;object-fit:contain;object-position:center top}
+ #playerProfileView .dpp-hero-number{font-size:clamp(155px,45vw,260px);right:27%;bottom:-.14em}
+ #playerProfileView .dpp-portrait{right:0;width:min(48%,220px);height:auto;aspect-ratio:273/293}
+ #playerProfileView .dpp-portrait.has-cutout:not(.is-face) img{inset:0 0 auto;margin:0 auto;height:var(--dpp-mobile-height,100%);width:auto;max-width:none;object-fit:contain;object-position:center top}
  #playerProfileView .dpp-portrait.has-cutout::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 38%,#86c6ff36 0%,#67aeef1a 38%,transparent 72%);pointer-events:none}
  #playerProfileView .dpp-portrait.has-cutout img{filter:drop-shadow(0 0 1px #bde7ffb3) drop-shadow(0 0 9px #76c5ff48) drop-shadow(0 10px 22px #071b3a52)}
  #playerProfileView .dpp-stat-strip{padding:12px 0}
