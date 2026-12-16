@@ -177,6 +177,8 @@
 
   var DICT = {
     "Overview": "Chidule",
+    "Club location": "Malo a timu",
+    "Chiteko area, Chizumulu Island, Likoma District, Northern Region, Malawi": "Dera la Chiteko, chilumba cha Chizumulu, boma la Likoma, chigawo cha Kumpoto, Malawi",
     "League Structure": "Kapangidwe ka ligi",
     "Member Clubs": "Matimu a ligi",
     "Administration": "Kayendetsedwe",
