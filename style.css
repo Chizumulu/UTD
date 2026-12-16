@@ -23409,14 +23409,14 @@ button.match-status:focus-visible {
 .ti-staff-member{min-width:0;overflow:hidden;border-radius:12px}
 .ti-staff-member.is-core{display:flex;flex-direction:column;background:#102e55;color:#fff;isolation:isolate;box-shadow:0 3px 9px #112b501a}
 .ti-staff-avatar{position:relative;overflow:hidden;display:grid;place-items:center;flex:none}
-.ti-staff-member.is-core .ti-staff-avatar{height:clamp(88px,27vw,138px);background:radial-gradient(ellipse at 65% 15%,#387bb6 0%,#174676 55%,#102e55 100%);isolation:isolate}
-.ti-staff-member.is-core .ti-staff-avatar::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(145deg,transparent 30%,#ffffff0b 30.5%,transparent 40%,transparent 65%,#ffffff0d 65.5%,transparent 75%);z-index:-1}
-.ti-staff-member.is-core .ti-staff-avatar svg{position:absolute;bottom:0;height:94%;width:100%;fill:#aac9e8;opacity:.55}
+.ti-staff-member.is-core .ti-staff-avatar{width:100%;height:auto;aspect-ratio:4/5;background:#e5eaf0;isolation:isolate}
+.ti-staff-member.is-core .ti-staff-avatar svg{position:absolute;bottom:0;height:76%;width:86%;fill:#a5b3c4}
+.ti-staff-member.is-core .ti-staff-avatar img{object-fit:contain;object-position:center bottom}
 .ti-staff-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 25%;z-index:1}
 .ti-staff-avatar img[hidden]{display:none!important}
 .ti-staff-avatar:has(img:not([hidden])) svg{visibility:hidden}
 .ti-staff-details{display:flex;flex-direction:column;min-width:0;gap:4px}
-.ti-staff-member.is-core .ti-staff-details{padding:10px 12px 12px;flex:1;justify-content:center}
+.ti-staff-member.is-core .ti-staff-details{padding:10px 12px 12px;flex:1;justify-content:center;border-top:2px solid #b59a60}
 .ti-staff-position{font-size:11px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
 .ti-staff-member.is-core .ti-staff-position{color:#bddbff}
 .ti-staff-member-name{font-size:15px;line-height:1.3;font-weight:800;overflow-wrap:anywhere}
@@ -23429,7 +23429,6 @@ button.match-status:focus-visible {
 @media(min-width:1024px){
  .ti-staff-grid-core{grid-template-columns:repeat(4,minmax(0,1fr))}
  .ti-staff-grid-support{grid-template-columns:repeat(3,minmax(0,1fr))}
- .ti-staff-member.is-core .ti-staff-avatar{height:clamp(122px,12vw,180px)}
  .ti-staff-member.is-core .ti-staff-details{min-height:64px;padding:12px}
  .ti-staff-member.is-core .ti-staff-member-name{font-size:16px}
  .ti-staff-member.is-support{min-height:76px;padding:12px}
