@@ -4,6 +4,7 @@ import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {skipReason} from './smoke-plan.mjs';
 import {checkChangedFixtures} from './smoke-data-browser.mjs';
 import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
 const base=new URL(process.env.SITE_URL||'http://127.0.0.1:8080/UTD/');
 const out=process.env.SMOKE_OUTPUT||'smoke-results';
 mkdirSync(out,{recursive:true});
@@ -2362,6 +2363,9 @@ try{
    await p.evaluate(()=>closeMatchDetail());
    assert.deepEqual(faults,[]);
   }finally{await ctx.close()}
+ });
+ if(base.hostname==='127.0.0.1')await run('standalone desktop player profile navigation, records and mobile compatibility',async()=>{
+  execFileSync(process.execPath,['scripts/player-profile-browser.mjs'],{env:{...process.env,SITE_URL:base.href,PLAYER_PROFILE_OUTPUT:join(out,'player-profile')},stdio:'inherit',timeout:180000});
  });
  if(base.hostname==='127.0.0.1')await run('player modals load on demand, retry, preserve competition and cancel stale loads',async()=>{
   const ctx=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
