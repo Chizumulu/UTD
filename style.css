@@ -23263,7 +23263,7 @@ button.match-status:focus-visible {
   }
 }
 
-/* Standalone player profile: scoped so the existing club, mobile popup and other views remain unchanged. */
+/* Standalone player profile: scoped to the shared desktop/mobile profile. */
 #playerProfileView{width:100%;min-width:0;color:var(--color-text-darkest);font-size:var(--fs-md)}
 #playerProfileView [hidden]{display:none!important}
 #playerProfileView .dpp-crumb{display:flex;align-items:center;gap:14px;margin:0 0 14px;min-width:0;color:var(--color-text-muted);font-size:var(--fs-sm)}
@@ -23342,8 +23342,7 @@ button.match-status:focus-visible {
 #playerProfileView .dpp-moves span{color:var(--color-text-muted);font-size:var(--fs-sm)}
 #playerProfileView button:focus-visible,#playerProfileView a:focus-visible{outline:2px solid var(--color-brand-text);outline-offset:2px}
 @media(max-width:1199px){#playerProfileView .dpp-grid{grid-template-columns:minmax(0,1.5fr) minmax(230px,1fr)}#playerProfileView .dpp-card{padding:14px}}
-/* Shared deep links and resized windows remain usable at smaller sizes; normal
-   mobile entry points still use the existing modal until the mobile rollout. */
+/* Responsive shared player profile. */
 @media(max-width:850px){#playerProfileView .dpp-hero{min-height:268px;padding:24px 18px}#playerProfileView .dpp-hero-copy{max-width:61%}#playerProfileView .dpp-portrait{right:0;width:47%;height:92%}#playerProfileView #dpp-player-name{font-size:clamp(25px,5vw,40px)}#playerProfileView .dpp-korean-name{font-size:var(--fs-lg)}#playerProfileView .dpp-grid{grid-template-columns:1fr}#playerProfileView .dpp-tabs{gap:0}#playerProfileView .dpp-tabs button{padding:0 12px}#playerProfileView .dpp-crumb{gap:8px}#playerProfileView .dpp-stat-strip strong{font-size:var(--fs-2xl)}#playerProfileView .dpp-table th,#playerProfileView .dpp-table td{font-size:var(--fs-sm);padding:8px 6px}}
 
 #playerProfileView .dpp-form{display:flex;gap:8px;flex-wrap:wrap}
@@ -23352,3 +23351,51 @@ button.match-status:focus-visible {
 #playerProfileView .dpp-form-item.is-win b{background:var(--color-green)}
 #playerProfileView .dpp-form-item.is-loss b{background:var(--color-red)}
 #playerProfileView .dpp-form-item small{font-size:var(--fs-xs);color:var(--color-text-muted)}
+
+/* Mobile Player Profile 1.0 — desktop geometry and source assets remain unchanged. */
+#playerProfileView .dpp-share{display:none}
+@media(max-width:1023px){
+ #playerProfileView .dpp-grid{grid-template-columns:minmax(0,1fr)}
+ #playerProfileView .dpp-share{display:inline-flex;align-items:center;justify-content:center;margin-left:auto;flex:none}
+ #playerProfileView .dpp-crumb{gap:8px;margin-bottom:9px}
+ #playerProfileView .dpp-crumb>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #playerProfileView .dpp-crumb button{padding:7px 10px;font-size:13px}
+ #playerProfileView .dpp-hero{min-height:254px;padding:20px 14px;align-items:center}
+ #playerProfileView .dpp-hero-copy{width:55%;max-width:55%}
+ #playerProfileView .dpp-team{font-size:11px;line-height:1.3;gap:6px;margin-bottom:12px}
+ #playerProfileView .dpp-team img{width:22px;height:22px}
+ #playerProfileView .dpp-kicker{font-size:18px}
+ #playerProfileView #dpp-player-name{font-size:clamp(22px,6.5vw,38px);line-height:1.06;overflow-wrap:anywhere}
+ #playerProfileView .dpp-korean-name{font-size:16px;margin:8px 0 5px;overflow-wrap:anywhere}
+ #playerProfileView .dpp-tags{font-size:12px;gap:4px;line-height:1.35}
+ #playerProfileView .dpp-tags span+span::before{margin-right:4px}
+ #playerProfileView .dpp-hero-number{font-size:clamp(170px,52vw,300px);right:4%;bottom:-.12em}
+ #playerProfileView .dpp-portrait{right:0;width:45%;height:96%}
+ #playerProfileView .dpp-portrait.has-cutout:not(.is-face) img{inset:2% 0 auto;margin:0 auto;height:var(--dpp-crop-height,98%);width:auto;max-width:100%;object-fit:contain;object-position:center top}
+ #playerProfileView .dpp-portrait.has-cutout::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 38%,#86c6ff36 0%,#67aeef1a 38%,transparent 72%);pointer-events:none}
+ #playerProfileView .dpp-portrait.has-cutout img{filter:drop-shadow(0 0 1px #bde7ffb3) drop-shadow(0 0 9px #76c5ff48) drop-shadow(0 10px 22px #071b3a52)}
+ #playerProfileView .dpp-stat-strip{padding:12px 0}
+ #playerProfileView .dpp-stat-strip span{font-size:12px}
+ #playerProfileView .dpp-stat-strip strong{font-size:25px}
+ #playerProfileView .dpp-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;position:sticky;top:94px;z-index:20;background:var(--color-surface);margin:10px 0 12px;overflow:visible;border-radius:8px 8px 0 0}
+ #playerProfileView .dpp-tabs button{padding:4px 2px;font-size:clamp(11px,3.2vw,14px);line-height:1.2;min-height:46px;white-space:normal;overflow-wrap:anywhere}
+ #playerProfileView .dpp-card{padding:14px 12px;border-radius:10px}
+ #playerProfileView .dpp-grid,#playerProfileView .dpp-column{gap:12px}
+ #playerProfileView .dpp-card h3{font-size:17px;margin-bottom:12px}
+ #playerProfileView .dpp-facts dt,#playerProfileView .dpp-facts dd{padding:10px 9px;font-size:13px}
+ #playerProfileView .dpp-table:not(.dpp-history-table){white-space:normal;font-size:12px}
+ #playerProfileView .dpp-table:not(.dpp-history-table) th,#playerProfileView .dpp-table:not(.dpp-history-table) td{padding:8px 4px;font-size:12px;overflow-wrap:anywhere}
+ #playerProfileView .dpp-history-table,#playerProfileView .dpp-history-table tbody{display:block;white-space:normal}
+ #playerProfileView .dpp-history-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #playerProfileView .dpp-history-table tbody{display:grid;gap:8px}
+ #playerProfileView .dpp-history-table tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 6px;border:1px solid var(--color-border-chip);border-radius:8px;padding:10px;background:var(--color-surface)}
+ #playerProfileView .dpp-history-table tbody td{border:0;padding:3px 0;min-width:0;font-size:13px;overflow-wrap:anywhere}
+ #playerProfileView .dpp-history-table tbody td:first-child{grid-column:1/3;text-align:left}
+ #playerProfileView .dpp-history-table tbody td:nth-child(2){grid-column:1/3;grid-row:2;text-align:left}
+ #playerProfileView .dpp-history-table tbody td:nth-child(3){grid-column:3;grid-row:2;text-align:right;font-weight:800}
+ #playerProfileView .dpp-history-table tbody td:nth-child(n+4){border-top:1px solid var(--color-border-chip);text-align:center;padding-top:7px;font-weight:700}
+ #playerProfileView .dpp-history-table td[data-dpp-label]::before{content:attr(data-dpp-label);display:block;font-size:11px;font-weight:500;color:var(--color-text-muted);margin-bottom:3px}
+ #playerProfileView .dpp-opponent{min-width:0;font-weight:750}
+ #playerProfileView .dpp-opponent img{width:22px;height:22px}
+}
+@media(min-width:721px) and (max-width:1023px){#playerProfileView .dpp-tabs{top:0}}
