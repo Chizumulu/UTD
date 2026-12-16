@@ -86,7 +86,7 @@ async function navigate(page,view,mobile){
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await page.waitForFunction(()=>{const b=document.querySelector('#mTabbar');return b&&!b.classList.contains('is-hidden')&&b.getBoundingClientRect().top<window.innerHeight;},{},{timeout:10000});
  }
- const button={rank:'viewRankBtn',leagueRank:'viewLeagueRankBtn',rounds:'viewRoundsBtn',stats:'viewStatsBtn',scorers:'viewScorersBtn',squad:'viewSquadBtn',predict:'viewPredictBtn',report:'viewReportBtn'}[view];
+ const button={rank:'viewRankBtn',leagueRank:'viewLeagueRankBtn',leagueInfo:'viewLeagueInfoBtn',rounds:'viewRoundsBtn',stats:'viewStatsBtn',scorers:'viewScorersBtn',squad:'viewSquadBtn',predict:'viewPredictBtn',report:'viewReportBtn'}[view];
  if(!mobile)await page.locator('#'+button).click({timeout:10000});
  else if(['rank','leagueRank','rounds','stats'].includes(view)){
   await page.locator('#mTabbar [data-view="'+view+'"]').click({timeout:10000});
@@ -354,6 +354,42 @@ try{
      }
     });
    }
+   await run(label+' league information',async()=>{
+    await dismiss(page);
+    await navigate(page,'leagueInfo',mobile);
+    await page.waitForFunction(()=>location.hash==='#/league-info');
+    assert.equal(await page.locator('#leagueRankView [onclick*="leagueInfo"]').count(),0,'no league info shortcut in ranking');
+    assert.equal(await page.locator('#liClubCount').textContent(),await page.evaluate(()=>String(leagueData.length)));
+    assert.equal(await page.locator('#li-panel-overview').isVisible(),true);
+    if(mobile)assert.equal(await page.locator('#mTabbar .m-tab[data-view="more"]').getAttribute('aria-current'),'page');
+    await page.locator('#li-tab-structure').click();
+    await visible(page,'#li-panel-structure');
+    assert.equal(await page.locator('#li-panel-overview').isVisible(),false);
+    assert.equal(await page.locator('#liGames').textContent(),await page.evaluate(()=>String((leagueData.length-1)*2)));
+    await page.locator('#li-tab-clubs').click();
+    await visible(page,'#liClubGrid');
+    assert.equal(await page.locator('#liClubGrid .li-club').count(),await page.evaluate(()=>leagueData.length));
+    assert.equal(await page.locator('#liClubGrid .li-club.is-mine').count(),1);
+    await layout(page,mobile);
+    await page.screenshot({path:join(out,label+'-league-info-clubs.png'),animations:'disabled'});
+    await page.locator('#li-tab-sponsor').click();
+    await visible(page,'#li-panel-sponsor');
+    assert.match(await page.locator('#li-panel-sponsor').textContent(),/K70M/);
+    await page.locator('#li-tab-clubs').click();
+    await page.locator('#liClubGrid .li-club.is-mine').click();
+    await visible(page,'#squadView');
+    assert.equal(await page.locator('#leagueInfoView').isVisible(),false);
+    await page.waitForFunction(()=>location.hash.startsWith('#/club/'));
+    await page.goBack();
+    await visible(page,'#leagueInfoView');
+    await page.reload({waitUntil:'domcontentloaded'});
+    await visible(page,'#leagueInfoView');
+    await dismiss(page);
+    await page.evaluate(()=>showCupView());
+    await visible(page,'#cupView');
+    assert.equal(await page.locator('#leagueInfoView').isVisible(),false);
+    await navigate(page,'rank',mobile);
+   });
    await run(label+' FA Cup',async()=>{
     await dismiss(page);
     await page.locator(mobile?'[data-ue-cup="faCup2627"]':'#cupToggleSide').click({timeout:10000});
@@ -1516,11 +1552,15 @@ try{
     assert.ok(layout.brandFits&&layout.brandWrap==='nowrap','desktop brand clipped '+JSON.stringify(layout));
     assert.ok(layout.header.top>=layout.side.top-1&&layout.header.bottom<=layout.side.bottom+1&&layout.crest.top>=layout.header.top&&layout.brand.bottom<=layout.header.bottom,'header clipped by sidebar '+JSON.stringify(layout));
     assert.ok(Math.abs(layout.nav.width-layout.foot.width)<=2&&Math.abs(layout.nav.left-layout.foot.left)<=2,'menu must fill entire sidebar content width '+JSON.stringify(layout));
-    assert.equal(layout.buttons.length,11);
+    assert.equal(layout.buttons.length,12);
+    const leagueInfo=layout.buttons.find(b=>b.id==='viewLeagueInfoBtn');
+    assert.ok(leagueInfo&&Math.abs(leagueInfo.width-layout.nav.width)<=2,'league info tile must span both columns');
+    const originalButtons=layout.buttons.filter(b=>b.id!=='viewLeagueInfoBtn');
+    assert.equal(originalButtons.length,11);
     assert.ok(layout.scrollWidth<=layout.clientWidth+1,'sidebar horizontal overflow');
     assert.ok(Math.abs(layout.buttons[0].width-layout.nav.width)<=2,'main tile must span both columns');
-    for(let i=1;i<layout.buttons.length;i+=2){
-     const a=layout.buttons[i],b=layout.buttons[i+1];
+    for(let i=1;i<originalButtons.length;i+=2){
+     const a=originalButtons[i],b=originalButtons[i+1];
      assert.ok(Math.abs(a.top-b.top)<=1&&Math.abs(a.height-b.height)<=1&&Math.abs(a.width-b.width)<=1&&a.right<=b.left+1,'menu tile alignment '+JSON.stringify({a,b}));
      assert.ok(Math.abs(a.left-layout.nav.left)<=2&&Math.abs(b.right-layout.nav.right)<=2,'menu tiles must span full row '+JSON.stringify({a,b,nav:layout.nav}));
     }

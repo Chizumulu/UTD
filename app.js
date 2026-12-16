@@ -587,6 +587,7 @@
         document.getElementById('leagueAttackDefense')?.scrollIntoView({ block: 'start' });
       }],
       ['standings', ['리그 순위', 'League Standings', '순위표', 'Table', 'Rankings'], 'leagueRank'],
+      ['leagueInfo', ['리그 정보', '리그 소개', '승강 구조', 'League Info', 'League Structure', 'NRFA'], 'leagueInfo'],
       ['fixtures', ['리그 일정', 'League Schedule', '경기 일정', '경기 결과', 'Fixtures', 'Results'], 'rounds'],
       ['scorers', ['득점 순위', 'Top Scorers', '득점', '득점왕', '골 순위', 'Goals', 'Scoring'], 'scorers', () => setScorersGroupMode('flat')],
       ['teamCompare', ['팀 비교', 'Team Comparison', '상대 전적', '맞대결', 'Head to head'], 'teamCompare'],
@@ -1101,7 +1102,7 @@
     setArchiveMode(false);
     currentView = 'cup';
     document.body.setAttribute('data-view', 'cup');
-    ['rankView', 'leagueRankView', 'squadView', 'roundsView', 'statsView', 'scorersView', 'predictView',
+    ['rankView', 'leagueRankView', 'leagueInfoView', 'squadView', 'roundsView', 'statsView', 'scorersView', 'predictView',
      'venuesView', 'teamCompareView', 'reportView', 'chitekoNewsView', 'nextMatchStrip', 'nextMatchPreviewCard'].forEach(function (id) {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
@@ -2231,6 +2232,79 @@
     updateSegIndicator(document.getElementById('cupTabsWrap'));
   }
 
+  // ===== Independent league information view =====
+  function setLeagueInfoTab(key, focus = false) {
+    const root = document.getElementById('leagueInfoView');
+    if (!root) return;
+    const tabs = Array.from(root.querySelectorAll('[data-li-tab]'));
+    const selected = tabs.find(tab => tab.dataset.liTab === key) || tabs[0];
+    if (!selected) return;
+    tabs.forEach(tab => {
+      const active = tab === selected;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      const panel = document.getElementById(tab.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !active;
+    });
+    if (focus) selected.focus();
+    if (selected.dataset.liTab === 'clubs') renderLeagueInfoView();
+  }
+
+  function renderLeagueInfoView() {
+    const root = document.getElementById('leagueInfoView');
+    if (!root) return;
+    const teams = leagueData.slice().sort((a, b) => a.nameEn.localeCompare(b.nameEn));
+    const ny = !isKorean && ['ny','chichewa'].includes((new URLSearchParams(location.search).get('lang') || '').toLowerCase());
+    const put = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = String(value); };
+    put('liClubCount', teams.length);
+    const { promote, relegate } = LEAGUE_RULES;
+    put('liPromote', isKorean ? '상위 ' + promote + '팀' : ny ? 'Matimu ' + promote + ' apamwamba' : 'Top ' + promote + (promote === 1 ? ' club' : ' clubs'));
+    put('liRelegate', isKorean ? '하위 ' + relegate + '팀' : ny ? 'Matimu ' + relegate + ' omaliza' : 'Bottom ' + relegate + (relegate === 1 ? ' club' : ' clubs'));
+    put('liGames', Math.max(0, (teams.length - 1) * 2));
+    const grid = document.getElementById('liClubGrid');
+    if (grid) {
+      grid.replaceChildren();
+      teams.forEach(team => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'li-club' + (isMyTeamName(team.nameEn, team.nameKo) ? ' is-mine' : '');
+        const img = document.createElement('img');
+        img.src = team.logoSrc;
+        img.alt = '';
+        img.width = 48;
+        img.height = 48;
+        img.loading = 'lazy';
+        const text = document.createElement('span');
+        const name = document.createElement('strong');
+        name.textContent = isKorean ? team.nameKo : team.nameEn;
+        const venue = document.createElement('small');
+        venue.textContent = (isKorean ? team.venue?.nameKo : team.venue?.nameEn) || (isKorean ? '홈구장 미확인' : ny ? 'Bwalo silinatsimikizidwe' : 'Home ground unconfirmed');
+        text.append(name, venue);
+        card.append(img, text);
+        card.addEventListener('click', () => goToTeamInfo(team.nameEn));
+        grid.append(card);
+      });
+      attachImageFallback();
+    }
+    if (!root.dataset.liBound) {
+      root.dataset.liBound = '1';
+      const tablist = root.querySelector('.li-tabs');
+      tablist.addEventListener('click', event => {
+        const tab = event.target.closest('[data-li-tab]');
+        if (tab) setLeagueInfoTab(tab.dataset.liTab);
+      });
+      tablist.addEventListener('keydown', event => {
+        const tabs = Array.from(tablist.querySelectorAll('[data-li-tab]'));
+        const idx = tabs.indexOf(event.target);
+        if (idx < 0 || !['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 :
+          (idx + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        setLeagueInfoTab(tabs[next].dataset.liTab, true);
+      });
+    }
+  }
+
   function showView(view) {
     chitekoNavigation++;
     const embeddedReport=view==='newsReport'&&chitekoHub&&readChitekoFeed();
@@ -2251,6 +2325,7 @@
     prepareArchiveForView(view); // 작년 기록을 쓰는 화면이면 archive-2526.js를 이때 불러옵니다
     const rankView = document.getElementById('rankView');
     const leagueRankView = document.getElementById('leagueRankView');
+    const leagueInfoView = document.getElementById('leagueInfoView');
     const squadView = document.getElementById('squadView');
     const roundsView = document.getElementById('roundsView');
     const statsView = document.getElementById('statsView');
@@ -2264,6 +2339,7 @@
     const nextMatchPreviewCardEl = document.getElementById('nextMatchPreviewCard');
     const rankBtn = document.getElementById('viewRankBtn');
     const leagueRankBtn = document.getElementById('viewLeagueRankBtn');
+    const leagueInfoBtn = document.getElementById('viewLeagueInfoBtn');
     const squadBtn = document.getElementById('viewSquadBtn');
     const roundsBtn = document.getElementById('viewRoundsBtn');
     const statsBtn = document.getElementById('viewStatsBtn');
@@ -2275,6 +2351,7 @@
 
     rankView.style.display = 'none';
     if (leagueRankView) leagueRankView.style.display = 'none';
+    if (leagueInfoView) leagueInfoView.style.display = 'none';
     squadView.style.display = 'none';
     roundsView.style.display = 'none';
     statsView.style.display = 'none';
@@ -2289,6 +2366,7 @@
     if (nextMatchPreviewCardEl) nextMatchPreviewCardEl.style.display = 'none';
     rankBtn.classList.remove('active');
     if (leagueRankBtn) leagueRankBtn.classList.remove('active');
+    if (leagueInfoBtn) leagueInfoBtn.classList.remove('active');
     squadBtn.classList.remove('active');
     roundsBtn.classList.remove('active');
     statsBtn.classList.remove('active');
@@ -2298,7 +2376,12 @@
     if (teamCompareBtn) teamCompareBtn.classList.remove('active');
     if (reportBtn) reportBtn.classList.remove('active');
 
-    if (view === 'squad') {
+    if (view === 'leagueInfo') {
+      if (leagueInfoView) leagueInfoView.style.display = '';
+      if (leagueInfoBtn) leagueInfoBtn.classList.add('active');
+      renderLeagueInfoView();
+      playViewEnterAnimation(leagueInfoView);
+    } else if (view === 'squad') {
       squadView.style.display = '';
       squadBtn.classList.add('active');
       showTeamInfoForKey(currentTeamInfoKey);
@@ -25615,6 +25698,8 @@
       renderTitleProbabilityHistoryChart();
       renderMagicNumberStats();
       renderAiTrackRecord();
+    } else if (currentView === 'leagueInfo') {
+      renderLeagueInfoView();
     } else if (currentView === 'squad') {
       showTeamInfoForKey(currentTeamInfoKey);
     } else if (currentView === 'rounds') {
@@ -27141,6 +27226,7 @@
   //   #/                       메인            #/league                 리그 순위
   //   #/rounds  #/rounds/5     리그 일정(5주차) #/stats  #/scorers      리그 기록 / 득점 순위
   //   #/predict                리그 예측        #/compare/<팀A>/<팀B>    팀 비교
+  //   #/league-info            리그 정보
   //   #/venues  #/report       구단 위치 / 리포트        #/cup  컵대회(음벨와컵)
   //   #/club/<팀>  #/club/<팀>/squad|honors|results|predict   구단 정보(우리 팀은 탭까지)
   //   #/archive  #/archive/weekly|clubs                       25/26 시즌 아카이브
@@ -27152,7 +27238,7 @@
     if (!window.history || !history.pushState) return;
 
     const VIEW_PATH = {
-      rank: '', leagueRank: 'league', rounds: 'rounds', stats: 'stats', scorers: 'scorers',
+      rank: '', leagueRank: 'league', leagueInfo: 'league-info', rounds: 'rounds', stats: 'stats', scorers: 'scorers',
       predict: 'predict', teamCompare: 'compare', squad: 'club', venues: 'venues', report: 'report', news: 'news', cup: 'cup'
     };
     const PATH_VIEW = {};
