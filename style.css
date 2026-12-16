@@ -23377,7 +23377,7 @@ button.match-status:focus-visible {
  #playerProfileView .dpp-stat-strip{padding:12px 0}
  #playerProfileView .dpp-stat-strip span{font-size:12px}
  #playerProfileView .dpp-stat-strip strong{font-size:25px}
- #playerProfileView .dpp-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;position:sticky;top:94px;z-index:20;background:var(--color-surface);margin:10px 0 12px;overflow:visible;border-radius:8px 8px 0 0}
+ #playerProfileView .dpp-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--color-surface);margin:10px 0 12px;overflow:visible;border-radius:8px 8px 0 0}
  #playerProfileView .dpp-tabs button{padding:4px 2px;font-size:clamp(11px,3.2vw,14px);line-height:1.2;min-height:46px;white-space:normal;overflow-wrap:anywhere}
  #playerProfileView .dpp-card{padding:14px 12px;border-radius:10px}
  #playerProfileView .dpp-grid,#playerProfileView .dpp-column{gap:12px}
