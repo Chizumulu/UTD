@@ -139,6 +139,12 @@ assertNoOptionalDataReference(splitExtras.app,'extraVenues');
 assertNoOptionalDataReference(splitExtras.app,'teamSponsors');
 const splitPrediction = await splitPredictionView(splitExtras.app);
 const splitCup = await splitCupView(splitPrediction.app);
+// League information is a primary route, never a dependency of the optional cup asset.
+for (const name of ['renderLeagueInfoView','setLeagueInfoTab']) {
+  if (!splitCup.app.includes('function '+name+'(') || splitCup.code.includes('function '+name+'(')) {
+    throw Error('Primary league information renderer missing from app or leaked into cup asset: '+name);
+  }
+}
 const wiredClubCss = wireClubDetailCss(splitCup.app,{...clubDetailCss.assets,...featureCss.assets});
 writeFileSync(appPath,wireFeatureModalCss(wireFeatureViewCss(wiredClubCss,featureCss.assets)));
 writeFileSync(join(output,splitCup.file),splitCup.code);

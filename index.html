@@ -32,7 +32,7 @@
   window.ASSET_VERSIONS = {
     style: '083',
     data: '023',
-    app: '092',
+    app: '093',
     chitekoNews: '074',
     report: '003',
     archive: '200',
@@ -713,6 +713,67 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 #tiSection-about .cs-source p{font-size:12px}
 @media(max-width:600px){#tiSection-about .cs-grid{grid-template-columns:minmax(0,1fr)}#tiSection-about .cs-timeline li{grid-template-columns:minmax(0,1fr);gap:2px;padding-bottom:13px}#tiSection-about .cs-hero{gap:10px}#tiSection-about .cs-identity{grid-template-columns:90px minmax(0,1fr);gap:12px}#tiSection-about .cs-kit{grid-template-columns:65px minmax(0,1fr);gap:10px}}
 </style>
+<style id="utdLeagueInfoStyles">
+@media(min-width:881px){#appSidebar #viewToggleWrap>#viewLeagueInfoBtn{grid-column:1/-1;flex-direction:row;gap:6px;min-height:34px}}
+#leagueInfoView{color:var(--color-text-darkest);min-width:0;max-width:100%;padding-bottom:12px}
+#leagueInfoView *{box-sizing:border-box}
+#leagueInfoView [hidden]{display:none!important}
+#leagueInfoView .li-hero{display:flex;align-items:center;gap:18px;padding:24px;background:linear-gradient(110deg,#123b72,#15558a);color:#fff;border-radius:12px}
+#leagueInfoView .li-hero img{width:84px;height:84px;flex:none;object-fit:contain;border-radius:12px;padding:8px;background:#fff}
+#leagueInfoView .li-season{font-weight:700;letter-spacing:.05em;font-size:11px;color:#d7e4f6}
+#leagueInfoView .li-hero h2{color:#fff;font-size:clamp(22px,3vw,30px);margin:5px 0;line-height:1.2}
+#leagueInfoView .li-hero p{color:#e1ecfa;font-size:14px;margin:0;line-height:1.45}
+#leagueInfoView .li-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}
+#leagueInfoView .li-stat{display:grid;gap:4px;place-items:center;background:var(--color-surface);border:1px solid var(--color-border-light);border-radius:10px;padding:13px 5px;text-align:center}
+#leagueInfoView .li-stat strong{font-size:26px;color:var(--color-brand-text,var(--color-navy))}
+#leagueInfoView .li-stat span{font-size:12px;color:var(--color-text-secondary);overflow-wrap:anywhere}
+#leagueInfoView .li-tabs{display:flex;overflow-x:auto;gap:4px;padding:5px;background:var(--color-surface);border:1px solid var(--color-border-light);border-radius:10px;margin:0 0 12px}
+#leagueInfoView .li-tabs button{flex:1 0 auto;padding:10px 12px;font:inherit;font-size:13px;font-weight:700;white-space:nowrap;border:0;background:transparent;color:var(--color-text-secondary);border-radius:6px;cursor:pointer}
+#leagueInfoView .li-tabs button[aria-selected=true]{background:#153b70;color:white}
+#leagueInfoView .li-card{padding:18px;margin:0 0 12px;border:1px solid var(--color-border-light);border-radius:10px;background:var(--color-surface)}
+#leagueInfoView .li-card h3{font-size:17px;line-height:1.35;margin:0 0 12px;color:var(--color-text-darkest)}
+#leagueInfoView .li-card p{font-size:14px;line-height:1.65;margin:8px 0;color:var(--color-text-secondary)}
+#leagueInfoView .li-card a,#leagueInfoView .li-archive-link{color:var(--color-brand-text,var(--color-navy));font-size:12px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+#leagueInfoView .li-districts{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+#leagueInfoView .li-districts span{padding:11px 7px;text-align:center;font-size:13px;font-weight:700;background:rgba(var(--color-tint-rgb),.07);border:1px solid var(--color-border-light);border-radius:6px}
+#leagueInfoView .li-cup-grid,#leagueInfoView .li-rule-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#leagueInfoView .li-cup-grid>div,#leagueInfoView .li-rule-grid>div{padding:14px;border:1px solid var(--color-border-light);border-radius:8px;background:var(--color-bg-stripe)}
+#leagueInfoView .li-pyramid{display:grid;gap:6px;margin-bottom:12px}
+#leagueInfoView .li-tier{display:flex;align-items:center;gap:12px;padding:12px;background:var(--color-bg-stripe);border:1px solid var(--color-border-light);border-radius:7px}
+#leagueInfoView .li-tier-number{display:grid;place-items:center;width:34px;height:34px;flex:none;background:rgba(var(--color-tint-rgb),.11);font-size:18px;font-weight:750;border-radius:7px}
+#leagueInfoView .li-tier>div{flex:1;min-width:0}
+#leagueInfoView .li-tier strong,#leagueInfoView .li-tier small{display:block;line-height:1.45}
+#leagueInfoView .li-tier small{font-size:12px;color:var(--color-text-muted)}
+#leagueInfoView .li-tier-current{background:rgba(var(--color-tint-rgb),.09);border-color:var(--color-brand-text,var(--color-navy))}
+#leagueInfoView .li-tier-current>span:last-child{font-size:11px;text-align:right;color:var(--color-brand-text,var(--color-navy));font-weight:700;max-width:92px}
+#leagueInfoView .li-rule-grid strong{display:block;font-size:19px}
+#leagueInfoView .li-rule-arrow{font-size:26px;font-weight:700}
+#leagueInfoView .li-promote{color:var(--color-green-text)}#leagueInfoView .li-relegate{color:var(--color-red-text)}
+#leagueInfoView .li-facts{margin:0}
+#leagueInfoView .li-facts>div{display:grid;grid-template-columns:minmax(96px,30%) minmax(0,1fr);gap:12px;padding:11px 0;border-top:1px solid var(--color-border-light)}
+#leagueInfoView .li-facts dt{color:var(--color-text-muted);font-weight:600;font-size:13px}
+#leagueInfoView .li-facts dd{margin:0;font-size:13px;font-weight:650}
+#leagueInfoView .li-club-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:9px;margin-top:14px}
+#leagueInfoView .li-club{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--color-border-light);padding:11px;border-radius:8px;background:var(--color-surface);color:var(--color-text-darkest);font:inherit;cursor:pointer;min-width:0}
+#leagueInfoView .li-club:hover,#leagueInfoView .li-club.is-mine{border-color:var(--color-brand-text,var(--color-navy));background:rgba(var(--color-tint-rgb),.06)}
+#leagueInfoView .li-club img{width:48px;height:48px;object-fit:contain;flex:none}
+#leagueInfoView .li-club span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+#leagueInfoView .li-club strong{font-size:13px;line-height:1.35}
+#leagueInfoView .li-club small{font-size:11px;color:var(--color-text-muted);line-height:1.35}
+#leagueInfoView .li-org{display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-top:1px solid var(--color-border-light)}
+#leagueInfoView .li-org img{width:64px;height:64px;flex:none;object-fit:contain;background:white;border-radius:8px;padding:5px}
+#leagueInfoView .li-org>div{min-width:0;overflow-wrap:anywhere}
+#leagueInfoView .li-sponsor{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px;border-radius:8px;background:rgba(var(--color-tint-rgb),.06)}
+#leagueInfoView .li-sponsor h3{margin:5px 0 0}
+#leagueInfoView .li-sponsor>div:last-child{text-align:right}
+#leagueInfoView .li-sponsor>div:last-child strong{font-size:clamp(22px,4vw,34px);color:var(--color-brand-text,var(--color-navy));display:block}
+#leagueInfoView .li-sponsor>div:last-child span{font-size:12px;color:var(--color-text-muted)}
+#leagueInfoView .li-history>div{border-left:2px solid rgba(var(--color-tint-rgb),.25);margin-left:3px;padding:0 0 15px 15px}
+#leagueInfoView .li-history time{font-weight:800;color:var(--color-brand-text,var(--color-navy))}
+#leagueInfoView .li-archive-link{border:0;padding:0;background:transparent;cursor:pointer}
+#leagueInfoView :is(button,a):focus-visible{outline:2px solid var(--color-brand-text,var(--color-navy));outline-offset:2px}
+@media(max-width:480px){#leagueInfoView .li-hero{padding:16px;gap:12px}#leagueInfoView .li-hero img{height:60px;width:60px}#leagueInfoView .li-hero p{font-size:12px}#leagueInfoView .li-card{padding:13px}#leagueInfoView .li-stat-grid{gap:5px}#leagueInfoView .li-tabs button{padding:10px 9px}#leagueInfoView .li-club-grid{grid-template-columns:minmax(0,1fr)}#leagueInfoView .li-tier{gap:8px;padding:10px}#leagueInfoView .li-sponsor{padding:11px;gap:8px}#leagueInfoView .li-sponsor h3{font-size:15px}#leagueInfoView .li-cup-grid,#leagueInfoView .li-rule-grid{gap:6px}#leagueInfoView .li-cup-grid>div,#leagueInfoView .li-rule-grid>div{padding:10px}}
+</style>
 </head>
 <body>
 <a class="skip-link lbl" href="#mainContent" data-ko="본문으로 바로가기" data-en="Skip to main content">본문으로 바로가기</a>
@@ -890,6 +951,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <button class="view-toggle-btn" id="viewTeamCompareBtn" data-en="Team Compare" data-ko="팀 비교" onclick="showView('teamCompare')">
       <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><path d="M8 4v16M16 4v16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M4.5 8L8 4.5L11.5 8M12.5 16L16 19.5L19.5 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span class="lbl" data-en="Team Compare" data-ko="팀 비교">팀 비교</span>
+    </button>
+    <button type="button" class="view-toggle-btn" id="viewLeagueInfoBtn" data-en="League Info" data-ko="리그 정보" onclick="showView('leagueInfo')">
+      <svg class="side-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8 7h8M8 11h8M8 15h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <span class="lbl" data-ko="리그 정보" data-en="League Info">리그 정보</span>
     </button>
     <button class="view-toggle-btn" id="viewSquadBtn" data-en="Club Info" data-ko="구단 정보" onclick="showView('squad')">
       <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20c1.3-4 4-6 7.5-6s6.2 2 7.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
@@ -1323,6 +1388,23 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <span><span class="dot dot-gd-neg"></span><span class="lbl" data-en="13th–15th: Relegated to NRFA League Two" data-ko="13~15위: NRFA 리그 투 강등">13~15위: NRFA 리그 투 강등</span></span>
 </div>
 </div>
+<section id="leagueInfoView" style="display:none;" aria-labelledby="liTitle">
+  <header class="li-hero"><img src="./ddds.webp" alt="NRFA" width="84" height="84"><div><span class="li-season">2026/27 · MALAWI</span><h2 class="lbl" data-ko="NRFA 리그 원" data-en="NRFA League One" id="liTitle">NRFA 리그 원</h2><p class="lbl" data-ko="치웨미 인베스트먼트 북부지역 리그 원" data-en="Chiwemi Investment Northern Region League One">치웨미 인베스트먼트 북부지역 리그 원</p></div></header>
+  <div class="li-stat-grid"><div class="li-stat"><strong>3</strong><span class="lbl" data-ko="전국 리그 단계" data-en="National tier">전국 리그 단계</span></div><div class="li-stat"><strong id="liClubCount">—</strong><span class="lbl" data-ko="참가 구단" data-en="Member clubs">참가 구단</span></div><div class="li-stat"><strong>7</strong><span class="lbl" data-ko="관할 지역" data-en="Football areas">관할 지역</span></div></div>
+  <nav class="li-tabs" role="tablist" aria-label="League information sections"><button class="lbl" data-ko="소개" data-en="Overview" type="button" id="li-tab-overview" role="tab" aria-controls="li-panel-overview" aria-selected="true" tabindex="0" data-li-tab="overview">소개</button>
+<button class="lbl" data-ko="리그 체계" data-en="League Structure" type="button" id="li-tab-structure" role="tab" aria-controls="li-panel-structure" aria-selected="false" tabindex="-1" data-li-tab="structure">리그 체계</button>
+<button class="lbl" data-ko="소속 구단" data-en="Member Clubs" type="button" id="li-tab-clubs" role="tab" aria-controls="li-panel-clubs" aria-selected="false" tabindex="-1" data-li-tab="clubs">소속 구단</button>
+<button class="lbl" data-ko="운영 주체" data-en="Administration" type="button" id="li-tab-organizer" role="tab" aria-controls="li-panel-organizer" aria-selected="false" tabindex="-1" data-li-tab="organizer">운영 주체</button>
+<button class="lbl" data-ko="스폰서" data-en="Sponsorship" type="button" id="li-tab-sponsor" role="tab" aria-controls="li-panel-sponsor" aria-selected="false" tabindex="-1" data-li-tab="sponsor">스폰서</button>
+<button class="lbl" data-ko="역사·기록" data-en="History" type="button" id="li-tab-history" role="tab" aria-controls="li-panel-history" aria-selected="false" tabindex="-1" data-li-tab="history">역사·기록</button></nav>
+  <section class="li-panel" id="li-panel-overview" role="tabpanel" aria-labelledby="li-tab-overview"><div class="li-card"><h3 class="lbl" data-ko="리그 소개" data-en="About the League">리그 소개</h3><p class="lbl" data-ko="NRFA 리그 원은 말라위 북부 지역의 최상위 지역 리그이자 전국 축구 피라미드의 3부 리그입니다. 북부지역축구협회(NRFA)가 관장하며 북부의 7개 축구 지역을 아우릅니다." data-en="NRFA League One is the top regional league in Northern Malawi and the third tier of the national football pyramid. It is administered by the NRFA and covers seven football areas in the north.">NRFA 리그 원은 말라위 북부 지역의 최상위 지역 리그이자 전국 축구 피라미드의 3부 리그입니다. 북부지역축구협회(NRFA)가 관장하며 북부의 7개 축구 지역을 아우릅니다.</p></div>
+<div class="li-card"><h3 class="lbl" data-ko="관할 지역" data-en="Areas Covered">관할 지역</h3><div class="li-districts"><span class="lbl" data-ko="치티파" data-en="Chitipa">치티파</span><span class="lbl" data-ko="카롱가" data-en="Karonga">카롱가</span><span class="lbl" data-ko="음주주" data-en="Mzuzu">음주주</span><span class="lbl" data-ko="룸피" data-en="Rumphi">룸피</span><span class="lbl" data-ko="음짐바" data-en="Mzimba">음짐바</span><span class="lbl" data-ko="은카타베이" data-en="Nkhata Bay">은카타베이</span><span class="lbl" data-ko="리코마" data-en="Likoma">리코마</span></div><p class="lbl" data-ko="본토의 구단뿐 아니라 말라위 호수의 치주물루·리코마섬 지역도 관할에 포함됩니다." data-en="The remit includes the mainland and the island areas of Chizumulu and Likoma on Lake Malawi.">본토의 구단뿐 아니라 말라위 호수의 치주물루·리코마섬 지역도 관할에 포함됩니다.</p></div>
+<div class="li-card"><h3 class="lbl" data-ko="관련 컵대회" data-en="Related Cup Competitions">관련 컵대회</h3><div class="li-cup-grid"><div><strong><span class="lbl" data-ko="대통령배 FA컵" data-en="President’s FA Cup">대통령배 FA컵</span></strong><p class="lbl" data-ko="전국 컵대회" data-en="National cup competition">전국 컵대회</p></div><div><strong><span class="lbl" data-ko="NRFA 음벨와컵" data-en="NRFA M'mbelwa Cup">NRFA 음벨와컵</span></strong><p class="lbl" data-ko="북부 지역 컵대회" data-en="Northern regional cup competition">북부 지역 컵대회</p></div></div></div></section><section class="li-panel" id="li-panel-structure" role="tabpanel" aria-labelledby="li-tab-structure" hidden><div class="li-card"><h3 class="lbl" data-ko="말라위 축구 리그 체계" data-en="Malawi Football Pyramid">말라위 축구 리그 체계</h3>
+<div class="li-pyramid"><div class="li-tier"><span class="li-tier-number">1</span><div><strong class="lbl" data-ko="프리미어십" data-en="Premiership">프리미어십</strong><small class="lbl" data-ko="전국 최상위 리그" data-en="National top tier">전국 최상위 리그</small></div></div><div class="li-tier"><span class="li-tier-number">2</span><div><strong class="lbl" data-ko="내셔널 디비전 리그" data-en="National Division League">내셔널 디비전 리그</strong><small class="lbl" data-ko="전국 2부 리그" data-en="National second tier">전국 2부 리그</small></div></div><div class="li-tier li-tier-current"><span class="li-tier-number">3</span><div><strong class="lbl" data-ko="NRFA 리그 원" data-en="NRFA League One">NRFA 리그 원</strong><small class="lbl" data-ko="북부 지역 1부" data-en="Northern regional first division">북부 지역 1부</small></div><span class="lbl" data-ko="현재 리그" data-en="Current league">현재 리그</span></div><div class="li-tier"><span class="li-tier-number">4</span><div><strong class="lbl" data-ko="NRFA 리그 투" data-en="NRFA League Two">NRFA 리그 투</strong><small class="lbl" data-ko="북부 지역 2부" data-en="Northern regional second division">북부 지역 2부</small></div></div></div><a class="lbl" data-ko="FAM 리그 체계 개편 발표 (2026.05.18)" data-en="FAM league naming announcement (18 May 2026)" href="https://fam.mw/fam-renames-regional-leagues-to-align-football-pyramid/" target="_blank" rel="noopener noreferrer">FAM 리그 체계 개편 발표 (2026.05.18)</a></div>
+<div class="li-card"><h3 class="lbl" data-ko="승격·강등" data-en="Promotion and Relegation">승격·강등</h3><div class="li-rule-grid"><div class="li-promote"><span aria-hidden="true" class="li-rule-arrow">↑</span><strong id="liPromote"></strong><p class="lbl" data-ko="내셔널 디비전 리그로 승격" data-en="Promotion to National Division League">내셔널 디비전 리그로 승격</p></div><div class="li-relegate"><span aria-hidden="true" class="li-rule-arrow">↓</span><strong id="liRelegate"></strong><p class="lbl" data-ko="NRFA 리그 투로 강등" data-en="Relegation to NRFA League Two">NRFA 리그 투로 강등</p></div></div><p class="lbl" data-ko="승강 팀 수는 사이트의 26/27 시즌 적용 기준이며 공식 세부 규정 변경 시 갱신됩니다." data-en="Promotion and relegation counts follow this site's 26/27 season settings and will be updated if official rules change.">승강 팀 수는 사이트의 26/27 시즌 적용 기준이며 공식 세부 규정 변경 시 갱신됩니다.</p></div>
+<div class="li-card"><h3 class="lbl" data-ko="경기 운영 방식" data-en="Competition Format">경기 운영 방식</h3><dl class="li-facts"><div><dt class="lbl" data-ko="경기 방식" data-en="Format">경기 방식</dt><dd class="lbl" data-ko="홈·원정 리그전" data-en="Home and away league matches">홈·원정 리그전</dd></div><div><dt class="lbl" data-ko="팀당 예정 경기" data-en="Scheduled matches per club">팀당 예정 경기</dt><dd id="liGames"></dd></div><div><dt class="lbl" data-ko="승점" data-en="Points system">승점</dt><dd class="lbl" data-ko="승 3점 · 무 1점 · 패 0점" data-en="Win 3 · Draw 1 · Loss 0">승 3점 · 무 1점 · 패 0점</dd></div><div><dt class="lbl" data-ko="순위 결정" data-en="Tiebreakers">순위 결정</dt><dd class="lbl" data-ko="승점 → 골득실 → 다득점 → 상대전적" data-en="Points → Goal difference → Goals scored → Head-to-head">승점 → 골득실 → 다득점 → 상대전적</dd></div></dl></div></section><section class="li-panel" id="li-panel-clubs" role="tabpanel" aria-labelledby="li-tab-clubs" hidden><div class="li-card"><h3 class="lbl" data-ko="26/27 시즌 참가 구단" data-en="26/27 Member Clubs">26/27 시즌 참가 구단</h3><p class="lbl" data-ko="구단을 선택하면 기존 구단 정보 화면으로 이동합니다. 각 구단의 현재 홈구장을 함께 표시합니다." data-en="Select a club to open its club information. Each club's current home ground is shown.">구단을 선택하면 기존 구단 정보 화면으로 이동합니다. 각 구단의 현재 홈구장을 함께 표시합니다.</p><div id="liClubGrid" class="li-club-grid"></div></div></section><section class="li-panel" id="li-panel-organizer" role="tabpanel" aria-labelledby="li-tab-organizer" hidden><div class="li-card"><h3 class="lbl" data-ko="운영 기관" data-en="Governing Bodies">운영 기관</h3><div class="li-org"><img src="./fam-logo.png" alt="" width="64" height="64" loading="lazy"><div><strong>Football Association of Malawi (FAM)</strong><p class="lbl" data-ko="말라위 축구협회 · 전국 축구 체계 및 대회 정책을 총괄합니다." data-en="National football association; oversees the national structure and competition policy.">말라위 축구협회 · 전국 축구 체계 및 대회 정책을 총괄합니다.</p><a class="lbl" data-ko="FAM 공식 홈페이지" data-en="FAM official website" href="https://fam.mw/" target="_blank" rel="noopener noreferrer">FAM 공식 홈페이지</a></div></div><div class="li-org"><img src="./ddds.webp" alt="" width="64" height="64" loading="lazy"><div><strong>Northern Region Football Association (NRFA)</strong><p class="lbl" data-ko="북부지역축구협회 · 북부 7개 지역을 관장하고 지역 리그 및 대회를 운영합니다." data-en="Regional association; administers seven northern football areas and regional competitions.">북부지역축구협회 · 북부 7개 지역을 관장하고 지역 리그 및 대회를 운영합니다.</p><a class="lbl" data-ko="NRFA 공식 페이스북" data-en="NRFA official Facebook" href="https://www.facebook.com/profile.php?id=100083273735668" target="_blank" rel="noopener noreferrer">NRFA 공식 페이스북</a></div></div></div></section><section class="li-panel" id="li-panel-sponsor" role="tabpanel" aria-labelledby="li-tab-sponsor" hidden><div class="li-card"><h3 class="lbl" data-ko="리그 타이틀 스폰서" data-en="League Title Sponsor">리그 타이틀 스폰서</h3><div class="li-sponsor"><div><small class="lbl" data-ko="2026/27 시즌" data-en="2026/27 season">2026/27 시즌</small><h3>Chiwemi Investment</h3><p class="lbl" data-ko="치웨미 인베스트먼트" data-en="Chiwemi Investment">치웨미 인베스트먼트</p></div><div><strong>K70M</strong><span class="lbl" data-ko="발표된 후원 규모" data-en="Announced sponsorship">발표된 후원 규모</span></div></div><p class="lbl" data-ko="2026년 6월 25일 NRFA가 7,000만 말라위 콰차 규모의 후원 계약을 발표했습니다. 이전 시즌 2,500만 콰차보다 증가한 금액입니다. 리그 전체 후원 규모이며 우승 상금과는 구분됩니다." data-en="On 25 June 2026, the NRFA announced sponsorship of MWK 70 million, up from MWK 25 million the previous season. This is the league sponsorship package, not the champions' prize.">2026년 6월 25일 NRFA가 7,000만 말라위 콰차 규모의 후원 계약을 발표했습니다. 이전 시즌 2,500만 콰차보다 증가한 금액입니다. 리그 전체 후원 규모이며 우승 상금과는 구분됩니다.</p><a class="lbl" data-ko="후원 계약 발표 보도 · Nyasa Times" data-en="Sponsorship announcement · Nyasa Times" href="https://www.nyasatimes.com/nrfa-secures-k70-million-sponsorship-deal/" target="_blank" rel="noopener noreferrer">후원 계약 발표 보도 · Nyasa Times</a></div></section><section class="li-panel" id="li-panel-history" role="tabpanel" aria-labelledby="li-tab-history" hidden><div class="li-card"><h3 class="lbl" data-ko="리그의 변천" data-en="League History">리그의 변천</h3><div class="li-history"><div><time>2023</time><p class="lbl" data-ko="FAM이 지역 디비전 원 리그 후원을 인수했습니다." data-en="FAM took over sponsorship of the regional Division One leagues.">FAM이 지역 디비전 원 리그 후원을 인수했습니다.</p><a class="lbl" data-ko="FAM 발표" data-en="FAM announcement" href="https://fam.mw/call-them-mpira-tv-regional-division-one-leagues/" target="_blank" rel="noopener noreferrer">FAM 발표</a></div><div><time>2025/26</time><p class="lbl" data-ko="지난 시즌 우승팀: 엠방웨니 유나이티드 FC (사이트 시즌 기록 기준)." data-en="Previous season champions: Embangweni United FC (site season records).">지난 시즌 우승팀: 엠방웨니 유나이티드 FC (사이트 시즌 기록 기준).</p><button class="lbl li-archive-link" data-ko="지난 시즌 기록 보기" data-en="View previous season" type="button" onclick="openSeasonArchive()">지난 시즌 기록 보기</button></div><div><time>2026.05</time><p class="lbl" data-ko="FAM이 전국 축구 피라미드에 맞춰 지역 리그 명칭 개편을 승인했습니다." data-en="FAM approved regional league renaming to align with the national football pyramid.">FAM이 전국 축구 피라미드에 맞춰 지역 리그 명칭 개편을 승인했습니다.</p></div><div><time>2026.06</time><p class="lbl" data-ko="치웨미 인베스트먼트가 리그 원 타이틀 후원사로 합류했습니다." data-en="Chiwemi Investment became the League One title sponsor.">치웨미 인베스트먼트가 리그 원 타이틀 후원사로 합류했습니다.</p></div></div><p class="lbl" data-ko="확인된 기록부터 수록하며 창설 연도 및 역대 전체 우승·승강 기록은 자료가 확보되면 추가됩니다." data-en="The timeline includes documented records. The founding date and complete historical champions and promotion records will be added when evidence is available.">확인된 기록부터 수록하며 창설 연도 및 역대 전체 우승·승강 기록은 자료가 확보되면 추가됩니다.</p></div></section>
+</section>
+
 <div id="squadView" style="display:none;">
   <div class="ti-team-switcher">
     <button class="ti-switch-arrow" id="tiPrevTeamBtn" onclick="switchTeamInfo(-1)" aria-label="Previous team">
@@ -2395,6 +2477,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M8 4v16M16 4v16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M4.5 8L8 4.5L11.5 8M12.5 16L16 19.5L19.5 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span class="lbl" data-ko="팀 비교" data-en="Team Compare">팀 비교</span>
         </button>
+        <button type="button" class="more-sheet-item" data-view="leagueInfo" data-btn="viewLeagueInfoBtn" onclick="openViewFromMore('leagueInfo')">
+          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8 7h8M8 11h8M8 15h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <span class="lbl" data-ko="리그 정보" data-en="League Info">리그 정보</span>
+        </button>
         <button type="button" class="more-sheet-item" data-view="squad" data-btn="viewSquadBtn" onclick="openViewFromMore('squad')">
           <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20c1.3-4 4-6 7.5-6s6.2 2 7.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
           <span class="lbl" data-ko="구단 정보" data-en="Club Info">구단 정보</span>
@@ -2838,7 +2924,7 @@ document.addEventListener('DOMContentLoaded',function(){
  const $=id=>document.getElementById(id),make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e;};
  const label=(ko,en,ny)=>['ny','chichewa'].includes((new URLSearchParams(location.search).get('lang')||'').toLowerCase())?(ny||en):document.documentElement.dataset.lang==='ko'?ko:en;
  const mobile=matchMedia('(max-width:880px)'),key='utd:personal-experience:v1',maxAge=90*86400000;
- const viewKeys={rank:'feature:fixtures',leagueRank:'feature:standings',rounds:'feature:fixtures',stats:'feature:stats',scorers:'feature:scorers',squad:'feature:players',teamCompare:'feature:teamCompare',predict:'feature:predict',venues:'feature:venues',report:'feature:report',news:'feature:news',cup:'feature:cup'};
+ const viewKeys={rank:'feature:fixtures',leagueRank:'feature:standings',rounds:'feature:fixtures',stats:'feature:stats',scorers:'feature:scorers',squad:'feature:players',teamCompare:'feature:teamCompare',predict:'feature:predict',venues:'feature:venues',leagueInfo:'feature:leagueInfo',report:'feature:report',news:'feature:news',cup:'feature:cup'};
  const allowed=new Set(Object.values(viewKeys).concat(['feature:scenarios','feature:faCup','feature:mmbelwaCup','feature:archive']));
  let history={};try{const x=JSON.parse(localStorage.getItem(key)||'{}');if(x&&typeof x==='object'&&!Array.isArray(x))for(const [id,v] of Object.entries(x))if(allowed.has(id)&&Number.isFinite(v?.last)&&Number.isFinite(v?.count)&&Number.isFinite(v?.seconds)&&Date.now()-v.last<maxAge)history[id]={last:v.last,count:Math.min(500,Math.max(0,v.count)),seconds:Math.min(36000,Math.max(0,v.seconds))};}catch{}
  function save(){try{localStorage.setItem(key,JSON.stringify(history));}catch{}}
@@ -3123,7 +3209,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script>
   document.write('<script src="data.js?v=' + window.ASSET_VERSIONS.data + '"><\/script>');
   document.write('<script src="app.js?v=' + window.ASSET_VERSIONS.app + '"><\/script>');
-  document.write('<script src="lang-ny.js?v=003"><\/script>');
+  document.write('<script src="lang-ny.js?v=004"><\/script>');
   document.write('<script src="a11y.js?v=' + window.ASSET_VERSIONS.a11y + '"><\/script>');
 </script>
 </body>

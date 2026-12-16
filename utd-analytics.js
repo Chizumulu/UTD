@@ -10,7 +10,7 @@
     const raw = String(state.route || '').split('?')[0].replace(/^#?\/?/, '').replace(/\/+$/, '');
     const parts = raw.split('/');
     const head = parts[0] || 'home';
-    const group = valid(head, ['home','league','rounds','stats','scorers','predict','compare','club','venues','report','cup','archive','match','seo'], 'home');
+    const group = valid(head, ['home','league','league-info','rounds','stats','scorers','predict','compare','club','venues','report','cup','archive','match','seo'], 'home');
     const p = {screen_group:group,screen_key:group};
     const add = (name,value) => { if (value) p[name]=value; };
     let tab = '';
