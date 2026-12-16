@@ -21734,11 +21734,12 @@
   const desktopPlayerFields = ['appearances', 'starts', 'subApps', 'goals', 'assists', 'captainCount', 'motmCount'];
   // Reviewed transparent source portraits: [natural width, natural height, safe lower crop fraction].
   // The fraction includes the crossed forearms/hands plus a little breathing room.
+  // Hermes (9L) intentionally frames his raised arm and torso; the lower hanging arm can be cropped.
   // Do not reuse a crop for a different source/dimension; unknown photos use full height.
   const desktopPortraitFrames = {
     '1L.png': [525, 777, 0.925], '2L.png': [378, 581, 0.990], '3L.png': [341, 555, 0.940],
     '4L.png': [195, 362, 0.650], '5L.png': [363, 602, 0.870], '6L.png': [337, 547, 0.950],
-    '7L.png': [360, 623, 0.840], '8L.png': [340, 568, 0.870], '9L.png': [245, 381, 1.000],
+    '7L.png': [360, 623, 0.840], '8L.png': [340, 568, 0.870], '9L.png': [245, 381, 0.760],
     '10L.png': [488, 660, 1.000], '11L.png': [342, 562, 0.880], '13L.png': [367, 595, 0.810],
     '15L.png': [356, 622, 0.830], '20L.png': [325, 582, 0.800], '21L.png': [273, 293, 1.000],
     '22L.png': [362, 551, 0.850], '25L.png': [360, 583, 0.910], '49L.png': [350, 563, 0.800],
