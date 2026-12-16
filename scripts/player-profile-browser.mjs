@@ -29,12 +29,32 @@ async function dismiss(p){
  }
 }
 async function visible(p,sel){await p.locator(sel).first().waitFor({state:'visible',timeout:15000});}
+async function checkStaffCards(p,width){
+ await visible(p,'#teamInfoStaffTab .ti-staff-grid-core');
+ const staff=p.locator('#teamInfoStaffTab');
+ assert.equal(await staff.locator('.ti-staff-member.is-core').count(),4);
+ assert.equal(await staff.locator('.ti-staff-member.is-support').count(),7);
+ assert.equal(await staff.locator('.ti-staff-member .ti-staff-avatar svg').count(),11);
+ const geometry=await staff.evaluate(e=>{
+  const core=e.querySelector('.ti-staff-grid-core'),support=e.querySelector('.ti-staff-grid-support');
+  return {core:getComputedStyle(core).gridTemplateColumns.split(' ').length,support:getComputedStyle(support).gridTemplateColumns.split(' ').length,client:e.clientWidth,scroll:e.scrollWidth};
+ });
+ assert.equal(geometry.core,width>=1024?4:2);
+ assert.equal(geometry.support,width>=1400?4:width>=1024?3:2);
+ assert.ok(geometry.scroll<=geometry.client+2,JSON.stringify(geometry));
+ // A single photo entry covers both of Robert's roles; clean up before other assertions.
+ await p.evaluate(()=>{staffPortraits['Robert Mzizimanga']='dd.svg';renderTeamStaffTab();});
+ await p.waitForFunction(()=>[...document.querySelectorAll('#teamInfoStaffTab img')].length===2&&[...document.querySelectorAll('#teamInfoStaffTab img')].every(i=>!i.hidden&&i.naturalWidth>0));
+ await p.evaluate(()=>{delete staffPortraits['Robert Mzizimanga'];renderTeamStaffTab();});
+ await p.locator('#teamInfoStaffTab').screenshot({path:join(output,'staff-'+width+'.png'),animations:'disabled'});
+}
 try{
  for(const [width,height,scheme] of [[1440,900,'light'],[1280,900,'dark']]){
   const {ctx,p,faults}=await setup(width,height,scheme);
   try{
    await p.goto(new URL('#/club/chizumulu-united-fc/squad',base).href,{waitUntil:'domcontentloaded'});await dismiss(p);
    await visible(p,'#squadView');
+   await checkStaffCards(p,width);
    const first=await p.evaluate(()=>squadData.find(x=>x.number===21)||squadData.find(x=>x.number!=null));
    const selector='#squadView .squad-card[data-player-number="'+first.number+'"],#squadView .squad-pcard[data-player-number="'+first.number+'"],#squadView .sqt-row[data-player-key="'+first.number+'"]';
    await p.locator(selector.split(',').map(s=>s+':visible').join(',')).first().click({timeout:15000});
@@ -107,6 +127,7 @@ try{
  const {ctx,p,faults}=await setup(width,844,scheme);
  try{
   await p.goto(new URL('#/club/chizumulu-united-fc/squad',base).href,{waitUntil:'domcontentloaded'});await dismiss(p);await visible(p,'#squadView');
+  await checkStaffCards(p,width);
   await p.evaluate(()=>openSquadPlayerProfile(21));
   await visible(p,'#playerProfileView');
   assert.match(new URL(p.url()).hash,/player\/21$/);
