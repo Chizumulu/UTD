@@ -37,7 +37,7 @@ try{
    await p.waitForFunction(id=>location.hash==='#/player/'+id,String(first.number));
    assert.equal(await p.locator('#squadPlayerModal').isVisible(),false);
    assert.equal(await p.locator('#squadView').isVisible(),false);
-   assert.match(await p.locator('.dpp-facts').innerText(),/국적\s*말라위/);
+   assert.match(await p.locator('#dpp-panel-overview .dpp-facts').innerText(),/국적\s*말라위/);
    await p.waitForFunction(()=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0});
    const fixtureStats=await p.evaluate(()=>{const c=findProfilePlayer(desktopPlayerIdentifier),s=getDesktopPlayerStats(c);return {total:s.total,official:s.official,fa:s.fa,mmbelwa:s.mmbelwa,cup:s.cup,other:s.otherCup};});
    for(const key of ['appearances','starts','goals','assists'])assert.equal(fixtureStats[ 'cup'][key]||0,(fixtureStats.fa[key]||0)+(fixtureStats.mmbelwa[key]||0)+(fixtureStats.other[key]||0),key);
@@ -54,16 +54,33 @@ try{
    await p.screenshot({path:join(output,'desktop-'+width+'-'+scheme+'.png'),animations:'disabled',fullPage:true});
    await p.evaluate(()=>toggleLang());
    assert.equal(await p.locator('#dpp-tab-overview').textContent(),'Overview');
-   assert.match(await p.locator('.dpp-facts').innerText(),/Nationality\s*Malawi/);
+   assert.match(await p.locator('#dpp-panel-overview .dpp-facts').innerText(),/Nationality\s*Malawi/);
    await p.reload({waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');await dismiss(p);
    assert.equal(await p.locator('#squadPlayerModal').isVisible(),false);
    await p.goBack();await visible(p,'#squadView');
    assert.equal(await p.locator('#playerProfileView').isVisible(),false);
    await p.goto(new URL('#/player/F9',base).href,{waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');
    assert.match(await p.locator('#dpp-player-name').textContent(),/Emmanuel/i);
-   assert.match(await p.locator('.dpp-facts').innerText(),/Nationality\s*Malawi/);
+   assert.match(await p.locator('#dpp-panel-overview .dpp-facts').innerText(),/Nationality\s*Malawi/);
    await p.goto(new URL('#/player/not-a-player',base).href,{waitUntil:'domcontentloaded'});await visible(p,'#squadView');
    assert.equal(await p.locator('#playerProfileView').isVisible(),false);
+   // Long photos are deliberately enlarged and only their lower edge is cropped.
+   // Short original photos and the mobile deep-link retain their proportions.
+   for(const number of [4,22,88,90]){
+    await p.goto(new URL('#/player/'+number,base).href,{waitUntil:'domcontentloaded'});
+    await p.waitForFunction(n=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0&&new URL(img.src).pathname.endsWith('/'+n+'L.png')},number);
+    const crop=await p.locator('#dpp-player-photo').evaluate(img=>{
+     const a=img.getBoundingClientRect(),b=img.parentElement.getBoundingClientRect(),hero=img.closest('.dpp-hero').getBoundingClientRect(),style=getComputedStyle(img);
+     return {top:a.top-b.top,bottom:a.bottom-hero.bottom,width:a.width,parentWidth:b.width,parentHeight:b.height,height:a.height,ratio:img.naturalWidth/img.naturalHeight,fit:style.objectFit,position:style.objectPosition};
+    });
+    assert.ok(crop.top>=0&&crop.top<=crop.parentHeight*.05,'head anchored safely '+number+' '+JSON.stringify(crop));
+    assert.ok(crop.bottom>10,'lower edge cropped '+number+' '+JSON.stringify(crop));
+    assert.ok(crop.width<=crop.parentWidth+1,'no horizontal clipping '+number);
+    assert.ok(crop.width>=Math.min(crop.parentWidth,crop.parentHeight*.76)-1,'upper body enlarged '+number);
+    assert.ok(Math.abs(crop.width/crop.height-crop.ratio)<.02||crop.fit==='contain','no stretching '+number);
+    assert.match(crop.position,/top|0%/);
+    if(width===1440)await p.locator('.dpp-hero').screenshot({path:join(output,'portrait-'+number+'.png'),animations:'disabled'});
+   }
    await p.evaluate(()=>openSquadPlayerProfile(squadData[0].number));await visible(p,'#playerProfileView');
    await p.evaluate(()=>showCupView());await visible(p,'#cupView');assert.equal(await p.locator('#playerProfileView').isVisible(),false);
    assert.deepEqual(faults,[]);
@@ -78,6 +95,8 @@ try{
   await p.evaluate(()=>closeSquadPlayerModal());
   await p.goto(new URL('#/player/21',base).href,{waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');
   assert.equal(await p.locator('#squadPlayerModal').isVisible(),false);
+  await p.waitForFunction(()=>{const img=document.querySelector('#dpp-player-photo');return img&&!img.hidden&&img.naturalWidth>0});
+  assert.match(await p.locator('#dpp-player-photo').evaluate(img=>getComputedStyle(img).objectPosition),/bottom|100%/);
   const layout=await p.locator('#playerProfileView').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));
   assert.ok(layout.scroll<=layout.width+2);
   assert.deepEqual(faults,[]);

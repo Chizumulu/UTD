@@ -23283,6 +23283,8 @@ button.match-status:focus-visible {
 #playerProfileView .dpp-portrait{position:absolute;right:3%;bottom:0;width:43%;height:99%;display:grid;place-items:end center;pointer-events:none}
 #playerProfileView .dpp-portrait img{position:absolute;inset:auto 0 0;margin:auto;height:100%;width:100%;max-width:none;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 10px 22px #071b3a60)}
 #playerProfileView .dpp-portrait.is-face img{height:82%;width:82%;object-fit:contain;object-position:center bottom}
+/* PC player portraits: normalize upper-body width, anchor at the head and let the hero crop only the lower part. Mobile and face-only fallbacks retain their existing framing. */
+@media(min-width:1024px){#playerProfileView .dpp-portrait:not(.is-face) img{inset:2% 0 auto;margin:0 auto;height:var(--dpp-crop-height,98%);width:auto;max-width:100%;object-fit:contain;object-position:center top}}
 #playerProfileView .dpp-placeholder{position:relative;width:64%;height:85%;align-self:end;display:block;opacity:.25}
 #playerProfileView .dpp-placeholder::before{content:"";position:absolute;top:7%;left:32%;width:36%;aspect-ratio:1;border-radius:50%;background:#d5e5ff}
 #playerProfileView .dpp-placeholder::after{content:"";position:absolute;left:9%;right:9%;bottom:0;height:52%;border-radius:55% 55% 0 0;background:#d5e5ff}

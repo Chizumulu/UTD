@@ -21975,7 +21975,16 @@
     const candidates = [...(hasNumber && !isFormer ? LINEUP_PHOTO_EXTS.map(ext=>p.number+'L.'+ext) : []), ...(p.photoSrc?[p.photoSrc]:[])];
     let i=0;
     const nextPhoto=()=>{ if (i>=candidates.length) {photo.hidden=true; return;} photo.src=candidates[i++]; };
-    photo.onload=()=>{photo.hidden=false;photo.previousElementSibling.hidden=true;photo.parentElement.classList.toggle('is-face',photo.naturalWidth>photo.naturalHeight*0.95);};
+    photo.onload=()=>{
+      const isFace = photo.naturalWidth > photo.naturalHeight * 0.95;
+      photo.parentElement.classList.toggle('is-face', isFace);
+      // Normalize tall portrait width to 80% of the available height, rather than
+      // fitting the entire body. Already short portraits still fill the hero.
+      // The desktop CSS anchors the unmodified image at the top and clips its lower edge.
+      const cropHeight = Math.max(0.98, 0.80 * photo.naturalHeight / photo.naturalWidth);
+      photo.style.setProperty('--dpp-crop-height', (cropHeight * 100) + '%');
+      photo.hidden=false;photo.previousElementSibling.hidden=true;
+    };
     photo.onerror=nextPhoto; nextPhoto();
     root.querySelectorAll('.dpp-opponent img').forEach(img=>img.onerror=()=>{img.hidden=true;});
   }
