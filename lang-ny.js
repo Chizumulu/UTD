@@ -575,7 +575,7 @@
       "Longest Win Streak": "Mzere Wautali wa Kupambana", "Longest Unbeaten Run": "Mzere Wautali Wosagonja", "Form Guide": "Chitsogozo cha Kachitidwe",
       "Goals For": "Zigoli Zopeza", "Goals Against": "Zigoli Zolandira", "Goal Diff": "Kusiyana kwa Zigoli", "Height: Start \u203A Sub \u203A Bench": "Kutalika: Woyamba \u203A Wolowa \u203A Benchi",
       "Assist": "Kuthandiza", "APP": "MSW", "CS": "OZ", "CONC": "ZL", "CS RATE": "KUCHULUKA KWA OZ", "Goalkeeper Clean Sheets": "Osalola Zigoli a Goloboyi", "Based on starting appearances": "Potengera masewera omwe adayamba",
-      "Awards": "Mphoto", "Player of the Month": "Osewera wa Mwezi", "Goal of the Month": "Zigoli za Mwezi", "Man of the Match": "Wosewera Bwino wa Masewera", "Staff": "Ogwira Ntchito",
+      "Awards": "Mphoto", "Player of the Month": "Osewera wa Mwezi", "Goal of the Month": "Zigoli za Mwezi", "Man of the Match": "Wosewera Bwino wa Masewera", "Staff": "Ogwira Ntchito", "Leadership & Coaching": "Utsogoleri ndi Aphunzitsi", "Operations & Support": "Ntchito ndi Thandizo",
       "Attack/Defense Index \u2014 100% is the league average; higher is stronger": "Chizindikiro cha Kuukira/Kuteteza \u2014 100% ndi avareji ya ligi; kukwera kumatanthauza mphamvu", "Final Rank": "Malo Omaliza",
       "FT": "KATHA", "HT": "THEKA", "Recent": "Aposachedwa", "Before kickoff \u2192 at current score": "Asanayambe \u2192 pa zigoli zapano", "No goals": "Palibe zigoli", "Match Events": "Zochitika za Masewera",
       "No scorers": "Palibe opeza zigoli", "Watch Highlights": "Onani Zofunika", "No scorer data yet.": "Palibe zidziwitso za opeza zigoli panobe.", "No data yet": "Palibe zidziwitso panobe",
