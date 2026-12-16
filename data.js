@@ -567,6 +567,7 @@ const squadMoveHistory = [
 // Optional staff portraits: key by exact English name, value is an image filename.
 // A shared entry automatically covers all roles held by the same person.
 const staffPortraits = {
+  'Mcfallen Mafuta': './감독.png',
   // 'Robert Mzizimanga': 'staff-robert.webp',
 };
 const staffData = [
