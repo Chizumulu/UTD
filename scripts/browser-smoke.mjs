@@ -380,6 +380,11 @@ try{
     await visible(page,'#li-panel-structure');
     assert.equal(await page.locator('#li-panel-overview').isVisible(),false);
     assert.equal(await page.locator('#liGames').textContent(),await page.evaluate(()=>String((leagueData.length-1)*2)));
+    await visible(page,'#liNationalExchange');
+    assert.equal(await page.locator('#liRegionalChampions .lbl').count(),4);
+    assert.match(await page.locator('#liNdlPromoted').textContent(),/4/);
+    assert.match(await page.locator('#liNdlRelegated').textContent(),/4/);
+    assert.equal(await page.locator('#liNationalExchange a[href^="https://fam.mw/"]').count(),2);
     await page.locator('#li-tab-clubs').click();
     await visible(page,'#liClubGrid');
     assert.equal(await page.locator('#liClubGrid .li-club').count(),await page.evaluate(()=>leagueData.length));
