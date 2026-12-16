@@ -44,7 +44,10 @@ async function checkStaffCards(p,width){
  assert.ok(geometry.scroll<=geometry.client+2,JSON.stringify(geometry));
  // A single photo entry covers both of Robert's roles; clean up before other assertions.
  await p.evaluate(()=>{staffPortraits['Robert Mzizimanga']='dd.svg';renderTeamStaffTab();});
- await p.waitForFunction(()=>[...document.querySelectorAll('#teamInfoStaffTab img')].length===2&&[...document.querySelectorAll('#teamInfoStaffTab img')].every(i=>!i.hidden&&i.naturalWidth>0));
+ await p.waitForFunction(()=>{
+  const images=[...document.querySelectorAll('#teamInfoStaffTab img')];
+  return images.filter(i=>i.getAttribute('src')==='dd.svg').length===2&&images.some(i=>i.getAttribute('src')==='./감독.png')&&images.every(i=>!i.hidden&&i.naturalWidth>0);
+ });
  await p.evaluate(()=>{delete staffPortraits['Robert Mzizimanga'];renderTeamStaffTab();});
  await p.locator('#teamInfoStaffTab').screenshot({path:join(output,'staff-'+width+'.png'),animations:'disabled'});
 }
