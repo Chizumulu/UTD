@@ -2305,7 +2305,11 @@
     if (teamCompareBtn) teamCompareBtn.classList.remove('active');
     if (reportBtn) reportBtn.classList.remove('active');
 
-    if (view === 'player' && playerProfileView) {
+    if (view === 'coach' && playerProfileView) {
+      playerProfileView.style.display = '';
+      squadBtn.classList.add('active');
+      renderCoachProfile();
+    } else if (view === 'player' && playerProfileView) {
       playerProfileView.style.display = '';
       squadBtn.classList.add('active');
       renderDesktopPlayerProfile();
@@ -8364,7 +8368,7 @@
       const labels = { ko: round.labelKo || round.labelEn || '컵', en: round.labelEn || round.labelKo || 'Cup' };
       const match = {
         homeEn: m.home, homeKo: m.homeKo || m.home, awayEn: m.away, awayKo: m.awayKo || m.away,
-        homeScore: m.homeScore, awayScore: m.awayScore, pso: m.pso, forfeit: m.forfeit, postponed: m.postponed,
+        fixtureId: m.id, homeScore: m.homeScore, awayScore: m.awayScore, pso: m.pso, forfeit: m.forfeit, postponed: m.postponed,
         kickoffDate: m.date, kickoffTime: m.time,
         venueType: cup.id === 'mmbelwaCup' && (isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo))
           ? cupMyVenueType(false, m, isMyTeamName(m.home, m.homeKo), cup.id) : cup.id === 'faCup2627'
@@ -8905,10 +8909,11 @@
     };
     const person = (p,s,core) => {
       const nameEn = p.nameEn || p.nameKo;
-      return `<article class="ti-staff-member ${core?'is-core':'is-support'}">${portrait(p,s,core)}
+      const coachLink = s.roleEn === 'Head Coach' && p.nameEn === 'Mcfallen Mafuta';
+      return `<article class="ti-staff-member ${core?'is-core':'is-support'}${coachLink?' has-coach-profile':''}">${portrait(p,s,core)}
         <div class="ti-staff-details">
           <span class="ti-staff-position lbl" ${label(s.roleKo,s.roleEn)}>${esc(isKorean?s.roleKo:s.roleEn)}</span>
-          <strong class="ti-staff-member-name lbl" ${label(p.nameKo,nameEn)}>${esc(isKorean?p.nameKo:nameEn)}</strong>
+          ${coachLink ? `<a class="ti-staff-member-name coach-profile-link lbl" ${label(p.nameKo,nameEn)} href="#/coach/mcfallen-mafuta" onclick="if(!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){event.preventDefault();openCoachProfile();}">${esc(isKorean?p.nameKo:nameEn)}</a>` : `<strong class="ti-staff-member-name lbl" ${label(p.nameKo,nameEn)}>${esc(isKorean?p.nameKo:nameEn)}</strong>`}
         </div>
       </article>`;
     };
@@ -16384,7 +16389,7 @@
   //  - 작년 기록을 같이 보여주는 화면(통계·구단 정보·예측)에 들어갈 때
   // 데이터가 아직 없는 동안에도 작년 비교 코드는 typeof 가드로 조용히 빠지도록 되어 있어서
   // (archiveNameForTeam 등) 화면이 깨지지 않고, 로드가 끝나면 해당 화면만 다시 그립니다.
-  const ARCHIVE_DEPENDENT_VIEWS = ['stats', 'squad', 'predict', 'report'];
+  const ARCHIVE_DEPENDENT_VIEWS = ['stats', 'squad', 'predict', 'report', 'coach'];
   let archiveLoadPromise = null;
 
   function archiveDataReady() {
@@ -16417,6 +16422,7 @@
     if (archiveMode) return;
     if (currentView === 'stats') buildStatsTables();
     else if (currentView === 'squad') showTeamInfoForKey(currentTeamInfoKey);
+    else if (currentView === 'coach') renderCoachProfile();
     else if (currentView === 'predict') { renderPointsHistoryChart(); renderMagicNumberStats(); }
     else if (currentView === 'report') renderRoundResultReport();
   }
@@ -21912,6 +21918,7 @@
     const root = document.getElementById('playerProfileView');
     const context = findProfilePlayer(desktopPlayerIdentifier);
     if (!root || !context) return;
+    root.classList.remove('is-coach-profile');
     const { player:p, hasNumber, isFormer } = context;
     const t = (ko,en) => isKorean ? ko : en;
     const esc = escapeHtml;
@@ -22044,6 +22051,184 @@
     root.querySelectorAll('.dpp-opponent img').forEach(img=>img.onerror=()=>{img.hidden=true;});
   }
 
+
+
+  // ===== Standalone head coach profile; uses the existing player profile visual shell =====
+  const coachProfileTabs = ['overview','results','tactics','career','staff','news'];
+  const coachProfilePerson = {nameKo:'맥팔른 마푸타',nameEn:'Mcfallen Mafuta',aliasesKo:['맥팔른','맥감독'],aliasesEn:['McFarlane Maputa','McFarlane Mafuta','Mcfallen','Mafuta']};
+  let coachProfileTab = 'overview', coachSeasonFilter = 'all', coachCompetitionFilter = 'all';
+  let coachProfileOrigin = null, syncCoachProfilePath = () => {};
+  function openCoachProfile(tab = 'overview', fromRoute = false) {
+    if (currentView !== 'coach') {
+      coachProfileOrigin = fromRoute ? history.state?.coachOrigin || null : capturePlayerPageOrigin();
+      coachSeasonFilter = coachCompetitionFilter = 'all';
+    }
+    coachProfileTab = coachProfileTabs.includes(tab) ? tab : 'overview';
+    if (activeMatchPath) dismissLinkedFixtureForNavigation();
+    showView('coach');
+    if (!readChitekoFeed()) ensurePublicChitekoFeed();
+  }
+  function backFromCoachProfile() {
+    if (history.state?.coachOrigin && coachProfileOrigin) { history.back(); return; }
+    currentTeamInfoKey = REPORT_TEAM_EN;
+    currentTeamInfoTab = 'squad';
+    showView('squad');
+    applyTeamInfoTab('squad');
+  }
+  function coachProfileMatches() {
+    const list = [], seen = new Set();
+    const add = (id, row) => {
+      if (seen.has(id) || !Number.isInteger(row.gf) || !Number.isInteger(row.ga)) return;
+      seen.add(id);
+      list.push({...row, res:row.gf>row.ga?'W':row.gf<row.ga?'L':'D'});
+    };
+    // The supplied history has inconsistent totals. Use only match-level archive records,
+    // never the unsourced 38-match headline. Older 24/25 records remain unavailable.
+    if (typeof ARCHIVE_2526 !== 'undefined') for (const [i,m] of (ARCHIVE_2526.chizumuluMatches || []).entries()) {
+      add('archive-'+i,{season:'25/26',comp:'league',date:m.date,oppEn:m.opp,oppKo:archiveKoName(m.opp)||m.opp,
+        gf:m.us,ga:m.them,forfeit:!!m.forfeit,venue:m.ha==='H'?'home':m.ha==='A'?'away':m.ha==='N'?'neutral':'unknown'});
+    }
+    for (const key of completedRoundKeysIncludingScheduled()) {
+      for (const m of buildRoundMatches(key)) {
+        if (m.isBye || m.isScheduled || m.postponed || m.movedToWeek) continue;
+        const home = isMyTeamName(m.homeEn,m.homeKo);
+        if (!home && !isMyTeamName(m.awayEn,m.awayKo)) continue;
+        const oppEn=home?m.awayEn:m.homeEn,oppKo=home?m.awayKo:m.homeKo;
+        const lineup=matchLineups[key];
+        // 19 July 2026 Mafu away fixture was held at a neutral ground (owner-supplied history).
+        const neutral=m.fixtureId==='utd-2026.mafu-stars-fc.chizumulu-united-fc' && m.kickoffDate==='2026-07-19';
+        add('league-'+(m.fixtureId || key+'-'+oppEn),{season:'26/27',comp:'league',date:m.kickoffDate,oppEn,oppKo,
+          gf:home?m.homeScore:m.awayScore,ga:home?m.awayScore:m.homeScore,forfeit:!!m.forfeit,
+          venue:neutral?'neutral':home?'home':'away',
+          lineup:!m.forfeit && lineup?.opponentKo===oppKo ? lineup : null});
+      }
+    }
+    const cups=collectClubCupFixtures(), cupLineups=collectCupAnalysisLineups(cups,REPORT_TEAM_EN);
+    for (const {key,cupId,match:m} of cups) {
+      const home=isMyTeamName(m.homeEn,m.homeKo);
+      if ((!home && !isMyTeamName(m.awayEn,m.awayKo)) || !cupResultFor(m,home)) continue;
+      add(key,{season:'26/27',comp:cupId,date:m.kickoffDate,oppEn:home?m.awayEn:m.homeEn,oppKo:home?m.awayKo:m.homeKo,
+        gf:home?m.homeScore:m.awayScore,ga:home?m.awayScore:m.homeScore,forfeit:!!m.forfeit,venue:'neutral',
+        pso:m.pso, lineup:m.forfeit?null:(m.fixtureId && cupMatchLineups[cupId+':'+m.fixtureId] || cupLineups[key])});
+    }
+    for (const m of clubFriendlyResults()) {
+      if (m.cancelled||m.canceled||m.postponed) continue;
+      const home=isMyTeamName(m.home,m.homeKo),source=m.startingXISource;
+      add('friendly-'+m.id,{season:'26/27',comp:'friendly',date:m.date,oppEn:home?m.away:m.home,oppKo:home?m.awayKo:m.homeKo,
+        gf:home?m.homeScore:m.awayScore,ga:home?m.awayScore:m.homeScore,forfeit:!!m.forfeit,
+        venue:m.venueType||'unknown',lineup:source?.sameStartersConfirmed?source:null});
+    }
+    return list.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  }
+  function summarizeCoachMatches(rows) {
+    const n=rows.length,w=rows.filter(m=>m.res==='W').length,d=rows.filter(m=>m.res==='D').length;
+    const gf=rows.reduce((sum,m)=>sum+m.gf,0),ga=rows.reduce((sum,m)=>sum+m.ga,0);
+    return {n,w,d,l:n-w-d,gf,ga,gd:gf-ga,win:n?(100*w/n).toFixed(1)+'%':'–',
+      ppg:n?((3*w+d)/n).toFixed(2):'–',gpg:n?(gf/n).toFixed(2):'–',gapg:n?(ga/n).toFixed(2):'–',
+      cs:rows.filter(m=>m.ga===0).length,forfeits:rows.filter(m=>m.forfeit).length};
+  }
+  function setCoachProfileTab(tab, focus=false, sync=true) {
+    coachProfileTab=coachProfileTabs.includes(tab)?tab:'overview';
+    const root=document.getElementById('playerProfileView');
+    root.querySelectorAll('[data-coach-tab]').forEach(button=>{
+      const selected=button.dataset.coachTab===coachProfileTab;
+      button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;
+      if(selected && focus) button.focus({preventScroll:true});
+      if(selected) {
+        const rail=button.parentElement;
+        if(button.offsetLeft<rail.scrollLeft) rail.scrollLeft=button.offsetLeft;
+        else if(button.offsetLeft+button.offsetWidth>rail.scrollLeft+rail.clientWidth) rail.scrollLeft=button.offsetLeft+button.offsetWidth-rail.clientWidth;
+      }
+    });
+    root.querySelectorAll('[data-coach-panel]').forEach(panel=>{panel.hidden=panel.dataset.coachPanel!==coachProfileTab;});
+    if(sync) syncCoachProfilePath();
+  }
+  function renderCoachProfile() {
+    const root=document.getElementById('playerProfileView');
+    if(!root)return;
+    root.classList.add('is-coach-profile');
+    const t=(ko,en)=>isKorean?ko:en, esc=escapeHtml, person=coachProfilePerson;
+    const rows=coachProfileMatches(), official=rows.filter(m=>m.comp!=='friendly'), played=official.filter(m=>!m.forfeit);
+    const season26=official.filter(m=>m.season==='26/27'), current=summarizeCoachMatches(season26.filter(m=>!m.forfeit));
+    const club=leagueData.find(m=>m.nameEn===REPORT_TEAM_EN), clubName=t(club?.nameKo||'치주물루 유나이티드 FC',REPORT_TEAM_EN);
+    const archiveReady=typeof ARCHIVE_2526!=='undefined';
+    const note=body=>'<p class="dpp-note">'+esc(body)+'</p>';
+    const card=(title,body)=>'<article class="dpp-card"><h3>'+esc(title)+'</h3>'+body+'</article>';
+    const facts=items=>'<dl class="dpp-facts">'+items.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>';
+    const table=(columns,data)=>'<div class="dpp-table-wrap"><table class="dpp-table"><thead><tr>'+columns.map(c=>'<th scope="col">'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th>'+r.slice(1).map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+    const comp=id=>desktopPlayerCompetition(id,true);
+    const venue=id=>({home:t('홈','Home'),away:t('원정','Away'),neutral:t('중립','Neutral'),unknown:t('미확인','Unknown')})[id]||'–';
+    const recordCols=[t('구분','Scope'),t('경기','P'),t('승','W'),t('무','D'),t('패','L'),t('승률','Win %')];
+    const recordRow=(label,ms)=>{const s=summarizeCoachMatches(ms);return [label,s.n,s.w,s.d,s.l,s.win];};
+    const profile=facts([[t('구단','Club'),clubName],[t('직책','Role'),t('제1대 감독','First head coach')],[t('국적','Nationality'),t('말라위','Malawi')],[t('지도자 자격','Coaching licence'),t('C급','C licence')],[t('재임 기간','Tenure'),t('2024년~현재','2024–present')],[t('계약 상태','Status'),t('재임 중','In post')]]);
+    const recent=table([t('일자','Date'),t('상대','Opponent'),t('대회','Competition'),t('결과','Result')],rows.filter(m=>!m.forfeit && m.season==='26/27').slice(0,5).map(m=>[m.date||'–',t(m.oppKo||m.oppEn,m.oppEn),comp(m.comp),m.gf+' : '+m.ga+' '+t(({W:'승',D:'무',L:'패'})[m.res],m.res)+(m.pso?' (PK '+m.pso+')':'')]));
+    const overview=card(t('2026/27 시즌 기록','2026/27 season'),table(recordCols,[
+      recordRow(t('실제 공식전','Played official'),season26.filter(m=>!m.forfeit)),
+      recordRow(t('공식 결과 (몰수 포함)','Official incl. forfeits'),season26),
+      recordRow(t('친선경기','Friendlies'),rows.filter(m=>m.comp==='friendly'))
+    ])+note(t('승부차기 경기는 경기 스코어에 따라 승·무·패 집계. 승부차기 결과는 별도 표기.','Matches decided by penalties are W/D/L by match score; shootouts shown separately.')))+card(t('최근 실제 경기','Recent played matches'),recent);
+    const profileNews=limit=>desktopPlayerNewsHtml({player:person},limit);
+    const seasonOptions=[['all',t('전체 확인 시즌','All recorded seasons')],['26/27','2026/27'],['25/26','2025/26']];
+    const compOptions=[['all',t('공식전','Official')],['league',comp('league')],['faCup2627',comp('faCup2627')],['mmbelwaCup',comp('mmbelwaCup')],['friendly',comp('friendly')]];
+    const select=(id,items,value,label)=>'<label>'+esc(label)+' <select id="'+id+'">'+items.map(([v,l])=>'<option value="'+v+'"'+(value===v?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>';
+    const filtered=rows.filter(m=>(coachSeasonFilter==='all'||m.season===coachSeasonFilter)&&(coachCompetitionFilter==='all'?m.comp!=='friendly':m.comp===coachCompetitionFilter));
+    const real=filtered.filter(m=>!m.forfeit),summary=summarizeCoachMatches(real);
+    const opponents=new Map();
+    real.forEach(m=>{if(!opponents.has(m.oppEn)) opponents.set(m.oppEn,[]);opponents.get(m.oppEn).push(m);});
+    const recordedSeasons=table(recordCols,[
+      recordRow('2026/27',season26.filter(m=>!m.forfeit)),
+      archiveReady?recordRow('2025/26',played.filter(m=>m.season==='25/26')):['2025/26','–','–','–','–','–'],
+      ['2024/25','–','–','–','–','–']
+    ])+note(t('2024/25는 경기별 기록 미확보. 2025/26은 등록된 리그 아카이브만 포함. 과거 문서의 불일치 통산 수치는 제외.','2024/25 match records unavailable; 2025/26 covers archived league fixtures only. Inconsistent historical headline totals are excluded.'));
+    const details=facts([[t('득점','Goals for'),String(summary.gf)],[t('실점','Goals against'),String(summary.ga)],[t('득실차','Goal difference'),String(summary.gd)],[t('무실점','Clean sheets'),String(summary.cs)],[t('경기당 승점 환산','Points per game (3/1/0)'),summary.ppg],[t('경기당 득점','Goals per game'),summary.gpg],[t('경기당 실점','Conceded per game'),summary.gapg]]);
+    const compRows=[['league',comp('league')],['faCup2627',comp('faCup2627')],['mmbelwaCup',comp('mmbelwaCup')],['friendly',comp('friendly')]].map(([id,label])=>recordRow(label,rows.filter(m=>!m.forfeit&&m.comp===id&&(coachSeasonFilter==='all'||m.season===coachSeasonFilter))));
+    const results=card(t('시즌 및 대회 선택','Season and competition'),'<div class="coach-profile-filters">'+select('coachSeason',seasonOptions,coachSeasonFilter,t('시즌','Season'))+select('coachCompetition',compOptions,coachCompetitionFilter,t('대회','Competition'))+'</div>'+table(recordCols,[recordRow(t('실제 경기','Played'),real),recordRow(t('확정 결과 전체','All recorded results'),filtered)])+note(t('몰수 '+(filtered.length-real.length)+'경기 제외 · 확인된 기록 범위의 감독 재임기 팀 성적이며 완전한 통산은 아님.','Forfeits excluded: '+(filtered.length-real.length)+' · Team results during tenure from available records, not a complete career total.')))+
+      '<div class="dpp-grid"><div class="dpp-column">'+card(t('시즌별 실제 공식전','Played official by season'),recordedSeasons)+card(t('대회별 실제 경기','Played by competition'),table(recordCols,compRows))+card(t('상대 구단별 실제 경기','Head-to-head played matches'),table(recordCols,[...opponents].sort((a,b)=>a[0].localeCompare(b[0])).map(([name,ms])=>recordRow(t(ms[0].oppKo||name,name),ms))))+'</div><div class="dpp-column">'+card(t('세부 기록','Match metrics'),details)+card(t('장소별 실제 경기','Played by venue'),table(recordCols,['home','away','neutral','unknown'].map(v=>recordRow(venue(v),real.filter(m=>m.venue===v)))))+'</div></div>';
+    const lineups=rows.filter(m=>!m.forfeit&&m.season==='26/27'&&m.lineup?.formation), formations=new Map(), starters=new Map();
+    lineups.forEach(m=>{
+      if(!formations.has(m.lineup.formation)) formations.set(m.lineup.formation,[]);
+      formations.get(m.lineup.formation).push(m);
+      if(m.comp==='friendly') return;
+      for(const p of m.lineup.starters||[]) {const matches=[...squadData,...formerSquadData].filter(x=>x.number===p.number && (x.nameKo===p.nameKo||x.nameKo.includes(p.nameKo)));const canonical=matches.length===1?matches[0]:null;const key=String(p.number)+'/'+String(canonical?.nameKo||p.nameKo);const old=starters.get(key)||{p:canonical||p,n:0};old.n++;starters.set(key,old);}
+    });
+    const tactic=facts([[t('기본 철학','Philosophy'),t('킥 앤 러시 기반 역습','Kick-and-rush counterattacks')],[t('빌드업','Build-up'),t('스위퍼 키퍼 활용','Sweeper-keeper involvement')],[t('공격 전개','Attack'),t('스트라이커 포스트 플레이','Striker hold-up play')],[t('수비 전환','Transition'),t('즉각적인 역압박 · 전방 압박','Immediate counterpress and high press')],[t('세트피스','Set pieces'),t('적극 활용','Proactive use')]]);
+    const tactics='<div class="dpp-grid"><div class="dpp-column">'+card(t('전술 철학','Tactical approach'),tactic)+card(t('포메이션별 성적','Results by formation'),table(recordCols,[...formations].map(([f,ms])=>recordRow(f,ms)))+note(t('2026/27 확인된 실제 선발 라인업 · 친선 포함','2026/27 confirmed starting formations · includes friendlies')))+'</div><div class="dpp-column">'+card(t('포메이션 변화','Formation evolution'),facts([[t('2025/26','2025/26'),'4-3-3'],[t('2026/27 시즌 초','2026/27 early season'),'4-2-3-1'],[t('최근 확인 라인업','Latest recorded XI'),lineups[0]?.lineup.formation||'–']]))+card(t('공식전 선발 기용','Official starting XI selections'),table([t('선수','Player'),t('선발','Starts')],[...starters.values()].sort((a,b)=>b.n-a.n).slice(0,12).map(({p,n})=>{return [String(p.number)+' · '+t(p.nameKo||p.nameEn,p.nameEn||p.nameKo),n];}))+note(t('등록된 선발 명단 기준 · 미확인 경기는 제외','Recorded starting XIs only; unknown lineups excluded')))+'</div></div>';
+    const timeline=[
+      ['2024',t('공동 창단 · 초대 감독 부임','Co-founded the club and became its first head coach'),t('치주물루섬을 연고로 맥슨 툰두 등 스태프와 함께 구단을 창단했다.','Established the island-based club with Mackson Thundu and other staff.')],
+      ['2024/25',t('첫 시즌','First season'),t('재정난 속에서도 리그에 참가해 클러스터 C 6위로 마쳤다.','Entered the league despite financial hardship, finishing sixth in Cluster C.')],
+      ['2025',t('구단 운영 전환','Ownership transition'),t('창박골의 참가비 지원과 구단 인수 이후 운영 기반을 확충했다.','Entry-fee support and Changbakgol’s takeover strengthened the club’s operating base.')],
+      ['2025.11',t('FC 안양과의 교류','FC Anyang partnership'),t('한가람의 현지 지도 활동을 통해 세트피스와 수비, 훈련 방식을 개선했다.','Han Garam’s coaching visit helped develop set pieces, defence and training.')],
+      ['2025/26',t('리그 6위','Sixth place'),t('16개 구단 가운데 6위로 시즌을 마쳤다. 원정 첫 승도 기록했다.','Finished sixth of 16 clubs and recorded a first away win.')],
+      ['2026.04',t('대한민국 지도자 연수','Coaching education in Korea'),t('한 달 동안 FC 안양 1군과 U-18·U-15·U-12의 훈련 및 지도 과정을 참관했다.','Spent a month observing FC Anyang’s first team and U-18, U-15 and U-12 coaching programmes.')],
+      ['2026/27',t('승격 도전과 컵대회','Promotion pursuit and cups'),t('리그 원과 대통령배 FA컵, 음벨와컵에서 팀을 이끌고 있다.','Leads the club in League One, the FA Cup and the M’mbelwa Cup.')]
+    ];
+    const career=card(t('마푸타 체제 연혁','Mafuta era timeline'),'<ol class="dpp-moves coach-profile-timeline">'+timeline.map(([when,title,body])=>'<li><span>'+esc(when)+'</span><strong>'+esc(title)+'</strong><p>'+esc(body)+'</p></li>').join('')+'</ol>'+note(t('구단 제공 역사 자료를 바탕으로 정리.','Based on club-provided historical notes.')))+card(t('FC 안양 교육 연수','FC Anyang coaching education'),facts([[t('기간','Period'),t('2026년 4월 (1개월)','April 2026 (one month)')],[t('연수 기관','Host'),'FC Anyang'],[t('동행 팀','Teams'),'1st team · U-18 · U-15 · U-12']]));
+    const staffRoles=staffData.filter(s=>['Head Coach','Assistant Coach','Goalkeeper Coach','Team Doctor','Kit Master'].includes(s.roleEn));
+    const staff=card(t('코칭 및 지원 스태프','Coaching and support staff'),facts(staffRoles.map(s=>[t(s.roleKo,s.roleEn),s.people.map(p=>t(p.nameKo,p.nameEn)).join(', ')])))+card(t('역대 주장','Club captains'),'<div class="dpp-news-list"><a class="dpp-news-link" href="#/player/8">'+t('초대 주장 · 엑스퍼트 카망가','First captain · Expert Kamanga')+'<time>2025–2026</time></a><a class="dpp-news-link" href="#/player/15">'+t('2대 주장 · 만토 카망가','Second captain · Mantoh Kamanga')+'<time>'+t('2026~현재','2026–present')+'</time></a></div>');
+    const labels=[t('개요','Overview'),t('성적','Results'),t('전술','Tactics'),t('지도자 경력','Career'),t('코칭스태프','Staff'),t('뉴스','News')];
+    const panel=(id,body)=>'<section id="coach-panel-'+id+'" data-coach-panel="'+id+'" role="tabpanel" aria-labelledby="coach-tab-'+id+'"'+(id!==coachProfileTab?' hidden':'')+'>'+body+'</section>';
+    const portrait=staffPortraits[person.nameEn]||'./감독.png';
+    root.innerHTML='<div class="dpp-crumb"><button type="button" data-coach-back>‹ '+t('뒤로가기','Back')+'</button><span>'+esc(clubName)+' / '+t('감독 프로필','Coach profile')+'</span></div>'+
+      '<header class="dpp-hero"><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc||'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+t('HEAD COACH','HEAD COACH')+'</div><h2 id="dpp-player-name">'+esc(person.nameEn)+'</h2>'+(isKorean?'<p class="dpp-korean-name">'+esc(person.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>🇲🇼 '+t('말라위','Malawi')+'</span><span>'+t('C급 지도자','C licence')+'</span><span>'+t('2024년~현재','2024–present')+'</span></div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img alt="'+esc(t(person.nameKo,person.nameEn))+'" src="'+esc(portrait)+'" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true"></div></header>'+
+      '<div class="dpp-stat-strip" aria-label="'+t('2026/27 실제 공식전','2026/27 played official matches')+'">'+[[t('실제 공식전','Played'),current.n],[t('승리','Wins'),current.w],[t('무승부','Draws'),current.d],[t('승률','Win rate'),current.win]].map(([k,v])=>'<div><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div>'+
+      '<div class="dpp-tabs" role="tablist" aria-label="'+t('감독 정보','Coach information')+'">'+coachProfileTabs.map((id,i)=>'<button type="button" role="tab" id="coach-tab-'+id+'" data-coach-tab="'+id+'" aria-controls="coach-panel-'+id+'">'+esc(labels[i])+'</button>').join('')+'</div>'+
+      panel('overview','<div class="dpp-grid"><div class="dpp-column">'+overview+'</div><div class="dpp-column">'+card(t('감독 정보','Coach information'),profile)+card(t('관련 뉴스','Related news'),'<div data-coach-news="3">'+profileNews(3)+'</div>')+'</div></div>')+
+      panel('results',results)+panel('tactics',tactics)+panel('career','<div class="dpp-column">'+career+'</div>')+panel('staff','<div class="dpp-column">'+staff+'</div>')+panel('news',card(t('관련 뉴스','Related news'),'<div data-coach-news="40">'+profileNews(40)+'</div>'));
+    root.querySelector('[data-coach-back]').onclick=backFromCoachProfile;
+    root.querySelectorAll('[data-coach-tab]').forEach(button=>button.onclick=()=>setCoachProfileTab(button.dataset.coachTab));
+    root.querySelector('.dpp-tabs').onkeydown=e=>{
+      if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+      e.preventDefault();const i=coachProfileTabs.indexOf(coachProfileTab),n=coachProfileTabs.length;
+      setCoachProfileTab(coachProfileTabs[e.key==='Home'?0:e.key==='End'?n-1:(i+(e.key==='ArrowRight'?1:n-1))%n],true);
+    };
+    root.querySelector('#coachSeason').onchange=e=>{coachSeasonFilter=e.target.value;renderCoachProfile();root.querySelector('#coachSeason').focus();};
+    root.querySelector('#coachCompetition').onchange=e=>{coachCompetitionFilter=e.target.value;renderCoachProfile();root.querySelector('#coachCompetition').focus();};
+    setCoachProfileTab(coachProfileTab,false,false);
+  }
+  function refreshCoachProfileNews() {
+    if(currentView!=='coach')return;
+    document.querySelectorAll('#playerProfileView [data-coach-news]').forEach(el=>{el.innerHTML=desktopPlayerNewsHtml({player:coachProfilePerson},Number(el.dataset.coachNews));});
+  }
 
   // 선수 상세 창의 리그/컵 기록 토글 상태
   let squadPlayerCompMode = 'total';
@@ -26011,6 +26196,8 @@
       renderAiTrackRecord();
     } else if (currentView === 'leagueInfo') {
       renderLeagueInfoView();
+    } else if (currentView === 'coach') {
+      renderCoachProfile();
     } else if (currentView === 'player') {
       renderDesktopPlayerProfile();
     } else if (currentView === 'squad') {
@@ -27014,6 +27201,7 @@
         } catch {chitekoPublicFeed=null;}
         syncChitekoNavigation();
         refreshDesktopPlayerNews();
+        refreshCoachProfileNews();
         if (currentView === 'report' && isKorean && typeof latestReportReadyRoundKey === 'function' &&
             publishedChitekoWeeklyReport(latestReportReadyRoundKey())) {
           renderRoundResultReport();
@@ -27571,7 +27759,7 @@
       try {
         const language = new URLSearchParams(location.search).get('lang') === 'ny' ? 'ny' : (isKorean ? 'ko' : 'en');
         const route=buildHash();
-        window.UTDAnalytics?.screen({ route: route==='news/report'?'report':route.startsWith('news/article')?'news':route.startsWith('player/')?'club/chizumulu-united-fc/squad':route, cupId: currentView === 'cup' ? getSelectedCup()?.id : undefined, cupTab, language });
+        window.UTDAnalytics?.screen({ route: route==='news/report'?'report':route.startsWith('news/article')?'news':(route.startsWith('player/')||route.startsWith('coach/'))?'club/chizumulu-united-fc/squad':route, cupId: currentView === 'cup' ? getSelectedCup()?.id : undefined, cupTab, language });
       } catch (_) { /* analytics is never required for navigation */ }
     }
 
@@ -27581,6 +27769,7 @@
       if (archiveMode) {
         return 'archive' + (archiveTab === 'weekly' || archiveTab === 'clubs' ? '/' + archiveTab : '');
       }
+      if (currentView === 'coach') return 'coach/mcfallen-mafuta' + (coachProfileTab==='overview'?'':'/'+coachProfileTab);
       if (currentView === 'player' && desktopPlayerIdentifier !== null) return 'player/' + encodeURIComponent(desktopPlayerIdentifier);
       if (currentView==='report'&&chitekoReportActive) return 'news/report';
       if (currentView==='news'&&chitekoHub?.articleId()!=null) {
@@ -27619,12 +27808,12 @@
       if (a.split('?')[0] === b.split('?')[0] && /^rounds(?:\/|\?|$)/.test(a)) return true;
       const pa = a.split('/'), pb = b.split('/');
       if (pa[0] === pb[0] && (pa[0] === 'stats' || pa[0] === 'predict')) return true;
-      return pa[0] === 'club' && pb[0] === 'club' && pa[1] === pb[1];
+      return (pa[0] === 'club' || pa[0] === 'coach') && pa[0] === pb[0] && pa[1] === pb[1];
     }
 
     function writeUrl(hash, replace) {
       const url = location.pathname + location.search + (hash ? '#/' + hash : '');
-      try { history[replace ? 'replaceState' : 'pushState']({ matchOverlay: !replace && hash.startsWith('match/'), ...(hash.startsWith('player/') && desktopPlayerOrigin ? {playerOrigin:desktopPlayerOrigin} : {}) }, '', url); } catch (e) { return; }
+      try { history[replace ? 'replaceState' : 'pushState']({ matchOverlay: !replace && hash.startsWith('match/'), ...(hash.startsWith('player/') && desktopPlayerOrigin ? {playerOrigin:desktopPlayerOrigin} : {}), ...(hash.startsWith('coach/') && coachProfileOrigin ? {coachOrigin:coachProfileOrigin} : {}) }, '', url); } catch (e) { return; }
       lastHash = hash;
     }
 
@@ -27645,6 +27834,7 @@
     }
 
     syncChitekoArticlePath=()=>sync();
+    syncCoachProfilePath=()=>sync();
     let roundOverlayOrigin;
     syncMatchPath = closing => {
       if (applying) return;
@@ -27735,6 +27925,8 @@
         } else if (head === 'predict') {
           showView('predict');
           setPredictTab(parts[1] || 'outlook');
+        } else if (head === 'coach' && parts[1] === 'mcfallen-mafuta') {
+          openCoachProfile(parts[2] || 'overview', true);
         } else if (head === 'player') {
           if (parts.length !== 2 || !openDesktopPlayerProfile(parts[1], true)) {
             currentTeamInfoKey = REPORT_TEAM_EN;
@@ -27833,7 +28025,7 @@
         return;
       }
       const playerReturn = lastHash.startsWith('player/') && target === desktopPlayerOrigin?.hash
-        ? desktopPlayerOrigin : null;
+        ? desktopPlayerOrigin : lastHash.startsWith('coach/') && target === coachProfileOrigin?.hash ? coachProfileOrigin : null;
       applyRoute();
       if (playerReturn) {
         requestAnimationFrame(() => { if (normHash(location.hash) === target) window.scrollTo(0, playerReturn.top); });
