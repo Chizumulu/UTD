@@ -362,6 +362,20 @@ try{
     assert.equal(await page.locator('#liClubCount').textContent(),await page.evaluate(()=>String(leagueData.length)));
     assert.equal(await page.locator('#li-panel-overview').isVisible(),true);
     if(mobile)assert.equal(await page.locator('#mTabbar .m-tab[data-view="more"]').getAttribute('aria-current'),'page');
+    // Every tab must fill the same main content frame, even with short text.
+    for(const tab of ['overview','structure','clubs','organizer','sponsor','history']){
+     await page.locator('#li-tab-'+tab).click();
+     await visible(page,'#li-panel-'+tab);
+     const frame=await page.evaluate(()=>{
+      const box=id=>document.getElementById(id).getBoundingClientRect();
+      const main=box('mainContent'),view=box('leagueInfoView'),panel=box('li-panel-'+document.querySelector('#leagueInfoView [aria-selected="true"]').dataset.liTab);
+      const hero=document.querySelector('#leagueInfoView .li-hero').getBoundingClientRect();
+      return {mainWidth:main.width,mainLeft:main.left,viewWidth:view.width,viewLeft:view.left,panelWidth:panel.width,heroWidth:hero.width};
+     });
+     assert.ok(Math.abs(frame.viewWidth-frame.mainWidth)<=2&&Math.abs(frame.viewLeft-frame.mainLeft)<=2,label+' league info '+tab+' must fill main frame: '+JSON.stringify(frame));
+     assert.ok(Math.abs(frame.panelWidth-frame.viewWidth)<=2&&Math.abs(frame.heroWidth-frame.viewWidth)<=2,label+' league info '+tab+' must preserve panel/header width: '+JSON.stringify(frame));
+    }
+    await page.locator('#li-tab-overview').click();
     await page.locator('#li-tab-structure').click();
     await visible(page,'#li-panel-structure');
     assert.equal(await page.locator('#li-panel-overview').isVisible(),false);
