@@ -23443,10 +23443,10 @@ button.match-status:focus-visible {
 @media(max-width:1023px){
  .ti-staff-member.is-core .ti-staff-avatar svg{inset:0;margin:auto;width:86%;height:auto;aspect-ratio:4/3}
  .ti-staff-member.is-core .ti-staff-avatar img{transform:translate(var(--staff-mobile-x,0%),var(--staff-mobile-y,0%)) scale(var(--staff-mobile-scale,1));transform-origin:center top}
- /* Coach source is a 232 × 406 transparent cutout. Fill the panel by width,
-    not by height, so its hard side edges fall outside the card. */
- .ti-staff-member.is-core:has(.ti-staff-member-name[data-en="Mcfallen Mafuta"]) .ti-staff-avatar img{inset:-1% auto auto -2%;width:104%;height:auto;max-width:none;max-height:none;aspect-ratio:auto;object-fit:contain;object-position:center top;transform:none}
 }
+/* Coach source is a 232 × 406 transparent cutout. Fill the card by width
+   on every viewport so its already-truncated sides meet the panel edges. */
+.ti-staff-member.is-core.has-coach-profile .ti-staff-avatar img{inset:-1% auto auto -2%;width:104%;height:auto;max-width:none;max-height:none;aspect-ratio:auto;object-fit:contain;object-position:center top;transform:none}
 
 /* Coach profile: reuse the player shell; only coach-specific overrides. */
 .ti-staff-member.has-coach-profile{position:relative}
@@ -23463,7 +23463,9 @@ button.match-status:focus-visible {
 #playerProfileView.is-coach-profile .coach-profile-filters select{max-width:100%;padding:7px 9px;border:1px solid var(--color-border-chip);border-radius:7px;background:var(--color-surface);color:var(--color-text-darkest);font:inherit}
 #playerProfileView.is-coach-profile .coach-profile-timeline li{padding-bottom:18px}
 #playerProfileView.is-coach-profile .coach-profile-timeline p{margin:0;line-height:1.6;color:var(--color-text-secondary)}
-#playerProfileView.is-coach-profile .dpp-portrait img{inset:0 0 auto;margin:0 auto;height:100%;width:auto;max-width:100%;object-fit:contain;object-position:center top}
+/* The original coach portrait is clipped at both side edges. Frame the upper
+   body like the player portraits; feather only the narrow source boundaries. */
+#playerProfileView.is-coach-profile .dpp-portrait img{inset:1% 0 auto;margin:0 auto;height:134%;width:auto;max-width:100%;object-fit:contain;object-position:center top;mask-image:linear-gradient(to right,transparent 0%,#000 7%,#000 93%,transparent 100%)}
 @media(max-width:720px){
  #playerProfileView.is-coach-profile .dpp-tabs{top:env(safe-area-inset-top,0px)}
  #playerProfileView.is-coach-profile .dpp-tabs button{font-size:13px;flex:0 0 auto;padding:5px 13px}
