@@ -22,11 +22,24 @@ async function setup(width,height,colorScheme='light'){
  return {ctx,p,faults};
 }
 async function dismiss(p){
- for(let i=0;i<3;i++){
-  for(const [modal,btn] of [['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close'],['dialog.ctn-dialog[open]','.ctn-close']]){
-   if(await p.locator(modal).isVisible())await p.locator(modal+' '+btn).first().click({timeout:4000});
+ // Notices are intentionally queued and may arrive after a lazy import or
+ // a document reload. Exercise their real close buttons and wait for the
+ // queue to settle before clicking unrelated profile controls.
+ const notices=[['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close']];
+ const deadline=Date.now()+15000;
+ while(Date.now()<deadline){
+  for(const [modal,btn] of notices){
+   const overlay=p.locator(modal);
+   if(await overlay.isVisible()){
+    await overlay.locator(btn).first().click({timeout:4000});
+    await overlay.waitFor({state:'hidden',timeout:4000});
+   }
   }
+  const queueSettled=await p.evaluate(()=>typeof automaticNoticeReady!=='undefined'&&automaticNoticeReady&&!automaticNoticePending&&automaticNotices.size===0&&automaticNoticeTimer===null);
+  if(queueSettled && !(await Promise.all(notices.map(([modal])=>p.locator(modal).isVisible()))).some(Boolean))return;
+  await p.waitForTimeout(150);
  }
+ throw new Error('Automatic notices did not settle before the profile navigation test');
 }
 async function visible(p,sel){await p.locator(sel).first().waitFor({state:'visible',timeout:15000});}
 async function checkStaffCards(p,width){
@@ -86,6 +99,7 @@ async function checkCoachProfile(p,width){
  await visible(p,'#coach-panel-results');
  await p.locator('[data-coach-back]').click();
  await visible(p,'#squadView');
+ await dismiss(p);
  assert.equal(await p.locator('#playerProfileView').isVisible(),false);
 }
 try{
