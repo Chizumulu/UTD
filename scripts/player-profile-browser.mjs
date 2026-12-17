@@ -62,6 +62,20 @@ async function checkStaffCards(p,width){
   return images.filter(i=>i.getAttribute('src')==='dd.svg').length===2&&images.some(i=>i.getAttribute('src')==='./감독.png')&&images.every(i=>!i.hidden&&i.naturalWidth>0);
  });
  await p.evaluate(()=>{delete staffPortraits['Robert Mzizimanga'];renderTeamStaffTab();});
+ const coachImage=staff.locator('.has-coach-profile .ti-staff-avatar img');
+ await coachImage.waitFor({state:'visible',timeout:15000});
+ await coachImage.evaluate(img=>img.decode());
+ const portrait=await coachImage.evaluate(img=>{
+   const card=img.parentElement.getBoundingClientRect(),photo=img.getBoundingClientRect();
+   return {cardWidth:card.width,cardHeight:card.height,photoWidth:photo.width,photoHeight:photo.height,
+     left:photo.left-card.left,right:card.right-photo.right,top:photo.top-card.top,
+     ratio:img.naturalHeight/img.naturalWidth,objectFit:getComputedStyle(img).objectFit};
+ });
+ // The pre-clipped source must overscan both card sides on desktop as well as mobile.
+ assert.ok(portrait.photoWidth>=portrait.cardWidth*1.02 && portrait.left<=0 && portrait.right<=0,JSON.stringify({width,portrait}));
+ assert.ok(Math.abs(portrait.photoHeight/portrait.photoWidth-portrait.ratio)<0.02,JSON.stringify(portrait));
+ assert.ok(portrait.photoHeight>portrait.cardHeight && portrait.top<=1 && portrait.top>=-portrait.cardHeight*.03,JSON.stringify(portrait));
+ assert.equal(portrait.objectFit,'contain');
  await p.locator('#teamInfoStaffTab').screenshot({path:join(output,'staff-'+width+'.png'),animations:'disabled'});
 }
 async function checkCoachProfile(p,width){
@@ -72,6 +86,17 @@ async function checkCoachProfile(p,width){
  assert.match(await p.locator('#coach-panel-overview .dpp-facts').innerText(),/말라위|Malawi/);
  assert.match(await p.locator('#coach-panel-overview .dpp-facts').innerText(),/C급|C licence/);
  await p.waitForFunction(()=>document.querySelector('.is-coach-profile .dpp-portrait img')?.naturalWidth>0);
+ const framing=await p.locator('.is-coach-profile .dpp-portrait img').evaluate(img=>{
+   const slot=img.parentElement.getBoundingClientRect(),photo=img.getBoundingClientRect(),style=getComputedStyle(img);
+   const scale=Math.min(photo.width/img.naturalWidth,photo.height/img.naturalHeight);
+   return {slotWidth:slot.width,slotHeight:slot.height,photoHeight:photo.height,photoWidth:photo.width,
+     renderedWidth:img.naturalWidth*scale,renderedHeight:img.naturalHeight*scale,top:photo.top-slot.top,mask:style.maskImage,fit:style.objectFit};
+ });
+ assert.ok(framing.photoHeight>=framing.slotHeight*1.30 && framing.photoWidth<=framing.slotWidth+1,JSON.stringify({width,framing}));
+ assert.ok(framing.renderedHeight>=framing.slotHeight*.96 && framing.top>=0 && framing.top<=framing.slotHeight*.03,JSON.stringify({width,framing}));
+ assert.equal(framing.fit,'contain');
+ assert.match(framing.mask,/linear-gradient/);
+ await p.locator('.is-coach-profile .dpp-hero').screenshot({path:join(output,'coach-hero-'+width+'.png'),animations:'disabled'});
  const data=await p.evaluate(()=>{
    const rows=coachProfileMatches(), official=rows.filter(m=>m.season==='26/27'&&m.comp!=='friendly'),played=official.filter(m=>!m.forfeit);
    return {actual:summarizeCoachMatches(played),official:summarizeCoachMatches(official),friendly:rows.filter(m=>m.comp==='friendly').length,neutral:rows.some(m=>m.oppEn==='Mafu Stars FC'&&m.venue==='neutral')};
