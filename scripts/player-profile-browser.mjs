@@ -115,6 +115,29 @@ async function checkCoachProfile(p,width){
    const g=await p.locator('#playerProfileView').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));
    assert.ok(g.scroll<=g.width+2,JSON.stringify({width,tab,g}));
  }
+ // Club-level news includes match coverage even when the coach's name is absent.
+ await p.locator('[data-coach-tab="news"]').click();
+ await p.waitForFunction(()=>document.querySelector('#coach-panel-news [data-coach-news] .dpp-news-link'));
+ const newsIds=await p.locator('#coach-panel-news .dpp-news-link').evaluateAll(links=>links.map(link=>decodeURIComponent(link.getAttribute('href').split('/').pop())));
+ assert.equal(new Set(newsIds).size,newsIds.length,'coach news deduplicated');
+ const clubCup=[...feed.articles,...feed.archive].find(a=>a.id==='mmbelwaCup:mmbelwa-r1-14'&&a.club===true);
+ assert.ok(clubCup,'Chintheche cup result in feed');
+ assert.ok(newsIds.includes(clubCup.id),'Chintheche cup win linked to head coach without name mention');
+ const hasLeague=newsIds.some(id=>[...feed.articles,...feed.archive].some(a=>a.id===id&&a.club===true&&a.competition==='league'));
+ const hasFa=newsIds.some(id=>[...feed.articles,...feed.archive].some(a=>a.id===id&&a.club===true&&a.competition==='faCup2627'));
+ assert.ok(hasLeague&&hasFa,'league and FA Cup news linked');
+ const notClub=[...feed.articles,...feed.archive].find(a=>a.competition==='mmbelwaCup'&&a.club===false);
+ assert.ok(notClub&&!newsIds.includes(notClub.id),'other club cup news excluded');
+ const policy=await p.evaluate(()=>{
+   const match={club:true,competition:'mmbelwaCup',ko:{title:'경기 결과'}};
+   return [coachRelatedNewsArticle(match),coachRelatedNewsArticle({...match,club:false}),
+     coachRelatedNewsArticle({club:true,competition:'video',ko:{subtitle:'음벨와컵 1라운드 골모음'}}),
+     coachRelatedNewsArticle({club:true,competition:'video',ko:{subtitle:'구단 채널 새 영상'}}),
+     coachRelatedNewsArticle({club:true,competition:'transfer',ko:{title:'선수 영입'}})];
+ });
+ assert.deepEqual(policy,[true,false,true,false,false]);
+ const overviewIds=await p.locator('#coach-panel-overview .dpp-news-link').evaluateAll(links=>links.map(link=>decodeURIComponent(link.getAttribute('href').split('/').pop())));
+ assert.deepEqual(overviewIds,newsIds.slice(0,3),'overview and news tab share the same relevance rules');
  await p.locator('[data-coach-tab="results"]').click();
  // The archive is loaded lazily; wait for it before checking season aliases.
  await p.waitForFunction(()=>typeof ARCHIVE_2526!=='undefined'&&coachProfileMatches().some(m=>m.season==='25/26'));
