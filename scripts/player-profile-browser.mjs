@@ -79,8 +79,17 @@ async function checkStaffCards(p,width){
  await p.locator('#teamInfoStaffTab').screenshot({path:join(output,'staff-'+width+'.png'),animations:'disabled'});
 }
 async function checkCoachProfile(p,width){
- await p.locator('#teamInfoStaffTab .coach-profile-link').click();
- await visible(p,'#playerProfileView.is-coach-profile');
+ // The coach uses the archive data, not the optional archive-view renderer.
+ assert.equal(await p.evaluate(()=>!!window.__utdArchiveView),false,'cold coach entry without archive UI');
+ const coachErrors=[];const onCoachError=e=>coachErrors.push(e.message);
+ p.on('pageerror',onCoachError);
+ try{
+   await p.locator('#teamInfoStaffTab .coach-profile-link').click();
+   await visible(p,'#playerProfileView.is-coach-profile');
+ }catch(error){
+   throw new Error('Coach profile cold entry failed; browser errors: '+JSON.stringify(coachErrors),{cause:error});
+ }finally{p.off('pageerror',onCoachError);}
+ assert.equal(await p.evaluate(()=>!!window.__utdArchiveView),false,'coach does not load archive UI');
  await p.waitForFunction(()=>location.hash==='#/coach/mcfallen-mafuta');
  assert.equal(await p.locator('[data-coach-tab]').count(),6);
  assert.match(await p.locator('#coach-panel-overview .dpp-facts').innerText(),/말라위|Malawi/);
@@ -115,8 +124,74 @@ async function checkCoachProfile(p,width){
    const g=await p.locator('#playerProfileView').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));
    assert.ok(g.scroll<=g.width+2,JSON.stringify({width,tab,g}));
  }
+ // Club-level news includes match coverage even when the coach's name is absent.
+ await p.locator('[data-coach-tab="news"]').click();
+ await p.waitForFunction(()=>document.querySelector('#coach-panel-news [data-coach-news] .dpp-news-link'));
+ const newsIds=await p.locator('#coach-panel-news .dpp-news-link').evaluateAll(links=>links.map(link=>decodeURIComponent(link.getAttribute('href').split('/').pop())));
+ assert.equal(new Set(newsIds).size,newsIds.length,'coach news deduplicated');
+ const clubCup=[...feed.articles,...feed.archive].find(a=>a.id==='mmbelwaCup:mmbelwa-r1-14'&&a.club===true);
+ assert.ok(clubCup,'Chintheche cup result in feed');
+ assert.ok(newsIds.includes(clubCup.id),'Chintheche cup win linked to head coach without name mention');
+ const hasLeague=newsIds.some(id=>[...feed.articles,...feed.archive].some(a=>a.id===id&&a.club===true&&a.competition==='league'));
+ const hasFa=newsIds.some(id=>[...feed.articles,...feed.archive].some(a=>a.id===id&&a.club===true&&a.competition==='faCup2627'));
+ assert.ok(hasLeague&&hasFa,'league and FA Cup news linked');
+ const notClub=[...feed.articles,...feed.archive].find(a=>a.competition==='mmbelwaCup'&&a.club===false);
+ assert.ok(notClub&&!newsIds.includes(notClub.id),'other club cup news excluded');
+ const policy=await p.evaluate(()=>{
+   const match={club:true,competition:'mmbelwaCup',ko:{title:'경기 결과'}};
+   return [coachRelatedNewsArticle(match),coachRelatedNewsArticle({...match,club:false}),
+     coachRelatedNewsArticle({club:true,competition:'video',ko:{subtitle:'음벨와컵 1라운드 골모음'}}),
+     coachRelatedNewsArticle({club:true,competition:'video',ko:{subtitle:'구단 채널 새 영상'}}),
+     coachRelatedNewsArticle({club:true,competition:'transfer',ko:{title:'선수 영입'}})];
+ });
+ assert.deepEqual(policy,[true,false,true,false,false]);
+ const overviewIds=await p.locator('#coach-panel-overview .dpp-news-link').evaluateAll(links=>links.map(link=>decodeURIComponent(link.getAttribute('href').split('/').pop())));
+ assert.deepEqual(overviewIds,newsIds.slice(0,3),'overview and news tab share the same relevance rules');
  await p.locator('[data-coach-tab="results"]').click();
+ // The archive is loaded lazily; wait for it before checking season aliases.
+ await p.waitForFunction(()=>typeof ARCHIVE_2526!=='undefined'&&coachProfileMatches().some(m=>m.season==='25/26'));
+ const opponentTable=p.locator('#coach-panel-results .dpp-card').filter({has:p.locator('h3',{hasText:/^상대 구단별 실제 경기$|^Head-to-head played matches$/})}).locator('tbody tr');
+ const expected=await p.evaluate(()=>{
+   const rows=coachProfileMatches().filter(m=>!m.forfeit&&m.comp!=='friendly');
+   const past='Chihame All Stars',current='Chihame All Stars FC';
+   const koPast=archiveKoName(past),koCurrent=leagueData.find(t=>t.nameEn===current).nameKo;
+   const names={all:isKorean?koCurrent:current,old:isKorean?koPast:past,new:isKorean?koCurrent:current,
+     pastLabel:isKorean?koPast:past,currentLabel:isKorean?koCurrent:current};
+   const matchPast=rows.filter(m=>m.season==='25/26'&&m.oppEn===past),matchCurrent=rows.filter(m=>m.season==='26/27'&&m.oppEn===current);
+   const line=(name,ms)=>{const s=summarizeCoachMatches(ms);return [name,s.n,s.w,s.d,s.l,s.win].map(String);};
+   const groups=coachOpponentGroups(rows,'all');
+   // Check every confirmed historical alias, not merely the Chihame example;
+   // current entries must never be remapped using the old season's names.
+   const aliasChecks=Object.entries(ARCHIVE_ALIAS_MAP).map(([oldName,newName])=>{
+     const a={season:'25/26',oppEn:oldName,oppKo:archiveKoName(oldName)}, b={season:'26/27',oppEn:newName};
+     return {oldName,newName,combined:coachOpponentGroups([a,b],'all').map(g=>[g.nameEn,g.matches.length]),
+       oldOnly:coachOpponentGroups([a],'25/26').map(g=>g.nameEn),
+       currentIdentity:coachOpponentGroups([{...a,season:'26/27'}],'all').map(g=>g.nameEn)};
+   });
+   return {names,all:line(names.all,[...matchPast,...matchCurrent]),old:line(names.old,matchPast),new:line(names.new,matchCurrent),
+     oldCount:matchPast.length,newCount:matchCurrent.length,grouped:groups.reduce((n,g)=>n+g.matches.length,0),total:rows.length,
+     separate:groups.some(g=>g.nameEn==='Ekwendeni Hardnockers FC'),aliasChecks};
+ });
+ assert.ok(expected.oldCount&&expected.newCount,'both Chihame seasons have actual games');
+ assert.equal(expected.grouped,expected.total,'no games lost or counted twice');
+ assert.ok(expected.separate,'distinct Ekwendeni Hardnockers preserved');
+ for(const a of expected.aliasChecks){
+   assert.deepEqual(a.combined,[[a.newName,2]],a.oldName+' canonical identity');
+   assert.deepEqual(a.oldOnly,[a.oldName],a.oldName+' historical display');
+   assert.deepEqual(a.currentIdentity,[a.oldName],a.oldName+' current name not remapped');
+ }
+ const rowsFor=async name=>{
+   const rows=await opponentTable.evaluateAll(rs=>rs.map(r=>Array.from(r.cells,c=>c.textContent.trim())));
+   return rows.filter(c=>c[0]===name);
+ };
+ assert.deepEqual(await rowsFor(expected.names.all),[expected.all]);
+ assert.deepEqual(await rowsFor(expected.names.pastLabel),[]);
+ await p.locator('#coachSeason').selectOption('25/26');
+ assert.deepEqual(await rowsFor(expected.names.old),[expected.old]);
+ assert.deepEqual(await rowsFor(expected.names.currentLabel),[]);
  await p.locator('#coachSeason').selectOption('26/27');
+ assert.deepEqual(await rowsFor(expected.names.new),[expected.new]);
+ assert.deepEqual(await rowsFor(expected.names.pastLabel),[]);
  await p.locator('#coachCompetition').selectOption('friendly');
  assert.equal(await p.locator('#coachCompetition').inputValue(),'friendly');
  await p.screenshot({path:join(output,'coach-results-'+width+'.png'),animations:'disabled',fullPage:true});

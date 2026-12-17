@@ -16438,6 +16438,11 @@
   function archiveWeeks() {
     return (typeof ARCHIVE_2526 !== 'undefined' && ARCHIVE_2526.weeks) ? ARCHIVE_2526.weeks : [];
   }
+  // Shared identity lookup: keep in the initial app, outside the lazy archive-view renderer.
+  function archiveCurrentTeam(arch) {
+    const aliasMap = (typeof ARCHIVE_ALIAS_MAP !== 'undefined') ? ARCHIVE_ALIAS_MAP : {};
+    return leagueData.find(t => t.nameEn === (aliasMap[arch] || arch)) || null;
+  }
   // 이전 시즌 팀의 한글명: 올해 리그에 같은 이름이 있으면 그 nameKo, 아니면 ARCHIVE_NAME_KO (개명·탈락 팀).
   function archiveKoName(team) {
     const cur = leagueData.find(t => t.nameEn === team);
@@ -16698,10 +16703,6 @@
   }
 
   // ===== 25/26 '구단정보' 탭 (26/27 구단 정보 화면과 같은 디자인) =====
-  function archiveCurrentTeam(arch) {
-    const aliasMap = (typeof ARCHIVE_ALIAS_MAP !== 'undefined') ? ARCHIVE_ALIAS_MAP : {};
-    return leagueData.find(t => t.nameEn === (aliasMap[arch] || arch)) || null;
-  }
   // 올해 리그에 없어서 leagueData에서 로고를 못 찾는 25/26 팀의 로고 파일 (파일명 그대로 적습니다)
   const ARCHIVE_LOGO_SRC = {
     'Embangweni United FC': './엠방웨니.png',
@@ -21883,13 +21884,13 @@
     const feed = readChitekoFeed();
     if (!feed) return '<p class="dpp-empty">'+(isKorean?'관련 기사 데이터를 불러오는 중이거나 아직 제공되지 않아요.':'Related news is loading or unavailable.')+'</p>';
     const p = context.player;
-    const names = [p.nameKo,p.nameEn,...(p.aliasesKo || []),...(p.aliasesEn || [])].map(n => String(n || '').normalize('NFKC').toLowerCase()).filter(n => n.length >= 4);
+    const names = [p.nameKo,p.nameEn,...(p.aliasesKo || []),...(p.aliasesEn || [])].map(n => String(n || '').normalize('NFKC').toLowerCase()).filter(n => n.length >= (context.minNameLength || 4));
     const seen = new Set();
     const articles = [...feed.articles,...feed.archive].filter(a => {
       if (!a?.id || seen.has(a.id) || !['active','archived'].includes(a.status)) return false;
       seen.add(a.id);
       const text = [a.ko,a.en].map(x => [x?.title,x?.subtitle,...(x?.paragraphs || [])].join(' ')).join(' ').normalize('NFKC').toLowerCase();
-      return names.some(n => text.includes(n));
+      return names.some(n => text.includes(n)) || !!context.relatedArticle?.(a);
     }).sort((a,b) => String(b.firstPublishedAt || b.updatedAt || '').localeCompare(String(a.firstPublishedAt || a.updatedAt || ''))).slice(0,limit);
     if (!articles.length) return '<p class="dpp-empty">'+(isKorean?'관련 기사가 아직 없어요.':'No related news yet.')+'</p>';
     return '<div class="dpp-news-list">'+articles.map(a => {
@@ -22055,7 +22056,23 @@
 
   // ===== Standalone head coach profile; uses the existing player profile visual shell =====
   const coachProfileTabs = ['overview','results','tactics','career','staff','news'];
-  const coachProfilePerson = {nameKo:'맥팔른 마푸타',nameEn:'Mcfallen Mafuta',aliasesKo:['맥팔른','맥감독'],aliasesEn:['McFarlane Maputa','McFarlane Mafuta','Mcfallen','Mafuta']};
+  const coachProfilePerson = {nameKo:'맥팔른 마푸타',nameEn:'Mcfallen Mafuta',aliasesKo:['맥팔른','맥감독','마푸타 감독'],aliasesEn:['McFarlane Maputa','McFarlane Mafuta','Mcfallen','Mafuta']};
+  // Unlike a player, the head coach is responsible for club-level results.
+  // Use structured club/competition metadata, not incidental mentions of
+  // Chizumulu in other teams' fixture previews or league reports.
+  function coachRelatedNewsArticle(article) {
+    if (article.club !== true) return false;
+    if (['league','faCup2627','mmbelwaCup','friendly'].includes(article.competition)) return true;
+    // Club channel match footage and tactical videos are relevant, but
+    // general channel updates, interviews and transfer videos are not
+    // automatically coach news unless they mention the coach by name.
+    if (article.competition !== 'video') return false;
+    const headline = [article.ko,article.en].map(x=>[x?.title,x?.subtitle].join(' ')).join(' ').normalize('NFKC').toLowerCase();
+    return /하이라이트|골\s*모음|경기\s*(영상|리뷰|분석)|전술\s*분석|match\s+(highlights?|review|analysis)|goal\s+(compilation|highlights?)|tactical\s+analysis/.test(headline);
+  }
+  function coachProfileNewsHtml(limit) {
+    return desktopPlayerNewsHtml({player:coachProfilePerson,minNameLength:3,relatedArticle:coachRelatedNewsArticle},limit);
+  }
   let coachProfileTab = 'overview', coachSeasonFilter = 'all', coachCompetitionFilter = 'all';
   let coachProfileOrigin = null, syncCoachProfilePath = () => {};
   function openCoachProfile(tab = 'overview', fromRoute = false) {
@@ -22127,6 +22144,21 @@
       ppg:n?((3*w+d)/n).toFixed(2):'–',gpg:n?(gf/n).toFixed(2):'–',gapg:n?(ga/n).toFixed(2):'–',
       cs:rows.filter(m=>m.ga===0).length,forfeits:rows.filter(m=>m.forfeit).length};
   }
+  // The archive alias map records historical identities, not interchangeable
+  // names for every season. Use it only when combining archived and current rows.
+  function coachOpponentGroups(rows, seasonFilter) {
+    const groups = new Map();
+    for (const m of rows) {
+      const current = seasonFilter === 'all'
+        ? (m.season === '25/26' ? archiveCurrentTeam(m.oppEn) : leagueData.find(t => t.nameEn === m.oppEn))
+        : null;
+      const nameEn = current?.nameEn || m.oppEn;
+      const nameKo = current?.nameKo || m.oppKo || nameEn;
+      if (!groups.has(nameEn)) groups.set(nameEn, {nameEn, nameKo, matches: []});
+      groups.get(nameEn).matches.push(m);
+    }
+    return [...groups.values()].sort((a,b)=>a.nameEn.localeCompare(b.nameEn));
+  }
   function setCoachProfileTab(tab, focus=false, sync=true) {
     coachProfileTab=coachProfileTabs.includes(tab)?tab:'overview';
     const root=document.getElementById('playerProfileView');
@@ -22167,14 +22199,13 @@
       recordRow(t('공식 결과 (몰수 포함)','Official incl. forfeits'),season26),
       recordRow(t('친선경기','Friendlies'),rows.filter(m=>m.comp==='friendly'))
     ])+note(t('승부차기 경기는 경기 스코어에 따라 승·무·패 집계. 승부차기 결과는 별도 표기.','Matches decided by penalties are W/D/L by match score; shootouts shown separately.')))+card(t('최근 실제 경기','Recent played matches'),recent);
-    const profileNews=limit=>desktopPlayerNewsHtml({player:person},limit);
+    const profileNews=coachProfileNewsHtml;
     const seasonOptions=[['all',t('전체 확인 시즌','All recorded seasons')],['26/27','2026/27'],['25/26','2025/26']];
     const compOptions=[['all',t('공식전','Official')],['league',comp('league')],['faCup2627',comp('faCup2627')],['mmbelwaCup',comp('mmbelwaCup')],['friendly',comp('friendly')]];
     const select=(id,items,value,label)=>'<label>'+esc(label)+' <select id="'+id+'">'+items.map(([v,l])=>'<option value="'+v+'"'+(value===v?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>';
     const filtered=rows.filter(m=>(coachSeasonFilter==='all'||m.season===coachSeasonFilter)&&(coachCompetitionFilter==='all'?m.comp!=='friendly':m.comp===coachCompetitionFilter));
     const real=filtered.filter(m=>!m.forfeit),summary=summarizeCoachMatches(real);
-    const opponents=new Map();
-    real.forEach(m=>{if(!opponents.has(m.oppEn)) opponents.set(m.oppEn,[]);opponents.get(m.oppEn).push(m);});
+    const opponents=coachOpponentGroups(real,coachSeasonFilter);
     const recordedSeasons=table(recordCols,[
       recordRow('2026/27',season26.filter(m=>!m.forfeit)),
       archiveReady?recordRow('2025/26',played.filter(m=>m.season==='25/26')):['2025/26','–','–','–','–','–'],
@@ -22183,7 +22214,7 @@
     const details=facts([[t('득점','Goals for'),String(summary.gf)],[t('실점','Goals against'),String(summary.ga)],[t('득실차','Goal difference'),String(summary.gd)],[t('무실점','Clean sheets'),String(summary.cs)],[t('경기당 승점 환산','Points per game (3/1/0)'),summary.ppg],[t('경기당 득점','Goals per game'),summary.gpg],[t('경기당 실점','Conceded per game'),summary.gapg]]);
     const compRows=[['league',comp('league')],['faCup2627',comp('faCup2627')],['mmbelwaCup',comp('mmbelwaCup')],['friendly',comp('friendly')]].map(([id,label])=>recordRow(label,rows.filter(m=>!m.forfeit&&m.comp===id&&(coachSeasonFilter==='all'||m.season===coachSeasonFilter))));
     const results=card(t('시즌 및 대회 선택','Season and competition'),'<div class="coach-profile-filters">'+select('coachSeason',seasonOptions,coachSeasonFilter,t('시즌','Season'))+select('coachCompetition',compOptions,coachCompetitionFilter,t('대회','Competition'))+'</div>'+table(recordCols,[recordRow(t('실제 경기','Played'),real),recordRow(t('확정 결과 전체','All recorded results'),filtered)])+note(t('몰수 '+(filtered.length-real.length)+'경기 제외 · 확인된 기록 범위의 감독 재임기 팀 성적이며 완전한 통산은 아님.','Forfeits excluded: '+(filtered.length-real.length)+' · Team results during tenure from available records, not a complete career total.')))+
-      '<div class="dpp-grid"><div class="dpp-column">'+card(t('시즌별 실제 공식전','Played official by season'),recordedSeasons)+card(t('대회별 실제 경기','Played by competition'),table(recordCols,compRows))+card(t('상대 구단별 실제 경기','Head-to-head played matches'),table(recordCols,[...opponents].sort((a,b)=>a[0].localeCompare(b[0])).map(([name,ms])=>recordRow(t(ms[0].oppKo||name,name),ms))))+'</div><div class="dpp-column">'+card(t('세부 기록','Match metrics'),details)+card(t('장소별 실제 경기','Played by venue'),table(recordCols,['home','away','neutral','unknown'].map(v=>recordRow(venue(v),real.filter(m=>m.venue===v)))))+'</div></div>';
+      '<div class="dpp-grid"><div class="dpp-column">'+card(t('시즌별 실제 공식전','Played official by season'),recordedSeasons)+card(t('대회별 실제 경기','Played by competition'),table(recordCols,compRows))+card(t('상대 구단별 실제 경기','Head-to-head played matches'),table(recordCols,opponents.map(({nameEn,nameKo,matches})=>recordRow(t(nameKo,nameEn),matches))))+'</div><div class="dpp-column">'+card(t('세부 기록','Match metrics'),details)+card(t('장소별 실제 경기','Played by venue'),table(recordCols,['home','away','neutral','unknown'].map(v=>recordRow(venue(v),real.filter(m=>m.venue===v)))))+'</div></div>';
     const lineups=rows.filter(m=>!m.forfeit&&m.season==='26/27'&&m.lineup?.formation), formations=new Map(), starters=new Map();
     lineups.forEach(m=>{
       if(!formations.has(m.lineup.formation)) formations.set(m.lineup.formation,[]);
@@ -22227,7 +22258,7 @@
   }
   function refreshCoachProfileNews() {
     if(currentView!=='coach')return;
-    document.querySelectorAll('#playerProfileView [data-coach-news]').forEach(el=>{el.innerHTML=desktopPlayerNewsHtml({player:coachProfilePerson},Number(el.dataset.coachNews));});
+    document.querySelectorAll('#playerProfileView [data-coach-news]').forEach(el=>{el.innerHTML=coachProfileNewsHtml(Number(el.dataset.coachNews));});
   }
 
   // 선수 상세 창의 리그/컵 기록 토글 상태
