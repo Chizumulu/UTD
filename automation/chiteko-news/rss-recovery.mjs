@@ -32,7 +32,7 @@ function uniqueUploads(rows,limit){
  return uploads;
 }
 
-export function reconcileRss(next,{rss,reviewedBackfill,observedAt}){
+export function reconcileRss(next,{rss,reviewedBackfill,reviewedUploads=[],observedAt}){
  const health=next.rssHealth??=emptyHealth();
  const prior=new Map((next.ledger.snapshot?.facts||[]).filter(f=>f.kind==='video').map(f=>[f.videoId,f]));
  const uploads=new Map();
@@ -63,6 +63,14 @@ export function reconcileRss(next,{rss,reviewedBackfill,observedAt}){
   if(!health.gap)throw Error('No recorded RSS gap for backfill');
   for(const video of uniqueUploads(reviewedBackfill,maxBackfill).values()){
    if(video.published<=health.gap.from||video.published>health.gap.through)throw Error('Upload outside recorded RSS gap');
+   if(!prior.get(video.id)?.uploadedAt&&!uploads.has(video.id))uploads.set(video.id,video);
+  }
+ }
+ // Explicitly reviewed public uploads can recover a missed item even when RSS is unavailable.
+ // Never let this evidence create a baseline, reset health, or override a valid RSS observation.
+ if(next.rssInitialized){
+  for(const video of uniqueUploads(reviewedUploads, maxBackfill).values()){
+   if(video.published>observedAt||video.published<=next.rssCutoff||health.baselineIds.includes(video.id))continue;
    if(!prior.get(video.id)?.uploadedAt&&!uploads.has(video.id))uploads.set(video.id,video);
   }
  }

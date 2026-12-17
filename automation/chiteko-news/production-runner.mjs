@@ -18,6 +18,9 @@ import {reconcilePagesPublication} from './pages-receipt.mjs';
 import {providerConfig,freeLimitHealth} from './hybrid-providers.mjs';
 import {compareGeminiAudits,improveNativeArticles,nativeApproved,runNativeBenchmark,runNativeSuite} from './native-runner.mjs';
 import {improveArticles,reviewedRouting,runHybridBenchmark} from './hybrid-runner.mjs';
+// Verified on the channel's public Atom feed on 2026-12-17; no membership-only uploads.
+// This single reviewed recovery does not count as an RSS health success or replace its window.
+const reviewedUploads=[{id:'mlIWGMvFIWg',channel:'UC5JtIP2gExbPDMbNMFr3aHA',title:'맨유가 이긴 날, 영국 최악의 축구팀이 된 잉글랜드 7부리그 팀 직관',published:'2026-12-17T05:00:48Z'}];
 export function productionConfig(env){
  if(env.CHITEKO_NEWS_ENABLED!=='true')return null;
  if(env.GITHUB_ACTIONS!=='true'||env.GITHUB_REPOSITORY!=='Chizumulu/UTD'||env.GITHUB_REF!=='refs/heads/main')throw Error('Trusted main runner required');
@@ -110,7 +113,14 @@ export async function runProduction(env=process.env){
     const missing=missingClubEvents(facts,checkpoint.ledger,input.observedAt);
     console.log(JSON.stringify({event:'chiteko-source-coverage',registered:input.evidence.fixtureCount,
      historical:checkpoint.ledger.articles.length,missingClub:missing.map(event=>event.id)}));
-    return {...input,recoverMissingClub:true,editorialReports:true,promotionEnabled:true,promotionEngines,reviewedMatches:reviewedRecoveryRequests(facts,checkpoint.ledger,input.observedAt)};
+    const known=new Set(checkpoint.ledger.articles.map(a=>a.sourceFactId));
+    const recovery=reviewedUploads.filter(v=>!known.has('video:'+v.id));
+    writeLog({event:'chiteko-rss-intake',ok:input.evidence.rssOk,count:input.evidence.rssCount,
+     attempts:input.evidence.rssAttempts,failures:input.evidence.rssFailures,
+     newIds:(input.rss.videos||[]).filter(v=>!known.has('video:'+v.id)&&v.published>checkpoint.rssCutoff).map(v=>v.id),
+     reviewedIds:recovery.map(v=>v.id),lastSuccess:checkpoint.rssLastSuccess});
+    if(!input.rss.ok)console.log('::warning::Chiteko RSS unavailable; see chiteko-rss-intake');
+    return {...input,reviewedUploads:recovery,recoverMissingClub:true,editorialReports:true,promotionEnabled:true,promotionEngines,reviewedMatches:reviewedRecoveryRequests(facts,checkpoint.ledger,input.observedAt)};
    },
    publish:createProductionPublisher({enabled:true,token:cfg.publishToken}),
    verify:s=>reconcilePagesPublication(s,{token:cfg.readToken}),

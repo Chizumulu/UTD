@@ -65,17 +65,21 @@ export async function runPublicationCycle({mode='disabled',store,collect,publish
      if(input.verifiedPreviousCommit!==(old.state.sourceCommit??null))throw Error('Collected predecessor mismatch');
      phase='prepare';
      const next=prepare(old.state,{...input,rollbackHybrid,verifyAncestry:(a,b)=>a===input.verifiedPreviousCommit&&b===input.sourceCommit});
-     const baselineDue=baselineFirst && publicationRevision(next)!==old.state.publicationReceipt?.revision;
+     const known=new Set(old.state.ledger.articles.map(a=>a.id));
+     const videos=next.ledger.articles.filter(a=>a.status==='active'&&!known.has(a.id)&&a.article.competition==='video').map(a=>a.id);
+     const videoDue=videos.length>0;
+     if(videoDue)report({event:'chiteko-video-first',ids:videos});
+     const baselineDue=videoDue || (baselineFirst && publicationRevision(next)!==old.state.publicationReceipt?.revision);
      if(baselineDue && editorial)report({event:'chiteko-baseline-first',reason:'changed-public-feed'});
      if(editorial && old.state.sourceCommit && !baselineDue){
       phase='editorial';
       old=await editorial({old,next,store,report});
      }
-     if(instagram){
+     if(instagram && !videoDue){
       phase='instagram-editorial';
       old=await instagram({old,next,store,report});
      }
-     if((editorial && old.state.sourceCommit && !baselineDue)||instagram){
+     if((editorial && old.state.sourceCommit && !baselineDue)||(instagram && !videoDue)){
       next.sequence=old.state.sequence+1;
       phase='stage-feed';
       stageFeed(next,{acceptedAt:next.stage.generatedAt,teams:input.source.leagueData});

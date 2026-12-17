@@ -241,3 +241,16 @@ test('baseline-first publishes changed feed before editorial and resumes editori
  assert.equal(calls,1);
  assert.equal(counts().publications,1);
 }));
+
+test('new video publishes before either editorial queue even when baseline-first flag is off',async()=>fixture(async({options,counts,state})=>{
+ let scans=0,ai=0,instagram=0;
+ const video={id:'mlIWGMvFIWg',channel:'UC5JtIP2gExbPDMbNMFr3aHA',title:'New public video',published:'2026-11-30T08:30:00Z'};
+ const collect=async args=>({...await options.collect(args),rss:{ok:true,videos:++scans===1?[]:[video]}});
+ const events=[];
+ assert.equal((await runPublicationCycle({...options,collect})).status,'confirmed');
+ const second=await runPublicationCycle({...options,collect,baselineFirst:false,editorial:async()=>{ai++;throw Error('AI unavailable');},instagram:async()=>{instagram++;throw Error('Instagram unavailable');},report:e=>events.push(e)});
+ assert.equal(second.status,'confirmed');assert.equal(ai,0);assert.equal(instagram,0);
+ assert.equal(counts().publications,2);
+ assert.ok(events.some(e=>e.event==='chiteko-video-first'&&e.ids.includes('video:'+video.id)));
+ assert.ok(state.read().state.ledger.articles.some(a=>a.id==='video:'+video.id));
+}));

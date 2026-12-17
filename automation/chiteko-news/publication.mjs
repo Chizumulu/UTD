@@ -57,14 +57,14 @@ function stripArticle(a){
  return {id:a.id,status:a.status,type:a.type,competition:a.competition,club:!!a.club,importance:a.importance,points:a.points,
   publishedAt:a.publishedAt,updatedAt:a.updatedAt,visibleSince:a.visibleSince,ko:a.ko,en:a.en,...(a.hybridCopy?{hybridCopy:true}:{}),...(a.figures?.length?{figures:a.figures}:{}),links:a.links||[],teams:a.teams||[],eventDate:a.eventDate||null,videoUploadedAt:a.videoUploadedAt||null};
 }
-export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observedAt,rss,reviewedBackfill,reviewedMatches=[],recoverMissingClub=false,editorialReports=false,promotionEnabled=false,promotionEngines=null,sourceComplete=false,verifyAncestry,rollbackHybrid=false}={}){
+export function prepare(state,{source,sourceCommit,observedAt,acceptedAt=observedAt,rss,reviewedBackfill,reviewedUploads,reviewedMatches=[],recoverMissingClub=false,editorialReports=false,promotionEnabled=false,promotionEngines=null,sourceComplete=false,verifyAncestry,rollbackHybrid=false}={}){
  validateCheckpoint(state);
  if(!sha(sourceCommit)||!utc(observedAt)||!utc(acceptedAt)||sourceComplete!==true||!source||!Array.isArray(source.leagueData)||source.leagueData.length!==15||!Array.isArray(source.cups)||!source.roundsData||!source.scheduledRounds)throw Error('Verified complete source required');
  if(state.sourceCommit&&sourceCommit!==state.sourceCommit&&verifyAncestry?.(state.sourceCommit,sourceCommit)!==true)throw Error('Stale or unrelated source commit');
  if(state.ledger.snapshot&&observedAt<state.ledger.snapshot.observedAt)throw Error('Stale observation');
  if(pendingStage(state))throw Error('Unconfirmed stage; recover the reserved feed or abandon an offline preview');
  const next=clone(state);
- const videos=reconcileRss(next,{rss,reviewedBackfill,observedAt});
+ const videos=reconcileRss(next,{rss,reviewedBackfill,reviewedUploads,observedAt});
  const snap=snapshot({...source,videos},{previous:state.ledger.snapshot,observedAt});
  if(promotionEnabled)snap.promotion=promotionEvidence(snap,state.ledger.snapshot,source.leagueData,promotionEngines);
  // Guard against accidental partial data reads / destructive changes. Legacy unresolved slots and

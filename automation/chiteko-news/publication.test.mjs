@@ -365,3 +365,28 @@ test('receipt diagnostics identify evidence stage without leaking causes',async(
 test('recent failed scheduled run is not healthy',()=>{
  assert.equal(scheduleHealth([{event:'schedule',head_branch:'main',created_at:B,status:'completed',conclusion:'failure'}],Date.parse(B)).status,'failed');
 });
+
+test('reviewed public upload recovers without claiming RSS success, retains timestamp and deduplicates',()=>{
+ const initial=ack(p(emptyCheckpoint(),A,rss(baselineVideo)));
+ const reviewed={...v,id:'mlIWGMvFIWg',title:'맨유가 이긴 날, 영국 최악의 축구팀이 된 잉글랜드 7부리그 팀 직관',published:'2026-12-17T05:00:48Z'};
+ const at='2026-12-17T06:00:00.000Z';
+ const recovered=p(initial,at,{ok:false},{reviewedUploads:[reviewed,baselineVideo]});
+ const feed=JSON.parse(recovered.stage.body);
+ assert.equal(feed.articles.filter(a=>a.id==='video:'+reviewed.id).length,1);
+ assert.equal(feed.articles.find(a=>a.id==='video:'+reviewed.id).videoUploadedAt,'2026-12-17T05:00:48.000Z');
+ assert.equal(recovered.rssLastSuccess,A);
+ assert.equal(recovered.rssHealth.outageSince,at);
+ const replay=p(ack(recovered),'2026-12-17T07:00:00.000Z',rss(reviewed),{reviewedUploads:[reviewed]});
+ assert.equal(replay.ledger.articles.filter(a=>a.id==='video:'+reviewed.id).length,1);
+ assert.equal(replay.ledger.articles.find(a=>a.id==='video:'+reviewed.id).publishedAt,at);
+});
+test('RSS error diagnostics survive retries without leaking arbitrary error text',async()=>{
+ let i=0;
+ const r=await collectRss({attempts:3,fetcher:async()=>{
+  if(++i===1)return new Response('',{status:503});
+  if(i===2)throw Error('private example URL');
+  return new Response(xml(v));
+ }});
+ assert.equal(r.ok,true);assert.equal(r.attempts,3);
+ assert.deepEqual(r.failures,[{attempt:1,code:'RSS HTTP 503'},{attempt:2,code:'RSS transport or decoding failure'}]);
+});
