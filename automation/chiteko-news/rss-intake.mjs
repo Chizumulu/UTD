@@ -21,6 +21,7 @@ export function readRss(xml){
 }
 export async function collectRss({fetcher=fetch,timeoutMs=5000,attempts=2}={}){
  if(!Number.isInteger(attempts)||attempts<1||attempts>3||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>15000)throw Error('Invalid RSS limits');
+ const failures=[];
  for(let i=0;i<attempts;i++){
   const ctrl=new AbortController();let timer;
   try{
@@ -35,8 +36,16 @@ export async function collectRss({fetcher=fetch,timeoutMs=5000,attempts=2}={}){
     return readRss(xml);
    };
    const videos=await Promise.race([work(),new Promise((_,reject)=>{timer=setTimeout(()=>{ctrl.abort();reject(Error('RSS timeout'));},timeoutMs);})]);
-   return {ok:true,videos,attempts:i+1};
-  }catch{ctrl.abort();if(i+1===attempts)return {ok:false,videos:undefined,attempts:i+1};}
+   return {ok:true,videos,attempts:i+1,failures};
+  }catch(error){
+   ctrl.abort();
+   // Only known diagnostic messages are logged; never expose arbitrary fetch errors or URLs.
+   const message=error?.message;
+   const code=/^RSS HTTP [1-5]\d\d$/.test(message||'')?message:
+    ['RSS timeout','RSS too large','Missing RSS stream','Invalid or oversized Atom feed','Partial or invalid feed entries','Unexpected feed channel','Invalid upload metadata','Conflicting upload metadata'].includes(message)?message:'RSS transport or decoding failure';
+   failures.push({attempt:i+1,code});
+   if(i+1===attempts)return {ok:false,videos:undefined,attempts:i+1,failures};
+  }
   finally{clearTimeout(timer);}
  }
 }

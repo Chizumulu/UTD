@@ -158,6 +158,11 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
  // Keep unresolved legacy review blocks across later observations/restarts.
  for(const e of s.articles)if(legacy(e.sourceFactId)&&!newMap.has(e.sourceFactId)&&e.sourceFact&&!disappearedLegacy.some(f=>f.id===e.sourceFactId))disappearedLegacy.push(e.sourceFact);
  const events=diff(prior,next);
+ // Retry observed post-cutoff public uploads that never obtained an article. Stable IDs prevent duplicates;
+ // held/archived/withdrawn entries remain subject to the existing review rules.
+ for(const f of next.facts.filter(f=>f.kind==='video'&&f.uploadedAt>next.cutoff&&!f.registered)){
+  if(!findEntry(s,f.id)&&!events.some(e=>e.id===f.id))events.push({id:f.id,type:'video',competition:'video',club:true,fact:f,previous:null,...importance('video',f)});
+ }
  // Approved historical announcement recovery is idempotent by source fact ID.
  for(const f of next.facts.filter(f=>f.kind==='transfer'&&f.publishable&&f.backfill))if(!findEntry(s,f.id)&&!events.some(e=>e.id===f.id))events.push({id:f.id,type:'transfer',competition:f.competition,club:true,fact:f,previous:null,...importance('transfer',f)});
  // One-time migration, including already archived result stories; never re-date them.

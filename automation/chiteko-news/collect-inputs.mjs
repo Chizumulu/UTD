@@ -79,13 +79,13 @@ export async function collectNewsInputs({checkpoint,token,fetcher=fetch,rssFetch
   if(bytes.toString('base64')!==encoded||bytes.length!==file.size||gitBlobHash(bytes)!==file.sha)throw Error('Source blob checksum mismatch');
   const sourceText=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
   const source=readSiteSource(sourceText);
-  const rss=await collectRss({fetcher:rssFetcher,timeoutMs,attempts:2});
+  const rss=await collectRss({fetcher:rssFetcher,timeoutMs,attempts:3});
   if(await main()!==sourceCommit){if(round===0)continue;throw Error('Main changed during collection; retry next scan');}
   const observedAt=clock().toISOString();
   // RSS content cannot authorize future uploads. Treat this batch as unavailable, not a deletion.
-  const validRss=rss.ok&&rss.videos.some(v=>Date.parse(v.published)>Date.parse(observedAt))?{ok:false,videos:undefined,attempts:rss.attempts}:rss;
+  const validRss=rss.ok&&rss.videos.some(v=>Date.parse(v.published)>Date.parse(observedAt))?{ok:false,videos:undefined,attempts:rss.attempts,failures:[...rss.failures,{attempt:rss.attempts,code:'Future RSS upload'}]}:rss;
   const facts=verifyFacts(source,observedAt,checkpoint?.ledger.snapshot);
   return {source,sourceCommit,observedAt,sourceComplete:true,rss:validRss,verifiedPreviousCommit:previousCommit,...(includePredictionSource?{predictionSource:sourceText}:{}),
-   evidence:{dataBlobSha:file.sha,dataSha256:digest(bytes),dataBytes:bytes.length,fixtureCount:facts.facts.filter(f=>f.kind==='match').length,issues:facts.issues.map(x=>x.code),rssOk:validRss.ok,rssCount:validRss.ok?validRss.videos.length:null,attempts:round+1}};
+   evidence:{dataBlobSha:file.sha,dataSha256:digest(bytes),dataBytes:bytes.length,fixtureCount:facts.facts.filter(f=>f.kind==='match').length,issues:facts.issues.map(x=>x.code),rssOk:validRss.ok,rssCount:validRss.ok?validRss.videos.length:null,rssAttempts:validRss.attempts,rssFailures:validRss.failures,attempts:round+1}};
  }
 }

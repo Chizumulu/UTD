@@ -57,7 +57,7 @@ test('transient source failure retries, permanent or rate limited failures bound
  await assert.rejects(run({fetcher:()=>new Promise(()=>{})},{timeoutMs:5}),/timeout/);
 });
 test('RSS outage does not invalidate verified matches; future upload fails closed',async()=>{
- const r=await run(mock(),{rssFetcher:async()=>new Response('',{status:503})});assert.equal(r.sourceComplete,true);assert.equal(r.rss.ok,false);assert.equal(r.evidence.rssCount,null);
+ const r=await run(mock(),{rssFetcher:async()=>new Response('',{status:503})});assert.equal(r.sourceComplete,true);assert.equal(r.rss.ok,false);assert.equal(r.evidence.rssCount,null);assert.equal(r.evidence.rssAttempts,3);assert.equal(r.evidence.rssFailures.length,3);assert.equal(r.evidence.rssFailures[0].code,'RSS HTTP 503');
  const future=await run(mock(),{rssFetcher:async()=>new Response(rssXml('2026-12-01T09:00:00Z'))});assert.equal(future.rss.ok,false);
  const s=prepare(emptyCheckpoint(),r);assert.equal(s.rssInitialized,false);assert.ok(s.rssHealth.outageSince);
 });
