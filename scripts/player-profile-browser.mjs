@@ -79,8 +79,17 @@ async function checkStaffCards(p,width){
  await p.locator('#teamInfoStaffTab').screenshot({path:join(output,'staff-'+width+'.png'),animations:'disabled'});
 }
 async function checkCoachProfile(p,width){
- await p.locator('#teamInfoStaffTab .coach-profile-link').click();
- await visible(p,'#playerProfileView.is-coach-profile');
+ // The coach uses the archive data, not the optional archive-view renderer.
+ assert.equal(await p.evaluate(()=>!!window.__utdArchiveView),false,'cold coach entry without archive UI');
+ const coachErrors=[];const onCoachError=e=>coachErrors.push(e.message);
+ p.on('pageerror',onCoachError);
+ try{
+   await p.locator('#teamInfoStaffTab .coach-profile-link').click();
+   await visible(p,'#playerProfileView.is-coach-profile');
+ }catch(error){
+   throw new Error('Coach profile cold entry failed; browser errors: '+JSON.stringify(coachErrors),{cause:error});
+ }finally{p.off('pageerror',onCoachError);}
+ assert.equal(await p.evaluate(()=>!!window.__utdArchiveView),false,'coach does not load archive UI');
  await p.waitForFunction(()=>location.hash==='#/coach/mcfallen-mafuta');
  assert.equal(await p.locator('[data-coach-tab]').count(),6);
  assert.match(await p.locator('#coach-panel-overview .dpp-facts').innerText(),/말라위|Malawi/);

@@ -16438,6 +16438,11 @@
   function archiveWeeks() {
     return (typeof ARCHIVE_2526 !== 'undefined' && ARCHIVE_2526.weeks) ? ARCHIVE_2526.weeks : [];
   }
+  // Shared identity lookup: keep in the initial app, outside the lazy archive-view renderer.
+  function archiveCurrentTeam(arch) {
+    const aliasMap = (typeof ARCHIVE_ALIAS_MAP !== 'undefined') ? ARCHIVE_ALIAS_MAP : {};
+    return leagueData.find(t => t.nameEn === (aliasMap[arch] || arch)) || null;
+  }
   // 이전 시즌 팀의 한글명: 올해 리그에 같은 이름이 있으면 그 nameKo, 아니면 ARCHIVE_NAME_KO (개명·탈락 팀).
   function archiveKoName(team) {
     const cur = leagueData.find(t => t.nameEn === team);
@@ -16698,10 +16703,6 @@
   }
 
   // ===== 25/26 '구단정보' 탭 (26/27 구단 정보 화면과 같은 디자인) =====
-  function archiveCurrentTeam(arch) {
-    const aliasMap = (typeof ARCHIVE_ALIAS_MAP !== 'undefined') ? ARCHIVE_ALIAS_MAP : {};
-    return leagueData.find(t => t.nameEn === (aliasMap[arch] || arch)) || null;
-  }
   // 올해 리그에 없어서 leagueData에서 로고를 못 찾는 25/26 팀의 로고 파일 (파일명 그대로 적습니다)
   const ARCHIVE_LOGO_SRC = {
     'Embangweni United FC': './엠방웨니.png',
