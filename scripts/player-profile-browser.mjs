@@ -22,11 +22,24 @@ async function setup(width,height,colorScheme='light'){
  return {ctx,p,faults};
 }
 async function dismiss(p){
- for(let i=0;i<3;i++){
-  for(const [modal,btn] of [['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close'],['dialog.ctn-dialog[open]','.ctn-close']]){
-   if(await p.locator(modal).isVisible())await p.locator(modal+' '+btn).first().click({timeout:4000});
+ // Notices are intentionally queued and may arrive after a lazy import or
+ // a document reload. Exercise their real close buttons and wait for the
+ // queue to settle before clicking unrelated profile controls.
+ const notices=[['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close']];
+ const deadline=Date.now()+15000;
+ while(Date.now()<deadline){
+  for(const [modal,btn] of notices){
+   const overlay=p.locator(modal);
+   if(await overlay.isVisible()){
+    await overlay.locator(btn).first().click({timeout:4000});
+    await overlay.waitFor({state:'hidden',timeout:4000});
+   }
   }
+  const queueSettled=await p.evaluate(()=>typeof automaticNoticeReady!=='undefined'&&automaticNoticeReady&&!automaticNoticePending&&automaticNotices.size===0&&automaticNoticeTimer===null);
+  if(queueSettled && !(await Promise.all(notices.map(([modal])=>p.locator(modal).isVisible()))).some(Boolean))return;
+  await p.waitForTimeout(150);
  }
+ throw new Error('Automatic notices did not settle before the profile navigation test');
 }
 async function visible(p,sel){await p.locator(sel).first().waitFor({state:'visible',timeout:15000});}
 async function checkStaffCards(p,width){
@@ -51,6 +64,44 @@ async function checkStaffCards(p,width){
  await p.evaluate(()=>{delete staffPortraits['Robert Mzizimanga'];renderTeamStaffTab();});
  await p.locator('#teamInfoStaffTab').screenshot({path:join(output,'staff-'+width+'.png'),animations:'disabled'});
 }
+async function checkCoachProfile(p,width){
+ await p.locator('#teamInfoStaffTab .coach-profile-link').click();
+ await visible(p,'#playerProfileView.is-coach-profile');
+ await p.waitForFunction(()=>location.hash==='#/coach/mcfallen-mafuta');
+ assert.equal(await p.locator('[data-coach-tab]').count(),6);
+ assert.match(await p.locator('#coach-panel-overview .dpp-facts').innerText(),/말라위|Malawi/);
+ assert.match(await p.locator('#coach-panel-overview .dpp-facts').innerText(),/C급|C licence/);
+ await p.waitForFunction(()=>document.querySelector('.is-coach-profile .dpp-portrait img')?.naturalWidth>0);
+ const data=await p.evaluate(()=>{
+   const rows=coachProfileMatches(), official=rows.filter(m=>m.season==='26/27'&&m.comp!=='friendly'),played=official.filter(m=>!m.forfeit);
+   return {actual:summarizeCoachMatches(played),official:summarizeCoachMatches(official),friendly:rows.filter(m=>m.comp==='friendly').length,neutral:rows.some(m=>m.oppEn==='Mafu Stars FC'&&m.venue==='neutral')};
+ });
+ assert.equal(data.actual.n,data.actual.w+data.actual.d+data.actual.l);
+ assert.equal(data.official.n-data.actual.n,data.official.forfeits);
+ assert.ok(data.neutral);
+ assert.ok(data.friendly);
+ assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),[data.actual.n,data.actual.w,data.actual.d,data.actual.win].map(String));
+ for(const tab of ['results','tactics','career','staff','news','overview']){
+   await p.locator('[data-coach-tab="'+tab+'"]').click();
+   await visible(p,'[data-coach-panel="'+tab+'"]');
+   assert.equal(await p.locator('[data-coach-panel]:visible').count(),1);
+   assert.equal(await p.locator('[data-coach-tab="'+tab+'"]').getAttribute('aria-selected'),'true');
+   assert.equal(new URL(p.url()).hash,'#/coach/mcfallen-mafuta'+(tab==='overview'?'':'/'+tab));
+   const g=await p.locator('#playerProfileView').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));
+   assert.ok(g.scroll<=g.width+2,JSON.stringify({width,tab,g}));
+ }
+ await p.locator('[data-coach-tab="results"]').click();
+ await p.locator('#coachSeason').selectOption('26/27');
+ await p.locator('#coachCompetition').selectOption('friendly');
+ assert.equal(await p.locator('#coachCompetition').inputValue(),'friendly');
+ await p.screenshot({path:join(output,'coach-results-'+width+'.png'),animations:'disabled',fullPage:true});
+ await p.reload({waitUntil:'domcontentloaded'});await dismiss(p);
+ await visible(p,'#coach-panel-results');
+ await p.locator('[data-coach-back]').click();
+ await visible(p,'#squadView');
+ await dismiss(p);
+ assert.equal(await p.locator('#playerProfileView').isVisible(),false);
+}
 try{
  for(const [width,height,scheme] of [[1440,900,'light'],[1280,900,'dark']]){
   const {ctx,p,faults}=await setup(width,height,scheme);
@@ -58,6 +109,7 @@ try{
    await p.goto(new URL('#/club/chizumulu-united-fc/squad',base).href,{waitUntil:'domcontentloaded'});await dismiss(p);
    await visible(p,'#squadView');
    await checkStaffCards(p,width);
+   if(width===1440||width===390) await checkCoachProfile(p,width);
    const first=await p.evaluate(()=>squadData.find(x=>x.number===21)||squadData.find(x=>x.number!=null));
    const selector='#squadView .squad-card[data-player-number="'+first.number+'"],#squadView .squad-pcard[data-player-number="'+first.number+'"],#squadView .sqt-row[data-player-key="'+first.number+'"]';
    await p.locator(selector.split(',').map(s=>s+':visible').join(',')).first().click({timeout:15000});
@@ -131,6 +183,7 @@ try{
  try{
   await p.goto(new URL('#/club/chizumulu-united-fc/squad',base).href,{waitUntil:'domcontentloaded'});await dismiss(p);await visible(p,'#squadView');
   await checkStaffCards(p,width);
+   if(width===1440||width===390) await checkCoachProfile(p,width);
   await p.evaluate(()=>openSquadPlayerProfile(21));
   await visible(p,'#playerProfileView');
   assert.match(new URL(p.url()).hash,/player\/21$/);
