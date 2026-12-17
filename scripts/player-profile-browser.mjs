@@ -116,7 +116,50 @@ async function checkCoachProfile(p,width){
    assert.ok(g.scroll<=g.width+2,JSON.stringify({width,tab,g}));
  }
  await p.locator('[data-coach-tab="results"]').click();
+ // The archive is loaded lazily; wait for it before checking season aliases.
+ await p.waitForFunction(()=>typeof ARCHIVE_2526!=='undefined'&&coachProfileMatches().some(m=>m.season==='25/26'));
+ const opponentTable=p.locator('#coach-panel-results .dpp-card').filter({has:p.locator('h3',{hasText:/^상대 구단별 실제 경기$|^Head-to-head played matches$/})}).locator('tbody tr');
+ const expected=await p.evaluate(()=>{
+   const rows=coachProfileMatches().filter(m=>!m.forfeit&&m.comp!=='friendly');
+   const past='Chihame All Stars',current='Chihame All Stars FC';
+   const koPast=archiveKoName(past),koCurrent=leagueData.find(t=>t.nameEn===current).nameKo;
+   const names={all:isKorean?koCurrent:current,old:isKorean?koPast:past,new:isKorean?koCurrent:current,
+     pastLabel:isKorean?koPast:past,currentLabel:isKorean?koCurrent:current};
+   const matchPast=rows.filter(m=>m.season==='25/26'&&m.oppEn===past),matchCurrent=rows.filter(m=>m.season==='26/27'&&m.oppEn===current);
+   const line=(name,ms)=>{const s=summarizeCoachMatches(ms);return [name,s.n,s.w,s.d,s.l,s.win].map(String);};
+   const groups=coachOpponentGroups(rows,'all');
+   // Check every confirmed historical alias, not merely the Chihame example;
+   // current entries must never be remapped using the old season's names.
+   const aliasChecks=Object.entries(ARCHIVE_ALIAS_MAP).map(([oldName,newName])=>{
+     const a={season:'25/26',oppEn:oldName,oppKo:archiveKoName(oldName)}, b={season:'26/27',oppEn:newName};
+     return {oldName,newName,combined:coachOpponentGroups([a,b],'all').map(g=>[g.nameEn,g.matches.length]),
+       oldOnly:coachOpponentGroups([a],'25/26').map(g=>g.nameEn),
+       currentIdentity:coachOpponentGroups([{...a,season:'26/27'}],'all').map(g=>g.nameEn)};
+   });
+   return {names,all:line(names.all,[...matchPast,...matchCurrent]),old:line(names.old,matchPast),new:line(names.new,matchCurrent),
+     oldCount:matchPast.length,newCount:matchCurrent.length,grouped:groups.reduce((n,g)=>n+g.matches.length,0),total:rows.length,
+     separate:groups.some(g=>g.nameEn==='Ekwendeni Hardnockers FC'),aliasChecks};
+ });
+ assert.ok(expected.oldCount&&expected.newCount,'both Chihame seasons have actual games');
+ assert.equal(expected.grouped,expected.total,'no games lost or counted twice');
+ assert.ok(expected.separate,'distinct Ekwendeni Hardnockers preserved');
+ for(const a of expected.aliasChecks){
+   assert.deepEqual(a.combined,[[a.newName,2]],a.oldName+' canonical identity');
+   assert.deepEqual(a.oldOnly,[a.oldName],a.oldName+' historical display');
+   assert.deepEqual(a.currentIdentity,[a.oldName],a.oldName+' current name not remapped');
+ }
+ const rowsFor=async name=>{
+   const rows=await opponentTable.evaluateAll(rs=>rs.map(r=>Array.from(r.cells,c=>c.textContent.trim())));
+   return rows.filter(c=>c[0]===name);
+ };
+ assert.deepEqual(await rowsFor(expected.names.all),[expected.all]);
+ assert.deepEqual(await rowsFor(expected.names.pastLabel),[]);
+ await p.locator('#coachSeason').selectOption('25/26');
+ assert.deepEqual(await rowsFor(expected.names.old),[expected.old]);
+ assert.deepEqual(await rowsFor(expected.names.currentLabel),[]);
  await p.locator('#coachSeason').selectOption('26/27');
+ assert.deepEqual(await rowsFor(expected.names.new),[expected.new]);
+ assert.deepEqual(await rowsFor(expected.names.pastLabel),[]);
  await p.locator('#coachCompetition').selectOption('friendly');
  assert.equal(await p.locator('#coachCompetition').inputValue(),'friendly');
  await p.screenshot({path:join(output,'coach-results-'+width+'.png'),animations:'disabled',fullPage:true});

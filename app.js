@@ -22127,6 +22127,21 @@
       ppg:n?((3*w+d)/n).toFixed(2):'–',gpg:n?(gf/n).toFixed(2):'–',gapg:n?(ga/n).toFixed(2):'–',
       cs:rows.filter(m=>m.ga===0).length,forfeits:rows.filter(m=>m.forfeit).length};
   }
+  // The archive alias map records historical identities, not interchangeable
+  // names for every season. Use it only when combining archived and current rows.
+  function coachOpponentGroups(rows, seasonFilter) {
+    const groups = new Map();
+    for (const m of rows) {
+      const current = seasonFilter === 'all'
+        ? (m.season === '25/26' ? archiveCurrentTeam(m.oppEn) : leagueData.find(t => t.nameEn === m.oppEn))
+        : null;
+      const nameEn = current?.nameEn || m.oppEn;
+      const nameKo = current?.nameKo || m.oppKo || nameEn;
+      if (!groups.has(nameEn)) groups.set(nameEn, {nameEn, nameKo, matches: []});
+      groups.get(nameEn).matches.push(m);
+    }
+    return [...groups.values()].sort((a,b)=>a.nameEn.localeCompare(b.nameEn));
+  }
   function setCoachProfileTab(tab, focus=false, sync=true) {
     coachProfileTab=coachProfileTabs.includes(tab)?tab:'overview';
     const root=document.getElementById('playerProfileView');
@@ -22173,8 +22188,7 @@
     const select=(id,items,value,label)=>'<label>'+esc(label)+' <select id="'+id+'">'+items.map(([v,l])=>'<option value="'+v+'"'+(value===v?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>';
     const filtered=rows.filter(m=>(coachSeasonFilter==='all'||m.season===coachSeasonFilter)&&(coachCompetitionFilter==='all'?m.comp!=='friendly':m.comp===coachCompetitionFilter));
     const real=filtered.filter(m=>!m.forfeit),summary=summarizeCoachMatches(real);
-    const opponents=new Map();
-    real.forEach(m=>{if(!opponents.has(m.oppEn)) opponents.set(m.oppEn,[]);opponents.get(m.oppEn).push(m);});
+    const opponents=coachOpponentGroups(real,coachSeasonFilter);
     const recordedSeasons=table(recordCols,[
       recordRow('2026/27',season26.filter(m=>!m.forfeit)),
       archiveReady?recordRow('2025/26',played.filter(m=>m.season==='25/26')):['2025/26','–','–','–','–','–'],
@@ -22183,7 +22197,7 @@
     const details=facts([[t('득점','Goals for'),String(summary.gf)],[t('실점','Goals against'),String(summary.ga)],[t('득실차','Goal difference'),String(summary.gd)],[t('무실점','Clean sheets'),String(summary.cs)],[t('경기당 승점 환산','Points per game (3/1/0)'),summary.ppg],[t('경기당 득점','Goals per game'),summary.gpg],[t('경기당 실점','Conceded per game'),summary.gapg]]);
     const compRows=[['league',comp('league')],['faCup2627',comp('faCup2627')],['mmbelwaCup',comp('mmbelwaCup')],['friendly',comp('friendly')]].map(([id,label])=>recordRow(label,rows.filter(m=>!m.forfeit&&m.comp===id&&(coachSeasonFilter==='all'||m.season===coachSeasonFilter))));
     const results=card(t('시즌 및 대회 선택','Season and competition'),'<div class="coach-profile-filters">'+select('coachSeason',seasonOptions,coachSeasonFilter,t('시즌','Season'))+select('coachCompetition',compOptions,coachCompetitionFilter,t('대회','Competition'))+'</div>'+table(recordCols,[recordRow(t('실제 경기','Played'),real),recordRow(t('확정 결과 전체','All recorded results'),filtered)])+note(t('몰수 '+(filtered.length-real.length)+'경기 제외 · 확인된 기록 범위의 감독 재임기 팀 성적이며 완전한 통산은 아님.','Forfeits excluded: '+(filtered.length-real.length)+' · Team results during tenure from available records, not a complete career total.')))+
-      '<div class="dpp-grid"><div class="dpp-column">'+card(t('시즌별 실제 공식전','Played official by season'),recordedSeasons)+card(t('대회별 실제 경기','Played by competition'),table(recordCols,compRows))+card(t('상대 구단별 실제 경기','Head-to-head played matches'),table(recordCols,[...opponents].sort((a,b)=>a[0].localeCompare(b[0])).map(([name,ms])=>recordRow(t(ms[0].oppKo||name,name),ms))))+'</div><div class="dpp-column">'+card(t('세부 기록','Match metrics'),details)+card(t('장소별 실제 경기','Played by venue'),table(recordCols,['home','away','neutral','unknown'].map(v=>recordRow(venue(v),real.filter(m=>m.venue===v)))))+'</div></div>';
+      '<div class="dpp-grid"><div class="dpp-column">'+card(t('시즌별 실제 공식전','Played official by season'),recordedSeasons)+card(t('대회별 실제 경기','Played by competition'),table(recordCols,compRows))+card(t('상대 구단별 실제 경기','Head-to-head played matches'),table(recordCols,opponents.map(({nameEn,nameKo,matches})=>recordRow(t(nameKo,nameEn),matches))))+'</div><div class="dpp-column">'+card(t('세부 기록','Match metrics'),details)+card(t('장소별 실제 경기','Played by venue'),table(recordCols,['home','away','neutral','unknown'].map(v=>recordRow(venue(v),real.filter(m=>m.venue===v)))))+'</div></div>';
     const lineups=rows.filter(m=>!m.forfeit&&m.season==='26/27'&&m.lineup?.formation), formations=new Map(), starters=new Map();
     lineups.forEach(m=>{
       if(!formations.has(m.lineup.formation)) formations.set(m.lineup.formation,[]);
