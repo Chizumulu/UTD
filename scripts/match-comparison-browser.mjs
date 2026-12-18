@@ -73,7 +73,7 @@ async function chooseFixture(page, kind, preferred=null) {
     const compEn=registeredCup?(registeredCup.notchNameEn||registeredCup.chipEn||registeredCup.nameEn):'NRFA League One';
     return {...m,status,date,time,kst,played:isScored(m),side:matchCompareVenueSide(m),venue:matchCompareVenue(m,m.roundKey),
       roundKo:kind==='league'?wkKo(roundKeyPos(m.roundKey)):m.roundLabelKo,
-      roundEn:kind==='league'?wkEn(roundKeyPos(m.roundKey)):m.roundLabelEn,
+      roundEn:kind==='league'?wkEn(roundKeyPos(m.roundKey),'WK',' '):m.roundLabelEn,
       compKo,compEn,
       now:date?new Date(date+'T00:00:00Z').getTime()-86400000:Date.parse('2026-12-03T08:00:00Z')};
   },{kind,preferred});
