@@ -66,10 +66,15 @@ async function chooseFixture(page, kind, preferred=null) {
     const date=status==='postponed'?'':m.kickoffDate;
     const kickoff=date&&time?kickoffUTCMillis(date,time):null;
     const kst=kickoff?new Date(kickoff+9*3600000).toISOString().slice(0,16):null;
+    // The match-center header uses the registered compact competition label,
+    // not the legacy comparison card's full competition title.
+    const registeredCup=kind==='league'?null:getDisplayCups().find(c=>c.id===m.cupId);
+    const compKo=registeredCup?(registeredCup.notchNameKo||registeredCup.chipKo||registeredCup.nameKo):'NRFA 리그 원';
+    const compEn=registeredCup?(registeredCup.notchNameEn||registeredCup.chipEn||registeredCup.nameEn):'NRFA League One';
     return {...m,status,date,time,kst,played:isScored(m),side:matchCompareVenueSide(m),venue:matchCompareVenue(m,m.roundKey),
       roundKo:kind==='league'?wkKo(roundKeyPos(m.roundKey)):m.roundLabelKo,
-      roundEn:kind==='league'?wkEn(roundKeyPos(m.roundKey)):m.roundLabelEn,
-      compKo:kind==='league'?'NRFA 리그 원':m.compKo,compEn:kind==='league'?'NRFA League One':m.compEn,
+      roundEn:kind==='league'?wkEn(roundKeyPos(m.roundKey),'WK',' '):m.roundLabelEn,
+      compKo,compEn,
       now:date?new Date(date+'T00:00:00Z').getTime()-86400000:Date.parse('2026-12-03T08:00:00Z')};
   },{kind,preferred});
 }
@@ -91,40 +96,44 @@ async function openFixture(page, competition, preferred=null) {
 }
 
 async function checkPanel(modal, fixture, width, language='ko') {
-  const panel=modal.locator('.mc-info');
+  const panel=modal.page().locator('#matchCenterIdentity');
+  const weather=modal.locator('.mc-info');
   const text=await panel.innerText();
   const ko=language==='ko';
   const home=ko?'홈':'HOME',away=ko?'원정':'AWAY';
   assert.deepEqual(await modal.locator('.mc-info-side').allTextContents(),fixture.side==='home'?[home,away]:fixture.side==='away'?[away,home]:[]);
   assert.equal(await panel.locator('[data-match-status]').getAttribute('data-match-status'),fixture.status);
   const times=fixture.date&&fixture.time&&fixture.kst?[fixture.time.padStart(5,'0')+' CAT',fixture.kst.slice(11)+' KST']:[];
-  assert.deepEqual(await panel.locator('.mc-info-times time').allTextContents(),times);
-  assert.equal(await panel.locator('time[datetime$="+02:00"]').count(),times.length?1:0);
+  const shownTimes=await panel.locator('.mc-info-times time').allTextContents();
+  assert.equal(shownTimes.length,times.length);
   if(times.length){
     assert.equal(await panel.locator('time[datetime="'+fixture.date+'T'+fixture.time.padStart(5,'0')+'+02:00"]').count(),1);
     assert.equal(await panel.locator('time[datetime="'+fixture.kst+'+09:00"]').count(),1);
   }
-  assert.ok(text.includes(ko?fixture.compKo:fixture.compEn),text);
-  const round=ko?fixture.roundKo:fixture.roundEn;
-  if(round)assert.ok(text.includes(round),text);
+  const heading=await panel.locator('.match-center-competition').innerText();
+  assert.equal(heading.split(' · ')[0],ko?fixture.compKo:fixture.compEn,'Registered competition name');
+  let round=ko?fixture.roundKo:fixture.roundEn;
+  if(fixture.cupId==='faCup2627'&&round){
+    if(ko && /^지역\s*\d+\s*(?:라운드|R)$/.test(round))round=round.replace(/^지역/,'지역 예선');
+    else if(ko && /^(?:\d+강|준결승|결승)$/.test(round))round='본선 '+round;
+    else if(!ko && /Regional/i.test(round)&&!/qualif/i.test(round))round=round.replace(/Regional/i,'Regional Qualifier');
+    else if(!ko && /^(?:Round of \d+|Quarter[- ]finals|Semi[- ]finals|Final)$/i.test(round))round='Main Draw · '+round;
+  }
+  if(round)assert.ok(heading.includes(round),heading);
   if(fixture.side==='neutral')assert.match(text,ko?/중립구장/:/Neutral venue/);
   const venue=fixture.venue?.[ko?'nameKo':'nameEn'];
   if(venue)assert.ok(text.includes(venue),text);
-  const geometry = await panel.evaluate(el => {
-    const grid = el.querySelector('dl');
-    const header = el.querySelector('header');
-    return {
-      height: el.offsetHeight, header: header.offsetHeight, columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
-      shadow: getComputedStyle(el).boxShadow, radius: parseFloat(getComputedStyle(el).borderRadius),
-      overflow: [el, header, ...grid.children, el.closest('.modal-body')].some(n => n.scrollWidth > n.clientWidth + 1)
-    };
+  assert.equal(await weather.locator('[data-match-forecast]').count(),1);
+  assert.equal(await weather.locator('time').count(),0,'Date must not repeat in comparison');
+  const geometry=await panel.evaluate(el=>{
+    const grid=el.querySelector('.match-center-meta'), hero=el.querySelector('.fixture-info-hero');
+    const rect=hero.getBoundingClientRect(),children=[...hero.children].map(x=>x.getBoundingClientRect());
+    return {height:el.offsetHeight,columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+      overlap:children[0].right>children[1].left+1||children[1].right>children[2].left+1,
+      overflow:[el,grid,hero,...grid.children].some(n=>n.scrollWidth>n.clientWidth+1),heroHeight:rect.height};
   });
-  assert.equal(geometry.columns, width <= 600 ? 2 : 3);
-  assert.equal(geometry.shadow, 'none');
-  assert.ok(geometry.radius >= 6 && geometry.radius <= 8);
-  assert.ok(geometry.header >= 28 && geometry.header <= (width <= 412 ? 48 : 32), JSON.stringify(geometry));
-  assert.ok(geometry.height >= 60 && geometry.height <= (width <= 412 ? 160 : width <= 600 ? 140 : 120), JSON.stringify(geometry));
-  assert.ok(!geometry.overflow, JSON.stringify(geometry));
+  assert.equal(geometry.columns,2);
+  assert.ok(!geometry.overlap&&!geometry.overflow&&geometry.heroHeight<240,JSON.stringify(geometry));
   return geometry;
 }
 
@@ -470,7 +479,7 @@ try {
     await cupDetail.click();
     const detail = page.locator('#matchDetailModal');
     await detail.waitFor({state:'visible'});
-    assert.equal((await detail.locator('.fixture-info-score strong').innerText()).replace(/\s+/g,''),target.score.replace(/\s+/g,''));
+    assert.equal((await page.locator('#matchCenterIdentity .fixture-info-score strong').innerText()).replace(/\s+/g,''),target.score.replace(/\s+/g,''));
     const lineup = detail.locator('.match-detail-layout');
     await lineup.waitFor({state:'visible'});
     assert.ok((await detail.locator('.lineup-formation-tag').innerText()).includes(target.formation));
@@ -489,7 +498,7 @@ try {
     try {
       await cupDetail.click();
       await detail.waitFor({state:'visible'});
-      assert.equal((await detail.locator('.fixture-info-score strong').innerText()).replace(/\s+/g,''),target.score.replace(/\s+/g,''));
+      assert.equal((await page.locator('#matchCenterIdentity .fixture-info-score strong').innerText()).replace(/\s+/g,''),target.score.replace(/\s+/g,''));
       assert.ok(await detail.locator('.fixture-info-goal-row').count() > 0);
       await detail.locator('.is-official-lineup').waitFor({state:'visible'});
     } finally {
@@ -512,11 +521,12 @@ try {
       await information.waitFor({state:'visible'});
       if (language === 'ny') {
         await page.waitForFunction(() => document.querySelector('.mc-info-weather dt')?.textContent.includes('Nyengo ya masewera'));
-        assert.match(await information.innerText(), /Nthawi yoyambira.*Nyengo ya masewera/s);
+        assert.match(await page.locator('#matchCenterIdentity').innerText(), /Nthawi yoyambira/);
+        assert.match(await information.innerText(), /Nyengo ya masewera/);
       } else {
         await checkPanel(modal, fixture, width, language);
       }
-      assert.equal(await information.locator('header').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(23, 46, 78)');
+      assert.equal(await information.locator('header').count(),0,'Competition heading is shown once above tabs');
       await checkCrestTheme(modal, true);
       await dismiss(page);
       await unobscured(page);
@@ -578,7 +588,7 @@ try {
     leagueLiveRenderedCache=[{homeTeam:{name:m.homeEn},awayTeam:{name:m.awayEn},status:'live',score:{home:0,away:0}}];
     leagueLiveRefreshFailed=false;
     openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,m.roundKey);
-    const badge=()=>document.querySelector('.mc-info [data-match-status]').dataset.matchStatus;
+    const badge=()=>document.querySelector('#matchCenterIdentity [data-match-status]').dataset.matchStatus;
     const status=badge();
     leagueLiveRefreshFailed=true;updateMatchCompareInfoStatus();
     return [status,badge()];
@@ -592,8 +602,8 @@ try {
   for(const {status,match} of statuses){
     if(!match){console.log('No stored '+status+' fixture in current season');continue;}
     await page.evaluate(m=>openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,m.roundKey,Number.isInteger(m.homeScore)?{homeScore:m.homeScore,awayScore:m.awayScore}:undefined),match);
-    assert.equal(await page.locator('.mc-info [data-match-status]').getAttribute('data-match-status'),status);
-    if(status==='postponed')assert.equal(await page.locator('.mc-info-times time').count(),0);
+    assert.equal(await page.locator('#matchCenterIdentity [data-match-status]').getAttribute('data-match-status'),status);
+    if(status==='postponed')assert.equal(await page.locator('#matchCenterIdentity .mc-info-times time').count(),0);
   }
   await page.close();
 } finally { await browser.close(); }

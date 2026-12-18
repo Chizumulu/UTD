@@ -12,8 +12,9 @@ const fixtures=()=>{
  const cups=getDisplayCups().flatMap(cup=>cup.rounds.flatMap((round,ri)=>round.matches.map((m,mi)=>({cupId:cup.id,ri,mi,m})))).filter(x=>x.m&&x.m.home&&x.m.away&&[x.m.home,x.m.away].includes('Chizumulu United FC'));
  const fa=cups.find(x=>x.cupId==='faCup2627'&&Number.isInteger(x.m.homeScore));
  const mmb=cups.find(x=>x.cupId==='mmbelwaCup'&&!x.m.postponed);
+ const faUpcoming=cups.find(x=>x.cupId==='faCup2627'&&!x.m.postponed&&!x.m.forfeit&&x.m.homeScore==null&&x.m.awayScore==null&&x.m.date&&kickoffUTCMillis(x.m.date,x.m.time)>Date.now());
  const friendly=clubFriendlyResults()[0];
- return [league,upcoming&&{kind:'upcoming',m:upcoming},fa&&{kind:'cup',...fa},mmb&&{kind:'cup',...mmb},friendly&&{kind:'friendly',m:friendly}].filter(Boolean);
+ return [league,upcoming&&{kind:'upcoming',m:upcoming},fa&&{kind:'cup',...fa},mmb&&{kind:'cup',...mmb},friendly&&{kind:'friendly',m:friendly},faUpcoming&&{kind:'cup',...faUpcoming}].filter(Boolean);
 };
 async function dismiss(page){for(const [s,b] of noticeSelectors){const loc=page.locator(s);if(await loc.isVisible())await loc.locator(b).evaluate(e=>e.click());}}
 async function check(page,tab){
@@ -52,7 +53,29 @@ async function check(page,tab){
  assert.equal(await page.locator('#rankView').isVisible(),false);
  assert.equal(await page.locator('#matchDetailModal').isVisible(),tab==='details');
  assert.equal(await page.locator('#matchCompareModal').isVisible(),tab!=='details');
- assert.equal(await page.locator('#matchCenterIdentity').innerText().then(x=>x.length>3),true);
+ const panelWidth=await page.locator('#matchCenterView').evaluate(root=>{
+   const panel=root.querySelector(root.dataset.tab==='details'?'#matchDetailModal > .modal-content':'#matchCompareModal > .modal-content');
+   const box=root.getBoundingClientRect(), content=panel.getBoundingClientRect(), side=document.querySelector('.app-sidebar').getBoundingClientRect();
+   return {viewport:innerWidth,root:box.width,panel:content.width,sidebarRight:side.right,rootLeft:box.left,rootRight:box.right,hero:root.querySelector('.fixture-info-hero').getBoundingClientRect().width};
+ });
+ assert.ok(Math.abs(panelWidth.root-panelWidth.panel)<=2,'Legacy compact modal width remains '+JSON.stringify(panelWidth));
+ if(panelWidth.viewport>=1200){
+   assert.ok(panelWidth.rootLeft>=panelWidth.sidebarRight-2,'Match content overlaps desktop navigation '+JSON.stringify(panelWidth));
+   assert.ok(panelWidth.root>=Math.min(panelWidth.viewport-300,1360)-35,'Desktop content area too narrow '+JSON.stringify(panelWidth));
+   assert.ok(panelWidth.hero>=panelWidth.root-70,'Desktop score header does not use available width '+JSON.stringify(panelWidth));
+ }
+ const identity=page.locator('#matchCenterIdentity');
+ assert.equal(await identity.locator('.fixture-info-hero').count(),1);
+ assert.equal(await page.locator('#matchCenterView .fixture-info-hero').count(),1,'Only one scoreboard exists');
+ assert.equal(await identity.locator('.fixture-info-side').count(),2);
+ assert.equal(await identity.locator('.match-center-meta').count(),1);
+ assert.equal(await page.locator('#matchDetailBody :is(.friendly-result-scoreboard,.cup-lineup-result-card,.fixture-info-hero)').count(),0);
+ const hero=await identity.locator('.fixture-info-hero').evaluate(node=>{
+  const rect=node.getBoundingClientRect(), kids=[...node.children].map(x=>x.getBoundingClientRect());
+  return {display:getComputedStyle(node).display,height:rect.height,width:rect.width,contained:kids.every(x=>x.width>0&&x.left>=rect.left-1&&x.right<=rect.right+1),horizontal:kids[0].right<=kids[1].left+1&&kids[1].right<=kids[2].left+1};
+ });
+ assert.ok(hero.display==='grid'&&hero.contained&&hero.horizontal&&hero.height<240,JSON.stringify(hero));
+ return await page.locator('.match-center-header').evaluate(n=>({height:n.getBoundingClientRect().height,text:document.getElementById('matchCenterIdentity').textContent}));
 }
 try{
  for(const profile of [{width:390,height:844,lang:'ko',theme:'light'},{width:1440,height:900,lang:'ko',theme:'light'},{width:360,height:780,lang:'en',theme:'dark'},{width:768,height:1024,lang:'ny',theme:'light'}]){
@@ -66,7 +89,7 @@ try{
   await page.goto(new URL('?lang='+profile.lang,base).href,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#mainMiniTableBody')?.children.length>0);
   await dismiss(page); if(profile.theme==='dark')await page.evaluate(()=>applyTheme('dark'));
-  const rows=await page.evaluate(fixtures);assert.equal(rows.length,5,'Missing fixture case');
+  const rows=await page.evaluate(fixtures);assert.ok(rows.length>=5,'Missing fixture case');
   for(const [i,f] of rows.entries()){
    // Exercise the actual entry controls returned by the shared card renderers,
    // in both league list configurations and all cup/friendly variants.
@@ -90,13 +113,31 @@ try{
     entries[0]?.click();container.remove();return result;
    },f);
    assert.equal(entry.count,1);assert.ok(entry.text);assert.equal(entry.duplicate,false);
-   await check(page,'details');
+   const detailHeader=await check(page,'details');
+   if(profile.width===1440&&f.cupId==='faCup2627'&&f.m.homeScore==null){
+    await page.setViewportSize({width:1608,height:900});
+    await check(page,'details');
+    const preview=page.locator('#matchDetailBody > .linked-fixture-info > .cup-match-prediction .cup-prediction-scenario');
+    if(await preview.count()){
+      const geometry=await preview.evaluate(el=>{
+        const caption=el.querySelector('.mc-forecast-caption');
+        const bars=el.querySelector('.mc-ai-probbar');
+        return {columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,captionRight:caption.getBoundingClientRect().left>bars.getBoundingClientRect().right-2,overflow:el.scrollWidth>el.clientWidth+1};
+      });
+      const hasOther=await page.locator('#matchDetailBody > .linked-fixture-info > :is(.mc-prior-block,.fixture-info-goals)').count();
+      if(!hasOther)assert.ok(geometry.columns===2&&geometry.captionRight&&!geometry.overflow,'Wide cup forecast not balanced '+JSON.stringify(geometry));
+    }
+    await page.screenshot({path:out+'/1608-ko-upcoming-fa-desktop.png',fullPage:true,animations:'disabled'});
+    await page.setViewportSize({width:1440,height:900});
+   }
    await page.waitForFunction(()=>document.querySelector('#matchCenterIdentity')?.textContent.length>5);
    const detailRoute=await page.evaluate(()=>location.hash.split('?')[0]);assert.match(detailRoute,/^#\/(?:match\/|cup\/[^/]+\/match\/|friendly\/match\/)/);
-   await page.locator('#matchCenterH2hTab').click();await check(page,'h2h');
+   await page.locator('#matchCenterH2hTab').click();const h2hHeader=await check(page,'h2h');
+   assert.deepEqual(h2hHeader,detailHeader,'Heading changes when switching to H2H');
    await page.waitForFunction(()=>document.getElementById('matchCompareBody').children.length&&!document.getElementById('matchCompareBody').hasAttribute('aria-busy'));
    assert.ok(await page.locator('#matchCompareBody .mc-compare-meet').isVisible());
-   await page.locator('#matchCenterCompareTab').click();await check(page,'compare');
+   await page.locator('#matchCenterCompareTab').click();const compareHeader=await check(page,'compare');
+   assert.deepEqual(compareHeader,detailHeader,'Heading changes when switching to comparison');
    assert.equal(await page.locator('#matchCompareBody .mc-compare-meet').isVisible(),false);
    assert.ok(await page.locator('#matchCompareBody :is(.mc-broadcast-board,.match-center-limited-compare)').first().isVisible());
    assert.equal(await page.evaluate(()=>location.hash),detailRoute+'?tab=compare');

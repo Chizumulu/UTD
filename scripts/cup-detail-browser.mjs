@@ -42,7 +42,7 @@ async function openCupDetail(page, lang) {
   await button.click();
   const modal = page.locator('#matchDetailModal');
   await modal.waitFor({state:'visible',timeout:10000});
-  assert.match(await modal.locator('.fixture-info-score strong').innerText(), /1\s*:\s*4/);
+  assert.match(await page.locator('#matchCenterIdentity .fixture-info-score strong').innerText(), /1\s*:\s*4/);
   return modal;
 }
 
@@ -72,7 +72,7 @@ try {
         await pitch.click();
         assert.equal(await modal.locator('.lineup-field .pp-card:not(.pp-card-in)').count(),11);
         const geometry = await modal.locator('#matchDetailBody').evaluate(body => {
-          const summary = body.querySelector('.linked-fixture-info');
+          const summary = document.querySelector('#matchCenterIdentity .linked-fixture-info');
           const hero = summary.querySelector('.fixture-info-hero').getBoundingClientRect();
           const lineup = body.querySelector('.cup-match-lineup');
           const pitch = lineup.querySelector('.lineup-field').getBoundingClientRect();
@@ -80,7 +80,7 @@ try {
           const board = lineup.querySelector('.lineup-board').getBoundingClientRect();
           return {
             overflow: body.scrollWidth > body.clientWidth + 1 || summary.scrollWidth > summary.clientWidth + 1,
-            overlap: hero.top < root.bottom - 1,
+            overlap: hero.bottom > root.top + 1,
             lineupFirst: board.top < body.getBoundingClientRect().top + 120,
             clipped: pitch.left < root.left - 1 || pitch.right > root.right + 1 ||
               [...lineup.querySelectorAll('.lineup-field .pp-card:not(.pp-card-in)')].some(card => {
@@ -100,7 +100,7 @@ try {
         }
         const cupDimensions = width >= 1000 ? await lineupDimensions(modal) : null;
         const panel = modal.locator('.cup-match-lineup .match-detail-right');
-        assert.equal(await panel.locator('.cup-lineup-result-score').innerText(),'4 : 1');
+        assert.equal(await page.locator('#matchCenterIdentity .fixture-info-score strong').innerText(),await page.evaluate(()=>matchCenterFixture.homeScore+' : '+matchCenterFixture.awayScore));
         assert.equal(await panel.locator('.mgp-row').count(),4);
         const preserved = await panel.locator('.match-goals-panel').evaluate(element => {
           renderLinkedFixtureSummary(true);
@@ -112,7 +112,8 @@ try {
           return element?.isConnected && getComputedStyle(element).display === 'block';
         }, null, {timeout:10000});
         assert.equal(await panel.locator('.match-goals-panel').evaluate(e=>getComputedStyle(e).display),'block');
-        assert.equal(await panel.locator('.cup-lineup-result-card').count(),1);
+        assert.equal(await panel.locator('.cup-lineup-result-card').count(),0);
+        assert.equal(await page.locator('#matchCenterIdentity .fixture-info-hero').count(),1);
         if(!mobile){
           const metrics=await modal.locator('.lineup-field').evaluate(field=>{
             const pitch=field.getBoundingClientRect();
