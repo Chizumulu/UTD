@@ -23,7 +23,7 @@ async function dismiss(page){
 async function unobscured(page){
   for(const [selector] of notices) assert.equal(await page.locator(selector).isVisible(),false,'Notice covers comparison: '+selector);
   const content=page.locator('#matchCompareModal .match-compare-modal-content');
-  if(await page.locator('#matchCenterView').count()) await page.locator('#matchCompareBody .mc-info').scrollIntoViewIfNeeded();
+  if(await page.locator('#matchCenterView').count()) await page.locator('#matchCompareBody :is(.mc-info,.mc-broadcast-board)').first().scrollIntoViewIfNeeded();
   assert.ok(await content.evaluate(el=>{
     const r=el.getBoundingClientRect();
     const x=Math.min(innerWidth-2,Math.max(2,r.left+r.width/2));
@@ -123,7 +123,9 @@ async function checkPanel(modal, fixture, width, language='ko') {
   if(fixture.side==='neutral')assert.match(text,ko?/중립구장/:/Neutral venue/);
   const venue=fixture.venue?.[ko?'nameKo':'nameEn'];
   if(venue)assert.ok(text.includes(venue),text);
-  assert.equal(await weather.locator('[data-match-forecast]').count(),1);
+  const weatherExpected=!['finished','forfeit','result-pending'].includes(fixture.status);
+  assert.equal(await weather.count(),weatherExpected?1:0,'Weather card presence matches fixture state');
+  assert.equal(await weather.locator('[data-match-forecast]').count(),weatherExpected?1:0);
   assert.equal(await weather.locator('time').count(),0,'Date must not repeat in comparison');
   const geometry=await panel.evaluate(el=>{
     const grid=el.querySelector('.match-center-meta'), hero=el.querySelector('.fixture-info-hero');
@@ -518,7 +520,8 @@ try {
       const fixture=await openFixture(page,competition);
       const modal = page.locator('#matchCompareModal');
       const information=modal.locator('.mc-info');
-      await information.waitFor({state:'visible'});
+      const weatherExpected=!['finished','forfeit','result-pending'].includes(fixture.status);
+      await information.waitFor({state:weatherExpected?'visible':'detached'});
       if (language === 'ny') {
         await page.waitForFunction(() => document.querySelector('.mc-info-weather dt')?.textContent.includes('Nyengo ya masewera'));
         assert.match(await page.locator('#matchCenterIdentity').innerText(), /Nthawi yoyambira/);
@@ -604,6 +607,7 @@ try {
     await page.evaluate(m=>openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,m.roundKey,Number.isInteger(m.homeScore)?{homeScore:m.homeScore,awayScore:m.awayScore}:undefined),match);
     assert.equal(await page.locator('#matchCenterIdentity [data-match-status]').getAttribute('data-match-status'),status);
     if(status==='postponed')assert.equal(await page.locator('#matchCenterIdentity .mc-info-times time').count(),0);
+    if(status==='finished'||status==='forfeit')assert.equal(await page.locator('#matchCompareBody .match-center-weather').count(),0);
   }
   await page.close();
 } finally { await browser.close(); }
