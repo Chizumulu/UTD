@@ -41,6 +41,23 @@ async function ready(p,profile){
  await p.evaluate(()=>document.fonts.ready);
  await p.waitForTimeout(300);
 }
+async function pickSeason(p,current,next){
+ await p.locator('.ue-season').click();
+ const sheet=p.locator('dialog.ue-mobile-sheet[data-ue-sheet="season"][open]');
+ await sheet.waitFor({state:'visible'});
+ const rows=sheet.locator('.ue-dialog-list button');
+ assert.deepEqual(await rows.allTextContents(),['26/27','25/26']);
+ assert.equal(await sheet.locator('.ue-dialog-list button[aria-current=true]').innerText(),current);
+ assert.equal(await sheet.getByRole('button',{name:next,exact:true}).getAttribute('aria-current'),'false');
+ const geometry=await sheet.evaluate(el=>{
+  const r=el.getBoundingClientRect(),v=window.visualViewport;
+  return {left:r.left,right:r.right,bottom:r.bottom,vw:v?.width||innerWidth,vh:v?.height||innerHeight,locked:getComputedStyle(document.documentElement).overflow==='hidden',width:r.width};
+ });
+ assert.ok(Math.abs(geometry.left)<=1&&Math.abs(geometry.right-geometry.vw)<=1&&Math.abs(geometry.bottom-geometry.vh)<=2&&Math.abs(geometry.width-geometry.vw)<=1,'season sheet must fill the viewport width and align with its bottom '+JSON.stringify(geometry));
+ assert.equal(geometry.locked,true);
+ await sheet.getByRole('button',{name:next,exact:true}).click();
+ await sheet.waitFor({state:'hidden'});
+}
 // Compare intended settled shell, not changing news, countdown or live-match content.
 async function snapshot(p,profile){
  const selectors=profile[1]<=880?['#appSidebar','.utd-editorial-header','.ue-top','.ue-logo','.ue-brand-name','.ue-season','.ue-strip','.ue-week','.ue-news','#mainContent']:
@@ -112,8 +129,9 @@ try{
    assert.equal(await b.p.locator('.utd-editorial-header').count(),1);
    assert.equal(await b.p.locator('#utdEditorialHeader').getAttribute('inert'),null);
    if(width<=880)assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
-   // Only the archived mobile shell is intentionally changed; desktop retains its own navigation.
-   await b.p.evaluate(()=>openSeasonArchive());
+   // Test the actual mobile season selector; desktop retains its own navigation.
+   if(width<=880)await pickSeason(b.p,'26/27','25/26');
+   else await b.p.evaluate(()=>openSeasonArchive());
    await b.p.waitForFunction(()=>document.body.classList.contains('season-archive'),null,{timeout:30000});
    if(width<=880){
     assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),true);
@@ -165,7 +183,10 @@ try{
     assert.equal(await b.p.locator('#viewToggleFade').isVisible(),true);
     assert.equal(await b.p.locator('#mTabbar').isVisible(),false);
    }
-   await b.p.evaluate(()=>exitSeasonArchive());
+   if(width<=880){
+    await b.p.locator('#moreSheetModal').waitFor({state:'hidden'});
+    await pickSeason(b.p,'25/26','26/27');
+   }else await b.p.evaluate(()=>exitSeasonArchive());
    await b.p.waitForFunction(()=>!document.body.classList.contains('season-archive'),null,{timeout:30000});
    if(width<=880){
     assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),true);

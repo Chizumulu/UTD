@@ -473,11 +473,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  .ue-mobile-sheet .ue-dialog-list button{width:100%;min-width:0;min-height:52px;padding:12px 4px;overflow-wrap:anywhere}
  .ue-mobile-sheet .ue-dialog-list p{margin:0;min-height:100px;display:grid;place-items:center;color:var(--color-text-muted,#66746b);font-size:14px;text-align:center}
  #utdEditorialInbox.ue-mobile-sheet[open]{min-height:min(218px,80dvh)}
- .ue-mobile-sheet[data-ue-sheet=language] .ue-dialog-list button{
+ .ue-mobile-sheet:is([data-ue-sheet=language],[data-ue-sheet=season]) .ue-dialog-list button{
   flex-direction:row;align-items:center;justify-content:space-between;min-height:54px;font-size:16px;font-weight:500;
  }
- .ue-mobile-sheet[data-ue-sheet=language] .ue-dialog-list button[aria-current=true]{font-weight:700;color:var(--color-brand-text,#355f47)}
- .ue-mobile-sheet[data-ue-sheet=language] .ue-dialog-list button[aria-current=true]::after{
+ .ue-mobile-sheet:is([data-ue-sheet=language],[data-ue-sheet=season]) .ue-dialog-list button[aria-current=true]{font-weight:700;color:var(--color-brand-text,#355f47)}
+ .ue-mobile-sheet:is([data-ue-sheet=language],[data-ue-sheet=season]) .ue-dialog-list button[aria-current=true]::after{
   content:"";width:12px;height:6px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:8px;
  }
  html:has(.ue-mobile-sheet[open]){overflow:hidden;overscroll-behavior:none}
@@ -2691,10 +2691,11 @@ document.addEventListener('DOMContentLoaded',function () {
  chooser.addEventListener('close',()=>chooserTrigger?.focus?.({preventScroll:true}));
  function choose(trigger,heading,choices,isLanguage=false){
   chooserTrigger=trigger;chooser.replaceChildren();
-  chooser.classList.toggle('ue-mobile-sheet',isLanguage);chooser.dataset.ueSheet=isLanguage?'language':'season';
+  chooser.classList.add('ue-mobile-sheet');chooser.dataset.ueSheet=isLanguage?'language':'season';
+  const current=isLanguage?lang():(document.body.classList.contains('season-archive')?'25/26':'26/27');
   const h=make('h2','',heading);h.id='ueChooserTitle';chooser.setAttribute('aria-labelledby',h.id);
   const row=make('div','ue-dialog-top'),dismiss=btn('','×',()=>chooser.close());dismiss.setAttribute('aria-label',tr('닫기','Close','Tsekani'));row.append(h,dismiss);chooser.append(row);
-  const group=make('div','ue-dialog-list');for(const [label,act,code] of choices){const choice=btn('',label,()=>{chooser.close();act();});if(isLanguage&&code)choice.setAttribute('aria-current',String(lang()===code));group.append(choice);}chooser.append(group);chooser.showModal();
+  const group=make('div','ue-dialog-list');for(const [label,act,code] of choices){const choice=btn('',label,()=>{chooser.close();act();});if(code)choice.setAttribute('aria-current',String(current===code));group.append(choice);}chooser.append(group);chooser.showModal();
  }
  function switchLang(target){
   if(lang()===target)return;
@@ -2707,7 +2708,7 @@ document.addEventListener('DOMContentLoaded',function () {
  }
  q('.ue-language').addEventListener('click',openLanguageChooser);
  document.getElementById('moreLanguageBtn').addEventListener('click',openLanguageChooser);
- q('.ue-season').onclick=()=>choose(q('.ue-season'),tr('시즌 선택','Select season','Sankhani nyengo'),[['26/27',()=>{if(document.body.classList.contains('season-archive'))exitSeasonArchive();}],['25/26',()=>{if(!document.body.classList.contains('season-archive'))openSeasonArchive();}]]);
+ q('.ue-season').onclick=()=>choose(q('.ue-season'),tr('시즌 선택','Select season','Sankhani nyengo'),[['26/27',()=>{if(document.body.classList.contains('season-archive'))exitSeasonArchive();},'26/27'],['25/26',()=>{if(!document.body.classList.contains('season-archive'))openSeasonArchive();},'25/26']]);
  function fixtureEntry(m,comp){
   const home=m.homeEn||m.home,away=m.awayEn||m.away;
   if(!home||!away)return null;

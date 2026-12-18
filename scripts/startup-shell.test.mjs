@@ -59,3 +59,11 @@ test('archive mobile navigation uses the common header and the same tab bar with
  assert.match(html,/<span class="ue-season-ended">시즌 종료<\/span><button type="button" class="ue-news"/);
  assert.match(html,/q\('\.ue-news'\)\.onclick=\(\)=>openChitekoNews\(\)/);
 });
+
+test('season chooser reuses the full-width mobile sheet and identifies the current season',()=>{
+ assert.match(html,/chooser\.classList\.add\('ue-mobile-sheet'\)/);
+ assert.doesNotMatch(html,/chooser\.classList\.toggle\('ue-mobile-sheet',isLanguage\)/);
+ assert.match(html,/const current=isLanguage\?lang\(\):\(document\.body\.classList\.contains\('season-archive'\)\?'25\/26':'26\/27'\)/);
+ assert.match(html,/if\(code\)choice\.setAttribute\('aria-current',String\(current===code\)\)/);
+ assert.match(html,/\.ue-mobile-sheet:is\(\[data-ue-sheet=language\],\[data-ue-sheet=season\]\) \.ue-dialog-list button\[aria-current=true\]::after/);
+});
