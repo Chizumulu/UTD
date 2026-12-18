@@ -83,7 +83,10 @@ async function openFixture(page, competition, preferred=null) {
       openCupLinkedFixture(cup,cup.rounds[m.ri],cup.rounds[m.ri].matches[m.mi]);
     }
   },{kind:competition,m:fixture});
-  await page.locator('#matchCenterCompareTab').click();
+  // The pinned before version still uses the legacy popup; do not wait
+  // for a tab that only exists in the new match center.
+  if(await page.locator('#matchCenterView').count()) await page.locator('#matchCenterCompareTab').click();
+  else await page.locator('#matchDetailBody [data-fixture-action="compare"]').click();
   return fixture;
 }
 

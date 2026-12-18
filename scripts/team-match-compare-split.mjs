@@ -46,6 +46,7 @@ export async function splitTeamMatchCompare(app) {
   function renderMatchCenterCompare(...args) {
     const token = ++matchCompareLoadToken;
     if (typeof window.__utdMatchCompare === 'function') {
+      delete document.getElementById('matchCompareBody').dataset.matchCompareLoad;
       window.__utdMatchCompare(...args);
       return;
     }
@@ -54,6 +55,7 @@ export async function splitTeamMatchCompare(app) {
     if (!modal || !body) return;
     lastMatchCompareArgs = null;
     body.removeAttribute('aria-busy');
+    delete body.dataset.matchCompareLoad;
     const status = document.createElement('p');
     status.className = 'report-empty lbl';
     status.dataset.ko = '불러오는 중…';
@@ -68,6 +70,7 @@ export async function splitTeamMatchCompare(app) {
     }, error => {
       if (token !== matchCompareLoadToken) return;
       body.removeAttribute('aria-busy');
+      body.dataset.matchCompareLoad = 'error';
       console.error('Match comparison load failed:',error);
       status.dataset.ko = '불러오지 못했어요.';
       status.dataset.en = 'Could not load this section.';

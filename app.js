@@ -5587,7 +5587,11 @@
     if (matchCenterTab !== 'details') {
       const body = document.getElementById('matchCompareBody');
       const args = matchCenterComparisonArgs();
-      if ((!lastMatchCompareArgs && body.getAttribute('aria-busy') !== 'true') || refresh) {
+      // A tab switch or background refresh must not abandon an in-flight
+      // load or silently retry a failed optional asset. The retry control owns
+      // that transition; opening a different fixture clears the old state.
+      if (body.getAttribute('aria-busy') !== 'true' && body.dataset.matchCompareLoad !== 'error' &&
+          (!body.hasChildNodes() || refresh)) {
         if (args && ((leagueData.some(t=>t.nameEn===args[0]) && leagueData.some(t=>t.nameEn===args[2])) || args[6].cupFixture)) renderMatchCenterCompare(...args);
         else renderMatchCenterLimitedComparison();
       }
@@ -25742,7 +25746,9 @@
 
   function closeMatchCompareModal(returnToFixture = true) {
     lastMatchCompareArgs = null;
-    document.getElementById('matchCompareBody').replaceChildren();
+    const body = document.getElementById('matchCompareBody');
+    body.replaceChildren();
+    delete body.dataset.matchCompareLoad;
     document.getElementById('matchCompareModal').style.display = 'none';
     if (returnToFixture && currentView === 'match') setMatchCenterTab('details',true);
   }

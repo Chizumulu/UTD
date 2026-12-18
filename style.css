@@ -23498,3 +23498,42 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
     grid-template-columns: 64px 124px minmax(0, 1fr) minmax(100px, max-content) minmax(0, 1fr) 130px;
   }
 }
+
+/* Match details are no longer a viewport-sized modal. The content width
+   (after the app sidebar and card padding) determines the pitch dimensions.
+   Keep the original colours, horizontal pitch, team panel and right records;
+   stack the two sections when their usable content width is insufficient. */
+@media (min-width: 721px) {
+  #matchCenterView #matchDetailBody { display: block; container: match-detail-content / inline-size; }
+  #matchCenterView #matchDetailBody > .cup-match-lineup { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  #matchCenterView #matchDetailBody:has(> .match-detail-layout) {
+    display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+  }
+  #matchCenterView #matchDetailBody .match-detail-layout {
+    display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 18px; min-width: 0;
+  }
+  #matchCenterView #matchDetailBody .match-detail-left,
+  #matchCenterView #matchDetailBody .match-detail-right { grid-area: auto; min-width: 0; max-width: 100%; }
+  #matchCenterView #matchDetailBody .match-detail-left { container: match-detail-lineup / inline-size; }
+  #matchCenterView #matchDetailBody .lineup-formation-tag,
+  #matchCenterView #matchDetailBody .match-assist-summary { align-self: flex-start; }
+  #matchCenterView #matchDetailBody > .mcenter,
+  #matchCenterView #matchDetailBody > .cup-match-lineup > .mcenter { order: 1; min-width: 0; }
+  #matchCenterView #matchDetailBody .lineup-board {
+    --team-panel-width: clamp(150px, 30cqw, 270px);
+    --ph: min(calc(96dvh - 128px), calc((100cqw - var(--team-panel-width) - 20px) / 1.2));
+    grid-template-columns: var(--team-panel-width) minmax(0, 1fr);
+    grid-template-rows: var(--ph);
+    width: min(100%, calc(var(--team-panel-width) + 20px + var(--ph) * 1.2));
+    max-width: 100%;
+    margin-inline: auto;
+  }
+  #matchCenterView #matchDetailBody .lineup-field {
+    width: 100%; height: auto; max-width: 100%; aspect-ratio: 1.2 / 1;
+  }
+  @container match-detail-content (min-width: 940px) {
+    #matchCenterView #matchDetailBody .match-detail-layout {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+  }
+}

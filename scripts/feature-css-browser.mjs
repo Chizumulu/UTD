@@ -114,6 +114,12 @@ try{
    const retry=page.locator(kind==='players'?'#playerModal .player-modal-load-status button':kind==='matchdetail'?'#matchDetailBody .rmd-act-btn':kind==='matchcompare'?'#matchCompareBody .rmd-act-btn':'[data-utd-css-pending="'+kind+'"] .utd-feature-css-status button');
    await retry.first().waitFor({state:'visible',timeout:30000});
    assert.equal(attempts,1);
+   if(kind==='matchcompare'){
+    // A language/archive/live refresh and tab change must not auto-retry.
+    await page.evaluate(()=>{setMatchCenterTab('h2h',false,true);setMatchCenterTab('compare',false,true)});
+    await retry.first().waitFor({state:'visible'});
+    assert.equal(attempts,1,'Match comparison CSS requires an explicit retry');
+   }
    await retry.first().evaluate(el=>el.click());
    await ready(page,kind);await page.locator(selector).first().waitFor({state:'visible',timeout:30000});
    assert.equal(attempts,2);assert.equal(requests[kind],2);

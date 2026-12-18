@@ -19,9 +19,36 @@ async function dismiss(page){for(const [s,b] of noticeSelectors){const loc=page.
 async function check(page,tab){
  await page.locator('#matchCenterView').waitFor({state:'visible'});
  await page.locator('#matchCenterView [aria-selected="true"][data-match-center-tab="'+tab+'"]').waitFor();
+ // Check the loaded content rather than just the optional renderer's placeholder.
+ await page.waitForFunction(tab=>{
+  const panel=document.getElementById(tab==='details'?'matchDetailBody':'matchCompareBody');
+  return panel?.children.length && !panel.hasAttribute('aria-busy') && !panel.querySelector('[aria-busy="true"]');
+ },tab);
+ await page.evaluate(()=>document.fonts.ready);
  assert.equal(await page.locator('#matchCenterView .modal-overlay').count(),0);
  assert.equal(await page.locator('#matchCenterView').evaluate(e=>getComputedStyle(e).position==='fixed'),false);
- assert.equal(await page.locator('#matchCenterView').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,'Match center horizontal overflow');
+ const geometry=await page.locator('#matchCenterView').evaluate(e=>{
+  const bounds=e.getBoundingClientRect();
+  const offenders=[...e.querySelectorAll('*')].filter(n=>{
+   const r=n.getBoundingClientRect(),style=getComputedStyle(n);
+   return r.width>0&&r.height>0&&style.visibility!=='hidden'&&(r.right>bounds.right+2||r.left<bounds.left-2);
+  }).slice(0,16).map(n=>{
+   const r=n.getBoundingClientRect();return {element:n.tagName,id:n.id,cls:String(n.className?.baseVal??n.className),left:Math.round(r.left),right:Math.round(r.right)};
+  });
+  return {viewport:innerWidth,tab:e.dataset.tab,route:location.hash,clientWidth:e.clientWidth,scrollWidth:e.scrollWidth,offenders};
+ });
+ if(geometry.scrollWidth>geometry.clientWidth+2){
+  await page.screenshot({path:out+'/overflow-'+geometry.viewport+'-'+tab+'.png',fullPage:true,animations:'disabled'});
+ }
+ assert.ok(geometry.scrollWidth<=geometry.clientWidth+2,'Match center horizontal overflow '+JSON.stringify(geometry));
+ if(tab==='details'&&await page.locator('#matchDetailBody .lineup-board').count()){
+  const pitch=await page.locator('#matchDetailBody .lineup-field').first().evaluate(el=>{
+   const r=el.getBoundingClientRect(),board=el.closest('.lineup-board').getBoundingClientRect();
+   return {width:r.width,height:r.height,within:r.left>=board.left-2&&r.right<=board.right+2,ratio:r.width/r.height};
+  });
+  assert.ok(pitch.width>0&&pitch.height>0&&pitch.within,'Lineup field clipped '+JSON.stringify(pitch));
+  if(geometry.viewport>=721)assert.ok(Math.abs(pitch.ratio-1.2)<0.04,'Desktop pitch ratio changed '+JSON.stringify(pitch));
+ }
  assert.equal(await page.locator('#rankView').isVisible(),false);
  assert.equal(await page.locator('#matchDetailModal').isVisible(),tab==='details');
  assert.equal(await page.locator('#matchCompareModal').isVisible(),tab!=='details');
