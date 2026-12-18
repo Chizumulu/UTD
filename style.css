@@ -22875,8 +22875,9 @@ button.match-status:focus-visible {
 #matchCompareBody .mc-info-times time + time::before { content: '·'; margin-inline-end: 5px; }
 #matchCompareBody .mc-team-col:has(.mc-info-side) { position: relative; }
 #matchCompareBody .mc-info-side {
-  position: absolute;
-  inset-block-start: 6px;
+  /* Keep the venue badge in the team column's normal flow, above its crest. */
+  position: static;
+  flex: none;
   padding: 2px 4px;
   border: 1px solid var(--color-border-light);
   border-radius: 4px;
@@ -22904,7 +22905,7 @@ button.match-status:focus-visible {
     border-inline-start: 0;
   }
   #matchCompareBody .mc-info-weather dd { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; margin: 0; font-size: var(--fs-2xs); }
-  #matchCompareBody .mc-info-side { inset-block-start: 4px; }
+ 
 }
 
 /* Match comparison broadcast board */
