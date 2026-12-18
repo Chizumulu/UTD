@@ -23,7 +23,15 @@ async function dismiss(page){
 async function unobscured(page){
   for(const [selector] of notices) assert.equal(await page.locator(selector).isVisible(),false,'Notice covers comparison: '+selector);
   const content=page.locator('#matchCompareModal .match-compare-modal-content');
-  if(await page.locator('#matchCenterView').count()) await page.locator('#matchCompareBody :is(.mc-info,.mc-broadcast-board)').first().scrollIntoViewIfNeeded();
+  if(await page.locator('#matchCenterView').count()){
+    // Completed fixtures have no weather card; the H2H tab also hides the
+    // stats board. Scroll the actual visible content of the active tab.
+    const tab=await page.locator('#matchCenterView').getAttribute('data-tab');
+    const target=tab==='h2h'
+      ? page.locator('#matchCompareBody .mc-compare-meet:visible').first()
+      : page.locator('#matchCompareBody :is(.mc-info,.mc-broadcast-board,.match-center-limited-compare):visible').first();
+    await target.scrollIntoViewIfNeeded();
+  }
   assert.ok(await content.evaluate(el=>{
     const r=el.getBoundingClientRect();
     const x=Math.min(innerWidth-2,Math.max(2,r.left+r.width/2));
