@@ -42,7 +42,7 @@ async function openCupDetail(page, lang) {
   await button.click();
   const modal = page.locator('#matchDetailModal');
   await modal.waitFor({state:'visible',timeout:10000});
-  assert.match(await modal.locator('.fixture-info-score strong').innerText(), /1\s*:\s*4/);
+  assert.match(await page.locator('#matchCenterIdentity .fixture-info-score strong').innerText(), /1\s*:\s*4/);
   return modal;
 }
 
