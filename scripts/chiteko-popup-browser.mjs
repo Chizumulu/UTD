@@ -414,6 +414,44 @@ try{
   assert.deepEqual(s.requests,[]);
   await finish(s,'desktop legacy report and history without a provider');
  }
+ // Most-read analytics is non-preview only. Verify responsive placement, ranking and filtering.
+ for(const [width,theme,language] of [[390,'light','ko'],[1440,'dark','en']]){
+  const ids=[...new Set([...projection.articles,...projection.archive].map(a=>a.id))].slice(0,5);
+  const ranked=ids.map((id,i)=>({id,total:100-i,week:90-i}));
+  const s=await appPage({width,theme,language,hash:'#/news',feed:{...appPreview,preview:false},
+   setup:page=>page.route('https://utd.likey00700.workers.dev/news/analytics',route=>route.fulfill({
+    contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({articles:[...ranked].reverse()})
+   }))});
+  const {page,hub}=s,popular=hub.locator('.ctn-popular');
+  await popular.waitFor();
+  assert.equal(await popular.count(),1);
+  assert.deepEqual(await popular.locator('.ctn-popular-rank').allTextContents(),ids.map((_,i)=>String(i+1)));
+  assert.deepEqual(await popular.locator('.ctn-popular-views').allTextContents(),ranked.map(r=>String(r.week)));
+  assert.deepEqual(await popular.locator('.ctn-read').evaluateAll(links=>links.map(a=>decodeURIComponent(a.hash.split('/').pop()))),ids);
+  const placement=await hub.evaluate(el=>{
+   const front=el.querySelector('.ctn-editorial-front').getBoundingClientRect();
+   const popular=el.querySelector('.ctn-popular').getBoundingClientRect();
+   const latest=el.querySelector('.ctn-editorial-list').getBoundingClientRect();
+   return {belowFront:popular.top>=front.bottom-1,sideBySide:popular.left>=latest.right&&Math.abs(popular.top-latest.top)<=1,
+    beforeLatest:popular.bottom<=latest.top+1,inside:popular.right<=el.getBoundingClientRect().right+1};
+  });
+  assert.equal(placement.belowFront,true);
+  assert.equal(placement.inside,true);
+  assert.equal(width<600?placement.beforeLatest:placement.sideBySide,true);
+  await hub.screenshot({path:out+'/popular-news-'+width+'.png',animations:'disabled'});
+  const input=hub.locator('#chitekoArticleSearch');
+  await input.fill('no matching story xyz');
+  assert.equal(await popular.count(),0);
+  await input.fill('');
+  await popular.waitFor();
+  assert.equal(await popular.count(),1);
+  await hub.locator('[data-category="video"]').click();
+  assert.equal(await popular.count(),0);
+  await hub.locator('[data-category="all"]').click();
+  await popular.waitFor();
+  assert.equal(await popular.count(),1);
+  await finish(s,'most-read responsive placement, ranking and filters '+width);
+ }
  for(const [width,theme,language] of [[1024,'light','ko'],[1440,'dark','en'],[1920,'light','en']]){
   const s=await appPage({width,theme,language});
   const {page,hub}=s;
