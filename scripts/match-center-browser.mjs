@@ -65,6 +65,26 @@ async function check(page,tab){
    assert.ok(panelWidth.hero>=panelWidth.root-70,'Desktop score header does not use available width '+JSON.stringify(panelWidth));
  }
  const identity=page.locator('#matchCenterIdentity');
+ if(tab!=='details'){
+  const status=await identity.locator('[data-match-status]').getAttribute('data-match-status');
+  const weather=page.locator('#matchCompareBody .match-center-weather');
+  if(['finished','forfeit','result-pending'].includes(status)){
+   assert.equal(await weather.count(),0,'Completed fixture must not allocate a weather card');
+   assert.equal(await page.locator('#matchCompareBody [data-match-forecast]').count(),0);
+  }
+  if(status==='upcoming'&&await page.locator('#matchCompareBody .mc-broadcast-board').count()){
+   assert.equal(await weather.count(),1,'Upcoming fixture retains weather');
+  }
+  if(tab==='compare'){
+   const overlaps=await page.locator('#matchCompareBody .mc-team-col').evaluateAll(cols=>cols.flatMap(col=>{
+    const badge=col.querySelector('.mc-info-side'),crest=col.querySelector('.mc-team-logo');
+    if(!badge||!crest)return [];
+    const b=badge.getBoundingClientRect(),c=crest.getBoundingClientRect();
+    return b.width&&c.width&&b.bottom>c.top+1&&b.top<c.bottom-1&&b.right>c.left+1&&b.left<c.right-1?[col.textContent.trim()]:[];
+   }));
+   assert.deepEqual(overlaps,[],'Home/away badge obscures the crest');
+  }
+ }
  assert.equal(await identity.locator('.fixture-info-hero').count(),1);
  assert.equal(await page.locator('#matchCenterView .fixture-info-hero').count(),1,'Only one scoreboard exists');
  assert.equal(await identity.locator('.fixture-info-side').count(),2);
