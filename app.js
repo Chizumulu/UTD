@@ -1096,6 +1096,7 @@
     window.scrollTo(0, 0);
   }
   function showCupView() {
+    if (currentView === 'match') dismissLinkedFixtureForNavigation();
     chitekoNavigation++;
     restoreStandaloneReport();
     rememberRoundScroll();
@@ -1374,6 +1375,17 @@
     </div>`;
   }
 
+  function matchCenterEntryLabels(state) {
+    if (['finished', 'forfeit', 'result'].includes(state)) return {ko: '상세보기', en: 'Match details'};
+    if (['live', 'last-known', 'result-pending', 'pending'].includes(state)) return {ko: '경기 현황', en: 'Match status'};
+    if (state === 'postponed' || state === 'date-pending') return {ko: '경기 정보', en: 'Match info'};
+    return {ko: '경기 미리보기', en: 'Match preview'};
+  }
+  function matchCenterEntryText(state, ko = isKorean) {
+    const labels = matchCenterEntryLabels(state);
+    return ko ? labels.ko : labels.en;
+  }
+
   function cupMatchCardHtml({ r, m }, competition, cup, friendly = false) {
     const ko = isKorean;
     const pad2 = function (n) { return String(n).padStart(2, '0'); };
@@ -1459,22 +1471,16 @@
          (isMyTeamName(m.away, m.awayKo) ? autoSc : '')) : '';
     const hasSc = !!(homeSc || awaySc);
     const hlUrl = (m.highlight && /^https?:\/\//i.test(m.highlight)) ? m.highlight : '';
-    const leagueHome = leagueData.find(t => t.nameEn === m.home || (m.homeKo && t.nameKo === m.homeKo));
-    const leagueAway = leagueData.find(t => t.nameEn === m.away || (m.awayKo && t.nameKo === m.awayKo));
-    const leagueCompare = !friendly && leagueHome && leagueAway && leagueHome !== leagueAway && (leagueHome.played > 0 || leagueAway.played > 0);
     const roundIndex = cup?.rounds?.indexOf(r) ?? -1;
     const matchIndex = r.matches?.indexOf(m) ?? -1;
-    const friendlyCompare = !friendly && isMine && cup && roundIndex >= 0 && matchIndex >= 0 &&
-      cupPredictionTeamsConfirmed(m.home,m.away);
-    const canCompare = leagueCompare || friendlyCompare;
-    const hasPreview = leagueCompare && !finished;
-    const leagueAttrs = canCompare
-      ? ` data-cup-league-home="${cupEsc(leagueHome?.nameEn || m.home)}" data-cup-league-away="${cupEsc(leagueAway?.nameEn || m.away)}" data-cup-venue="${cupVenue}" data-cup-id="${cupEsc(cup?.id || '')}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}"` : '';
-    let btns = cup && roundIndex >= 0 && matchIndex >= 0 ? `<button type="button" class="rmd-btn" data-cup-league-action="info" data-cup-id="${cupEsc(cup.id)}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}" aria-haspopup="dialog">${isMine && finished ? (ko ? '상세보기' : 'Match details') : (ko ? '경기 정보' : 'Match info')}</button>` : '';
-    if (friendly && played) btns += `<button type="button" class="rmd-btn" data-cup-league-action="friendly-info" data-friendly-id="${cupEsc(m.id)}" aria-haspopup="dialog">${ko ? '상세보기' : 'Match details'}</button>`;
-    if (hasPreview) btns += '<button type="button" class="rmd-pvbtn" data-cup-league-action="preview" aria-expanded="false"><span>' +
-      (ko ? '프리뷰' : 'Preview') + '</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
-    if (canCompare) btns += '<button type="button" class="rmd-btn" data-cup-league-action="compare" aria-haspopup="dialog">' + (ko ? '전적 비교' : 'Compare') + '</button>';
+    const kickoff = kickoffUTCMillis(m.date, m.time);
+    const live = !friendly && !finished && !m.postponed && !m.forfeit && cup && kickoff &&
+      (cup.id === 'mmbelwaCup' || liveEngine2Enabled() && cup.id === 'faCup2627') ? cupLiveForFixture(cup.id,m.home,m.away,kickoff) : null;
+    const state = finished || live?.ended ? 'finished' : live ? 'live' : matchCompareStatus({...m,kickoffDate:m.date,kickoffTime:m.time},true);
+    const labels = matchCenterEntryLabels(state);
+    const entry = `class="rmd-btn rmd-match-center-btn lbl" data-match-center-entry data-en="${labels.en}" data-ko="${labels.ko}"`;
+    let btns = cup && roundIndex >= 0 && matchIndex >= 0 ? `<button type="button" ${entry} data-cup-league-action="info" data-cup-id="${cupEsc(cup.id)}" data-cup-round="${roundIndex}" data-cup-match="${matchIndex}">${ko ? labels.ko : labels.en}</button>` : '';
+    if (friendly && played) btns = `<button type="button" ${entry} data-cup-league-action="friendly-info" data-friendly-id="${cupEsc(m.id)}">${ko ? labels.ko : labels.en}</button>`;
     if (hasSc) btns += '<button type="button" class="rmd-toggle" aria-expanded="false"><span>' + (ko ? '득점' : 'Goals') + '</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
     if (hlUrl) btns += '<a class="rmd-act-btn rmd-act-hl" href="' + cupEsc(hlUrl) + '" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>' + (ko ? '하이라이트 보기' : 'Watch Highlights') + '</span></a>';
 
@@ -1485,7 +1491,7 @@
 
     return '<section class="rmd-day rmd-cup-card' + resCls + '">' +
       '<div class="rmd-day-head"><span class="rmd-day-title">' + cupEsc(roundLbl) + '</span><span class="rmd-day-week">' + sub + '</span>' + resHtml + '</div>' +
-      '<div class="rmd-day-body"><div class="rmd-row' + (finished ? '' : ' is-scheduled') + '"' + leagueAttrs + '>' +
+      '<div class="rmd-day-body"><div class="rmd-row' + (finished ? '' : ' is-scheduled') + '">' +
       '<div class="rmd-meta"><div class="rmd-time' + ((seoul && kst) ? ' rmd-kst-only' : '') + '">' + timeHtml + '</div>' +
       '<div class="rmd-venue">' + (venueTxt ? '<span class="rmd-venue-name">' + venueTxt + '</span>' : '') + '</div></div>' +
       '<div class="rmd-team rmd-home' + (homeWin ? ' is-winner' : '') + '"><div class="rmd-team-text"><div class="rmd-team-name"><span>' + cupEsc(homeName) + '</span>' +
@@ -1494,7 +1500,6 @@
       '<div class="rmd-team rmd-away' + (awayWin ? ' is-winner' : '') + '">' + logoOf(m.away, !iAmHome, awayName) + '<div class="rmd-team-text"><div class="rmd-team-name"><span>' + cupEsc(awayName) + '</span>' +
         (haKnown && !physicalHome ? '<span class="rmd-home-chip">' + (ko ? '홈' : 'HOME') + '</span>' : '') + '</div></div></div>' +
       (btns ? '<div class="rmd-end">' + btns + '</div>' : '') +
-      (hasPreview ? '<div class="rmd-pv"></div>' : '') +
       (!friendly && isMine && !finished ? cupAnnouncedLineupHtml(m, cup?.id || getSelectedCup()?.id) : '') +
       (hasSc ? '<div class="rmd-sc rmd-sc-home">' + homeSc + '</div><div class="rmd-sc rmd-sc-away">' + awaySc + '</div>' : '') +
       '</div></div></section>';
@@ -1586,38 +1591,6 @@
       if (cup && r && m?.home && m?.away) openCupLinkedFixture(cup, r, m);
       return;
     }
-    const home = leagueData.find(t => t.nameEn === row.dataset.cupLeagueHome);
-    const away = leagueData.find(t => t.nameEn === row.dataset.cupLeagueAway);
-    const options = { cupVenue: row.dataset.cupVenue };
-    if (!home || !away) {
-      if (action !== 'compare') return;
-      const fixture = matchCompareCupFixture(row.dataset.cupId, Number(row.dataset.cupRound), Number(row.dataset.cupMatch));
-      if (!fixture?.home || !fixture.away ||
-          fixture.home !== row.dataset.cupLeagueHome || fixture.away !== row.dataset.cupLeagueAway ||
-          !cupPredictionTeamsConfirmed(fixture.home,fixture.away)) return;
-      options.cupFixture = fixture;
-      const played = Number.isInteger(fixture.homeScore) && Number.isInteger(fixture.awayScore)
-        ? { homeScore: fixture.homeScore, awayScore: fixture.awayScore } : undefined;
-      openMatchCompareModal(fixture.home, fixture.homeKo || home?.nameKo || fixture.home,
-        fixture.away, fixture.awayKo || away?.nameKo || fixture.away, null, played, options);
-      return;
-    }
-
-    if (action === 'preview') {
-      const panel = row.querySelector('.rmd-pv');
-      if (!panel.hasChildNodes()) {
-        panel.innerHTML = matchPreviewHtml({
-          homeEn: home.nameEn, homeKo: home.nameKo, awayEn: away.nameEn, awayKo: away.nameKo
-        }, {...options, cupFixture: matchCompareCupFixture(row.dataset.cupId, Number(row.dataset.cupRound), Number(row.dataset.cupMatch))});
-      }
-      tg.setAttribute('aria-expanded', String(row.classList.toggle('is-pv-open')));
-      return;
-    }
-    const homeScore = row.querySelector('.rmd-num-home')?.textContent;
-    const awayScore = row.querySelector('.rmd-num-away')?.textContent;
-    const result = homeScore != null && awayScore != null ? { homeScore: Number(homeScore), awayScore: Number(awayScore) } : undefined;
-    options.cupFixture = matchCompareCupFixture(row.dataset.cupId, Number(row.dataset.cupRound), Number(row.dataset.cupMatch));
-    openMatchCompareModal(home.nameEn, home.nameKo, away.nameEn, away.nameKo, null, result, options);
   });
   // 말라위(CAT, UTC+2) 현지 시간 → KST(UTC+9): +7시간. 자정을 넘기면 '다음날'/'+1d'를 붙입니다. 날짜·시간이 없으면 ''.
   function cupKstLabel(m, ko) {
@@ -2233,6 +2206,7 @@
   }
 
   function showView(view) {
+    if (currentView === 'match' && view !== 'match') dismissLinkedFixtureForNavigation();
     chitekoNavigation++;
     const embeddedReport=view==='newsReport'&&chitekoHub;
     if(view==='newsReport')view='report';
@@ -2254,6 +2228,7 @@
     const leagueInfoView = document.getElementById('leagueInfoView');
     const squadView = document.getElementById('squadView');
     const playerProfileView = document.getElementById('playerProfileView');
+    const matchCenterView = document.getElementById('matchCenterView');
     const roundsView = document.getElementById('roundsView');
     const statsView = document.getElementById('statsView');
     const scorersView = document.getElementById('scorersView');
@@ -2281,6 +2256,7 @@
     if (leagueInfoView) leagueInfoView.style.display = 'none';
     squadView.style.display = 'none';
     if (playerProfileView) playerProfileView.style.display = 'none';
+    if (matchCenterView) matchCenterView.style.display = 'none';
     roundsView.style.display = 'none';
     statsView.style.display = 'none';
     scorersView.style.display = 'none';
@@ -2304,7 +2280,10 @@
     if (teamCompareBtn) teamCompareBtn.classList.remove('active');
     if (reportBtn) reportBtn.classList.remove('active');
 
-    if (view === 'coach' && playerProfileView) {
+    if (view === 'match' && matchCenterView) {
+      matchCenterView.style.display = '';
+      roundsBtn.classList.add('active');
+    } else if (view === 'coach' && playerProfileView) {
       playerProfileView.style.display = '';
       squadBtn.classList.add('active');
       renderCoachProfile();
@@ -5522,19 +5501,211 @@
   let activeMatchPath = '';
   let activeLinkedFixture = null;
   let syncMatchPath = () => {};
+  let matchCenterFixture = null;
+  let matchCenterTab = 'details';
+  let matchCenterOrigin = null;
+  let matchCenterDetailArgs = null;
 
+  function isMatchCenterPath(path) {
+    return /^(?:match\/|cup\/[^/]+\/match\/|friendly\/match\/)/.test(path || '');
+  }
+  function cupMatchCenterPath(cup, round, match) {
+    const index = cup.rounds.indexOf(round);
+    const slug = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const key = typeof match.id === 'string' && /^[a-zA-Z0-9._-]{1,128}$/.test(match.id)
+      ? match.id : 'r' + index + '-' + slug(match.home) + '-' + slug(match.away);
+    return 'cup/' + encodeURIComponent(cup.id) + '/match/' + encodeURIComponent(key);
+  }
+  function matchCenterRoute() {
+    return activeMatchPath ? activeMatchPath + (matchCenterTab === 'details' ? '' : '?tab=' + matchCenterTab) : '';
+  }
   function shareOpenFixture() {
     if (!activeMatchPath) return;
-    const m = activeLinkedFixture;
+    const m = matchCenterFixture;
     const title = m ? (isKorean ? m.homeKo : m.homeEn) + ' vs ' + (isKorean ? m.awayKo : m.awayEn) : document.getElementById('matchDetailTitle').textContent;
-    shareContent(title, title, fixtureUrl(activeMatchPath));
+    shareContent(title, title, fixtureUrl(matchCenterRoute()));
+  }
+  function setActiveMatchPath(match, competitionPath) {
+    const path = competitionPath ?? (match ? leagueFixturePath(match.homeEn, match.awayEn, match.fixtureId) : '');
+    if (currentView !== 'match') {
+      const hash = location.hash.replace(/^#\/?/, '');
+      matchCenterOrigin = isMatchCenterPath(hash) ? history.state?.matchOrigin || null : {hash, top:window.scrollY};
+    }
+    if (currentView !== 'match' || path !== activeMatchPath || !path) {
+      closeMatchCompareModal(false);
+      document.getElementById('matchDetailBody').replaceChildren();
+      matchCenterTab = 'details';
+      matchCenterDetailArgs = null;
+    }
+    matchCenterFixture = match;
+    activeMatchPath = path;
+    document.getElementById('matchDetailShareBtn').style.display = activeMatchPath ? '' : 'none';
+  }
+  function renderMatchCenterIdentity() {
+    const m = matchCenterFixture;
+    const el = document.getElementById('matchCenterIdentity');
+    if (!m || !el) return;
+    const side = (en,ko) => {
+      const name = isKorean ? ko || en : en || ko;
+      const logo = cupLogoSrc(en);
+      return `<div class="match-center-team">${logo ? `<img src="${escapeHtml(logo)}" alt="" class="team-logo">` : '<span class="match-center-crest-fallback" aria-hidden="true">–</span>'}<b>${escapeHtml(name || '')}</b></div>`;
+    };
+    const score = Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore) ? m.homeScore + ' : ' + m.awayScore : 'VS';
+    el.innerHTML = `<div class="match-center-competition">${escapeHtml(linkedFixtureHeading(m))}</div><div class="match-center-scoreboard">${side(m.homeEn,m.homeKo)}<strong>${escapeHtml(score)}</strong>${side(m.awayEn,m.awayKo)}</div>`;
+    const nativeHero = document.querySelector('#matchDetailBody .fixture-info-hero');
+    if (nativeHero) el.querySelector('.match-center-scoreboard').replaceWith(nativeHero.cloneNode(true));
+  }
+  // Round-based highlight links belong to Chizumulu's actual completed
+  // fixture, not every match in the same round or a rescheduled placeholder.
+  function matchCenterHighlightLink(match) {
+    const own = m => isMyTeamName(m.homeEn,m.homeKo) || isMyTeamName(m.awayEn,m.awayKo);
+    if (!match || !own(match) || match.forfeit || match.postponed || match.movedToWeek) return '';
+    const completed = validLeagueResultScore(match.homeScore,match.awayScore);
+    if (!completed && !(match.comp === 'cup' && cupWinnerSide(match.cupFixture || match))) return '';
+    if (match.comp === 'cup' || match.comp === 'friendly') return match.highlight || match.cupFixture?.highlight || '';
+    if (!match.roundKey || !matchHighlights[match.roundKey]) return '';
+    const candidates = buildRoundMatches(match.roundKey).filter(m => !m.isBye && own(m) &&
+      !m.postponed && !m.movedToWeek && !m.forfeit && validLeagueResultScore(m.homeScore,m.awayScore));
+    const same = m => m && m.homeEn === match.homeEn && m.awayEn === match.awayEn &&
+      (!m.fixtureId || !match.fixtureId || m.fixtureId === match.fixtureId) &&
+      (!m.kickoffDate || !match.kickoffDate || m.kickoffDate === match.kickoffDate);
+    if(candidates.length === 1 && same(candidates[0])) return matchHighlights[match.roundKey];
+    const lineup = matchLineups[match.roundKey];
+    if (!lineup?.opponentKo) return '';
+    const associated = candidates.filter(m => (isMyTeamName(m.homeEn,m.homeKo) ? m.awayKo : m.homeKo) === lineup.opponentKo);
+    return associated.length === 1 && same(associated[0]) ? matchHighlights[match.roundKey] : '';
   }
 
-  function setActiveMatchPath(match) {
-    activeMatchPath = match ? leagueFixturePath(match.homeEn, match.awayEn, match.fixtureId) : '';
-    document.getElementById('matchDetailShareBtn').style.display = activeMatchPath ? '' : 'none';
+  // Only known YouTube hosts and exact video IDs become player URLs.
+  // Other valid web links retain a large external-link fallback.
+  function matchCenterHighlightSource(value) {
+    let url;
+    try { url = new URL(value); } catch (_) { return null; }
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return null;
+    const host = url.hostname.toLowerCase();
+    const youtube = ['youtube.com','www.youtube.com','m.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com','youtu.be'].includes(host);
+    let id = youtube ? (host === 'youtu.be' ? url.pathname.split('/')[1] :
+      url.pathname === '/watch' ? url.searchParams.get('v') : /^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})\/?$/.exec(url.pathname)?.[1]) : null;
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id || '')) id = null;
+    const time = url.searchParams.get('start') || url.searchParams.get('t') || '';
+    const hms = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(time);
+    const seconds = /^\d+$/.test(time) ? Number(time) : hms && time ? Number(hms[1] || 0)*3600 + Number(hms[2] || 0)*60 + Number(hms[3] || 0) : 0;
+    const start = Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 0;
+    return {url:url.href, id, start};
+  }
+
+  function clearMatchCenterHighlight() {
+    const section = document.getElementById('matchCenterHighlight');
+    if (!section) return;
+    section.hidden = true;
+    section.replaceChildren();
+    delete section.dataset.fixtureVideo;
+  }
+
+  function renderMatchCenterHighlight() {
+    const section = document.getElementById('matchCenterHighlight');
+    if (!section) return;
+    const source = currentView === 'match' && matchCenterTab === 'details'
+      ? matchCenterHighlightSource(matchCenterHighlightLink(matchCenterFixture)) : null;
+    if (!source) { clearMatchCenterHighlight(); return; }
+    const key = activeMatchPath + '|' + source.url;
+    if (section.dataset.fixtureVideo === key) {
+      section.hidden = false;
+      for (const el of section.querySelectorAll('.lbl[data-ko][data-en]')) el.textContent = isKorean ? el.dataset.ko : el.dataset.en;
+      const iframe = section.querySelector('iframe');
+      if(iframe) iframe.title = isKorean ? '경기 하이라이트' : 'Match highlights';
+      return;
+    }
+    clearMatchCenterHighlight();
+    section.dataset.fixtureVideo = key;
+    section.hidden = false;
+    const heading = isKorean ? '경기 하이라이트' : 'Match highlights';
+    const externalKo = source.id ? 'YouTube에서 보기' : '외부 영상 열기';
+    const externalEn = source.id ? 'Watch on YouTube' : 'Open external video';
+    section.innerHTML = `
+      <div class="match-highlight-head">
+        <h3 id="matchCenterHighlightTitle" class="lbl" data-ko="경기 하이라이트" data-en="Match highlights">${heading}</h3>
+        <a class="rmd-act-btn rmd-act-hl match-highlight-external lbl" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer" data-ko="${externalKo}" data-en="${externalEn}">${isKorean ? externalKo : externalEn}</a>
+      </div>
+      ${source.id ? `<div class="match-highlight-player">
+        <button type="button" class="match-highlight-play">
+          <img src="https://i.ytimg.com/vi/${source.id}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">
+          <span class="match-highlight-play-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
+          <span class="match-highlight-play-label lbl" data-ko="하이라이트 재생" data-en="Play highlights">${isKorean ? '하이라이트 재생' : 'Play highlights'}</span>
+        </button>
+      </div>` : `<a class="match-highlight-player match-highlight-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer"><span class="match-highlight-play-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span class="lbl" data-ko="외부에서 하이라이트 보기" data-en="Watch highlights externally">${isKorean ? '외부에서 하이라이트 보기' : 'Watch highlights externally'}</span></a>`}`;
+    const play = section.querySelector('.match-highlight-play');
+    if (!play) return;
+    play.querySelector('img')?.addEventListener('error',event=>{event.currentTarget.hidden=true;},{once:true});
+    play.addEventListener('click',()=>{
+      const player = document.createElement('iframe');
+      player.title = isKorean ? '경기 하이라이트' : 'Match highlights';
+      player.src = 'https://www.youtube-nocookie.com/embed/' + source.id + '?autoplay=1&rel=0' + (source.start ? '&start=' + source.start : '');
+      player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      player.allowFullscreen = true;
+      player.referrerPolicy = 'strict-origin-when-cross-origin';
+      play.replaceWith(player);
+      trackUtdAction('utd_highlight_click','youtube');
+      player.focus();
+    },{once:true});
+  }
+
+  function matchCenterComparisonArgs() {
+    const m = matchCenterFixture;
+    if (!m || m.comp === 'friendly') return null;
+    const played = Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore) ? {homeScore:m.homeScore,awayScore:m.awayScore} : null;
+    const pending = !m.comp || m.comp === 'league' ? pendingLeagueResultForFixture(m) : null;
+    return [m.homeEn,m.homeKo,m.awayEn,m.awayKo,m.roundKey,played || (pending ? {homeScore:pending.home,awayScore:pending.away} : undefined),m.comp === 'cup' ? {cupVenue:m.cupVenue,cupFixture:m.cupFixture} : {}];
+  }
+  function renderMatchCenterLimitedComparison() {
+    const m = matchCenterFixture;
+    if (!m) return;
+    const prior = getPastSeasonMeetingsForMatch(m.homeEn,m.homeKo,m.awayEn,m.awayKo,null);
+    document.getElementById('matchCompareBody').innerHTML = `<div class="mc-compare-meet">${priorMeetingsSectionHtml(prior,true) || `<p class="mc-h2h-note">${isKorean ? '확인된 맞대결 기록이 없습니다.' : 'No confirmed meetings available.'}</p>`}</div><div class="match-center-limited-compare"><p class="mc-played-note">${isKorean ? '비교 가능한 리그 통계가 부족합니다.' : 'Comparable league statistics are unavailable.'}</p></div>`;
+  }
+  function setMatchCenterTab(tab, focus = false, refresh = false) {
+    if (currentView !== 'match') return;
+    matchCenterTab = ['details','h2h','compare'].includes(tab) ? tab : 'details';
+    const root = document.getElementById('matchCenterView');
+    root.dataset.tab = matchCenterTab;
+    for (const button of root.querySelectorAll('[data-match-center-tab]')) {
+      const selected = button.dataset.matchCenterTab === matchCenterTab;
+      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      if (selected && focus) button.focus({preventScroll:true});
+    }
+    document.getElementById('matchDetailModal').style.display = matchCenterTab === 'details' ? 'block' : 'none';
+    const compare = document.getElementById('matchCompareModal');
+    compare.style.display = matchCenterTab === 'details' ? 'none' : 'block';
+    compare.setAttribute('aria-labelledby', matchCenterTab === 'h2h' ? 'matchCenterH2hTab' : 'matchCenterCompareTab');
+    if (matchCenterTab !== 'details') {
+      const body = document.getElementById('matchCompareBody');
+      const args = matchCenterComparisonArgs();
+      // A tab switch or background refresh must not abandon an in-flight
+      // load or silently retry a failed optional asset. The retry control owns
+      // that transition; opening a different fixture clears the old state.
+      if (body.getAttribute('aria-busy') !== 'true' && body.dataset.matchCompareLoad !== 'error' &&
+          (!body.hasChildNodes() || refresh)) {
+        if (args && ((leagueData.some(t=>t.nameEn===args[0]) && leagueData.some(t=>t.nameEn===args[2])) || args[6].cupFixture)) renderMatchCenterCompare(...args);
+        else renderMatchCenterLimitedComparison();
+      }
+    }
+    renderMatchCenterHighlight();
     syncMatchPath();
   }
+  function showMatchCenterDetail() {
+    if (currentView !== 'match') showView('match');
+    renderMatchCenterIdentity();
+    setMatchCenterTab(matchCenterTab);
+  }
+  document.addEventListener('keydown', event => {
+    const button = event.target.closest?.('[data-match-center-tab]');
+    if (!button || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    const tabs = ['details','h2h','compare'];
+    const i = tabs.indexOf(button.dataset.matchCenterTab);
+    event.preventDefault();
+    setMatchCenterTab(tabs[event.key === 'Home' ? 0 : event.key === 'End' ? 2 : (i + (event.key === 'ArrowRight' ? 1 : 2)) % 3],true);
+  });
 
   function shareNextMatch() {
     const info = getMyRankedTeam();
@@ -5899,7 +6070,7 @@
         weekNum: roundKeyPos(m.roundKey), roundKey: m.roundKey,
         kickoffDate: m.kickoffDate, kickoffTime: m.kickoffTime,
         myGoals, oppGoals, result: myGoals > oppGoals ? 'W' : myGoals < oppGoals ? 'L' : 'D',
-        forfeit: m.forfeit
+        forfeit: m.forfeit, leagueFixture: {...m}
       });
     }
     const seen = new Set();
@@ -5943,11 +6114,13 @@
     return out.sort(compareMatchKickoff).slice(-n);
   }
 
-  function openUpcomingCupCompare(index) {
+  function openUpcomingCupCenter(index) {
     const m = getMyUpcomingMatches(5)[index]?.cupFixture;
     if (!m) return;
-    const cupFixture = matchCompareCupFixture(m.cupId, m.cupRoundIndex, m.cupMatchIndex);
-    openMatchCompareModal(m.homeEn, m.homeKo, m.awayEn, m.awayKo, null, null, { cupVenue: m.venueType || 'unknown', cupFixture });
+    const cup = getDisplayCups().find(c => c.id === m.cupId);
+    const round = cup?.rounds?.[m.cupRoundIndex];
+    const match = round?.matches?.[m.cupMatchIndex];
+    if (match?.home === m.homeEn && match?.away === m.awayEn) openCupLinkedFixture(cup,round,match);
   }
   function getMyUpcomingMatches(n) {
     const info = getMyRankedTeam();
@@ -6615,15 +6788,15 @@
         const weekTxt = m.comp === 'friendly' ? (isKorean ? '친선경기' : 'Friendly') : isCup ? [cupLabel, shortRound].filter(Boolean).join(' · ') : (isKorean ? wkKo(m.weekNum) : wkEn(m.weekNum, 'WK', ''));
         const scoreText = m.myGoals == null || m.oppGoals == null ? '–' : m.myGoals + '-' + m.oppGoals;
         const pkText = m.penalty ? 'PK ' + m.penalty.join('-') : '';
-        // 리그는 기존 라인업 조건을 유지하고, 컵은 공식 결과 상세를 공통 모달에서 엽니다.
-        const canOpen = !!(m.roundKey && isMatchDetailAvailable(m.roundKey, m.oppKo, m.forfeit));
+        // Any actual completed fixture has a result summary even when a lineup is not recorded.
+        const canOpen = !!m.leagueFixture;
         const detailHint = isKorean ? '경기 상세보기' : 'Match details';
         const openAttrs = m.comp === 'friendly'
           ? ` is-clickable" role="button" tabindex="0" title="${detailHint}" aria-label="${escapeHtml(oppName + ' ' + scoreText + ' ' + detailHint)}" data-home-recent-friendly="${recent.indexOf(m)}`
           : isCup
           ? ` is-clickable" role="button" tabindex="0" title="${detailHint}" aria-label="${escapeHtml(oppName + ' ' + scoreText + ' ' + detailHint)}" data-home-recent-cup="${recent.indexOf(m)}`
           : canOpen
-          ? ` is-clickable" role="button" tabindex="0" title="${detailHint}" aria-label="${oppName} ${m.myGoals}-${m.oppGoals} ${detailHint}" onclick="openMatchDetail('${m.roundKey}', ${roundKeyPos(m.roundKey)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMatchDetail('${m.roundKey}', ${roundKeyPos(m.roundKey)});}`
+          ? ` is-clickable" role="button" tabindex="0" title="${detailHint}" aria-label="${escapeHtml(oppName + ' ' + scoreText + ' ' + detailHint)}" data-home-recent-league="${recent.indexOf(m)}`
           : '';
         return `
           <div class="home-match-item${openAttrs}">
@@ -6635,6 +6808,13 @@
             <span class="home-match-date" title="${escapeHtml(weekTxt)}">${escapeHtml(weekTxt)}</span>
           </div>`;
       }).join('') || `<div class="home-match-empty lbl" data-en="No matches played yet. Results will show up here once games finish." data-ko="아직 치른 경기가 없어요. 경기가 끝나면 여기에 보여드릴게요.">${isKorean ? '아직 치른 경기가 없어요. 경기가 끝나면 여기에 보여드릴게요.' : 'No matches played yet. Results will show up here once games finish.'}</div>`;
+      recentEl.querySelectorAll('[data-home-recent-league]').forEach(el => {
+        const f = recent[Number(el.dataset.homeRecentLeague)]?.leagueFixture;
+        if (!f) return;
+        const open = () => openLinkedFixture(f);
+        el.addEventListener('click',open);
+        el.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();open();}});
+      });
       recentEl.querySelectorAll('[data-home-recent-cup]').forEach(el => {
         const f = recent[Number(el.dataset.homeRecentCup)]?.cupFixture;
         if (!f) return;
@@ -6674,15 +6854,15 @@
         // 컵 경기는 실제 컵 경기 정보를 공통 비교 창에 전달합니다.
         let openAttrs = '';
         if (isCup) {
-          const call = 'openUpcomingCupCompare(' + index + ')';
+          const call = 'openUpcomingCupCenter(' + index + ')';
           openAttrs = ` is-clickable" role="button" tabindex="0" onclick="${call}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${call};}`;
         } else if (myInfo) {
           const me = myInfo.team;
           const isH = m.homeAway === 'H';
           const hEn = isH ? me.nameEn : m.oppEn, hKo = isH ? me.nameKo : m.oppKo;
           const aEn = isH ? m.oppEn : me.nameEn, aKo = isH ? m.oppKo : me.nameKo;
-          const call = `openMatchCompareModal('${jsq(hEn)}', '${jsq(hKo)}', '${jsq(aEn)}', '${jsq(aKo)}', '${jsq(m.roundKey)}')`;
-          const hint = isKorean ? '전적 비교' : 'Compare teams';
+          const call = `openLeagueMatchCenter('${jsq(hEn)}', '${jsq(aEn)}', '${jsq(m.roundKey)}')`;
+          const hint = matchCenterEntryText('upcoming');
           openAttrs = ` is-clickable" role="button" tabindex="0" title="${hint}" aria-label="${oppName} ${hint}" onclick="${call}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${call};}`;
         }
         return `
@@ -7816,12 +7996,11 @@
     const myFormHtml = showFormBadges ? nextMatchTeamFormHtml(team.nameEn, team.nameKo) : '';
     const oppFormHtml = showFormBadges ? nextMatchTeamFormHtml(nm.oppEn, nm.oppKo) : '';
 
-    // 라운드 카드의 rmc-compare-btn과 동일한 "전적 비교" 버튼을 다음 경기 카드에도 동일하게 노출합니다.
-    const nextMatchHomeKo = nm.homeAway === 'H' ? team.nameKo : nm.oppKo;
     const nextMatchAwayEn = nm.homeAway === 'H' ? nm.oppEn : team.nameEn;
-    const nextMatchAwayKo = nm.homeAway === 'H' ? nm.oppKo : team.nameKo;
-    const escAttr = (s) => String(s || '').replace(/'/g, "\\'");
-    const compareBtnHtml = `<button type="button" class="rmc-compare-btn ti-next-match-compare-btn lbl" data-en="Compare Teams" data-ko="전적 비교" onclick="openMatchCompareModal('${escAttr(nextMatchHomeEn)}', '${escAttr(nextMatchHomeKo)}', '${escAttr(nextMatchAwayEn)}', '${escAttr(nextMatchAwayKo)}', '${escAttr(nm.roundKey)}')">${isKorean ? '전적 비교' : 'Compare Teams'}</button>`;
+    const nextFixture = matchCompareLeagueFixture(nextMatchHomeEn,nextMatchAwayEn,nm.roundKey);
+    const nextPath = nextFixture && leagueFixturePath(nextFixture.homeEn,nextFixture.awayEn,nextFixture.fixtureId);
+    const labels = matchCenterEntryLabels(nextFixture ? matchCompareStatus(nextFixture,false) : 'upcoming');
+    const compareBtnHtml = nextPath ? `<a class="rmc-compare-btn ti-next-match-compare-btn lbl" data-match-center-entry href="#/${escapeHtml(nextPath)}" data-en="${labels.en}" data-ko="${labels.ko}">${isKorean ? labels.ko : labels.en}</a>` : '';
 
     // 우리 팀(치주물루)의 다음 경기 카드에서만 킥오프 현지 날씨 예보를 함께 보여줍니다.
     const weatherHtml = matchWeatherPlaceholderHtml(nextMatchHomeEn, nm.kickoffDate, nm.kickoffTime, 'ti-next-match-weather');
@@ -14661,11 +14840,6 @@
       const venue = getTeamVenue(m.homeEn, wn);
       const venueKo = venue ? venue.nameKo : '', venueEn = venue ? venue.nameEn : '';
       const kst = kstOf(m);
-      // 예정 경기(다른 주차로 옮겨간 자리표시자 제외)에는 "프리뷰" 펼침 패널을 붙입니다.
-      // 계산이 가벼운 편은 아니라서 내용은 처음 펼칠 때 만들고(matchPreviewHtml), 목록을 그릴 때는 버튼만 둡니다.
-      const pvEligible = !openRow && !played && !pendingScore && !m.movedToWeek && !m.postponed && m.fixtureStatus !== 'pending'
-        && leagueData.some(t => t.nameEn === m.homeEn) && leagueData.some(t => t.nameEn === m.awayEn);
-
       // 득점자 한 줄 (각 팀 이름 아래)
       const scorerHtml = (txt) => (!txt || txt === '없음') ? '' : `<span class="rmd-sub-ico" aria-hidden="true">${svgIcon('ball')}</span>${renderScorerNamesHtml(txt, isKorean)}`;
       const forfeitHtml = (win) => m.forfeit
@@ -14679,7 +14853,7 @@
       const hasSc = !!(homeSc || awaySc);
 
       // ===== 구단정보 > 경기결과 전용: 승/무/패 배지 + 상세보기·하이라이트 버튼 =====
-      let resBadge = '', actionsHtml = '', detailBtnHtml = '';
+      let resBadge = '', actionsHtml = '';
       if (teamOpts && teamOpts.teamEn && played) {
         const isHomeTeam = m.homeEn === teamOpts.teamEn || m.homeKo === teamOpts.teamKo;
         const isDraw = m.homeScore === m.awayScore;
@@ -14690,10 +14864,6 @@
         const key = m.__rk;
         const detailOk = !m.forfeit && (!matchLineups[key] || isMatchDetailAvailable(key, isHomeTeam ? m.awayKo : m.homeKo, m.forfeit));
         if (isMyTeamName(teamOpts.teamEn, teamOpts.teamKo) && detailOk && (matchLineups[key] || matchHighlights[key])) {
-          // 상세보기는 오른쪽 버튼 묶음(득점 · 상세보기 · 전적 비교)에 같이 넣고, 하이라이트만 아래 전체 폭 한 줄로 둡니다.
-          if (matchLineups[key]) {
-            detailBtnHtml = `<button type="button" class="rmd-act-btn lbl" data-en="View Details" data-ko="상세보기" onclick="openMatchDetail('${key}', ${wn})">${isKorean ? '상세보기' : 'View Details'}</button>`;
-          }
           if (matchHighlights[key]) {
             actionsHtml = `<a class="rmd-act-btn rmd-act-hl" href="${matchHighlights[key]}" target="_blank" rel="noopener noreferrer">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
@@ -14702,14 +14872,7 @@
             </a>`;
           }
         }
-      } else if (!openRow && !teamOpts && played && mineMatch) {
-        // ===== 리그 일정: 치주물루 경기에는 "상세보기" 버튼을 붙입니다 (구단정보 경기결과와 같은 조건) =====
-        const key = m.__rk;
-        const isHomeTeam = isMyTeamName(m.homeEn, m.homeKo);
-        const detailOk = !m.forfeit && (!matchLineups[key] || isMatchDetailAvailable(key, isHomeTeam ? m.awayKo : m.homeKo, m.forfeit));
-        if (detailOk && matchLineups[key]) {
-          detailBtnHtml = `<button type="button" class="rmd-act-btn${hasSc ? ' rmd-act-wide' : ''} lbl" data-en="View Details" data-ko="상세보기" onclick="openMatchDetail('${key}', ${wn})">${isKorean ? '상세보기' : 'View Details'}</button>`;
-        }
+
       }
 
       // 가운데: 종료는 "스코어 · 종료 · 스코어", 예정/연기 등은 상태 문구만
@@ -14733,7 +14896,7 @@
       if (teamOpts && teamOpts.teamEn && !played && (m.movedToWeek || m.postponed)) m.__res = 'P';
 
       const row = document.createElement('div');
-      row.className = 'rmd-row' + (played ? '' : ' is-scheduled') + (mine ? ' rmd-mine' : '') + (teamOpts ? ' rmd-tv' : '') + (openRow ? ' rmd-fixture-row' : '');
+      row.className = 'rmd-row' + (played ? '' : ' is-scheduled') + (mine ? ' rmd-mine' : '') + (teamOpts ? ' rmd-tv' : '');
       // 모든 리그 경기 행(종료/예정/연기/팀 화면): 메인 카드의 유니폼 색을 은은하게 입힙니다.
       if (typeof TEAM_COLORS !== 'undefined') {
         const homeMine = isMyTeamName(m.homeEn, m.homeKo);
@@ -14753,10 +14916,9 @@
           for (const [k,v] of Object.entries({'--rk-home':hc,'--rk-away':ac,'--rk-home-ink':ink(hc),'--rk-away-ink':ink(ac)})) row.style.setProperty(k,v);
         }
       }
-      const infoLabel = isKorean ? `${homeName} 대 ${awayName} 경기 정보` : `Match info: ${homeName} vs ${awayName}`;
+      const labels = matchCenterEntryLabels(played || pendingScore ? 'finished' : matchCompareStatus(m, false));
       const fixtureHref = '#/' + escapeHtml(fixturePath);
       row.innerHTML = `
-        ${openRow ? `<a class="rmd-fixture-link" data-fixture-link href="${fixtureHref}" aria-label="${escapeHtml(infoLabel)}" aria-haspopup="dialog"><span aria-hidden="true">›</span></a>` : ''}
         <div class="rmd-meta">
         <div class="rmd-time${(IS_SEOUL_TZ && kst) ? ' rmd-kst-only' : ''}">${m.kickoffTime ? `<b class="rmd-t-cat">${m.kickoffTime}</b>${kst ? `<small class="rmd-t-kst">KST ${kst.time}${kst.shifted ? ' <i>+1</i>' : ''}</small>` : ''}` : '<b class="rmd-time-none">–</b>'}</div>
         <div class="rmd-venue">
@@ -14781,41 +14943,17 @@
             ${awaySub ? `<div class="rmd-team-sub">${awaySub}</div>` : ''}
           </div>
         </div>
-        <div class="rmd-end${(detailBtnHtml && !teamOpts) ? ' rmd-end-detail' : ''}">
+        <div class="rmd-end">
           ${!openRow && hasSc ? `<button type="button" class="rmd-toggle" aria-expanded="false"><span class="lbl" data-en="Goals" data-ko="득점">${isKorean ? '득점' : 'Goals'}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ''}
-          ${pvEligible ? `<button type="button" class="rmd-pvbtn" aria-expanded="false"><span class="lbl" data-en="Preview" data-ko="프리뷰">${isKorean ? '프리뷰' : 'Preview'}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ''}
-          ${detailBtnHtml || (!openRow && !m.movedToWeek ? '<a class="rmd-act-btn" data-fixture-link href="' + fixtureHref + '">' + (isKorean ? '경기 정보' : 'Match info') + '</a>' : '')}
-          <button type="button" class="rmd-btn lbl" data-en="Compare" data-ko="전적 비교">${isKorean ? '전적 비교' : 'Compare'}</button>
+          ${fixturePath && !m.movedToWeek ? `<a class="rmd-act-btn rmd-match-center-btn lbl" data-match-center-entry data-fixture-link href="${fixtureHref}" data-en="${labels.en}" data-ko="${labels.ko}">${isKorean ? labels.ko : labels.en}</a>` : ''}
           ${actionsHtml}
         </div>
-        ${pvEligible ? '<div class="rmd-pv"></div>' : ''}
         ${!openRow && hasSc ? `<div class="rmd-sc rmd-sc-home">${homeSc}</div><div class="rmd-sc rmd-sc-away">${awaySc}</div>` : ''}`;
       row.querySelector('[data-fixture-link]')?.addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        openLinkedFixture({ ...m, roundKey: m.__rk }, Boolean(openRow));
+        openLinkedFixture({ ...m, roundKey: m.__rk });
       });
-      const btn = row.querySelector('.rmd-btn');
-      if (btn) {
-        // "전적 비교"가 현재 주차(currentRoundKey)가 아니라 이 경기의 실제 라운드를 쓰도록 연결합니다.
-        btn.addEventListener('click', () => {
-          openMatchCompareModal(m.homeEn, m.homeKo, m.awayEn, m.awayKo, m.__rk,
-            played ? { homeScore: m.homeScore, awayScore: m.awayScore } : undefined);
-        });
-      }
-      const pvBtn = row.querySelector('.rmd-pvbtn');
-      if (pvBtn) {
-        pvBtn.addEventListener('click', () => {
-          const panel = row.querySelector('.rmd-pv');
-          if (panel && !panel.dataset.ready) {
-            panel.innerHTML = matchPreviewHtml(m);
-            panel.dataset.ready = '1';
-            if (!panel.innerHTML.trim()) { pvBtn.remove(); return; } // 예측 계산 실패 시 버튼째 숨깁니다
-          }
-          const open = row.classList.toggle('is-pv-open');
-          pvBtn.setAttribute('aria-expanded', String(open));
-        });
-      }
       const tg = row.querySelector('.rmd-toggle');
       if (tg) {
         tg.addEventListener('click', () => {
@@ -15335,12 +15473,12 @@
           ${venueCaptionHtml(m.homeEn)}
           ${mine ? matchWeatherPlaceholderHtml(m.homeEn, m.kickoffDate, m.kickoffTime, 'rmc-weather') : ''}
           ${matchPreviewHtml(m)}
-          <button type="button" class="rmc-compare-btn lbl" data-en="Compare Teams" data-ko="전적 비교">${isKorean ? '전적 비교' : 'Compare Teams'}</button>
+          <button type="button" class="rmc-compare-btn lbl" data-match-center-entry data-en="Match preview" data-ko="경기 미리보기">${matchCenterEntryText(matchCompareStatus(m,false))}</button>
         `;
         const compareBtn = card.querySelector('.rmc-compare-btn');
         if (compareBtn) {
           compareBtn.addEventListener('click', () => {
-            openMatchCompareModal(m.homeEn, m.homeKo, m.awayEn, m.awayKo, currentRoundKey);
+            openLinkedFixture({...m,roundKey:m.__rk || currentRoundKey});
           });
         }
         return card;
@@ -15395,13 +15533,12 @@
           </div>
         </div>
         ${venueCaptionHtml(m.homeEn, parseInt(String(currentRoundKey).replace('round', ''), 10))}
-        <button type="button" class="rmc-compare-btn lbl" data-en="Compare Teams" data-ko="전적 비교">${isKorean ? '전적 비교' : 'Compare Teams'}</button>
+        <button type="button" class="rmc-compare-btn lbl" data-match-center-entry data-en="Match details" data-ko="상세보기">${matchCenterEntryText('finished')}</button>
       `;
       const playedCompareBtn = card.querySelector('.rmc-compare-btn');
       if (playedCompareBtn) {
         playedCompareBtn.addEventListener('click', () => {
-          openMatchCompareModal(m.homeEn, m.homeKo, m.awayEn, m.awayKo, currentRoundKey,
-            { homeScore: m.homeScore, awayScore: m.awayScore });
+          openLinkedFixture({...m,roundKey:m.__rk || currentRoundKey});
         });
       }
       return card;
@@ -16388,7 +16525,7 @@
   //  - 작년 기록을 같이 보여주는 화면(통계·구단 정보·예측)에 들어갈 때
   // 데이터가 아직 없는 동안에도 작년 비교 코드는 typeof 가드로 조용히 빠지도록 되어 있어서
   // (archiveNameForTeam 등) 화면이 깨지지 않고, 로드가 끝나면 해당 화면만 다시 그립니다.
-  const ARCHIVE_DEPENDENT_VIEWS = ['stats', 'squad', 'predict', 'report', 'coach'];
+  const ARCHIVE_DEPENDENT_VIEWS = ['stats', 'squad', 'predict', 'report', 'coach', 'match'];
   let archiveLoadPromise = null;
 
   function archiveDataReady() {
@@ -16422,6 +16559,7 @@
     if (currentView === 'stats') buildStatsTables();
     else if (currentView === 'squad') showTeamInfoForKey(currentTeamInfoKey);
     else if (currentView === 'coach') renderCoachProfile();
+    else if (currentView === 'match' && matchCenterTab !== 'details') setMatchCenterTab(matchCenterTab,false,true);
     else if (currentView === 'predict') { renderPointsHistoryChart(); renderMagicNumberStats(); }
     else if (currentView === 'report') renderRoundResultReport();
   }
@@ -16488,6 +16626,7 @@
   }
   // opts: { tab: 'weekly'|'clubs', team: 25/26 팀명, fromTeamInfo: boolean }
   function openSeasonArchive(opts) {
+    if (currentView === 'match') dismissLinkedFixtureForNavigation();
     const request = ++archiveEntryRequest;
     if (!archiveWeeks().length) {
       archiveEntryPending = true;
@@ -17631,7 +17770,7 @@
         const compareHomeKo = isHome ? team.nameKo : team.nextMatch.oppKo;
         const compareAwayEn = isHome ? team.nextMatch.oppEn : team.nameEn;
         const compareAwayKo = isHome ? team.nextMatch.oppKo : team.nameKo;
-        const compareArgs = `'${compareHomeEn.replace(/'/g, "\\'")}', '${compareHomeKo.replace(/'/g, "\\'")}', '${compareAwayEn.replace(/'/g, "\\'")}', '${compareAwayKo.replace(/'/g, "\\'")}'`;
+        const compareArgs = `'${compareHomeEn.replace(/'/g, "\\'")}', '${compareHomeKo.replace(/'/g, "\\'")}', '${compareAwayEn.replace(/'/g, "\\'")}', '${compareAwayKo.replace(/'/g, "\\'")}', '${String(team.nextMatch.roundKey || computeNextMatchPreview(team.nameEn, team.nameKo)?.roundKey || '').replace(/'/g, "\\'")}'`;
         nextMatchHtml = `
           <span class="next-opp-inner next-opp-clickable" onclick="event.stopPropagation(); openMatchCompareModal(${compareArgs})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();openMatchCompareModal(${compareArgs})}" title="${isKorean ? '전적 비교 보기' : 'View head-to-head'}">
             <span class="ha-badge ${haClass}">${team.nextMatch.homeAway}</span>
@@ -21821,7 +21960,7 @@
     desktopPlayerIdentifier = context.id;
     // A lineup link may originate inside the fixture modal. Its URL is kept as
     // the return destination but no overlay is left above the standalone page.
-    if (activeMatchPath || document.getElementById('matchDetailModal')?.style.display === 'flex') {
+    if (currentView === 'match') {
       dismissLinkedFixtureForNavigation();
     }
     if (currentSquadPlayerModalNumber !== null) closeSquadPlayerModal();
@@ -23011,8 +23150,6 @@
     { id: 'squadPlayerModal', close: () => closeSquadPlayerModal() },
     { id: 'fullRecordModal', close: () => closeFullRecordModal() },
     { id: 'playerModal', close: () => closePlayerModal() },
-    { id: 'matchCompareModal', close: () => closeMatchCompareModal() },
-    { id: 'matchDetailModal', close: () => closeMatchDetail() },
     { id: 'statModal', close: () => closeModal() },
     { id: 'venueMapModal', close: () => closeVenueMapModal() },
     { id: 'postponedMatchesModal', close: () => closePostponedMatchesModal() },
@@ -23776,7 +23913,8 @@
     const opponentName = opponentTeam ? (isKo ? opponentTeam.nameKo : opponentTeam.nameEn) : lineup.opponentKo;
     const fixture = findOurLineupMatch(roundKey, lineup);
     activeLinkedFixture = null;
-    setActiveMatchPath(fixture);
+    setActiveMatchPath(fixture ? {...fixture,roundKey} : null);
+    matchCenterDetailArgs = [roundKey,weekNum];
     const fixtureAway = fixture?.awayKo === REPORT_TEAM_KO;
     let result = lineup.result;
     if (Number.isInteger(fixture?.homeScore) && Number.isInteger(fixture.awayScore)) {
@@ -23808,7 +23946,7 @@
       `)}
     `;
 
-    showModalAnimated(document.getElementById('matchDetailModal'));
+    showMatchCenterDetail();
   }
 
   // ===== 경기 상세: 매치센터 섹션 (이벤트 타임라인 · 전/후반 결과 · MVP) =====
@@ -24061,7 +24199,7 @@
     setActiveMatchPath(match);
     renderLinkedFixtureSummary();
     document.getElementById('matchDetailBody').scrollTop = 0;
-    showModalAnimated(document.getElementById('matchDetailModal'));
+    showMatchCenterDetail();
   }
 
   function linkedFixtureHeading(match, ko = isKorean) {
@@ -24094,12 +24232,12 @@
       awayEn: m.away, awayKo: m.awayKo || m.away,
       kickoffDate: m.date, kickoffTime: m.time, venueKo: m.venueKo, venueEn: m.venueEn,
       homeScore: m.homeScore, awayScore: m.awayScore, venueType: m.venueType,
-      startingXISource: m.startingXISource, friendlyBench: m.bench || [], friendlyGoals: m.goals, scorersHome: m.scorersHome, scorersAway: m.scorersAway
+      startingXISource: m.startingXISource, friendlyBench: m.bench || [], friendlyGoals: m.goals, scorersHome: m.scorersHome, scorersAway: m.scorersAway, highlight: m.highlight
     };
-    setActiveMatchPath(null);
+    setActiveMatchPath(activeLinkedFixture, m.id ? 'friendly/match/' + encodeURIComponent(m.id) : '');
     renderLinkedFixtureSummary();
     document.getElementById('matchDetailBody').scrollTop = 0;
-    showModalAnimated(document.getElementById('matchDetailModal'));
+    showMatchCenterDetail();
   }
 
   function openCupLinkedFixture(cup, r, m) {
@@ -24117,17 +24255,16 @@
       homeEn: m.home, homeKo: m.homeKo || home?.nameKo || m.home,
       awayEn: m.away, awayKo: m.awayKo || away?.nameKo || m.away,
       kickoffDate: m.date, kickoffTime: m.time, venueKo: m.venueKo, venueEn: m.venueEn,
-      homeScore: m.homeScore, awayScore: m.awayScore, forfeit: m.forfeit, pso: m.pso,
+      homeScore: m.homeScore, awayScore: m.awayScore, forfeit: m.forfeit, pso: m.pso, highlight: m.highlight,
       winnerSide: cupWinnerSide(m), postponed: m.postponed,
       scorersHome: m.scorersHome || (iAmHome ? autoScorers : ''),
       scorersAway: m.scorersAway || (isMyTeamName(m.away, m.awayKo) ? autoScorers : ''),
       cupVenue: cupMyVenueType(cup.id === 'faCup2627', m, iAmHome, cup.id)
     };
-    // Cup fixtures do not have league deep links. Never create a false league URL.
-    setActiveMatchPath(null);
+    setActiveMatchPath(activeLinkedFixture, cupMatchCenterPath(cup,r,m));
     renderLinkedFixtureSummary();
     document.getElementById('matchDetailBody').scrollTop = 0;
-    showModalAnimated(document.getElementById('matchDetailModal'));
+    showMatchCenterDetail();
   }
 
   // Share the league's match centre and lineup, preserving recorded cup events.
@@ -24293,7 +24430,8 @@
       && isMatchDetailAvailable(match.roundKey, mineHome ? match.awayKo : match.homeKo, match.forfeit);
     const friendlyEvidence = cup && ownMatch && cupPredictionTeamsConfirmed(match.homeEn,match.awayEn);
     const preview = !cup && !friendly && !played && !pending && !live && !inLiveWindow && fixtureHasPreview(match) ? matchPreviewHtml(match) :
-      friendlyEvidence && !played && !winner && !live && !match.postponed ? cupMatchPredictionHtml({...match,...match.cupFixture}, match.cupVenue || 'unknown', true) + priorMeetingsSectionHtml(getPastSeasonMeetingsForMatch(match.homeEn, match.homeKo, match.awayEn, match.awayKo, null, match.kickoffDate), true) : '';
+      friendlyEvidence && !played && !winner && !live && !match.postponed ? cupMatchPredictionHtml({...match,...match.cupFixture}, match.cupVenue || 'unknown', true) + priorMeetingsSectionHtml(getPastSeasonMeetingsForMatch(match.homeEn, match.homeKo, match.awayEn, match.awayKo, null, match.kickoffDate), true) :
+      cup && !played && !winner && !live && !match.postponed && teamLinks.length === 2 ? matchPreviewHtml(match, {cupVenue:match.cupVenue,cupFixture:match.cupFixture}) : '';
     const scoreText = score ? `${score.home ?? '–'} : ${score.away ?? '–'}` : winner ? (isKorean ? (winner === 'home' ? '승 : 패' : '패 : 승') : (winner === 'home' ? 'W : L' : 'L : W')) : '';
     const note = friendly ? '' : cup ? (!played && winner ? (isKorean ? '스코어 미확인' : 'Score unknown') : '') : played ? recordedLeagueResultText() : pending ? pendingLeagueResultText() : live ? leagueLiveRefreshText() : '';
     const info = [[isKorean ? '일시' : 'Kickoff', kickoff], [isKorean ? '구장' : 'Venue', venue && escapeHtml((isKorean ? venue.nameKo : venue.nameEn) || '')]].filter(([, value]) => value);
@@ -24344,6 +24482,7 @@
           historyHtml);
         document.getElementById('matchDetailTitle').textContent = linkedFixtureHeading(match) + ' vs ' + opponent + ' (' + result + ' ' + outcome + ')';
         body.innerHTML = '<div class="lineup-formation-tag">' + escapeHtml(friendlyLineup.formation || '') + '</div>' + details;
+        if (currentView === 'match') renderMatchCenterIdentity();
         return;
       } catch (error) {
         console.warn('Friendly full match detail rendering failed', error);
@@ -24367,8 +24506,7 @@
         ${goals.length ? `<div class="fixture-info-goals"><h3>${isKorean ? '득점자' : 'Scorers'}</h3>${goals.map(([nameEn, name, scorers]) => `<div class="fixture-info-goal-row">${crest(nameEn, name)}<div><b>${escapeHtml(name)}</b><p>${renderScorerNamesHtml(scorers, isKorean)}</p></div></div>`).join('')}</div>` : ''}
         ${cupFeed.length?'<div class="fixture-info-goals"><h3>'+(isKorean?'경기 진행 소식':'Match updates')+'</h3><div class="nmc-feed-list">'+cupFeed.map(r=>'<div class="nmc-feed-row"><span class="nmc-feed-time">'+escapeHtml(r.t)+'</span><span class="nmc-feed-text">'+r.icon+' '+escapeHtml(r.text)+'</span></div>').join('')+'</div></div>':''}
         ${preview}
-        ${((!friendly && (teamLinks.length === 2 || friendlyEvidence || knownLineup)) || friendlyLineup) ? `<div class="fixture-info-actions">
-          ${!friendly && (teamLinks.length === 2 || friendlyEvidence) ? `<button type="button" class="rmd-act-btn fixture-info-compare" data-fixture-action="compare" aria-haspopup="dialog">${isKorean ? '전적 비교' : 'Compare teams'}</button>` : ''}
+         ${(knownLineup || friendlyLineup) ? `<div class="fixture-info-actions">
           ${knownLineup ? `<button type="button" class="rmd-act-btn" data-fixture-action="lineup">${isKorean ? '라인업·상세 기록' : 'Lineup and match report'}</button>` : ''}
           ${friendlyLineup ? `<button type="button" class="rmd-act-btn" data-fixture-action="friendly-detail" aria-controls="friendlyMatchDetail" aria-expanded="false">${isKorean ? '상세보기' : 'Match details'}</button>` : ''}
         </div>` : ''}
@@ -24377,6 +24515,7 @@
       </section>
       ${friendlyLineup ? '<section id="friendlyMatchDetail" hidden></section>' : ''}
     `;
+    if (currentView === 'match') renderMatchCenterIdentity();
     body.querySelector('[data-fixture-action="friendly-detail"]')?.addEventListener('click', event => {
       const panel = body.querySelector('#friendlyMatchDetail');
       if (!panel) return;
@@ -24395,17 +24534,10 @@
       event.currentTarget.textContent = panel.hidden ? (isKorean ? '상세보기' : 'Match details') : (isKorean ? '접기' : 'Collapse details');
       if (opening) requestAnimationFrame(() => panel.scrollIntoView({ block: 'start', behavior: 'auto' }));
     });
-    body.querySelector('[data-fixture-action="compare"]')?.addEventListener('click', () => {
-      matchCompareFromFixture = true;
-      openMatchCompareModal(match.homeEn, match.homeKo, match.awayEn, match.awayKo, match.roundKey,
-        played ? { homeScore: match.homeScore, awayScore: match.awayScore }
-          : pending ? { homeScore: pending.home, awayScore: pending.away } : undefined,
-        cup ? { cupVenue: match.cupVenue, cupFixture: match.cupFixture } : undefined);
-    });
     body.querySelector('[data-fixture-action="lineup"]')?.addEventListener('click', () => {
       openMatchDetail(match.roundKey, roundKeyPos(match.roundKey));
       body.scrollTop = 0;
-      document.querySelector('#matchDetailModal .close-btn')?.focus({ preventScroll: true });
+      document.getElementById('matchCenterDetailsTab')?.focus({ preventScroll: true });
     });
     body.querySelectorAll('[data-fixture-team]').forEach(button => {
       button.addEventListener('click', () => {
@@ -24416,26 +24548,30 @@
   }
 
   function dismissLinkedFixtureForNavigation() {
+    clearMatchCenterHighlight();
     activeLinkedFixture = null;
     activeMatchPath = '';
-    closeModalAnimated(document.getElementById('matchDetailModal'));
+    matchCenterFixture = null;
+    matchCenterDetailArgs = null;
+    matchCenterTab = 'details';
+    closeMatchCompareModal(false);
+    document.getElementById('matchDetailModal').style.display = 'none';
+    document.getElementById('matchCenterView').style.display = 'none';
   }
 
   function closeMatchDetail() {
-    closeModalAnimated(document.getElementById('matchDetailModal'));
-    activeLinkedFixture = null;
-    activeMatchPath = '';
-    syncMatchPath(true);
-    // 선수 모달 시즌 그래프에서 왔다면(X·배경·ESC 모두 이 함수를 거침) 그 선수 모달을 다시 열고 그래프 위치로 맞춥니다.
-    if (returnToPlayerAfterMatch !== null && returnToPlayerAfterMatch !== undefined) {
-      const id = returnToPlayerAfterMatch;
-      returnToPlayerAfterMatch = null;   // 한 번 쓰면 비움
-      openSquadPlayerModal(id);
-      setTimeout(() => {
-        const f = document.getElementById('squadPlayerModalForm');
-        if (f && f.scrollIntoView) f.scrollIntoView({ block: 'center' });
-      }, 80);
-    }
+    if (currentView !== 'match') return;
+    const fixture = matchCenterFixture;
+    const origin = matchCenterOrigin;
+    const id = returnToPlayerAfterMatch;
+    returnToPlayerAfterMatch = null;
+    dismissLinkedFixtureForNavigation();
+    if (origin && history.state?.matchOrigin) history.back();
+    else if (fixture?.comp === 'cup') { cupSelectedId = fixture.cupId; showCupView(); }
+    else if (fixture?.comp === 'friendly') { currentTeamInfoKey = REPORT_TEAM_EN; currentTeamInfoTab = 'results'; showView('squad'); }
+    else { showView('rounds'); }
+    if (!origin || !history.state?.matchOrigin) syncMatchPath(true);
+    if (id !== null && id !== undefined && !origin) openSquadPlayerModal(id);
   }
 
   // ===== 경기 전 팀 비교(전적 비교) 모달 =====
@@ -24928,7 +25064,7 @@
         : (act === 'player' ? el.dataset.playerKey
         : (el.dataset.a + ' vs ' + el.dataset.b)))
     }, 'related_chip_' + chipGroup + (chipGroup === 'shortcut' ? '_' + act : ''));
-    closeMatchCompareModal(act === 'player');
+    if (act !== 'player') closeMatchCompareModal(false);
     if (act === 'week') {
       goToRoundWeek(Number(el.dataset.week));
     } else if (act === 'team') {
@@ -24943,7 +25079,6 @@
   // played = { homeScore, awayScore } 가 넘어오면 "이미 끝난 경기"용 화면입니다:
   // VS 자리에 실제 스코어를 보여주고, 의미가 없는 AI 예측 블록은 숨깁니다.
   let lastMatchCompareArgs = null; // 모달이 열려 있는 동안 언어 전환 시 다시 그리기 위해 기억해둡니다.
-  let matchCompareFromFixture = false;
   let mcRerendering = false;       // 언어 전환으로 다시 그리는 중에는 '열기' 이벤트를 세지 않기 위한 플래그
 
   function matchCompareCupFixture(cupId, roundIndex, matchIndex) {
@@ -24960,6 +25095,10 @@
     };
   }
 
+  function openLeagueMatchCenter(homeEn, awayEn, roundKey) {
+    const match = matchCompareLeagueFixture(homeEn,awayEn,roundKey);
+    if (match && !match.movedToWeek) openLinkedFixture({...match,roundKey});
+  }
   function matchCompareLeagueFixture(homeEn, awayEn, roundKey) {
     return roundKey && buildRoundMatches(roundKey).find(match => match.homeEn === homeEn && match.awayEn === awayEn);
   }
@@ -25096,6 +25235,22 @@
   }
 
   function openMatchCompareModal(homeEn, homeKo, awayEn, awayKo, roundKey, played, { cupVenue, cupFixture } = {}) {
+    if (cupFixture) {
+      const cup = getDisplayCups().find(c=>c.id===cupFixture.cupId);
+      const hits = (cup?.rounds || []).flatMap(round=>(round.matches || []).filter(m=>m && m.home===homeEn && m.away===awayEn && (cupFixture.id ? m.id===cupFixture.id : round.labelEn===cupFixture.roundLabelEn && m.date===cupFixture.date)).map(match=>({round,match})));
+      if (hits.length !== 1) return;
+      const {round,match} = hits[0];
+      if (activeMatchPath !== cupMatchCenterPath(cup,round,match) || currentView !== 'match') openCupLinkedFixture(cup,round,match);
+    } else {
+      const fixture = matchCompareLeagueFixture(homeEn,awayEn,roundKey);
+      if (!fixture) return;
+      const path = leagueFixturePath(fixture.homeEn,fixture.awayEn,fixture.fixtureId);
+      if (path !== activeMatchPath || currentView !== 'match') openLinkedFixture({...fixture,roundKey});
+    }
+    setMatchCenterTab('h2h',true);
+  }
+
+  function renderMatchCenterCompare(homeEn, homeKo, awayEn, awayKo, roundKey, played, { cupVenue, cupFixture } = {}) {
     const home = getTeamCompareSnapshot(homeEn, homeKo);
     const away = getTeamCompareSnapshot(awayEn, awayKo);
     if ((!home.team || !away.team) && !cupFixture) return;
@@ -25226,7 +25381,6 @@
 
     const mcModalBox = document.querySelector('#matchCompareModal .match-compare-modal-content');
     if (mcModalBox) mcModalBox.classList.toggle('mc-modal-played', !showPrediction);
-    showModalAnimated(document.getElementById('matchCompareModal'));
     if (fixture) matchCompareForecast(bodyEl, fixture, venue);
     if (showPrediction) mcLoadTitleImpact(homeEn, awayEn);
   }
@@ -25747,14 +25901,12 @@
   }
 
   function closeMatchCompareModal(returnToFixture = true) {
-    const fromFixture = matchCompareFromFixture;
-    matchCompareFromFixture = false;
     lastMatchCompareArgs = null;
-    closeModalAnimated(document.getElementById('matchCompareModal'));
-    if (fromFixture && !returnToFixture) dismissLinkedFixtureForNavigation();
-    if (fromFixture && returnToFixture) {
-      document.querySelector('#matchDetailBody [data-fixture-action="compare"]')?.focus({ preventScroll: true });
-    }
+    const body = document.getElementById('matchCompareBody');
+    body.replaceChildren();
+    delete body.dataset.matchCompareLoad;
+    document.getElementById('matchCompareModal').style.display = 'none';
+    if (returnToFixture && currentView === 'match') setMatchCenterTab('details',true);
   }
 
   // ===================================================================
@@ -26318,13 +26470,12 @@
       openSquadPlayerModal(currentSquadPlayerModalNumber);
     }
 
-    renderLinkedFixtureSummary();
-
-    // 전적 비교 모달이 열려 있으면 .lbl 이 아닌 텍스트(팀 이름, 주차 표기 등)도 새 언어로 다시 그립니다.
-    const matchCompareModalEl = document.getElementById('matchCompareModal');
-    if (lastMatchCompareArgs && matchCompareModalEl && matchCompareModalEl.style.display === 'flex') {
+    if (currentView === 'match') {
+      if (matchCenterDetailArgs) openMatchDetail(...matchCenterDetailArgs);
+      else renderLinkedFixtureSummary();
+      renderMatchCenterIdentity();
       mcRerendering = true;
-      try { openMatchCompareModal(...lastMatchCompareArgs); } finally { mcRerendering = false; }
+      try { setMatchCenterTab(matchCenterTab,false,true); } finally { mcRerendering = false; }
     }
 
     const otherTeamModal = document.getElementById('otherTeamModal');
@@ -26821,7 +26972,7 @@
   // SHEET_MODAL_IDS에 있는 모달은 폭 720px 이하에서 화면 아래에 붙는 시트가 되고,
   // 헤더(또는 맨 위 손잡이 영역)를 아래로 끌어 닫을 수 있습니다. 데스크톱 폭은 기존 가운데 모달 그대로입니다.
   const SHEET_MODAL_IDS = ['postponedMatchesModal', 'fullRecordModal', 'statModal', 'playerModal', 'squadPlayerModal',
-    'matchDetailModal', 'matchCompareModal', 'otherTeamModal', 'archiveTeamModal', 'matchdayPopupModal', 'iosGuideModal', 'moreSheetModal',
+    'otherTeamModal', 'archiveTeamModal', 'matchdayPopupModal', 'iosGuideModal', 'moreSheetModal',
     'disclaimerModal', 'newsPopupModal', 'noticeSheetModal'];
   function isSheetViewport() { return !!(window.matchMedia && window.matchMedia('(max-width: 720px)').matches); }
   function isSheetMode(modal) { return !!modal && modal.classList.contains('sheet-modal') && isSheetViewport(); }
@@ -27902,7 +28053,7 @@
 
     // 현재 화면 상태 → 해시 문자열(# 제외)
     function buildHash() {
-      if (activeMatchPath) return activeMatchPath;
+      if (currentView === 'match' && activeMatchPath) return matchCenterRoute();
       if (archiveMode) {
         return 'archive' + (archiveTab === 'weekly' || archiveTab === 'clubs' ? '/' + archiveTab : '');
       }
@@ -27943,7 +28094,7 @@
 
     // 구단 정보 안에서 탭만 바뀐 경우는 뒤로가기 기록을 쌓지 않고 덮어씁니다.
     function sameBase(a, b) {
-      if (a.split('?')[0] === b.split('?')[0] && /^rounds(?:\/|\?|$)/.test(a)) return true;
+      if (a.split('?')[0] === b.split('?')[0] && (/^rounds(?:\/|\?|$)/.test(a) || isMatchCenterPath(a))) return true;
       const pa = a.split('/'), pb = b.split('/');
       if (pa[0] === pb[0] && (pa[0] === 'stats' || pa[0] === 'predict')) return true;
       return (pa[0] === 'club' || pa[0] === 'coach') && pa[0] === pb[0] && pa[1] === pb[1];
@@ -27951,7 +28102,7 @@
 
     function writeUrl(hash, replace) {
       const url = location.pathname + location.search + (hash ? '#/' + hash : '');
-      try { history[replace ? 'replaceState' : 'pushState']({ matchOverlay: !replace && hash.startsWith('match/'), ...(hash.startsWith('player/') && desktopPlayerOrigin ? {playerOrigin:desktopPlayerOrigin} : {}), ...(hash.startsWith('coach/') && coachProfileOrigin ? {coachOrigin:coachProfileOrigin} : {}) }, '', url); } catch (e) { return; }
+      try { history[replace ? 'replaceState' : 'pushState']({ ...(isMatchCenterPath(hash) && matchCenterOrigin ? {matchOrigin:matchCenterOrigin} : {}), ...(hash.startsWith('player/') && desktopPlayerOrigin ? {playerOrigin:desktopPlayerOrigin} : {}), ...(hash.startsWith('coach/') && coachProfileOrigin ? {coachOrigin:coachProfileOrigin} : {}) }, '', url); } catch (e) { return; }
       lastHash = hash;
     }
 
@@ -27973,24 +28124,7 @@
 
     syncChitekoArticlePath=()=>sync();
     syncCoachProfilePath=()=>sync();
-    let roundOverlayOrigin;
-    syncMatchPath = closing => {
-      if (applying) return;
-      if (!closing) {
-        if (!normHash(location.hash).startsWith('match/')) {
-          roundOverlayOrigin = currentView === 'rounds' && !archiveMode
-            ? { hash: normHash(location.hash), top: window.scrollY } : null;
-        }
-        sync();
-        return;
-      }
-      const path = normHash(location.hash);
-      const leagueMatch = path.startsWith('match/');
-      const cupMatch = /^cup\/[^/]+\/match\/[^/]+$/.test(path);
-      if (!leagueMatch && !cupMatch) return;
-      if (leagueMatch && history.state?.matchOverlay) history.back();
-      else { writeUrl(buildHash(), true); recordAnalyticsScreen(); }
-    };
+    syncMatchPath = closing => { if (!applying) { if (closing) { writeUrl(buildHash(),true); recordAnalyticsScreen(); } else sync(); } };
 
     // 해시 → 화면 상태
     function applyRoute() {
@@ -27999,8 +28133,8 @@
       const head = parts[0] || '';
       applying = true;
       try {
-        if (matchCompareFromFixture) closeMatchCompareModal(false);
-        if (activeMatchPath) dismissLinkedFixtureForNavigation();
+        if (currentView === 'match') dismissLinkedFixtureForNavigation();
+        if (isMatchCenterPath(path)) matchCenterOrigin = history.state?.matchOrigin || null;
         if (head === 'archive') {
           const tab = (parts[1] === 'weekly' || parts[1] === 'clubs') ? parts[1] : 'main';
           if (archiveMode) setArchiveTab(tab);
@@ -28034,18 +28168,18 @@
           showView('rounds');
         } else if (head === 'match') {
           const match = findLinkedFixture(parts.slice(1));
-          if (history.state?.matchOverlay && currentView === 'rounds' && !archiveMode) {
-            roundOverlayOrigin = { hash: lastHash, top: window.scrollY };
+          if (match) {
+            currentRoundKey = match.roundKey;
+            openLinkedFixture(match);
+            setMatchCenterTab(new URLSearchParams(query).get('tab') || 'details');
           } else {
-            if (match) {
-              currentRoundKey = match.roundKey;
-              currentRoundHalf = null;
-              roundViewMode = 'week';
-            }
             showView('rounds');
+            showToast(isKorean ? '경기를 찾을 수 없어 리그 일정을 열었어요.' : 'Match unavailable. Showing the league schedule.');
           }
-          if (match) openLinkedFixture(match, roundViewMode === 'month');
-          else showToast(isKorean ? '경기를 찾을 수 없어 리그 일정을 열었어요.' : 'Match unavailable. Showing the league schedule.');
+        } else if (head === 'friendly' && parts[1] === 'match') {
+          const match = clubFriendlyResults().find(m=>m.id===parts[2]);
+          if (match) { openFriendlyLinkedFixture(match); setMatchCenterTab(new URLSearchParams(query).get('tab') || 'details'); }
+          else { currentTeamInfoKey = REPORT_TEAM_EN; currentTeamInfoTab = 'results'; showView('squad'); }
         } else if (head === 'compare') {
           const a = findTeamBySlug(parts[1]), b = findTeamBySlug(parts[2]);
           if (a && b && a.nameEn !== b.nameEn) { teamCompareA = a.nameEn; teamCompareB = b.nameEn; }
@@ -28111,11 +28245,10 @@
         } else if (head === 'cup') {
           const cup = parts[1] && getDisplayCups().find(entry => entry.id === parts[1]);
           if (cup) cupSelectedId = cup.id;
-          showCupView();
           if (cup && parts.length === 4 && parts[2] === 'match') {
             const slug = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
             const hits = (cup.rounds || []).flatMap((round, index) => (round.matches || [])
-              .filter(match => match && [match.home, match.away].includes('Chizumulu United FC'))
+              .filter(match => match && match.home && match.away)
               .filter(match => {
                 const key = typeof match.id === 'string' && /^[a-zA-Z0-9._-]{1,128}$/.test(match.id)
                   ? match.id : 'r' + index + '-' + slug(match.home) + '-' + slug(match.away);
@@ -28124,11 +28257,12 @@
               .map(match => ({ round, match })));
             if (hits.length === 1) {
               openCupLinkedFixture(cup, hits[0].round, hits[0].match);
-              activeMatchPath = 'cup/' + encodeURIComponent(cup.id) + '/match/' + encodeURIComponent(parts[3]);
+              setMatchCenterTab(new URLSearchParams(query).get('tab') || 'details');
             } else {
+              showCupView();
               showToast(isKorean ? '해당 컵 경기를 찾을 수 없어요.' : 'Cup fixture unavailable.');
             }
-          }
+          } else showCupView();
         } else {
           showView(PATH_VIEW[head] || 'rank');
         }
@@ -28156,18 +28290,8 @@
     function onNav() {
       const target = normHash(location.hash);
       if (target === lastHash) return; // popstate + hashchange 중복 방지
-      if (currentView === 'rounds' && lastHash.startsWith('match/') && target === roundOverlayOrigin?.hash) {
-        if (matchCompareFromFixture) closeMatchCompareModal(false);
-        if (activeMatchPath) dismissLinkedFixtureForNavigation();
-        lastHash = target;
-        recordAnalyticsScreen();
-        const { top } = roundOverlayOrigin;
-        requestAnimationFrame(() => {
-          if (currentView === 'rounds' && !archiveMode && lastHash === target) window.scrollTo(0, top);
-        });
-        return;
-      }
-      const playerReturn = lastHash.startsWith('player/') && target === desktopPlayerOrigin?.hash
+      const playerReturn = isMatchCenterPath(lastHash) && target === matchCenterOrigin?.hash
+        ? matchCenterOrigin : lastHash.startsWith('player/') && target === desktopPlayerOrigin?.hash
         ? desktopPlayerOrigin : lastHash.startsWith('coach/') && target === coachProfileOrigin?.hash ? coachProfileOrigin : null;
       applyRoute();
       if (playerReturn) {
@@ -28265,7 +28389,7 @@
 (function () {
   // 하단 고정 '닫기' 버튼을 붙일 시트들 (모바일 폭에서만 보임). 목록형/히어로형/자체 버튼이 있는 시트는 제외.
   var SHEET_FOOT_IDS = ['postponedMatchesModal', 'fullRecordModal', 'statModal', 'playerModal',
-    'matchDetailModal', 'matchCompareModal', 'otherTeamModal', 'archiveTeamModal', 'iosGuideModal'];
+    'otherTeamModal', 'archiveTeamModal', 'iosGuideModal'];
 
   function addSheetFoot(modal) {
     var content = modal.querySelector('.modal-content');
@@ -28423,7 +28547,7 @@
   var POPUP_POLL_MS = 700;       // 모달이 열려 있으면 이 간격으로 다시 확인
   var POPUP_CLEAR_STREAK = 2;    // 모달 없음이 연속 이 횟수 확인돼야 띄움(팝업 → 다음 팝업 사이 틈 방지)
   var MODAL_IDS = ['disclaimerModal', 'newsPopupModal', 'matchdayPopupModal', 'iosGuideModal',
-                   'moreSheetModal', 'noticeSheetModal', 'matchDetailModal', 'matchCompareModal',
+                   'moreSheetModal', 'noticeSheetModal',
                    'otherTeamModal', 'archiveTeamModal', 'playerModal', 'squadPlayerModal',
                    'statModal', 'fullRecordModal', 'postponedMatchesModal', 'venueMapModal'];
   var bar = document.getElementById('mTabbar');

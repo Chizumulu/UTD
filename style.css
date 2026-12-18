@@ -20684,41 +20684,6 @@ button.match-status:focus-visible {
   outline-offset: 2px;
 }
 
-/* 월별 일정은 경기 행 전체에서 경기 정보를 열고 PC에는 전적 비교를 함께 둡니다. */
-.rmd-fixture-row { position: relative; isolation: isolate; }
-.rmd-fixture-link { position: absolute; inset: 0; z-index: 1; color: var(--color-brand-text); text-decoration: none; }
-.rmd-fixture-link > span {
-  position: absolute;
-  inset-inline-end: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: var(--fs-xl);
-  line-height: 1;
-}
-.rmd-fixture-link:focus-visible {
-  outline: 2px solid var(--color-brand-text);
-  outline-offset: -3px;
-  border-radius: var(--radius-xs);
-}
-@media (hover: hover) {
-  .rmd-fixture-link:hover { background: rgba(var(--color-tint-rgb), .04); }
-}
-.rmd-fixture-row .rmd-end { padding-inline-end: 16px; }
-.rmd-fixture-row .rmd-btn { position: relative; z-index: 2; }
-
-@container rmdlist (min-width: 960px) {
-  .rmd-fixture-row {
-    grid-template-columns: 64px 124px minmax(0, 1fr) minmax(100px, max-content) minmax(0, 1fr) 130px;
-  }
-}
-
-@media (max-width: 720px) {
-  .rmd-fixture-row { grid-template-areas: "meta meta meta" "home mid away"; }
-  .rmd-fixture-row .rmd-end { display: none; }
-  .rmd-fixture-row .rmd-meta { padding-inline-end: 16px; }
-  .rmd-fixture-link > span { top: 14px; transform: none; }
-}
-
 /* Compact fixture summaries share the modal with the full match lineup. */
 #matchDetailModal > .match-detail-modal-content:has(.linked-fixture-info):not(:has(.cup-match-lineup)) {
   max-width: 620px;
@@ -23473,6 +23438,151 @@ button.match-status:focus-visible {
  #playerProfileView.is-coach-profile .dpp-stat-strip strong{font-size:clamp(18px,5.7vw,25px)}
  #playerProfileView.is-coach-profile .dpp-stat-strip span{font-size:11px}
  #playerProfileView.is-coach-profile .dpp-card .dpp-table{font-size:12px}
+}
+
+/* Match center: ordinary document content, never a fixed overlay or modal sheet. */
+#matchCenterView { min-width: 0; width: 100%; padding-bottom: 24px; }
+#matchCenterView .match-center-header { background: var(--color-surface); border: 1px solid var(--color-border-light); border-radius: 14px; overflow: hidden; margin-bottom: 14px; }
+#matchCenterView .match-center-toolbar { display: grid; grid-template-columns: 1fr minmax(0,2fr) 1fr; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--color-border-light); }
+#matchCenterView .match-center-toolbar h1 { font-size: var(--fs-lg); text-align: center; margin: 0; line-height: 1.3; }
+#matchCenterView .match-center-back { justify-self: start; }
+#matchCenterView #matchDetailShareBtn { justify-self: end; }
+#matchCenterView .match-center-identity { text-align: center; padding: 16px 20px; }
+#matchCenterView .match-center-competition { font-size: var(--fs-sm); font-weight: 700; color: var(--color-text-muted); margin-bottom: 12px; }
+#matchCenterView .match-center-scoreboard { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: clamp(8px,3vw,32px); max-width: 720px; margin: auto; }
+#matchCenterView .match-center-scoreboard > strong { font-size: clamp(24px,5vw,44px); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#matchCenterView .match-center-team { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
+#matchCenterView .match-center-team .team-logo, #matchCenterView .match-center-crest-fallback { width: clamp(44px,8vw,76px); height: clamp(44px,8vw,76px); object-fit: contain; }
+#matchCenterView .match-center-crest-fallback { display: grid; place-items: center; background: var(--color-bg-stripe); border-radius: 50%; }
+#matchCenterView .match-center-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border-top: 1px solid var(--color-border-light); }
+#matchCenterView .match-center-tabs button { appearance: none; background: transparent; color: var(--color-text-muted); border: 0; border-bottom: 3px solid transparent; font: inherit; font-weight: 700; min-height: 48px; padding: 10px 4px; cursor: pointer; overflow-wrap: anywhere; }
+#matchCenterView .match-center-tabs button[aria-selected="true"] { color: var(--color-text-darkest); border-bottom-color: var(--color-brand-text); background: var(--color-bg-stripe); }
+#matchCenterView .match-center-tabs button:focus-visible { outline: 2px solid var(--color-brand-text); outline-offset: -3px; }
+#matchCenterView .match-center-panel { position: static; width: 100%; min-width: 0; height: auto; }
+#matchCenterView .match-center-panel > .modal-content { position: static; display: block; width: 100%; min-width: 0; max-width: none; height: auto; max-height: none; overflow: visible; margin: 0; padding: 0; box-shadow: none; transform: none; animation: none; border: 1px solid var(--color-border-light); border-radius: 14px; }
+#matchCenterView .match-center-panel-title { margin: 0; padding: 14px 16px 4px; color: var(--color-text-darkest); font-size: var(--fs-md); text-align: center; overflow-wrap: anywhere; }
+#matchCenterView .match-center-panel .modal-body { height: auto; max-height: none; overflow: visible; padding: clamp(12px,2vw,24px); min-width: 0; }
+#matchCenterView[data-tab="details"]:has(#matchDetailBody .fixture-info-hero) #matchCenterIdentity .fixture-info-hero { display: none; }
+#matchCenterView #matchCenterIdentity .fixture-info-hero { max-width: 760px; margin-inline: auto; }
+#matchCenterView #matchCompareBody > .mc-vs { display: none; }
+#matchCenterView[data-tab="h2h"] #matchCompareBody > .mc-broadcast-board,
+#matchCenterView[data-tab="h2h"] #matchCompareBody > .mc-six-banner,
+#matchCenterView[data-tab="h2h"] #matchCompareBody > .cup-match-prediction,
+#matchCenterView[data-tab="h2h"] #matchCompareBody .mc-col-ai,
+#matchCenterView[data-tab="h2h"] #matchCompareBody .match-center-limited-compare,
+#matchCenterView[data-tab="compare"] #matchCompareBody .mc-compare-meet { display: none; }
+#matchCenterView #matchCompareBody .mc-broadcast-records { display: block; }
+#matchCenterView #matchCompareBody .mc-col-ai { position: static; width: 100%; }
+#matchCenterView #matchCompareBody .mc-col-meet { width: 100%; }
+@media(max-width: 720px) {
+  #matchCenterView .match-center-toolbar { padding: 10px; }
+  #matchCenterView .match-center-identity { padding: 12px 8px; }
+  #matchCenterView .match-center-team { font-size: var(--fs-sm); }
+  #matchCenterView .match-center-tabs button { font-size: var(--fs-sm); min-height: 44px; }
+  #matchCenterView .match-center-panel .modal-body { padding: 10px; }
+  #matchCenterView .match-center-panel > .modal-content { border-radius: 10px; }
+}
+
+
+/* A single status-aware Match Center entry replaces preview/compare/detail
+   controls. Independent goals and highlight actions retain their styling. */
+.rmd-row:not(.rmd-tv) > .rmd-end > .rmd-match-center-btn {
+  flex: 0 1 auto; width: auto; min-width: 96px; max-width: 140px;
+  padding-inline: 8px; white-space: normal; text-align: center;
+}
+.rmd-row:not(.rmd-tv) > .rmd-end:has(.rmd-match-center-btn) { flex-wrap: wrap; }
+.rmd-match-center-btn { text-decoration: none; }
+a.ti-next-match-compare-btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+@container rmdlist (min-width: 960px) {
+  .rmd-row:not(.rmd-tv):has(> .rmd-end > .rmd-match-center-btn:only-child) {
+    grid-template-columns: 64px 124px minmax(0, 1fr) minmax(100px, max-content) minmax(0, 1fr) 130px;
+  }
+}
+
+/* Match details are no longer a viewport-sized modal. The content width
+   (after the app sidebar and card padding) determines the pitch dimensions.
+   Keep the original colours, horizontal pitch, team panel and right records;
+   stack the two sections when their usable content width is insufficient. */
+@media (min-width: 721px) {
+  #matchCenterView #matchDetailBody { display: block; container: match-detail-content / inline-size; }
+  #matchCenterView #matchDetailBody > .cup-match-lineup { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  #matchCenterView #matchDetailBody:has(> .match-detail-layout) {
+    display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+  }
+  #matchCenterView #matchDetailBody .match-detail-layout {
+    display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 18px; min-width: 0;
+  }
+  #matchCenterView #matchDetailBody .match-detail-left,
+  #matchCenterView #matchDetailBody .match-detail-right { grid-area: auto; min-width: 0; max-width: 100%; }
+  #matchCenterView #matchDetailBody .match-detail-left { container: match-detail-lineup / inline-size; }
+  #matchCenterView #matchDetailBody .lineup-formation-tag,
+  #matchCenterView #matchDetailBody .match-assist-summary { align-self: flex-start; }
+  #matchCenterView #matchDetailBody > .mcenter,
+  #matchCenterView #matchDetailBody > .cup-match-lineup > .mcenter { order: 1; min-width: 0; }
+  #matchCenterView #matchDetailBody .lineup-board {
+    --team-panel-width: clamp(150px, 30cqw, 270px);
+    --ph: min(calc(96dvh - 128px), calc((100cqw - var(--team-panel-width) - 20px) / 1.2));
+    grid-template-columns: var(--team-panel-width) minmax(0, 1fr);
+    grid-template-rows: var(--ph);
+    width: min(100%, calc(var(--team-panel-width) + 20px + var(--ph) * 1.2));
+    max-width: 100%;
+    margin-inline: auto;
+  }
+  #matchCenterView #matchDetailBody .lineup-field {
+    width: 100%; height: auto; max-width: 100%; aspect-ratio: 1.2 / 1;
+  }
+  @container match-detail-content (min-width: 940px) {
+    #matchCenterView #matchDetailBody .match-detail-layout {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+  }
+}
+
+/* Chizumulu match highlights: independent, click-to-play full-width
+   video inside the Details tab. Existing schedule highlight links remain. */
+#matchCenterView .match-center-highlight {
+  display: grid; gap: 10px; width: min(100%, 600px); min-width: 0;
+  margin: 0 auto; padding: 12px clamp(10px,2vw,24px) 8px;
+}
+#matchCenterView .match-center-highlight[hidden] { display: none; }
+#matchCenterView .match-highlight-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+#matchCenterView .match-highlight-head h3 { font-size: var(--fs-lg); margin: 0; }
+#matchCenterView .match-highlight-external { text-decoration: none; min-height: 34px; }
+#matchCenterView .match-highlight-player {
+  position: relative; aspect-ratio: 16 / 9; width: 100%; min-width: 0; border-radius: 12px; overflow: hidden;
+  background: var(--color-navy-deep); color: #fff;
+}
+#matchCenterView .match-highlight-player iframe {
+  width: 100%; height: 100%; display: block; border: 0;
+}
+#matchCenterView .match-highlight-play,
+#matchCenterView .match-highlight-link {
+  appearance: none; border: 0; color: #fff; background: transparent;
+  position: relative; width: 100%; height: 100%; min-height: 0; display: flex;
+  flex-direction: column; align-items: center; justify-content: center; gap: 9px;
+  font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+}
+#matchCenterView .match-highlight-play img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  opacity: .70;
+}
+#matchCenterView .match-highlight-play img[hidden] { display: none; }
+#matchCenterView .match-highlight-play::after {
+  content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 25%, rgba(0,0,0,.52));
+  pointer-events: none;
+}
+#matchCenterView .match-highlight-play-icon {
+  position: relative; z-index: 1; width: 60px; height: 60px; display: grid; place-items: center;
+  border-radius: 50%; color: #fff; background: #e60000; box-shadow: 0 3px 15px rgba(0,0,0,.35);
+}
+#matchCenterView .match-highlight-play-label { position: relative; z-index: 1; text-shadow: 0 1px 4px #000; }
+#matchCenterView .match-highlight-play:focus-visible,
+#matchCenterView .match-highlight-link:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+@media (max-width: 720px) {
+  #matchCenterView .match-highlight-head h3 { font-size: var(--fs-md); }
+  #matchCenterView .match-highlight-play-icon { width: 48px; height: 48px; }
 }
 
 /* Player record season selector: uses existing profile palette, independent of coach filters. */

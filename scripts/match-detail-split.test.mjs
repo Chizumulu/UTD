@@ -23,7 +23,7 @@ test('match detail renderers isolated with common coordinates, translations and 
  assert.ok(app.includes('return window.__utdMatchDetail.layout(lineup, rightHtml)'));
  assert.ok(app.includes('renderLinkedFixtureSummary(false, failed)'));
  assert.ok(app.includes("typeof window.__utdMatchDetail?.layout !== 'function' || !clubDetailCssReady.has('matchdetail')"));
- assert.match(app,/setActiveMatchPath\(findOurLineupMatch\(roundKey,lineup\)\)/);
+ assert.match(app,/setActiveMatchPath\(fixture \? \{\.\.\.fixture,roundKey\} : null\)/);
  const before=await minifyJs(source),after=await minifyJs(app);
  const savings=gzipSync(before).length-gzipSync(after).length;
  assert.ok(savings>0);

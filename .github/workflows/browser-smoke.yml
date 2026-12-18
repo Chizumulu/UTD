@@ -71,6 +71,9 @@ jobs:
         env:
           SITE_URL: http://127.0.0.1:8080/UTD/
         run: node automation/live-engine/browser-replay.mjs
+      - name: Verify match center routing and three-tab navigation (PR only)
+        if: github.event_name == 'pull_request'
+        run: node scripts/match-center-browser.mjs http://127.0.0.1:8080/UTD/ smoke-results/match-center
       - name: Run desktop and mobile smoke tests
         env:
           SITE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:8080/UTD/' || 'https://chizumulu.github.io/UTD/' }}

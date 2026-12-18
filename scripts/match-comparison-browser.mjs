@@ -8,24 +8,27 @@ const notices=[['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc
 async function watchNotices(page) {
   for (const [selector, button] of notices) {
     const notice = page.locator(selector);
-    await page.addLocatorHandler(notice, () => notice.locator(button).evaluate(element => element.click()));
+    await page.addLocatorHandler(notice, () => page.evaluate(({selector,button}) => document.querySelector(selector)?.querySelector(button)?.click(), {selector,button}));
   }
 }
 async function dismiss(page){
   for(let i=0;i<4;i++){
     for(const [modal,button] of notices){
       const root=page.locator(modal);
-      if(await root.isVisible()) await root.locator(button).evaluate(element => element.click());
+      if(await root.isVisible()) await page.evaluate(({modal,button}) => document.querySelector(modal)?.querySelector(button)?.click(), {modal,button});
     }
     await page.waitForTimeout(250);
   }
 }
 async function unobscured(page){
   for(const [selector] of notices) assert.equal(await page.locator(selector).isVisible(),false,'Notice covers comparison: '+selector);
-  assert.ok(await page.locator('#matchCompareModal .match-compare-modal-content').evaluate(el=>{
+  const content=page.locator('#matchCompareModal .match-compare-modal-content');
+  if(await page.locator('#matchCenterView').count()) await page.locator('#matchCompareBody .mc-info').scrollIntoViewIfNeeded();
+  assert.ok(await content.evaluate(el=>{
     const r=el.getBoundingClientRect();
     const x=Math.min(innerWidth-2,Math.max(2,r.left+r.width/2));
-    const y=Math.min(innerHeight-2,Math.max(2,r.top+20));
+    const top=Math.max(100,r.top+20), bottom=Math.min(innerHeight-80,r.bottom-2);
+    const y=document.getElementById('matchCenterView')?(top+bottom)/2:Math.min(innerHeight-2,Math.max(2,r.top+20));
     return el.contains(document.elementFromPoint(x,y));
   }),'Comparison modal is not topmost');
 }
@@ -80,7 +83,10 @@ async function openFixture(page, competition, preferred=null) {
       openCupLinkedFixture(cup,cup.rounds[m.ri],cup.rounds[m.ri].matches[m.mi]);
     }
   },{kind:competition,m:fixture});
-  await page.locator('#matchDetailBody [data-fixture-action="compare"]').click();
+  // The pinned before version still uses the legacy popup; do not wait
+  // for a tab that only exists in the new match center.
+  if(await page.locator('#matchCenterView').count()) await page.locator('#matchCenterCompareTab').click();
+  else await page.locator('#matchDetailBody [data-fixture-action="compare"]').click();
   return fixture;
 }
 
@@ -201,7 +207,7 @@ try {
         const fixture=await openFixture(page,competition,baselineFixture?.key);
         const modal = page.locator('#matchCompareModal');
         await modal.waitFor();
-        await modal.locator('.mc-broadcast-records').waitFor({state:'visible'});
+        await modal.locator('.mc-broadcast-board').waitFor({state:'visible'});
         await page.evaluate(()=>document.fonts.ready);
         await dismiss(page);
         await unobscured(page);
@@ -291,10 +297,14 @@ try {
         // Mobile lower content is below the fold. Capture it at its real
         // scroll position, and capture the end of records as a second view.
         const records=modal.locator('.mc-broadcast-records');
-        await records.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+        if(await records.isVisible()) await records.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
         await unobscured(page);
         await modal.screenshot({path:name+'-lower.png',animations:'disabled'});
-        await records.evaluate(el=>el.scrollIntoView({block:'end',behavior:'instant'}));
+        if(version==='after'&&await page.locator('#matchCenterH2hTab').count()) {
+          await page.locator('#matchCenterH2hTab').click();
+          await modal.locator('.mc-compare-meet').waitFor({state:'visible'});
+        }
+        if(await records.isVisible()) await records.evaluate(el=>el.scrollIntoView({block:'end',behavior:'instant'}));
         await unobscured(page);
         await modal.screenshot({path:name+'-history.png',animations:'disabled'});
         console.log('Unobscured comparison capture '+competition+' '+width+' '+version);
@@ -304,7 +314,9 @@ try {
   }
   // External-opponent cup preview: actual fixture, dedicated mobile and desktop check.
   for(const width of [320,390,1440]){
-    const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block'});
+    const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'});
+    // Match other fixed-clock browser cases: close real notices without animation timers.
+    await watchNotices(page);
     await page.clock.setFixedTime(new Date('2026-12-15T06:00:00Z'));
     await page.route('https://api.open-meteo.com/**',route=>route.abort());
     await page.goto(afterUrl,{waitUntil:'domcontentloaded'});
@@ -317,6 +329,7 @@ try {
       const f=matchCompareCupFixture(cup.id,ri,mi);
       openMatchCompareModal(f.home,f.homeKo,f.away,f.awayKo,null,null,{cupVenue:'neutral',cupFixture:f});
     });
+    await page.locator('#matchCenterCompareTab').click();
     const panel=page.locator('#matchCompareModal .cup-match-prediction');
     await panel.waitFor({state:'visible'});
     assert.equal(await panel.locator('.mc-ai-prob-label').count(),5);
@@ -471,6 +484,7 @@ try {
     // A failed optional renderer must not block the fixture modal.
     await page.evaluate(()=>closeMatchDetail());
     await detail.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>!isMatchCenterPath(location.hash.replace(/^#\/?/,'')));
     await page.evaluate(()=>{ window.__savedCupDetailRenderer = cupFinishedDetailHtml; cupFinishedDetailHtml = () => { throw new Error('Synthetic optional lineup rendering failure'); }; });
     try {
       await cupDetail.click();
@@ -507,8 +521,8 @@ try {
       await dismiss(page);
       await unobscured(page);
       await modal.screenshot({path:`compare-results/${competition}-${width}-${language}-dark.png`, animations:'disabled'});
-      await modal.locator('.close-btn').click();
-      await page.locator('#matchDetailModal .close-btn').click();
+      await page.locator('#matchCenterView .match-center-back').click();
+      await page.waitForFunction(()=>!isMatchCenterPath(location.hash.replace(/^#\/?/,'')));
     }
     await page.close();
   }
@@ -555,7 +569,8 @@ try {
     await page.evaluate(m=>openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,m.roundKey),scenario);
     await page.waitForFunction(()=>document.querySelector('[data-match-forecast]')?.textContent==='24°C · Clear');
     assert.equal(forecasts,beforeCompare,'Comparison should reuse existing forecast cache');
-    await page.locator('#matchCompareModal .close-btn').click();
+    await page.locator('#matchCenterView .match-center-back').click();
+    await page.waitForFunction(()=>!isMatchCenterPath(location.hash.replace(/^#\/?/,'')));
   }else console.log('Selected venue has no coordinates; forecast cache not applicable');
   const kickoff=await page.evaluate(({date,time})=>kickoffUTCMillis(date,time),{date:testDate,time:testTime});
   await page.clock.setFixedTime(new Date(kickoff+20*60000));

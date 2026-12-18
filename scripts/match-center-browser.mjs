@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {mkdirSync} from 'node:fs';
+const base=process.argv[2] || process.env.BASE_URL || 'http://127.0.0.1:8124/';
+const out=process.argv[3] || '/tmp/match-center-results';
+mkdirSync(out,{recursive:true});
+const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{ });
+const noticeSelectors=[['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close']];
+const fixtures=()=>{
+ const league=Object.keys(matchLineups).map(key=>{const m=findOurLineupMatch(key,matchLineups[key]);return m?{kind:'league',m:{...m,roundKey:key}}:null}).find(Boolean);
+ const upcoming=allRoundKeysIncludingScheduled().flatMap(key=>buildRoundMatches(key).map(m=>({...m,roundKey:key}))).find(m=>!m.isBye&&!m.movedToWeek&&!m.postponed&&!Number.isInteger(m.homeScore)&&m.homeEn&&m.awayEn);
+ const cups=getDisplayCups().flatMap(cup=>cup.rounds.flatMap((round,ri)=>round.matches.map((m,mi)=>({cupId:cup.id,ri,mi,m})))).filter(x=>x.m&&x.m.home&&x.m.away&&[x.m.home,x.m.away].includes('Chizumulu United FC'));
+ const fa=cups.find(x=>x.cupId==='faCup2627'&&Number.isInteger(x.m.homeScore));
+ const mmb=cups.find(x=>x.cupId==='mmbelwaCup'&&!x.m.postponed);
+ const friendly=clubFriendlyResults()[0];
+ return [league,upcoming&&{kind:'upcoming',m:upcoming},fa&&{kind:'cup',...fa},mmb&&{kind:'cup',...mmb},friendly&&{kind:'friendly',m:friendly}].filter(Boolean);
+};
+async function dismiss(page){for(const [s,b] of noticeSelectors){const loc=page.locator(s);if(await loc.isVisible())await loc.locator(b).evaluate(e=>e.click());}}
+async function check(page,tab){
+ await page.locator('#matchCenterView').waitFor({state:'visible'});
+ await page.locator('#matchCenterView [aria-selected="true"][data-match-center-tab="'+tab+'"]').waitFor();
+ // Check the loaded content rather than just the optional renderer's placeholder.
+ await page.waitForFunction(tab=>{
+  const panel=document.getElementById(tab==='details'?'matchDetailBody':'matchCompareBody');
+  return panel?.children.length && !panel.hasAttribute('aria-busy') && !panel.querySelector('[aria-busy="true"]');
+ },tab);
+ await page.evaluate(()=>document.fonts.ready);
+ assert.equal(await page.locator('#matchCenterView .modal-overlay').count(),0);
+ assert.equal(await page.locator('#matchCenterView').evaluate(e=>getComputedStyle(e).position==='fixed'),false);
+ const geometry=await page.locator('#matchCenterView').evaluate(e=>{
+  const bounds=e.getBoundingClientRect();
+  const offenders=[...e.querySelectorAll('*')].filter(n=>{
+   const r=n.getBoundingClientRect(),style=getComputedStyle(n);
+   return r.width>0&&r.height>0&&style.visibility!=='hidden'&&(r.right>bounds.right+2||r.left<bounds.left-2);
+  }).slice(0,16).map(n=>{
+   const r=n.getBoundingClientRect();return {element:n.tagName,id:n.id,cls:String(n.className?.baseVal??n.className),left:Math.round(r.left),right:Math.round(r.right)};
+  });
+  return {viewport:innerWidth,tab:e.dataset.tab,route:location.hash,clientWidth:e.clientWidth,scrollWidth:e.scrollWidth,offenders};
+ });
+ if(geometry.scrollWidth>geometry.clientWidth+2){
+  await page.screenshot({path:out+'/overflow-'+geometry.viewport+'-'+tab+'.png',fullPage:true,animations:'disabled'});
+ }
+ assert.ok(geometry.scrollWidth<=geometry.clientWidth+2,'Match center horizontal overflow '+JSON.stringify(geometry));
+ if(tab==='details'&&await page.locator('#matchDetailBody .lineup-board').count()){
+  const pitch=await page.locator('#matchDetailBody .lineup-field').first().evaluate(el=>{
+   const r=el.getBoundingClientRect(),board=el.closest('.lineup-board').getBoundingClientRect();
+   return {width:r.width,height:r.height,within:r.left>=board.left-2&&r.right<=board.right+2,ratio:r.width/r.height};
+  });
+  assert.ok(pitch.width>0&&pitch.height>0&&pitch.within,'Lineup field clipped '+JSON.stringify(pitch));
+  if(geometry.viewport>=721)assert.ok(Math.abs(pitch.ratio-1.2)<0.04,'Desktop pitch ratio changed '+JSON.stringify(pitch));
+ }
+ assert.equal(await page.locator('#rankView').isVisible(),false);
+ assert.equal(await page.locator('#matchDetailModal').isVisible(),tab==='details');
+ assert.equal(await page.locator('#matchCompareModal').isVisible(),tab!=='details');
+ assert.equal(await page.locator('#matchCenterIdentity').innerText().then(x=>x.length>3),true);
+}
+try{
+ for(const profile of [{width:390,height:844,lang:'ko',theme:'light'},{width:1440,height:900,lang:'ko',theme:'light'},{width:360,height:780,lang:'en',theme:'dark'},{width:768,height:1024,lang:'ny',theme:'light'}]){
+  const context=await browser.newContext({viewport:{width:profile.width,height:profile.height},colorScheme:profile.theme,reducedMotion:'reduce',serviceWorkers:'block'});
+  await context.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  for(const [selector,button] of noticeSelectors){
+   const notice=page.locator(selector);
+   await page.addLocatorHandler(notice,()=>notice.locator(button).evaluate(e=>e.click()));
+  }
+  await page.goto(new URL('?lang='+profile.lang,base).href,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.querySelector('#mainMiniTableBody')?.children.length>0);
+  await dismiss(page); if(profile.theme==='dark')await page.evaluate(()=>applyTheme('dark'));
+  const rows=await page.evaluate(fixtures);assert.equal(rows.length,5,'Missing fixture case');
+  for(const [i,f] of rows.entries()){
+   // Exercise the actual entry controls returned by the shared card renderers,
+   // in both league list configurations and all cup/friendly variants.
+   const entry=await page.evaluate(({kind,m,cupId,ri,mi})=>{
+    const container=document.createElement('div');container.id='test-fixture-card';document.body.append(container);
+    if(kind==='cup'){
+     const c=getDisplayCups().find(x=>x.id===cupId),r=c.rounds[ri];
+     container.innerHTML=cupMatchCardHtml({r,m:r.matches[mi]},c.nameEn,c);
+    }else if(kind==='friendly'){
+     const record=clubFriendlyResults().find(x=>x.id===m.id);
+     container.innerHTML=cupMatchCardHtml({r:{labelKo:'친선경기',labelEn:'Friendly',matches:[record]},m:record},'Friendly',null,true);
+    }else {
+     for(const openRows of [false,true]){
+      const row=makeRoundRowTools(container,{openRows}).buildRow({...m,__rk:m.roundKey});
+      if(row.querySelectorAll('[data-match-center-entry]').length!==1||row.querySelector('.rmd-pvbtn,.rmd-fixture-link,.rmd-btn:not([data-match-center-entry])'))throw Error('Duplicate league entry');
+     }
+     container.append(makeRoundRowTools(container,{openRows:true}).buildRow({...m,__rk:m.roundKey}));
+    }
+    const entries=container.querySelectorAll('[data-match-center-entry]');
+    const result={count:entries.length,text:entries[0]?.textContent,duplicate:!!container.querySelector('.rmd-pvbtn,.rmd-fixture-link,.rmd-btn:not([data-match-center-entry])')};
+    entries[0]?.click();container.remove();return result;
+   },f);
+   assert.equal(entry.count,1);assert.ok(entry.text);assert.equal(entry.duplicate,false);
+   await check(page,'details');
+   await page.waitForFunction(()=>document.querySelector('#matchCenterIdentity')?.textContent.length>5);
+   const detailRoute=await page.evaluate(()=>location.hash.split('?')[0]);assert.match(detailRoute,/^#\/(?:match\/|cup\/[^/]+\/match\/|friendly\/match\/)/);
+   await page.locator('#matchCenterH2hTab').click();await check(page,'h2h');
+   await page.waitForFunction(()=>document.getElementById('matchCompareBody').children.length&&!document.getElementById('matchCompareBody').hasAttribute('aria-busy'));
+   assert.ok(await page.locator('#matchCompareBody .mc-compare-meet').isVisible());
+   await page.locator('#matchCenterCompareTab').click();await check(page,'compare');
+   assert.equal(await page.locator('#matchCompareBody .mc-compare-meet').isVisible(),false);
+   assert.ok(await page.locator('#matchCompareBody :is(.mc-broadcast-board,.match-center-limited-compare)').first().isVisible());
+   assert.equal(await page.evaluate(()=>location.hash),detailRoute+'?tab=compare');
+   await page.reload({waitUntil:'domcontentloaded'});await dismiss(page);await check(page,'compare');
+   await page.waitForFunction(()=>document.getElementById('matchCompareBody').children.length&&!document.getElementById('matchCompareBody').hasAttribute('aria-busy'));
+   await page.screenshot({path:`${out}/${profile.width}-${profile.lang}-${i}-compare.png`,animations:'disabled'});
+   await page.locator('#matchCenterDetailsTab').click();await check(page,'details');
+   await page.waitForFunction(()=>document.getElementById('matchDetailBody').children.length&&!document.getElementById('matchDetailBody').hasAttribute('aria-busy'));
+   await page.screenshot({path:`${out}/${profile.width}-${profile.lang}-${i}-detail.png`,animations:'disabled'});
+   await page.locator('#matchCenterView .match-center-back').click();await page.locator('#matchCenterView').waitFor({state:'hidden'});
+   await page.waitForFunction(()=>!isMatchCenterPath(location.hash.replace(/^#\/?/,'')));
+  }
+  // Existing links must identify an actual Chizumulu match, never every
+  // fixture in its round. Test the timestamped link and in-page player.
+  const videos=await page.evaluate(()=>Object.entries(matchHighlights).map(([roundKey,url])=>{
+   const candidates=buildRoundMatches(roundKey).map(m=>({...m,roundKey})).filter(m=>matchCenterHighlightLink(m)===url);
+   return {roundKey,url,matches:candidates};
+  }));
+  assert.ok(videos.length>0);
+  for(const v of videos)assert.equal(v.matches.length,1,'Ambiguous recorded highlight: '+v.roundKey);
+  const video=videos.find(v=>/[?&](t|start)=/.test(v.url)) || videos[0];
+  const expected=await page.evaluate(v=>matchCenterHighlightSource(v.url),video);
+  await page.evaluate(m=>openLinkedFixture(m),video.matches[0]);
+  await check(page,'details');
+  const highlight=page.locator('#matchCenterHighlight');
+  await highlight.waitFor({state:'visible'});
+  assert.equal(await highlight.locator('iframe').count(),0,'No player before click');
+  assert.equal(await highlight.locator('.match-highlight-external').getAttribute('href'),expected.url);
+  const media=await highlight.locator('.match-highlight-player').evaluate(n=>({w:n.clientWidth,h:n.clientHeight,inside:n.scrollWidth<=n.clientWidth+1}));
+  assert.ok(media.inside&&media.w>=200&&media.w<=600&&Math.abs(media.w/media.h-16/9)<0.04,'Highlight aspect ratio '+JSON.stringify(media));
+  await highlight.locator('.match-highlight-play').click();
+  const iframe=highlight.locator('iframe');await iframe.waitFor({state:'visible'});
+  const playerUrl=new URL(await iframe.getAttribute('src'));
+  assert.equal(playerUrl.hostname,'www.youtube-nocookie.com');
+  assert.equal(playerUrl.pathname,'/embed/'+expected.id);
+  assert.equal(Number(playerUrl.searchParams.get('start')||0),expected.start);
+  await page.locator('#matchCenterH2hTab').click();await check(page,'h2h');
+  assert.equal(await highlight.isVisible(),false);
+  assert.equal(await highlight.locator('iframe').count(),0,'Player stopped when leaving details');
+  await page.locator('#matchCenterDetailsTab').click();await check(page,'details');
+  assert.ok(await highlight.locator('.match-highlight-play').isVisible(),'Reopening details starts with a preview');
+  const other=await page.evaluate(v=>buildRoundMatches(v.roundKey).map(m=>({...m,roundKey:v.roundKey})).find(m=>!m.isBye&&!m.movedToWeek&&m.homeEn&&m.awayEn&&!isMyTeamName(m.homeEn,m.homeKo)&&!isMyTeamName(m.awayEn,m.awayKo)),video);
+  assert.ok(other);
+  await page.evaluate(m=>openLinkedFixture(m),other);
+  await check(page,'details');assert.equal(await highlight.isVisible(),false,'Other clubs must not show Chizumulu videos');
+  await page.locator('#matchCenterView .match-center-back').click();
+  await page.locator('#matchCenterView').waitFor({state:'hidden'});
+  assert.deepEqual(errors,[]);console.log('PASS',profile.width,profile.lang,profile.theme);
+  await context.close();
+ }
+}finally{await browser.close();}

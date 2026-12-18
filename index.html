@@ -34,7 +34,7 @@
      data.js 버전까지 전부 이 객체 하나에서만 나옵니다 — 다른 곳은 고칠 필요 없습니다. -->
 <script>
   window.ASSET_VERSIONS = {
-    style: '086',
+    style: '087',
     data: '024',
     app: '100',
     chitekoNews: '074',
@@ -1630,6 +1630,33 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
 </div>
 <section id="playerProfileView" style="display:none;" aria-labelledby="dpp-player-name"></section>
+<section id="matchCenterView" style="display:none;" aria-labelledby="matchCenterTitle" data-tab="details">
+  <header class="match-center-header">
+    <div class="match-center-toolbar">
+      <button type="button" class="rmd-act-btn match-center-back lbl" onclick="closeMatchDetail()" data-ko="‹ 뒤로" data-en="‹ Back">‹ 뒤로</button>
+      <h1 id="matchCenterTitle" class="lbl" data-ko="경기센터" data-en="Match center">경기센터</h1>
+      <button type="button" class="rmd-act-btn lbl" id="matchDetailShareBtn" onclick="shareOpenFixture()" data-en="Share" data-ko="공유" style="display:none">공유</button>
+    </div>
+    <div id="matchCenterIdentity" class="match-center-identity"></div>
+    <div class="match-center-tabs" role="tablist" aria-label="Match center">
+      <button type="button" id="matchCenterDetailsTab" role="tab" aria-selected="true" aria-controls="matchDetailModal" data-match-center-tab="details" data-ko="상세보기" data-en="Details" class="lbl" onclick="setMatchCenterTab('details')">상세보기</button>
+      <button type="button" id="matchCenterH2hTab" role="tab" aria-selected="false" aria-controls="matchCompareModal" data-match-center-tab="h2h" data-ko="전적 비교" data-en="Head-to-head" class="lbl" onclick="setMatchCenterTab('h2h')" tabindex="-1">전적 비교</button>
+      <button type="button" id="matchCenterCompareTab" role="tab" aria-selected="false" aria-controls="matchCompareModal" data-match-center-tab="compare" data-ko="경기 비교" data-en="Match comparison" class="lbl" onclick="setMatchCenterTab('compare')" tabindex="-1">경기 비교</button>
+    </div>
+  </header>
+  <div id="matchDetailModal" class="match-center-panel" role="tabpanel" aria-labelledby="matchCenterDetailsTab" style="display:none;">
+    <div class="modal-content match-detail-modal-content">
+      <h2 id="matchDetailTitle" class="match-center-panel-title"></h2>
+      <section id="matchCenterHighlight" class="match-center-highlight" aria-labelledby="matchCenterHighlightTitle" hidden></section>
+      <div class="modal-body match-detail-modal-body" id="matchDetailBody"></div>
+    </div>
+  </div>
+  <div id="matchCompareModal" class="match-center-panel" role="tabpanel" aria-labelledby="matchCenterH2hTab" style="display:none;">
+    <div class="modal-content match-compare-modal-content">
+      <div class="modal-body match-compare-modal-body" id="matchCompareBody"></div>
+    </div>
+  </div>
+</section>
 <div id="roundsView" style="display:none;">
   <div class="round-controls">
     <div class="round-mode-bar">
@@ -2317,28 +2344,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
   </div>
 </div>
-
-<div id="matchDetailModal" class="modal-overlay" style="display: none;">
-  <div class="modal-content match-detail-modal-content">
-    <div class="modal-header">
-      <h2 id="matchDetailTitle"></h2>
-      <button type="button" class="rmd-act-btn lbl" id="matchDetailShareBtn" onclick="shareOpenFixture()" data-en="Share" data-ko="공유" style="display:none">공유</button>
-      <button class="close-btn" onclick="closeMatchDetail()">&times;</button>
-    </div>
-    <div class="modal-body match-detail-modal-body" id="matchDetailBody"></div>
-  </div>
-</div>
-
-<div id="matchCompareModal" class="modal-overlay" style="display: none;">
-  <div class="modal-content match-compare-modal-content">
-    <div class="modal-header">
-      <h2 class="lbl" data-en="Team Comparison" data-ko="전적 비교">전적 비교</h2>
-      <button class="close-btn" onclick="closeMatchCompareModal()">&times;</button>
-    </div>
-    <div class="modal-body match-compare-modal-body" id="matchCompareBody"></div>
-  </div>
-</div>
-
 
 <div id="otherTeamModal" class="modal-overlay" style="display: none;">
   <div class="modal-content other-team-modal-content">
@@ -3290,7 +3295,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script>
   document.write('<script src="data.js?v=' + window.ASSET_VERSIONS.data + '"><\/script>');
   document.write('<script src="app.js?v=' + window.ASSET_VERSIONS.app + '"><\/script>');
-  document.write('<script src="lang-ny.js?v=004"><\/script>');
+  document.write('<script src="lang-ny.js?v=005"><\/script>');
   document.write('<script src="a11y.js?v=' + window.ASSET_VERSIONS.a11y + '"><\/script>');
 </script>
 </body>

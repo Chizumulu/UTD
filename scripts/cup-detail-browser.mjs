@@ -151,7 +151,8 @@ try {
         assert.match(await substitution.locator('.mcenter-in .mcenter-name').innerText(),lang === 'ko' ? /해리/ : /Harry/i);
         assert.match(await substitution.locator('.mcenter-out .mcenter-name').innerText(),lang === 'ko' ? /다니엘/ : /Daniel/i);
         if (cupDimensions) {
-          await modal.locator('.close-btn').click();
+          await page.locator('#matchCenterView .match-center-back').click();
+          await page.waitForFunction(()=>!isMatchCenterPath(location.hash.replace(/^#\/?/,'')));
           await modal.waitFor({state:'hidden'});
           await page.evaluate(() => openMatchDetail('round19', 18));
           await modal.locator('[data-lineup-mode="pitch"]').click();

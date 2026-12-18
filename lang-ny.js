@@ -265,7 +265,7 @@
     // --- 메뉴 / 탭 ---
     'Main': 'Tsamba Lalikulu', 'Club Info': 'Za Gulu', 'League Ranking': 'Udindo mu Ligi',
     'Weekly Standings': 'Udindo wa Sabata', 'Weekly Report': 'Lipoti la Sabata', 'Top Scorers': 'Osewera Opambana Zigoli',
-    'Team Compare': 'Kuyerekeza Matimu', 'Team Comparison': 'Kuyerekeza Matimu', 'Match Projections': 'Zoneneratu za Masewera',
+    'Team Compare': 'Kuyerekeza Matimu', 'Team Comparison': 'Kuyerekeza Matimu', 'Match center': 'Likulu la masewera', 'Match comparison': 'Kuyerekeza masewera', '‹ Back': '‹ Bwererani', 'Match Projections': 'Zoneneratu za Masewera',
     'League Schedule': 'Ndandanda ya Ligi', 'League Records': 'Zolemba za Ligi', 'Postponed Matches': 'Masewera Osinthidwa',
     'Cup': 'Chikho', 'Community': 'Gulu la Anthu', 'Club Venues': 'Mabwalo a Magulu', 'Squad': 'Osewera',
     'Chizumulu United FC': 'Chizumulu United FC', 'Table': 'Tebulo', 'Results': 'Zotsatira', 'Report': 'Lipoti', 'Record': 'Mbiri',
