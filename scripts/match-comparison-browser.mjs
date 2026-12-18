@@ -314,7 +314,8 @@ try {
   }
   // External-opponent cup preview: actual fixture, dedicated mobile and desktop check.
   for(const width of [320,390,1440]){
-    const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block'});
+    const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'});
+    // Match other fixed-clock browser cases: close real notices without animation timers.
     await watchNotices(page);
     await page.clock.setFixedTime(new Date('2026-12-15T06:00:00Z'));
     await page.route('https://api.open-meteo.com/**',route=>route.abort());
