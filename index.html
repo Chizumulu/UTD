@@ -2601,7 +2601,7 @@ document.addEventListener('DOMContentLoaded',function () {
  const pcNav=sidebar.querySelector('#viewToggleFade');if(pcNav)pcNav.after(pc);else if(pcHost)pcHost.append(pc);
  q('.ue-search').onclick=()=>openMoreSheet(q('.ue-search'));
  q('.ue-inbox').onclick=()=>open(q('.ue-inbox'));
- q('.ue-news').onclick=()=>openReportOrChitekoNews();
+ q('.ue-news').onclick=()=>openChitekoNews();
  q('.ue-week').onclick=()=>showView('rank');
  for(const b of header.querySelectorAll('[data-ue-cup]'))b.onclick=()=>nmcOpenCup(b.dataset.ueCup);
  const chooser=make('dialog','utd-editorial-inbox');document.body.append(chooser);
@@ -2946,7 +2946,7 @@ document.addEventListener('DOMContentLoaded',function(){
   add('mmbelwaCup','음벨와컵','M’mbelwa Cup',()=>nmcOpenCup('mmbelwaCup'));
   add('cup','컵대회','Cup competitions',()=>nmcOpenCup('faCup2627'));
   add('archive','지난 시즌','Previous season',()=>openSeasonArchive());
-  add('news','치테코 뉴스','Chiteko News',()=>openReportOrChitekoNews());
+  add('news','치테코 뉴스','Chiteko News',()=>openChitekoNews());
   return rows;
  };
  const baseRecommend=recommendedMoreSearchEntries;
@@ -3005,7 +3005,7 @@ document.addEventListener('DOMContentLoaded',function(){
  const mq=matchMedia('(min-width:1200px)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const ko=()=>typeof isKorean==='boolean'?isKorean:document.documentElement.dataset.lang!=='en';
  const active=()=>mq.matches&&!document.body.classList.contains('season-archive')&&(document.body.dataset.view||'rank')==='rank'&&rank.style.display!=='none';
- more.onclick=()=>openReportOrChitekoNews();
+ more.onclick=()=>openChitekoNews();
  let lastNews='',lastCups='',selectionKey='',selectedAt=0,rows=[],featured=[],current=0,shownId='',timer=0,animation=null,resizeFrame=0;
  const DELAY=6000;
  const textFor=a=>ko()?a.ko?.title:a.en?.title;
