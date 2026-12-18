@@ -15,7 +15,7 @@ const dec5Baseline=src=>{
  });
  assert.equal(count,1);return out;
 };
-const source=unplayedMmbelwaSource(readFileSync('data.js','utf8'));
+const source=unplayedMmbelwaSource(readFileSync('data.js','utf8'),{historicalDraw:true});
 const now=Date.parse('2026-12-06T18:00:00Z');
 const report=(overrides={},text="NRFA M'mbelwa Cup\nChizumulu United FC 2-0 Chintheche United FC",id='1001')=>({
  rawUpdateId:id,sourceTimestamp:'2026-12-06T16:00:00Z',latestObservation:{text},

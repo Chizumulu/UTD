@@ -7,7 +7,7 @@ import {runIntegratedPreview,filterCupItems,initialPreviewState} from './integra
 import {probeMmbelwaPreview,summarizeCupEvidence} from './worker-preview-probe.mjs';
 import {monitorCron,KEY,assess} from '../health-monitor/health.mjs';
 import {unplayedMmbelwaSource} from './synthetic-unplayed.mjs';
-const liveSource=readFileSync('data.js','utf8'),source=unplayedMmbelwaSource(liveSource),cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
+const liveSource=readFileSync('data.js','utf8'),source=unplayedMmbelwaSource(liveSource,{historicalDraw:true}),cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
 const chi='mmbelwa-r1-14',early=Date.parse('2026-12-05T10:00:00Z'),late=Date.parse('2026-12-05T16:00:00Z');
 const own='Chizumulu United FC',other='Chintheche United FC';
 const edit=(src,id,values)=>{

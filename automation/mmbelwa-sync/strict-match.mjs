@@ -25,6 +25,9 @@ function shootout(value){
  const p=value.split(':').map(Number);
  return p.every(score)&&p[0]!==p[1]?p:null;
 }
+// Only an explicitly pending draw may contain an exact TBD participant.
+// It is not a registered team, and must never match an incoming result.
+export const isPendingDrawSlot=(fixture,side)=>fixture.drawPending===true && String(fixture[side]??'').trim()==='TBD' && !fixture[side+'WinnerOf'];
 export function indexFixtures(cup,registry=buildTeamRegistry()){
  if(cup?.id!=='mmbelwaCup'||!Array.isArray(cup.rounds))throw Error('Expected Mmbelwa Cup');
  if(registry.collisions.length)throw Error('Ambiguous team aliases');
@@ -45,7 +48,7 @@ export function indexFixtures(cup,registry=buildTeamRegistry()){
   const sides=['home','away'].map(side=>{
    const ref=f[side+'WinnerOf'];
    const direct=registry.resolve(f[side]);
-   if(!ref){if(!direct)throw Error('Unregistered fixture team: '+f[side]);return direct.id;}
+   if(!ref){if(isPendingDrawSlot(f,side))return null;if(!direct)throw Error('Unregistered fixture team: '+f[side]);return direct.id;}
    const prev=resolve(ref);
    if(!prev.winner)return null;
    if(direct&&direct.id!==prev.winner)return null; // Isolate this unresolved slot, not the unrelated fixtures.
@@ -55,7 +58,7 @@ export function indexFixtures(cup,registry=buildTeamRegistry()){
   let winner=null;
   // Only previously stored results may resolve slots. Never trust an incoming
   // batch, a guessed participant, or a drawn score without valid penalties.
-  if(sides.every(Boolean)&&!f.postponed&&!f.forfeit&&!f.cancelled&&!f.canceled&&!special(f.resultType)&&!special(f.status)&&(!present(f.status)||storedFinalStatuses.has(f.status))&&(id!=='mmbelwa-playoff-r1'||f.drawConfirmed===true) ){
+  if(sides.every(Boolean)&&f.drawPending!==true&&!f.postponed&&!f.forfeit&&!f.cancelled&&!f.canceled&&!special(f.resultType)&&!special(f.status)&&(!present(f.status)||storedFinalStatuses.has(f.status))&&(id!=='mmbelwa-playoff-r1'||f.drawConfirmed===true) ){
    if(!present(f.homeScore)&&!present(f.awayScore)&&!present(f.pso)&&['home','away'].includes(f.winnerSide)) winner=sides[f.winnerSide==='home'?0:1];
    else if(score(f.homeScore)&&score(f.awayScore)){
    const p=shootout(f.pso);
@@ -87,7 +90,7 @@ export function matchMmbelwa(items,cup,{dateRecoveries}={}){
    if(!h||!a||h.id===a.id){hold('unknown_ambiguous_or_same_team');continue;}
    const round=roundKey(m.roundText);
    if(!round){hold('missing_or_unverified_round');continue;}
-   const candidates=fixtures.filter(f=>f.round===round&&f.homeId&&f.awayId&&(
+   const candidates=fixtures.filter(f=>f.round===round&&f.fixture.drawPending!==true&&f.homeId&&f.awayId&&(
     f.homeId===h.id&&f.awayId===a.id||f.homeId===a.id&&f.awayId===h.id));
    if(candidates.length!==1){hold(candidates.length?'ambiguous_fixture':'no_resolved_fixture');continue;}
    const f=candidates[0],reversed=f.homeId!==h.id;

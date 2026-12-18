@@ -1,6 +1,6 @@
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {buildTeamRegistry} from './team-registry.mjs';
-import {roundKey} from './strict-match.mjs';
+import {roundKey,isPendingDrawSlot} from './strict-match.mjs';
 import {planMmbelwaChanges} from './plan-changes.mjs';
 
 const SIDES=['home','away'];
@@ -77,6 +77,7 @@ export function planAdvancement(cup,{baseline=cup,blockedFixtureIds=[]}={}){
   for(const side of SIDES){
    const ref=f[side+'WinnerOf'],direct=registry.resolve(f[side]);
    if(!present(ref)){
+    if(isPendingDrawSlot(f,side))continue;
     if(!direct)problems.push({side,reason:'unregistered_direct_team'});
     else ids[side]=direct.id;
     continue;
@@ -123,7 +124,7 @@ export function planAdvancement(cup,{baseline=cup,blockedFixtureIds=[]}={}){
    Object.assign(row,p.changes);proposals.push(p);
    statusByLink.set(f.id+':'+p.side,{from:p.from,to:p.to,side:p.side,status:'proposed',teamId:p.teamId});
   }
-  if(!ids.home||!ids.away)continue;
+  if(f.drawPending===true||!ids.home||!ids.away)continue;
   // The inferred playoff fixture needs separately confirmed draw evidence.
   // This flag is a provisional local contract, not an API-provided override.
   if(f.id==='mmbelwa-playoff-r1'&&f.drawConfirmed!==true){
