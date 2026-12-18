@@ -10,6 +10,7 @@ const records=[];
 const profiles=[
  ['mobile-ko',390,844,'ko','light'],
  ['mobile-en-dark',360,780,'en','dark'],
+ ['mobile-narrow-en',320,740,'en','light'],
  ['tablet-ny',768,1024,'ny','light'],
  ['compact-pc',1024,820,'ny','dark'],
  ['wide-pc-ko',1440,900,'ko','light'],
@@ -118,7 +119,18 @@ try{
     assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),true);
     assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
     assert.equal(await b.p.locator('.ue-strip').isVisible(),true);
+    assert.equal(await b.p.locator('.ue-season-ended').isVisible(),true);
     assert.equal(await b.p.locator('.ue-news').isVisible(),true);
+    assert.equal(await b.p.locator('.ue-season-ended').innerText(),(lang==='ko'?'시즌 종료':lang==='ny'?'Nyengo yatha':'Season ended'));
+    const archiveHeader=await b.p.evaluate(()=>{
+     const label=document.querySelector('.ue-season span:first-child'),status=document.querySelector('.ue-season-ended'),news=document.querySelector('.ue-news');
+     const l=label.getBoundingClientRect(),s=status.getBoundingClientRect(),n=news.getBoundingClientRect();
+     return {name:label.textContent,overflow:label.scrollWidth>label.clientWidth+1||label.scrollHeight>label.clientHeight+1,headerBounds:l.left>=0&&l.right<=innerWidth+1,leftOfNews:s.right<=n.left+1};
+    });
+    assert.equal(archiveHeader.name,(lang==='ko'?'음벨와 노던 리전 풋볼 리그':"M'mbelwa Northern Region Football League")+' · 25/26');
+    assert.equal(archiveHeader.overflow,false,'historical league label must not truncate');
+    assert.equal(archiveHeader.headerBounds,true);
+    assert.equal(archiveHeader.leftOfNews,true);
     assert.equal(await b.p.locator('.ue-week').isVisible(),false);
     for(const cup of await b.p.locator('[data-ue-cup]').all())assert.equal(await cup.isVisible(),false);
     assert.match(await b.p.locator('.ue-season').innerText(),/25\/26/);
@@ -159,6 +171,7 @@ try{
     assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),true);
     assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
     assert.equal(await b.p.locator('.ue-strip').isVisible(),true);
+    assert.equal(await b.p.locator('.ue-season-ended').isVisible(),false);
     assert.match(await b.p.locator('.ue-season').innerText(),/26\/27/);
     assert.equal(await b.p.locator('#mTabbar [data-view="rank"]').isVisible(),true);
     assert.equal(await b.p.locator('#mTabbar [data-archive-tab="main"]').isVisible(),false);
