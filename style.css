@@ -23585,6 +23585,19 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   #matchCenterView .match-highlight-play-icon { width: 48px; height: 48px; }
 }
 
-/* Player record season selector: uses existing profile palette, independent of coach filters. */
-#playerProfileView .dpp-season-select{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin:0 0 12px;color:var(--color-text-secondary);font-size:var(--fs-sm)}
-#playerProfileView .dpp-season-select select{min-height:44px;max-width:100%;padding:7px 12px;border:1px solid var(--color-border-chip);border-radius:8px;background:var(--color-surface);color:var(--color-text-darkest);font:inherit;font-weight:750}
+/* Player season control: integrated with the four-metric card, not a floating filter. */
+#playerProfileView .dpp-season-card{background:var(--color-surface);border:1px solid var(--color-border-chip);border-top:0;border-radius:0 0 12px 12px;box-shadow:var(--card-shadow);margin:0 0 12px;overflow:hidden}
+#playerProfileView .dpp-season-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;border-bottom:1px solid var(--color-border-chip)}
+#playerProfileView .dpp-season-scope{min-width:0;color:var(--color-text-secondary);font-size:var(--fs-sm);font-weight:750;line-height:1.3}
+#playerProfileView .dpp-season-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:0 0 auto;gap:3px;padding:3px;border:1px solid var(--color-border-chip);border-radius:9px;background:var(--color-bg-btn-hover)}
+#playerProfileView .dpp-season-switch button{min-height:36px;min-width:92px;padding:5px 12px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--color-text-muted);font:inherit;font-size:var(--fs-sm);font-weight:750;line-height:1;white-space:nowrap;cursor:pointer}
+#playerProfileView .dpp-season-switch button[aria-pressed=true]{background:var(--color-surface);border-color:var(--color-border-chip);color:var(--color-brand-text);box-shadow:0 1px 4px rgba(0,0,0,.09)}
+#playerProfileView .dpp-season-switch button:hover:not([aria-pressed=true]){color:var(--color-brand-text)}
+#playerProfileView .dpp-season-switch button:focus-visible{outline:2px solid var(--color-brand-text);outline-offset:1px}
+#playerProfileView .dpp-season-fixed{font-size:var(--fs-sm);font-weight:750;color:var(--color-brand-text);white-space:nowrap}
+#playerProfileView .dpp-season-card .dpp-stat-strip{margin:0;border:0;border-radius:0;box-shadow:none}
+@media(max-width:720px){
+ #playerProfileView .dpp-season-header{gap:8px;padding:8px 10px}
+ #playerProfileView .dpp-season-switch button{min-width:72px;min-height:44px;padding:4px 8px;font-size:13px}
+ #playerProfileView .dpp-season-scope{font-size:12px}
+}
