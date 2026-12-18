@@ -5605,6 +5605,10 @@
         </div>
         <dl class="match-center-meta"><div><dt class="lbl" data-ko="경기일시" data-en="Kickoff">${isKorean?'경기일시':'Kickoff'}</dt>${kickoff}</div><div><dt class="lbl" data-ko="경기장" data-en="Venue">${isKorean?'경기장':'Venue'}</dt><dd>${escapeHtml(venueName)}${venueLabel ? ' · ' + venueLabel : ''}</dd></div></dl>
       </div>`;
+    // A live result can arrive while the comparison panel is already open.
+    if (matchCompareWeatherHidden(el.querySelector('[data-match-status]')?.dataset.matchStatus)) {
+      document.querySelector('#matchCompareBody .match-center-weather')?.remove();
+    }
   }
   // Round-based highlight links belong to Chizumulu's actual completed
   // fixture, not every match in the same round or a rescheduled placeholder.
@@ -5674,8 +5678,29 @@
     const externalKo = source.id ? 'YouTube에서 보기' : '외부 영상 열기';
     const externalEn = source.id ? 'Watch on YouTube' : 'Open external video';
     section.innerHTML = `
+      <h3 id="matchCenterHighlightTitle" class="match-highlight-title">
+        <button type="button" class="match-highlight-toggle" aria-expanded="false" aria-controls="matchCenterHighlightContent">
+          <span class="match-highlight-toggle-icon" aria-hidden="true">▶</span>
+          <span class="lbl" data-ko="경기 하이라이트" data-en="Match highlights">${heading}</span>
+          <span class="match-highlight-toggle-action lbl" data-ko="영상 보기" data-en="Show video">${isKorean ? '영상 보기' : 'Show video'}</span>
+          <span class="match-highlight-chevron" aria-hidden="true"></span>
+        </button>
+      </h3>
+      <div id="matchCenterHighlightContent" class="match-highlight-content" hidden></div>`;
+    const toggle = section.querySelector('.match-highlight-toggle');
+    const content = section.querySelector('.match-highlight-content');
+    const action = toggle.querySelector('.match-highlight-toggle-action');
+    toggle.addEventListener('click', () => {
+      const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+      toggle.setAttribute('aria-expanded', String(expanded));
+      content.hidden = !expanded;
+      action.dataset.ko = expanded ? '접기' : '영상 보기';
+      action.dataset.en = expanded ? 'Collapse' : 'Show video';
+      action.textContent = isKorean ? action.dataset.ko : action.dataset.en;
+      // Removing the iframe stops playback and prevents background audio.
+      if (!expanded) { content.replaceChildren(); return; }
+      content.innerHTML = `
       <div class="match-highlight-head">
-        <h3 id="matchCenterHighlightTitle" class="lbl" data-ko="경기 하이라이트" data-en="Match highlights">${heading}</h3>
         <a class="rmd-act-btn rmd-act-hl match-highlight-external lbl" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer" data-ko="${externalKo}" data-en="${externalEn}">${isKorean ? externalKo : externalEn}</a>
       </div>
       ${source.id ? `<div class="match-highlight-player">
@@ -5685,7 +5710,7 @@
           <span class="match-highlight-play-label lbl" data-ko="하이라이트 재생" data-en="Play highlights">${isKorean ? '하이라이트 재생' : 'Play highlights'}</span>
         </button>
       </div>` : `<a class="match-highlight-player match-highlight-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer"><span class="match-highlight-play-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span class="lbl" data-ko="외부에서 하이라이트 보기" data-en="Watch highlights externally">${isKorean ? '외부에서 하이라이트 보기' : 'Watch highlights externally'}</span></a>`}`;
-    const play = section.querySelector('.match-highlight-play');
+    const play = content.querySelector('.match-highlight-play');
     if (!play) return;
     play.querySelector('img')?.addEventListener('error',event=>{event.currentTarget.hidden=true;},{once:true});
     play.addEventListener('click',()=>{
@@ -5699,6 +5724,7 @@
       trackUtdAction('utd_highlight_click','youtube');
       player.focus();
     },{once:true});
+    });
   }
 
   function matchCenterComparisonArgs() {
@@ -23491,9 +23517,9 @@
     pcRows.forEach(row => row.items.sort((a, b) => a.x - b.x));   // 같은 줄 안에서는 왼쪽→오른쪽
     // 카드 폭(%)과 높이(%)를 먼저 정하고, 맨 위/아래 카드가 경기장 밖으로 나가지 않도록 줄 위치를 잡습니다.
     const pcLeagueCardW = pcRows.length >= 6 ? 10.5 : pcRows.length === 5 ? 12.5 : 16;
-    // Cup capture uses the reference league 4-2-3-1 card scale as its maximum.
-    // Calculate positions from the actual smaller width so cards never touch vertically.
-    const pcCardW = lineup.cupRecord ? Math.min(pcLeagueCardW, 12.5) : pcLeagueCardW;
+    // Give four-row cup formations larger cards, retaining the tighter five/six-row limits.
+    // Calculate positions from the actual width so rows stay separated and inside the pitch.
+    const pcCardW = lineup.cupRecord ? Math.min(pcLeagueCardW, 14.5) : pcLeagueCardW;
     const pcHalfH = pcCardW * 1.5 / 2;              // 경기장 1.2:1, 카드 4:5 비율 기준(높이% = 폭% × 1.5)
     const pcTop = pcHalfH + 2, pcBottom = 100 - pcHalfH - 2;
     const pcGap = pcRows.length > 1 ? Math.min(28, (pcBottom - pcTop) / (pcRows.length - 1)) : 0;
@@ -25192,6 +25218,10 @@
     return `<dd>${dateHtml}<span class="mc-info-sub mc-info-times"><time datetime="${date}T${cat}+02:00">${cat} CAT</time><time datetime="${kstDay}T${kst}+09:00">${nextDate}${kst} KST</time></span></dd>`;
   }
 
+  function matchCompareWeatherHidden(state) {
+    return ['finished', 'forfeit', 'result', 'result-pending', 'pending'].includes(state);
+  }
+
   function matchCompareInfoHtml(fixture, roundKey, venue, side) {
     const text = (ko, en) => isKorean ? ko : en;
     return `<section class="mc-info match-center-weather" aria-label="${text('경기 날씨', 'Match weather')}"><dl class="mc-info-grid">
@@ -25204,7 +25234,7 @@
     const value = body.querySelector('[data-match-forecast]');
     const state = matchCompareStatus(fixture, !!fixture.cupId);
     const kickoff = kickoffUTCMillis(fixture.kickoffDate, fixture.kickoffTime);
-    if (state !== 'upcoming' || !kickoff || kickoff <= Date.now() || !Number.isFinite(venue?.lat) || !Number.isFinite(venue?.lng)) return;
+    if (!value || state !== 'upcoming' || !kickoff || kickoff <= Date.now() || !Number.isFinite(venue?.lat) || !Number.isFinite(venue?.lng)) return;
     fetchKickoffWeather(venue.lat, venue.lng, fixture.kickoffDate, fixture.kickoffTime).then(weather => {
       if (!value.isConnected || !Number.isFinite(weather?.temp)) return;
       const condition = weatherCodeInfo(weather.code);
@@ -25303,8 +25333,11 @@
     const side = fixture ? matchCompareVenueSide(fixture) : 'unknown';
     const teamVenueTag = isHome => `<span class="mc-info-side">${isHome ? (isKorean ? '홈' : 'HOME') : (isKorean ? '원정' : 'AWAY')}</span>`;
     const hasSides = side === 'home' || side === 'away';
+    const headerStatus = document.querySelector('#matchCenterIdentity [data-match-status]')?.dataset.matchStatus;
+    const showWeather = fixture && !played && !matchCompareWeatherHidden(headerStatus) &&
+      !matchCompareWeatherHidden(matchCompareStatus(fixture, !!fixture.cupId));
     bodyEl.innerHTML = `
-      ${fixture ? matchCompareInfoHtml(fixture, roundKey, venue, side) : ''}
+      ${showWeather ? matchCompareInfoHtml(fixture, roundKey, venue, side) : ''}
       ${sixPointer ? `<div class="mc-six-banner"><span class="six-tag">${isKorean ? '6점짜리 경기' : '6-pointer'}</span><span class="mc-six-text">${sixNoteText(sixPointer)}</span></div>` : ''}
       <div class="mc-vs${played ? ' mc-vs-score' : ''}">${played ? `${played.homeScore} : ${played.awayScore}` : 'VS'}</div>
       <div class="mc-broadcast-board">
@@ -25363,7 +25396,7 @@
 
     const mcModalBox = document.querySelector('#matchCompareModal .match-compare-modal-content');
     if (mcModalBox) mcModalBox.classList.toggle('mc-modal-played', !showPrediction);
-    if (fixture) matchCompareForecast(bodyEl, fixture, venue);
+    if (showWeather) matchCompareForecast(bodyEl, fixture, venue);
     if (showPrediction) mcLoadTitleImpact(homeEn, awayEn);
   }
 

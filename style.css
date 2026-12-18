@@ -22875,8 +22875,9 @@ button.match-status:focus-visible {
 #matchCompareBody .mc-info-times time + time::before { content: '·'; margin-inline-end: 5px; }
 #matchCompareBody .mc-team-col:has(.mc-info-side) { position: relative; }
 #matchCompareBody .mc-info-side {
-  position: absolute;
-  inset-block-start: 6px;
+  /* Keep the venue badge in the team column's normal flow, above its crest. */
+  position: static;
+  flex: none;
   padding: 2px 4px;
   border: 1px solid var(--color-border-light);
   border-radius: 4px;
@@ -22904,7 +22905,7 @@ button.match-status:focus-visible {
     border-inline-start: 0;
   }
   #matchCompareBody .mc-info-weather dd { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; margin: 0; font-size: var(--fs-2xs); }
-  #matchCompareBody .mc-info-side { inset-block-start: 4px; }
+ 
 }
 
 /* Match comparison broadcast board */
@@ -23519,7 +23520,7 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   #matchCenterView #matchDetailBody > .mcenter,
   #matchCenterView #matchDetailBody > .cup-match-lineup > .mcenter { order: 1; min-width: 0; }
   #matchCenterView #matchDetailBody .lineup-board {
-    --team-panel-width: clamp(150px, 30cqw, 270px);
+    --team-panel-width: clamp(150px, 27cqw, 240px);
     --ph: min(calc(96dvh - 128px), calc((100cqw - var(--team-panel-width) - 20px) / 1.2));
     grid-template-columns: var(--team-panel-width) minmax(0, 1fr);
     grid-template-rows: var(--ph);
@@ -23532,22 +23533,34 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   }
   @container match-detail-content (min-width: 940px) {
     #matchCenterView #matchDetailBody .match-detail-layout {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr);
     }
   }
 }
 
-/* Chizumulu match highlights: independent, click-to-play full-width
-   video inside the Details tab. Existing schedule highlight links remain. */
+/* Match highlights: compact disclosure, with a click-to-play video only when expanded. */
 #matchCenterView .match-center-highlight {
-  display: grid; gap: 10px; width: min(100%, 600px); min-width: 0;
-  margin: 0 auto; padding: 12px clamp(10px,2vw,24px) 8px;
+  display: grid; gap: 8px; width: 100%; min-width: 0;
+  margin: 0; padding: 8px clamp(10px,2vw,24px);
 }
-#matchCenterView .match-center-highlight[hidden] { display: none; }
+#matchCenterView .match-center-highlight[hidden],
+#matchCenterView .match-highlight-content[hidden] { display: none; }
+#matchCenterView .match-highlight-title { margin: 0; font-size: var(--fs-md); }
+#matchCenterView .match-highlight-toggle {
+  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px;
+  padding: 8px 12px; border: 1px solid var(--color-border-light); border-radius: 9px;
+  background: var(--color-bg-stripe); color: var(--color-text-darkest);
+  font: inherit; font-weight: 700; text-align: start; cursor: pointer;
+}
+#matchCenterView .match-highlight-toggle-icon { color: #d71920; font-size: 14px; flex: none; }
+#matchCenterView .match-highlight-toggle-action { margin-inline-start: auto; color: var(--color-text-secondary); font-size: var(--fs-xs); }
+#matchCenterView .match-highlight-chevron { flex: none; width: 8px; height: 8px; border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor; transform: rotate(45deg); margin: 0 3px 4px; }
+#matchCenterView .match-highlight-toggle[aria-expanded="true"] .match-highlight-chevron { transform: rotate(225deg); margin-block: 4px 0; }
+#matchCenterView .match-highlight-toggle:focus-visible { outline: 2px solid var(--color-brand-text); outline-offset: 2px; }
+#matchCenterView .match-highlight-content { display: grid; gap: 8px; width: min(100%, 600px); margin-inline: auto; }
 #matchCenterView .match-highlight-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  display: flex; align-items: center; justify-content: flex-end; gap: 8px;
 }
-#matchCenterView .match-highlight-head h3 { font-size: var(--fs-lg); margin: 0; }
 #matchCenterView .match-highlight-external { text-decoration: none; min-height: 34px; }
 #matchCenterView .match-highlight-player {
   position: relative; aspect-ratio: 16 / 9; width: 100%; min-width: 0; border-radius: 12px; overflow: hidden;
@@ -23580,7 +23593,6 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
 #matchCenterView .match-highlight-play:focus-visible,
 #matchCenterView .match-highlight-link:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
 @media (max-width: 720px) {
-  #matchCenterView .match-highlight-head h3 { font-size: var(--fs-md); }
   #matchCenterView .match-highlight-play-icon { width: 48px; height: 48px; }
 }
 

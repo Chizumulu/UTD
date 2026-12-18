@@ -45,10 +45,16 @@ async function check(page,tab){
  if(tab==='details'&&await page.locator('#matchDetailBody .lineup-board').count()){
   const pitch=await page.locator('#matchDetailBody .lineup-field').first().evaluate(el=>{
    const r=el.getBoundingClientRect(),board=el.closest('.lineup-board').getBoundingClientRect();
-   return {width:r.width,height:r.height,within:r.left>=board.left-2&&r.right<=board.right+2,ratio:r.width/r.height};
+   const cards=[...el.querySelectorAll('.pp-slot')].map(card=>card.getBoundingClientRect());
+   const overlap=cards.some((a,i)=>cards.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1));
+   const clipped=cards.some(c=>c.left<r.left-1||c.right>r.right+1||c.top<r.top-1||c.bottom>r.bottom+1);
+   return {width:r.width,height:r.height,within:r.left>=board.left-2&&r.right<=board.right+2,ratio:r.width/r.height,overlap,clipped};
   });
   assert.ok(pitch.width>0&&pitch.height>0&&pitch.within,'Lineup field clipped '+JSON.stringify(pitch));
-  if(geometry.viewport>=721)assert.ok(Math.abs(pitch.ratio-1.2)<0.04,'Desktop pitch ratio changed '+JSON.stringify(pitch));
+  if(geometry.viewport>=721){
+   assert.ok(Math.abs(pitch.ratio-1.2)<0.04,'Desktop pitch ratio changed '+JSON.stringify(pitch));
+   assert.ok(!pitch.overlap&&!pitch.clipped,'Desktop player cards overlap or clip '+JSON.stringify(pitch));
+  }
  }
  assert.equal(await page.locator('#rankView').isVisible(),false);
  assert.equal(await page.locator('#matchDetailModal').isVisible(),tab==='details');
@@ -65,6 +71,26 @@ async function check(page,tab){
    assert.ok(panelWidth.hero>=panelWidth.root-70,'Desktop score header does not use available width '+JSON.stringify(panelWidth));
  }
  const identity=page.locator('#matchCenterIdentity');
+ if(tab!=='details'){
+  const status=await identity.locator('[data-match-status]').getAttribute('data-match-status');
+  const weather=page.locator('#matchCompareBody .match-center-weather');
+  if(['finished','forfeit','result-pending'].includes(status)){
+   assert.equal(await weather.count(),0,'Completed fixture must not allocate a weather card');
+   assert.equal(await page.locator('#matchCompareBody [data-match-forecast]').count(),0);
+  }
+  if(status==='upcoming'&&await page.locator('#matchCompareBody .mc-broadcast-board').count()){
+   assert.equal(await weather.count(),1,'Upcoming fixture retains weather');
+  }
+  if(tab==='compare'){
+   const overlaps=await page.locator('#matchCompareBody .mc-team-col').evaluateAll(cols=>cols.flatMap(col=>{
+    const badge=col.querySelector('.mc-info-side'),crest=col.querySelector('.mc-team-logo');
+    if(!badge||!crest)return [];
+    const b=badge.getBoundingClientRect(),c=crest.getBoundingClientRect();
+    return b.width&&c.width&&b.bottom>c.top+1&&b.top<c.bottom-1&&b.right>c.left+1&&b.left<c.right-1?[col.textContent.trim()]:[];
+   }));
+   assert.deepEqual(overlaps,[],'Home/away badge obscures the crest');
+  }
+ }
  assert.equal(await identity.locator('.fixture-info-hero').count(),1);
  assert.equal(await page.locator('#matchCenterView .fixture-info-hero').count(),1,'Only one scoreboard exists');
  assert.equal(await identity.locator('.fixture-info-side').count(),2);
@@ -164,7 +190,13 @@ try{
   await check(page,'details');
   const highlight=page.locator('#matchCenterHighlight');
   await highlight.waitFor({state:'visible'});
-  assert.equal(await highlight.locator('iframe').count(),0,'No player before click');
+  const toggle=highlight.locator('.match-highlight-toggle');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false','Highlights start collapsed');
+  assert.equal(await highlight.locator('.match-highlight-player').count(),0,'No thumbnail/player before expansion');
+  assert.ok(await highlight.evaluate(el=>el.getBoundingClientRect().height<=76),'Collapsed highlight must be compact');
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  assert.equal(await highlight.locator('iframe').count(),0,'No player before play click');
   assert.equal(await highlight.locator('.match-highlight-external').getAttribute('href'),expected.url);
   const media=await highlight.locator('.match-highlight-player').evaluate(n=>({w:n.clientWidth,h:n.clientHeight,inside:n.scrollWidth<=n.clientWidth+1}));
   assert.ok(media.inside&&media.w>=200&&media.w<=600&&Math.abs(media.w/media.h-16/9)<0.04,'Highlight aspect ratio '+JSON.stringify(media));
@@ -174,11 +206,19 @@ try{
   assert.equal(playerUrl.hostname,'www.youtube-nocookie.com');
   assert.equal(playerUrl.pathname,'/embed/'+expected.id);
   assert.equal(Number(playerUrl.searchParams.get('start')||0),expected.start);
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  assert.equal(await highlight.locator('iframe').count(),0,'Collapsing removes the playing iframe');
+  await toggle.click();
+  assert.ok(await highlight.locator('.match-highlight-play').isVisible(),'Reopening restores video preview');
+  await highlight.locator('.match-highlight-play').click();
+  await highlight.locator('iframe').waitFor({state:'visible'});
   await page.locator('#matchCenterH2hTab').click();await check(page,'h2h');
   assert.equal(await highlight.isVisible(),false);
   assert.equal(await highlight.locator('iframe').count(),0,'Player stopped when leaving details');
   await page.locator('#matchCenterDetailsTab').click();await check(page,'details');
-  assert.ok(await highlight.locator('.match-highlight-play').isVisible(),'Reopening details starts with a preview');
+  assert.equal(await highlight.locator('.match-highlight-toggle').getAttribute('aria-expanded'),'false','Returning to details starts collapsed');
+  assert.equal(await highlight.locator('.match-highlight-player').count(),0);
   const other=await page.evaluate(v=>buildRoundMatches(v.roundKey).map(m=>({...m,roundKey:v.roundKey})).find(m=>!m.isBye&&!m.movedToWeek&&m.homeEn&&m.awayEn&&!isMyTeamName(m.homeEn,m.homeKo)&&!isMyTeamName(m.awayEn,m.awayKo)),video);
   assert.ok(other);
   await page.evaluate(m=>openLinkedFixture(m),other);
