@@ -62,9 +62,25 @@ async function check(page,tab){
  const panelWidth=await page.locator('#matchCenterView').evaluate(root=>{
    const panel=root.querySelector(root.dataset.tab==='details'?'#matchDetailModal > .modal-content':'#matchCompareModal > .modal-content');
    const box=root.getBoundingClientRect(), content=panel.getBoundingClientRect(), side=document.querySelector('.app-sidebar').getBoundingClientRect();
-   return {viewport:innerWidth,root:box.width,panel:content.width,sidebarRight:side.right,rootLeft:box.left,rootRight:box.right,hero:root.querySelector('.fixture-info-hero').getBoundingClientRect().width};
+   const header=root.querySelector('.match-center-header').getBoundingClientRect();
+   const main=document.getElementById('mainContent').getBoundingClientRect();
+   return {viewport:innerWidth,root:box.width,panel:content.width,sidebarRight:side.right,rootLeft:box.left,rootRight:box.right,
+     hero:root.querySelector('.fixture-info-hero').getBoundingClientRect().width,
+     headerLeft:header.left,headerRight:header.right,panelLeft:content.left,panelRight:content.right,
+     mainLeft:main.left,mainRight:main.right,viewportRight:document.documentElement.clientWidth};
+
  });
  assert.ok(Math.abs(panelWidth.root-panelWidth.panel)<=2,'Legacy compact modal width remains '+JSON.stringify(panelWidth));
+ assert.ok(Math.abs(panelWidth.headerLeft-panelWidth.panelLeft)<=1&&Math.abs(panelWidth.headerRight-panelWidth.panelRight)<=1,'Header and active tab edges must align '+JSON.stringify(panelWidth));
+ if(panelWidth.viewport>=881){
+   assert.ok(panelWidth.rootLeft-panelWidth.sidebarRight>=24-1,'Missing desktop sidebar gutter '+JSON.stringify(panelWidth));
+   assert.ok(panelWidth.viewportRight-panelWidth.rootRight>=24-1,'Missing desktop right gutter '+JSON.stringify(panelWidth));
+   assert.ok(Math.abs(panelWidth.rootLeft-panelWidth.mainLeft-8)<=1&&Math.abs(panelWidth.mainRight-panelWidth.rootRight-16)<=1,'Desktop gutters changed '+JSON.stringify(panelWidth));
+ }else{
+   const inset=panelWidth.viewport<=600?3:2;
+   assert.ok(panelWidth.rootLeft>=10-1&&panelWidth.viewportRight-panelWidth.rootRight>=10-1,'Missing mobile gutters '+JSON.stringify(panelWidth));
+   assert.ok(Math.abs(panelWidth.rootLeft-panelWidth.mainLeft-inset)<=1&&Math.abs(panelWidth.mainRight-panelWidth.rootRight-inset)<=1,'Mobile gutters should be symmetric '+JSON.stringify(panelWidth));
+ }
  if(panelWidth.viewport>=1200){
    assert.ok(panelWidth.rootLeft>=panelWidth.sidebarRight-2,'Match content overlaps desktop navigation '+JSON.stringify(panelWidth));
    assert.ok(panelWidth.root>=Math.min(panelWidth.viewport-300,1360)-35,'Desktop content area too narrow '+JSON.stringify(panelWidth));
