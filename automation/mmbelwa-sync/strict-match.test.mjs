@@ -6,7 +6,7 @@ import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {TEAMS,normalizeName,buildTeamRegistry} from './team-registry.mjs';
 import {indexFixtures,matchMmbelwa,matchMmbelwaFromSource} from './strict-match.mjs';
 const liveSource=readFileSync('data.js','utf8');
-const source=unplayedMmbelwaSource(liveSource);
+const source=unplayedMmbelwaSource(liveSource,{historicalDraw:true});
 const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
 const registry=buildTeamRegistry();
 const fixtures=indexFixtures(cup);
@@ -141,4 +141,20 @@ test('multi-match API batch, schedule candidate and announcement stay read-only;
  assert.equal(out.mode,'read_only');assert.equal(out.writeAllowed,false);assert.equal(out.matched.length,2);assert.equal(out.held.length,1);
  assert.ok(out.matched.every(r=>r.requiresSchemaVerification&&r.writeAllowed===false));
  assert.equal(readFileSync('data.js','utf8'),liveSource);
+});
+
+// The production draw has an explicitly unresolved opponent; it must not poison unrelated fixtures.
+test('current draw pending Chizumulu opponent is isolated and never auto-matched',()=>{
+ const current=readSeoData(liveSource).cupTournaments.find(c=>c.id==='mmbelwaCup');
+ const pending=indexFixtures(current).find(f=>f.id==='mmbelwa-r2-pending-chizumulu');
+ assert.ok(pending);assert.equal(pending.homeId,null);assert.equal(pending.winner,null);
+ assert.equal(registry.resolve('TBD'),null);
+ const fake=row('Chizumulu United FC','Mzuzu Town Rangers FC',{roundText:'Round 2'});
+ assert.equal(run(fake,current).matched.length,0);
+ const result=run(row('Chizumulu United FC','Chintheche United FC',{homeScore:4,awayScore:1}),current);
+ assert.equal(result.matched[0]?.fixtureId,'mmbelwa-r1-14');
+ const bad=structuredClone(current);get(bad,pending.id).drawPending=false;
+ assert.throws(()=>indexFixtures(bad),/Unregistered fixture team: TBD/);
+ const typo=structuredClone(current);get(typo,pending.id).home='Unknown FC';
+ assert.throws(()=>indexFixtures(typo),/Unregistered fixture team: Unknown FC/);
 });

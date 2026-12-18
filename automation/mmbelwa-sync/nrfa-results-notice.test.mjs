@@ -47,7 +47,7 @@ const api707=()=>({rawUpdateId:'707',sourceTimestamp:'2026-12-05T16:58:20Z',late
  ['Tough Rangers','Chihame All Stars',5,4],['Chipelembe FC','Lube Masters',4,5],['Ekwendeni FC','Vision S Academy',0,3],['Kazomba HK','Mzimba United',0,2]
  ].map(([homeTeam,awayTeam,homeScore,awayScore])=>({homeTeam,awayTeam,homeScore,awayScore,dateText:'2026-12-05',status:'full_time'}))}});
 const get=(src,id)=>readSeoData(src).cupTournaments.find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches).find(f=>f.id===id);
-const before=unplayedMmbelwaSource(source),now=Date.parse('2026-12-06T00:00:00Z');
+const before=unplayedMmbelwaSource(source,{historicalDraw:true}),now=Date.parse('2026-12-06T00:00:00Z');
 test('API 707 structured PK-in-score regression: normalize all seven rows and publish through protected transaction',()=>{
  const item=api707(),input=JSON.stringify(item),verified=reconcileNrfaNotice(before,item);
  assert.equal(verified.decision,'verified',JSON.stringify(verified));

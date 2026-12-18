@@ -7,7 +7,7 @@ import {buildTeamRegistry} from './team-registry.mjs';
 import {indexFixtures} from './strict-match.mjs';
 import {planAdvancement,planMmbelwaWithAdvancement,planMmbelwaAdvancementFromSource} from './plan-advancement.mjs';
 const liveSource=readFileSync('data.js','utf8');
-const source=unplayedMmbelwaSource(liveSource);
+const source=unplayedMmbelwaSource(liveSource,{historicalDraw:true});
 const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
 const get=(c,id)=>c.rounds.flatMap(r=>r.matches).find(f=>f.id===id);
 const registry=buildTeamRegistry();
@@ -173,4 +173,19 @@ test('later exact score can enrich stored winner, contradictory score and unveri
  const unknown=planMmbelwaWithAdvancement([item(f.home,f.away,{homeScore:null,awayScore:null,winnerSide:'away'})],cup,{now:after});
  assert.equal(unknown.resultPlan.proposals.length,0);
  assert.ok(unknown.resultPlan.held.some(x=>x.reason==='invalid_final_score'));
+});
+
+test('current draw has sixteen verified links; pending Chizumulu opponent is never assigned or advanced',()=>{
+ const real=readSeoData(liveSource).cupTournaments.find(c=>c.id==='mmbelwaCup');
+ const out=planAdvancement(real);
+ assert.equal(out.registeredFixtures,29);assert.equal(out.registeredLinks,16);
+ const pending=get(out.preview,'mmbelwa-r2-pending-chizumulu');
+ assert.equal(pending.home,'TBD');assert.equal(pending.drawPending,true);
+ assert.equal(out.held.some(x=>x.reason==='unregistered_direct_team'),false);
+ const current=readSeoData(unplayedMmbelwaSource(liveSource)).cupTournaments.find(c=>c.id==='mmbelwaCup');
+ fixture(current,chi,0,2);
+ const next=planAdvancement(current);
+ assert.equal(get(next.preview,pending.id).home,'TBD');
+ assert.equal(get(next.preview,pending.id).away,'Chizumulu United FC');
+ assert.equal(next.proposals.some(x=>x.to===pending.id&&x.side==='home'),false);
 });
