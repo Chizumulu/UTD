@@ -23584,3 +23584,7 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   #matchCenterView .match-highlight-head h3 { font-size: var(--fs-md); }
   #matchCenterView .match-highlight-play-icon { width: 48px; height: 48px; }
 }
+
+/* Player record season selector: uses existing profile palette, independent of coach filters. */
+#playerProfileView .dpp-season-select{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin:0 0 12px;color:var(--color-text-secondary);font-size:var(--fs-sm)}
+#playerProfileView .dpp-season-select select{min-height:44px;max-width:100%;padding:7px 12px;border:1px solid var(--color-border-chip);border-radius:8px;background:var(--color-surface);color:var(--color-text-darkest);font:inherit;font-weight:750}
