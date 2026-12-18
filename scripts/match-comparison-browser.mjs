@@ -66,10 +66,15 @@ async function chooseFixture(page, kind, preferred=null) {
     const date=status==='postponed'?'':m.kickoffDate;
     const kickoff=date&&time?kickoffUTCMillis(date,time):null;
     const kst=kickoff?new Date(kickoff+9*3600000).toISOString().slice(0,16):null;
+    // The match-center header uses the registered compact competition label,
+    // not the legacy comparison card's full competition title.
+    const registeredCup=kind==='league'?null:getDisplayCups().find(c=>c.id===m.cupId);
+    const compKo=registeredCup?(registeredCup.notchNameKo||registeredCup.chipKo||registeredCup.nameKo):'NRFA 리그 원';
+    const compEn=registeredCup?(registeredCup.notchNameEn||registeredCup.chipEn||registeredCup.nameEn):'NRFA League One';
     return {...m,status,date,time,kst,played:isScored(m),side:matchCompareVenueSide(m),venue:matchCompareVenue(m,m.roundKey),
       roundKo:kind==='league'?wkKo(roundKeyPos(m.roundKey)):m.roundLabelKo,
       roundEn:kind==='league'?wkEn(roundKeyPos(m.roundKey)):m.roundLabelEn,
-      compKo:kind==='league'?'NRFA 리그 원':m.compKo,compEn:kind==='league'?'NRFA League One':m.compEn,
+      compKo,compEn,
       now:date?new Date(date+'T00:00:00Z').getTime()-86400000:Date.parse('2026-12-03T08:00:00Z')};
   },{kind,preferred});
 }
@@ -105,9 +110,16 @@ async function checkPanel(modal, fixture, width, language='ko') {
     assert.equal(await panel.locator('time[datetime="'+fixture.date+'T'+fixture.time.padStart(5,'0')+'+02:00"]').count(),1);
     assert.equal(await panel.locator('time[datetime="'+fixture.kst+'+09:00"]').count(),1);
   }
-  assert.ok(text.includes(ko?fixture.compKo:fixture.compEn),text);
-  const round=ko?fixture.roundKo:fixture.roundEn;
-  if(round)assert.ok(text.includes(round)||text.replace('지역 예선','지역').includes(round),text);
+  const heading=await panel.locator('.match-center-competition').innerText();
+  assert.equal(heading.split(' · ')[0],ko?fixture.compKo:fixture.compEn,'Registered competition name');
+  let round=ko?fixture.roundKo:fixture.roundEn;
+  if(fixture.cupId==='faCup2627'&&round){
+    if(ko && /^지역\s*\d+\s*(?:라운드|R)$/.test(round))round=round.replace(/^지역/,'지역 예선');
+    else if(ko && /^(?:\d+강|준결승|결승)$/.test(round))round='본선 '+round;
+    else if(!ko && /Regional/i.test(round)&&!/qualif/i.test(round))round=round.replace(/Regional/i,'Regional Qualifier');
+    else if(!ko && /^(?:Round of \d+|Quarter[- ]finals|Semi[- ]finals|Final)$/i.test(round))round='Main Draw · '+round;
+  }
+  if(round)assert.ok(heading.includes(round),heading);
   if(fixture.side==='neutral')assert.match(text,ko?/중립구장/:/Neutral venue/);
   const venue=fixture.venue?.[ko?'nameKo':'nameEn'];
   if(venue)assert.ok(text.includes(venue),text);

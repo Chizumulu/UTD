@@ -169,8 +169,8 @@ try{
   }
   for(const [id,score] of [['mmbelwaCup','0 : 1'],['faCup2627','2 : 0']]){
    await openCup(id);
-   assert.equal((await page.locator('#matchDetailBody .fixture-info-score strong').innerText()).trim(),score);
-   await page.locator('#matchDetailModal').screenshot({path:'smoke-results/live-engine/'+id+'-'+width+'.png'});
+   assert.equal((await page.locator('#matchCenterIdentity .fixture-info-score strong').innerText()).trim(),score);
+   await page.locator('#matchCenterView').screenshot({path:'smoke-results/live-engine/'+id+'-'+width+'.png'});
    await page.locator('#matchCenterView .match-center-back').evaluate(el=>el.click());
    await page.waitForFunction(()=>!isMatchCenterPath(location.hash.replace(/^#\/?/,'')));
   }
