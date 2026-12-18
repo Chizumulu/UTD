@@ -65,6 +65,23 @@ async function check(page,tab){
   if(geometry.viewport>=721){
    assert.ok(Math.abs(pitch.ratio-1.2)<0.04,'Desktop pitch ratio changed '+JSON.stringify(pitch));
    assert.ok(!pitch.overlap&&!pitch.clipped,'Desktop player cards overlap or clip '+JSON.stringify(pitch));
+   const layout=await page.locator('#matchDetailBody .lineup-board').first().evaluate(board=>{
+    const left=board.closest('.match-detail-left'),right=left.parentElement.querySelector('.match-detail-right');
+    const b=board.getBoundingClientRect(),l=left.getBoundingClientRect(),r=right.getBoundingClientRect();
+    const side=board.querySelector('.lineup-side'),list=side.querySelector('.lineup-side-list'),bench=list.getBoundingClientRect();
+    const sideRect=side.getBoundingClientRect(),formation=side.querySelector('.lineup-side-form').getBoundingClientRect();
+    const rows=[...list.children];
+    const expected=(currentMatchDetailLineup.subsIn||[]).length+(currentMatchDetailLineup.subsUnused||[]).length+(currentMatchDetailLineup.announcedBench||[]).length;
+    return {fillsWidth:Math.abs(b.left-l.left)<=1&&Math.abs(b.right-l.right)<=1,
+     recordsBelow:r.top>=l.bottom-1,benchOverflow:getComputedStyle(list).overflowY,
+     rows:rows.filter(e=>e.classList.contains('lineup-side-row')).length,expected,
+     allRowsVisible:rows.every(e=>{const x=e.getBoundingClientRect();return x.top>=bench.top-1&&x.bottom<=bench.bottom+1&&x.bottom<=formation.top+1&&x.bottom<=sideRect.bottom+1;}),
+     benchFits:list.scrollHeight<=list.clientHeight+1,sideFits:side.scrollHeight<=side.clientHeight+1};
+   });
+   assert.ok(layout.fillsWidth&&layout.recordsBelow,'Lineup should occupy full first row; records below '+JSON.stringify(layout));
+   assert.equal(layout.benchOverflow,'visible','Bench must not have an internal scroller');
+   assert.equal(layout.rows,layout.expected,'Every recorded substitute is rendered');
+   assert.ok(layout.allRowsVisible&&layout.benchFits&&layout.sideFits,'Bench clipping '+JSON.stringify(layout));
   }
  }
  assert.equal(await page.locator('#rankView').isVisible(),false);
@@ -177,6 +194,18 @@ try{
    },f);
    assert.equal(entry.count,1);assert.ok(entry.text);assert.equal(entry.duplicate,false);
    const detailHeader=await check(page,'details');
+   if(profile.width===1440&&i===0&&await page.locator('#matchDetailBody .lineup-side-list .lineup-side-row').count()){
+    // Stress-test a long bench without altering the stored fixture or player data.
+    const bench=await page.locator('#matchDetailBody .lineup-side-list').evaluate(list=>{
+     const side=list.closest('.lineup-side'),first=list.querySelector('.lineup-side-row'),clones=[];
+     try{
+      for(let j=0;j<15;j++){const row=first.cloneNode(true);row.querySelector('.lsr-name').textContent='Long substitute player name '+j;list.append(row);clones.push(row);}
+      const last=clones.at(-1).getBoundingClientRect(),form=side.querySelector('.lineup-side-form').getBoundingClientRect();
+      return {visible:last.bottom<=form.top+1,sideFits:side.scrollHeight<=side.clientHeight+1,benchFits:list.scrollHeight<=list.clientHeight+1};
+     }finally{clones.forEach(e=>e.remove());}
+    });
+    assert.ok(bench.visible&&bench.sideFits&&bench.benchFits,'Long bench must grow instead of scrolling '+JSON.stringify(bench));
+   }
    if(profile.width===1440&&f.cupId==='faCup2627'&&f.m.homeScore==null){
     await page.setViewportSize({width:1608,height:900});
     await check(page,'details');
