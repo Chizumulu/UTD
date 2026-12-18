@@ -23474,3 +23474,7 @@ button.match-status:focus-visible {
  #playerProfileView.is-coach-profile .dpp-stat-strip span{font-size:11px}
  #playerProfileView.is-coach-profile .dpp-card .dpp-table{font-size:12px}
 }
+
+/* Player record season selector: uses existing profile palette, independent of coach filters. */
+#playerProfileView .dpp-season-select{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin:0 0 12px;color:var(--color-text-secondary);font-size:var(--fs-sm)}
+#playerProfileView .dpp-season-select select{min-height:44px;max-width:100%;padding:7px 12px;border:1px solid var(--color-border-chip);border-radius:8px;background:var(--color-surface);color:var(--color-text-darkest);font:inherit;font-weight:750}
