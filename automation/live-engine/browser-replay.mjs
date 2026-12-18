@@ -171,7 +171,8 @@ try{
    await openCup(id);
    assert.equal((await page.locator('#matchDetailBody .fixture-info-score strong').innerText()).trim(),score);
    await page.locator('#matchDetailModal').screenshot({path:'smoke-results/live-engine/'+id+'-'+width+'.png'});
-   await page.locator('#matchDetailModal .close-btn').evaluate(el=>el.click());
+   await page.locator('#matchCenterView .match-center-back').evaluate(el=>el.click());
+   await page.waitForFunction(()=>!isMatchCenterPath(location.hash.replace(/^#\/?/,'')));
   }
   // Push a stale full replacement; score stays but minute is withheld.
   peer.send(JSON.stringify({type:'update',asOf:now,matches:[{...cup,liveness:'stale'}],removed:[],events:[]}));

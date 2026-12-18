@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {mkdirSync} from 'node:fs';
+const base=process.argv[2] || process.env.BASE_URL || 'http://127.0.0.1:8124/';
+const out=process.argv[3] || '/tmp/match-center-results';
+mkdirSync(out,{recursive:true});
+const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{ });
+const noticeSelectors=[['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close']];
+const fixtures=()=>{
+ const league=Object.keys(matchLineups).map(key=>{const m=findOurLineupMatch(key,matchLineups[key]);return m?{kind:'league',m:{...m,roundKey:key}}:null}).find(Boolean);
+ const upcoming=allRoundKeysIncludingScheduled().flatMap(key=>buildRoundMatches(key).map(m=>({...m,roundKey:key}))).find(m=>!m.isBye&&!m.movedToWeek&&!m.postponed&&!Number.isInteger(m.homeScore)&&m.homeEn&&m.awayEn);
+ const cups=getDisplayCups().flatMap(cup=>cup.rounds.flatMap((round,ri)=>round.matches.map((m,mi)=>({cupId:cup.id,ri,mi,m})))).filter(x=>x.m&&x.m.home&&x.m.away&&[x.m.home,x.m.away].includes('Chizumulu United FC'));
+ const fa=cups.find(x=>x.cupId==='faCup2627'&&Number.isInteger(x.m.homeScore));
+ const mmb=cups.find(x=>x.cupId==='mmbelwaCup'&&!x.m.postponed);
+ const friendly=clubFriendlyResults()[0];
+ return [league,upcoming&&{kind:'upcoming',m:upcoming},fa&&{kind:'cup',...fa},mmb&&{kind:'cup',...mmb},friendly&&{kind:'friendly',m:friendly}].filter(Boolean);
+};
+async function dismiss(page){for(const [s,b] of noticeSelectors){const loc=page.locator(s);if(await loc.isVisible())await loc.locator(b).evaluate(e=>e.click());}}
+async function check(page,tab){
+ await page.locator('#matchCenterView').waitFor({state:'visible'});
+ await page.locator('#matchCenterView [aria-selected="true"][data-match-center-tab="'+tab+'"]').waitFor();
+ assert.equal(await page.locator('#matchCenterView .modal-overlay').count(),0);
+ assert.equal(await page.locator('#matchCenterView').evaluate(e=>getComputedStyle(e).position==='fixed'),false);
+ assert.equal(await page.locator('#matchCenterView').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,'Match center horizontal overflow');
+ assert.equal(await page.locator('#rankView').isVisible(),false);
+ assert.equal(await page.locator('#matchDetailModal').isVisible(),tab==='details');
+ assert.equal(await page.locator('#matchCompareModal').isVisible(),tab!=='details');
+ assert.equal(await page.locator('#matchCenterIdentity').innerText().then(x=>x.length>3),true);
+}
+try{
+ for(const profile of [{width:390,height:844,lang:'ko',theme:'light'},{width:1440,height:900,lang:'ko',theme:'light'},{width:360,height:780,lang:'en',theme:'dark'},{width:768,height:1024,lang:'ny',theme:'light'}]){
+  const context=await browser.newContext({viewport:{width:profile.width,height:profile.height},colorScheme:profile.theme,reducedMotion:'reduce',serviceWorkers:'block'});
+  await context.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(new URL('?lang='+profile.lang,base).href,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.querySelector('#mainMiniTableBody')?.children.length>0);
+  await dismiss(page); if(profile.theme==='dark')await page.evaluate(()=>applyTheme('dark'));
+  const rows=await page.evaluate(fixtures);assert.equal(rows.length,5,'Missing fixture case');
+  for(const [i,f] of rows.entries()){
+   await page.evaluate(({kind,m,cupId,ri,mi})=>{
+    if(kind==='cup'){const c=getDisplayCups().find(x=>x.id===cupId);openCupLinkedFixture(c,c.rounds[ri],c.rounds[ri].matches[mi]);}
+    else if(kind==='friendly')openFriendlyLinkedFixture(m);
+    else if(kind==='upcoming')openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,m.roundKey);
+    else openLinkedFixture(m);
+   },f);
+   const first=f.kind==='upcoming'?'h2h':'details';
+   await check(page,first);
+   await page.waitForFunction(()=>document.querySelector('#matchCenterIdentity')?.textContent.length>5);
+   const detailRoute=await page.evaluate(()=>location.hash.split('?')[0]);assert.match(detailRoute,/^#\/(?:match\/|cup\/[^/]+\/match\/|friendly\/match\/)/);
+   await page.locator('#matchCenterH2hTab').click();await check(page,'h2h');
+   await page.waitForFunction(()=>document.getElementById('matchCompareBody').children.length&&!document.getElementById('matchCompareBody').hasAttribute('aria-busy'));
+   assert.ok(await page.locator('#matchCompareBody .mc-compare-meet').isVisible());
+   await page.locator('#matchCenterCompareTab').click();await check(page,'compare');
+   assert.equal(await page.locator('#matchCompareBody .mc-compare-meet').isVisible(),false);
+   assert.ok(await page.locator('#matchCompareBody :is(.mc-broadcast-board,.match-center-limited-compare)').first().isVisible());
+   assert.equal(await page.evaluate(()=>location.hash),detailRoute+'?tab=compare');
+   await page.reload({waitUntil:'domcontentloaded'});await dismiss(page);await check(page,'compare');
+   await page.waitForFunction(()=>document.getElementById('matchCompareBody').children.length&&!document.getElementById('matchCompareBody').hasAttribute('aria-busy'));
+   await page.screenshot({path:`${out}/${profile.width}-${profile.lang}-${i}-compare.png`,animations:'disabled'});
+   await page.locator('#matchCenterDetailsTab').click();await check(page,'details');
+   await page.waitForFunction(()=>document.getElementById('matchDetailBody').children.length&&!document.getElementById('matchDetailBody').hasAttribute('aria-busy'));
+   await page.screenshot({path:`${out}/${profile.width}-${profile.lang}-${i}-detail.png`,animations:'disabled'});
+   await page.locator('#matchCenterView .match-center-back').click();await page.locator('#matchCenterView').waitFor({state:'hidden'});
+   await page.waitForFunction(()=>!isMatchCenterPath(location.hash.replace(/^#\/?/,'')));
+  }
+  assert.deepEqual(errors,[]);console.log('PASS',profile.width,profile.lang,profile.theme);
+  await context.close();
+ }
+}finally{await browser.close();}

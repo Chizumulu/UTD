@@ -1350,13 +1350,14 @@ try{
        return {overflow:el.scrollWidth>el.clientWidth+1,within:rects.every(r=>r.left>=h.left-1&&r.right<=h.right+1),overlap:rects[0].right>rects[1].left+1||rects[1].right>rects[2].left+1};
       });
       assert.ok(!geometry.overflow&&geometry.within&&!geometry.overlap,JSON.stringify(geometry));
-      await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,'linked-fixture-'+width+'-'+lang+'-'+theme+'-'+item.id+'.png'),animations:'disabled'});
+      await p.locator('#matchCenterView').screenshot({path:join(out,'linked-fixture-'+width+'-'+lang+'-'+theme+'-'+item.id+'.png'),animations:'disabled'});
       if(theme==='light'&&item.id==='forfeit'){
        await root.locator('[data-fixture-action="compare"]').click();
        await visible(p,'#matchCompareModal');
        await p.evaluate(()=>closeMatchCompareModal());
       }
       await p.evaluate(()=>closeMatchDetail());
+      await p.waitForFunction(()=>!isMatchCenterPath(location.hash.replace(/^#\/?/,'')));
      }
     }
     assert.deepEqual(faults,[]);
@@ -1384,17 +1385,18 @@ try{
      assert.equal(await root.locator('.fixture-info-hero .fixture-info-crest').count(),2);
      if(knownLogos!==null)assert.equal(await root.locator('.fixture-info-hero img.fixture-info-crest').count(),knownLogos);
      await p.waitForFunction(()=>[...document.querySelectorAll('.linked-fixture-info .fixture-info-hero img')].every(img=>img.complete&&img.naturalWidth>0));
-     assert.ok(!await p.locator('#matchDetailShareBtn').isVisible(),'cup must not share a league fixture URL');
+     assert.ok(await p.locator('#matchDetailShareBtn').isVisible(),'cup fixture must have a shareable competition-native route');
+     assert.match(new URL(p.url()).hash,/^#\/cup\/[^/]+\/match\//);
      const geometry=await root.evaluate(el=>{
       const hero=el.querySelector('.fixture-info-hero'),h=hero.getBoundingClientRect();
       const rects=[...hero.querySelectorAll('.fixture-info-side,.fixture-info-score')].map(n=>n.getBoundingClientRect());
       const title=document.getElementById('matchDetailTitle');
-      const tr=title.getBoundingClientRect(),close=document.querySelector('#matchDetailModal .close-btn').getBoundingClientRect();
-      return {overflow:el.scrollWidth>el.clientWidth+1,within:rects.every(r=>r.left>=h.left-1&&r.right<=h.right+1),overlap:rects[0].right>rects[1].left+1||rects[1].right>rects[2].left+1,titleClipped:title.scrollWidth>title.clientWidth+1||tr.right>close.left+1};
+      const tr=title.getBoundingClientRect(),panel=document.getElementById('matchDetailModal').getBoundingClientRect();
+      return {overflow:el.scrollWidth>el.clientWidth+1,within:rects.every(r=>r.left>=h.left-1&&r.right<=h.right+1),overlap:rects[0].right>rects[1].left+1||rects[1].right>rects[2].left+1,titleClipped:title.scrollWidth>title.clientWidth+1||tr.right>panel.right+1};
      });
      assert.ok(!geometry.overflow&&geometry.within&&!geometry.overlap&&!geometry.titleClipped,JSON.stringify(geometry));
      const name='linked-fixture-cup-'+width+'-'+lang+'-'+theme+'-'+id+(synthetic?'-synthetic':'');
-     await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,name+'.png'),animations:'disabled'});
+     await p.locator('#matchCenterView').screenshot({path:join(out,name+'.png'),animations:'disabled'});
      writeFileSync(join(out,name+'.json'),JSON.stringify({expected,geometry,synthetic,knownLogos},null,2));
      await p.evaluate(()=>closeMatchDetail());
      await p.locator('#matchDetailModal').waitFor({state:'hidden'});
@@ -1447,7 +1449,7 @@ try{
      assert.equal((await root.locator('.fixture-info-score strong').textContent()).trim(),'0 : 3');
      assert.equal((await root.locator('.fixture-info-status').textContent()).trim(),lang==='ko'?'종료':'FT');
      assert.equal(await root.locator('.fixture-info-goal-row').count(),0);
-     await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,'fa-scored-'+width+'-'+lang+'-'+theme+'-modal.png'),animations:'disabled'});
+     await p.locator('#matchCenterView').screenshot({path:join(out,'fa-scored-'+width+'-'+lang+'-'+theme+'-modal.png'),animations:'disabled'});
      await p.evaluate(()=>closeMatchDetail());
      await p.locator('#matchDetailModal').waitFor({state:'hidden'});
      // Isolated synthetic Mmbelwa result; never change repository fixture data.
@@ -1465,7 +1467,7 @@ try{
      await root.waitFor({state:'visible'});
      assert.equal((await root.locator('.fixture-info-score strong').textContent()).trim(),lang==='ko'?'패 : 승':'L : W');
      assert.equal((await root.locator('.fixture-info-status').textContent()).trim(),lang==='ko'?'종료':'FT');
-     await p.locator('#matchDetailModal > .modal-content').screenshot({path:join(out,'mmbelwa-winner-only-'+width+'-'+lang+'-'+theme+'-synthetic.png'),animations:'disabled'});
+     await p.locator('#matchCenterView').screenshot({path:join(out,'mmbelwa-winner-only-'+width+'-'+lang+'-'+theme+'-synthetic.png'),animations:'disabled'});
      await p.evaluate(()=>closeMatchDetail());
      await p.locator('#matchDetailModal').waitFor({state:'hidden'});
      // Render actual saved Mmbelwa rounds, including unresolved winner slots.
