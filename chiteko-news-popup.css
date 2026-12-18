@@ -547,3 +547,39 @@
 .ctn-instagram-thumb{object-fit:contain}
 .ctn-instagram-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin-top:12px}
 .ctn-instagram-gallery-img{display:block;width:100%;max-height:520px;object-fit:contain;border-radius:6px}
+
+/* Most-read news: after the front page on narrow screens, beside the latest feed on wide screens. */
+.ctn-hub .ctn-popular{margin:18px 0 0;min-width:0}
+.ctn-hub .ctn-popular .ctn-editorial-heading{margin-bottom:0}
+.ctn-popular-links{list-style:none;margin:0;padding:0}
+.ctn-popular-links>li{
+ display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:8px;
+ border-bottom:1px solid var(--ctn-rule);min-height:44px;
+}
+.ctn-popular-rank{color:var(--ctn-accent);font-size:18px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.ctn-hub .ctn-popular-links .ctn-read{
+ display:flex;align-items:center;min-height:44px;padding:6px 0;font-size:14px;font-weight:700;
+ line-height:1.35;overflow-wrap:anywhere;word-break:keep-all;
+}
+.ctn-popular-views{
+ display:inline-flex;align-items:center;gap:4px;color:var(--ctn-muted);
+ font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.ctn-popular-eye{
+ width:11px;height:11px;flex:none;border:1px solid currentColor;border-radius:75% 15%;
+ transform:rotate(45deg);background:radial-gradient(circle,currentColor 0 2px,transparent 2.5px);
+}
+@container (min-width:800px){
+ .ctn-search-results:has(> .ctn-popular):has(> .ctn-editorial-list){
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,30%);column-gap:24px;
+  grid-template-areas:"front front" "latest popular";align-items:start;
+ }
+ .ctn-search-results:has(> .ctn-popular):has(> .ctn-editorial-list)>.ctn-editorial-front{grid-area:front}
+ .ctn-search-results:has(> .ctn-popular):has(> .ctn-editorial-list)>.ctn-editorial-list{grid-area:latest;min-width:0}
+ .ctn-search-results:has(> .ctn-popular):has(> .ctn-editorial-list)>.ctn-popular{
+  grid-area:popular;border-inline-start:1px solid var(--ctn-rule);padding-inline-start:16px;
+ }
+}
+@container (min-width:800px) and (max-width:1159px){
+ .ctn-hub .ctn-search-results:has(> .ctn-popular)>.ctn-editorial-list .ctn-editorial-rows{grid-template-columns:minmax(0,1fr)}
+}

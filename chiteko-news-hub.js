@@ -332,7 +332,9 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    if(placement!=='related'&&a.id===returnId)selectedButton={id:a.id,button:link};
    return node;
   }
+  let resultsVersion=0;
   function drawResults(){
+   const version=++resultsVersion;
    selectedButton=null;
    stopPaging?.();
    results.replaceChildren();
@@ -384,6 +386,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
     visibleLimit=Math.max(pageSize,visibleLimit,returnIndex+1);
     stopPaging=appendNewsPages(remaining,rows,more,a=>card(a,featured?'latest':'section'),visibleLimit);
    }
+   if(featured&&!preview)drawPopular(version);
   }
   const update=()=>{visibleLimit=pageSize;drawResults();};
   input.addEventListener('input',event=>{query=input.value;if(!event.isComposing)update();});
@@ -391,16 +394,29 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   dates.addEventListener('change',()=>{month=dates.value;syncOptions();update();});
   archive.addEventListener('change',()=>{includeArchive=archive.checked;syncOptions();update();});
   drawResults();
-  if(!feed.preview&&category==='all'&&!query&&!month&&!includeArchive){
-   const panel=newsText('section','ctn-related');
+  function drawPopular(version){
    analytics.popular().then(rows=>{
-    if(!results.isConnected||selection!==null||category!=='all'||query||month||includeArchive)return;
+    if(version!==resultsVersion||!results.isConnected||selection!==null||category!=='all'||query.trim()||month||includeArchive)return;
     const ranked=rows.filter(row=>byId.has(row.id)&&row.week>0).slice(0,5);
     if(!ranked.length)return;
-    panel.append(newsText('h3','ctn-editorial-heading',language==='ko'?'많이 본 뉴스 · 최근 7일':'Most read · last 7 days'));
-    const list=newsText('ol','ctn-related-links');
-    for(const row of ranked){const li=newsText('li');li.append(storyLink(byId.get(row.id)),newsText('span','ctn-meta',' · '+row.week.toLocaleString()));list.append(li);}
-    panel.append(list);results.append(panel);
+    const panel=newsText('section','ctn-popular');
+    const heading=newsText('h3','ctn-editorial-heading',language==='ko'?'많이 본 뉴스 · 최근 7일':'Most read · last 7 days');
+    heading.id='chitekoPopularNews';
+    panel.setAttribute('aria-labelledby',heading.id);
+    const list=newsText('ol','ctn-popular-links');
+    for(const [index,row] of ranked.entries()){
+     const li=newsText('li');
+     const rank=newsText('span','ctn-popular-rank',String(index+1));rank.setAttribute('aria-hidden','true');
+     const views=newsText('span','ctn-popular-views');
+     const eye=newsText('span','ctn-popular-eye');eye.setAttribute('aria-hidden','true');
+     const number=row.week.toLocaleString(language);
+     views.setAttribute('aria-label',language==='ko'?number+'회 조회':number+' views');
+     views.append(eye,newsText('span','',number));
+     li.append(rank,storyLink(byId.get(row.id)),views);
+     list.append(li);
+    }
+    panel.append(heading,list);
+    results.insertBefore(panel,results.querySelector(':scope > .ctn-editorial-list'));
    });
   }
 
