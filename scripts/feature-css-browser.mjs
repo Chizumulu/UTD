@@ -22,7 +22,7 @@ const scenarios=[
  ['cup',()=>showCupView(),'#cupViewContent button'],
  ['players',()=>{showView('rank');openPlayerModal(topScorersData[0].key)},'#playerTimeline > *',()=>closePlayerModal()],
  ['matchdetail',()=>{const k=Object.keys(matchLineups).find(k=>matchLineups[k]?.starters?.length);openMatchDetail(k,roundKeyPos(k))},'#matchDetailBody .match-detail-layout',()=>closeMatchDetail()],
- ['matchcompare',()=>{const [a,b]=getRankedTeams('all').map(t=>t.nameEn);openMatchCompareModal(a,a,b,b,'round1',{homeScore:1,awayScore:0})},'#matchCompareBody .mc-broadcast-board',()=>closeMatchCompareModal()],
+ ['matchcompare',()=>{const k=allRoundKeysIncludingScheduled().find(k=>buildRoundMatches(k).some(m=>m.homeEn&&m.awayEn&&!m.movedToWeek&&!m.isBye));const m=buildRoundMatches(k).find(m=>m.homeEn&&m.awayEn&&!m.movedToWeek&&!m.isBye);openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,k);setMatchCenterTab('compare')},'#matchCompareBody .mc-broadcast-board',()=>closeMatchCompareModal()],
  ['fullrecord',()=>openFullRecordModal(Object.keys(FULL_RECORD_META)[0]),'#fullRecordModal',()=>closeFullRecordModal()],
 ];
 assert.deepEqual(scenarios.map(s=>s[0]).sort(),Object.keys(policies).sort());
@@ -114,6 +114,12 @@ try{
    const retry=page.locator(kind==='players'?'#playerModal .player-modal-load-status button':kind==='matchdetail'?'#matchDetailBody .rmd-act-btn':kind==='matchcompare'?'#matchCompareBody .rmd-act-btn':'[data-utd-css-pending="'+kind+'"] .utd-feature-css-status button');
    await retry.first().waitFor({state:'visible',timeout:30000});
    assert.equal(attempts,1);
+   if(kind==='matchcompare'){
+    // A language/archive/live refresh and tab change must not auto-retry.
+    await page.evaluate(()=>{setMatchCenterTab('h2h',false,true);setMatchCenterTab('compare',false,true)});
+    await retry.first().waitFor({state:'visible'});
+    assert.equal(attempts,1,'Match comparison CSS requires an explicit retry');
+   }
    await retry.first().evaluate(el=>el.click());
    await ready(page,kind);await page.locator(selector).first().waitFor({state:'visible',timeout:30000});
    assert.equal(attempts,2);assert.equal(requests[kind],2);

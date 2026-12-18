@@ -12,7 +12,7 @@ export async function splitMatchDetail(app){
  const cupDetail=take('  // Share the league\'s match centre and lineup, preserving recorded cup events.','  function renderCupLineup(');
  const start=detail.indexOf('    const isKo = isKorean;');
  if(start<0)throw Error('Missing detail renderer start');
- const render=detail.slice(start).replace('    activeLinkedFixture = null;\n    setActiveMatchPath(fixture);\n','');
+ const render=detail.slice(start).replace('    activeLinkedFixture = null;\n    setActiveMatchPath(fixture ? {...fixture,roundKey} : null);\n    matchCenterDetailArgs = [roundKey,weekNum];\n','');
  const code=await minifyJs('(function(){\n'+helpers+coords+renderers+cupDetail+'function renderMatchDetailLoaded(roundKey,weekNum){\nconst lineup=matchLineups[roundKey];\nif(!lineup)return;\n'+render+'\nwindow.__utdMatchDetail=renderMatchDetailLoaded;\nwindow.__utdMatchDetail.cup=cupFinishedDetailHtml;\nwindow.__utdMatchDetail.layout=renderMatchLineupLayout;\n})();');
  const file='match-detail.js',url=file+'?v='+createHash('sha256').update(code).digest('hex').slice(0,16);
  replace('  function openLinkedFixture(match, showSummary = false) {',`  let matchDetailLoadToken = 0;
@@ -49,7 +49,9 @@ export async function splitMatchDetail(app){
     const token = ++matchDetailLoadToken;
     activeLinkedFixture = null;
     currentMatchDetailLineup = null;
-    setActiveMatchPath(findOurLineupMatch(roundKey,lineup));
+    const fixture = findOurLineupMatch(roundKey,lineup);
+    setActiveMatchPath(fixture ? {...fixture,roundKey} : null);
+    matchCenterDetailArgs = [roundKey,weekNum];
     const body = document.getElementById('matchDetailBody');
     const modal = document.getElementById('matchDetailModal');
     body.removeAttribute('aria-busy');
@@ -65,7 +67,7 @@ export async function splitMatchDetail(app){
     status.textContent=isKorean?status.dataset.ko:status.dataset.en;
     body.replaceChildren(status);
     body.setAttribute('aria-busy','true');
-    showModalAnimated(modal);
+    showMatchCenterDetail();
     const load = () => {
       loadMatchDetailRenderers().then(()=>{
         if(token!==matchDetailLoadToken)return;
