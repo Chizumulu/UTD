@@ -21901,14 +21901,14 @@
     const request = ++desktopPlayerSeasonRequest;
     desktopPlayerArchiveStatus = desktopPlayerSeason === '25/26' && !archiveDataReady() ? 'loading' : 'idle';
     renderDesktopPlayerProfile();
-    if (focus) document.getElementById('dppSeason')?.focus();
+    if (focus) document.querySelector('#playerProfileView [data-dpp-season][aria-pressed="true"]')?.focus();
     if (desktopPlayerArchiveStatus !== 'loading') return;
     loadArchiveData().then(ok => {
       if (request !== desktopPlayerSeasonRequest || currentView !== 'player' || desktopPlayerIdentifier !== context.id || desktopPlayerSeason !== '25/26') return;
       desktopPlayerArchiveStatus = ok ? 'idle' : 'error';
-      const focused = document.activeElement?.id === 'dppSeason';
+      const focused = document.activeElement?.matches('[data-dpp-season]');
       renderDesktopPlayerProfile();
-      if (focused) document.getElementById('dppSeason')?.focus();
+      if (focused) document.querySelector('#playerProfileView [data-dpp-season][aria-pressed="true"]')?.focus();
     });
   }
   function desktopPlayerCompetition(id, short = false) {
@@ -21968,7 +21968,10 @@
     const stats = past ? {league:null, cup:null, fa:null, mmbelwa:null, friendly:null, otherCup:null, official:archived ? {goals:archived.goals} : null, total:null, histories:[]} : getDesktopPlayerStats(context);
     const empty = '–';
     const val = (obj,k) => obj == null || (past && obj[k] == null) ? empty : String(obj[k] || 0);
-    const seasonSelector = canViewPreviousPlayerSeason(p) ? '<div class="dpp-season-select"><label for="dppSeason">'+t('기록 시즌','Record season')+'</label><select id="dppSeason"><option value="26/27"'+(!past?' selected':'')+'>2026/27</option><option value="25/26"'+(past?' selected':'')+'>2025/26</option></select></div>' : '';
+    const seasonSelector = canViewPreviousPlayerSeason(p)
+      ? '<div class="dpp-season-switch" role="group" aria-label="'+t('기록 시즌','Record season')+'">'+['26/27','25/26'].map(season=>'<button type="button" data-dpp-season="'+season+'" aria-pressed="'+String(season===(past?'25/26':'26/27'))+'">20'+season+'</button>').join('')+'</div>'
+      : '<span class="dpp-season-fixed">2026/27</span>';
+    const seasonHeader = '<div class="dpp-season-header"><span class="dpp-season-scope">'+(past?t('확인된 리그 득점','Recorded league goals'):t('공식 경기 기록','Official match stats'))+'</span>'+seasonSelector+'</div>';
     const archiveNote = t('지난 시즌 리그 득점자 자료만 집계합니다. 출전·선발·도움 및 컵·친선 기록은 미확인(–)이며, 기록된 득점 수는 실제 전체 득점과 다를 수 있습니다.','Only recorded prior-season league scorers are counted. Appearances, starts, assists, cup and friendly stats are unknown (–); recorded goals may differ from the actual total.');
     const archiveStatus = archived ? '' : '<p class="dpp-empty" role="status">'+(desktopPlayerArchiveStatus==='loading'?t('지난 시즌 기록 불러오는 중…','Loading previous season…'):t('지난 시즌 기록을 불러올 수 없어요.','Previous-season data unavailable.'))+(desktopPlayerArchiveStatus==='error'?' <button type="button" data-dpp-season-retry>'+t('다시 시도','Retry')+'</button>':'')+'</p>';
     const special = isFormer ? (FORMER_STATUS_LABEL[p.status] || FORMER_STATUS_LABEL.released) : null;
@@ -22052,16 +22055,14 @@
     }).join('')+'</div><p class="dpp-note">'+t('등록된 최근 출전 기준','Latest recorded appearances')+'</p>' : '<p class="dpp-empty">'+t('등록된 출전 기록이 없어요.','No recorded appearances.')+'</p>';
     root.innerHTML = '<div class="dpp-crumb"><button type="button" data-dpp-back>‹ '+t('뒤로가기','Back')+'</button><span>'+esc(clubName)+' / '+t('선수 프로필','Player profile')+'</span><button type="button" class="dpp-share" data-dpp-share>'+t('공유','Share')+'</button></div>'+
       '<header class="dpp-hero"><div class="dpp-hero-number" aria-hidden="true">'+esc(hasNumber?String(p.number):'')+'</div><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc || 'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+esc(hasNumber?String(p.number):empty)+' <span>|</span> '+esc(p.position || empty)+'</div><h2 id="dpp-player-name">'+esc(p.nameEn || profileName)+'</h2>'+(isKorean&&p.nameKo?'<p class="dpp-korean-name">'+esc(p.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>'+esc(positionName)+'</span>'+(p.isCaptain?'<span>'+t('주장','Captain')+'</span>':'')+(p.isLoan?'<span>'+t('임대','On loan')+'</span>':'')+(special?'<span>'+esc(t(special.ko,special.en))+'</span>':'')+(p.nationalBadge?'<span>'+esc(t(p.nationalBadge.labelKo,p.nationalBadge.labelEn))+'</span>':'')+'</div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img id="dpp-player-photo" alt="'+esc(profileName)+'" hidden></div></header>'+
-      '<div class="dpp-stat-strip" aria-label="'+(past?t('지난 시즌 확인된 리그 기록','Recorded previous-season league stats'):t('공식 경기 핵심 기록','Official match stats'))+'">'+[[t('출전','Apps'),'appearances'],[t('선발','Starts'),'starts'],[t('득점','Goals'),'goals'],[t('도움','Assists'),'assists']].map(([label,key])=>'<div><span>'+label+'</span><strong>'+val(stats.official,key)+'</strong></div>').join('')+'</div>'+
-      seasonSelector+
+      '<section class="dpp-season-card">'+seasonHeader+'<div class="dpp-stat-strip" aria-label="'+(past?t('지난 시즌 확인된 리그 기록','Recorded previous-season league stats'):t('공식 경기 핵심 기록','Official match stats'))+'">'+[[t('출전','Apps'),'appearances'],[t('선발','Starts'),'starts'],[t('득점','Goals'),'goals'],[t('도움','Assists'),'assists']].map(([label,key])=>'<div><span>'+label+'</span><strong>'+val(stats.official,key)+'</strong></div>').join('')+'</div></section>'+
       '<div class="dpp-tabs" role="tablist" aria-label="'+t('선수 정보','Player information')+'">'+desktopPlayerTabs.map(key=>'<button id="dpp-tab-'+key+'" type="button" role="tab" data-dpp-tab="'+key+'" aria-controls="dpp-panel-'+key+'">'+labels[key]+'</button>').join('')+'</div>'+
       panel('overview','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 기록','Competition stats'),records)+card(past?t('최근 득점 경기','Recent scoring matches'):t('최근 경기','Recent matches'),matches(5))+'</div><div class="dpp-column">'+card(t('선수 정보','Player information'),info)+card(t('관련 뉴스','Related news'),'<div data-dpp-news="3">'+desktopPlayerNewsHtml(context,3)+'</div>')+card(t('이적 이력','Transfer history'),moveHtml)+'</div></div>')+
       panel('season','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 시즌 기록','Season stats by competition'),records)+(past?card(t('득점 경기','Scoring matches'),matches(12)):card(t('최근 출전 흐름','Recent form'),formHtml))+(impactHtml?card(t('리그 팀 성적과의 관계','League team results'),impactHtml):'')+'</div><div class="dpp-column">'+card(t('공식 경기 세부 기록','Official match details'),officialMetrics)+(assistHtml?card(t('리그 도움 관계','League assist connections'),assistHtml):'')+'</div></div>')+
       panel('history',card(past?t('경기별 득점 기록','Scoring match history'):t('경기별 출전 기록','Match history'),matches(Infinity)))+
       panel('news',card(t('관련 뉴스','Related news'),'<div data-dpp-news="40">'+desktopPlayerNewsHtml(context,40)+'</div>'));
     root.querySelector('[data-dpp-back]').onclick=backFromDesktopPlayer;
-    const seasonControl = root.querySelector('#dppSeason');
-    if (seasonControl) seasonControl.onchange = e => selectDesktopPlayerSeason(e.target.value, true);
+    root.querySelectorAll('[data-dpp-season]').forEach(button => {button.onclick = () => {if (button.getAttribute('aria-pressed') !== 'true') selectDesktopPlayerSeason(button.dataset.dppSeason, true);};});
     root.querySelectorAll('[data-dpp-season-retry]').forEach(button => {button.onclick=()=>selectDesktopPlayerSeason('25/26',true);});
     const shareButton = root.querySelector('[data-dpp-share]');
     shareButton.onclick = async () => {
