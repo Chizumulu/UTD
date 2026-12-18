@@ -1865,7 +1865,7 @@ const scheduledRounds = {
   // (치하메 vs 친테체는 연기경기주차로 이동 — roundsData.round16 참고)
   // 연기경기주차(round16)는 모든 경기가 끝나 roundsData.round16으로 옮겨졌습니다.
   // ★ 후반기(2차전) 일정: 엑셀 Week 16~29 → round17~round30 (연기경기주차가 round16이라 키가 한 칸씩 밀립니다).
-  //   30주차(round31)는 날짜 미정이라 대진만 있습니다(1차전 홈/원정 반전). 킥오프 시간은 15:00으로 일괄 입력한 임시값이니, 확정되면 경기별로 수정해주세요.
+  //   30주차(round31)는 날짜 미정이라 대진만 있습니다(1차전 홈/원정 반전). 킥오프 시간은 치주물루 홈 15:00, 그 외 14:30으로 입력한 임시값이니, 확정되면 경기별로 수정해주세요.
   // ── 정규 18주차 (엑셀 "Week 18") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
   
   // ── 정규 19주차 (엑셀 "Week 19") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
@@ -1895,125 +1895,125 @@ const scheduledRounds = {
     { fixtureId: "utd-2026.chihame-all-stars-fc.raiply-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2026-11-29", kickoffTime: "15:00", homeScore: 1, awayScore: 5, scorersHome: "PILIRANI MATUPI", scorersAway: "DAVIE NGOMA (2골), GRACIOUS YASIN, JASON ZIMBA, ZAKARIA MPHAMBA" },
     { fixtureId: "utd-2026.chizumulu-united-fc.lube-masters-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-01", kickoffTime: "15:00", homeScore: 3, awayScore: 0, forfeit: true, scorersHome: "없음", scorersAway: "없음" }
   ],
-  // ── 정규 20주차 (엑셀 "Week 20") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
+  // ── 정규 20주차 (엑셀 "Week 20") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
   round21: [
-    { fixtureId: "utd-2026.raiply-fc.mafu-stars-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2026-12-05", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.lube-masters-fc.chihame-all-stars-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2026-12-05", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.euthini-veterans-fc.chintheche-united-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2026-12-19", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.ekwendeni-fc.chizumulu-united-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-12-20", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.jenda-united-fc.vision-s-academy", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2026-12-06", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.chipolopolo-boys-fc.chibavi-real-stars-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2026-12-06", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.luviri-fc.chilumba-barracks-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-12-20", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.raiply-fc.mafu-stars-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2026-12-05", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.lube-masters-fc.chihame-all-stars-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2026-12-05", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.euthini-veterans-fc.chintheche-united-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2026-12-19", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.ekwendeni-fc.chizumulu-united-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-12-20", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.jenda-united-fc.vision-s-academy", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2026-12-06", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.chipolopolo-boys-fc.chibavi-real-stars-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2026-12-06", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.luviri-fc.chilumba-barracks-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-12-20", kickoffTime: "14:30" },
     { byeKo: "음벨와 워리어스 FC", byeEn: "M'mbelwa Warriors FC" }
   ],
-  // ── 정규 21주차 (엑셀 "Week 21") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
+  // ── 정규 21주차 (엑셀 "Week 21") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
   round22: [
     { fixtureId: "utd-2026.chilumba-barracks-fc.m-mbelwa-warriors-fc", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "음벨와 워리어스 FC", awayEn: "M'mbelwa Warriors FC", kickoffDate: "2026-12-12", kickoffTime: "15:00", postponed: true, movedToWeek: 19, changed: true }, // 18주차(round19, 11/21)로 변경됨
-    { fixtureId: "utd-2026.chibavi-real-stars-fc.luviri-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-12-12", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.vision-s-academy.chipolopolo-boys-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2026-12-12", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.chintheche-united-fc.jenda-united-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2026-12-12", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.chihame-all-stars-fc.ekwendeni-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-12-13", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.mafu-stars-fc.lube-masters-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-13", kickoffTime: "15:00", postponed: true },
+    { fixtureId: "utd-2026.chibavi-real-stars-fc.luviri-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-12-12", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.vision-s-academy.chipolopolo-boys-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2026-12-12", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.chintheche-united-fc.jenda-united-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2026-12-12", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.chihame-all-stars-fc.ekwendeni-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-12-13", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.mafu-stars-fc.lube-masters-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-13", kickoffTime: "14:30", postponed: true },
     { fixtureId: "utd-2026.chizumulu-united-fc.euthini-veterans-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2026-12-15", kickoffTime: "15:00", postponed: true },
     { byeKo: "라이플리 FC", byeEn: "Raiply FC" }
   ],
-  // ── 정규 22주차 (엑셀 "Week 22") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
+  // ── 정규 22주차 (엑셀 "Week 22") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
   round23: [
-    { fixtureId: "utd-2026.lube-masters-fc.raiply-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2026-12-19", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.ekwendeni-fc.mafu-stars-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2026-12-19", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.euthini-veterans-fc.chihame-all-stars-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2026-12-19", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.jenda-united-fc.chizumulu-united-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-12-20", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.chipolopolo-boys-fc.chintheche-united-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2026-12-20", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.luviri-fc.vision-s-academy", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2026-12-20", kickoffTime: "15:00", postponed: true },
-    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.chibavi-real-stars-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2026-12-20", kickoffTime: "15:00", postponed: true },
+    { fixtureId: "utd-2026.lube-masters-fc.raiply-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2026-12-19", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.ekwendeni-fc.mafu-stars-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2026-12-19", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.euthini-veterans-fc.chihame-all-stars-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2026-12-19", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.jenda-united-fc.chizumulu-united-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-12-20", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.chipolopolo-boys-fc.chintheche-united-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2026-12-20", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.luviri-fc.vision-s-academy", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2026-12-20", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.chibavi-real-stars-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2026-12-20", kickoffTime: "14:30", postponed: true },
     { byeKo: "칠룸바 배럭스 FC", byeEn: "Chilumba Barracks FC" }
   ],
-  // ── 정규 23주차 (엑셀 "Week 23") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
+  // ── 정규 23주차 (엑셀 "Week 23") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
   round24: [
-    { fixtureId: "utd-2026.chibavi-real-stars-fc.chilumba-barracks-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-12-26", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.vision-s-academy.m-mbelwa-warriors-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "음벨와 워리어스 FC", awayEn: "M'mbelwa Warriors FC", kickoffDate: "2026-12-26", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chintheche-united-fc.luviri-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-12-26", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chihame-all-stars-fc.jenda-united-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2026-12-27", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.mafu-stars-fc.euthini-veterans-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2026-12-27", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.raiply-fc.ekwendeni-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-12-27", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.chibavi-real-stars-fc.chilumba-barracks-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-12-26", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.vision-s-academy.m-mbelwa-warriors-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "음벨와 워리어스 FC", awayEn: "M'mbelwa Warriors FC", kickoffDate: "2026-12-26", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chintheche-united-fc.luviri-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-12-26", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chihame-all-stars-fc.jenda-united-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2026-12-27", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.mafu-stars-fc.euthini-veterans-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2026-12-27", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.raiply-fc.ekwendeni-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-12-27", kickoffTime: "14:30" },
     { fixtureId: "utd-2026.chizumulu-united-fc.chipolopolo-boys-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2026-12-29", kickoffTime: "15:00" },
     { byeKo: "루베 마스터즈 FC", byeEn: "Lube Masters FC" }
   ],
-  // ── 정규 24주차 (엑셀 "Week 24") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
+  // ── 정규 24주차 (엑셀 "Week 24") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
   round25: [
-    { fixtureId: "utd-2026.euthini-veterans-fc.raiply-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2027-01-02", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.jenda-united-fc.mafu-stars-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2027-01-02", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.luviri-fc.chizumulu-united-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2027-01-03", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chipolopolo-boys-fc.chihame-all-stars-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2027-01-03", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.ekwendeni-fc.lube-masters-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2027-01-03", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.chintheche-united-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2027-01-03", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chilumba-barracks-fc.vision-s-academy", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2027-01-03", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.euthini-veterans-fc.raiply-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2027-01-02", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.jenda-united-fc.mafu-stars-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2027-01-02", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.luviri-fc.chizumulu-united-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2027-01-03", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chipolopolo-boys-fc.chihame-all-stars-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2027-01-03", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.ekwendeni-fc.lube-masters-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2027-01-03", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.chintheche-united-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2027-01-03", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chilumba-barracks-fc.vision-s-academy", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2027-01-03", kickoffTime: "14:30" },
     { byeKo: "치바비 리얼 스타즈 FC", byeEn: "Chibavi Real Stars FC" }
   ],
-  // ── 정규 25주차 (엑셀 "Week 25") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
+  // ── 정규 25주차 (엑셀 "Week 25") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
   round26: [
-    { fixtureId: "utd-2026.vision-s-academy.chibavi-real-stars-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2027-01-09", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chintheche-united-fc.chilumba-barracks-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2027-01-09", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chihame-all-stars-fc.luviri-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2027-01-09", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.mafu-stars-fc.chipolopolo-boys-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2027-01-10", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.raiply-fc.jenda-united-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2027-01-10", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.lube-masters-fc.euthini-veterans-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2027-01-10", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.vision-s-academy.chibavi-real-stars-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2027-01-09", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chintheche-united-fc.chilumba-barracks-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2027-01-09", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chihame-all-stars-fc.luviri-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2027-01-09", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.mafu-stars-fc.chipolopolo-boys-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2027-01-10", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.raiply-fc.jenda-united-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2027-01-10", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.lube-masters-fc.euthini-veterans-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2027-01-10", kickoffTime: "14:30" },
     { fixtureId: "utd-2026.chizumulu-united-fc.m-mbelwa-warriors-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "음벨와 워리어스 FC", awayEn: "M'mbelwa Warriors FC", kickoffDate: "2027-01-12", kickoffTime: "15:00" },
     { byeKo: "에크웬데니 FC", byeEn: "Ekwendeni FC" }
   ],
-  // ── 정규 26주차 (엑셀 "Week 26") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
+  // ── 정규 26주차 (엑셀 "Week 26") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
   round27: [
-    { fixtureId: "utd-2026.euthini-veterans-fc.ekwendeni-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2027-01-16", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.jenda-united-fc.lube-masters-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2027-01-16", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chipolopolo-boys-fc.raiply-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2027-01-16", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chilumba-barracks-fc.chizumulu-united-fc", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2027-01-17", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.luviri-fc.mafu-stars-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2027-01-17", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.chihame-all-stars-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2027-01-17", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chibavi-real-stars-fc.chintheche-united-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2027-01-17", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.euthini-veterans-fc.ekwendeni-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2027-01-16", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.jenda-united-fc.lube-masters-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2027-01-16", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chipolopolo-boys-fc.raiply-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2027-01-16", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chilumba-barracks-fc.chizumulu-united-fc", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2027-01-17", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.luviri-fc.mafu-stars-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2027-01-17", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.chihame-all-stars-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2027-01-17", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chibavi-real-stars-fc.chintheche-united-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2027-01-17", kickoffTime: "14:30" },
     { byeKo: "비전 S 아카데미", byeEn: "Vision S Academy" }
   ],
-  // ── 정규 27주차 (엑셀 "Week 27") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
+  // ── 정규 27주차 (엑셀 "Week 27") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
   round28: [
-    { fixtureId: "utd-2026.chintheche-united-fc.vision-s-academy", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2027-01-23", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chihame-all-stars-fc.chilumba-barracks-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2027-01-23", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.mafu-stars-fc.m-mbelwa-warriors-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "음벨와 워리어스 FC", awayEn: "M'mbelwa Warriors FC", kickoffDate: "2027-01-23", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.raiply-fc.luviri-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2027-01-24", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.lube-masters-fc.chipolopolo-boys-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2027-01-24", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.ekwendeni-fc.jenda-united-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2027-01-24", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.chintheche-united-fc.vision-s-academy", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2027-01-23", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chihame-all-stars-fc.chilumba-barracks-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2027-01-23", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.mafu-stars-fc.m-mbelwa-warriors-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "음벨와 워리어스 FC", awayEn: "M'mbelwa Warriors FC", kickoffDate: "2027-01-23", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.raiply-fc.luviri-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2027-01-24", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.lube-masters-fc.chipolopolo-boys-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2027-01-24", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.ekwendeni-fc.jenda-united-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2027-01-24", kickoffTime: "14:30" },
     { fixtureId: "utd-2026.chizumulu-united-fc.chibavi-real-stars-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2027-01-26", kickoffTime: "15:00" },
     { byeKo: "에우티니 베테랑스 FC", byeEn: "Euthini Veterans FC" }
   ],
-  // ── 정규 28주차 (엑셀 "Week 28") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
+  // ── 정규 28주차 (엑셀 "Week 28") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
   round29: [
-    { fixtureId: "utd-2026.chipolopolo-boys-fc.ekwendeni-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2027-01-30", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.luviri-fc.lube-masters-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2027-01-30", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.raiply-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2027-01-30", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.vision-s-academy.chizumulu-united-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2027-01-31", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chilumba-barracks-fc.mafu-stars-fc", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2027-01-31", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chibavi-real-stars-fc.chihame-all-stars-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2027-01-31", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.jenda-united-fc.euthini-veterans-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2027-01-31", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.chipolopolo-boys-fc.ekwendeni-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2027-01-30", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.luviri-fc.lube-masters-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2027-01-30", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.raiply-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2027-01-30", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.vision-s-academy.chizumulu-united-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2027-01-31", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chilumba-barracks-fc.mafu-stars-fc", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2027-01-31", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chibavi-real-stars-fc.chihame-all-stars-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2027-01-31", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.jenda-united-fc.euthini-veterans-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2027-01-31", kickoffTime: "14:30" },
     { byeKo: "친테체 유나이티드 FC", byeEn: "Chintheche United FC" }
   ],
-  // ── 정규 29주차 (엑셀 "Week 29") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
+  // ── 정규 29주차 (엑셀 "Week 29") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
   round30: [
-    { fixtureId: "utd-2026.chihame-all-stars-fc.vision-s-academy", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2027-02-06", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.mafu-stars-fc.chibavi-real-stars-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2027-02-06", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.raiply-fc.chilumba-barracks-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2027-02-06", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.lube-masters-fc.m-mbelwa-warriors-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "음벨와 워리어스 FC", awayEn: "M'mbelwa Warriors FC", kickoffDate: "2027-02-07", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.ekwendeni-fc.luviri-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2027-02-07", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.euthini-veterans-fc.chipolopolo-boys-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2027-02-07", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.chihame-all-stars-fc.vision-s-academy", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2027-02-06", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.mafu-stars-fc.chibavi-real-stars-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2027-02-06", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.raiply-fc.chilumba-barracks-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2027-02-06", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.lube-masters-fc.m-mbelwa-warriors-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "음벨와 워리어스 FC", awayEn: "M'mbelwa Warriors FC", kickoffDate: "2027-02-07", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.ekwendeni-fc.luviri-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2027-02-07", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.euthini-veterans-fc.chipolopolo-boys-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2027-02-07", kickoffTime: "14:30" },
     { fixtureId: "utd-2026.chizumulu-united-fc.chintheche-united-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2027-02-09", kickoffTime: "15:00" },
     { byeKo: "젠다 유나이티드 FC", byeEn: "Jenda United FC" }
   ],
-  // ── 정규 30주차 (엑셀 "Week 30") — 일정 미정: 대진은 1차전 홈/원정을 뒤집어 입력, 킥오프 15:00 임시, 날짜(kickoffDate)는 확정되면 추가 ──
+  // ── 정규 30주차 (엑셀 "Week 30") — 일정 미정: 대진은 1차전 홈/원정을 뒤집어 입력, 킥오프 14:30 임시, 날짜(kickoffDate)는 확정되면 추가 ──
   round31: [
-    { fixtureId: "utd-2026.chibavi-real-stars-fc.raiply-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chipolopolo-boys-fc.jenda-united-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chintheche-united-fc.chihame-all-stars-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.chilumba-barracks-fc.lube-masters-fc", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.vision-s-academy.mafu-stars-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.ekwendeni-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffTime: "15:00" },
-    { fixtureId: "utd-2026.luviri-fc.euthini-veterans-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffTime: "15:00" },
+    { fixtureId: "utd-2026.chibavi-real-stars-fc.raiply-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chipolopolo-boys-fc.jenda-united-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chintheche-united-fc.chihame-all-stars-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chilumba-barracks-fc.lube-masters-fc", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.vision-s-academy.mafu-stars-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.ekwendeni-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.luviri-fc.euthini-veterans-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffTime: "14:30" },
     { byeKo: "치주물루 유나이티드 FC", byeEn: "Chizumulu United FC" }
   ]
 };
@@ -2258,7 +2258,7 @@ const roundsData = {
     { fixtureId: "utd-2026.lube-masters-fc.chibavi-real-stars-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2026-11-07", kickoffTime: "15:00", homeScore: 1, awayScore: 4, scorersHome: "FORTUNE CHIRAMBO", scorersAway: "HENDERSON KANYIKA, AUSTINE NGOMA, PETER LUNGU, CHARLES MANDA" },
     { fixtureId: "utd-2026.chihame-all-stars-fc.chizumulu-united-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-11-08", kickoffTime: "15:00", homeScore: 0, awayScore: 0, scorersHome: "없음", scorersAway: "없음" },
     { fixtureId: "utd-2026.raiply-fc.vision-s-academy", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2026-11-08", kickoffTime: "15:00", homeScore: 2, awayScore: 1, scorersHome: "PEARSON NYIRENDA (2골)", scorersAway: "JOMOLE PHIRI" },
-    { fixtureId: "utd-2026.ekwendeni-fc.chilumba-barracks-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-11-08", kickoffTime: "15:00", postponed: true },
+    { fixtureId: "utd-2026.ekwendeni-fc.chilumba-barracks-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-11-08", kickoffTime: "14:30", postponed: true },
     { fixtureId: "utd-2026.euthini-veterans-fc.m-mbelwa-warriors-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "음벨와 워리어스 FC", awayEn: "M'mbelwa Warriors FC", kickoffDate: "2026-11-08", kickoffTime: "15:00", homeScore: 1, awayScore: 2, scorersHome: "DANIEL CHISOKWE", scorersAway: "JOLLEN KANYINJI, TAWONGA CHIHANA" },
     { fixtureId: "utd-2026.jenda-united-fc.luviri-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-11-08", kickoffTime: "15:00", homeScore: 1, awayScore: 0, scorersHome: "WYSON NYIRENDA", scorersAway: "없음" },
     { byeKo: "치폴로폴로 보이즈 FC", byeEn: "Chipolopolo Boys FC" }
@@ -2311,7 +2311,7 @@ const roundsData = {
     ,
       "homeScore": 2
     },
-    { fixtureId: "utd-2026.jenda-united-fc.chilumba-barracks-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-11-22", kickoffTime: "15:00", postponed: true }, // 연기 (새 일정 미정) — 확정되면 해당 주차에 새 항목을 추가하고 이 항목에 movedToWeek를 달아주세요.
+    { fixtureId: "utd-2026.jenda-united-fc.chilumba-barracks-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-11-22", kickoffTime: "14:30", postponed: true }, // 연기 (새 일정 미정) — 확정되면 해당 주차에 새 항목을 추가하고 이 항목에 movedToWeek를 달아주세요.
     { fixtureId: "utd-2026.chipolopolo-boys-fc.m-mbelwa-warriors-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "음벨와 워리어스 FC", awayEn: "M'mbelwa Warriors FC", kickoffDate: "2026-11-22", kickoffTime: "15:00" ,
       "scorersAway": "없음"
     ,
