@@ -42,6 +42,31 @@ async function dismiss(p){
  throw new Error('Automatic notices did not settle before the profile navigation test');
 }
 async function visible(p,sel){await p.locator(sel).first().waitFor({state:'visible',timeout:15000});}
+async function checkPlayerSeasons(p,width){
+ const open=async id=>{await p.goto(new URL('#/player/'+id,base).href,{waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');await p.waitForFunction(n=>String(desktopPlayerIdentifier)===String(n),id);};
+ await open(22);
+ const select=p.locator('#dppSeason');
+ assert.equal(await select.inputValue(),'26/27');
+ const current=await p.locator('.dpp-stat-strip strong').allTextContents();
+ await select.selectOption('25/26');
+ await p.waitForFunction(()=>archiveDataReady()&&document.querySelector('#dpp-panel-overview .dpp-card-meta')?.textContent.includes('2025/26')&&document.querySelector('.dpp-stat-strip strong:nth-of-type(1)'));
+ const expected=await p.evaluate(()=>ARCHIVE_2526.chizumuluMatches.filter(m=>!m.forfeit).flatMap(m=>m.scorers).filter(s=>s.n==='티모시 카타파').length);
+ await p.waitForFunction(n=>document.querySelectorAll('.dpp-stat-strip strong')[2]?.textContent===String(n),expected);
+ assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),['–','–',String(expected),'–']);
+ await p.locator('#dpp-tab-history').click();
+ const goals=await p.locator('#dpp-panel-history tbody tr td:last-child').allTextContents();
+ assert.equal(goals.reduce((n,g)=>n+Number(g),0),expected);
+ const g=await p.locator('#playerProfileView').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));
+ assert.ok(g.scroll<=g.width+2,'historical player profile overflow '+width);
+ await select.selectOption('26/27');
+ assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),current);
+ await open(1);
+ assert.equal(await select.inputValue(),'26/27');
+ await select.selectOption('25/26');
+ await p.waitForFunction(()=>document.querySelectorAll('.dpp-stat-strip strong')[2]?.textContent==='0');
+ assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),['–','–','0','–']);
+ for(const id of [21,4,9]){await open(id);assert.equal(await select.count(),0,'new arrival must not show past season');}
+}
 async function checkStaffCards(p,width){
  await visible(p,'#teamInfoStaffTab .ti-staff-grid-core');
  const staff=p.locator('#teamInfoStaffTab');
@@ -275,6 +300,7 @@ try{
    }
    await p.evaluate(()=>openSquadPlayerProfile(squadData[0].number));await visible(p,'#playerProfileView');
    await p.evaluate(()=>showCupView());await visible(p,'#cupView');assert.equal(await p.locator('#playerProfileView').isVisible(),false);
+   if(width===1440) await checkPlayerSeasons(p,width);
    assert.deepEqual(faults,[]);
    console.log('PASS desktop profile '+width+' '+scheme);
   }finally{await ctx.close()}
@@ -319,6 +345,8 @@ try{
    assert.ok(g.visibleFraction>=armBottom[number]-.01,JSON.stringify({width,number,g}));
    await p.locator('.dpp-hero').screenshot({path:join(output,'mobile-portrait-'+width+'-'+number+'.png'),animations:'disabled'});
   }
+  if(width===390) await checkPlayerSeasons(p,width);
+  assert.deepEqual(faults,[]);
   console.log('PASS mobile standalone profile '+width+' '+scheme);
  }finally{await ctx.close()}
  }
