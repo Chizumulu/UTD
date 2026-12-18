@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const start=html.indexOf('  function localizeEditorialShell(');
+const end=html.indexOf('  (function(){',start);
+const code=html.slice(start,end);
+test('current shell and PC inbox exist once in source markup and are hydrated in place',()=>{
+ assert.match(html,/<aside class="app-sidebar ue-ready" id="appSidebar">\s*<div class="utd-editorial-header" id="utdEditorialHeader" aria-busy="true" inert>/);
+ assert.equal((html.match(/id="utdEditorialHeader"/g)||[]).length,1);
+ assert.equal((html.match(/id="utdEditorialPcInbox"/g)||[]).length,1);
+ assert.doesNotMatch(html,/header\.innerHTML=|sidebar\.prepend\(header\)|make\('div','utd-editorial-header'\)/);
+ assert.match(html,/node\.removeAttribute\('inert'\);node\.removeAttribute\('aria-busy'\)/);
+ assert.match(html,/<span class="side-week-badge-num" id="weekBadgeNum">—<\/span>/);
+ assert.match(html,/<strong>—<\/strong><small>주차<\/small>/);
+});
+test('early localized shell preserves data-dependent week and count',()=>{
+ const nodes=new Map();
+ const node=s=>{if(!nodes.has(s))nodes.set(s,{textContent:'',setAttribute(k,v){this[k]=v}});return nodes.get(s)};
+ const header={querySelector:node,querySelectorAll:()=>[],hasAttribute:()=>true};
+ const pc={querySelector:node,setAttribute(){}};
+ node('.ue-week strong').textContent='19';
+ node('.ue-count').textContent='7';
+ const context=vm.createContext({});
+ vm.runInContext(code,context);
+ for(const [language,brand,news,toggle] of [['ko','치주물루 UTD','치테코 뉴스','EN'],['en','Chizumulu UTD','Chiteko News','KO'],['ny','Chizumulu UTD','Chiteko News','NY']]){
+  context.localizeEditorialShell(header,pc,language);
+  assert.equal(node('.ue-brand-name').textContent,brand);
+  assert.equal(node('.ue-news span').textContent,news);
+  assert.equal(node('.ue-language').textContent,toggle);
+  assert.equal(node('.ue-week strong').textContent,'19');
+  assert.equal(node('.ue-count').textContent,'7');
+ }
+});
+test('desktop home layout is selected before the app scripts without changing the router',()=>{
+ const body=html.indexOf('<body>');
+ const marker=html.indexOf("document.body.classList.add('utd-wide-home')",body);
+ const shell=html.indexOf('<div class="app-shell">');
+ assert.ok(marker>body&&marker<shell);
+ assert.match(html,/const entering=firstSync\|\|!was;firstSync=false;/);
+ assert.match(html,/if\(entering&&typeof renderCupHeroPanel/);
+});
