@@ -459,14 +459,19 @@ try{
      await dismiss(archive);
      await visible(archive,'#archiveWeeklyPane');
      await analyticsScreen(archive,'archive');
-     await clickPastNewsNotice(archive,'#archiveNavClubs');
+     const archiveNav=tab=>mobile?'#mTabbar [data-archive-tab="'+tab+'"]':({main:'#archiveNavMain',weekly:'#archiveNavWeekly',clubs:'#archiveNavClubs'})[tab];
+     if(mobile){
+      assert.equal(await archive.locator('#archiveNavClubs').isVisible(),false,'legacy mobile archive menu must stay hidden');
+      assert.equal(await archive.locator('.ue-news').isVisible(),true,'archive must retain Chiteko News');
+     }
+     await clickPastNewsNotice(archive,archiveNav('clubs'));
      await visible(archive,'#archiveClubsPane');
      await archive.waitForFunction(()=>location.hash.includes('archive/clubs'));
      await archive.goBack();
      await visible(archive,'#archiveWeeklyPane');
      await archive.goForward();
      await visible(archive,'#archiveClubsPane');
-     await clickPastNewsNotice(archive,'#archiveNavMain');
+     await clickPastNewsNotice(archive,archiveNav('main'));
      await visible(archive,'#archiveMainPane');
      await archive.evaluate(()=>window.exitSeasonArchive());
      await visible(archive,'#rankView');
