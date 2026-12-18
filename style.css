@@ -23675,15 +23675,10 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   width: 100%; max-width: none; min-width: 0; margin: 0;
 }
 @media (min-width: 881px) {
-  body[data-view="match"] .app-shell { max-width: 1680px; }
-  body[data-view="match"] .app-sidebar {
-    left: max(10px, env(safe-area-inset-left), calc((100vw - 1680px) / 2));
-  }
-  body[data-view="match"] #mainContent { flex: 1 1 0; min-width: 0; max-width: none; }
-  /* The shell already reserves 18–22px between the fixed sidebar and main
-     content, and 10px at the viewport edge. Add only the missing gutters. */
+  /* Use the same shared app-shell, fixed sidebar and mainContent sizing
+     as every other desktop view. The shared shell supplies all outer gutters. */
   #matchCenterView {
-    width: calc(100% - 24px); margin-inline: 8px 16px;
+    width: 100%; margin-inline: 0;
     container: match-center-page / inline-size;
   }
   #matchCenterView .match-center-common { max-width: none; width: 100%; }
