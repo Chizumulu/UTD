@@ -32,19 +32,38 @@ try{
   const context=await browser.newContext({viewport:{width:profile.width,height:profile.height},colorScheme:profile.theme,reducedMotion:'reduce',serviceWorkers:'block'});
   await context.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  for(const [selector,button] of noticeSelectors){
+   const notice=page.locator(selector);
+   await page.addLocatorHandler(notice,()=>notice.locator(button).evaluate(e=>e.click()));
+  }
   await page.goto(new URL('?lang='+profile.lang,base).href,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#mainMiniTableBody')?.children.length>0);
   await dismiss(page); if(profile.theme==='dark')await page.evaluate(()=>applyTheme('dark'));
   const rows=await page.evaluate(fixtures);assert.equal(rows.length,5,'Missing fixture case');
   for(const [i,f] of rows.entries()){
-   await page.evaluate(({kind,m,cupId,ri,mi})=>{
-    if(kind==='cup'){const c=getDisplayCups().find(x=>x.id===cupId);openCupLinkedFixture(c,c.rounds[ri],c.rounds[ri].matches[mi]);}
-    else if(kind==='friendly')openFriendlyLinkedFixture(m);
-    else if(kind==='upcoming')openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,m.roundKey);
-    else openLinkedFixture(m);
+   // Exercise the actual entry controls returned by the shared card renderers,
+   // in both league list configurations and all cup/friendly variants.
+   const entry=await page.evaluate(({kind,m,cupId,ri,mi})=>{
+    const container=document.createElement('div');container.id='test-fixture-card';document.body.append(container);
+    if(kind==='cup'){
+     const c=getDisplayCups().find(x=>x.id===cupId),r=c.rounds[ri];
+     container.innerHTML=cupMatchCardHtml({r,m:r.matches[mi]},c.nameEn,c);
+    }else if(kind==='friendly'){
+     const record=clubFriendlyResults().find(x=>x.id===m.id);
+     container.innerHTML=cupMatchCardHtml({r:{labelKo:'친선경기',labelEn:'Friendly',matches:[record]},m:record},'Friendly',null,true);
+    }else {
+     for(const openRows of [false,true]){
+      const row=makeRoundRowTools(container,{openRows}).buildRow({...m,__rk:m.roundKey});
+      if(row.querySelectorAll('[data-match-center-entry]').length!==1||row.querySelector('.rmd-pvbtn,.rmd-fixture-link,.rmd-btn:not([data-match-center-entry])'))throw Error('Duplicate league entry');
+     }
+     container.append(makeRoundRowTools(container,{openRows:true}).buildRow({...m,__rk:m.roundKey}));
+    }
+    const entries=container.querySelectorAll('[data-match-center-entry]');
+    const result={count:entries.length,text:entries[0]?.textContent,duplicate:!!container.querySelector('.rmd-pvbtn,.rmd-fixture-link,.rmd-btn:not([data-match-center-entry])')};
+    entries[0]?.click();container.remove();return result;
    },f);
-   const first=f.kind==='upcoming'?'h2h':'details';
-   await check(page,first);
+   assert.equal(entry.count,1);assert.ok(entry.text);assert.equal(entry.duplicate,false);
+   await check(page,'details');
    await page.waitForFunction(()=>document.querySelector('#matchCenterIdentity')?.textContent.length>5);
    const detailRoute=await page.evaluate(()=>location.hash.split('?')[0]);assert.match(detailRoute,/^#\/(?:match\/|cup\/[^/]+\/match\/|friendly\/match\/)/);
    await page.locator('#matchCenterH2hTab').click();await check(page,'h2h');

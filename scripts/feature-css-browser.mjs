@@ -22,7 +22,7 @@ const scenarios=[
  ['cup',()=>showCupView(),'#cupViewContent button'],
  ['players',()=>{showView('rank');openPlayerModal(topScorersData[0].key)},'#playerTimeline > *',()=>closePlayerModal()],
  ['matchdetail',()=>{const k=Object.keys(matchLineups).find(k=>matchLineups[k]?.starters?.length);openMatchDetail(k,roundKeyPos(k))},'#matchDetailBody .match-detail-layout',()=>closeMatchDetail()],
- ['matchcompare',()=>{const [a,b]=getRankedTeams('all').map(t=>t.nameEn);openMatchCompareModal(a,a,b,b,'round1',{homeScore:1,awayScore:0})},'#matchCompareBody .mc-broadcast-board',()=>closeMatchCompareModal()],
+ ['matchcompare',()=>{const k=allRoundKeysIncludingScheduled().find(k=>buildRoundMatches(k).some(m=>m.homeEn&&m.awayEn&&!m.movedToWeek&&!m.isBye));const m=buildRoundMatches(k).find(m=>m.homeEn&&m.awayEn&&!m.movedToWeek&&!m.isBye);openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,k);setMatchCenterTab('compare')},'#matchCompareBody .mc-broadcast-board',()=>closeMatchCompareModal()],
  ['fullrecord',()=>openFullRecordModal(Object.keys(FULL_RECORD_META)[0]),'#fullRecordModal',()=>closeFullRecordModal()],
 ];
 assert.deepEqual(scenarios.map(s=>s[0]).sort(),Object.keys(policies).sort());

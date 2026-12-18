@@ -20684,41 +20684,6 @@ button.match-status:focus-visible {
   outline-offset: 2px;
 }
 
-/* 월별 일정은 경기 행 전체에서 경기 정보를 열고 PC에는 전적 비교를 함께 둡니다. */
-.rmd-fixture-row { position: relative; isolation: isolate; }
-.rmd-fixture-link { position: absolute; inset: 0; z-index: 1; color: var(--color-brand-text); text-decoration: none; }
-.rmd-fixture-link > span {
-  position: absolute;
-  inset-inline-end: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: var(--fs-xl);
-  line-height: 1;
-}
-.rmd-fixture-link:focus-visible {
-  outline: 2px solid var(--color-brand-text);
-  outline-offset: -3px;
-  border-radius: var(--radius-xs);
-}
-@media (hover: hover) {
-  .rmd-fixture-link:hover { background: rgba(var(--color-tint-rgb), .04); }
-}
-.rmd-fixture-row .rmd-end { padding-inline-end: 16px; }
-.rmd-fixture-row .rmd-btn { position: relative; z-index: 2; }
-
-@container rmdlist (min-width: 960px) {
-  .rmd-fixture-row {
-    grid-template-columns: 64px 124px minmax(0, 1fr) minmax(100px, max-content) minmax(0, 1fr) 130px;
-  }
-}
-
-@media (max-width: 720px) {
-  .rmd-fixture-row { grid-template-areas: "meta meta meta" "home mid away"; }
-  .rmd-fixture-row .rmd-end { display: none; }
-  .rmd-fixture-row .rmd-meta { padding-inline-end: 16px; }
-  .rmd-fixture-link > span { top: 14px; transform: none; }
-}
-
 /* Compact fixture summaries share the modal with the full match lineup. */
 #matchDetailModal > .match-detail-modal-content:has(.linked-fixture-info):not(:has(.cup-match-lineup)) {
   max-width: 620px;
@@ -23516,4 +23481,20 @@ button.match-status:focus-visible {
   #matchCenterView .match-center-tabs button { font-size: var(--fs-sm); min-height: 44px; }
   #matchCenterView .match-center-panel .modal-body { padding: 10px; }
   #matchCenterView .match-center-panel > .modal-content { border-radius: 10px; }
+}
+
+
+/* A single status-aware Match Center entry replaces preview/compare/detail
+   controls. Independent goals and highlight actions retain their styling. */
+.rmd-row:not(.rmd-tv) > .rmd-end > .rmd-match-center-btn {
+  flex: 0 1 auto; width: auto; min-width: 96px; max-width: 140px;
+  padding-inline: 8px; white-space: normal; text-align: center;
+}
+.rmd-row:not(.rmd-tv) > .rmd-end:has(.rmd-match-center-btn) { flex-wrap: wrap; }
+.rmd-match-center-btn { text-decoration: none; }
+a.ti-next-match-compare-btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+@container rmdlist (min-width: 960px) {
+  .rmd-row:not(.rmd-tv):has(> .rmd-end > .rmd-match-center-btn:only-child) {
+    grid-template-columns: 64px 124px minmax(0, 1fr) minmax(100px, max-content) minmax(0, 1fr) 130px;
+  }
 }

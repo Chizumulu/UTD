@@ -1352,7 +1352,7 @@ try{
       assert.ok(!geometry.overflow&&geometry.within&&!geometry.overlap,JSON.stringify(geometry));
       await p.locator('#matchCenterView').screenshot({path:join(out,'linked-fixture-'+width+'-'+lang+'-'+theme+'-'+item.id+'.png'),animations:'disabled'});
       if(theme==='light'&&item.id==='forfeit'){
-       await root.locator('[data-fixture-action="compare"]').click();
+       await clickPastNewsNotice(p,'#matchCenterH2hTab');
        await visible(p,'#matchCompareModal');
        await p.evaluate(()=>closeMatchCompareModal());
       }
@@ -2431,13 +2431,13 @@ try{
    await p.locator('#tcSwapBtn').click();
    assert.equal(await p.locator('#tcSelectA').inputValue(),b);
    assert.equal(await p.locator('#tcSelectB').inputValue(),a);
-   await p.evaluate(([a,b])=>openMatchCompareModal(a,a,b,b,'round1',{homeScore:1,awayScore:0}),[a,b]);
+   await p.evaluate(()=>{const k=allRoundKeysIncludingScheduled().find(k=>buildRoundMatches(k).some(m=>m.homeEn&&m.awayEn&&!m.movedToWeek&&!m.isBye));const m=buildRoundMatches(k).find(m=>m.homeEn&&m.awayEn&&!m.movedToWeek&&!m.isBye);openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,k);setMatchCenterTab('compare')});
    await visible(p,'#matchCompareBody button');
    await p.locator('#matchCompareBody button').first().click();
    await visible(p,'#matchCompareBody .mc-broadcast-board');
    assert.equal(matches,2);
    await p.evaluate(()=>closeMatchCompareModal());
-   await p.evaluate(([a,b])=>openMatchCompareModal(a,a,b,b,'round1',{homeScore:1,awayScore:0}),[a,b]);
+   await p.evaluate(()=>{const k=allRoundKeysIncludingScheduled().find(k=>buildRoundMatches(k).some(m=>m.homeEn&&m.awayEn&&!m.movedToWeek&&!m.isBye));const m=buildRoundMatches(k).find(m=>m.homeEn&&m.awayEn&&!m.movedToWeek&&!m.isBye);openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,k);setMatchCenterTab('compare')});
    await visible(p,'#matchCompareBody .mc-broadcast-board');
    assert.equal(matches,2);
    assert.deepEqual(faults,[]);

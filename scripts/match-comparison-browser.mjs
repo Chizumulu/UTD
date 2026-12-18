@@ -83,8 +83,7 @@ async function openFixture(page, competition, preferred=null) {
       openCupLinkedFixture(cup,cup.rounds[m.ri],cup.rounds[m.ri].matches[m.mi]);
     }
   },{kind:competition,m:fixture});
-  await page.locator('#matchDetailBody [data-fixture-action="compare"]').click();
-  if(await page.locator('#matchCenterView').count()) await page.locator('#matchCenterCompareTab').click();
+  await page.locator('#matchCenterCompareTab').click();
   return fixture;
 }
 
@@ -313,6 +312,7 @@ try {
   // External-opponent cup preview: actual fixture, dedicated mobile and desktop check.
   for(const width of [320,390,1440]){
     const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block'});
+    await watchNotices(page);
     await page.clock.setFixedTime(new Date('2026-12-15T06:00:00Z'));
     await page.route('https://api.open-meteo.com/**',route=>route.abort());
     await page.goto(afterUrl,{waitUntil:'domcontentloaded'});
