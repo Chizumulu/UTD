@@ -120,7 +120,7 @@ try {
             const cards=[...field.querySelectorAll('.pp-card:not(.pp-card-in)')].map(e=>e.getBoundingClientRect());
             return {ratio:cards[0].width/pitch.width,overlap:cards.some((a,i)=>cards.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)),clipped:cards.some(r=>r.top<pitch.top-1||r.bottom>pitch.bottom+1)};
           });
-          assert.ok(metrics.ratio<=.126,JSON.stringify(metrics));
+          assert.ok(metrics.ratio>=.144&&metrics.ratio<=.146,JSON.stringify(metrics));
           assert.equal(metrics.overlap,false,JSON.stringify(metrics));
           assert.equal(metrics.clipped,false,JSON.stringify(metrics));
         }
@@ -158,7 +158,12 @@ try {
           await page.evaluate(() => openMatchDetail('round19', 18));
           await modal.locator('[data-lineup-mode="pitch"]').click();
           assert.match(await modal.locator('#matchDetailTitle').innerText(), /라이플리|Raiply/);
-          assert.deepEqual(await lineupDimensions(modal),cupDimensions);
+          // Four-row cup cards are now deliberately larger than the five-row
+          // league formation, but the pitch and surrounding panel dimensions remain equal.
+          const {card:leagueCard,...leagueLayout}=await lineupDimensions(modal);
+          const {card:cupCard,...cupLayout}=cupDimensions;
+          assert.deepEqual(leagueLayout,cupLayout);
+          assert.ok(cupCard>leagueCard,'Four-row formation uses the larger approved cards');
           await page.screenshot({path:join(output,'league-lineup-'+width+'-'+lang+'-light.png'),animations:'disabled'});
         }
         assert.deepEqual(faults, []);
