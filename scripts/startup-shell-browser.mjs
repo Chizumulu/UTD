@@ -117,7 +117,10 @@ try{
    if(width<=880){
     assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),true);
     assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
-    assert.equal(await b.p.locator('.ue-strip').isVisible(),false);
+    assert.equal(await b.p.locator('.ue-strip').isVisible(),true);
+    assert.equal(await b.p.locator('.ue-news').isVisible(),true);
+    assert.equal(await b.p.locator('.ue-week').isVisible(),false);
+    for(const cup of await b.p.locator('[data-ue-cup]').all())assert.equal(await cup.isVisible(),false);
     assert.match(await b.p.locator('.ue-season').innerText(),/25\/26/);
     assert.equal(await b.p.locator('#viewToggleFade').isVisible(),false);
     assert.equal(await b.p.locator('#mTabbar').isVisible(),true);
@@ -135,6 +138,15 @@ try{
     assert.equal(await b.p.locator('#moreSheetModal .more-sheet-item[data-view="predict"]').isVisible(),false);
     assert.equal(await b.p.locator('#moreSheetModal .more-sheet-item[href*="dcinside"]').isVisible(),true);
     await b.p.locator('#moreSheetModal .close-btn').click();
+    if(name==='mobile-ko'){
+     await b.p.locator('#moreSheetModal').waitFor({state:'hidden'});
+     await b.p.locator('.ue-news').click();
+     await b.p.waitForFunction(()=>document.body.dataset.view==='news'&&!document.body.classList.contains('season-archive'),null,{timeout:30000});
+     assert.equal(await b.p.locator('#chitekoNewsView').isVisible(),true);
+     assert.equal(await b.p.locator('#reportView').isVisible(),false);
+     await b.p.evaluate(()=>openSeasonArchive());
+     await b.p.waitForFunction(()=>document.body.classList.contains('season-archive'),null,{timeout:30000});
+    }
    }else{
     assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),false);
     assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),true);

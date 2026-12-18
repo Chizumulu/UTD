@@ -425,7 +425,9 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 /* The archive shares the modern mobile header and tab bar; it has its own destinations. */
 #mTabbar [data-archive-tab]{display:none}
 @media(max-width:880px){
- body.season-archive #appSidebar.ue-ready>.utd-editorial-header>.ue-strip{display:none}
+ body.season-archive #appSidebar.ue-ready>.utd-editorial-header>.ue-strip{grid-template-columns:minmax(0,1fr)}
+ body.season-archive #appSidebar.ue-ready .ue-strip>:not(.ue-news){display:none}
+ body.season-archive #appSidebar.ue-ready .ue-news::before{content:none}
  body.season-archive #viewToggleFade{display:none!important}
  body.season-archive #mTabbar{display:flex}
  body.season-archive #mTabbar [data-view]:not([data-view="more"]){display:none}

@@ -52,5 +52,7 @@ test('archive mobile navigation uses the common header and the same tab bar with
  for(const tab of ['main','weekly','clubs'])assert.equal((html.match(new RegExp('data-archive-tab="'+tab+'"','g'))||[]).length,1);
  assert.match(html,/body\.season-archive #mTabbar\{display:flex\}/);
  assert.match(html,/body\.season-archive #viewToggleFade\{display:none!important\}/);
- assert.match(html,/body\.season-archive #appSidebar\.ue-ready>\.utd-editorial-header>\.ue-strip\{display:none\}/);
+ assert.match(html,/body\.season-archive #appSidebar\.ue-ready>\.utd-editorial-header>\.ue-strip\{grid-template-columns:minmax\(0,1fr\)\}/);
+ assert.match(html,/body\.season-archive #appSidebar\.ue-ready \.ue-strip>:not\(\.ue-news\)\{display:none\}/);
+ assert.match(html,/q\('\.ue-news'\)\.onclick=\(\)=>openChitekoNews\(\)/);
 });
