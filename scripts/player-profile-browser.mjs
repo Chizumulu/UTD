@@ -45,10 +45,19 @@ async function visible(p,sel){await p.locator(sel).first().waitFor({state:'visib
 async function checkPlayerSeasons(p,width){
  const open=async id=>{await p.goto(new URL('#/player/'+id,base).href,{waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');await p.waitForFunction(n=>String(desktopPlayerIdentifier)===String(n),id);};
  await open(22);
- const select=p.locator('#dppSeason');
- assert.equal(await select.inputValue(),'26/27');
+ const card=p.locator('.dpp-season-card');
+ const buttons=card.locator('[data-dpp-season]');
+ const currentButton=card.locator('[data-dpp-season="26/27"]');
+ const pastButton=card.locator('[data-dpp-season="25/26"]');
+ assert.equal(await buttons.count(),2);
+ assert.equal(await currentButton.getAttribute('aria-pressed'),'true');
+ assert.equal(await pastButton.getAttribute('aria-pressed'),'false');
+ const placement=await card.evaluate(el=>{const h=el.querySelector('.dpp-season-header').getBoundingClientRect(),s=el.querySelector('.dpp-stat-strip').getBoundingClientRect(),g=el.getBoundingClientRect();return {ordered:h.bottom<=s.top+1,inside:s.bottom<=g.bottom+1,noOverflow:el.scrollWidth<=el.clientWidth+1};});
+ assert.deepEqual(placement,{ordered:true,inside:true,noOverflow:true});
  const current=await p.locator('.dpp-stat-strip strong').allTextContents();
- await select.selectOption('25/26');
+ await pastButton.click();
+ assert.equal(await pastButton.getAttribute('aria-pressed'),'true');
+ assert.equal(await currentButton.getAttribute('aria-pressed'),'false');
  await p.waitForFunction(()=>archiveDataReady()&&document.querySelector('#dpp-panel-overview .dpp-card-meta')?.textContent.includes('2025/26')&&document.querySelector('.dpp-stat-strip strong:nth-of-type(1)'));
  const expected=await p.evaluate(()=>ARCHIVE_2526.chizumuluMatches.filter(m=>!m.forfeit).flatMap(m=>m.scorers).filter(s=>s.n==='티모시 카타파').length);
  await p.waitForFunction(n=>document.querySelectorAll('.dpp-stat-strip strong')[2]?.textContent===String(n),expected);
@@ -58,14 +67,16 @@ async function checkPlayerSeasons(p,width){
  assert.equal(goals.reduce((n,g)=>n+Number(g),0),expected);
  const g=await p.locator('#playerProfileView').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));
  assert.ok(g.scroll<=g.width+2,'historical player profile overflow '+width);
- await select.selectOption('26/27');
+ await card.screenshot({path:join(output,'player-season-past-'+width+'.png'),animations:'disabled'});
+ await currentButton.click();
+ assert.equal(await currentButton.getAttribute('aria-pressed'),'true');
  assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),current);
  await open(1);
- assert.equal(await select.inputValue(),'26/27');
- await select.selectOption('25/26');
+ assert.equal(await currentButton.getAttribute('aria-pressed'),'true');
+ await pastButton.focus();await pastButton.press('Enter');
  await p.waitForFunction(()=>document.querySelectorAll('.dpp-stat-strip strong')[2]?.textContent==='0');
  assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),['–','–','0','–']);
- for(const id of [21,4,9]){await open(id);assert.equal(await select.count(),0,'new arrival must not show past season');}
+ for(const id of [21,4,9]){await open(id);assert.equal(await buttons.count(),0,'new arrival must not show past season');assert.equal(await card.locator('.dpp-season-fixed').textContent(),'2026/27');}
 }
 async function checkStaffCards(p,width){
  await visible(p,'#teamInfoStaffTab .ti-staff-grid-core');
@@ -345,7 +356,7 @@ try{
    assert.ok(g.visibleFraction>=armBottom[number]-.01,JSON.stringify({width,number,g}));
    await p.locator('.dpp-hero').screenshot({path:join(output,'mobile-portrait-'+width+'-'+number+'.png'),animations:'disabled'});
   }
-  if(width===390) await checkPlayerSeasons(p,width);
+  if(width===390||width===320) await checkPlayerSeasons(p,width);
   assert.deepEqual(faults,[]);
   console.log('PASS mobile standalone profile '+width+' '+scheme);
  }finally{await ctx.close()}
