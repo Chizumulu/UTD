@@ -479,7 +479,7 @@ try {
     await cupDetail.click();
     const detail = page.locator('#matchDetailModal');
     await detail.waitFor({state:'visible'});
-    assert.equal((await detail.locator('.fixture-info-score strong').innerText()).replace(/\s+/g,''),target.score.replace(/\s+/g,''));
+    assert.equal((await page.locator('#matchCenterIdentity .fixture-info-score strong').innerText()).replace(/\s+/g,''),target.score.replace(/\s+/g,''));
     const lineup = detail.locator('.match-detail-layout');
     await lineup.waitFor({state:'visible'});
     assert.ok((await detail.locator('.lineup-formation-tag').innerText()).includes(target.formation));
@@ -498,7 +498,7 @@ try {
     try {
       await cupDetail.click();
       await detail.waitFor({state:'visible'});
-      assert.equal((await detail.locator('.fixture-info-score strong').innerText()).replace(/\s+/g,''),target.score.replace(/\s+/g,''));
+      assert.equal((await page.locator('#matchCenterIdentity .fixture-info-score strong').innerText()).replace(/\s+/g,''),target.score.replace(/\s+/g,''));
       assert.ok(await detail.locator('.fixture-info-goal-row').count() > 0);
       await detail.locator('.is-official-lineup').waitFor({state:'visible'});
     } finally {
