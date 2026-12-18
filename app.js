@@ -5556,6 +5556,101 @@
     const nativeHero = document.querySelector('#matchDetailBody .fixture-info-hero');
     if (nativeHero) el.querySelector('.match-center-scoreboard').replaceWith(nativeHero.cloneNode(true));
   }
+  // Round-based highlight links belong to Chizumulu's actual completed
+  // fixture, not every match in the same round or a rescheduled placeholder.
+  function matchCenterHighlightLink(match) {
+    const own = m => isMyTeamName(m.homeEn,m.homeKo) || isMyTeamName(m.awayEn,m.awayKo);
+    if (!match || !own(match) || match.forfeit || match.postponed || match.movedToWeek) return '';
+    const completed = validLeagueResultScore(match.homeScore,match.awayScore);
+    if (!completed && !(match.comp === 'cup' && cupWinnerSide(match.cupFixture || match))) return '';
+    if (match.comp === 'cup' || match.comp === 'friendly') return match.highlight || match.cupFixture?.highlight || '';
+    if (!match.roundKey || !matchHighlights[match.roundKey]) return '';
+    const candidates = buildRoundMatches(match.roundKey).filter(m => !m.isBye && own(m) &&
+      !m.postponed && !m.movedToWeek && !m.forfeit && validLeagueResultScore(m.homeScore,m.awayScore));
+    const same = m => m && m.homeEn === match.homeEn && m.awayEn === match.awayEn &&
+      (!m.fixtureId || !match.fixtureId || m.fixtureId === match.fixtureId) &&
+      (!m.kickoffDate || !match.kickoffDate || m.kickoffDate === match.kickoffDate);
+    if(candidates.length === 1 && same(candidates[0])) return matchHighlights[match.roundKey];
+    const lineup = matchLineups[match.roundKey];
+    if (!lineup?.opponentKo) return '';
+    const associated = candidates.filter(m => (isMyTeamName(m.homeEn,m.homeKo) ? m.awayKo : m.homeKo) === lineup.opponentKo);
+    return associated.length === 1 && same(associated[0]) ? matchHighlights[match.roundKey] : '';
+  }
+
+  // Only known YouTube hosts and exact video IDs become player URLs.
+  // Other valid web links retain a large external-link fallback.
+  function matchCenterHighlightSource(value) {
+    let url;
+    try { url = new URL(value); } catch (_) { return null; }
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return null;
+    const host = url.hostname.toLowerCase();
+    const youtube = ['youtube.com','www.youtube.com','m.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com','youtu.be'].includes(host);
+    let id = youtube ? (host === 'youtu.be' ? url.pathname.split('/')[1] :
+      url.pathname === '/watch' ? url.searchParams.get('v') : /^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})\/?$/.exec(url.pathname)?.[1]) : null;
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id || '')) id = null;
+    const time = url.searchParams.get('start') || url.searchParams.get('t') || '';
+    const hms = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(time);
+    const seconds = /^\d+$/.test(time) ? Number(time) : hms && time ? Number(hms[1] || 0)*3600 + Number(hms[2] || 0)*60 + Number(hms[3] || 0) : 0;
+    const start = Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 0;
+    return {url:url.href, id, start};
+  }
+
+  function clearMatchCenterHighlight() {
+    const section = document.getElementById('matchCenterHighlight');
+    if (!section) return;
+    section.hidden = true;
+    section.replaceChildren();
+    delete section.dataset.fixtureVideo;
+  }
+
+  function renderMatchCenterHighlight() {
+    const section = document.getElementById('matchCenterHighlight');
+    if (!section) return;
+    const source = currentView === 'match' && matchCenterTab === 'details'
+      ? matchCenterHighlightSource(matchCenterHighlightLink(matchCenterFixture)) : null;
+    if (!source) { clearMatchCenterHighlight(); return; }
+    const key = activeMatchPath + '|' + source.url;
+    if (section.dataset.fixtureVideo === key) {
+      section.hidden = false;
+      for (const el of section.querySelectorAll('.lbl[data-ko][data-en]')) el.textContent = isKorean ? el.dataset.ko : el.dataset.en;
+      const iframe = section.querySelector('iframe');
+      if(iframe) iframe.title = isKorean ? '경기 하이라이트' : 'Match highlights';
+      return;
+    }
+    clearMatchCenterHighlight();
+    section.dataset.fixtureVideo = key;
+    section.hidden = false;
+    const heading = isKorean ? '경기 하이라이트' : 'Match highlights';
+    const externalKo = source.id ? 'YouTube에서 보기' : '외부 영상 열기';
+    const externalEn = source.id ? 'Watch on YouTube' : 'Open external video';
+    section.innerHTML = `
+      <div class="match-highlight-head">
+        <h3 id="matchCenterHighlightTitle" class="lbl" data-ko="경기 하이라이트" data-en="Match highlights">${heading}</h3>
+        <a class="rmd-act-btn rmd-act-hl match-highlight-external lbl" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer" data-ko="${externalKo}" data-en="${externalEn}">${isKorean ? externalKo : externalEn}</a>
+      </div>
+      ${source.id ? `<div class="match-highlight-player">
+        <button type="button" class="match-highlight-play">
+          <img src="https://i.ytimg.com/vi/${source.id}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">
+          <span class="match-highlight-play-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
+          <span class="match-highlight-play-label lbl" data-ko="하이라이트 재생" data-en="Play highlights">${isKorean ? '하이라이트 재생' : 'Play highlights'}</span>
+        </button>
+      </div>` : `<a class="match-highlight-player match-highlight-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer"><span class="match-highlight-play-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span class="lbl" data-ko="외부에서 하이라이트 보기" data-en="Watch highlights externally">${isKorean ? '외부에서 하이라이트 보기' : 'Watch highlights externally'}</span></a>`}`;
+    const play = section.querySelector('.match-highlight-play');
+    if (!play) return;
+    play.querySelector('img')?.addEventListener('error',event=>{event.currentTarget.hidden=true;},{once:true});
+    play.addEventListener('click',()=>{
+      const player = document.createElement('iframe');
+      player.title = isKorean ? '경기 하이라이트' : 'Match highlights';
+      player.src = 'https://www.youtube-nocookie.com/embed/' + source.id + '?autoplay=1&rel=0' + (source.start ? '&start=' + source.start : '');
+      player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      player.allowFullscreen = true;
+      player.referrerPolicy = 'strict-origin-when-cross-origin';
+      play.replaceWith(player);
+      trackUtdAction('utd_highlight_click','youtube');
+      player.focus();
+    },{once:true});
+  }
+
   function matchCenterComparisonArgs() {
     const m = matchCenterFixture;
     if (!m || m.comp === 'friendly') return null;
@@ -5596,6 +5691,7 @@
         else renderMatchCenterLimitedComparison();
       }
     }
+    renderMatchCenterHighlight();
     syncMatchPath();
   }
   function showMatchCenterDetail() {
@@ -24077,7 +24173,7 @@
       awayEn: m.away, awayKo: m.awayKo || m.away,
       kickoffDate: m.date, kickoffTime: m.time, venueKo: m.venueKo, venueEn: m.venueEn,
       homeScore: m.homeScore, awayScore: m.awayScore, venueType: m.venueType,
-      startingXISource: m.startingXISource, friendlyBench: m.bench || [], friendlyGoals: m.goals, scorersHome: m.scorersHome, scorersAway: m.scorersAway
+      startingXISource: m.startingXISource, friendlyBench: m.bench || [], friendlyGoals: m.goals, scorersHome: m.scorersHome, scorersAway: m.scorersAway, highlight: m.highlight
     };
     setActiveMatchPath(activeLinkedFixture, m.id ? 'friendly/match/' + encodeURIComponent(m.id) : '');
     renderLinkedFixtureSummary();
@@ -24100,7 +24196,7 @@
       homeEn: m.home, homeKo: m.homeKo || home?.nameKo || m.home,
       awayEn: m.away, awayKo: m.awayKo || away?.nameKo || m.away,
       kickoffDate: m.date, kickoffTime: m.time, venueKo: m.venueKo, venueEn: m.venueEn,
-      homeScore: m.homeScore, awayScore: m.awayScore, forfeit: m.forfeit, pso: m.pso,
+      homeScore: m.homeScore, awayScore: m.awayScore, forfeit: m.forfeit, pso: m.pso, highlight: m.highlight,
       winnerSide: cupWinnerSide(m), postponed: m.postponed,
       scorersHome: m.scorersHome || (iAmHome ? autoScorers : ''),
       scorersAway: m.scorersAway || (isMyTeamName(m.away, m.awayKo) ? autoScorers : ''),
@@ -24393,6 +24489,7 @@
   }
 
   function dismissLinkedFixtureForNavigation() {
+    clearMatchCenterHighlight();
     activeLinkedFixture = null;
     activeMatchPath = '';
     matchCenterFixture = null;

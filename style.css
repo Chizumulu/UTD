@@ -23537,3 +23537,50 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
     }
   }
 }
+
+/* Chizumulu match highlights: independent, click-to-play full-width
+   video inside the Details tab. Existing schedule highlight links remain. */
+#matchCenterView .match-center-highlight {
+  display: grid; gap: 10px; width: min(100%, 960px); min-width: 0;
+  margin: 0 auto; padding: 12px clamp(10px,2vw,24px) 8px;
+}
+#matchCenterView .match-center-highlight[hidden] { display: none; }
+#matchCenterView .match-highlight-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+#matchCenterView .match-highlight-head h3 { font-size: var(--fs-lg); margin: 0; }
+#matchCenterView .match-highlight-external { text-decoration: none; min-height: 34px; }
+#matchCenterView .match-highlight-player {
+  position: relative; aspect-ratio: 16 / 9; width: 100%; min-width: 0; border-radius: 12px; overflow: hidden;
+  background: var(--color-navy-deep); color: #fff;
+}
+#matchCenterView .match-highlight-player iframe {
+  width: 100%; height: 100%; display: block; border: 0;
+}
+#matchCenterView .match-highlight-play,
+#matchCenterView .match-highlight-link {
+  appearance: none; border: 0; color: #fff; background: transparent;
+  position: relative; width: 100%; height: 100%; min-height: 0; display: flex;
+  flex-direction: column; align-items: center; justify-content: center; gap: 9px;
+  font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+}
+#matchCenterView .match-highlight-play img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  opacity: .70;
+}
+#matchCenterView .match-highlight-play img[hidden] { display: none; }
+#matchCenterView .match-highlight-play::after {
+  content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 25%, rgba(0,0,0,.52));
+  pointer-events: none;
+}
+#matchCenterView .match-highlight-play-icon {
+  position: relative; z-index: 1; width: 60px; height: 60px; display: grid; place-items: center;
+  border-radius: 50%; color: #fff; background: #e60000; box-shadow: 0 3px 15px rgba(0,0,0,.35);
+}
+#matchCenterView .match-highlight-play-label { position: relative; z-index: 1; text-shadow: 0 1px 4px #000; }
+#matchCenterView .match-highlight-play:focus-visible,
+#matchCenterView .match-highlight-link:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+@media (max-width: 720px) {
+  #matchCenterView .match-highlight-head h3 { font-size: var(--fs-md); }
+  #matchCenterView .match-highlight-play-icon { width: 48px; height: 48px; }
+}

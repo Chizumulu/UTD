@@ -109,6 +109,41 @@ try{
    await page.locator('#matchCenterView .match-center-back').click();await page.locator('#matchCenterView').waitFor({state:'hidden'});
    await page.waitForFunction(()=>!isMatchCenterPath(location.hash.replace(/^#\/?/,'')));
   }
+  // Existing links must identify an actual Chizumulu match, never every
+  // fixture in its round. Test the timestamped link and in-page player.
+  const videos=await page.evaluate(()=>Object.entries(matchHighlights).map(([roundKey,url])=>{
+   const candidates=buildRoundMatches(roundKey).map(m=>({...m,roundKey})).filter(m=>matchCenterHighlightLink(m)===url);
+   return {roundKey,url,matches:candidates};
+  }));
+  assert.ok(videos.length>0);
+  for(const v of videos)assert.equal(v.matches.length,1,'Ambiguous recorded highlight: '+v.roundKey);
+  const video=videos.find(v=>/[?&](t|start)=/.test(v.url)) || videos[0];
+  const expected=await page.evaluate(v=>matchCenterHighlightSource(v.url),video);
+  await page.evaluate(m=>openLinkedFixture(m),video.matches[0]);
+  await check(page,'details');
+  const highlight=page.locator('#matchCenterHighlight');
+  await highlight.waitFor({state:'visible'});
+  assert.equal(await highlight.locator('iframe').count(),0,'No player before click');
+  assert.equal(await highlight.locator('.match-highlight-external').getAttribute('href'),expected.url);
+  const media=await highlight.locator('.match-highlight-player').evaluate(n=>({w:n.clientWidth,h:n.clientHeight,inside:n.scrollWidth<=n.clientWidth+1}));
+  assert.ok(media.inside&&media.w>=200&&Math.abs(media.w/media.h-16/9)<0.04,'Highlight aspect ratio '+JSON.stringify(media));
+  await highlight.locator('.match-highlight-play').click();
+  const iframe=highlight.locator('iframe');await iframe.waitFor({state:'visible'});
+  const playerUrl=new URL(await iframe.getAttribute('src'));
+  assert.equal(playerUrl.hostname,'www.youtube-nocookie.com');
+  assert.equal(playerUrl.pathname,'/embed/'+expected.id);
+  assert.equal(Number(playerUrl.searchParams.get('start')||0),expected.start);
+  await page.locator('#matchCenterH2hTab').click();await check(page,'h2h');
+  assert.equal(await highlight.isVisible(),false);
+  assert.equal(await highlight.locator('iframe').count(),0,'Player stopped when leaving details');
+  await page.locator('#matchCenterDetailsTab').click();await check(page,'details');
+  assert.ok(await highlight.locator('.match-highlight-play').isVisible(),'Reopening details starts with a preview');
+  const other=await page.evaluate(v=>buildRoundMatches(v.roundKey).map(m=>({...m,roundKey:v.roundKey})).find(m=>!m.isBye&&!m.movedToWeek&&m.homeEn&&m.awayEn&&!isMyTeamName(m.homeEn,m.homeKo)&&!isMyTeamName(m.awayEn,m.awayKo)),video);
+  assert.ok(other);
+  await page.evaluate(m=>openLinkedFixture(m),other);
+  await check(page,'details');assert.equal(await highlight.isVisible(),false,'Other clubs must not show Chizumulu videos');
+  await page.locator('#matchCenterView .match-center-back').click();
+  await page.locator('#matchCenterView').waitFor({state:'hidden'});
   assert.deepEqual(errors,[]);console.log('PASS',profile.width,profile.lang,profile.theme);
   await context.close();
  }
