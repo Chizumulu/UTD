@@ -22,7 +22,8 @@ test('early localized shell preserves data-dependent week and count',()=>{
  const pc={querySelector:node,setAttribute(){}};
  node('.ue-week strong').textContent='19';
  node('.ue-count').textContent='7';
- const context=vm.createContext({});
+ let archive=false;
+ const context=vm.createContext({document:{body:{classList:{contains:key=>key==='season-archive'&&archive}}}});
  vm.runInContext(code,context);
  for(const [language,brand,news,toggle] of [['ko','치주물루 UTD','치테코 뉴스','EN'],['en','Chizumulu UTD','Chiteko News','KO'],['ny','Chizumulu UTD','Chiteko News','NY']]){
   context.localizeEditorialShell(header,pc,language);
@@ -31,6 +32,11 @@ test('early localized shell preserves data-dependent week and count',()=>{
   assert.equal(node('.ue-language').textContent,toggle);
   assert.equal(node('.ue-week strong').textContent,'19');
   assert.equal(node('.ue-count').textContent,'7');
+  assert.match(node('.ue-season span:first-child').textContent,/26\/27/);
+  archive=true;
+  context.localizeEditorialShell(header,pc,language);
+  assert.equal(node('.ue-season span:first-child').textContent,'NRFA · 25/26');
+  archive=false;
  }
 });
 test('desktop home layout is selected before the app scripts without changing the router',()=>{
@@ -40,4 +46,11 @@ test('desktop home layout is selected before the app scripts without changing th
  assert.ok(marker>body&&marker<shell);
  assert.match(html,/const entering=firstSync\|\|!was;firstSync=false;/);
  assert.match(html,/if\(entering&&typeof renderCupHeroPanel/);
+});
+
+test('archive mobile navigation uses the common header and the same tab bar without duplicate destinations',()=>{
+ for(const tab of ['main','weekly','clubs'])assert.equal((html.match(new RegExp('data-archive-tab="'+tab+'"','g'))||[]).length,1);
+ assert.match(html,/body\.season-archive #mTabbar\{display:flex\}/);
+ assert.match(html,/body\.season-archive #viewToggleFade\{display:none!important\}/);
+ assert.match(html,/body\.season-archive #appSidebar\.ue-ready>\.utd-editorial-header>\.ue-strip\{display:none\}/);
 });

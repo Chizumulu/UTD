@@ -111,15 +111,45 @@ try{
    assert.equal(await b.p.locator('.utd-editorial-header').count(),1);
    assert.equal(await b.p.locator('#utdEditorialHeader').getAttribute('inert'),null);
    if(width<=880)assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
-   if(name==='mobile-ko'){
-    await b.p.evaluate(()=>openSeasonArchive());
-    await b.p.waitForFunction(()=>document.body.classList.contains('season-archive'),null,{timeout:30000});
-    assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),false);
-    assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),true);
-    await b.p.evaluate(()=>exitSeasonArchive());
-    await b.p.waitForFunction(()=>!document.body.classList.contains('season-archive'),null,{timeout:30000});
+   // Only the archived mobile shell is intentionally changed; desktop retains its own navigation.
+   await b.p.evaluate(()=>openSeasonArchive());
+   await b.p.waitForFunction(()=>document.body.classList.contains('season-archive'),null,{timeout:30000});
+   if(width<=880){
     assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),true);
     assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
+    assert.equal(await b.p.locator('.ue-strip').isVisible(),false);
+    assert.match(await b.p.locator('.ue-season').innerText(),/25\/26/);
+    assert.equal(await b.p.locator('#viewToggleFade').isVisible(),false);
+    assert.equal(await b.p.locator('#mTabbar').isVisible(),true);
+    assert.equal(await b.p.locator('#mTabbar [data-view="rank"]').isVisible(),false);
+    assert.equal(await b.p.locator('#mTabbar [data-archive-tab="main"]').getAttribute('aria-current'),'page');
+    for(const tab of ['weekly','clubs','main']){
+     await b.p.locator('#mTabbar [data-archive-tab="'+tab+'"]').click();
+     await b.p.waitForFunction(tab=>document.querySelector('#mTabbar [data-archive-tab="'+tab+'"]')?.getAttribute('aria-current')==='page',tab);
+     assert.equal(await b.p.locator('#mTabbar [data-archive-tab="'+tab+'"]').getAttribute('aria-current'),'page');
+     assert.equal(await b.p.locator('#archive'+({weekly:'Weekly',clubs:'Clubs',main:'Main'})[tab]+'Pane').isVisible(),true);
+    }
+    await b.p.screenshot({path:join(out,name+'-archive.png'),animations:'disabled'});
+    await b.p.locator('#mTabbar [data-view="more"]').click();
+    assert.equal(await b.p.locator('#moreSheetSettings .side-controls').isVisible(),true);
+    assert.equal(await b.p.locator('#moreSheetModal .more-sheet-item[data-view="predict"]').isVisible(),false);
+    assert.equal(await b.p.locator('#moreSheetModal .more-sheet-item[href*="dcinside"]').isVisible(),true);
+    await b.p.locator('#moreSheetModal .close-btn').click();
+   }else{
+    assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),false);
+    assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),true);
+    assert.equal(await b.p.locator('#viewToggleFade').isVisible(),true);
+    assert.equal(await b.p.locator('#mTabbar').isVisible(),false);
+   }
+   await b.p.evaluate(()=>exitSeasonArchive());
+   await b.p.waitForFunction(()=>!document.body.classList.contains('season-archive'),null,{timeout:30000});
+   if(width<=880){
+    assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),true);
+    assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
+    assert.equal(await b.p.locator('.ue-strip').isVisible(),true);
+    assert.match(await b.p.locator('.ue-season').innerText(),/26\/27/);
+    assert.equal(await b.p.locator('#mTabbar [data-view="rank"]').isVisible(),true);
+    assert.equal(await b.p.locator('#mTabbar [data-archive-tab="main"]').isVisible(),false);
    }
    assert.deepEqual(a.faults,[],'baseline runtime faults');
    assert.deepEqual(b.faults,[],'changed runtime faults');
