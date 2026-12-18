@@ -23649,3 +23649,68 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   #matchCenterView #matchCompareBody .mc-related .mc-rel-chip { min-width:0; white-space:normal; overflow-wrap:anywhere; padding:7px 9px; font-size:var(--fs-xs); }
   body:has(#matchCenterView:not([style*="display: none"]):not([style*="display:none"])) .coffee-fab-wrap { visibility:hidden; pointer-events:none; }
 }
+
+/* Match center desktop: remove the legacy compact-dialog width limit.
+   The page, not the old popup, owns available width. Other views keep their
+   original app-shell and sidebar dimensions. */
+#matchCenterView #matchDetailModal > .match-detail-modal-content,
+#matchCenterView #matchCompareModal > .match-compare-modal-content {
+  width: 100%; max-width: none; min-width: 0; margin: 0;
+}
+@media (min-width: 881px) {
+  body[data-view="match"] .app-shell { max-width: 1680px; }
+  body[data-view="match"] .app-sidebar {
+    left: max(10px, env(safe-area-inset-left), calc((100vw - 1680px) / 2));
+  }
+  body[data-view="match"] #mainContent { flex: 1 1 0; min-width: 0; max-width: none; }
+  #matchCenterView { container: match-center-page / inline-size; }
+  #matchCenterView .match-center-common { max-width: none; width: 100%; }
+  #matchCenterView #matchCenterIdentity .fixture-info-hero { max-width: none; width: 100%; }
+  #matchCenterView .match-center-common .fixture-info-crest { width: 64px; height: 64px; }
+  #matchCenterView .match-center-common .fixture-info-hero { padding: 14px 12px; }
+  #matchCenterView #matchDetailBody > .linked-fixture-info,
+  #matchCenterView #matchCompareBody { min-width: 0; }
+  #matchCenterView .cup-match-prediction { margin: 0; }
+  #matchCenterView .cup-prediction-scenario .mc-forecast-caption { font-size: var(--fs-xs); color: var(--color-text-secondary); line-height: 1.5; overflow-wrap: anywhere; }
+}
+@container match-center-page (min-width: 900px) {
+  /* Two actual content sections, never an empty manufactured sidebar. */
+  #matchCenterView #matchDetailBody > .linked-fixture-info:has(> :is(.cup-match-prediction,.rmc-preview)):has(> :is(.mc-prior-block,.fixture-info-goals)) {
+    grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+    align-items: start;
+    gap: 16px;
+  }
+  #matchCenterView #matchDetailBody > .linked-fixture-info > :is(.cup-match-prediction,.rmc-preview,.mc-prior-block,.fixture-info-goals) { min-width: 0; }
+  #matchCenterView #matchDetailBody > .linked-fixture-info > :is(.fixture-info-actions,.fixture-info-teams) { grid-column: 1/-1; }
+  /* If only a cup forecast is available, give the chart and evidence each
+     useful space rather than reserving a blank second card. */
+  #matchCenterView #matchDetailBody > .linked-fixture-info:not(:has(> :is(.mc-prior-block,.fixture-info-goals))) > .cup-match-prediction .cup-prediction-scenario {
+    display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); column-gap: 20px; align-items: start;
+  }
+  #matchCenterView #matchDetailBody > .linked-fixture-info:not(:has(> :is(.mc-prior-block,.fixture-info-goals))) > .cup-match-prediction .cup-prediction-scenario > :nth-child(-n+5) { grid-column: 1; }
+  #matchCenterView #matchDetailBody > .linked-fixture-info:not(:has(> :is(.mc-prior-block,.fixture-info-goals))) > .cup-match-prediction .cup-prediction-scenario > :nth-child(6) { grid-column: 2; grid-row: 1; margin-top: 0 !important; }
+  #matchCenterView #matchDetailBody > .linked-fixture-info:not(:has(> :is(.mc-prior-block,.fixture-info-goals))) > .cup-match-prediction .cup-prediction-scenario > .mc-forecast-caption { grid-column: 2; grid-row: 2 / span 4; text-align: start; }
+  /* Comparison: current team stats and available forecast, plus full-width
+     weather/related links. No forecast means the board takes both columns. */
+  #matchCenterView[data-tab="compare"] #matchCompareBody:has(> .cup-match-prediction, .mc-col-ai) {
+    display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 16px; align-items: start;
+  }
+  #matchCenterView[data-tab="compare"] #matchCompareBody:has(> .cup-match-prediction, .mc-col-ai) > :is(.mc-info,.mc-six-banner,.mc-related) { grid-column: 1/-1; margin-block: 0; }
+  #matchCenterView[data-tab="compare"] #matchCompareBody:has(> .cup-match-prediction, .mc-col-ai) > .mc-broadcast-board {
+    grid-column: 1; min-width: 0; margin: 0;
+    grid-template-columns: repeat(2,minmax(0,1fr)); overflow: hidden;
+  }
+  #matchCenterView[data-tab="compare"] #matchCompareBody:has(> .cup-match-prediction, .mc-col-ai) .mc-team-col { grid-row: 1; padding: 8px; gap: 4px; min-width: 0; }
+  #matchCenterView[data-tab="compare"] #matchCompareBody:has(> .cup-match-prediction, .mc-col-ai) .mc-team-col:first-child { grid-column: 1; }
+  #matchCenterView[data-tab="compare"] #matchCompareBody:has(> .cup-match-prediction, .mc-col-ai) .mc-team-col:last-child { grid-column: 2; }
+  #matchCenterView[data-tab="compare"] #matchCompareBody:has(> .cup-match-prediction, .mc-col-ai) .mc-team-logo { width: 44px; height: 44px; }
+  #matchCenterView[data-tab="compare"] #matchCompareBody:has(> .cup-match-prediction, .mc-col-ai) .mc-team-name { font-size: var(--fs-sm); }
+  #matchCenterView[data-tab="compare"] #matchCompareBody:has(> .cup-match-prediction, .mc-col-ai) .mc-broadcast-stats { grid-row: 2; grid-column: 1/-1; }
+  #matchCenterView[data-tab="compare"] #matchCompareBody > .cup-match-prediction,
+  #matchCenterView[data-tab="compare"] #matchCompareBody > .mc-broadcast-records:has(> .mc-col-ai) { grid-column: 2; min-width: 0; }
+  #matchCenterView[data-tab="compare"] #matchCompareBody > .mc-broadcast-records:not(:has(> .mc-col-ai)) { display: none; }
+  #matchCenterView[data-tab="h2h"] #matchCompareBody .mc-compare-meet:has(> .mc-prior-block):has(> .mc-h2h-block) {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-items: start;
+  }
+  #matchCenterView[data-tab="h2h"] #matchCompareBody .mc-compare-meet > .mc-prior-block { margin-top: 0; }
+}

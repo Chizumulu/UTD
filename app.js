@@ -5579,7 +5579,7 @@
     const home = isKorean ? match.homeKo || match.homeEn : match.homeEn;
     const away = isKorean ? match.awayKo || match.awayEn : match.awayEn;
     const teams = [[match.homeEn, home], [match.awayEn, away]];
-    const venue = cup ? matchCompareVenue({...match,cupId:match.cupId},match.roundKey) : friendly ? {nameKo:match.venueKo || match.venueEn,nameEn:match.venueEn || match.venueKo} : getTeamVenue(match.homeEn, roundKeyPos(match.roundKey));
+    const venue = cup ? (matchCompareVenue(match.cupFixture || match,match.roundKey) || matchCompareVenue(match,match.roundKey)) : friendly ? {nameKo:match.venueKo || match.venueEn,nameEn:match.venueEn || match.venueKo} : getTeamVenue(match.homeEn, roundKeyPos(match.roundKey));
     const venueName = venue?.[isKorean ? 'nameKo' : 'nameEn'] || (isKorean ? '구장 미정' : 'Venue TBD');
     const venueType = cup ? match.cupVenue : friendly ? match.venueType : isMyTeamName(match.homeEn,match.homeKo) ? 'home' : isMyTeamName(match.awayEn,match.awayKo) ? 'away' : '';
     const venueLabel = {home:isKorean?'홈경기':'Home match',away:isKorean?'원정경기':'Away match',neutral:isKorean?'중립구장':'Neutral venue'}[venueType] || '';
