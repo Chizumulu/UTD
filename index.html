@@ -425,9 +425,14 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 /* The archive shares the modern mobile header and tab bar; it has its own destinations. */
 #mTabbar [data-archive-tab]{display:none}
 @media(max-width:880px){
- body.season-archive #appSidebar.ue-ready>.utd-editorial-header>.ue-strip{grid-template-columns:minmax(0,1fr)}
- body.season-archive #appSidebar.ue-ready .ue-strip>:not(.ue-news){display:none}
- body.season-archive #appSidebar.ue-ready .ue-news::before{content:none}
+ body:not(.season-archive) #appSidebar.ue-ready .ue-season-ended{display:none}
+ body.season-archive #appSidebar.ue-ready>.utd-editorial-header>.ue-strip{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+ body.season-archive #appSidebar.ue-ready .ue-strip>:not(.ue-news,.ue-season-ended){display:none}
+ body.season-archive #appSidebar.ue-ready .ue-season-ended::before{content:none}
+ /* Long historical league name stays readable at narrow mobile widths. */
+ body.season-archive #appSidebar.ue-ready .ue-season{margin-block-end:0}
+ body.season-archive #appSidebar.ue-ready .ue-season span:first-child{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.25}
+ body.season-archive #appSidebar.ue-ready .ue-season span[aria-hidden]{flex:none}
  body.season-archive #viewToggleFade{display:none!important}
  body.season-archive #mTabbar{display:flex}
  body.season-archive #mTabbar [data-view]:not([data-view="more"]){display:none}
@@ -468,11 +473,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  .ue-mobile-sheet .ue-dialog-list button{width:100%;min-width:0;min-height:52px;padding:12px 4px;overflow-wrap:anywhere}
  .ue-mobile-sheet .ue-dialog-list p{margin:0;min-height:100px;display:grid;place-items:center;color:var(--color-text-muted,#66746b);font-size:14px;text-align:center}
  #utdEditorialInbox.ue-mobile-sheet[open]{min-height:min(218px,80dvh)}
- .ue-mobile-sheet[data-ue-sheet=language] .ue-dialog-list button{
+ .ue-mobile-sheet:is([data-ue-sheet=language],[data-ue-sheet=season]) .ue-dialog-list button{
   flex-direction:row;align-items:center;justify-content:space-between;min-height:54px;font-size:16px;font-weight:500;
  }
- .ue-mobile-sheet[data-ue-sheet=language] .ue-dialog-list button[aria-current=true]{font-weight:700;color:var(--color-brand-text,#355f47)}
- .ue-mobile-sheet[data-ue-sheet=language] .ue-dialog-list button[aria-current=true]::after{
+ .ue-mobile-sheet:is([data-ue-sheet=language],[data-ue-sheet=season]) .ue-dialog-list button[aria-current=true]{font-weight:700;color:var(--color-brand-text,#355f47)}
+ .ue-mobile-sheet:is([data-ue-sheet=language],[data-ue-sheet=season]) .ue-dialog-list button[aria-current=true]::after{
   content:"";width:12px;height:6px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:8px;
  }
  html:has(.ue-mobile-sheet[open]){overflow:hidden;overscroll-behavior:none}
@@ -885,7 +890,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div class="app-shell">
 
 <aside class="app-sidebar ue-ready" id="appSidebar">
-  <div class="utd-editorial-header" id="utdEditorialHeader" aria-busy="true" inert><div class="ue-top"><img class="ue-logo" src="./dd.svg" alt=""><div class="ue-brand"><strong class="ue-brand-name">치주물루 UTD</strong><button type="button" class="ue-season" title="치웨미 인베스트먼트 NRFA 리그 원 · 시즌 선택"><span>NRFA 리그 원 · 26/27</span><span aria-hidden="true">⌄</span></button></div><div class="ue-actions"><button type="button" class="ue-search" aria-label="사이트 검색"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m15.5 15.5 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button><button type="button" class="ue-inbox" aria-label="새로운 소식"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5L4 5Z M2 14h6l2 3h4l2-3h6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="ue-count" hidden></span></button><button type="button" class="ue-language" aria-label="언어 / Language">EN</button></div></div><div class="ue-strip"><button type="button" class="ue-week" aria-label="리그 메인"><strong>—</strong><small>주차</small></button><button type="button" data-ue-cup="faCup2627" aria-label="FA컵"><span>FA컵</span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" data-ue-cup="mmbelwaCup" aria-label="음벨와컵"><span>음벨와컵</span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" class="ue-news" aria-label="치테코 뉴스"><span>치테코 뉴스</span><i class="ue-dot" data-state="new" hidden aria-hidden="true"></i></button></div></div>
+  <div class="utd-editorial-header" id="utdEditorialHeader" aria-busy="true" inert><div class="ue-top"><img class="ue-logo" src="./dd.svg" alt=""><div class="ue-brand"><strong class="ue-brand-name">치주물루 UTD</strong><button type="button" class="ue-season" title="치웨미 인베스트먼트 NRFA 리그 원 · 시즌 선택"><span>NRFA 리그 원 · 26/27</span><span aria-hidden="true">⌄</span></button></div><div class="ue-actions"><button type="button" class="ue-search" aria-label="사이트 검색"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m15.5 15.5 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button><button type="button" class="ue-inbox" aria-label="새로운 소식"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5L4 5Z M2 14h6l2 3h4l2-3h6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="ue-count" hidden></span></button><button type="button" class="ue-language" aria-label="언어 / Language">EN</button></div></div><div class="ue-strip"><button type="button" class="ue-week" aria-label="리그 메인"><strong>—</strong><small>주차</small></button><button type="button" data-ue-cup="faCup2627" aria-label="FA컵"><span>FA컵</span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" data-ue-cup="mmbelwaCup" aria-label="음벨와컵"><span>음벨와컵</span><i class="ue-dot" hidden aria-hidden="true"></i></button><span class="ue-season-ended">시즌 종료</span><button type="button" class="ue-news" aria-label="치테코 뉴스"><span>치테코 뉴스</span><i class="ue-dot" data-state="new" hidden aria-hidden="true"></i></button></div></div>
   <div class="side-crest-row">
     <img class="club-logo" src="./dd.svg" data-en-name="Chizumulu United FC" alt="Chizumulu United FC">
     <div class="side-crest-text">
@@ -1056,8 +1061,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     const put=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
     put(q('.ue-brand-name'),tr('치주물루 UTD','Chizumulu UTD'));
     const archive=document.body.classList.contains('season-archive');
-    put(q('.ue-season span:first-child'),archive?'NRFA · 25/26':tr('NRFA 리그 원 · 26/27','NRFA League One · 26/27'));
-    q('.ue-season').title=archive?tr('25/26 시즌 · 시즌 선택','25/26 Season · Select season','25/26 · Sankhani nyengo'):tr('치웨미 인베스트먼트 NRFA 리그 원 · 시즌 선택','CHIWEMI INVESTMENT NRFA LEAGUE ONE · Select season');
+    const archiveLeague=tr('음벨와 노던 리전 풋볼 리그',"M'mbelwa Northern Region Football League");
+    put(q('.ue-season span:first-child'),archive?archiveLeague+' · 25/26':tr('NRFA 리그 원 · 26/27','NRFA League One · 26/27'));
+    q('.ue-season').title=archive?archiveLeague+tr(' · 25/26 시즌 · 시즌 선택',' · 25/26 Season · Select season',' · 25/26 · Sankhani nyengo'):tr('치웨미 인베스트먼트 NRFA 리그 원 · 시즌 선택','CHIWEMI INVESTMENT NRFA LEAGUE ONE · Select season');
+    put(q('.ue-season-ended'),tr('시즌 종료','Season ended','Nyengo yatha'));
     q('.ue-search').setAttribute('aria-label',tr('사이트 검색','Search site','Sakani'));
     put(q('.ue-language'),language==='ko'?'EN':language==='ny'?'NY':'KO');
     put(q('.ue-week small'),tr('주차','WK'));
@@ -2684,10 +2691,11 @@ document.addEventListener('DOMContentLoaded',function () {
  chooser.addEventListener('close',()=>chooserTrigger?.focus?.({preventScroll:true}));
  function choose(trigger,heading,choices,isLanguage=false){
   chooserTrigger=trigger;chooser.replaceChildren();
-  chooser.classList.toggle('ue-mobile-sheet',isLanguage);chooser.dataset.ueSheet=isLanguage?'language':'season';
+  chooser.classList.add('ue-mobile-sheet');chooser.dataset.ueSheet=isLanguage?'language':'season';
+  const current=isLanguage?lang():(document.body.classList.contains('season-archive')?'25/26':'26/27');
   const h=make('h2','',heading);h.id='ueChooserTitle';chooser.setAttribute('aria-labelledby',h.id);
   const row=make('div','ue-dialog-top'),dismiss=btn('','×',()=>chooser.close());dismiss.setAttribute('aria-label',tr('닫기','Close','Tsekani'));row.append(h,dismiss);chooser.append(row);
-  const group=make('div','ue-dialog-list');for(const [label,act,code] of choices){const choice=btn('',label,()=>{chooser.close();act();});if(isLanguage&&code)choice.setAttribute('aria-current',String(lang()===code));group.append(choice);}chooser.append(group);chooser.showModal();
+  const group=make('div','ue-dialog-list');for(const [label,act,code] of choices){const choice=btn('',label,()=>{chooser.close();act();});if(code)choice.setAttribute('aria-current',String(current===code));group.append(choice);}chooser.append(group);chooser.showModal();
  }
  function switchLang(target){
   if(lang()===target)return;
@@ -2700,7 +2708,7 @@ document.addEventListener('DOMContentLoaded',function () {
  }
  q('.ue-language').addEventListener('click',openLanguageChooser);
  document.getElementById('moreLanguageBtn').addEventListener('click',openLanguageChooser);
- q('.ue-season').onclick=()=>choose(q('.ue-season'),tr('시즌 선택','Select season','Sankhani nyengo'),[['26/27',()=>{if(document.body.classList.contains('season-archive'))exitSeasonArchive();}],['25/26',()=>{if(!document.body.classList.contains('season-archive'))openSeasonArchive();}]]);
+ q('.ue-season').onclick=()=>choose(q('.ue-season'),tr('시즌 선택','Select season','Sankhani nyengo'),[['26/27',()=>{if(document.body.classList.contains('season-archive'))exitSeasonArchive();},'26/27'],['25/26',()=>{if(!document.body.classList.contains('season-archive'))openSeasonArchive();},'25/26']]);
  function fixtureEntry(m,comp){
   const home=m.homeEn||m.home,away=m.awayEn||m.away;
   if(!home||!away)return null;

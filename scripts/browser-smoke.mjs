@@ -883,7 +883,7 @@ try{
     await filled(p,'#mainMiniTableBody');await dismiss(p);await visible(p,'.utd-editorial-header');
     const geometry=await p.locator('.utd-editorial-header').evaluate(h=>{
      const b=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
-     const strip=h.querySelector('.ue-strip'),cells=[...strip.children],parts=[...h.querySelector('.ue-top').children];
+     const strip=h.querySelector('.ue-strip'),cells=[...strip.children].filter(e=>e.getClientRects().length>0),parts=[...h.querySelector('.ue-top').children];
      const inside=(a,c)=>a.left>=c.left-1&&a.right<=c.right+1&&a.top>=c.top-1&&a.bottom<=c.bottom+1;
      const overlaps=(a,c)=>Math.min(a.right,c.right)-Math.max(a.left,c.left)>1&&Math.min(a.bottom,c.bottom)-Math.max(a.top,c.top)>1;
      function measure(){
@@ -928,6 +928,8 @@ try{
     console.log('Editorial full bleed '+width+' '+lang+' '+JSON.stringify(shell));
 
     assert.ok(g.scroll<=g.viewport+8,'horizontal overflow');
+    assert.equal(await p.locator('.ue-season-ended').isVisible(),false,'archive-only status must stay hidden in current season');
+    assert.equal(g.ratio.length,4,'current season must have exactly four visible strip cells');
     g.ratio.forEach((v,i)=>assert.ok(Math.abs(v-(i===0?1.2:2)/7.2)<.005,'grid ratio'));
     assert.equal(await p.locator('.ue-week strong').textContent(),await p.locator('#weekBadgeNum').textContent());
     const weekGap=await p.locator('.ue-week').evaluate(e=>{

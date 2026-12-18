@@ -35,7 +35,8 @@ test('early localized shell preserves data-dependent week and count',()=>{
   assert.match(node('.ue-season span:first-child').textContent,/26\/27/);
   archive=true;
   context.localizeEditorialShell(header,pc,language);
-  assert.equal(node('.ue-season span:first-child').textContent,'NRFA · 25/26');
+  assert.equal(node('.ue-season span:first-child').textContent,(language==='ko'?'음벨와 노던 리전 풋볼 리그':"M'mbelwa Northern Region Football League")+' · 25/26');
+  assert.equal(node('.ue-season-ended').textContent,language==='ko'?'시즌 종료':language==='ny'?'Nyengo yatha':'Season ended');
   archive=false;
  }
 });
@@ -52,7 +53,17 @@ test('archive mobile navigation uses the common header and the same tab bar with
  for(const tab of ['main','weekly','clubs'])assert.equal((html.match(new RegExp('data-archive-tab="'+tab+'"','g'))||[]).length,1);
  assert.match(html,/body\.season-archive #mTabbar\{display:flex\}/);
  assert.match(html,/body\.season-archive #viewToggleFade\{display:none!important\}/);
- assert.match(html,/body\.season-archive #appSidebar\.ue-ready>\.utd-editorial-header>\.ue-strip\{grid-template-columns:minmax\(0,1fr\)\}/);
- assert.match(html,/body\.season-archive #appSidebar\.ue-ready \.ue-strip>:not\(\.ue-news\)\{display:none\}/);
+ assert.match(html,/body\.season-archive #appSidebar\.ue-ready>\.utd-editorial-header>\.ue-strip\{grid-template-columns:minmax\(0,1fr\) minmax\(0,2fr\)\}/);
+ assert.match(html,/body\.season-archive #appSidebar\.ue-ready \.ue-strip>:not\(\.ue-news,\.ue-season-ended\)\{display:none\}/);
+ assert.match(html,/body:not\(\.season-archive\) #appSidebar\.ue-ready \.ue-season-ended\{display:none\}/);
+ assert.match(html,/<span class="ue-season-ended">시즌 종료<\/span><button type="button" class="ue-news"/);
  assert.match(html,/q\('\.ue-news'\)\.onclick=\(\)=>openChitekoNews\(\)/);
+});
+
+test('season chooser reuses the full-width mobile sheet and identifies the current season',()=>{
+ assert.match(html,/chooser\.classList\.add\('ue-mobile-sheet'\)/);
+ assert.doesNotMatch(html,/chooser\.classList\.toggle\('ue-mobile-sheet',isLanguage\)/);
+ assert.match(html,/const current=isLanguage\?lang\(\):\(document\.body\.classList\.contains\('season-archive'\)\?'25\/26':'26\/27'\)/);
+ assert.match(html,/if\(code\)choice\.setAttribute\('aria-current',String\(current===code\)\)/);
+ assert.match(html,/\.ue-mobile-sheet:is\(\[data-ue-sheet=language\],\[data-ue-sheet=season\]\) \.ue-dialog-list button\[aria-current=true\]::after/);
 });

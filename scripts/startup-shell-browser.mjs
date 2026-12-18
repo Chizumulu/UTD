@@ -10,6 +10,7 @@ const records=[];
 const profiles=[
  ['mobile-ko',390,844,'ko','light'],
  ['mobile-en-dark',360,780,'en','dark'],
+ ['mobile-narrow-en',320,740,'en','light'],
  ['tablet-ny',768,1024,'ny','light'],
  ['compact-pc',1024,820,'ny','dark'],
  ['wide-pc-ko',1440,900,'ko','light'],
@@ -39,6 +40,23 @@ async function ready(p,profile){
  if(profile[1]>=1200)await p.waitForFunction(()=>document.body.classList.contains('utd-wide-home')&&document.querySelector('#rankView>.content-row').style.getPropertyValue('--utd-home-lower-height')&&document.querySelector('#desktopHomeCups .nmc-pc-item'),null,{timeout:45000});
  await p.evaluate(()=>document.fonts.ready);
  await p.waitForTimeout(300);
+}
+async function pickSeason(p,current,next){
+ await p.locator('.ue-season').click();
+ const sheet=p.locator('dialog.ue-mobile-sheet[data-ue-sheet="season"][open]');
+ await sheet.waitFor({state:'visible'});
+ const rows=sheet.locator('.ue-dialog-list button');
+ assert.deepEqual(await rows.allTextContents(),['26/27','25/26']);
+ assert.equal(await sheet.locator('.ue-dialog-list button[aria-current=true]').innerText(),current);
+ assert.equal(await sheet.getByRole('button',{name:next,exact:true}).getAttribute('aria-current'),'false');
+ const geometry=await sheet.evaluate(el=>{
+  const r=el.getBoundingClientRect(),v=window.visualViewport;
+  return {left:r.left,right:r.right,bottom:r.bottom,vw:v?.width||innerWidth,vh:v?.height||innerHeight,locked:getComputedStyle(document.documentElement).overflow==='hidden',width:r.width};
+ });
+ assert.ok(Math.abs(geometry.left)<=1&&Math.abs(geometry.right-geometry.vw)<=1&&Math.abs(geometry.bottom-geometry.vh)<=2&&Math.abs(geometry.width-geometry.vw)<=1,'season sheet must fill the viewport width and align with its bottom '+JSON.stringify(geometry));
+ assert.equal(geometry.locked,true);
+ await sheet.getByRole('button',{name:next,exact:true}).click();
+ await sheet.waitFor({state:'hidden'});
 }
 // Compare intended settled shell, not changing news, countdown or live-match content.
 async function snapshot(p,profile){
@@ -111,14 +129,26 @@ try{
    assert.equal(await b.p.locator('.utd-editorial-header').count(),1);
    assert.equal(await b.p.locator('#utdEditorialHeader').getAttribute('inert'),null);
    if(width<=880)assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
-   // Only the archived mobile shell is intentionally changed; desktop retains its own navigation.
-   await b.p.evaluate(()=>openSeasonArchive());
+   // Test the actual mobile season selector; desktop retains its own navigation.
+   if(width<=880)await pickSeason(b.p,'26/27','25/26');
+   else await b.p.evaluate(()=>openSeasonArchive());
    await b.p.waitForFunction(()=>document.body.classList.contains('season-archive'),null,{timeout:30000});
    if(width<=880){
     assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),true);
     assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
     assert.equal(await b.p.locator('.ue-strip').isVisible(),true);
+    assert.equal(await b.p.locator('.ue-season-ended').isVisible(),true);
     assert.equal(await b.p.locator('.ue-news').isVisible(),true);
+    assert.equal(await b.p.locator('.ue-season-ended').innerText(),(lang==='ko'?'시즌 종료':lang==='ny'?'Nyengo yatha':'Season ended'));
+    const archiveHeader=await b.p.evaluate(()=>{
+     const label=document.querySelector('.ue-season span:first-child'),status=document.querySelector('.ue-season-ended'),news=document.querySelector('.ue-news');
+     const l=label.getBoundingClientRect(),s=status.getBoundingClientRect(),n=news.getBoundingClientRect();
+     return {name:label.textContent,overflow:label.scrollWidth>label.clientWidth+1||label.scrollHeight>label.clientHeight+1,headerBounds:l.left>=0&&l.right<=innerWidth+1,leftOfNews:s.right<=n.left+1};
+    });
+    assert.equal(archiveHeader.name,(lang==='ko'?'음벨와 노던 리전 풋볼 리그':"M'mbelwa Northern Region Football League")+' · 25/26');
+    assert.equal(archiveHeader.overflow,false,'historical league label must not truncate');
+    assert.equal(archiveHeader.headerBounds,true);
+    assert.equal(archiveHeader.leftOfNews,true);
     assert.equal(await b.p.locator('.ue-week').isVisible(),false);
     for(const cup of await b.p.locator('[data-ue-cup]').all())assert.equal(await cup.isVisible(),false);
     assert.match(await b.p.locator('.ue-season').innerText(),/25\/26/);
@@ -153,12 +183,16 @@ try{
     assert.equal(await b.p.locator('#viewToggleFade').isVisible(),true);
     assert.equal(await b.p.locator('#mTabbar').isVisible(),false);
    }
-   await b.p.evaluate(()=>exitSeasonArchive());
+   if(width<=880){
+    await b.p.locator('#moreSheetModal').waitFor({state:'hidden'});
+    await pickSeason(b.p,'25/26','26/27');
+   }else await b.p.evaluate(()=>exitSeasonArchive());
    await b.p.waitForFunction(()=>!document.body.classList.contains('season-archive'),null,{timeout:30000});
    if(width<=880){
     assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),true);
     assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
     assert.equal(await b.p.locator('.ue-strip').isVisible(),true);
+    assert.equal(await b.p.locator('.ue-season-ended').isVisible(),false);
     assert.match(await b.p.locator('.ue-season').innerText(),/26\/27/);
     assert.equal(await b.p.locator('#mTabbar [data-view="rank"]').isVisible(),true);
     assert.equal(await b.p.locator('#mTabbar [data-archive-tab="main"]').isVisible(),false);
