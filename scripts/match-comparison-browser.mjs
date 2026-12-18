@@ -8,14 +8,14 @@ const notices=[['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc
 async function watchNotices(page) {
   for (const [selector, button] of notices) {
     const notice = page.locator(selector);
-    await page.addLocatorHandler(notice, () => notice.locator(button).evaluate(element => element.click()));
+    await page.addLocatorHandler(notice, () => page.evaluate(({selector,button}) => document.querySelector(selector)?.querySelector(button)?.click(), {selector,button}));
   }
 }
 async function dismiss(page){
   for(let i=0;i<4;i++){
     for(const [modal,button] of notices){
       const root=page.locator(modal);
-      if(await root.isVisible()) await root.locator(button).evaluate(element => element.click());
+      if(await root.isVisible()) await page.evaluate(({modal,button}) => document.querySelector(modal)?.querySelector(button)?.click(), {modal,button});
     }
     await page.waitForTimeout(250);
   }

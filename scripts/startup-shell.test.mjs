@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const start=html.indexOf('  function localizeEditorialShell(');
+const end=html.indexOf('  (function(){',start);
+const code=html.slice(start,end);
+test('current shell and PC inbox exist once in source markup and are hydrated in place',()=>{
+ assert.match(html,/<aside class="app-sidebar ue-ready" id="appSidebar">\s*<div class="utd-editorial-header" id="utdEditorialHeader" aria-busy="true" inert>/);
+ assert.equal((html.match(/id="utdEditorialHeader"/g)||[]).length,1);
+ assert.equal((html.match(/id="utdEditorialPcInbox"/g)||[]).length,1);
+ assert.doesNotMatch(html,/header\.innerHTML=|sidebar\.prepend\(header\)|make\('div','utd-editorial-header'\)/);
+ assert.match(html,/node\.removeAttribute\('inert'\);node\.removeAttribute\('aria-busy'\)/);
+ assert.match(html,/<span class="side-week-badge-num" id="weekBadgeNum">—<\/span>/);
+ assert.match(html,/<strong>—<\/strong><small>주차<\/small>/);
+});
+test('early localized shell preserves data-dependent week and count',()=>{
+ const nodes=new Map();
+ const node=s=>{if(!nodes.has(s))nodes.set(s,{textContent:'',setAttribute(k,v){this[k]=v}});return nodes.get(s)};
+ const header={querySelector:node,querySelectorAll:()=>[],hasAttribute:()=>true};
+ const pc={querySelector:node,setAttribute(){}};
+ node('.ue-week strong').textContent='19';
+ node('.ue-count').textContent='7';
+ let archive=false;
+ const context=vm.createContext({document:{body:{classList:{contains:key=>key==='season-archive'&&archive}}}});
+ vm.runInContext(code,context);
+ for(const [language,brand,news,toggle] of [['ko','치주물루 UTD','치테코 뉴스','EN'],['en','Chizumulu UTD','Chiteko News','KO'],['ny','Chizumulu UTD','Chiteko News','NY']]){
+  context.localizeEditorialShell(header,pc,language);
+  assert.equal(node('.ue-brand-name').textContent,brand);
+  assert.equal(node('.ue-news span').textContent,news);
+  assert.equal(node('.ue-language').textContent,toggle);
+  assert.equal(node('.ue-week strong').textContent,'19');
+  assert.equal(node('.ue-count').textContent,'7');
+  assert.match(node('.ue-season span:first-child').textContent,/26\/27/);
+  archive=true;
+  context.localizeEditorialShell(header,pc,language);
+  assert.equal(node('.ue-season span:first-child').textContent,(language==='ko'?'음벨와 노던 리전 풋볼 리그':"M'mbelwa Northern Region Football League")+' · 25/26');
+  assert.equal(node('.ue-season-ended').textContent,language==='ko'?'시즌 종료':language==='ny'?'Nyengo yatha':'Season ended');
+  archive=false;
+ }
+});
+test('desktop home layout is selected before the app scripts without changing the router',()=>{
+ const body=html.indexOf('<body>');
+ const marker=html.indexOf("document.body.classList.add('utd-wide-home')",body);
+ const shell=html.indexOf('<div class="app-shell">');
+ assert.ok(marker>body&&marker<shell);
+ assert.match(html,/const entering=firstSync\|\|!was;firstSync=false;/);
+ assert.match(html,/if\(entering&&typeof renderCupHeroPanel/);
+});
+
+test('archive mobile navigation uses the common header and the same tab bar without duplicate destinations',()=>{
+ for(const tab of ['main','weekly','clubs'])assert.equal((html.match(new RegExp('data-archive-tab="'+tab+'"','g'))||[]).length,1);
+ assert.match(html,/body\.season-archive #mTabbar\{display:flex\}/);
+ assert.match(html,/body\.season-archive #viewToggleFade\{display:none!important\}/);
+ assert.match(html,/body\.season-archive #appSidebar\.ue-ready>\.utd-editorial-header>\.ue-strip\{grid-template-columns:minmax\(0,1fr\) minmax\(0,2fr\)\}/);
+ assert.match(html,/body\.season-archive #appSidebar\.ue-ready \.ue-strip>:not\(\.ue-news,\.ue-season-ended\)\{display:none\}/);
+ assert.match(html,/body:not\(\.season-archive\) #appSidebar\.ue-ready \.ue-season-ended\{display:none\}/);
+ assert.match(html,/<span class="ue-season-ended">시즌 종료<\/span><button type="button" class="ue-news"/);
+ assert.match(html,/q\('\.ue-news'\)\.onclick=\(\)=>openChitekoNews\(\)/);
+});
+
+test('season chooser reuses the full-width mobile sheet and identifies the current season',()=>{
+ assert.match(html,/chooser\.classList\.add\('ue-mobile-sheet'\)/);
+ assert.doesNotMatch(html,/chooser\.classList\.toggle\('ue-mobile-sheet',isLanguage\)/);
+ assert.match(html,/const current=isLanguage\?lang\(\):\(document\.body\.classList\.contains\('season-archive'\)\?'25\/26':'26\/27'\)/);
+ assert.match(html,/if\(code\)choice\.setAttribute\('aria-current',String\(current===code\)\)/);
+ assert.match(html,/\.ue-mobile-sheet:is\(\[data-ue-sheet=language\],\[data-ue-sheet=season\]\) \.ue-dialog-list button\[aria-current=true\]::after/);
+});

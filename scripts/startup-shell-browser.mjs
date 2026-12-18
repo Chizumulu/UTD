@@ -1,0 +1,219 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+const [baseline,changed,out='startup-shell-results']=process.argv.slice(2);
+if(!baseline||!changed)throw Error('Usage: startup-shell-browser.mjs <baseline-url> <changed-url> [output]');
+mkdirSync(out,{recursive:true});
+const browser=await chromium.launch({headless:true});
+const records=[];
+const profiles=[
+ ['mobile-ko',390,844,'ko','light'],
+ ['mobile-en-dark',360,780,'en','dark'],
+ ['mobile-narrow-en',320,740,'en','light'],
+ ['tablet-ny',768,1024,'ny','light'],
+ ['compact-pc',1024,820,'ny','dark'],
+ ['wide-pc-ko',1440,900,'ko','light'],
+ ['wide-pc-en-dark',1280,768,'en','dark']
+];
+const clock=new Date('2026-12-18T09:00:00Z');
+const safe=async(base,profile)=>{
+ const [,width,height,lang,theme]=profile;
+ const ctx=await browser.newContext({viewport:{width,height},isMobile:width<=880,hasTouch:width<=880,deviceScaleFactor:1,colorScheme:theme,reducedMotion:'reduce',serviceWorkers:'block',timezoneId:'Asia/Seoul'});
+ await ctx.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ const p=await ctx.newPage(),faults=[];
+ p.on('pageerror',e=>faults.push(e.message));
+ await p.clock.setFixedTime(clock);
+ await p.addInitScript(theme=>{
+  localStorage.setItem('nrfa-theme',theme);
+  localStorage.setItem('nrfa-disclaimer-hide-until',String(Number.MAX_SAFE_INTEGER));
+  localStorage.setItem('nrfa-news-popup-chizumulu-mafu-1127-hide-until',String(Number.MAX_SAFE_INTEGER));
+  localStorage.setItem('nrfa-chiteko-news-hidden-until-v1',String(Number.MAX_SAFE_INTEGER));
+  localStorage.setItem('nrfa-matchday-popup-hide-date','2026-12-18');
+  localStorage.setItem('nyPromptDismissedAt',String(Date.now()));
+ },theme);
+ return {ctx,p,faults,url:new URL('?lang='+lang,base).href};
+};
+async function ready(p,profile){
+ await p.waitForLoadState('domcontentloaded',{timeout:45000});
+ await p.waitForFunction(()=>document.getElementById('mainMiniTableBody')?.querySelector('tr:not(.skeleton-row)')&&document.querySelector('.utd-editorial-header .ue-brand-name')?.textContent&&document.getElementById('weekBadgeNum')?.textContent!=='—',null,{timeout:45000});
+ if(profile[1]>=1200)await p.waitForFunction(()=>document.body.classList.contains('utd-wide-home')&&document.querySelector('#rankView>.content-row').style.getPropertyValue('--utd-home-lower-height')&&document.querySelector('#desktopHomeCups .nmc-pc-item'),null,{timeout:45000});
+ await p.evaluate(()=>document.fonts.ready);
+ await p.waitForTimeout(300);
+}
+async function pickSeason(p,current,next){
+ await p.locator('.ue-season').click();
+ const sheet=p.locator('dialog.ue-mobile-sheet[data-ue-sheet="season"][open]');
+ await sheet.waitFor({state:'visible'});
+ const rows=sheet.locator('.ue-dialog-list button');
+ assert.deepEqual(await rows.allTextContents(),['26/27','25/26']);
+ assert.equal(await sheet.locator('.ue-dialog-list button[aria-current=true]').innerText(),current);
+ assert.equal(await sheet.getByRole('button',{name:next,exact:true}).getAttribute('aria-current'),'false');
+ const geometry=await sheet.evaluate(el=>{
+  const r=el.getBoundingClientRect(),v=window.visualViewport;
+  return {left:r.left,right:r.right,bottom:r.bottom,vw:v?.width||innerWidth,vh:v?.height||innerHeight,locked:getComputedStyle(document.documentElement).overflow==='hidden',width:r.width};
+ });
+ assert.ok(Math.abs(geometry.left)<=1&&Math.abs(geometry.right-geometry.vw)<=1&&Math.abs(geometry.bottom-geometry.vh)<=2&&Math.abs(geometry.width-geometry.vw)<=1,'season sheet must fill the viewport width and align with its bottom '+JSON.stringify(geometry));
+ assert.equal(geometry.locked,true);
+ await sheet.getByRole('button',{name:next,exact:true}).click();
+ await sheet.waitFor({state:'hidden'});
+}
+// Compare intended settled shell, not changing news, countdown or live-match content.
+async function snapshot(p,profile){
+ const selectors=profile[1]<=880?['#appSidebar','.utd-editorial-header','.ue-top','.ue-logo','.ue-brand-name','.ue-season','.ue-strip','.ue-week','.ue-news','#mainContent']:
+  ['#appSidebar','.side-crest-row','#sideSeasonRow','.utd-editorial-pc-inbox','#mainContent',...(profile[1]>=1200?['#nmHero','#rankView>.content-row','#desktopHomeEditorial']:[])];
+ return p.evaluate(selectors=>{
+  const props=['display','position','color','background-color','font-family','font-size','font-weight','line-height','padding','margin','gap','border-radius','box-shadow','grid-template-columns','align-items'];
+  return selectors.map(sel=>{
+   const e=document.querySelector(sel),s=getComputedStyle(e),b=e.getBoundingClientRect();
+   // Heights of main/body content can vary with runtime article and match data.
+   const geometry=[b.x,b.width,...(sel==='#mainContent'||sel==='#nmHero'||sel.includes('content-row')||sel==='#desktopHomeEditorial'?[]:[b.height])].map(v=>Math.round(v*100)/100);
+   return {sel,geometry,style:props.map(k=>s.getPropertyValue(k).replaceAll(location.origin,'<origin>'))};
+  });
+ },selectors);
+}
+async function preApp(p,profile){
+ return p.evaluate(({width,lang})=>{
+  const h=document.getElementById('utdEditorialHeader'),pc=document.getElementById('utdEditorialPcInbox'),side=document.getElementById('appSidebar');
+  const visible=e=>!!e&&getComputedStyle(e).display!=='none'&&e.getClientRects().length>0;
+  window.__staticMobileHeader=h;window.__staticPcInbox=pc;
+  return {state:document.readyState,appReady:typeof window.openChitekoNews==='function',mobile:visible(h),old:visible(side.querySelector(':scope > .side-crest-row')),oldSeason:visible(side.querySelector('#sideSeasonRow')),pc:visible(pc),mobileInert:h.inert,pcInert:pc.inert,week:h.querySelector('.ue-week strong').textContent,brand:h.querySelector('.ue-brand-name').textContent,news:h.querySelector('.ue-news span').textContent,wide:visible(document.getElementById('desktopHomeEditorial')),width,lang};
+ },{width:profile[1],lang:profile[3]});
+}
+try{
+ for(const profile of profiles){
+  const [name,width,,lang]=profile;
+  const a=await safe(baseline,profile),b=await safe(changed,profile);
+  let release,requested=false;
+  const gate=new Promise(r=>release=r);
+  try{
+   await a.p.goto(a.url,{waitUntil:'domcontentloaded',timeout:45000});
+   await ready(a.p,profile);
+   const before=await snapshot(a.p,profile);
+   await a.p.screenshot({path:join(out,name+'-baseline.png'),animations:'disabled'});
+   await b.p.route(/\/app\.js(?:\?|$)/,async route=>{requested=true;await gate;await route.continue()});
+   await b.p.goto(b.url,{waitUntil:'commit',timeout:45000});
+   await b.p.waitForFunction(()=>document.querySelector('#rankView')&&document.getElementById('utdEditorialHeader')&&document.getElementById('utdEditorialPcInbox'),null,{timeout:45000});
+   // The app bundle is intentionally pending. CSS and static markup have loaded.
+   const initial=await preApp(b.p,profile);
+   assert.equal(requested,true,'did not exercise delayed app bundle');
+   assert.equal(initial.state,'loading');
+   assert.equal(initial.appReady,false);
+   assert.equal(initial.mobile,width<=880);
+   assert.equal(initial.old,width>880);
+   assert.equal(initial.oldSeason,width>880);
+   assert.equal(initial.pc,width>880);
+   assert.ok(initial.mobileInert&&initial.pcInert);
+   assert.equal(initial.week,'—','stale initial week number');
+   assert.equal(initial.brand,lang==='ko'?'치주물루 UTD':'Chizumulu UTD');
+   assert.equal(initial.news,lang==='ko'?'치테코 뉴스':'Chiteko News');
+   assert.equal(initial.wide,width>=1200,'old desktop layout exposed before app');
+   // Do not wait for the gated page load while capturing the initial viewport.
+   await b.p.screenshot({path:join(out,name+'-before-app.png'),timeout:30000});
+   release();
+   await ready(b.p,profile);
+   const hydrated=await b.p.evaluate(()=>({
+    header:window.__staticMobileHeader===document.getElementById('utdEditorialHeader'),
+    pc:window.__staticPcInbox===document.getElementById('utdEditorialPcInbox'),
+    enabled:![window.__staticMobileHeader,window.__staticPcInbox].some(n=>n.inert||n.hasAttribute('aria-busy')),
+    headers:document.querySelectorAll('.utd-editorial-header').length,
+    pcButtons:document.querySelectorAll('.utd-editorial-pc-inbox').length
+   }));
+   assert.deepEqual(hydrated,{header:true,pc:true,enabled:true,headers:1,pcButtons:1},'replaced or duplicated shell');
+   const after=await snapshot(b.p,profile);
+   await b.p.screenshot({path:join(out,name+'-settled.png'),animations:'disabled'});
+   assert.deepEqual(after,before,'settled design changed');
+   // A warm reload also starts with the single current shell and reaches the correct view.
+   await b.p.reload({waitUntil:'domcontentloaded',timeout:45000});
+   await ready(b.p,profile);
+   assert.equal(await b.p.locator('.utd-editorial-header').count(),1);
+   assert.equal(await b.p.locator('#utdEditorialHeader').getAttribute('inert'),null);
+   if(width<=880)assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
+   // Test the actual mobile season selector; desktop retains its own navigation.
+   if(width<=880)await pickSeason(b.p,'26/27','25/26');
+   else await b.p.evaluate(()=>openSeasonArchive());
+   await b.p.waitForFunction(()=>document.body.classList.contains('season-archive'),null,{timeout:30000});
+   if(width<=880){
+    assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),true);
+    assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
+    assert.equal(await b.p.locator('.ue-strip').isVisible(),true);
+    assert.equal(await b.p.locator('.ue-season-ended').isVisible(),true);
+    assert.equal(await b.p.locator('.ue-news').isVisible(),true);
+    assert.equal(await b.p.locator('.ue-season-ended').innerText(),(lang==='ko'?'시즌 종료':lang==='ny'?'Nyengo yatha':'Season ended'));
+    const archiveHeader=await b.p.evaluate(()=>{
+     const label=document.querySelector('.ue-season span:first-child'),status=document.querySelector('.ue-season-ended'),news=document.querySelector('.ue-news');
+     const l=label.getBoundingClientRect(),s=status.getBoundingClientRect(),n=news.getBoundingClientRect();
+     return {name:label.textContent,overflow:label.scrollWidth>label.clientWidth+1||label.scrollHeight>label.clientHeight+1,headerBounds:l.left>=0&&l.right<=innerWidth+1,leftOfNews:s.right<=n.left+1};
+    });
+    assert.equal(archiveHeader.name,(lang==='ko'?'음벨와 노던 리전 풋볼 리그':"M'mbelwa Northern Region Football League")+' · 25/26');
+    assert.equal(archiveHeader.overflow,false,'historical league label must not truncate');
+    assert.equal(archiveHeader.headerBounds,true);
+    assert.equal(archiveHeader.leftOfNews,true);
+    assert.equal(await b.p.locator('.ue-week').isVisible(),false);
+    for(const cup of await b.p.locator('[data-ue-cup]').all())assert.equal(await cup.isVisible(),false);
+    assert.match(await b.p.locator('.ue-season').innerText(),/25\/26/);
+    assert.equal(await b.p.locator('#viewToggleFade').isVisible(),false);
+    assert.equal(await b.p.locator('#mTabbar').isVisible(),true);
+    assert.equal(await b.p.locator('#mTabbar [data-view="rank"]').isVisible(),false);
+    assert.equal(await b.p.locator('#mTabbar [data-archive-tab="main"]').getAttribute('aria-current'),'page');
+    for(const tab of ['weekly','clubs','main']){
+     await b.p.locator('#mTabbar [data-archive-tab="'+tab+'"]').click();
+     await b.p.waitForFunction(tab=>document.querySelector('#mTabbar [data-archive-tab="'+tab+'"]')?.getAttribute('aria-current')==='page',tab);
+     assert.equal(await b.p.locator('#mTabbar [data-archive-tab="'+tab+'"]').getAttribute('aria-current'),'page');
+     assert.equal(await b.p.locator('#archive'+({weekly:'Weekly',clubs:'Clubs',main:'Main'})[tab]+'Pane').isVisible(),true);
+    }
+    await b.p.screenshot({path:join(out,name+'-archive.png'),animations:'disabled'});
+    await b.p.locator('#mTabbar [data-view="more"]').click();
+    assert.equal(await b.p.locator('#moreSheetSettings .side-controls').isVisible(),true);
+    assert.equal(await b.p.locator('#moreSheetModal .more-sheet-item[data-view="predict"]').isVisible(),false);
+    assert.equal(await b.p.locator('#moreSheetModal .more-sheet-item[href*="dcinside"]').isVisible(),true);
+    await b.p.locator('#moreSheetModal .close-btn').click();
+    if(name==='mobile-ko'){
+     await b.p.locator('#moreSheetModal').waitFor({state:'hidden'});
+     await b.p.locator('.ue-news').click();
+     await b.p.waitForFunction(()=>document.body.dataset.view==='news'&&!document.body.classList.contains('season-archive'),null,{timeout:30000});
+     assert.equal(await b.p.locator('#chitekoNewsView').isVisible(),true);
+     assert.equal(await b.p.locator('#reportView').isVisible(),false);
+     await b.p.evaluate(()=>openSeasonArchive());
+     await b.p.waitForFunction(()=>document.body.classList.contains('season-archive'),null,{timeout:30000});
+    }
+   }else{
+    assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),false);
+    assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),true);
+    assert.equal(await b.p.locator('#viewToggleFade').isVisible(),true);
+    assert.equal(await b.p.locator('#mTabbar').isVisible(),false);
+   }
+   if(width<=880){
+    await b.p.locator('#moreSheetModal').waitFor({state:'hidden'});
+    await pickSeason(b.p,'25/26','26/27');
+   }else await b.p.evaluate(()=>exitSeasonArchive());
+   await b.p.waitForFunction(()=>!document.body.classList.contains('season-archive'),null,{timeout:30000});
+   if(width<=880){
+    assert.equal(await b.p.locator('#utdEditorialHeader').isVisible(),true);
+    assert.equal(await b.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
+    assert.equal(await b.p.locator('.ue-strip').isVisible(),true);
+    assert.equal(await b.p.locator('.ue-season-ended').isVisible(),false);
+    assert.match(await b.p.locator('.ue-season').innerText(),/26\/27/);
+    assert.equal(await b.p.locator('#mTabbar [data-view="rank"]').isVisible(),true);
+    assert.equal(await b.p.locator('#mTabbar [data-archive-tab="main"]').isVisible(),false);
+   }
+   assert.deepEqual(a.faults,[],'baseline runtime faults');
+   assert.deepEqual(b.faults,[],'changed runtime faults');
+   records.push({name,result:'pass',initial,hydrated,baseline:before,settled:after});
+  }catch(e){records.push({name,result:'fail',error:String(e.stack||e)});console.error(name,e);}
+  finally{release();await a.ctx.close();await b.ctx.close();writeFileSync(join(out,'results.json'),JSON.stringify(records,null,2));}
+ }
+ // A broken app download must never reveal the old current-season mobile header.
+ const f=await safe(changed,profiles[0]);
+ try{
+  await f.p.route(/\/app\.js(?:\?|$)/,route=>route.abort());
+  await f.p.goto(f.url,{waitUntil:'domcontentloaded',timeout:45000});
+  assert.equal(await f.p.locator('#utdEditorialHeader').isVisible(),true);
+  assert.equal(await f.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
+  assert.equal(await f.p.locator('#utdEditorialHeader').getAttribute('inert'),'');
+  await f.p.screenshot({path:join(out,'mobile-app-failure.png')});
+  records.push({name:'app-download-failure',result:'pass'});
+ }catch(e){records.push({name:'app-download-failure',result:'fail',error:String(e.stack||e)});console.error(e);}
+ finally{await f.ctx.close()}
+}finally{await browser.close();writeFileSync(join(out,'results.json'),JSON.stringify(records,null,2));}
+if(records.some(r=>r.result!=='pass')||records.length!==profiles.length+1)process.exitCode=1;
