@@ -1041,6 +1041,44 @@ try{
   await disabled.hub.locator('.ctn-detail-title[role="status"]').waitFor();
   assert.equal(disabled.requests.filter(u=>u.includes('chiteko-news-feed.json')).length,0);
   await finish(disabled,'production flag absent no feed request');
+
+  // A failed publication must never send news-labelled controls to the weekly report.
+  for(const width of [390,1440]){
+   let bad=true;
+   const s=await appPage({feed:null,width,setup:async page=>{
+    await page.addInitScript(({newsKey})=>{
+     window.UTD_CHITEKO_PUBLIC_FEED_ENABLED=true;
+     localStorage.setItem(newsKey,String(Number.MAX_SAFE_INTEGER));
+    },{newsKey});
+    await page.route('**/publication.json',r=>r.fulfill({json:{version:1,commit:'c'.repeat(40),chitekoNewsSha256:bad?'d'.repeat(64):hash}}));
+    await page.route('**/chiteko-news-feed.json',r=>r.fulfill({contentType:'application/json',body}));
+   }});
+   await s.page.locator(width===390?'.ue-news':'#viewReportBtn').click();
+   await s.hub.locator('#chitekoNewsLoadError').waitFor();
+   assert.equal(new URL(s.page.url()).hash,'#/news');
+   assert.equal(await s.page.locator('#reportView').isVisible(),false);
+   assert.equal(await reportLabel(s.page),'Chiteko News');
+   bad=false;
+   await s.hub.locator('#chitekoNewsLoadError button').click();
+   await s.hub.locator('.ctn-story-title').first().waitFor();
+   assert.equal(await s.hub.locator('#chitekoNewsLoadError').count(),0);
+   assert.equal(await s.hub.locator('.ctn-story-title').first().innerText(),article.ko.title);
+   assert.equal(new URL(s.page.url()).hash,'#/news');
+   await s.hub.locator('#chitekoReportTab').click();
+   await reportVisible(s.page,true);
+   await finish(s,'public news checksum failure, retry and explicit report tab at '+width+'px');
+  }
+  {
+   const s=await appPage({hash:'#/news',setup:page=>page.route('**/chiteko-news-popup.css?v=*',r=>r.abort())});
+   await s.hub.locator('#chitekoNewsLoadError').waitFor();
+   assert.equal(new URL(s.page.url()).hash,'#/news');
+   assert.equal(await s.page.locator('#reportView').isVisible(),false);
+   await s.page.unroute('**/chiteko-news-popup.css?v=*');
+   await s.hub.locator('#chitekoNewsLoadError button').click();
+   await s.hub.locator('.ctn-story-title').first().waitFor();
+   assert.equal(new URL(s.page.url()).hash,'#/news');
+   await finish(s,'news permalink stylesheet failure remains on news and retries');
+  }
  }
  if(process.env.CHITEKO_ASSET_ROOT&&existsSync(resolve(root,'chiteko-news-feed.json'))){
   const {compileHeadlineProjection}=await import('../automation/chiteko-news/headline-engine.mjs');
