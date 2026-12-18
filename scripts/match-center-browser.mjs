@@ -52,7 +52,18 @@ async function check(page,tab){
  assert.equal(await page.locator('#rankView').isVisible(),false);
  assert.equal(await page.locator('#matchDetailModal').isVisible(),tab==='details');
  assert.equal(await page.locator('#matchCompareModal').isVisible(),tab!=='details');
- assert.equal(await page.locator('#matchCenterIdentity').innerText().then(x=>x.length>3),true);
+ const identity=page.locator('#matchCenterIdentity');
+ assert.equal(await identity.locator('.fixture-info-hero').count(),1);
+ assert.equal(await page.locator('#matchCenterView .fixture-info-hero').count(),1,'Only one scoreboard exists');
+ assert.equal(await identity.locator('.fixture-info-side').count(),2);
+ assert.equal(await identity.locator('.match-center-meta').count(),1);
+ assert.equal(await page.locator('#matchDetailBody :is(.friendly-result-scoreboard,.cup-lineup-result-card,.fixture-info-hero)').count(),0);
+ const hero=await identity.locator('.fixture-info-hero').evaluate(node=>{
+  const rect=node.getBoundingClientRect(), kids=[...node.children].map(x=>x.getBoundingClientRect());
+  return {display:getComputedStyle(node).display,height:rect.height,width:rect.width,contained:kids.every(x=>x.width>0&&x.left>=rect.left-1&&x.right<=rect.right+1),horizontal:kids[0].right<=kids[1].left+1&&kids[1].right<=kids[2].left+1};
+ });
+ assert.ok(hero.display==='grid'&&hero.contained&&hero.horizontal&&hero.height<240,JSON.stringify(hero));
+ return await page.locator('.match-center-header').evaluate(n=>({height:n.getBoundingClientRect().height,text:document.getElementById('matchCenterIdentity').textContent}));
 }
 try{
  for(const profile of [{width:390,height:844,lang:'ko',theme:'light'},{width:1440,height:900,lang:'ko',theme:'light'},{width:360,height:780,lang:'en',theme:'dark'},{width:768,height:1024,lang:'ny',theme:'light'}]){
@@ -90,13 +101,15 @@ try{
     entries[0]?.click();container.remove();return result;
    },f);
    assert.equal(entry.count,1);assert.ok(entry.text);assert.equal(entry.duplicate,false);
-   await check(page,'details');
+   const detailHeader=await check(page,'details');
    await page.waitForFunction(()=>document.querySelector('#matchCenterIdentity')?.textContent.length>5);
    const detailRoute=await page.evaluate(()=>location.hash.split('?')[0]);assert.match(detailRoute,/^#\/(?:match\/|cup\/[^/]+\/match\/|friendly\/match\/)/);
-   await page.locator('#matchCenterH2hTab').click();await check(page,'h2h');
+   await page.locator('#matchCenterH2hTab').click();const h2hHeader=await check(page,'h2h');
+   assert.deepEqual(h2hHeader,detailHeader,'Heading changes when switching to H2H');
    await page.waitForFunction(()=>document.getElementById('matchCompareBody').children.length&&!document.getElementById('matchCompareBody').hasAttribute('aria-busy'));
    assert.ok(await page.locator('#matchCompareBody .mc-compare-meet').isVisible());
-   await page.locator('#matchCenterCompareTab').click();await check(page,'compare');
+   await page.locator('#matchCenterCompareTab').click();const compareHeader=await check(page,'compare');
+   assert.deepEqual(compareHeader,detailHeader,'Heading changes when switching to comparison');
    assert.equal(await page.locator('#matchCompareBody .mc-compare-meet').isVisible(),false);
    assert.ok(await page.locator('#matchCompareBody :is(.mc-broadcast-board,.match-center-limited-compare)').first().isVisible());
    assert.equal(await page.evaluate(()=>location.hash),detailRoute+'?tab=compare');

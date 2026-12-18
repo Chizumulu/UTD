@@ -1334,7 +1334,7 @@ try{
        if(!f)throw Error('Missing saved fixture '+key);
        openLinkedFixture({...f,roundKey:'round20'},true);
       },item.key);
-      const root=p.locator('#matchDetailBody > .linked-fixture-info');
+      const root=p.locator('#matchCenterIdentity .linked-fixture-info');
       await root.waitFor({state:'visible'});
       assert.equal((await p.locator('#matchDetailTitle').textContent()).trim(),lang==='ko'?'리그 · 19주차':'League · WK 19');
       assert.equal((await root.locator('.fixture-info-score strong').textContent()).trim(),item.score);
@@ -1342,10 +1342,10 @@ try{
       assert.equal(await root.locator('.fixture-info-hero .fixture-info-side').count(),2);
       assert.equal(await root.locator('.fixture-info-hero img.fixture-info-crest').count(),2);
       await p.waitForFunction(()=>[...document.querySelectorAll('.linked-fixture-info .fixture-info-hero img')].every(img=>img.complete&&img.naturalWidth>0));
-      assert.equal(await root.locator('.fixture-info-goal-row').count(),item.goals);
-      assert.equal(await root.locator('[data-fixture-team]').count(),2);
+      assert.equal(await p.locator('#matchDetailBody .fixture-info-goal-row').count(),item.goals);
+      assert.equal(await p.locator('#matchDetailBody [data-fixture-team]').count(),2);
       if(item.id==='league'){
-       const names=await root.locator('.fixture-info-goals').textContent();
+       const names=await p.locator('#matchDetailBody .fixture-info-goals').textContent();
        assert.ok(names.includes(lang==='ko'?'루크 제레':'Luke Jere'));
        assert.ok(names.includes(lang==='ko'?'켈턴 모네':'Kelton Mhone'));
       }
@@ -1384,7 +1384,7 @@ try{
     await filled(p,'#mainMiniTableBody');
     await p.evaluate(()=>{location.hash='#/cup'});
     await visible(p,'#cupTabsWrap');
-    const root=p.locator('#matchDetailBody > .linked-fixture-info');
+    const root=p.locator('#matchCenterIdentity .linked-fixture-info');
     const verify=async(expected,theme,id,knownLogos,synthetic=false)=>{
      await root.waitFor({state:'visible'});
      assert.equal((await p.locator('#matchDetailTitle').textContent()).trim(),expected);
@@ -1397,8 +1397,8 @@ try{
      const geometry=await root.evaluate(el=>{
       const hero=el.querySelector('.fixture-info-hero'),h=hero.getBoundingClientRect();
       const rects=[...hero.querySelectorAll('.fixture-info-side,.fixture-info-score')].map(n=>n.getBoundingClientRect());
-      const title=document.getElementById('matchDetailTitle');
-      const tr=title.getBoundingClientRect(),panel=document.getElementById('matchDetailModal').getBoundingClientRect();
+      const title=document.querySelector('#matchCenterIdentity .match-center-competition');
+      const tr=title.getBoundingClientRect(),panel=document.getElementById('matchCenterView').getBoundingClientRect();
       return {overflow:el.scrollWidth>el.clientWidth+1,within:rects.every(r=>r.left>=h.left-1&&r.right<=h.right+1),overlap:rects[0].right>rects[1].left+1||rects[1].right>rects[2].left+1,titleClipped:title.scrollWidth>title.clientWidth+1||tr.right>panel.right+1};
      });
      assert.ok(!geometry.overflow&&geometry.within&&!geometry.overlap&&!geometry.titleClipped,JSON.stringify(geometry));
@@ -1455,7 +1455,7 @@ try{
      await root.waitFor({state:'visible'});
      assert.equal((await root.locator('.fixture-info-score strong').textContent()).trim(),'0 : 3');
      assert.equal((await root.locator('.fixture-info-status').textContent()).trim(),lang==='ko'?'종료':'FT');
-     assert.equal(await root.locator('.fixture-info-goal-row').count(),0);
+     assert.equal(await p.locator('#matchDetailBody .fixture-info-goal-row').count(),0);
      await p.locator('#matchCenterView').screenshot({path:join(out,'fa-scored-'+width+'-'+lang+'-'+theme+'-modal.png'),animations:'disabled'});
      await p.evaluate(()=>closeMatchDetail());
      await p.locator('#matchDetailModal').waitFor({state:'hidden'});

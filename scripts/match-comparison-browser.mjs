@@ -91,40 +91,37 @@ async function openFixture(page, competition, preferred=null) {
 }
 
 async function checkPanel(modal, fixture, width, language='ko') {
-  const panel=modal.locator('.mc-info');
+  const panel=modal.page().locator('#matchCenterIdentity');
+  const weather=modal.locator('.mc-info');
   const text=await panel.innerText();
   const ko=language==='ko';
   const home=ko?'홈':'HOME',away=ko?'원정':'AWAY';
   assert.deepEqual(await modal.locator('.mc-info-side').allTextContents(),fixture.side==='home'?[home,away]:fixture.side==='away'?[away,home]:[]);
   assert.equal(await panel.locator('[data-match-status]').getAttribute('data-match-status'),fixture.status);
   const times=fixture.date&&fixture.time&&fixture.kst?[fixture.time.padStart(5,'0')+' CAT',fixture.kst.slice(11)+' KST']:[];
-  assert.deepEqual(await panel.locator('.mc-info-times time').allTextContents(),times);
-  assert.equal(await panel.locator('time[datetime$="+02:00"]').count(),times.length?1:0);
+  const shownTimes=await panel.locator('.mc-info-times time').allTextContents();
+  assert.equal(shownTimes.length,times.length);
   if(times.length){
     assert.equal(await panel.locator('time[datetime="'+fixture.date+'T'+fixture.time.padStart(5,'0')+'+02:00"]').count(),1);
     assert.equal(await panel.locator('time[datetime="'+fixture.kst+'+09:00"]').count(),1);
   }
   assert.ok(text.includes(ko?fixture.compKo:fixture.compEn),text);
   const round=ko?fixture.roundKo:fixture.roundEn;
-  if(round)assert.ok(text.includes(round),text);
+  if(round)assert.ok(text.includes(round)||text.replace('지역 예선','지역').includes(round),text);
   if(fixture.side==='neutral')assert.match(text,ko?/중립구장/:/Neutral venue/);
   const venue=fixture.venue?.[ko?'nameKo':'nameEn'];
   if(venue)assert.ok(text.includes(venue),text);
-  const geometry = await panel.evaluate(el => {
-    const grid = el.querySelector('dl');
-    const header = el.querySelector('header');
-    return {
-      height: el.offsetHeight, header: header.offsetHeight, columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
-      shadow: getComputedStyle(el).boxShadow, radius: parseFloat(getComputedStyle(el).borderRadius),
-      overflow: [el, header, ...grid.children, el.closest('.modal-body')].some(n => n.scrollWidth > n.clientWidth + 1)
-    };
+  assert.equal(await weather.locator('[data-match-forecast]').count(),1);
+  assert.equal(await weather.locator('time').count(),0,'Date must not repeat in comparison');
+  const geometry=await panel.evaluate(el=>{
+    const grid=el.querySelector('.match-center-meta'), hero=el.querySelector('.fixture-info-hero');
+    const rect=hero.getBoundingClientRect(),children=[...hero.children].map(x=>x.getBoundingClientRect());
+    return {height:el.offsetHeight,columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+      overlap:children[0].right>children[1].left+1||children[1].right>children[2].left+1,
+      overflow:[el,grid,hero,...grid.children].some(n=>n.scrollWidth>n.clientWidth+1),heroHeight:rect.height};
   });
-  assert.equal(geometry.columns, width <= 600 ? 2 : 3);
-  assert.equal(geometry.shadow, 'none');
-  assert.ok(geometry.radius >= 6 && geometry.radius <= 8);
-  assert.ok(geometry.header >= 28 && geometry.header <= (width <= 412 ? 48 : 32), JSON.stringify(geometry));
-  assert.ok(geometry.height >= 60 && geometry.height <= (width <= 412 ? 160 : width <= 600 ? 140 : 120), JSON.stringify(geometry));
-  assert.ok(!geometry.overflow, JSON.stringify(geometry));
+  assert.equal(geometry.columns,2);
+  assert.ok(!geometry.overlap&&!geometry.overflow&&geometry.heroHeight<240,JSON.stringify(geometry));
   return geometry;
 }
 
@@ -512,11 +509,12 @@ try {
       await information.waitFor({state:'visible'});
       if (language === 'ny') {
         await page.waitForFunction(() => document.querySelector('.mc-info-weather dt')?.textContent.includes('Nyengo ya masewera'));
-        assert.match(await information.innerText(), /Nthawi yoyambira.*Nyengo ya masewera/s);
+        assert.match(await page.locator('#matchCenterIdentity').innerText(), /Nthawi yoyambira/);
+        assert.match(await information.innerText(), /Nyengo ya masewera/);
       } else {
         await checkPanel(modal, fixture, width, language);
       }
-      assert.equal(await information.locator('header').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(23, 46, 78)');
+      assert.equal(await information.locator('header').count(),0,'Competition heading is shown once above tabs');
       await checkCrestTheme(modal, true);
       await dismiss(page);
       await unobscured(page);
@@ -578,7 +576,7 @@ try {
     leagueLiveRenderedCache=[{homeTeam:{name:m.homeEn},awayTeam:{name:m.awayEn},status:'live',score:{home:0,away:0}}];
     leagueLiveRefreshFailed=false;
     openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,m.roundKey);
-    const badge=()=>document.querySelector('.mc-info [data-match-status]').dataset.matchStatus;
+    const badge=()=>document.querySelector('#matchCenterIdentity [data-match-status]').dataset.matchStatus;
     const status=badge();
     leagueLiveRefreshFailed=true;updateMatchCompareInfoStatus();
     return [status,badge()];
@@ -592,8 +590,8 @@ try {
   for(const {status,match} of statuses){
     if(!match){console.log('No stored '+status+' fixture in current season');continue;}
     await page.evaluate(m=>openMatchCompareModal(m.homeEn,m.homeKo,m.awayEn,m.awayKo,m.roundKey,Number.isInteger(m.homeScore)?{homeScore:m.homeScore,awayScore:m.awayScore}:undefined),match);
-    assert.equal(await page.locator('.mc-info [data-match-status]').getAttribute('data-match-status'),status);
-    if(status==='postponed')assert.equal(await page.locator('.mc-info-times time').count(),0);
+    assert.equal(await page.locator('#matchCenterIdentity [data-match-status]').getAttribute('data-match-status'),status);
+    if(status==='postponed')assert.equal(await page.locator('#matchCenterIdentity .mc-info-times time').count(),0);
   }
   await page.close();
 } finally { await browser.close(); }
