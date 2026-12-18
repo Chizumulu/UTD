@@ -21,6 +21,10 @@
       }
     } catch (e) {}
   })();
+  try {
+    const language=(new URLSearchParams(location.search).get('lang')||'').toLowerCase();
+    document.documentElement.dataset.lang=['en','english','ny','chichewa'].includes(language)?'en':'ko';
+  } catch (e) {}
 </script>
 
 <!-- ===== 배포 버전 (Asset Versions) — 캐시 무효화용 단일 기준점 ===== -->
@@ -206,7 +210,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 @media(max-width:360px){#cupViewContent .cup-club-record{padding:8px 7px}#cupViewContent .cup-club-record-stat dt{font-size:10px}#cupViewContent .cup-club-record-stat dd{font-size:17px}}
 </style>
 <style id="utdEditorialHeaderStyles">
-/* Mobile Sports Editorial header; legacy sidebar remains the fallback. */
+/* The current mobile editorial header is present before app.js; classic controls remain for desktop and archive. */
 .utd-editorial-header{display:none}
 .utd-editorial-pc-inbox{display:none}
 .utd-editorial-inbox{color:var(--color-text-darkest,#17251e);background:var(--color-surface,#fff);border:1px solid var(--color-border-light,#d4dcd6);padding:18px;width:min(420px,calc(100% - 24px));max-height:78dvh;overflow:auto;border-radius:14px;box-sizing:border-box}
@@ -779,6 +783,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 </style>
 </head>
 <body>
+<script>
+  // Select the existing PC home layout before any home cards can be painted.
+  // Its CSS is desktop-only; runtime navigation still owns later mode changes.
+  if (!location.hash || /^#\/?$/.test(location.hash)) document.body.classList.add('utd-wide-home');
+</script>
 <a class="skip-link lbl" href="#mainContent" data-ko="본문으로 바로가기" data-en="Skip to main content">본문으로 바로가기</a>
 <dialog class="match-alert-confirm" id="enableMatchAlertsDialog" aria-labelledby="enableMatchAlertsTitle" aria-describedby="enableMatchAlertsDescription">
   <h2 class="lbl" id="enableMatchAlertsTitle" data-ko="경기 알림을 설정하시겠어요?" data-en="Set up match alerts?">경기 알림을 설정하시겠어요?</h2>
@@ -858,7 +867,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
 <div class="app-shell">
 
-<aside class="app-sidebar" id="appSidebar">
+<aside class="app-sidebar ue-ready" id="appSidebar">
+  <div class="utd-editorial-header" id="utdEditorialHeader" aria-busy="true" inert><div class="ue-top"><img class="ue-logo" src="./dd.svg" alt=""><div class="ue-brand"><strong class="ue-brand-name">치주물루 UTD</strong><button type="button" class="ue-season" title="치웨미 인베스트먼트 NRFA 리그 원 · 시즌 선택"><span>NRFA 리그 원 · 26/27</span><span aria-hidden="true">⌄</span></button></div><div class="ue-actions"><button type="button" class="ue-search" aria-label="사이트 검색"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m15.5 15.5 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button><button type="button" class="ue-inbox" aria-label="새로운 소식"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5L4 5Z M2 14h6l2 3h4l2-3h6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="ue-count" hidden></span></button><button type="button" class="ue-language" aria-label="언어 / Language">EN</button></div></div><div class="ue-strip"><button type="button" class="ue-week" aria-label="리그 메인"><strong>—</strong><small>주차</small></button><button type="button" data-ue-cup="faCup2627" aria-label="FA컵"><span>FA컵</span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" data-ue-cup="mmbelwaCup" aria-label="음벨와컵"><span>음벨와컵</span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" class="ue-news" aria-label="치테코 뉴스"><span>치테코 뉴스</span><i class="ue-dot" data-state="new" hidden aria-hidden="true"></i></button></div></div>
   <div class="side-crest-row">
     <img class="club-logo" src="./dd.svg" data-en-name="Chizumulu United FC" alt="Chizumulu United FC">
     <div class="side-crest-text">
@@ -872,7 +882,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <span class="side-cup-soon mobile-cup-open" id="cupOpenMobileBadge" hidden>개막</span>
     </button>
     <div class="side-week-badge" id="sideWeekBadge">
-      <span class="side-week-badge-num" id="weekBadgeNum">5</span>
+      <span class="side-week-badge-num" id="weekBadgeNum">—</span>
       <span class="side-week-badge-lbl lbl" data-en="WK" data-ko="주차">주차</span>
     </div>
   </div>
@@ -895,9 +905,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <div class="side-week">
       <img class="league-logo" src="./ddds.webp" alt="NRFA">
       <div class="side-week-text">
-        <b id="weekLabel">5주차</b>
-        <span id="dateLabel" class="date-label-full">2026년 8월 12일</span>
-        <span id="dateLabelShort" class="date-label-short">8.12</span>
+        <b id="weekLabel">—</b>
+        <span id="dateLabel" class="date-label-full">—</span>
+        <span id="dateLabelShort" class="date-label-short">—</span>
       </div>
       <button type="button" class="side-week-search" aria-haspopup="dialog" aria-label="사이트 검색"
         title="사이트 검색" data-aria-ko="사이트 검색" data-aria-en="Search site"
@@ -979,6 +989,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </a>
   </nav>
   </div>
+  <button type="button" class="utd-editorial-pc-inbox" id="utdEditorialPcInbox" aria-label="새로운 소식" aria-busy="true" inert><span class="utd-pc-inbox-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5L4 5Z M2 14h6l2 3h4l2-3h6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="utd-pc-inbox-label">새로운 소식</span><strong class="utd-pc-inbox-count">—</strong><span class="utd-pc-inbox-arrow" aria-hidden="true">›</span></button>
 
   <div class="side-controls">
     <a class="side-community-btn" href="https://gall.dcinside.com/mgallery/board/lists/?id=chizumuluunitedfc" target="_blank" rel="noopener noreferrer">
@@ -1019,6 +1030,42 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <a href="https://myhits.vercel.app" target="_blank" rel="noopener noreferrer"><img src="https://myhits.vercel.app/api/hit/https%3A%2F%2Fchizumulu.github.io%2FUTD%2F?color=blue&label=hits&size=small&base_count=229" alt="hits"></a>
   </div>
 </aside>
+<script>
+  // The same static shell is reused by the runtime. Only data-dependent
+  // counts, week number, cup status and handlers require app.js.
+  function localizeEditorialShell(header,pc,language) {
+    const tr=(ko,en,ny)=>language==='ko'?ko:language==='ny'?(ny||en):en;
+    const q=s=>header.querySelector(s);
+    const put=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+    put(q('.ue-brand-name'),tr('치주물루 UTD','Chizumulu UTD'));
+    put(q('.ue-season span:first-child'),tr('NRFA 리그 원 · 26/27','NRFA League One · 26/27'));
+    q('.ue-season').title=tr('치웨미 인베스트먼트 NRFA 리그 원 · 시즌 선택','CHIWEMI INVESTMENT NRFA LEAGUE ONE · Select season');
+    q('.ue-search').setAttribute('aria-label',tr('사이트 검색','Search site','Sakani'));
+    put(q('.ue-language'),language==='ko'?'EN':language==='ny'?'NY':'KO');
+    put(q('.ue-week small'),tr('주차','WK'));
+    put(q('[data-ue-cup="faCup2627"] span'),tr('FA컵','FA Cup'));
+    put(q('[data-ue-cup="mmbelwaCup"] span'),tr('음벨와컵',"M’mbelwa Cup"));
+    put(q('.ue-news span'),tr('치테코 뉴스','Chiteko News'));
+    put(pc.querySelector('.utd-pc-inbox-label'),tr('새로운 소식','What’s new'));
+    if(header.hasAttribute('aria-busy')){
+      q('.ue-inbox').setAttribute('aria-label',tr('새로운 소식','What’s new'));
+      q('.ue-week').setAttribute('aria-label',tr('리그 메인','League home'));
+      for(const b of header.querySelectorAll('[data-ue-cup]'))b.setAttribute('aria-label',b.querySelector('span').textContent);
+      q('.ue-news').setAttribute('aria-label',q('.ue-news span').textContent);
+      pc.setAttribute('aria-label',tr('새로운 소식','What’s new'));
+    }
+  }
+  (function(){
+    const requested=(new URLSearchParams(location.search).get('lang')||'').toLowerCase();
+    const language=['ny','chichewa'].includes(requested)?'ny':['en','english'].includes(requested)?'en':'ko';
+    localizeEditorialShell(document.getElementById('utdEditorialHeader'),document.getElementById('utdEditorialPcInbox'),language);
+    // Production's enabled news label must not briefly show the legacy report label.
+    // Keep the source data attributes intact for the full navigation synchronization.
+    if(window.UTD_CHITEKO_PUBLIC_FEED_ENABLED===true){
+      for(const node of document.querySelectorAll('#viewReportBtn .lbl'))node.textContent=language==='ko'?'치테코 뉴스':'Chiteko News';
+    }
+  })();
+</script>
 
 <div class="container" id="mainContent" role="main" tabindex="-1">
 <div class="nm-hero" id="nmHero">
@@ -2575,8 +2622,8 @@ document.addEventListener('DOMContentLoaded',function () {
  const $=(id)=>document.getElementById(id);
  const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;};
  const btn=(cls,txt,fn)=>{const b=make('button',cls,txt);b.type='button';b.addEventListener('click',fn);return b;};
- const header=make('div','utd-editorial-header');
- header.innerHTML='<div class="ue-top"><img class="ue-logo" src="./dd.svg" alt=""><div class="ue-brand"><strong class="ue-brand-name"></strong><button type="button" class="ue-season"><span></span><span aria-hidden="true">⌄</span></button></div><div class="ue-actions"><button type="button" class="ue-search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m15.5 15.5 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button><button type="button" class="ue-inbox"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5L4 5Z M2 14h6l2 3h4l2-3h6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="ue-count" hidden></span></button><button type="button" class="ue-language">EN</button></div></div><div class="ue-strip"><button type="button" class="ue-week"><strong></strong><small></small></button><button type="button" data-ue-cup="faCup2627"><span></span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" data-ue-cup="mmbelwaCup"><span></span><i class="ue-dot" hidden aria-hidden="true"></i></button><button type="button" class="ue-news"><span></span><i class="ue-dot" data-state="new" hidden aria-hidden="true"></i></button></div>';
+ const header=$('utdEditorialHeader'),pc=$('utdEditorialPcInbox');
+ if(!header||!pc)return;
  const q=(s)=>header.querySelector(s);
  const dialog=make('dialog','utd-editorial-inbox ue-mobile-sheet');dialog.id='utdEditorialInbox';dialog.dataset.ueSheet='inbox';
  dialog.setAttribute('aria-labelledby','ueInboxTitle');
@@ -2592,13 +2639,9 @@ document.addEventListener('DOMContentLoaded',function () {
  let lastTrigger=null;
  dialog.addEventListener('close',()=>lastTrigger?.focus?.({preventScroll:true}));
  const open=(trigger)=>{lastTrigger=trigger;if(!dialog.open)dialog.showModal();render();};
- const pc=btn('utd-editorial-pc-inbox','',()=>open(pc));
- const pcHost=sidebar.querySelector('.side-foot');
- const pcIcon=make('span','utd-pc-inbox-icon');pcIcon.innerHTML=q('.ue-inbox svg').outerHTML;
- const pcLabel=make('span','utd-pc-inbox-label'),pcCount=make('strong','utd-pc-inbox-count'),pcArrow=make('span','utd-pc-inbox-arrow','›');
- pcArrow.setAttribute('aria-hidden','true');pc.append(pcIcon,pcLabel,pcCount,pcArrow);
- // Keep the existing inbox/dialog and its read state; only relocate the button.
- const pcNav=sidebar.querySelector('#viewToggleFade');if(pcNav)pcNav.after(pc);else if(pcHost)pcHost.append(pc);
+
+ const pcCount=pc.querySelector('.utd-pc-inbox-count');
+ pc.addEventListener('click',()=>open(pc));
  q('.ue-search').onclick=()=>openMoreSheet(q('.ue-search'));
  q('.ue-inbox').onclick=()=>open(q('.ue-inbox'));
  q('.ue-news').onclick=()=>openChitekoNews();
@@ -2789,28 +2832,20 @@ document.addEventListener('DOMContentLoaded',function () {
  }
  function render(){
   const groups=groupUpdates(Object.values(state.pending));const unread=groups.filter(g=>g.some(e=>!e.read)).length;
-  q('.ue-brand-name').textContent=tr('치주물루 UTD','Chizumulu UTD');
-  const season=q('.ue-season span:first-child');season.textContent=tr('NRFA 리그 원 · 26/27','NRFA League One · 26/27','NRFA League One · 26/27');
-  q('.ue-season').title=tr('치웨미 인베스트먼트 NRFA 리그 원 · 시즌 선택','CHIWEMI INVESTMENT NRFA LEAGUE ONE · Select season');
-  q('.ue-search').setAttribute('aria-label',tr('사이트 검색','Search site','Sakani'));
+  localizeEditorialShell(header,pc,lang());
   q('.ue-inbox').setAttribute('aria-label',tr('새로운 소식 '+unread+'건','What’s new, '+unread+' unread'));
-  q('.ue-language').textContent=lang()==='ko'?'EN':lang()==='ny'?'NY':'KO';
-  q('.ue-language').setAttribute('aria-label','언어 / Language');
   const count=q('.ue-count');count.hidden=!unread;count.textContent=unread>99?'99+':String(unread);
-  pcLabel.textContent=tr('새로운 소식','What’s new');
   pcCount.textContent=unread>99?'99+':String(unread);
   pc.setAttribute('aria-label',tr('새로운 소식 '+unread+'건','What’s new, '+unread+' unread'));
   q('.ue-week strong').textContent=$('weekBadgeNum')?.textContent||'';
-  q('.ue-week small').textContent=tr('주차','WK','WK');
   q('.ue-week').setAttribute('aria-label',tr('리그 메인 · ','League home · ')+q('.ue-week strong').textContent+tr('주차',' week'));
   for(const b of header.querySelectorAll('[data-ue-cup]')){
-   const id=b.dataset.ueCup;const name=id==='faCup2627'?tr('FA컵','FA Cup'):tr('음벨와컵',"M’mbelwa Cup");
-   b.querySelector('span').textContent=name;const status=cupState(id);setDot(b.querySelector('i'),status);
+   const id=b.dataset.ueCup;const name=b.querySelector('span').textContent;
+   const status=cupState(id);setDot(b.querySelector('i'),status);
    const label=status==='soon'?tr('개막 임박','Opening soon'):status==='opening'?tr('대회 진행 중','Competition in progress'):status==='live'?tr('실시간 경기','Live match'):'';
    b.setAttribute('aria-label',name+(label?' · '+label:''));b.title=b.getAttribute('aria-label');
    b.setAttribute('aria-current',String(document.body.dataset.view==='cup'&&typeof cupSelectedId!=='undefined'&&cupSelectedId===id));
   }
-  q('.ue-news span').textContent=tr('치테코 뉴스','Chiteko News','Chiteko News');
   const hasNew=!!document.querySelector('#viewReportBtn .ctn-nav-new,#moreSheetModal .ctn-nav-new');
   setDot(q('.ue-news i'),hasNew?'new':'');
   q('.ue-news').setAttribute('aria-label',tr('치테코 뉴스','Chiteko News')+(hasNew?tr(' · 새 기사',' · New articles'):''));
@@ -2907,8 +2942,9 @@ document.addEventListener('DOMContentLoaded',function () {
   return actions;
  };
  const extraStyle=make('style');extraStyle.textContent='.ue-update-filter{margin:6px 0 10px;max-width:100%;min-height:36px;color:inherit;background:transparent;border:1px solid var(--color-border-light,#ccc);border-radius:6px;padding:6px}.ue-update-before{font-size:12px}.utd-forecast-change{margin:12px 0;padding:12px 14px;border:1px solid var(--color-border-light,#ddd);border-radius:8px;overflow-wrap:anywhere}.utd-forecast-change h3{font-size:14px;margin:0 0 7px}.utd-forecast-change strong{font-size:18px}.utd-forecast-change p{font-size:12px;margin:5px 0}.ctn-data-links{margin:18px 0}.ctn-data-links div{display:flex;flex-wrap:wrap;gap:8px}.ctn-data-links button{font:inherit;color:inherit;border:1px solid var(--color-border-light,#ccc);background:transparent;border-radius:5px;padding:9px 12px;cursor:pointer;text-align:start}';document.head.append(extraStyle);
- sidebar.prepend(header);sidebar.classList.add('ue-ready');
+ // Hydrate the same pre-painted nodes: no replacement, prepend or old-to-new header swap.
  refreshData();render();
+ for(const node of [header,pc]){node.removeAttribute('inert');node.removeAttribute('aria-busy');}
  let syncQueued=false;
  const observer=new MutationObserver(()=>{if(syncQueued)return;syncQueued=true;queueMicrotask(()=>{syncQueued=false;refreshData();render();});});
  for(const el of [$('weekBadgeNum'),$('sideLiveBadge'),$('viewReportBtn')])if(el)observer.observe(el,{childList:true,subtree:true,attributes:true,characterData:true});
@@ -3188,12 +3224,14 @@ document.addEventListener('DOMContentLoaded',function(){
  nmsSyncPanelLive=function(){copyCups();const result=original.apply(this,arguments);copyCups();requestSize();return result;};
  const originalNews=typeof syncChitekoNavigation==='function'?syncChitekoNavigation:null;
  if(originalNews)syncChitekoNavigation=function(){const result=originalNews.apply(this,arguments);syncNews();return result;};
+ let firstSync=true;
  function sync(){
   const on=active(),was=document.body.classList.contains('utd-wide-home');
+  const entering=firstSync||!was;firstSync=false;
   if(on!==was){rankManual=false;document.body.classList.toggle('utd-wide-home',on);}
   if(!on){clearCups();stop();mini.removeAttribute('tabindex');mini.removeAttribute('role');mini.removeAttribute('aria-label');return;}
   mini.tabIndex=0;mini.setAttribute('role','region');mini.setAttribute('aria-label',ko()?'리그 순위표 스크롤 영역':'Scrollable league standings');
-  if(!was&&typeof renderCupHeroPanel==='function'&&!panel.querySelector('.nmc-pcwrap'))renderCupHeroPanel();
+  if(entering&&typeof renderCupHeroPanel==='function'&&!panel.querySelector('.nmc-pcwrap'))renderCupHeroPanel();
   copyCups();syncNews();requestSize();
  }
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});

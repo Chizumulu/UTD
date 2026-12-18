@@ -1,0 +1,63 @@
+name: UTD initial shell visual parity
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'scripts/startup-shell.test.mjs'
+      - 'scripts/startup-shell-browser.mjs'
+      - '.github/workflows/startup-shell-parity.yml'
+permissions:
+  contents: read
+jobs:
+  shell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install Pillow==11.3.0
+      - run: npm install --no-save --package-lock=false playwright@1.56.1 terser@5.44.1 postcss@8.5.6 cssnano@7.1.2
+      - run: node --test scripts/startup-shell.test.mjs
+      - run: sudo python3 scripts/playwright-ci-apt.py
+      - run: bash scripts/playwright-ci-install.sh startup-shell-results/install
+      - name: Build independent baseline and changed Pages sites
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p startup-shell-results "$RUNNER_TEMP/startup-before" "$RUNNER_TEMP/startup-after"
+          echo "$BASE_SHA" > startup-shell-results/baseline-sha.txt
+          git rev-parse HEAD > startup-shell-results/head-sha.txt
+          git worktree add --detach "$RUNNER_TEMP/startup-baseline-source" "$BASE_SHA"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/startup-baseline-source/node_modules"
+          (cd "$RUNNER_TEMP/startup-baseline-source" && node scripts/build-pages.mjs "$RUNNER_TEMP/startup-before/UTD")
+          node scripts/build-pages.mjs "$RUNNER_TEMP/startup-after/UTD"
+      - name: Verify frozen final design and slow / failed initial app loading
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8082 --bind 127.0.0.1 --directory "$RUNNER_TEMP/startup-before" > startup-shell-results/before-server.log 2>&1 &
+          before=$!
+          python3 -m http.server 8083 --bind 127.0.0.1 --directory "$RUNNER_TEMP/startup-after" > startup-shell-results/after-server.log 2>&1 &
+          after=$!
+          trap 'kill "$before" "$after" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8082/UTD/ -o /dev/null && curl -fsS http://127.0.0.1:8083/UTD/ -o /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/startup-shell-browser.mjs http://127.0.0.1:8082/UTD/ http://127.0.0.1:8083/UTD/ startup-shell-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: startup-shell-visual-results
+          path: startup-shell-results/
+          retention-days: 7
+          if-no-files-found: warn
