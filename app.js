@@ -28294,18 +28294,22 @@
   var TAB_BY_BTN = { viewRankBtn: 'rank', viewLeagueRankBtn: 'leagueRank', viewRoundsBtn: 'rounds', viewStatsBtn: 'stats' };
 
   function sync() {
+    var archive = document.body.classList.contains('season-archive');
     var act = wrap.querySelector('.view-toggle-btn.active:not(.archive-nav-btn)');
+    var archiveAct = wrap.querySelector('.archive-nav-btn.active');
+    var archiveKey = ({archiveNavMain:'main',archiveNavWeekly:'weekly',archiveNavClubs:'clubs'})[archiveAct && archiveAct.id] || 'main';
     var key = act ? (TAB_BY_BTN[act.id] || 'more') : null;
     bar.querySelectorAll('.m-tab').forEach(function (b) {
-      var on = b.getAttribute('data-view') === key;
+      var on = archive ? b.dataset.archiveTab === archiveKey : b.dataset.view === key;
       b.classList.toggle('is-active', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     if (sheet) sheet.querySelectorAll('.more-sheet-item[data-btn]').forEach(function (it) {
-      it.classList.toggle('is-active', !!act && act.id === it.getAttribute('data-btn'));
+      it.classList.toggle('is-active', !archive && !!act && act.id === it.getAttribute('data-btn'));
     });
   }
   new MutationObserver(sync).observe(wrap, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   sync();
 
   // 더보기 시트는 메뉴라서 바깥(어두운 배경)을 눌러도 닫히게 합니다.
@@ -28315,7 +28319,7 @@
 // ===== 모바일: 언어·다크모드·경기 알림·앱 저장 버튼을 더보기 시트로 이동 =====
 // 버튼을 복제하지 않고 .side-controls 노드를 통째로 옮기므로 id·이벤트·상태(알림 켜짐 등)가 그대로 유지됩니다.
 // 모바일과 태블릿(880px 이하)에서는 더보기 시트에 둡니다.
-// 25/26 아카이브 화면에서는 원래 사이드바에 둡니다.
+// 25/26 아카이브에도 동일한 모바일 설정 시트를 사용합니다.
 (function () {
   var host = document.getElementById('moreSheetSettings');
   var controls = document.querySelector('.app-sidebar .side-controls') || (host && host.querySelector('.side-controls'));
@@ -28328,7 +28332,7 @@
   var mq = window.matchMedia('(max-width: 880px)');
 
   function place() {
-    var toSheet = mq.matches && !document.body.classList.contains('season-archive');
+    var toSheet = mq.matches;
     if (toSheet) {
       if (controls.parentNode !== host) host.appendChild(controls);
     } else if (controls.parentNode === host) {

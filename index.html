@@ -36,7 +36,7 @@
   window.ASSET_VERSIONS = {
     style: '086',
     data: '024',
-    app: '099',
+    app: '100',
     chitekoNews: '074',
     report: '003',
     archive: '200',
@@ -263,8 +263,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 @media(prefers-reduced-motion:reduce){.ue-dot::after{animation:none!important}}
 @media(min-width:881px){.utd-editorial-pc-inbox{display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid rgba(255,255,255,.16);background:transparent;color:inherit;border-radius:8px;padding:8px 10px;margin-top:7px}.utd-editorial-inbox{position:fixed;top:16px;left:clamp(12px,255px,calc(100vw - 430px));right:auto;bottom:auto;margin:0}}
 @media(max-width:880px){
- body:not(.season-archive) .app-sidebar.ue-ready>.side-crest-row,body:not(.season-archive) .app-sidebar.ue-ready>.side-season-wrap{display:none!important}
- body:not(.season-archive) .app-sidebar.ue-ready>.utd-editorial-header{display:block}
+ body:is(.season-archive,:not(.season-archive)) .app-sidebar.ue-ready>.side-crest-row,body:is(.season-archive,:not(.season-archive)) .app-sidebar.ue-ready>.side-season-wrap{display:none!important}
+ body:is(.season-archive,:not(.season-archive)) .app-sidebar.ue-ready>.utd-editorial-header{display:block}
  .utd-editorial-header{background:#fff;color:#17251e;border-radius:9px;overflow:hidden;box-shadow:none;min-width:0;margin:0}
  .ue-top{display:flex;align-items:center;gap:6px;padding:4px 8px;min-height:52px;box-sizing:border-box}
  .ue-logo{width:33px;height:33px;object-fit:contain;flex:none}
@@ -392,35 +392,52 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
 <style id="utdEditorialFullBleedStyles">
 /* Remove the old mobile sidebar shell, not the editorial header's internal structure.
-   Keep normal content gutters, the PC sidebar and the archive fallback intact. */
+   Keep normal content gutters and the PC sidebar intact, across both seasons. */
 @media(max-width:880px){
- body:not(.season-archive):has(#appSidebar.ue-ready){
+ body:is(.season-archive,:not(.season-archive)):has(#appSidebar.ue-ready){
   --ue-gutter-left:max(10px,env(safe-area-inset-left,0px));
   --ue-gutter-right:max(10px,env(safe-area-inset-right,0px));
   padding-top:env(safe-area-inset-top,0px);
  }
  @media(max-width:600px){
-  body:not(.season-archive):has(#appSidebar.ue-ready){
+  body:is(.season-archive,:not(.season-archive)):has(#appSidebar.ue-ready){
    --ue-gutter-left:max(8px,env(safe-area-inset-left,0px));
    --ue-gutter-right:max(8px,env(safe-area-inset-right,0px));
   }
  }
- body:not(.season-archive) .app-shell:has(>.app-sidebar.ue-ready){gap:4px}
- body:not(.season-archive) #appSidebar.ue-ready{
+ body:is(.season-archive,:not(.season-archive)) .app-shell:has(>.app-sidebar.ue-ready){gap:4px}
+ body:is(.season-archive,:not(.season-archive)) #appSidebar.ue-ready{
   width:calc(100% + var(--ue-gutter-left,0px) + var(--ue-gutter-right,0px));
   max-width:none;min-width:0;
   margin:0 calc(-1 * var(--ue-gutter-right,0px)) 0 calc(-1 * var(--ue-gutter-left,0px));
   padding:0;border:0;border-radius:0;box-shadow:none;
   background:var(--color-surface,#fff);color:var(--color-text-darkest,#17251e);
  }
- body:not(.season-archive) #appSidebar.ue-ready::before{content:none;background:none;animation:none}
- body:not(.season-archive) #appSidebar.ue-ready>.utd-editorial-header{width:100%;border-radius:0;margin:0;box-shadow:none}
- body:not(.season-archive) #appSidebar.ue-ready .ue-top{
+ body:is(.season-archive,:not(.season-archive)) #appSidebar.ue-ready::before{content:none;background:none;animation:none}
+ body:is(.season-archive,:not(.season-archive)) #appSidebar.ue-ready>.utd-editorial-header{width:100%;border-radius:0;margin:0;box-shadow:none}
+ body:is(.season-archive,:not(.season-archive)) #appSidebar.ue-ready .ue-top{
   padding-inline:max(10px,env(safe-area-inset-left,0px)) max(10px,env(safe-area-inset-right,0px));
  }
- body:not(.season-archive) #appSidebar.ue-ready .ue-strip{
+ body:is(.season-archive,:not(.season-archive)) #appSidebar.ue-ready .ue-strip{
   padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px);
  }
+}
+/* The archive shares the modern mobile header and tab bar; it has its own destinations. */
+#mTabbar [data-archive-tab]{display:none}
+@media(max-width:880px){
+ body.season-archive #appSidebar.ue-ready>.utd-editorial-header>.ue-strip{grid-template-columns:minmax(0,1fr)}
+ body.season-archive #appSidebar.ue-ready .ue-strip>:not(.ue-news){display:none}
+ body.season-archive #appSidebar.ue-ready .ue-news::before{content:none}
+ body.season-archive #viewToggleFade{display:none!important}
+ body.season-archive #mTabbar{display:flex}
+ body.season-archive #mTabbar [data-view]:not([data-view="more"]){display:none}
+ body.season-archive #mTabbar [data-archive-tab]{display:flex}
+ body.season-archive .app-shell{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+ body.season-archive:not(.tabbar-hidden) .coffee-fab-wrap{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+ /* Archive More contains common links and settings, not current-season destinations.
+    Explicit site search in the header remains available. */
+ body.season-archive #moreSheetModal:not(.is-search-only) :is(.more-search-field,.pe-tabs,.pe-section-title,.pe-recent-empty,#moreSearchHints,#moreSearchStatus,#moreSearchRecent,#moreSearchRecommended,#moreSearchResults,.more-sheet-item[data-view]){display:none!important}
+ body.season-archive #moreSheetModal:not(.is-search-only) .more-sheet-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 </style>
 
@@ -1038,8 +1055,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     const q=s=>header.querySelector(s);
     const put=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
     put(q('.ue-brand-name'),tr('치주물루 UTD','Chizumulu UTD'));
-    put(q('.ue-season span:first-child'),tr('NRFA 리그 원 · 26/27','NRFA League One · 26/27'));
-    q('.ue-season').title=tr('치웨미 인베스트먼트 NRFA 리그 원 · 시즌 선택','CHIWEMI INVESTMENT NRFA LEAGUE ONE · Select season');
+    const archive=document.body.classList.contains('season-archive');
+    put(q('.ue-season span:first-child'),archive?'NRFA · 25/26':tr('NRFA 리그 원 · 26/27','NRFA League One · 26/27'));
+    q('.ue-season').title=archive?tr('25/26 시즌 · 시즌 선택','25/26 Season · Select season','25/26 · Sankhani nyengo'):tr('치웨미 인베스트먼트 NRFA 리그 원 · 시즌 선택','CHIWEMI INVESTMENT NRFA LEAGUE ONE · Select season');
     q('.ue-search').setAttribute('aria-label',tr('사이트 검색','Search site','Sakani'));
     put(q('.ue-language'),language==='ko'?'EN':language==='ny'?'NY':'KO');
     put(q('.ue-week small'),tr('주차','WK'));
@@ -2463,7 +2481,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8.6 13.5L15.4 17.5M15.4 6.5L8.6 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="18" cy="5" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="2.6" stroke="currentColor" stroke-width="1.8"/></svg>
 </button>
 
-<!-- 모바일·태블릿 하단 탭바 (≤880px, 25/26 아카이브 화면에서는 숨김) -->
+<!-- 모바일·태블릿 하단 탭바 (≤880px, 시즌에 맞는 메뉴) -->
 <nav class="m-tabbar" id="mTabbar" aria-label="Main navigation">
     <button type="button" class="m-tab" data-view="rank" onclick="mobileTabGo('rank')">
       <svg class="m-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4 11L12 4L20 11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9.5V19C6 19.552 6.448 20 7 20H17C17.552 20 18 19.552 18 19V9.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -2480,6 +2498,18 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <button type="button" class="m-tab" data-view="stats" onclick="mobileTabGo('stats')">
       <svg class="m-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 3l2.6 5.8 6.4.6-4.8 4.3 1.4 6.3L12 16.9 6.4 20l1.4-6.3L3 9.4l6.4-.6L12 3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
       <span class="m-tab-lbl lbl" data-ko="기록" data-en="Stats">기록</span>
+    </button>
+    <button type="button" class="m-tab" data-archive-tab="main" onclick="setArchiveTab('main')">
+      <svg class="m-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4 11L12 4L20 11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9.5V19C6 19.552 6.448 20 7 20H17C17.552 20 18 19.552 18 19V9.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="m-tab-lbl lbl" data-ko="메인" data-en="Home">메인</span>
+    </button>
+    <button type="button" class="m-tab" data-archive-tab="weekly" onclick="setArchiveTab('weekly')">
+      <svg class="m-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4 20V10M11 20V4M18 20v-7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      <span class="m-tab-lbl lbl" data-ko="주별순위" data-en="Weekly">주별순위</span>
+    </button>
+    <button type="button" class="m-tab" data-archive-tab="clubs" onclick="setArchiveTab('clubs')">
+      <svg class="m-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20c1.3-4 4-6 7.5-6s6.2 2 7.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <span class="m-tab-lbl lbl" data-ko="구단정보" data-en="Clubs">구단정보</span>
     </button>
     <button type="button" class="m-tab" data-view="more" onclick="openMoreSheet()" aria-haspopup="dialog">
       <svg class="m-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="5.5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor"/></svg>
@@ -2670,7 +2700,7 @@ document.addEventListener('DOMContentLoaded',function () {
  }
  q('.ue-language').addEventListener('click',openLanguageChooser);
  document.getElementById('moreLanguageBtn').addEventListener('click',openLanguageChooser);
- q('.ue-season').onclick=()=>choose(q('.ue-season'),tr('시즌 선택','Select season','Sankhani nyengo'),[['26/27',()=>{if(document.body.classList.contains('season-archive'))exitSeasonArchive();}],['25/26',()=>openSeasonArchive()]]);
+ q('.ue-season').onclick=()=>choose(q('.ue-season'),tr('시즌 선택','Select season','Sankhani nyengo'),[['26/27',()=>{if(document.body.classList.contains('season-archive'))exitSeasonArchive();}],['25/26',()=>{if(!document.body.classList.contains('season-archive'))openSeasonArchive();}]]);
  function fixtureEntry(m,comp){
   const home=m.homeEn||m.home,away=m.awayEn||m.away;
   if(!home||!away)return null;
