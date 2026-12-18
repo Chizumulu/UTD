@@ -126,7 +126,7 @@ try{
   assert.equal(await highlight.locator('iframe').count(),0,'No player before click');
   assert.equal(await highlight.locator('.match-highlight-external').getAttribute('href'),expected.url);
   const media=await highlight.locator('.match-highlight-player').evaluate(n=>({w:n.clientWidth,h:n.clientHeight,inside:n.scrollWidth<=n.clientWidth+1}));
-  assert.ok(media.inside&&media.w>=200&&Math.abs(media.w/media.h-16/9)<0.04,'Highlight aspect ratio '+JSON.stringify(media));
+  assert.ok(media.inside&&media.w>=200&&media.w<=600&&Math.abs(media.w/media.h-16/9)<0.04,'Highlight aspect ratio '+JSON.stringify(media));
   await highlight.locator('.match-highlight-play').click();
   const iframe=highlight.locator('iframe');await iframe.waitFor({state:'visible'});
   const playerUrl=new URL(await iframe.getAttribute('src'));

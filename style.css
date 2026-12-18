@@ -23541,7 +23541,7 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
 /* Chizumulu match highlights: independent, click-to-play full-width
    video inside the Details tab. Existing schedule highlight links remain. */
 #matchCenterView .match-center-highlight {
-  display: grid; gap: 10px; width: min(100%, 960px); min-width: 0;
+  display: grid; gap: 10px; width: min(100%, 600px); min-width: 0;
   margin: 0 auto; padding: 12px clamp(10px,2vw,24px) 8px;
 }
 #matchCenterView .match-center-highlight[hidden] { display: none; }
