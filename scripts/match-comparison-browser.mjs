@@ -128,13 +128,29 @@ async function checkPanel(modal, fixture, width, language='ko') {
     else if(!ko && /^(?:Round of \d+|Quarter[- ]finals|Semi[- ]finals|Final)$/i.test(round))round='Main Draw · '+round;
   }
   if(round)assert.ok(heading.includes(round),heading);
-  if(fixture.side==='neutral')assert.match(text,ko?/중립구장/:/Neutral venue/);
   const venue=fixture.venue?.[ko?'nameKo':'nameEn'];
-  if(venue)assert.ok(text.includes(venue),text);
+  const venueName=panel.locator('.match-center-meta > div:nth-child(2) .mc-info-value');
+  if(venue)assert.equal(await venueName.innerText(),venue);
+  const sideLabel=panel.locator('.match-center-venue-type');
+  if(fixture.side==='neutral')assert.equal(await sideLabel.innerText(),ko?'중립':'NEUTRAL');
+  if(await sideLabel.count()){
+    assert.ok((ko?['홈','원정','중립']:['HOME','AWAY','NEUTRAL']).includes(await sideLabel.innerText()));
+    const nameBox=await venueName.boundingBox(), sideBox=await sideLabel.boundingBox();
+    assert.ok(sideBox.y>=nameBox.y+nameBox.height-1,'Venue type must be below the venue name');
+  }
   const weatherExpected=!['finished','forfeit','result-pending'].includes(fixture.status);
   assert.equal(await weather.count(),weatherExpected?1:0,'Weather card presence matches fixture state');
   assert.equal(await weather.locator('[data-match-forecast]').count(),weatherExpected?1:0);
   assert.equal(await weather.locator('time').count(),0,'Date must not repeat in comparison');
+  if(weatherExpected){
+    const height=await weather.evaluate(el=>el.getBoundingClientRect().height);
+    assert.ok(height>0&&height<=48,'Weather row must be compact: '+height);
+  }
+  const dots=await modal.locator('.mc-form-dot:visible').evaluateAll(nodes=>nodes.map(node=>{
+    const rect=node.getBoundingClientRect(),item=node.parentElement.getBoundingClientRect();
+    return {width:rect.width,height:rect.height,inside:rect.left>=item.left-1&&rect.right<=item.right+1};
+  }));
+  assert.ok(dots.every(d=>d.width>=18&&Math.abs(d.width-d.height)<=1&&d.inside),'Form circles must be readable and not overlap: '+JSON.stringify(dots));
   const geometry=await panel.evaluate(el=>{
     const grid=el.querySelector('.match-center-meta'), hero=el.querySelector('.fixture-info-hero');
     const rect=hero.getBoundingClientRect(),children=[...hero.children].map(x=>x.getBoundingClientRect());

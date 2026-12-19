@@ -23657,8 +23657,33 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
 #matchCenterView .match-center-meta .mc-info-times time { white-space:nowrap; }
 #matchCenterView .match-center-panel-title { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
 #matchCenterView #matchDetailBody > .linked-fixture-info:empty { display:none; }
-#matchCenterView #matchCompareBody .match-center-weather .mc-info-grid { grid-template-columns:minmax(0,1fr); }
-#matchCenterView #matchCompareBody .match-center-weather .mc-info-weather { grid-column:1/-1; }
+/* Match center weather is a single compact row, with no legacy empty grid track. */
+#matchCenterView #matchCompareBody .match-center-weather .mc-info-grid {
+  grid-template-columns: minmax(0,1fr); grid-template-rows: auto; min-height: 0;
+}
+#matchCenterView #matchCompareBody .match-center-weather .mc-info-weather {
+  grid-column: 1/-1; display: flex; align-items: baseline; flex-wrap: wrap;
+  gap: 2px 8px; min-height: 0; padding: 5px 8px; border: 0;
+}
+#matchCenterView #matchCompareBody .match-center-weather .mc-info-weather dd {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px;
+  margin: 0; font-size: var(--fs-xs);
+}
+#matchCenterView .match-center-meta .match-center-venue-type { font-size: var(--fs-2xs); }
+/* Keep both teams' five official form results on one row each. */
+#matchCenterView #matchCompareBody .mc-form-item { width: 100%; min-width: 0; }
+#matchCenterView #matchCompareBody .mc-form-dot {
+  width: min(100%,24px); height: auto; aspect-ratio: 1;
+  flex: none; font-size: 12px; font-weight: 700;
+}
+@media (max-width: 600px) {
+  #matchCenterView #matchCompareBody .mc-form-dot { width: min(100%,22px); }
+  #matchCenterView #matchCompareBody .mc-form-comp { font-size: 9px; }
+}
+@media (max-width: 360px) {
+  #matchCenterView #matchCompareBody .mc-form-dot { font-size: 11px; }
+  #matchCenterView #matchCompareBody .mc-form-comp { font-size: 8px; }
+}
 #matchCenterView .cup-match-prediction .mc-ai-prob-label { min-width:0; overflow-wrap:anywhere; line-height:1.25; }
 #matchCenterView .cup-match-prediction .mc-ai-prob-label b { display:block; margin:0 0 3px; font-variant-numeric:tabular-nums; }
 #matchCenterView .cup-match-prediction .mc-ai-text { font-size:var(--fs-xs); line-height:1.45; overflow-wrap:anywhere; }

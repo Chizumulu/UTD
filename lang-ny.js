@@ -517,7 +517,7 @@
       "Kickoff": "Nthawi yoyambira", "Time TBD": "Nthawi sinadziwike", "Venue": "Bwalo", "Venue TBD": "Bwalo silinadziwike",
       "Venue type TBD": "Mtundu wa bwalo sunadziwike", "Neutral venue": "Bwalo losakondera", "Home & away": "Kwawo ndi kunja",
       "Home match": "Masewera a kwawo", "Away match": "Masewera a kunja",
-      "HOME": "KWAWO", "AWAY": "KUNJA", "Match weather": "Nyengo ya masewera", "Unconfirmed": "Sizinatsimikizike", "At kickoff": "Poyambira masewera",
+      "HOME": "KWAWO", "AWAY": "KUNJA", "NEUTRAL": "KOSAKONDERA", "Match weather": "Nyengo ya masewera", "Unconfirmed": "Sizinatsimikizike", "At kickoff": "Poyambira masewera",
       "Clear": "Kulibe mitambo", "Mostly clear": "Mitambo yochepa", "Partly cloudy": "Pali mitambo pang'ono", "Overcast": "Mitambo yambiri", "Fog": "Chifunga",
       "Light drizzle": "Kuwaza pang'ono", "Drizzle": "Kuwaza", "Dense drizzle": "Kuwaza kwambiri", "Light rain": "Mvula yochepa", "Rain": "Mvula", "Heavy rain": "Mvula yamphamvu",
       "Light snow": "Chipale chofewa chochepa", "Snow": "Chipale chofewa", "Heavy snow": "Chipale chofewa chambiri", "Light showers": "Mvula yochepa ya kanthawi", "Rain showers": "Mvula ya kanthawi", "Violent showers": "Mvula yamphamvu ya kanthawi",

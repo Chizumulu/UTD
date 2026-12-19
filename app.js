@@ -5582,7 +5582,7 @@
     const venue = cup ? (matchCompareVenue(match.cupFixture || match,match.roundKey) || matchCompareVenue(match,match.roundKey)) : friendly ? {nameKo:match.venueKo || match.venueEn,nameEn:match.venueEn || match.venueKo} : getTeamVenue(match.homeEn, roundKeyPos(match.roundKey));
     const venueName = venue?.[isKorean ? 'nameKo' : 'nameEn'] || (isKorean ? '구장 미정' : 'Venue TBD');
     const venueType = cup ? match.cupVenue : friendly ? match.venueType : isMyTeamName(match.homeEn,match.homeKo) ? 'home' : isMyTeamName(match.awayEn,match.awayKo) ? 'away' : '';
-    const venueLabel = {home:isKorean?'홈경기':'Home match',away:isKorean?'원정경기':'Away match',neutral:isKorean?'중립구장':'Neutral venue'}[venueType] || '';
+    const venueLabel = {home:isKorean?'홈':'HOME',away:isKorean?'원정':'AWAY',neutral:isKorean?'중립':'NEUTRAL'}[venueType] || '';
     const kickoffTime = cup ? mmbelwaDisplayKickoff(match.cupId,{...match,date:match.kickoffDate,time:match.kickoffTime}) : match.kickoffTime;
     const kickoff = matchCompareDateHtml(match.postponed || match.movedToWeek ? '' : match.kickoffDate,kickoffTime);
     const crest = (nameEn, name) => {
@@ -5603,7 +5603,7 @@
           ${cup ? cupPenaltyScoreHtml(match,isKorean,false) : ''}</div>
           ${teamPanel(teams[1],'away')}
         </div>
-        <dl class="match-center-meta"><div><dt class="lbl" data-ko="경기일시" data-en="Kickoff">${isKorean?'경기일시':'Kickoff'}</dt>${kickoff}</div><div><dt class="lbl" data-ko="경기장" data-en="Venue">${isKorean?'경기장':'Venue'}</dt><dd>${escapeHtml(venueName)}${venueLabel ? ' · ' + venueLabel : ''}</dd></div></dl>
+        <dl class="match-center-meta"><div><dt class="lbl" data-ko="경기일시" data-en="Kickoff">${isKorean?'경기일시':'Kickoff'}</dt>${kickoff}</div><div><dt class="lbl" data-ko="경기장" data-en="Venue">${isKorean?'경기장':'Venue'}</dt><dd><span class="mc-info-value">${escapeHtml(venueName)}</span>${venueLabel ? `<span class="mc-info-sub match-center-venue-type">${venueLabel}</span>` : ''}</dd></div></dl>
       </div>`;
     // A live result can arrive while the comparison panel is already open.
     if (matchCompareWeatherHidden(el.querySelector('[data-match-status]')?.dataset.matchStatus)) {
