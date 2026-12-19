@@ -568,7 +568,7 @@ const squadMoveHistory = [
 // A shared entry automatically covers all roles held by the same person.
 const staffPortraits = {
   'Mcfallen Mafuta': './감독.png',
-  // 'Robert Mzizimanga': 'staff-robert.webp',
+  // 'Robert Phiri': 'staff-robert.webp',
 };
 const staffData = [
   { roleKo: "구단주", roleEn: "Chairman", people: [
@@ -581,10 +581,10 @@ const staffData = [
     { nameKo: "맥슨 툰두", nameEn: "Mackson Mac Sams Thundu" }
   ]},
   { roleKo: "골키퍼 코치", roleEn: "Goalkeeper Coach", people: [
-    { nameKo: "로버트 음지지망가", nameEn: "Robert Mzizimanga" }
+    { nameKo: "로버트 피리", nameEn: "Robert Phiri" }
   ]},
   { roleKo: "팀 닥터", roleEn: "Team Doctor", people: [
-    { nameKo: "로버트 음지지망가", nameEn: "Robert Mzizimanga" },
+    { nameKo: "로버트 피리", nameEn: "Robert Phiri" },
     { nameKo: "베네딕토 칠와", nameEn: "Benedicto Chirwa" }
   ]},
   { roleKo: "키트마스터", roleEn: "Kit Master", people: [
