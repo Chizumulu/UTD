@@ -23504,10 +23504,8 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   }
 }
 
-/* Match details are no longer a viewport-sized modal. The content width
-   (after the app sidebar and card padding) determines the pitch dimensions.
-   Keep the original colours, horizontal pitch, team panel and right records;
-   stack the two sections when their usable content width is insufficient. */
+/* Match details use the shared page width. On desktop the team panel
+   and full-width pitch occupy the first row, and records sit underneath. */
 @media (min-width: 721px) {
   #matchCenterView #matchDetailBody { display: block; container: match-detail-content / inline-size; }
   #matchCenterView #matchDetailBody > .cup-match-lineup { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -23526,20 +23524,36 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   #matchCenterView #matchDetailBody > .cup-match-lineup > .mcenter { order: 1; min-width: 0; }
   #matchCenterView #matchDetailBody .lineup-board {
     --team-panel-width: clamp(150px, 27cqw, 240px);
-    --ph: min(calc(96dvh - 128px), calc((100cqw - var(--team-panel-width) - 20px) / 1.2));
     grid-template-columns: var(--team-panel-width) minmax(0, 1fr);
-    grid-template-rows: var(--ph);
-    width: min(100%, calc(var(--team-panel-width) + 20px + var(--ph) * 1.2));
-    max-width: 100%;
+    grid-template-rows: auto;
+    width: 100%; max-width: 100%;
     margin-inline: auto;
   }
+  #matchCenterView #matchDetailBody .lineup-field-wrap { align-self: start; }
   #matchCenterView #matchDetailBody .lineup-field {
     width: 100%; height: auto; max-width: 100%; aspect-ratio: 1.2 / 1;
   }
-  @container match-detail-content (min-width: 940px) {
-    #matchCenterView #matchDetailBody .match-detail-layout {
-      grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr);
+  /* Let the full bench determine the panel's natural height. No internal
+     scrolling, clipped player names, or viewport-height cap. */
+  #matchCenterView #matchDetailBody .lineup-side-top,
+  #matchCenterView #matchDetailBody .lineup-side-form { flex: 0 0 auto; }
+  #matchCenterView #matchDetailBody .lineup-side-bench { flex: 1 0 auto; }
+  #matchCenterView #matchDetailBody .lineup-side-list { overflow: visible; flex: 0 0 auto; }
+  #matchCenterView #matchDetailBody .lsr-name {
+    overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere;
+  }
+  #matchCenterView #matchDetailBody .match-detail-right { width: 100%; }
+  #matchCenterView #matchDetailBody .lineup-history-section { min-width: 0; container-type: inline-size; }
+  @container match-detail-content (min-width: 700px) {
+    /* Only split the lower records when both real sections exist. */
+    #matchCenterView #matchDetailBody .match-detail-right:has(> .match-goals-section):has(> .lineup-history-section) {
+      display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr);
+      align-items: start; gap: 18px;
     }
+    #matchCenterView #matchDetailBody .match-detail-right > :not(.match-goals-section,.lineup-history-section) {
+      grid-column: 1/-1; min-width: 0;
+    }
+    #matchCenterView #matchDetailBody .match-detail-right > :is(.match-goals-section,.lineup-history-section) { min-width: 0; }
   }
 }
 
@@ -23675,15 +23689,10 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   width: 100%; max-width: none; min-width: 0; margin: 0;
 }
 @media (min-width: 881px) {
-  body[data-view="match"] .app-shell { max-width: 1680px; }
-  body[data-view="match"] .app-sidebar {
-    left: max(10px, env(safe-area-inset-left), calc((100vw - 1680px) / 2));
-  }
-  body[data-view="match"] #mainContent { flex: 1 1 0; min-width: 0; max-width: none; }
-  /* The shell already reserves 18–22px between the fixed sidebar and main
-     content, and 10px at the viewport edge. Add only the missing gutters. */
+  /* Use the same shared app-shell, fixed sidebar and mainContent sizing
+     as every other desktop view. The shared shell supplies all outer gutters. */
   #matchCenterView {
-    width: calc(100% - 24px); margin-inline: 8px 16px;
+    width: 100%; margin-inline: 0;
     container: match-center-page / inline-size;
   }
   #matchCenterView .match-center-common { max-width: none; width: 100%; }

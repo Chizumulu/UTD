@@ -17,6 +17,17 @@ const fixtures=()=>{
  return [league,upcoming&&{kind:'upcoming',m:upcoming},fa&&{kind:'cup',...fa},mmb&&{kind:'cup',...mmb},friendly&&{kind:'friendly',m:friendly},faUpcoming&&{kind:'cup',...faUpcoming}].filter(Boolean);
 };
 async function dismiss(page){for(const [s,b] of noticeSelectors){const loc=page.locator(s);if(await loc.isVisible())await loc.locator(b).evaluate(e=>e.click());}}
+// Reference the actual ordinary home view, not a guessed viewport-width formula.
+const sharedDesktopGeometry=new WeakMap();
+async function rememberDesktopGeometry(page){
+ const geometry=await page.evaluate(()=>{
+  const box=id=>document.querySelector(id).getBoundingClientRect();
+  const main=box('#mainContent'), side=box('.app-sidebar'), shell=box('.app-shell');
+  return {viewport:innerWidth,mainLeft:main.left,mainRight:main.right,sidebarLeft:side.left,sidebarRight:side.right,shellLeft:shell.left,shellRight:shell.right};
+ });
+ if(!sharedDesktopGeometry.has(page))sharedDesktopGeometry.set(page,new Map());
+ sharedDesktopGeometry.get(page).set(geometry.viewport,geometry);
+}
 async function check(page,tab){
  await page.locator('#matchCenterView').waitFor({state:'visible'});
  await page.locator('#matchCenterView [aria-selected="true"][data-match-center-tab="'+tab+'"]').waitFor();
@@ -54,6 +65,23 @@ async function check(page,tab){
   if(geometry.viewport>=721){
    assert.ok(Math.abs(pitch.ratio-1.2)<0.04,'Desktop pitch ratio changed '+JSON.stringify(pitch));
    assert.ok(!pitch.overlap&&!pitch.clipped,'Desktop player cards overlap or clip '+JSON.stringify(pitch));
+   const layout=await page.locator('#matchDetailBody .lineup-board').first().evaluate(board=>{
+    const left=board.closest('.match-detail-left'),right=left.parentElement.querySelector('.match-detail-right');
+    const b=board.getBoundingClientRect(),l=left.getBoundingClientRect(),r=right.getBoundingClientRect();
+    const side=board.querySelector('.lineup-side'),list=side.querySelector('.lineup-side-list'),bench=list.getBoundingClientRect();
+    const sideRect=side.getBoundingClientRect(),formation=side.querySelector('.lineup-side-form').getBoundingClientRect();
+    const rows=[...list.children];
+    const expected=(currentMatchDetailLineup.subsIn||[]).length+(currentMatchDetailLineup.subsUnused||[]).length+(currentMatchDetailLineup.announcedBench||[]).length;
+    return {fillsWidth:Math.abs(b.left-l.left)<=1&&Math.abs(b.right-l.right)<=1,
+     recordsBelow:r.top>=l.bottom-1,benchOverflow:getComputedStyle(list).overflowY,
+     rows:rows.filter(e=>e.classList.contains('lineup-side-row')).length,expected,
+     allRowsVisible:rows.every(e=>{const x=e.getBoundingClientRect();return x.top>=bench.top-1&&x.bottom<=bench.bottom+1&&x.bottom<=formation.top+1&&x.bottom<=sideRect.bottom+1;}),
+     benchFits:list.scrollHeight<=list.clientHeight+1,sideFits:side.scrollHeight<=side.clientHeight+1};
+   });
+   assert.ok(layout.fillsWidth&&layout.recordsBelow,'Lineup should occupy full first row; records below '+JSON.stringify(layout));
+   assert.equal(layout.benchOverflow,'visible','Bench must not have an internal scroller');
+   assert.equal(layout.rows,layout.expected,'Every recorded substitute is rendered');
+   assert.ok(layout.allRowsVisible&&layout.benchFits&&layout.sideFits,'Bench clipping '+JSON.stringify(layout));
   }
  }
  assert.equal(await page.locator('#rankView').isVisible(),false);
@@ -63,8 +91,8 @@ async function check(page,tab){
    const panel=root.querySelector(root.dataset.tab==='details'?'#matchDetailModal > .modal-content':'#matchCompareModal > .modal-content');
    const box=root.getBoundingClientRect(), content=panel.getBoundingClientRect(), side=document.querySelector('.app-sidebar').getBoundingClientRect();
    const header=root.querySelector('.match-center-header').getBoundingClientRect();
-   const main=document.getElementById('mainContent').getBoundingClientRect();
-   return {viewport:innerWidth,root:box.width,panel:content.width,sidebarRight:side.right,rootLeft:box.left,rootRight:box.right,
+   const main=document.getElementById('mainContent').getBoundingClientRect(),shell=document.querySelector('.app-shell').getBoundingClientRect();
+   return {viewport:innerWidth,root:box.width,panel:content.width,sidebarLeft:side.left,sidebarRight:side.right,shellLeft:shell.left,shellRight:shell.right,rootLeft:box.left,rootRight:box.right,
      hero:root.querySelector('.fixture-info-hero').getBoundingClientRect().width,
      headerLeft:header.left,headerRight:header.right,panelLeft:content.left,panelRight:content.right,
      mainLeft:main.left,mainRight:main.right,viewportRight:document.documentElement.clientWidth};
@@ -73,9 +101,12 @@ async function check(page,tab){
  assert.ok(Math.abs(panelWidth.root-panelWidth.panel)<=2,'Legacy compact modal width remains '+JSON.stringify(panelWidth));
  assert.ok(Math.abs(panelWidth.headerLeft-panelWidth.panelLeft)<=1&&Math.abs(panelWidth.headerRight-panelWidth.panelRight)<=1,'Header and active tab edges must align '+JSON.stringify(panelWidth));
  if(panelWidth.viewport>=881){
-   assert.ok(panelWidth.rootLeft-panelWidth.sidebarRight>=24-1,'Missing desktop sidebar gutter '+JSON.stringify(panelWidth));
-   assert.ok(panelWidth.viewportRight-panelWidth.rootRight>=24-1,'Missing desktop right gutter '+JSON.stringify(panelWidth));
-   assert.ok(Math.abs(panelWidth.rootLeft-panelWidth.mainLeft-8)<=1&&Math.abs(panelWidth.mainRight-panelWidth.rootRight-16)<=1,'Desktop gutters changed '+JSON.stringify(panelWidth));
+   const reference=sharedDesktopGeometry.get(page)?.get(panelWidth.viewport);
+   assert.ok(reference,'Missing ordinary page geometry at '+panelWidth.viewport);
+   for(const key of ['mainLeft','mainRight','sidebarLeft','sidebarRight','shellLeft','shellRight']){
+    assert.ok(Math.abs(panelWidth[key]-reference[key])<=2,'Desktop '+key+' differs from ordinary view '+JSON.stringify({reference,panelWidth}));
+   }
+   assert.ok(Math.abs(panelWidth.rootLeft-panelWidth.mainLeft)<=1&&Math.abs(panelWidth.mainRight-panelWidth.rootRight)<=1,'Match center must fill shared main column exactly '+JSON.stringify(panelWidth));
  }else{
    const inset=panelWidth.viewport<=600?3:2;
    assert.ok(panelWidth.rootLeft>=10-1&&panelWidth.viewportRight-panelWidth.rootRight>=10-1,'Missing mobile gutters '+JSON.stringify(panelWidth));
@@ -83,7 +114,6 @@ async function check(page,tab){
  }
  if(panelWidth.viewport>=1200){
    assert.ok(panelWidth.rootLeft>=panelWidth.sidebarRight-2,'Match content overlaps desktop navigation '+JSON.stringify(panelWidth));
-   assert.ok(panelWidth.root>=Math.min(panelWidth.viewport-300,1360)-35,'Desktop content area too narrow '+JSON.stringify(panelWidth));
    assert.ok(panelWidth.hero>=panelWidth.root-70,'Desktop score header does not use available width '+JSON.stringify(panelWidth));
  }
  const identity=page.locator('#matchCenterIdentity');
@@ -131,6 +161,14 @@ try{
   await page.goto(new URL('?lang='+profile.lang,base).href,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#mainMiniTableBody')?.children.length>0);
   await dismiss(page); if(profile.theme==='dark')await page.evaluate(()=>applyTheme('dark'));
+  if(profile.width>=881){
+   await rememberDesktopGeometry(page);
+   if(profile.width===1440){
+    await page.setViewportSize({width:1608,height:900});
+    await rememberDesktopGeometry(page);
+    await page.setViewportSize({width:1440,height:900});
+   }
+  }
   const rows=await page.evaluate(fixtures);assert.ok(rows.length>=5,'Missing fixture case');
   for(const [i,f] of rows.entries()){
    // Exercise the actual entry controls returned by the shared card renderers,
@@ -156,6 +194,18 @@ try{
    },f);
    assert.equal(entry.count,1);assert.ok(entry.text);assert.equal(entry.duplicate,false);
    const detailHeader=await check(page,'details');
+   if(profile.width===1440&&i===0&&await page.locator('#matchDetailBody .lineup-side-list .lineup-side-row').count()){
+    // Stress-test a long bench without altering the stored fixture or player data.
+    const bench=await page.locator('#matchDetailBody .lineup-side-list').evaluate(list=>{
+     const side=list.closest('.lineup-side'),first=list.querySelector('.lineup-side-row'),clones=[];
+     try{
+      for(let j=0;j<15;j++){const row=first.cloneNode(true);row.querySelector('.lsr-name').textContent='Long substitute player name '+j;list.append(row);clones.push(row);}
+      const last=clones.at(-1).getBoundingClientRect(),form=side.querySelector('.lineup-side-form').getBoundingClientRect();
+      return {visible:last.bottom<=form.top+1,sideFits:side.scrollHeight<=side.clientHeight+1,benchFits:list.scrollHeight<=list.clientHeight+1};
+     }finally{clones.forEach(e=>e.remove());}
+    });
+    assert.ok(bench.visible&&bench.sideFits&&bench.benchFits,'Long bench must grow instead of scrolling '+JSON.stringify(bench));
+   }
    if(profile.width===1440&&f.cupId==='faCup2627'&&f.m.homeScore==null){
     await page.setViewportSize({width:1608,height:900});
     await check(page,'details');
