@@ -7124,13 +7124,13 @@ const cupTournaments = [
         {"id":"mmbelwa-r1-6","home":"Blue Spot FC","homeKo":"블루 스팟 FC","away":"Malidade FC","awayKo":"말리다데 FC"}
       ] },
       { labelKo: "지역 2라운드", labelEn: "Round 2", matches: [
-        {"id":"mmbelwa-r2-1","home":"Chipolopolo Boys FC","homeKo":"치폴로폴로 보이즈 FC","away":"Kapotolora FC","awayKo":"카포톨로라 FC","homeWinnerOf":"mmbelwa-r1-1","awayWinnerOf":"mmbelwa-r1-3","date":"2026-12-19","time":"14:30","venueEn":"Bolero Community Ground","venueKo":"볼레로 커뮤니티 그라운드"},
-        {"id":"mmbelwa-r2-2","home":"Mzwawa FC","homeKo":"음즈와와 FC","away":"Thumbi FC","awayKo":"툼비 FC","homeWinnerOf":"mmbelwa-r1-4","awayWinnerOf":"mmbelwa-r1-2","date":"2026-12-19","time":"14:30","venueEn":"Thazima Ground","venueKo":"타지마 그라운드"},
+        {"id":"mmbelwa-r2-1","home":"Chipolopolo Boys FC","homeKo":"치폴로폴로 보이즈 FC","away":"Kapotolora FC","awayKo":"카포톨로라 FC","homeWinnerOf":"mmbelwa-r1-1","awayWinnerOf":"mmbelwa-r1-3","date":"2026-12-19","time":"14:30","venueEn":"Bolero Community Ground","venueKo":"볼레로 커뮤니티 그라운드","homeScore":1,"awayScore":1,"pso":"4:3"},
+        {"id":"mmbelwa-r2-2","home":"Mzwawa FC","homeKo":"음즈와와 FC","away":"Thumbi FC","awayKo":"툼비 FC","homeWinnerOf":"mmbelwa-r1-4","awayWinnerOf":"mmbelwa-r1-2","date":"2026-12-19","time":"14:30","venueEn":"Thazima Ground","venueKo":"타지마 그라운드","homeScore":0,"awayScore":3,"forfeit":true},
         {"id":"mmbelwa-r2-3","home":"Chipohlambo/Mpherembe","homeKo":"치폴람보/음페렘베","away":"Bwabwa United","awayKo":"브와브와 유나이티드","homeWinnerOf":"mmbelwa-r1-8","awayWinnerOf":"mmbelwa-r1-5"},
         {"id":"mmbelwa-r2-4","home":"Blue Spot FC / Malidade FC winner","homeKo":"블루 스팟 FC / 말리다데 FC 승자","away":"Euthini Veterans FC","awayKo":"에우티니 베테랑스 FC","homeWinnerOf":"mmbelwa-r1-6","awayWinnerOf":"mmbelwa-r1-7"},
         {"id":"mmbelwa-r2-5","home":"Mafu Stars FC","homeKo":"마푸 스타즈 FC","away":"Vision S Academy","awayKo":"비전 S 아카데미","homeWinnerOf":"mmbelwa-r1-9","awayWinnerOf":"mmbelwa-r1-13","date":"2026-12-20","time":"14:30","venueEn":"Masamba Asiyana Ground","venueKo":"마삼바 아시야나 그라운드"},
         {"id":"mmbelwa-r2-6","home":"Masamba Asiyana FC","homeKo":"마삼바 아시야나 FC","away":"Lube Masters FC","awayKo":"루베 마스터즈 FC","homeWinnerOf":"mmbelwa-r1-10","awayWinnerOf":"mmbelwa-r1-12","date":"2026-12-20","time":"14:30","venueEn":"Botanic Ground","venueKo":"보타닉 그라운드"},
-        {"id":"mmbelwa-r2-8","home":"Jenda United FC","homeKo":"젠다 유나이티드 FC","away":"Danger Boys FC","awayKo":"데인저 보이즈 FC","homeWinnerOf":"mmbelwa-r1-16","awayWinnerOf":"mmbelwa-r1-17","date":"2026-12-19","time":"14:30","venueEn":"Luviri Ground","venueKo":"루비리 그라운드"},
+        {"id":"mmbelwa-r2-8","home":"Jenda United FC","homeKo":"젠다 유나이티드 FC","away":"Danger Boys FC","awayKo":"데인저 보이즈 FC","homeWinnerOf":"mmbelwa-r1-16","awayWinnerOf":"mmbelwa-r1-17","date":"2026-12-19","time":"14:30","venueEn":"Luviri Ground","venueKo":"루비리 그라운드","homeScore":2,"awayScore":1},
         {"id":"mmbelwa-r2-pending-chizumulu","home":"TBD","homeKo":"상대 미정","away":"Chizumulu United FC","awayKo":"치주물루 유나이티드 FC","awayWinnerOf":"mmbelwa-r1-14","drawPending":true}
       ] }
     ]

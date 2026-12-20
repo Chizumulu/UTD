@@ -1655,7 +1655,8 @@
     const box=(m,x,cy,playoffLabel='')=>{
       const venue=ko?(m.venueKo||m.venueEn):(m.venueEn||m.venueKo);
       const when=[m.date,m.time,cupKstLabel(m,ko)].filter(Boolean).join(' · ');
-      const label=playoffLabel||(m.drawPending?(ko?'2R 진출 확정':'Qualified for R2'):'Game '+gameNo(m));
+      const roundTwoWinner = r2.matches.includes(m) && cupWinnerSide(m);
+      const label=playoffLabel||(m.drawPending?(ko?'2R 진출 확정':'Qualified for R2'):roundTwoWinner?(ko?'다음 라운드 진출':'Next round'):'Game '+gameNo(m));
       const meta=when||venue?'<div class="cup-br-meta"><span>'+cupEsc(when||(ko?'일정 미정':'Date TBD'))+'</span><span>'+cupEsc(venue||(ko?'장소 미정':'Venue TBD'))+'</span></div>':'<div class="cup-br-meta is-tbd"><span>'+(ko?'일정·장소 미정':'Date & venue TBD')+'</span></div>';
       return '<div class="cup-br-match cup-rd-box" data-mmbelwa-match="'+cupEsc(m.id)+'" style="left:'+x+'%;top:'+(cy-H/2)+'px;width:'+PW+'%"><div class="cup-mmbelwa-game-no">'+cupEsc(label)+(m.pso?' · '+cupPenaltyScoreHtml(m,ko):'')+'</div>'+team(m,'home')+team(m,'away')+meta+'</div>';
     };
@@ -2148,11 +2149,14 @@
             : cupWinnerSide(m) ? '<div class="cup-score">' + cupBracketScore(m, 'home') + ' : ' + cupBracketScore(m, 'away') + '<small>' + (ko ? '종료 · 스코어 미확인' : 'FT · Score unknown') + '</small></div>'
             : '<div class="cup-when">' + cupEsc(m.date || 'TBD') + (m.time ? '<br>' + cupEsc(m.time) + (cupKstLabel(m, ko) ? ' <span class="cup-when-sep">|</span> <span class="cup-when-kst">' + cupEsc(cupKstLabel(m, ko)) + '</span>' : '') : '') + '</div>';
           const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
+          const advanceSide = isMmbelwaDraw && r.labelEn === 'Round 2' ? cupWinnerSide(m) : null;
+          const advanceName = advanceSide ? (ko ? m[advanceSide + 'Ko'] || m[advanceSide] : m[advanceSide]) : '';
           rhtml += '<div class="cup-match">' + drawTeamHtml(m, 'home') + '<div class="cup-match-mid">' + mid + '</div>' +
             drawTeamHtml(m, 'away') +
             ((venue || isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo)) ? '<div class="cup-venue">' + (venue ? cupEsc(venue) : '') +
                ((isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo))
                  ? (venue ? ' · ' : '') + (ko ? '중립' : 'Neutral') : '') + '</div>' : '') +
+            (advanceName ? '<div class="cup-venue">' + cupEsc(advanceName) + ' · ' + (ko ? '다음 라운드 진출' : 'Advances to next round') + '</div>' : '') +
             (c.id === 'faCup2627' && played &&
              !m.forfeit && !m.postponed &&
              (isMyTeamName(m.home, m.homeKo) ||
