@@ -23440,7 +23440,7 @@
         </div>`;
     };
 
-    const rows = lineup.cupRecord ? [
+    const rows = (lineup.cupRecord || lineup.officialOnly) ? [
       ['LS', 'ST', 'CF', 'RS'],
       ['LW', 'LAM', 'CAM', 'RAM', 'RW'],
       ['LM', 'LCM', 'CM', 'RCM', 'RM'],
@@ -23450,7 +23450,7 @@
     ] : POS_ROWS;
     const rowsHtml = rows.map(rowPositions => {
       const cellsHtml = rowPositions.map(renderCell).join('');
-      if (lineup.cupRecord && !cellsHtml) return '';
+      if ((lineup.cupRecord || lineup.officialOnly) && !cellsHtml) return '';
       return `<div class="lineup-row">${cellsHtml}</div>`;
     }).join('');
     return `<div class="lineup-pitch">${rowsHtml}</div>`;
@@ -24282,6 +24282,8 @@
 
     returnToPlayerAfterMatch = null;
     currentMatchDetailLineup = null;
+    lineupViewMode = 'pitch';
+    lineupShowSubs = false;
     activeLinkedFixture = match;
     setActiveMatchPath(match);
     renderLinkedFixtureSummary();
@@ -24334,6 +24336,8 @@
     const autoScorers = Array.isArray(m.chizumuluScorers) ? m.chizumuluScorers.filter(g => g && typeof g.name === 'string' && Number.isSafeInteger(g.count) && g.count > 0).map(g => g.name + (g.count > 1 ? ' (' + g.count + '골)' : '')).join(', ') : '';
     returnToPlayerAfterMatch = null;
     currentMatchDetailLineup = null;
+    lineupViewMode = 'pitch';
+    lineupShowSubs = false;
     activeLinkedFixture = {
       comp: 'cup', cupId: cup.id, notchNameKo: cup.notchNameKo || cup.chipKo || cup.nameKo,
       notchNameEn: cup.notchNameEn || cup.chipEn || cup.nameEn,
@@ -24456,6 +24460,42 @@
     }
   }
 
+  // Only an approved announcement for the exact fixture can be shown as official.
+  // Do not infer appearances, substitutions or goals from an announcement.
+  function leagueAnnouncedLineupForFixture(match, announcements) {
+    if (!match || match.comp === 'cup' || match.comp === 'friendly' ||
+        match.postponed || match.forfeit || match.movedToWeek || match.cancelled || match.canceled ||
+        !match.fixtureId || !match.roundKey || !match.kickoffDate ||
+        ![match.homeEn, match.awayEn].includes('Chizumulu United FC')) return null;
+    const matches = Object.values(announcements || {}).filter(a =>
+      a.competition === 'league' && a.fixtureId === match.fixtureId && a.round === match.roundKey &&
+      a.date === match.kickoffDate && a.home === match.homeEn && a.away === match.awayEn &&
+      Array.isArray(a.starters) && a.starters.length === 11);
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  function renderAnnouncedMatchCenterLineup(match, source, mineHome, render = renderMatchLineupLayout) {
+    const lineup = {
+      ...source,
+      starters: source.starters.map(p => ({...p, nameEn: p.nameEn || nmpLookupPlayer(p)?.nameEn || p.nameKo, goals: []})),
+      announcedBench: (source.bench || []).map(p => ({...p, goals: []})),
+      subsIn: [], subsUnused: [], officialOnly: true, cupRecord: match.comp === 'cup'
+    };
+    currentMatchDetailLineup = lineup;
+    currentMatchDetailAway = match.comp === 'cup' ? match.cupVenue === 'away' : !mineHome;
+    try {
+      return '<section class="official-match-lineup"><div class="lineup-formation-tag">' +
+        escapeHtml(source.formation || '') + ' · ' + (isKorean ? '공식 발표' : 'Official lineup') +
+        '</div>' + render(lineup, announcedBenchHtml(source) +
+        '<p class="mcenter-note">' + (isKorean ? '공식 선발 및 교체 대기 명단 · 실제 교체 기록은 별도 반영' : 'Official starting XI and bench · actual substitutions recorded separately') + '</p>') +
+        '</section>';
+    } catch (error) {
+      console.warn('Official lineup detail rendering failed', error);
+      currentMatchDetailLineup = null;
+      return announcedStartingXIHtml(source);
+    }
+  }
+
   function renderLinkedFixtureSummary(liveRefresh = false) {
     const match = activeLinkedFixture;
     if (!match) return;
@@ -24483,6 +24523,17 @@
     }
     const knownLineup = !cup && !friendly && played && ownMatch
       && isMatchDetailAvailable(match.roundKey, mineHome ? match.awayKo : match.homeKo, match.forfeit);
+    const announcedSource = ownMatch && !friendly && !knownLineup && !match.forfeit && !match.postponed && !match.movedToWeek &&
+      !(cup && (played || winner))
+      ? (cup ? cupAnnouncedLineup(match.cupFixture, match.cupId) :
+          leagueAnnouncedLineupForFixture(match, typeof announcedMatchLineups !== 'undefined' ? announcedMatchLineups : {}))
+      : null;
+    let announcedLineupHtml = '';
+    if (announcedSource) {
+      announcedLineupHtml = renderAnnouncedMatchCenterLineup(match, announcedSource, mineHome);
+    } else if (!cup && !friendly) {
+      currentMatchDetailLineup = null;
+    }
     const friendlyEvidence = cup && ownMatch && cupPredictionTeamsConfirmed(match.homeEn,match.awayEn);
     const preview = !cup && !friendly && !played && !pending && !live && !inLiveWindow && fixtureHasPreview(match) ? matchPreviewHtml(match) :
       friendlyEvidence && !played && !winner && !live && !match.postponed ? cupMatchPredictionHtml({...match,...match.cupFixture}, match.cupVenue || 'unknown', true) + priorMeetingsSectionHtml(getPastSeasonMeetingsForMatch(match.homeEn, match.homeKo, match.awayEn, match.awayKo, null, match.kickoffDate), true) :
@@ -24538,6 +24589,7 @@
     }
     body.innerHTML = `
       ${cupLineup}
+      ${announcedLineupHtml}
       <section class="linked-fixture-info">
         ${friendlyGoals.length ? `<div class="fixture-info-goals"><h3>${isKorean ? '득점자' : 'Scorers'}</h3>${friendlyGoals.map(g => `<div class="fixture-info-goal-row"><span>${escapeHtml(String(g.minute))}′</span><div><b>⚽ ${escapeHtml(isKorean ? g.nameKo : g.nameEn)}${g.penalty ? ' (PK)' : ''}</b></div></div>`).join('')}<p class="club-comp-note">${isKorean ? '상대 득점자 및 도움 미확인 · 공식전 통계 제외' : 'Opposition scorer and assists unconfirmed · excluded from official stats'}</p></div>` : ''}
         ${goals.length ? `<div class="fixture-info-goals"><h3>${isKorean ? '득점자' : 'Scorers'}</h3>${goals.map(([nameEn, name, scorers]) => `<div class="fixture-info-goal-row">${crest(nameEn, name)}<div><b>${escapeHtml(name)}</b><p>${renderScorerNamesHtml(scorers, isKorean)}</p></div></div>`).join('')}</div>` : ''}
