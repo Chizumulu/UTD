@@ -1,4 +1,5 @@
 import { buildPushPayload } from "@block65/webcrypto-web-push";
+import {pollLeagueFinals,matchRegisteredLeagueFixture} from "./league-final-notifications.js";
 import {readCupFixtures,cupActive,cupApiSnapshot,cupPublishedFinal,cupStateSignature,cupTransition,cupNotification,cupUrl,reserveCupBudget} from "./cup-notifications.js";
 
 const API_PATH = "/api/push/";
@@ -327,8 +328,12 @@ async function pollMatchesAndNotify(env) {
     throw new Error("VAPID secrets are not configured");
   }
 
+  let leagueFixtures = [];
   try {
-    await checkScheduleNotifications(env, now);
+    const publishedSchedule = await readPublishedSchedule(env);
+    try { leagueFixtures = [...readLeagueFixtures(publishedSchedule.source, publishedSchedule.upcoming).values()]; }
+    catch (error) { console.error("League fixture read failed:", error); }
+    await checkScheduleNotifications(env, now, publishedSchedule);
   } catch (error) {
     console.error("Schedule notification check failed:", error);
   }
@@ -339,25 +344,39 @@ async function pollMatchesAndNotify(env) {
   url.searchParams.set("competitionCode", env.COMPETITION_CODE || "nrfa_league_one");
   url.searchParams.set("limit", String(API_LIMIT));
 
-  const response = await fetch(url.toString(), {
-    headers: { "Accept": "application/json" },
-    cache: "no-store"
-  });
-  if (!response.ok) throw new Error("Match API returned HTTP " + response.status);
-
-  const payload = await response.json();
-  if (!payload || !Array.isArray(payload.matches)) {
-    throw new Error("Match API response has no matches array");
+  let matches = [];
+  let apiAvailable = false;
+  try {
+    const response = await fetch(url.toString(), {
+      headers: { "Accept": "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error("Match API returned HTTP " + response.status);
+    const payload = await response.json();
+    if (!payload || !Array.isArray(payload.matches)) throw new Error("Match API response has no matches array");
+    matches = payload.matches.filter(item=>item && item.quality !== "conflict")
+      .map(normalizeMatch).filter(match=>match && isFresh(match,now));
+    apiAvailable = true;
+  } catch (error) {
+    console.error("League live API unavailable; continuing published-result recovery:",error);
   }
 
-  const matches = payload.matches
-    .filter(function (item) {
-      return item && item.quality !== "conflict";
-    })
-    .map(normalizeMatch)
-    .filter(function (match) {
-      return match && isFresh(match, now);
-    });
+  // One registered fixture key handles both API full-time and published official scores.
+  // Recovery runs even when the upstream API is offline or returns only stale live rows.
+  let closed = new Set();
+  try {
+    const finalState=await pollLeagueFinals(env,leagueFixtures,matches,now,broadcast);
+    closed=finalState.closed; leagueFixtures=finalState.fixtures;
+  }
+  catch (error) { console.error("League final notification check failed:",error); }
+  if (!apiAvailable) return;
+
+  // Do not re-open an officially completed match or break the canonical final delivery's deduplication.
+  matches = matches.filter(match=>{
+    const hit=matchRegisteredLeagueFixture(leagueFixtures,match);
+    return !hit || (!closed.has(hit.fixture.fixtureId) && hit.fixture.status!=="completed" && match.status!=="full_time");
+  });
 
   const baseline = await env.DB.prepare(
     "SELECT value FROM app_settings WHERE key = ?"
@@ -446,8 +465,8 @@ function readLeagueFixtures(source, upcoming) {
   return mergeScheduleFixtures(upcoming, readChizumuluFixtures(results));
 }
 
-async function checkScheduleNotifications(env, now) {
-  const { source, seasonStart, sourceModifiedAt, upcoming } = await readPublishedSchedule(env);
+async function checkScheduleNotifications(env, now, publishedSchedule = null) {
+  const { source, seasonStart, sourceModifiedAt, upcoming } = publishedSchedule || await readPublishedSchedule(env);
   const season = seasonStart?.slice(0, 4);
 
   if (season) {
@@ -699,13 +718,20 @@ function readChizumuluFixtures(block) {
 
     const kickoff = parseCatKickoff(kickoffDate, kickoffTime);
     const kickoffAt = Number.isFinite(kickoff) ? kickoff : null;
-    const completed = ["homeScore", "awayScore"].every(key => /^\d+$/.test(fixtureProperty(item, key) || ""));
+    const score = key => {
+      const value=fixtureProperty(item,key);
+      return /^\d+$/.test(value || "") ? Number(value) : null;
+    };
+    const homeScore=score("homeScore"), awayScore=score("awayScore");
+    const forfeit=fixtureProperty(item,"forfeit")==="true";
+    const completed = homeScore!==null && awayScore!==null &&
+      !["postponed","cancelled","pendingResult"].some(key=>fixtureProperty(item,key)==="true");
     const status = completed ? "completed"
       : fixtureProperty(item, "cancelled") === "true" ? "cancelled"
       : fixtureProperty(item, "postponed") === "true" ? "postponed"
       : kickoffAt === null || fixtureProperty(item, "pendingResult") === "true" ? "undated"
       : "scheduled";
-    fixtures.push({ fixtureId, homeEn, awayEn, homeKo, awayKo, kickoffDate, kickoffTime, kickoffAt, status });
+    fixtures.push({ fixtureId, homeEn, awayEn, homeKo, awayKo, kickoffDate, kickoffTime, kickoffAt, status, homeScore, awayScore, forfeit });
   }
   return fixtures;
 }
@@ -726,7 +752,8 @@ function mergeScheduleFixtures(upcoming, results) {
   for (const fixture of [...upcoming, ...results]) {
     const id = fixture.fixtureId || fixture.homeEn + "|" + fixture.awayEn;
     const existing = fixtures.get(id);
-    if (!existing || priority[fixture.status] > priority[existing.status]) fixtures.set(id, fixture);
+    if (!existing || priority[fixture.status] > priority[existing.status] ||
+        (fixture.status==="completed" && existing.status==="completed")) fixtures.set(id, fixture);
   }
   return fixtures;
 }
@@ -847,6 +874,7 @@ function normalizeMatch(item) {
     awayScore: Number.isInteger(score.away) ? score.away : null,
     status: typeof item.status === "string" ? item.status : "unknown",
     minuteText: typeof item.minuteText === "string" ? item.minuteText : "",
+    date: typeof item.date === "string" ? item.date : "",
     lastSeenAt: typeof item.lastSeenAt === "string" ? item.lastSeenAt : ""
   };
 }
