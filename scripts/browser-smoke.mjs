@@ -957,6 +957,7 @@ try{
     assert.deepEqual(geometry.restored,geometry.normal);
     const g=geometry.normal;
     assert.equal(g.height,94,'default mobile header height '+JSON.stringify(g));
+    assert.ok(g.scroll<=g.viewport+1,'mobile page has horizontal overflow '+JSON.stringify(g));
     assert.equal(geometry.duplicateLive,false,'duplicate LIVE row');
     await p.evaluate(()=>{const b=document.getElementById('sideLiveBadge');window.__headerSmokeLiveClass=b.className;b.classList.add('is-visible');});
     assert.equal(await p.locator('.utd-editorial-header .ue-live').count(),0);
