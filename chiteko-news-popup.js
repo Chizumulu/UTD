@@ -4,6 +4,69 @@ export {newBadgeUntil};
 export const NEWS_LABELS={ko:{brand:'치테코 뉴스',tag:'CHITEKO NEWS',intro:'북부 축구의 모든 순간',top:'오늘의 주요 뉴스',latest:'최신 소식',all:'크게 보기',detail:'자세히 보기',back:'목록으로',close:'닫기',empty:'현재 새로 등록된 뉴스가 없어요.',input:'입력',published:'공개 확인',edit:'수정',video:'영상 시청',preview:'개발 미리보기 · 실제 발행 아님',club:'치주물루',league:'리그',faCup2627:'FA컵',mmbelwaCup:'음벨와컵',transfer:'선수단 소식',instagram:'구단 SNS',high:'주요 뉴스',medium:'일반 뉴스',low:'기타 소식',archive:'전체 뉴스'},en:{brand:'Chiteko News',tag:'CHITEKO NEWS',intro:'Every moment of Northern football',top:'Top stories',latest:'Latest news',all:'View larger',detail:'Read more',back:'Back to news',close:'Close',empty:'No new stories at the moment.',input:'Accepted',published:'Published',edit:'Updated',video:'Watch video',preview:'Development preview · not published',club:'Chizumulu',league:'League',faCup2627:'FA Cup',mmbelwaCup:'M’mbelwa Cup',transfer:'Squad news',instagram:'Club social',high:'Top story',medium:'News',low:'Brief',archive:'All news'}};
 export const newsText=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!=null)e.textContent=String(value);return e;};
 export const newsButton=(cls,label,fn)=>{const e=newsText('button',cls,label);e.type='button';e.addEventListener('click',fn);return e;};
+const internalHref = value => typeof value==='string' && /^#\/(?:match\/id\/[^/?#]+|cup\/[^/?#]+\/match\/[^/?#]+|friendly\/match\/[^/?#]+|coach\/mcfallen-mafuta)$/.test(value) ? value : '';
+function newsContentLink(tag,cls,label,href){
+ const el=newsText(tag,cls,label);
+ if(tag!=='a'||!internalHref(href))return el;
+ el.href=href;
+ el.addEventListener('click',event=>{
+  if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  if(typeof window.UTDOpenContentLink!=='function'){el.closest('dialog')?.close();return;}
+  const articleId=el.closest('.ctn-detail')?.dataset.articleId;
+  const dialog=el.closest('dialog');
+  event.preventDefault();
+  dialog?.close();
+  if(dialog&&articleId&&typeof window.UTDOpenNewsArticleContentLink==='function')window.UTDOpenNewsArticleContentLink(href,articleId);
+  else if(!window.UTDOpenContentLink(href))location.hash=href;
+ });
+ return el;
+}
+const coachMention=/(?:맥팔른\s*마푸타|맥팔른|맥\s*감독|마푸타\s*감독)|(?<![A-Za-z])(?:Mcfallen\s+Mafuta|McFarlane\s+(?:Mafuta|Maputa)|Mcfallen)(?![A-Za-z])/gi;
+function appendCoachMentions(el,value,matchHref=''){
+ const text=String(value||'');
+ const matches=[...text.matchAll(coachMention)];
+ if(!matches.length){
+  if(internalHref(matchHref))el.append(newsContentLink('a','ctn-inline-link',text,matchHref));
+  else el.textContent=text;
+  return false;
+ }
+ let end=0;
+ for(const m of matches){
+  el.append(document.createTextNode(text.slice(end,m.index)),newsContentLink('a','ctn-inline-link ctn-coach-link',m[0],'#/coach/mcfallen-mafuta'));
+  end=m.index+m[0].length;
+ }
+ el.append(document.createTextNode(text.slice(end)));
+ return true;
+}
+function appendArticleParagraph(el,value,match){
+ const text=String(value||'');
+ const href=internalHref(match?.href);
+ const scores=match?.score;
+ const mentions=(names)=>names.some(n=>typeof n==='string'&&n.trim().length>2&&text.toLowerCase().includes(n.replace(/\s+FC$/i,'').toLowerCase()));
+ const ranges=[...text.matchAll(coachMention)].map(m=>({from:m.index,to:m.index+m[0].length,href:'#/coach/mcfallen-mafuta',cls:'ctn-coach-link'}));
+ // Only link a score in a paragraph that actually names both sides of the
+ // uniquely resolved match. Reversed narrative order is accepted, not guessed.
+ if(href&&Array.isArray(scores)&&scores.length===2&&scores.every(Number.isInteger)&&mentions([match.home,match.homeKo])&&mentions([match.away,match.awayKo])){
+  const [h,a]=scores;
+  const scorePattern=new RegExp('(?<!\\d)(?:'+h+'\\s*[:–—-]\\s*'+a+'|'+a+'\\s*[:–—-]\\s*'+h+')(?!\\d)','g');
+  for(const m of text.matchAll(scorePattern))ranges.push({from:m.index,to:m.index+m[0].length,href,cls:'ctn-score-link'});
+ }
+ let end=0;
+ for(const r of ranges.sort((a,b)=>a.from-b.from)){
+  if(r.from<end)continue;
+  el.append(document.createTextNode(text.slice(end,r.from)),newsContentLink('a','ctn-inline-link '+r.cls,text.slice(r.from,r.to),r.href));end=r.to;
+ }
+ el.append(document.createTextNode(text.slice(end)));
+}
+function matchdayLink(tag,cls,m,lang){
+ const href=internalHref(m.matchHref);
+ const el=newsContentLink(href?'a':tag,cls,null,href);
+ if(href){
+  el.classList.add('ctn-match-link');
+  el.setAttribute('aria-label',(lang==='ko'?'경기센터: ':'Match center: ')+(lang==='ko'?m.homeKo||m.homeEn:m.homeEn)+' vs '+(lang==='ko'?m.awayKo||m.awayEn:m.awayEn));
+ }
+ return el;
+}
 const HOUR=3600000, DAY=24*HOUR, KST=9*HOUR;
 export const NEWS_HIDDEN_KEY='nrfa-chiteko-news-hidden-until-v1';
 export function newsHideUntil(mode,now=Date.now()){
@@ -159,7 +222,7 @@ export function renderChitekoMatchday(matchday,lang,{editorial=false,shortNames=
   section.append(head,sub);
   const grid=newsText('div','ctn-matchday-grid');
   for(const m of rows){
-   const card=newsText('article','ctn-matchday-card'),meta=newsText('div','ctn-matchday-meta');
+   const card=matchdayLink('article','ctn-matchday-card',m,lang),meta=newsText('div','ctn-matchday-meta');
    meta.append(newsText('span','',ko?m.labelKo:m.labelEn));
    if(m.club)meta.append(newsText('span','ctn-club',NEWS_LABELS[lang].club));
    card.append(meta);
@@ -212,7 +275,7 @@ function renderPopupScoreboard(matchday,results,fixtures,lang,shortNames){
   }
   group.append(heading);
   const line=m=>{
-   const row=newsText('div','ctn-score-row');
+   const row=matchdayLink('div','ctn-score-row',m,lang);
    if(m.club)row.dataset.club='true';
    const finished=finishedMatch(m),score=matchScore(m),middle=newsText('div','ctn-score-mid');
    const time=(ko?m.timeKo:m.timeEn)?.split(' (')[0];
@@ -520,10 +583,20 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
  }
  function detail(a,headingTag='h2'){
   const t=NEWS_LABELS[lang],d=newsText('article','ctn-detail');
-  const title=newsText(headingTag,'ctn-detail-title',a[lang].title);title.tabIndex=-1;
+  d.dataset.articleId=a.id;
+  let match=null;try{if(!preview)match=window.UTDResolveNewsMatch?.(a)||null;}catch{}
+  const href=internalHref(match?.href);
+  const title=newsText(headingTag,'ctn-detail-title');title.tabIndex=-1;
+  const coachInTitle=appendCoachMentions(title,a[lang].title,href);
+  const subtitle=newsText('p','ctn-subtitle');appendCoachMentions(subtitle,a[lang].subtitle);
   const video=chitekoVideoMedia(a);
-  d.append(tags(a),title,newsText('p','ctn-subtitle',a[lang].subtitle),meta(a),detailVisual(a,video));
-  for(const p of a[lang].paragraphs)d.append(newsText('p','ctn-paragraph',p));
+  d.append(tags(a),title,subtitle,meta(a),detailVisual(a,video));
+  if(href&&coachInTitle)d.append(newsContentLink('a','ctn-inline-link ctn-article-match-link',lang==='ko'?'경기센터 →':'Match center →',href));
+  for(const p of a[lang].paragraphs){
+   const paragraph=newsText('p','ctn-paragraph');
+   appendArticleParagraph(paragraph,p,match);
+   d.append(paragraph);
+  }
   if(a.figures?.length&&validFigures(a.figures)){
    const table=newsText('table','ctn-stat-context');
    table.append(newsText('caption','',lang==='ko'?'치주물루 순위표 변화':'Chizumulu in the league table'));
