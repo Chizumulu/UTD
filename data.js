@@ -568,7 +568,9 @@ const squadMoveHistory = [
 // A shared entry automatically covers all roles held by the same person.
 const staffPortraits = {
   'Mcfallen Mafuta': './감독.png',
-  // 'Robert Mzizimanga': 'staff-robert.webp',
+  'Robert Mzizimanga': './staff-robert.webp',
+  'Mackson Mac Sams Thundu': './staff-mackson.webp',
+  'Lee Dong-hoon': './staff-changbakgol.webp',
 };
 const staffData = [
   { roleKo: "구단주", roleEn: "Chairman", people: [
