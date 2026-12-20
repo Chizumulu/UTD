@@ -215,6 +215,13 @@ try{
   assert.deepEqual(listCaptains,official.captains,'List must show same captain as pitch');
 
   await page.locator('#matchDetailBody .official-match-lineup [data-lineup-mode="pitch"]').click();
+  const matchPath=new URL(page.url()).hash;
+  await page.locator('#matchDetailBody .lineup-board [data-coach-link]:visible').first().click();
+  await page.locator('#playerProfileView.is-coach-profile').waitFor();
+  assert.equal(new URL(page.url()).hash,'#/coach/mcfallen-mafuta');
+  await page.locator('[data-coach-back]').click();
+  await page.locator('#matchCenterView').waitFor();
+  assert.equal(new URL(page.url()).hash,matchPath,'Coach back must restore match center');
   await page.locator('#matchCenterView .match-center-back').click();
   await page.locator('#matchCenterView').waitFor({state:'hidden'});
   const rows=await page.evaluate(fixtures);assert.ok(rows.length>=5,'Missing fixture case');
