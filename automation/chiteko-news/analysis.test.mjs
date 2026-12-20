@@ -90,12 +90,16 @@ test('rank movement is snapshot-specific and no false movement on replay',()=>{
  const e=candidates(old,[...old,match('5',CLUB,A,4,0,'2026-11-29')]).find(x=>x.type==='rank-change'&&x.club);assert.ok(e);assert.match(renderAnalysis(e).article.ko.subtitle,/직전 반영 대비/);
 });
 test('actual 210 fixture snapshot parity with original site ranking and completed match collector',()=>{
- const src=readFileSync('data.js','utf8'),input=readSiteFile(),s=snapshot(input,{observedAt:at});const a=analyzeLeague(s,input.leagueData);
- assert.equal(a.complete,true,JSON.stringify(a.issues));assert.equal(a.table.length,15);
+ const src=readFileSync('data.js','utf8'),input=readSiteFile();
  const extract=name=>{const start=src.indexOf('function '+name+'('),end=src.indexOf('\n}',start);assert.ok(start>=0&&end>start);return src.slice(start,end+2);};
  const ctx={leagueData:input.leagueData,roundsData:input.roundsData,scheduledRounds:input.scheduledRounds};
  vm.runInNewContext(extract('collectPlayedMatches')+'\n'+extract('rankByTiebreakers')+'\nthis.matches=collectPlayedMatches();this.rank=rankByTiebreakers;',ctx,{timeout:2000});
- const official=ctx.matches;assert.equal(a.matchCount,official.length);
+ const official=ctx.matches;
+ // The parity assertion compares the entire current result dataset, not a historical November snapshot.
+ const observedAt=new Date(Math.max(Date.parse(at),...official.map(m=>Date.parse(m.kickoffDate||'')+86400000).filter(Number.isFinite))).toISOString();
+ const s=snapshot(input,{observedAt});const a=analyzeLeague(s,input.leagueData);
+ assert.equal(a.complete,true,JSON.stringify(a.issues));assert.equal(a.table.length,15);
+ assert.equal(a.matchCount,official.length);
  const rows=input.leagueData.map(t=>({id:t.nameEn,pts:0,gf:0,ga:0,played:0}));
  for(const m of official){for(const [id,gf,ga] of [[m.homeEn,m.homeScore,m.awayScore],[m.awayEn,m.awayScore,m.homeScore]]){const r=rows.find(x=>x.id===id);r.played++;r.gf+=gf;r.ga+=ga;r.pts+=gf>ga?3:gf===ga?1:0;}}
  const rank=ctx.rank(rows,official,{id:r=>r.id,pts:r=>r.pts,gf:r=>r.gf,ga:r=>r.ga});
