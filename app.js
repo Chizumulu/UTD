@@ -21980,6 +21980,14 @@
   let desktopPlayerIdentifier = null;
   let desktopPlayerTab = 'overview';
   let desktopPlayerSeason = '26/27';
+  let desktopPlayerIncludeFriendlies = false;
+  function profileFriendlyToggleHtml(enabled) {
+    return '<button type="button" class="dpp-friendly-toggle" data-profile-friendly role="switch" aria-checked="'+String(enabled)+'"><span>'+(isKorean?'친선경기 포함':'Include friendlies')+'</span><span class="dpp-friendly-track" aria-hidden="true"></span></button>';
+  }
+  function bindProfileFriendlyToggle(root, update) {
+    const button = root.querySelector('[data-profile-friendly]');
+    if (button) button.onclick = () => { update(); root.querySelector('[data-profile-friendly]')?.focus({preventScroll:true}); };
+  }
   let desktopPlayerArchiveStatus = 'idle';
   let desktopPlayerSeasonRequest = 0;
   let desktopPlayerOrigin = null;
@@ -22040,6 +22048,7 @@
     if (currentView !== 'player' || desktopPlayerIdentifier !== context.id) {
       desktopPlayerTab = 'overview';
       desktopPlayerSeason = '26/27';
+      desktopPlayerIncludeFriendlies = false;
       desktopPlayerArchiveStatus = 'idle';
       ++desktopPlayerSeasonRequest;
       desktopPlayerOrigin = fromRoute ? history.state?.playerOrigin || null : capturePlayerPageOrigin();
@@ -22085,7 +22094,7 @@
     }
     return friendlyStats;
   }
-  function getDesktopPlayerStats(context) {
+  function getDesktopPlayerStats(context, includeFriendlies = false) {
     const { player, hasNumber, isFormer } = context;
     const read = stats => hasNumber ? (stats?.[context.id] || emptyPlayerProfileStats()) : null;
     const league = read(squadPlayerStats), cup = read(squadPlayerStatsCup);
@@ -22099,7 +22108,7 @@
     const histories = [
       ...(league?.history || []).map(h => ({...h, cupId:'league', date: findOurLineupMatch(h.roundKey,{opponentKo:h.opponentKo})?.kickoffDate || ''})),
       ...groupedCupHistory, ...unknownCup,
-      ...(friendly?.history || []).map(h => ({...h, cupId:'friendly'}))
+      ...(includeFriendlies ? (friendly?.history || []).map(h => ({...h, cupId:'friendly'})) : [])
     ].sort((a,b) => (b.date || '').localeCompare(a.date || '') || (b.weekNum || 0)-(a.weekNum || 0));
     return { league, cup, fa, mmbelwa, friendly, otherCup, official:sum(league,cup), total:sum(league,cup,friendly), histories };
   }
@@ -22191,13 +22200,14 @@
     const past = desktopPlayerSeason === '25/26' && canViewPreviousPlayerSeason(p);
     const archiveMatches = past && archiveDataReady() ? ARCHIVE_2526.chizumuluMatches : null;
     const archived = Array.isArray(archiveMatches) ? getArchivedPlayerGoals(p, archiveMatches) : null;
-    const stats = past ? {league:null, cup:null, fa:null, mmbelwa:null, friendly:null, otherCup:null, official:archived ? {goals:archived.goals} : null, total:null, histories:[]} : getDesktopPlayerStats(context);
+    const includeFriendlies = !past && desktopPlayerIncludeFriendlies;
+    const stats = past ? {league:null, cup:null, fa:null, mmbelwa:null, friendly:null, otherCup:null, official:archived ? {goals:archived.goals} : null, total:null, histories:[]} : getDesktopPlayerStats(context, includeFriendlies);
     const empty = '–';
     const val = (obj,k) => obj == null || (past && obj[k] == null) ? empty : String(obj[k] || 0);
     const seasonSelector = canViewPreviousPlayerSeason(p)
       ? '<div class="dpp-season-switch" role="group" aria-label="'+t('기록 시즌','Record season')+'">'+['26/27','25/26'].map(season=>'<button type="button" data-dpp-season="'+season+'" aria-pressed="'+String(season===(past?'25/26':'26/27'))+'">20'+season+'</button>').join('')+'</div>'
       : '<span class="dpp-season-fixed">2026/27</span>';
-    const seasonHeader = '<div class="dpp-season-header"><span class="dpp-season-scope">'+(past?t('확인된 리그 득점','Recorded league goals'):t('공식 경기 기록','Official match stats'))+'</span>'+seasonSelector+'</div>';
+    const seasonHeader = '<div class="dpp-season-header"><span class="dpp-season-scope">'+(past?t('확인된 리그 득점','Recorded league goals'):(includeFriendlies?t('공식전 및 친선경기 기록','Official and friendly stats'):t('공식 경기 기록','Official match stats')))+'</span>'+seasonSelector+'</div>'+(!past?'<div class="dpp-friendly-row">'+profileFriendlyToggleHtml(includeFriendlies)+'</div>':'');
     const archiveNote = t('지난 시즌 리그 득점자 자료만 집계합니다. 출전·선발·도움 및 컵·친선 기록은 미확인(–)이며, 기록된 득점 수는 실제 전체 득점과 다를 수 있습니다.','Only recorded prior-season league scorers are counted. Appearances, starts, assists, cup and friendly stats are unknown (–); recorded goals may differ from the actual total.');
     const archiveStatus = archived ? '' : '<p class="dpp-empty" role="status">'+(desktopPlayerArchiveStatus==='loading'?t('지난 시즌 기록 불러오는 중…','Loading previous season…'):t('지난 시즌 기록을 불러올 수 없어요.','Previous-season data unavailable.'))+(desktopPlayerArchiveStatus==='error'?' <button type="button" data-dpp-season-retry>'+t('다시 시도','Retry')+'</button>':'')+'</p>';
     const special = isFormer ? (FORMER_STATUS_LABEL[p.status] || FORMER_STATUS_LABEL.released) : null;
@@ -22212,10 +22222,12 @@
     const card = (title,body) => '<article class="dpp-card"><h3>'+esc(title)+'</h3>'+body+'</article>';
     const rows = [['league',stats.league],['faCup2627',stats.fa],['mmbelwaCup',stats.mmbelwa]];
     if (stats.otherCup && desktopPlayerFields.some(k => stats.otherCup[k])) rows.push(['cup',stats.otherCup]);
-    rows.push(['friendly',stats.friendly],['official',stats.official],['total',stats.total]);
+    if (includeFriendlies) rows.push(['friendly',stats.friendly]);
+    rows.push(['official',stats.official]);
+    if (includeFriendlies) rows.push(['total',stats.total]);
     const header = labels => '<thead><tr>'+labels.map(l => '<th scope="col">'+esc(l)+'</th>').join('')+'</tr></thead>';
-    const records = past ? '<p class="dpp-card-meta">'+t('2025/26 시즌 · 확인된 리그 득점 기록','2025/26 season · recorded league goals')+'</p>'+archiveStatus+'<div class="dpp-table-wrap"><table class="dpp-table">'+header([t('대회','Competition'),t('출전','Apps'),t('선발','Starts'),t('득점','Goals'),t('도움','Assists')])+'<tbody><tr><th scope="row">'+t('리그','League')+'</th><td>–</td><td>–</td><td>'+val(stats.official,'goals')+'</td><td>–</td></tr><tr><th scope="row">'+t('컵·친선','Cup / friendly')+'</th><td>–</td><td>–</td><td>–</td><td>–</td></tr></tbody></table></div><p class="dpp-note">'+archiveNote+'</p>' : '<p class="dpp-card-meta">'+t('2026/27 시즌 · 확인된 경기 기록 기준','2026/27 season · recorded match data')+'</p><div class="dpp-table-wrap"><table class="dpp-table">'+header([t('대회','Competition'),t('출전','Apps'),t('선발','Starts'),t('득점','Goals'),t('도움','Assists')])+'<tbody>'+rows.map(([id,r]) =>
-      '<tr class="'+(id==='official'||id==='total'?'dpp-total':'')+'"><th scope="row">'+esc(desktopPlayerCompetition(id))+'</th><td>'+val(r,'appearances')+'</td><td>'+val(r,'starts')+'</td><td>'+val(r,'goals')+'</td><td>'+(id==='friendly'?empty:val(r,'assists'))+'</td></tr>').join('')+'</tbody></table></div><p class="dpp-note">'+t('친선 도움·미확인 교체는 집계하지 않음. 전체 도움은 확인된 공식전 기록만 표시.','Friendly assists and unconfirmed substitutions are excluded. Total assists include recorded official matches only.')+'</p>';
+    const records = past ? '<p class="dpp-card-meta">'+t('2025/26 시즌 · 확인된 리그 득점 기록','2025/26 season · recorded league goals')+'</p>'+archiveStatus+'<div class="dpp-table-wrap"><table class="dpp-table">'+header([t('대회','Competition'),t('출전','Apps'),t('선발','Starts'),t('득점','Goals'),t('도움','Assists')])+'<tbody><tr><th scope="row">'+t('리그','League')+'</th><td>–</td><td>–</td><td>'+val(stats.official,'goals')+'</td><td>–</td></tr><tr><th scope="row">'+t('컵','Cup')+'</th><td>–</td><td>–</td><td>–</td><td>–</td></tr></tbody></table></div><p class="dpp-note">'+archiveNote+'</p>' : '<p class="dpp-card-meta">'+t('2026/27 시즌 · 확인된 경기 기록 기준','2026/27 season · recorded match data')+'</p><div class="dpp-table-wrap"><table class="dpp-table">'+header([t('대회','Competition'),t('출전','Apps'),t('선발','Starts'),t('득점','Goals'),t('도움','Assists')])+'<tbody>'+rows.map(([id,r]) =>
+      '<tr class="'+(id==='official'||id==='total'?'dpp-total':'')+'"><th scope="row">'+esc(desktopPlayerCompetition(id))+'</th><td>'+val(r,'appearances')+'</td><td>'+val(r,'starts')+'</td><td>'+val(r,'goals')+'</td><td>'+(id==='friendly'?empty:val(r,'assists'))+'</td></tr>').join('')+'</tbody></table></div><p class="dpp-note">'+(includeFriendlies?t('친선 도움·미확인 교체는 집계하지 않음. 전체 도움은 확인된 공식전 기록만 표시.','Friendly assists and unconfirmed substitutions are excluded. Total assists include recorded official matches only.'):t('확인된 공식전 기록만 집계.','Recorded official matches only.'))+'</p>';
     const matches = (limit) => {
       if (past) {
         if (!archived) return archiveStatus;
@@ -22281,13 +22293,14 @@
     }).join('')+'</div><p class="dpp-note">'+t('등록된 최근 출전 기준','Latest recorded appearances')+'</p>' : '<p class="dpp-empty">'+t('등록된 출전 기록이 없어요.','No recorded appearances.')+'</p>';
     root.innerHTML = '<div class="dpp-crumb"><button type="button" data-dpp-back>‹ '+t('뒤로가기','Back')+'</button><span>'+esc(clubName)+' / '+t('선수 프로필','Player profile')+'</span><button type="button" class="dpp-share" data-dpp-share>'+t('공유','Share')+'</button></div>'+
       '<header class="dpp-hero"><div class="dpp-hero-number" aria-hidden="true">'+esc(hasNumber?String(p.number):'')+'</div><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc || 'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+esc(hasNumber?String(p.number):empty)+' <span>|</span> '+esc(p.position || empty)+'</div><h2 id="dpp-player-name">'+esc(p.nameEn || profileName)+'</h2>'+(isKorean&&p.nameKo?'<p class="dpp-korean-name">'+esc(p.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>'+esc(positionName)+'</span>'+(p.isCaptain?'<span>'+t('주장','Captain')+'</span>':'')+(p.isLoan?'<span>'+t('임대','On loan')+'</span>':'')+(special?'<span>'+esc(t(special.ko,special.en))+'</span>':'')+(p.nationalBadge?'<span>'+esc(t(p.nationalBadge.labelKo,p.nationalBadge.labelEn))+'</span>':'')+'</div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img id="dpp-player-photo" alt="'+esc(profileName)+'" hidden></div></header>'+
-      '<section class="dpp-season-card">'+seasonHeader+'<div class="dpp-stat-strip" aria-label="'+(past?t('지난 시즌 확인된 리그 기록','Recorded previous-season league stats'):t('공식 경기 핵심 기록','Official match stats'))+'">'+[[t('출전','Apps'),'appearances'],[t('선발','Starts'),'starts'],[t('득점','Goals'),'goals'],[t('도움','Assists'),'assists']].map(([label,key])=>'<div><span>'+label+'</span><strong>'+val(stats.official,key)+'</strong></div>').join('')+'</div></section>'+
+      '<section class="dpp-season-card">'+seasonHeader+'<div class="dpp-stat-strip" aria-label="'+(past?t('지난 시즌 확인된 리그 기록','Recorded previous-season league stats'):(includeFriendlies?t('공식전 및 친선경기 핵심 기록','Official and friendly match stats'):t('공식 경기 핵심 기록','Official match stats')))+'">'+[[t('출전','Apps'),'appearances'],[t('선발','Starts'),'starts'],[t('득점','Goals'),'goals'],[t('도움','Assists'),'assists']].map(([label,key])=>'<div><span>'+label+'</span><strong>'+val(includeFriendlies?stats.total:stats.official,key)+'</strong></div>').join('')+'</div></section>'+
       '<div class="dpp-tabs" role="tablist" aria-label="'+t('선수 정보','Player information')+'">'+desktopPlayerTabs.map(key=>'<button id="dpp-tab-'+key+'" type="button" role="tab" data-dpp-tab="'+key+'" aria-controls="dpp-panel-'+key+'">'+labels[key]+'</button>').join('')+'</div>'+
       panel('overview','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 기록','Competition stats'),records)+card(past?t('최근 득점 경기','Recent scoring matches'):t('최근 경기','Recent matches'),matches(5))+'</div><div class="dpp-column">'+card(t('선수 정보','Player information'),info)+card(t('관련 뉴스','Related news'),'<div data-dpp-news="3">'+desktopPlayerNewsHtml(context,3)+'</div>')+card(t('이적 이력','Transfer history'),moveHtml)+'</div></div>')+
       panel('season','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 시즌 기록','Season stats by competition'),records)+(past?card(t('득점 경기','Scoring matches'),matches(12)):card(t('최근 출전 흐름','Recent form'),formHtml))+(impactHtml?card(t('리그 팀 성적과의 관계','League team results'),impactHtml):'')+'</div><div class="dpp-column">'+card(t('공식 경기 세부 기록','Official match details'),officialMetrics)+(assistHtml?card(t('리그 도움 관계','League assist connections'),assistHtml):'')+'</div></div>')+
       panel('history',card(past?t('경기별 득점 기록','Scoring match history'):t('경기별 출전 기록','Match history'),matches(Infinity)))+
       panel('news',card(t('관련 뉴스','Related news'),'<div data-dpp-news="40">'+desktopPlayerNewsHtml(context,40)+'</div>'));
     root.querySelector('[data-dpp-back]').onclick=backFromDesktopPlayer;
+    bindProfileFriendlyToggle(root, () => { desktopPlayerIncludeFriendlies = !desktopPlayerIncludeFriendlies; renderDesktopPlayerProfile(); });
     root.querySelectorAll('[data-dpp-season]').forEach(button => {button.onclick = () => {if (button.getAttribute('aria-pressed') !== 'true') selectDesktopPlayerSeason(button.dataset.dppSeason, true);};});
     root.querySelectorAll('[data-dpp-season-retry]').forEach(button => {button.onclick=()=>selectDesktopPlayerSeason('25/26',true);});
     const shareButton = root.querySelector('[data-dpp-share]');
@@ -22360,11 +22373,13 @@
     return desktopPlayerNewsHtml({player:coachProfilePerson,minNameLength:3,relatedArticle:coachRelatedNewsArticle},limit);
   }
   let coachProfileTab = 'overview', coachSeasonFilter = 'all', coachCompetitionFilter = 'all';
+  let coachIncludeFriendlies = false;
   let coachProfileOrigin = null, syncCoachProfilePath = () => {};
   function openCoachProfile(tab = 'overview', fromRoute = false) {
     if (currentView !== 'coach') {
       coachProfileOrigin = fromRoute ? history.state?.coachOrigin || null : capturePlayerPageOrigin();
       coachSeasonFilter = coachCompetitionFilter = 'all';
+      coachIncludeFriendlies = false;
     }
     coachProfileTab = coachProfileTabs.includes(tab) ? tab : 'overview';
     if (activeMatchPath) dismissLinkedFixtureForNavigation();
@@ -22466,8 +22481,8 @@
     if(!root)return;
     root.classList.add('is-coach-profile');
     const t=(ko,en)=>isKorean?ko:en, esc=escapeHtml, person=coachProfilePerson;
-    const rows=coachProfileMatches(), official=rows.filter(m=>m.comp!=='friendly'), played=official.filter(m=>!m.forfeit);
-    const season26=official.filter(m=>m.season==='26/27'), current=summarizeCoachMatches(season26.filter(m=>!m.forfeit));
+    const allRows=coachProfileMatches(), rows=allRows.filter(m=>coachIncludeFriendlies||m.comp!=='friendly'), official=rows.filter(m=>m.comp!=='friendly'), played=official.filter(m=>!m.forfeit);
+    const season26=official.filter(m=>m.season==='26/27'), scopedSeason26=rows.filter(m=>m.season==='26/27'), current=summarizeCoachMatches(scopedSeason26.filter(m=>!m.forfeit));
     const club=leagueData.find(m=>m.nameEn===REPORT_TEAM_EN), clubName=t(club?.nameKo||'치주물루 유나이티드 FC',REPORT_TEAM_EN);
     const archiveReady=typeof ARCHIVE_2526!=='undefined';
     const note=body=>'<p class="dpp-note">'+esc(body)+'</p>';
@@ -22483,33 +22498,32 @@
     const overview=card(t('2026/27 시즌 기록','2026/27 season'),table(recordCols,[
       recordRow(t('실제 공식전','Played official'),season26.filter(m=>!m.forfeit)),
       recordRow(t('공식 결과 (몰수 포함)','Official incl. forfeits'),season26),
-      recordRow(t('친선경기','Friendlies'),rows.filter(m=>m.comp==='friendly'))
+      ...(coachIncludeFriendlies?[recordRow(t('친선경기','Friendlies'),rows.filter(m=>m.comp==='friendly')),recordRow(t('실제 경기 합계','Total played'),scopedSeason26.filter(m=>!m.forfeit))]:[])
     ])+note(t('승부차기 경기는 경기 스코어에 따라 승·무·패 집계. 승부차기 결과는 별도 표기.','Matches decided by penalties are W/D/L by match score; shootouts shown separately.')))+card(t('최근 실제 경기','Recent played matches'),recent);
     const profileNews=coachProfileNewsHtml;
     const seasonOptions=[['all',t('전체 확인 시즌','All recorded seasons')],['26/27','2026/27'],['25/26','2025/26']];
-    const compOptions=[['all',t('공식전','Official')],['league',comp('league')],['faCup2627',comp('faCup2627')],['mmbelwaCup',comp('mmbelwaCup')],['friendly',comp('friendly')]];
+    const compOptions=[['all',coachIncludeFriendlies?t('공식전 및 친선','Official and friendlies'):t('공식전','Official')],['league',comp('league')],['faCup2627',comp('faCup2627')],['mmbelwaCup',comp('mmbelwaCup')],...(coachIncludeFriendlies?[['friendly',comp('friendly')]]:[])];
     const select=(id,items,value,label)=>'<label>'+esc(label)+' <select id="'+id+'">'+items.map(([v,l])=>'<option value="'+v+'"'+(value===v?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>';
-    const filtered=rows.filter(m=>(coachSeasonFilter==='all'||m.season===coachSeasonFilter)&&(coachCompetitionFilter==='all'?m.comp!=='friendly':m.comp===coachCompetitionFilter));
+    const filtered=rows.filter(m=>(coachSeasonFilter==='all'||m.season===coachSeasonFilter)&&(coachCompetitionFilter==='all'||m.comp===coachCompetitionFilter));
     const real=filtered.filter(m=>!m.forfeit),summary=summarizeCoachMatches(real);
     const opponents=coachOpponentGroups(real,coachSeasonFilter);
     const recordedSeasons=table(recordCols,[
-      recordRow('2026/27',season26.filter(m=>!m.forfeit)),
+      recordRow('2026/27',scopedSeason26.filter(m=>!m.forfeit)),
       archiveReady?recordRow('2025/26',played.filter(m=>m.season==='25/26')):['2025/26','–','–','–','–','–'],
       ['2024/25','–','–','–','–','–']
     ])+note(t('2024/25는 경기별 기록 미확보. 2025/26은 등록된 리그 아카이브만 포함. 과거 문서의 불일치 통산 수치는 제외.','2024/25 match records unavailable; 2025/26 covers archived league fixtures only. Inconsistent historical headline totals are excluded.'));
     const details=facts([[t('득점','Goals for'),String(summary.gf)],[t('실점','Goals against'),String(summary.ga)],[t('득실차','Goal difference'),String(summary.gd)],[t('무실점','Clean sheets'),String(summary.cs)],[t('경기당 승점 환산','Points per game (3/1/0)'),summary.ppg],[t('경기당 득점','Goals per game'),summary.gpg],[t('경기당 실점','Conceded per game'),summary.gapg]]);
-    const compRows=[['league',comp('league')],['faCup2627',comp('faCup2627')],['mmbelwaCup',comp('mmbelwaCup')],['friendly',comp('friendly')]].map(([id,label])=>recordRow(label,rows.filter(m=>!m.forfeit&&m.comp===id&&(coachSeasonFilter==='all'||m.season===coachSeasonFilter))));
+    const compRows=compOptions.filter(([id])=>id!=='all').map(([id,label])=>recordRow(label,rows.filter(m=>!m.forfeit&&m.comp===id&&(coachSeasonFilter==='all'||m.season===coachSeasonFilter))));
     const results=card(t('시즌 및 대회 선택','Season and competition'),'<div class="coach-profile-filters">'+select('coachSeason',seasonOptions,coachSeasonFilter,t('시즌','Season'))+select('coachCompetition',compOptions,coachCompetitionFilter,t('대회','Competition'))+'</div>'+table(recordCols,[recordRow(t('실제 경기','Played'),real),recordRow(t('확정 결과 전체','All recorded results'),filtered)])+note(t('몰수 '+(filtered.length-real.length)+'경기 제외 · 확인된 기록 범위의 감독 재임기 팀 성적이며 완전한 통산은 아님.','Forfeits excluded: '+(filtered.length-real.length)+' · Team results during tenure from available records, not a complete career total.')))+
-      '<div class="dpp-grid"><div class="dpp-column">'+card(t('시즌별 실제 공식전','Played official by season'),recordedSeasons)+card(t('대회별 실제 경기','Played by competition'),table(recordCols,compRows))+card(t('상대 구단별 실제 경기','Head-to-head played matches'),table(recordCols,opponents.map(({nameEn,nameKo,matches})=>recordRow(t(nameKo,nameEn),matches))))+'</div><div class="dpp-column">'+card(t('세부 기록','Match metrics'),details)+card(t('장소별 실제 경기','Played by venue'),table(recordCols,['home','away','neutral','unknown'].map(v=>recordRow(venue(v),real.filter(m=>m.venue===v)))))+'</div></div>';
+      '<div class="dpp-grid"><div class="dpp-column">'+card(coachIncludeFriendlies?t('시즌별 실제 경기','Played by season'):t('시즌별 실제 공식전','Played official by season'),recordedSeasons)+card(t('대회별 실제 경기','Played by competition'),table(recordCols,compRows))+card(t('상대 구단별 실제 경기','Head-to-head played matches'),table(recordCols,opponents.map(({nameEn,nameKo,matches})=>recordRow(t(nameKo,nameEn),matches))))+'</div><div class="dpp-column">'+card(t('세부 기록','Match metrics'),details)+card(t('장소별 실제 경기','Played by venue'),table(recordCols,['home','away','neutral','unknown'].map(v=>recordRow(venue(v),real.filter(m=>m.venue===v)))))+'</div></div>';
     const lineups=rows.filter(m=>!m.forfeit&&m.season==='26/27'&&m.lineup?.formation), formations=new Map(), starters=new Map();
     lineups.forEach(m=>{
       if(!formations.has(m.lineup.formation)) formations.set(m.lineup.formation,[]);
       formations.get(m.lineup.formation).push(m);
-      if(m.comp==='friendly') return;
       for(const p of m.lineup.starters||[]) {const matches=[...squadData,...formerSquadData].filter(x=>x.number===p.number && (x.nameKo===p.nameKo||x.nameKo.includes(p.nameKo)));const canonical=matches.length===1?matches[0]:null;const key=String(p.number)+'/'+String(canonical?.nameKo||p.nameKo);const old=starters.get(key)||{p:canonical||p,n:0};old.n++;starters.set(key,old);}
     });
     const tactic=facts([[t('기본 철학','Philosophy'),t('킥 앤 러시 기반 역습','Kick-and-rush counterattacks')],[t('빌드업','Build-up'),t('스위퍼 키퍼 활용','Sweeper-keeper involvement')],[t('공격 전개','Attack'),t('스트라이커 포스트 플레이','Striker hold-up play')],[t('수비 전환','Transition'),t('즉각적인 역압박 · 전방 압박','Immediate counterpress and high press')],[t('세트피스','Set pieces'),t('적극 활용','Proactive use')]]);
-    const tactics='<div class="dpp-grid"><div class="dpp-column">'+card(t('전술 철학','Tactical approach'),tactic)+card(t('포메이션별 성적','Results by formation'),table(recordCols,[...formations].map(([f,ms])=>recordRow(f,ms)))+note(t('2026/27 확인된 실제 선발 라인업 · 친선 포함','2026/27 confirmed starting formations · includes friendlies')))+'</div><div class="dpp-column">'+card(t('포메이션 변화','Formation evolution'),facts([[t('2025/26','2025/26'),'4-3-3'],[t('2026/27 시즌 초','2026/27 early season'),'4-2-3-1'],[t('최근 확인 라인업','Latest recorded XI'),lineups[0]?.lineup.formation||'–']]))+card(t('공식전 선발 기용','Official starting XI selections'),table([t('선수','Player'),t('선발','Starts')],[...starters.values()].sort((a,b)=>b.n-a.n).slice(0,12).map(({p,n})=>{return [String(p.number)+' · '+t(p.nameKo||p.nameEn,p.nameEn||p.nameKo),n];}))+note(t('등록된 선발 명단 기준 · 미확인 경기는 제외','Recorded starting XIs only; unknown lineups excluded')))+'</div></div>';
+    const tactics='<div class="dpp-grid"><div class="dpp-column">'+card(t('전술 철학','Tactical approach'),tactic)+card(t('포메이션별 성적','Results by formation'),table(recordCols,[...formations].map(([f,ms])=>recordRow(f,ms)))+note(coachIncludeFriendlies?t('2026/27 확인된 실제 선발 라인업 · 친선 포함','2026/27 confirmed starting formations · includes friendlies'):t('2026/27 확인된 공식전 선발 라인업','2026/27 confirmed official starting formations')))+'</div><div class="dpp-column">'+card(t('포메이션 변화','Formation evolution'),facts([[t('2025/26','2025/26'),'4-3-3'],[t('2026/27 시즌 초','2026/27 early season'),'4-2-3-1'],[t('최근 확인 라인업','Latest recorded XI'),lineups[0]?.lineup.formation||'–']]))+card(coachIncludeFriendlies?t('선발 기용 · 친선 포함','Starting XI selections incl. friendlies'):t('공식전 선발 기용','Official starting XI selections'),table([t('선수','Player'),t('선발','Starts')],[...starters.values()].sort((a,b)=>b.n-a.n).slice(0,12).map(({p,n})=>{return [String(p.number)+' · '+t(p.nameKo||p.nameEn,p.nameEn||p.nameKo),n];}))+note(t('등록된 선발 명단 기준 · 미확인 경기는 제외','Recorded starting XIs only; unknown lineups excluded')))+'</div></div>';
     const timeline=[
       ['2024',t('공동 창단 · 초대 감독 부임','Co-founded the club and became its first head coach'),t('치주물루섬을 연고로 맥슨 툰두 등 스태프와 함께 구단을 창단했다.','Established the island-based club with Mackson Thundu and other staff.')],
       ['2024/25',t('첫 시즌','First season'),t('재정난 속에서도 리그에 참가해 클러스터 C 6위로 마쳤다.','Entered the league despite financial hardship, finishing sixth in Cluster C.')],
@@ -22527,11 +22541,12 @@
     const portrait=staffPortraits[person.nameEn]||'./감독.png';
     root.innerHTML='<div class="dpp-crumb"><button type="button" data-coach-back>‹ '+t('뒤로가기','Back')+'</button><span>'+esc(clubName)+' / '+t('감독 프로필','Coach profile')+'</span></div>'+
       '<header class="dpp-hero"><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc||'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+t('HEAD COACH','HEAD COACH')+'</div><h2 id="dpp-player-name">'+esc(person.nameEn)+'</h2>'+(isKorean?'<p class="dpp-korean-name">'+esc(person.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>🇲🇼 '+t('말라위','Malawi')+'</span><span>'+t('C급 라이선스','C licence')+'</span><span>'+t('2024년~현재','2024–present')+'</span></div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img alt="'+esc(t(person.nameKo,person.nameEn))+'" src="'+esc(portrait)+'" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true"></div></header>'+
-      '<div class="dpp-stat-strip" aria-label="'+t('2026/27 실제 공식전','2026/27 played official matches')+'">'+[[t('실제 공식전','Played'),current.n],[t('승리','Wins'),current.w],[t('무승부','Draws'),current.d],[t('승률','Win rate'),current.win]].map(([k,v])=>'<div><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div>'+
+      '<section class="dpp-season-card"><div class="dpp-friendly-row">'+profileFriendlyToggleHtml(coachIncludeFriendlies)+'</div><div class="dpp-stat-strip" aria-label="'+(coachIncludeFriendlies?t('2026/27 실제 경기 전체','2026/27 played matches incl. friendlies'):t('2026/27 실제 공식전','2026/27 played official matches'))+'">'+[[coachIncludeFriendlies?t('실제 경기','Played'):t('실제 공식전','Official played'),current.n],[t('승리','Wins'),current.w],[t('무승부','Draws'),current.d],[t('승률','Win rate'),current.win]].map(([k,v])=>'<div><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div></section>'+
       '<div class="dpp-tabs" role="tablist" aria-label="'+t('감독 정보','Coach information')+'">'+coachProfileTabs.map((id,i)=>'<button type="button" role="tab" id="coach-tab-'+id+'" data-coach-tab="'+id+'" aria-controls="coach-panel-'+id+'">'+esc(labels[i])+'</button>').join('')+'</div>'+
       panel('overview','<div class="dpp-grid"><div class="dpp-column">'+overview+'</div><div class="dpp-column">'+card(t('감독 정보','Coach information'),profile)+card(t('관련 뉴스','Related news'),'<div data-coach-news="3">'+profileNews(3)+'</div>')+'</div></div>')+
       panel('results',results)+panel('tactics',tactics)+panel('career','<div class="dpp-column">'+career+'</div>')+panel('staff','<div class="dpp-column">'+staff+'</div>')+panel('news',card(t('관련 뉴스','Related news'),'<div data-coach-news="40">'+profileNews(40)+'</div>'));
     root.querySelector('[data-coach-back]').onclick=backFromCoachProfile;
+    bindProfileFriendlyToggle(root, () => { coachIncludeFriendlies = !coachIncludeFriendlies; if (!coachIncludeFriendlies && coachCompetitionFilter==='friendly') coachCompetitionFilter='all'; renderCoachProfile(); });
     root.querySelectorAll('[data-coach-tab]').forEach(button=>button.onclick=()=>setCoachProfileTab(button.dataset.coachTab));
     root.querySelector('.dpp-tabs').onkeydown=e=>{
       if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
