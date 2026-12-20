@@ -5998,6 +5998,12 @@
     const wrap = document.getElementById('teamInfoQuickStats');
     if (!info || !wrap) return;
     const t = info.team;
+    const hometownEl = document.getElementById('myTeamHometown');
+    if (hometownEl && t.hometown) {
+      hometownEl.dataset.ko = t.hometown.nameKo;
+      hometownEl.dataset.en = t.hometown.nameEn;
+      hometownEl.textContent = isKorean ? t.hometown.nameKo : t.hometown.nameEn;
+    }
     const rb = rollBaseline(t, info.rank);
     const stats = [
       { ko: '순위', en: 'RANK', value: (rb ? rollSpan('team:rank:' + t.nameEn, rb.rank, info.rank) : info.rank) + (isKorean ? '위' : ''), highlight: true },
@@ -22918,7 +22924,7 @@
           <div class="squad-header-text">
             <h2 class="lbl" data-en="${t.nameEn}" data-ko="${t.nameKo}">${name}</h2>
             <span class="squad-header-sub lbl" data-en="26/27 Season · NRFA League One" data-ko="26/27 시즌 · NRFA 리그 원">${isKorean ? '26/27 시즌 · NRFA 리그 원' : '26/27 Season · NRFA League One'}</span>
-            ${venueName ? `<div class="team-info-people"><span class="team-info-person"><span class="tip-label lbl" data-en="Home Ground" data-ko="홈구장">${isKorean ? '홈구장' : 'Home Ground'}</span><span class="tip-value lbl" data-en="${t.venue.nameEn}" data-ko="${t.venue.nameKo}">${venueName}</span></span></div>` : ''}
+            ${(t.hometown || venueName) ? `<div class="team-info-people">${t.hometown ? `<span class="team-info-person"><span class="tip-label lbl" data-en="Home Region" data-ko="연고지">${isKorean ? '연고지' : 'Home Region'}</span><span class="tip-value lbl" data-en="${t.hometown.nameEn}" data-ko="${t.hometown.nameKo}">${isKorean ? t.hometown.nameKo : t.hometown.nameEn}</span></span>` : ''}${venueName ? `<span class="team-info-person"><span class="tip-label lbl" data-en="Home Ground" data-ko="홈구장">${isKorean ? '홈구장' : 'Home Ground'}</span><span class="tip-value lbl" data-en="${t.venue.nameEn}" data-ko="${t.venue.nameKo}">${venueName}</span></span>` : ''}</div>` : ''}
           </div>
           <div class="team-info-quickstats">
             <div class="ti-stat ti-stat-highlight">
