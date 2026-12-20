@@ -672,6 +672,18 @@ const teamAwards = {
 //           motmCount, unusedCount, history: [ {roundKey, weekNum, opponentKo,
 //           result, wasStarter, goals, isCaptain, wasMotm}, ... ] } }
 // ============================================================
+// Club captain rule for recorded / announced starting XIs. Explicit C wins.
+// Without an explicit marker: Mantoh (15), vice-captain Allan (3), then TK (22).
+// Never assign a captain from the bench or infer one for a former squad player.
+function withResolvedStartingCaptain(lineup) {
+  if (!lineup || !Array.isArray(lineup.starters)) return lineup;
+  if (lineup.starters.some(p => p.captain === true)) return lineup;
+  const chosen = [15, 3, 22].map(number => lineup.starters.find(p =>
+    Number(p.number) === number && !/^F\d+$/.test(String(p.statKey || '')))).find(Boolean);
+  if (!chosen) return lineup;
+  return {...lineup, starters: lineup.starters.map(p => p === chosen ? {...p, captain: true} : p)};
+}
+
 function computeSquadPlayerStats(lineupsSrc, awardsSrc) {
   // 인자를 생략하면 리그(matchLineups/teamAwards) 기준, 컵대회는 cupMatchLineups/cupTeamAwards를 넘깁니다.
   const lineups = lineupsSrc || matchLineups;
@@ -701,7 +713,7 @@ function computeSquadPlayerStats(lineupsSrc, awardsSrc) {
 
   roundKeysSorted.forEach((roundKey) => {
     const weekNum = keyNum(roundKey);
-    const lineup = lineups[roundKey];
+    const lineup = withResolvedStartingCaptain(lineups[roundKey]);
     if (!lineup) return;
 
     const motmList = (awards.motm && awards.motm[roundKey]) || [];
@@ -7246,7 +7258,7 @@ function validateSiteData() {
     });
 
     const capCount = starters.filter(s => s.captain).length;
-    if (capCount !== 1) add('warn', R, `선발 중 주장(captain: true)이 ${capCount}명입니다`);
+    if (capCount > 1) add('warn', R, `선발 중 명시된 주장(captain: true)이 ${capCount}명입니다`);
 
     if (lu.formation) {
       const sum = String(lu.formation).split('-').reduce((n, x) => n + (parseInt(x, 10) || 0), 0);

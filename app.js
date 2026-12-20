@@ -1341,6 +1341,7 @@
 
   function announcedStartingXIHtml(lineup, friendly = false) {
     if (!lineup || !Array.isArray(lineup.starters) || lineup.starters.length !== 11) return '';
+    lineup = withResolvedStartingCaptain(lineup);
     const positions = lineup.starters.map(p => p.pos);
     const canField = positions.every(p => PITCH_COORDS[p]) &&
       new Set(positions).size === 11;
@@ -1352,7 +1353,7 @@
         : ((sq && sq.nameEn) || p.nameKo));
 
       if (!canField) {
-        return `<span class="nmp-chip">${cupEsc(p.number)} · ${name}</span>`;
+        return `<span class="nmp-chip">${cupEsc(p.number)} · ${name}${p.captain ? ' <i class="nmp-slot-cap">C</i>' : ''}</span>`;
       }
 
       const [x, y] = PITCH_COORDS[p.pos];
@@ -7057,9 +7058,7 @@
       const full=states.get((1<<slots.length)-1);
       if (!full) continue;
       const starters=slots.map(pos=>full.players.find(p=>p.pos===pos));
-      const captain=starters.find(p=>p.isCaptain)||starters.find(p=>p.isViceCaptain)||
-        starters.find(p=>anchor.lineup.starters.some(a=>a.number===p.number&&a.captain));
-      return {formation,starters:starters.map(p=>({...p,captain:p===captain})),anchor,fallback:false};
+      return withResolvedStartingCaptain({formation,starters,anchor,fallback:false});
     }
     const fallback=recent.find(row=>row.lineup.starters.every(eligible));
     return fallback?{...fallback.lineup,anchor:fallback,fallback:true}:null;
@@ -7107,7 +7106,7 @@
     const official=nmpOfficialLineup(nm);
     const recent=official?[]:nmpLineupHistory(nm);
     const predicted=official?null:nmpPredictLineup(recent,squadData);
-    const last=official||predicted;
+    const last=withResolvedStartingCaptain(official||predicted);
     if (!last) return '';
     const keyOf=s=>s.statKey||s.number;
     const positions = last.starters.map(s => s.pos);
@@ -7135,7 +7134,7 @@
     } else {
       body = `<div class="nmp-chips">${last.starters.map(st => {
         const sq = nmpLookupPlayer(st);
-        return `<button type="button" class="nmp-chip lineup-squad-link" data-player-number="${keyOf(st)}">${st.pos} · ${nameOf(st, sq)}</button>`;
+        return `<button type="button" class="nmp-chip lineup-squad-link" data-player-number="${keyOf(st)}">${st.pos} · ${nameOf(st, sq)}${st.captain ? ' <i class="nmp-slot-cap">C</i>' : ''}</button>`;
       }).join('')}</div>`;
     }
 
@@ -23541,10 +23540,10 @@
     });
     pcRows.forEach(row => row.items.sort((a, b) => a.x - b.x));   // 같은 줄 안에서는 왼쪽→오른쪽
     // 카드 폭(%)과 높이(%)를 먼저 정하고, 맨 위/아래 카드가 경기장 밖으로 나가지 않도록 줄 위치를 잡습니다.
-    const pcLeagueCardW = pcRows.length >= 6 ? 10.5 : pcRows.length === 5 ? 12.5 : 16;
-    // Give four-row cup formations larger cards, retaining the tighter five/six-row limits.
-    // Calculate positions from the actual width so rows stay separated and inside the pitch.
-    const pcCardW = lineup.cupRecord ? Math.min(pcLeagueCardW, 14.5) : pcLeagueCardW;
+    // Share the same card dimensions for league, cups, friendlies and announced XIs.
+    // A 16% card is 24% pitch-height and touches adjacent rows in a 4-4-2.
+    // Preserve the existing compact cup geometry for every competition.
+    const pcCardW = pcRows.length >= 6 ? 10.5 : pcRows.length === 5 ? 12.5 : 14.5;
     const pcHalfH = pcCardW * 1.5 / 2;              // 경기장 1.2:1, 카드 4:5 비율 기준(높이% = 폭% × 1.5)
     const pcTop = pcHalfH + 2, pcBottom = 100 - pcHalfH - 2;
     const pcGap = pcRows.length > 1 ? Math.min(28, (pcBottom - pcTop) / (pcRows.length - 1)) : 0;
@@ -23756,6 +23755,7 @@
   }
 
   function renderLineupLeft(lineup) {
+    lineup = withResolvedStartingCaptain(lineup);
     const positions = lineup.starters.map(s => s.pos);
     const canField = positions.every(p => PITCH_COORDS[p]) && new Set(positions).size === positions.length;
     const mode = (canField && lineupViewMode === 'pitch') ? 'pitch' : 'list';
@@ -24034,7 +24034,7 @@
       ? getEffectiveRoundHistory(roundKey, weekNum, lineup)
       : { list: lineup.recentHistory || [], summary: lineup.historySummary || '' };
 
-    currentMatchDetailLineup = lineup;
+    currentMatchDetailLineup = withResolvedStartingCaptain(lineup);
     currentMatchDetailAway = typeof lineup.isAway === 'boolean' ? lineup.isAway : fixtureAway;
     const bodyEl = document.getElementById('matchDetailBody');
     bodyEl.innerHTML = `
@@ -24438,7 +24438,7 @@
       });
     }
     const lineup = { ...source, starters, subsIn, subsUnused, announcedBench: bench, officialOnly: !manual, cupRecord: true, hasSubsIn: Array.isArray(manual?.subsIn), hasSubsUnused: Array.isArray(manual?.subsUnused) };
-    currentMatchDetailLineup = lineup;
+    currentMatchDetailLineup = withResolvedStartingCaptain(lineup);
     currentMatchDetailAway = match.cupVenue === 'away';
     const oppScorers = mineHome ? match.scorersAway : match.scorersHome;
     const key = manual ? candidates[0][0] : null;
@@ -24496,7 +24496,7 @@
       announcedBench: (source.bench || []).map(p => ({...p, goals: []})),
       subsIn: [], subsUnused: [], officialOnly: true, cupRecord: match.comp === 'cup'
     };
-    currentMatchDetailLineup = lineup;
+    currentMatchDetailLineup = withResolvedStartingCaptain(lineup);
     currentMatchDetailAway = match.comp === 'cup' ? match.cupVenue === 'away' : !mineHome;
     try {
       return '<section class="official-match-lineup"><div class="lineup-formation-tag">' +
@@ -24569,7 +24569,7 @@
       subsIn: [], subsUnused: [], officialOnly: true, cupRecord: true, hasSubsIn: false, hasSubsUnused: false
     } : null;
     if (friendly) {
-      currentMatchDetailLineup = friendlyLineup;
+      currentMatchDetailLineup = withResolvedStartingCaptain(friendlyLineup);
       currentMatchDetailAway = match.venueType === 'away';
     }
     const body = document.getElementById('matchDetailBody');
