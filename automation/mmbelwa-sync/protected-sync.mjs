@@ -37,7 +37,7 @@ function checkedLedger(input,year){
   if(t.id!==txIdentity(t)||t.seal!==payloadSeal(t))throw Error('Ledger transaction integrity mismatch');
   for(const p of t.patches)if(!validId(p.fixtureId)||!p.before||!p.changes||!Object.keys(p.changes).length||
    Object.keys(p.changes).some(k=>!RESULT_FIELDS.has(k)&&!ADV_FIELDS.has(k)||!Object.hasOwn(p.before,k)))throw Error('Invalid ledger patch');
-  for(const e of t.evidence)if(!validId(e.fixtureId)||typeof e.source!=='string'||!e.source||!Number.isFinite(e.published)||!hex(e.digest))throw Error('Invalid ledger evidence');
+  for(const e of t.evidence)if(!validId(e.fixtureId)||typeof e.source!=='string'||!e.source||(e.index!==undefined&&(!Number.isSafeInteger(e.index)||e.index<0))||!Number.isFinite(e.published)||!hex(e.digest))throw Error('Invalid ledger evidence');
   ids.add(t.id);
  }
  return l;
@@ -76,7 +76,7 @@ function evidence(plan,items,now){
    }
    // Per-source/per-fixture evidence, independent of array order. Corrections
    // to a previously observed source are held rather than trusted by timestamp.
-   out.push({fixtureId:p.fixtureId,source:ref.source,published,digest:digest({match:m,competition:i.structured.competition,facts:i.structured.facts??[]})});
+   out.push({fixtureId:p.fixtureId,source:ref.source,index:ref.index,published,digest:digest({match:m,competition:i.structured.competition,facts:i.structured.facts??[]})});
   }
  }
  return {evidence:out.sort((a,b)=>canonical(a).localeCompare(canonical(b))),held};
