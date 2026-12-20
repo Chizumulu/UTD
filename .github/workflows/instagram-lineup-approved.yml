@@ -9,9 +9,6 @@ jobs:
     if: github.event.client_payload.proposal.kind == 'lineup' && github.event.client_payload.proposal.state == 'approved'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    concurrency:
-      group: approved-scorer-proposals-main
-      queue: max
     outputs:
       pr: ${{ steps.open.outputs.pr }}
       head: ${{ steps.open.outputs.head }}
@@ -46,7 +43,7 @@ jobs:
           pr=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "Add approved lineup announcement" --body "Approved via WhatsApp. Announced lineup only; historical appearance and substitution records remain unchanged. Automatically merge after successful validation.")
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-  publish-lineup:
+  check-lineup:
     needs: update-lineup
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -71,9 +68,18 @@ jobs:
           done
           echo "::error::Expected lineup PR workflows did not register"
           exit 1
+  publish-lineup:
+    needs: [update-lineup, check-lineup]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: approved-scorer-proposals-main
+      queue: max
+    steps:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
           token: ${{ secrets.SCORER_GITHUB_TOKEN }}
       - uses: actions/setup-node@v4
         with:
