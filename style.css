@@ -19445,10 +19445,10 @@ body.season-archive .nmc { display: none !important; }
 }
 
 
-/* 실황 중에는 다음경기 카드 : 경기 진행 카드 = 7.6 : 2.4 (기본은 8.5 : 1.5) */
+/* 실황 중에는 다음경기 카드 : 경기 진행 카드 = 8.2 : 1.8 (기본은 8.5 : 1.5) */
 @media (min-width: 1200px) {
   .nm-hero { transition: grid-template-columns .25s ease; }
-  .nm-hero.nm-hero-live { grid-template-columns: minmax(0, 7.6fr) minmax(220px, 2.4fr); }
+  .nm-hero.nm-hero-live { grid-template-columns: minmax(0, 8.2fr) minmax(176px, 1.8fr); }
 }
 
 
@@ -23789,6 +23789,8 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
 /* Compact desktop live-match notch; keep the scheduled/mobile cards unchanged. */
 @media (min-width: 1200px) {
   #nextMatchStrip.nms-live:has(> .nmh-top) { --nmh-eyebrow-h: 28px; }
+  #nextMatchStrip.nms-live .nmh-team .nm-short { display: inline; }
+  #nextMatchStrip.nms-live .nmh-team .nm-full { display: none; }
   #nextMatchStrip.nms-live:has(> .nmh-top) > .nmh-eyebrow {
     padding-inline: 16px;
     border-radius: 0 0 10px 10px;
