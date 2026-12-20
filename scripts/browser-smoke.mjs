@@ -275,6 +275,34 @@ try{
     assert.deepEqual(result.live,{short:true,full:false});
     if(!mobile)assert.ok(Math.abs(result.share-.18)<.005,'live feed must occupy 18%: '+JSON.stringify(result));
    });
+   if(mobile&&base.hostname==='127.0.0.1') await run(label+' shared mobile crest and name rows',async()=>{
+    const result=await page.evaluate(()=>{
+     const original=document.getElementById('nextMatchStrip');
+     const probe=original.cloneNode(true);
+     probe.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden;width:'+original.getBoundingClientRect().width+'px';
+     original.parentElement.append(probe);
+     try{
+      const teams=[...probe.querySelectorAll('.nmh-top > .nmh-team')];
+      const names=teams.map(t=>t.querySelector(':scope > span:not(.nmh-crest):not(.nms-opp-rank):not(.skeleton-crest)'));
+      const crests=teams.map(t=>t.querySelector(':scope > .nmh-crest'));
+      probe.classList.remove('nms-live');
+      teams.forEach(t=>t.querySelectorAll(':scope > .nmh-live-goals,:scope > .nms-opp-rank').forEach(x=>x.remove()));
+      names[0].textContent='치주물루';
+      names[1].textContent='카롱가 파이리츠 유나이티드';
+      const rank=document.createElement('span');
+      rank.className='nms-opp-rank';rank.textContent='2위';teams[0].append(rank);
+      const measure=()=>({crest:Math.abs(crests[0].getBoundingClientRect().top-crests[1].getBoundingClientRect().top),name:Math.abs(names[0].getBoundingClientRect().top-names[1].getBoundingClientRect().top)});
+      const scheduled=measure();
+      probe.classList.add('nms-live');
+      const scorers=document.createElement('div');scorers.className='nmh-live-goals';scorers.textContent='35′ Enosi';teams[1].append(scorers);
+      const live=measure();
+      return {scheduled,live};
+     }finally{probe.remove();}
+    });
+    for(const [state,delta] of Object.entries(result)){
+     assert.ok(delta.crest<=1&&delta.name<=1,state+' mobile identity heights differ: '+JSON.stringify(delta));
+    }
+   });
    if(base.hostname==='127.0.0.1') await run(label+' live scorer duplicate regression',async()=>{
     const result=await page.evaluate(()=>{
      const h='Chihame All Stars FC',a='Raiply FC';
