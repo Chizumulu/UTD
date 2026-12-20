@@ -2660,6 +2660,699 @@ const extraVenues = [
   }
 ];
 
+// ===== 1부리그 26/27 구단 연고지 및 구장 참조 데이터 (화면 미사용) =====
+// leagueData/extraVenues와 분리: 렌더링, 대진 및 거리 계산에 연결하지 않습니다.
+// homeVenues.role은 등록/실제 사용/임시/과거 구장 구분용이며 경기별 지정 장소가 우선입니다.
+const topFlightVenueData = {
+  "season": "2026/27",
+  "asOf": "2026-12-20",
+  "purpose": "Reference metadata only; not consumed by UI, fixture venue selection or distance calculations.",
+  "locationConvention": "City councils use district:null; registered locality retained where exact sublocality is not verified.",
+  "administrativeSource": "https://www.unicef.org/esa/media/11171/file/UNICEF-Malawi-NLGFC-Financing-Service-Delivery-Urban-Councils-2022.pdf",
+  "locations": {
+    "mzuzu": {
+      "region": {
+        "en": "Northern Region",
+        "ko": "북부주"
+      },
+      "district": null,
+      "locality": {
+        "en": "Mzuzu",
+        "ko": "음주주시"
+      },
+      "localityType": "city"
+    },
+    "chitipa": {
+      "region": {
+        "en": "Northern Region",
+        "ko": "북부주"
+      },
+      "district": {
+        "en": "Chitipa",
+        "ko": "치티파현"
+      },
+      "locality": {
+        "en": "Chitipa",
+        "ko": "치티파"
+      },
+      "localityType": "town_or_locality"
+    },
+    "karonga": {
+      "region": {
+        "en": "Northern Region",
+        "ko": "북부주"
+      },
+      "district": {
+        "en": "Karonga",
+        "ko": "카롱가현"
+      },
+      "locality": {
+        "en": "Karonga",
+        "ko": "카롱가"
+      },
+      "localityType": "town_or_locality"
+    },
+    "rumphi": {
+      "region": {
+        "en": "Northern Region",
+        "ko": "북부주"
+      },
+      "district": {
+        "en": "Rumphi",
+        "ko": "룸피현"
+      },
+      "locality": {
+        "en": "Rumphi",
+        "ko": "룸피"
+      },
+      "localityType": "town_or_locality"
+    },
+    "lilongwe": {
+      "region": {
+        "en": "Central Region",
+        "ko": "중부주"
+      },
+      "district": null,
+      "locality": {
+        "en": "Lilongwe",
+        "ko": "릴롱궤시"
+      },
+      "localityType": "city"
+    },
+    "dedza": {
+      "region": {
+        "en": "Central Region",
+        "ko": "중부주"
+      },
+      "district": {
+        "en": "Dedza",
+        "ko": "데드자현"
+      },
+      "locality": {
+        "en": "Dedza",
+        "ko": "데드자"
+      },
+      "localityType": "town_or_locality"
+    },
+    "mchinji": {
+      "region": {
+        "en": "Central Region",
+        "ko": "중부주"
+      },
+      "district": {
+        "en": "Mchinji",
+        "ko": "음친지현"
+      },
+      "locality": {
+        "en": "Mchinji",
+        "ko": "음친지"
+      },
+      "localityType": "town_or_locality",
+      "localityPrecision": "official_registered_locality; exact sublocality unverified"
+    },
+    "dowa": {
+      "region": {
+        "en": "Central Region",
+        "ko": "중부주"
+      },
+      "district": {
+        "en": "Dowa",
+        "ko": "도와현"
+      },
+      "locality": {
+        "en": "Mponela",
+        "ko": "음포넬라"
+      },
+      "localityType": "town_or_locality"
+    },
+    "nkhotakota": {
+      "region": {
+        "en": "Central Region",
+        "ko": "중부주"
+      },
+      "district": {
+        "en": "Nkhotakota",
+        "ko": "은코타코타현"
+      },
+      "locality": {
+        "en": "Dwangwa",
+        "ko": "드왕와"
+      },
+      "localityType": "town_or_locality"
+    },
+    "salima": {
+      "region": {
+        "en": "Central Region",
+        "ko": "중부주"
+      },
+      "district": {
+        "en": "Salima",
+        "ko": "살리마현"
+      },
+      "locality": {
+        "en": "Salima",
+        "ko": "살리마"
+      },
+      "localityType": "town_or_locality"
+    },
+    "blantyre": {
+      "region": {
+        "en": "Southern Region",
+        "ko": "남부주"
+      },
+      "district": null,
+      "locality": {
+        "en": "Blantyre",
+        "ko": "블랜타이어시"
+      },
+      "localityType": "city"
+    },
+    "zomba": {
+      "region": {
+        "en": "Southern Region",
+        "ko": "남부주"
+      },
+      "district": null,
+      "locality": {
+        "en": "Zomba",
+        "ko": "좀바시"
+      },
+      "localityType": "city"
+    },
+    "mwanza": {
+      "region": {
+        "en": "Southern Region",
+        "ko": "남부주"
+      },
+      "district": {
+        "en": "Mwanza",
+        "ko": "음완자현"
+      },
+      "locality": {
+        "en": "Mwanza",
+        "ko": "음완자"
+      },
+      "localityType": "town_or_locality"
+    }
+  },
+  "venues": {
+    "mzuzu": {
+      "nameEn": "Mzuzu Stadium",
+      "nameKo": "음주주 스타디움",
+      "locationId": "mzuzu",
+      "sources": [
+        "https://moyalebarrackssports.com/kapondera-appointed-moyale-barracks-sports-trustee/",
+        "https://sulommw.com/match-officials-week-24-2/"
+      ]
+    },
+    "rumphi": {
+      "nameEn": "Rumphi Stadium",
+      "nameKo": "룸피 스타디움",
+      "locationId": "rumphi",
+      "sources": [
+        "https://sulommw.com/2026-fixtures/"
+      ]
+    },
+    "chitipa": {
+      "nameEn": "Chitipa Stadium",
+      "nameKo": "치티파 스타디움",
+      "locationId": "chitipa",
+      "sources": [
+        "https://fam.mw/fam-approves-chitipa-stadium-to-host-elite-league-matches/"
+      ]
+    },
+    "karonga": {
+      "nameEn": "Karonga Stadium",
+      "nameKo": "카롱가 스타디움",
+      "locationId": "karonga",
+      "sources": [
+        "https://sulommw.com/2026-fixtures/"
+      ]
+    },
+    "silver": {
+      "nameEn": "Silver Stadium",
+      "nameKo": "실버 스타디움",
+      "locationId": "lilongwe",
+      "sources": [
+        "https://nyasabigbullets.com/fixtures/silver-strikers-next-as-bullets-head-back-to-the-capital"
+      ]
+    },
+    "nankhaka": {
+      "nameEn": "Nankhaka Stadium",
+      "nameKo": "난카카 스타디움",
+      "locationId": "lilongwe",
+      "sources": [
+        "https://fam.mw/club/blue-eagles/"
+      ]
+    },
+    "civo": {
+      "nameEn": "Civo Stadium",
+      "nameKo": "시보 스타디움",
+      "locationId": "lilongwe",
+      "sources": [
+        "https://mightywanderersfc.com/team/civo-united/",
+        "https://sulommw.com/match-officials-week-24-2/"
+      ]
+    },
+    "bingu": {
+      "nameEn": "Bingu National Stadium",
+      "nameKo": "빙구 국립 스타디움",
+      "locationId": "lilongwe",
+      "sources": [
+        "https://sulommw.com/club/masters-fc/",
+        "https://nyasabigbullets.com/fixtures/silver-strikers-next-as-bullets-head-back-to-the-capital"
+      ]
+    },
+    "dedza": {
+      "nameEn": "Dedza Stadium",
+      "nameKo": "데드자 스타디움",
+      "locationId": "dedza",
+      "sources": [
+        "https://sulommw.com/club/goshen-city-dedza-dynamos/"
+      ]
+    },
+    "dimba": {
+      "nameEn": "Aubrey Dimba Stadium",
+      "nameKo": "오브리 딤바 스타디움",
+      "locationId": "mchinji",
+      "sources": [
+        "https://fam.mw/stadium/aubrey-dimba-stadium/"
+      ]
+    },
+    "champion": {
+      "nameEn": "Champion Stadium",
+      "nameKo": "챔피언 스타디움",
+      "locationId": "dowa",
+      "sources": [
+        "https://fam.mw/stadium/champion-stadium/"
+      ]
+    },
+    "chitowe": {
+      "nameEn": "Chitowe Stadium",
+      "nameKo": "치토웨 스타디움",
+      "locationId": "nkhotakota",
+      "sources": [
+        "https://www.nyasatimes.com/mafco-back-at-chitowe/"
+      ]
+    },
+    "kamuzu": {
+      "nameEn": "Kamuzu Stadium",
+      "nameKo": "카무주 스타디움",
+      "locationId": "blantyre",
+      "sources": [
+        "https://sulommw.com/club/fcb-nyasa-big-bullets/",
+        "https://sulommw.com/club/ekhaya-fc/"
+      ]
+    },
+    "joyce": {
+      "nameEn": "Joyce Chitsulo Stadium",
+      "nameKo": "조이스 치술로 스타디움",
+      "locationId": "mwanza",
+      "sources": [
+        "https://sulommw.com/stadium/joyce-chitsulo-stadium/"
+      ]
+    },
+    "zomba": {
+      "nameEn": "Zomba Stadium",
+      "nameKo": "좀바 스타디움",
+      "locationId": "zomba",
+      "sources": [
+        "https://sulommw.com/club/red-lions/",
+        "https://mbc.mw/wanderers-move-to-zomba-stadium-excites-fans/"
+      ]
+    },
+    "mpira": {
+      "nameEn": "Mpira Stadium",
+      "nameKo": "음피라 스타디움",
+      "locationId": "blantyre",
+      "sources": [
+        "https://fam.mw/stadium/mpira-stadium/"
+      ]
+    }
+  },
+  "clubs": [
+    {
+      "nameEn": "Nyasa Big Bullets FC",
+      "nameKo": "니아사 빅 불렛츠 FC",
+      "aliases": [
+        "FCB Nyasa Big Bullets"
+      ],
+      "baseLocationId": "blantyre",
+      "homeVenues": [
+        {
+          "venueId": "kamuzu",
+          "role": "designated"
+        },
+        {
+          "venueId": "joyce",
+          "role": "season_home"
+        },
+        {
+          "venueId": "mpira",
+          "role": "season_home"
+        },
+        {
+          "venueId": "bingu",
+          "role": "occasional_home"
+        }
+      ],
+      "sources": [
+        "https://sulommw.com/club/fcb-nyasa-big-bullets/",
+        "https://times.mw/bullets-settle-for-joyce-chitsulo-stadium/",
+        "https://mwnation.com/stadium-closure-affects-bullets-nomads-gate-revenue/",
+        "https://sulommw.com/2026-fixtures/"
+      ],
+      "notesKo": "카무주 구장 사용 제한 이후 여러 홈구장 사용. 개별 경기 지정 장소 우선."
+    },
+    {
+      "nameEn": "Mighty Wanderers FC",
+      "nameKo": "마이티 원더러스 FC",
+      "aliases": [
+        "Mighty Wanderers",
+        "Mighty Mukuru Wanderers"
+      ],
+      "baseLocationId": "blantyre",
+      "homeVenues": [
+        {
+          "venueId": "kamuzu",
+          "role": "designated"
+        },
+        {
+          "venueId": "zomba",
+          "role": "season_home"
+        },
+        {
+          "venueId": "mpira",
+          "role": "season_home"
+        },
+        {
+          "venueId": "bingu",
+          "role": "occasional_home"
+        }
+      ],
+      "sources": [
+        "https://mightywanderersfc.com/about-us/",
+        "https://mbc.mw/wanderers-move-to-zomba-stadium-excites-fans/",
+        "https://mwnation.com/stadium-closure-affects-bullets-nomads-gate-revenue/"
+      ],
+      "notesKo": "26/27시즌 좀바시와 사용 협약. 음피라 병행."
+    },
+    {
+      "nameEn": "Silver Strikers FC",
+      "nameKo": "실버 스트라이커스 FC",
+      "aliases": [],
+      "baseLocationId": "lilongwe",
+      "homeVenues": [
+        {
+          "venueId": "silver",
+          "role": "designated"
+        },
+        {
+          "venueId": "bingu",
+          "role": "temporary_home"
+        }
+      ],
+      "sources": [
+        "https://nyasabigbullets.com/fixtures/silver-strikers-next-as-bullets-head-back-to-the-capital",
+        "https://sulommw.com/2026-fixtures/"
+      ],
+      "notesKo": "12/20 빅 불렛츠전 일시적으로 빙구 국립 스타디움 사용."
+    },
+    {
+      "nameEn": "Blue Eagles FC",
+      "nameKo": "블루 이글스 FC",
+      "aliases": [],
+      "baseLocationId": "lilongwe",
+      "homeVenues": [
+        {
+          "venueId": "nankhaka",
+          "role": "designated"
+        }
+      ],
+      "sources": [
+        "https://fam.mw/club/blue-eagles/",
+        "https://sulommw.com/match-officials-for-matchweek-23/"
+      ]
+    },
+    {
+      "nameEn": "Moyale Barracks FC",
+      "nameKo": "모얄레 배럭스 FC",
+      "aliases": [],
+      "baseLocationId": "mzuzu",
+      "homeVenues": [
+        {
+          "venueId": "mzuzu",
+          "role": "designated"
+        },
+        {
+          "venueId": "rumphi",
+          "role": "season_home"
+        }
+      ],
+      "sources": [
+        "https://moyalebarrackssports.com/kapondera-appointed-moyale-barracks-sports-trustee/",
+        "https://sulommw.com/2026-fixtures/",
+        "https://sulommw.com/match-officials-week-24-2/"
+      ],
+      "notesKo": "12월 경기 결과 페이지와 공식 공지 장소가 일부 불일치. 경기별 확인 필요."
+    },
+    {
+      "nameEn": "Mitundu Baptist FC",
+      "nameKo": "미툰두 뱁티스트 FC",
+      "aliases": [
+        "Luanar Mitundu",
+        "Luanar Mitundu FC"
+      ],
+      "baseLocationId": "lilongwe",
+      "homeVenues": [
+        {
+          "venueId": "dedza",
+          "role": "season_home"
+        },
+        {
+          "venueId": "dimba",
+          "role": "season_home"
+        }
+      ],
+      "sources": [
+        "https://cdnc.heyzine.com/files/uploaded/c80868d0ef41203a395b83cba69717e4f49dde07.pdf#page=14",
+        "https://times.mw/luanar-mitundu-unveil-partnership/",
+        "https://sulommw.com/club/luanar-mitundu/",
+        "https://sulommw.com/match-officials-for-matchweek-22/"
+      ],
+      "notesKo": "구단 기반 릴롱궤 Area 24. 10~11월 데드자, 12/5 결과 페이지 오브리 딤바(사전 공지는 데드자)로 해당 경기 실제 장소 미확정."
+    },
+    {
+      "nameEn": "Chitipa United FC",
+      "nameKo": "치티파 유나이티드 FC",
+      "aliases": [],
+      "baseLocationId": "chitipa",
+      "homeVenues": [
+        {
+          "venueId": "chitipa",
+          "role": "designated"
+        },
+        {
+          "venueId": "karonga",
+          "role": "former_home"
+        }
+      ],
+      "sources": [
+        "https://fam.mw/fam-approves-chitipa-stadium-to-host-elite-league-matches/",
+        "https://sulommw.com/2026-fixtures/",
+        "https://fam.mw/club/chitipa-united/"
+      ]
+    },
+    {
+      "nameEn": "Ekhaya FC",
+      "nameKo": "에크하야 FC",
+      "aliases": [],
+      "baseLocationId": "blantyre",
+      "homeVenues": [
+        {
+          "venueId": "kamuzu",
+          "role": "designated"
+        },
+        {
+          "venueId": "mpira",
+          "role": "season_home"
+        }
+      ],
+      "sources": [
+        "https://sulommw.com/club/ekhaya-fc/",
+        "https://sulommw.com/match-officials-week-24-2/",
+        "https://times.mw/sulom-dances-to-venue-shortage-tune/"
+      ]
+    },
+    {
+      "nameEn": "Masters FC",
+      "nameKo": "마스터스 FC",
+      "aliases": [],
+      "baseLocationId": "lilongwe",
+      "homeVenues": [
+        {
+          "venueId": "bingu",
+          "role": "season_home"
+        }
+      ],
+      "sources": [
+        "https://sulommw.com/club/masters-fc/",
+        "https://mwnation.com/masters-fc-appoint-kevin-moyo-as-ceo/"
+      ],
+      "notesKo": "바카 시티 참가권 인수 후 릴롱궤 기반."
+    },
+    {
+      "nameEn": "Red Lions FC",
+      "nameKo": "레드 라이언스 FC",
+      "aliases": [],
+      "baseLocationId": "zomba",
+      "homeVenues": [
+        {
+          "venueId": "zomba",
+          "role": "designated"
+        }
+      ],
+      "sources": [
+        "https://sulommw.com/club/red-lions/",
+        "https://sulommw.com/2026-fixtures/"
+      ]
+    },
+    {
+      "nameEn": "CIVO United FC",
+      "nameKo": "시보 유나이티드 FC",
+      "aliases": [
+        "Civil Service United",
+        "Civil Service United FC"
+      ],
+      "baseLocationId": "lilongwe",
+      "homeVenues": [
+        {
+          "venueId": "civo",
+          "role": "designated"
+        }
+      ],
+      "sources": [
+        "https://mightywanderersfc.com/team/civo-united/",
+        "https://sulommw.com/match-officials-week-24-2/"
+      ]
+    },
+    {
+      "nameEn": "Dedza Dynamos FC",
+      "nameKo": "데드자 다이너모스 FC",
+      "aliases": [
+        "Goshen City Dedza Dynamos"
+      ],
+      "baseLocationId": "dedza",
+      "homeVenues": [
+        {
+          "venueId": "dedza",
+          "role": "designated"
+        }
+      ],
+      "sources": [
+        "https://sulommw.com/club/goshen-city-dedza-dynamos/",
+        "https://sulommw.com/2026-fixtures/"
+      ]
+    },
+    {
+      "nameEn": "Karonga United FC",
+      "nameKo": "카롱가 유나이티드 FC",
+      "aliases": [],
+      "baseLocationId": "karonga",
+      "homeVenues": [
+        {
+          "venueId": "karonga",
+          "role": "designated"
+        }
+      ],
+      "sources": [
+        "https://www.karongaunitedfc.online/about",
+        "https://sulommw.com/2026-fixtures/"
+      ]
+    },
+    {
+      "nameEn": "Kamuzu Barracks FC",
+      "nameKo": "카무주 배럭스 FC",
+      "aliases": [],
+      "baseLocationId": "lilongwe",
+      "homeVenues": [
+        {
+          "venueId": "dimba",
+          "role": "recent_home"
+        },
+        {
+          "venueId": "champion",
+          "role": "former_home"
+        },
+        {
+          "venueId": "nankhaka",
+          "role": "occasional_home"
+        }
+      ],
+      "sources": [
+        "https://mwnation.com/nomads-bullets-top-on-field-discipline/",
+        "https://times.mw/sulom-dances-to-venue-shortage-tune/",
+        "https://sulommw.com/match-officials-for-matchweek-23/",
+        "https://sulommw.com/match-officials-week-24-2/",
+        "https://sulommw.com/match/kamuzu-barracks-creck-sc-2026-12-12/"
+      ],
+      "notesKo": "6월 챔피언 구장 파손. 12/12·19 공식 공지 오브리 딤바, 일부 결과 페이지 챔피언으로 불일치. 경기별 확인 필요."
+    },
+    {
+      "nameEn": "Creck SC",
+      "nameKo": "크렉 SC",
+      "aliases": [
+        "Creck Sporting",
+        "Creck Sporting Club"
+      ],
+      "baseLocationId": "lilongwe",
+      "homeVenues": [
+        {
+          "venueId": "dimba",
+          "role": "season_home"
+        },
+        {
+          "venueId": "civo",
+          "role": "season_home"
+        }
+      ],
+      "sources": [
+        "https://sulommw.com/club/creck-sc/",
+        "https://fam.mw/stadium/aubrey-dimba-stadium/"
+      ]
+    },
+    {
+      "nameEn": "MAFCO FC",
+      "nameKo": "마프코 FC",
+      "aliases": [
+        "MAFCO F.C"
+      ],
+      "baseLocationId": "salima",
+      "homeVenues": [
+        {
+          "venueId": "chitowe",
+          "role": "regular_home"
+        },
+        {
+          "venueId": "champion",
+          "role": "former_home"
+        },
+        {
+          "venueId": "dedza",
+          "role": "recent_home"
+        }
+      ],
+      "sources": [
+        "https://fam.mw/club/mafco/",
+        "https://www.nyasatimes.com/mafco-back-at-chitowe/",
+        "https://times.mw/sulom-dances-to-venue-shortage-tune/",
+        "https://sulommw.com/match-officials-week-24-2/"
+      ],
+      "notesKo": "챔피언 구장 파손 후 변경. 12/19 공식 공지 데드자. 경기별 확인 필요."
+    }
+  ]
+};
+
 // ============================================================
 // 팀별 성적(승점표/폼/다음경기) 자동 계산 (applyComputedLeagueStats)
 // ------------------------------------------------------------
