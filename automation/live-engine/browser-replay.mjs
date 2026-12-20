@@ -155,6 +155,19 @@ try{
    },id);
    assert.equal(rendered.live,true,JSON.stringify(rendered));
    assert.equal(rendered.label,rendered.expected);
+   if(width===1440){
+    const geometry=await page.evaluate(()=>{
+     const teams=[...document.querySelectorAll('#nextMatchStrip .nmh-top > .nmh-team')];
+     const box=e=>{const r=e?.getBoundingClientRect();return r?{top:r.top,bottom:r.bottom,center:(r.top+r.bottom)/2}:null;};
+     return teams.map(team=>({crest:box(team.querySelector('.nmh-crest')),name:box(team.querySelector('.nm-short')),rank:box(team.querySelector('.nms-opp-rank')),goals:box(team.querySelector('.nmh-live-goals'))}));
+    });
+    assert.equal(geometry.length,2);
+    const [home,away]=geometry;
+    assert.ok(Math.abs(home.crest.center-away.crest.center)<=1,'Live crests must align: '+JSON.stringify(geometry));
+    assert.ok(Math.abs(home.name.bottom-away.name.bottom)<=1,'Live club names must align: '+JSON.stringify(geometry));
+    if(home.rank&&away.rank)assert.ok(Math.abs(home.rank.top-away.rank.top)<=1,'Live ranks must align: '+JSON.stringify(geometry));
+    if(id==='mmbelwaCup')assert.ok(Boolean(home.goals)!==Boolean(away.goals),'Asymmetric goal rows must be exercised');
+   }
    assert.ok(!/주차|\\bWK\\b/.test(rendered.label));
   }
   await page.evaluate(()=>renderNextMatchStrip());
