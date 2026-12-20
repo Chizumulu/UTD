@@ -72,3 +72,28 @@ test('archived analysis is also held on later correction, no stale archive text'
  const fixed=apply(archived,inp([a,b,{...c,homeScore:0,awayScore:1},other]),D);
  assert.equal(readArticle(fixed,f.id).status,'held');assert.equal(readArticle(fixed,f.id).ko,undefined);assert.ok(!getArchive(fixed).some(x=>x.id===f.id));
 });
+
+test('Ekwendeni kickoff correction updates only both opening times and keeps the archived article at its original ID',()=>{
+ const id='analysis:league:ekwendeni-away-promotion-2026-12-15';
+ const published='2026-12-15T10:56:00.000Z', revised='2026-12-20T12:22:00.000Z';
+ const state=apply(baseline(),input(),published);
+ const row=state.articles.find(x=>x.id===id);
+ const expected=structuredClone(row.article);
+ assert.match(expected.ko.paragraphs[0],/오후 9시 30분\(한국시간\)/);
+ assert.match(expected.en.paragraphs[0],/14:30 Malawi time/);
+ row.article.ko.paragraphs[0]=row.article.ko.paragraphs[0].replace('오후 9시 30분(한국시간)','오후 10시(한국시간)');
+ row.article.en.paragraphs[0]=row.article.en.paragraphs[0].replace('14:30 Malawi time','15:00 Malawi time');
+ row.status='archived';row.reason='superseded-snapshot';
+ const fixed=reconcile(state,state.snapshot,options(revised));
+ const entry=fixed.articles.find(x=>x.id===id);
+ assert.deepEqual(entry.article,expected);
+ assert.equal(entry.publishedAt,published);
+ assert.equal(entry.visibleSince,published);
+ assert.equal(entry.updatedAt,revised);
+ assert.equal(entry.status,'archived');
+ assert.equal(entry.reason,row.reason);
+ assert.equal(entry.history.length,row.history.length+1);
+ assert.equal(fixed.articles.filter(x=>x.id===id).length,1);
+ assert.ok(!getFeed(fixed,{now:revised}).some(x=>x.id===id));
+ assert.deepEqual(reconcile(fixed,fixed.snapshot,options('2026-12-20T12:23:00.000Z')),fixed);
+});
