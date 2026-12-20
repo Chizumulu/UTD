@@ -5,6 +5,11 @@ const base=process.argv[2] || process.env.BASE_URL || 'http://127.0.0.1:8124/';
 const out=process.argv[3] || '/tmp/match-center-results';
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{ });
+// Keep the shared-header/tab-layout regression independent of live score polling.
+// A fixed KST noon (05:00 CAT) is outside the normal match window; live updates
+// are exercised separately by automation/live-engine/browser-replay.mjs.
+const kstDay=new Date(Date.now()+9*3600000);
+const layoutClock=new Date(Date.UTC(kstDay.getUTCFullYear(),kstDay.getUTCMonth(),kstDay.getUTCDate(),3));
 const noticeSelectors=[['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close']];
 const fixtures=()=>{
  const league=Object.keys(matchLineups).map(key=>{const m=findOurLineupMatch(key,matchLineups[key]);return m?{kind:'league',m:{...m,roundKey:key}}:null}).find(Boolean);
@@ -161,6 +166,7 @@ try{
    const notice=page.locator(selector);
    await page.addLocatorHandler(notice,()=>notice.locator(button).evaluate(e=>e.click()));
   }
+  await page.clock.setFixedTime(layoutClock);
   await page.goto(new URL('?lang='+profile.lang,base).href,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#mainMiniTableBody')?.children.length>0);
   await dismiss(page); if(profile.theme==='dark')await page.evaluate(()=>applyTheme('dark'));

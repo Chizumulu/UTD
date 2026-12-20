@@ -249,6 +249,32 @@ try{
     assert.equal(result.forfeited,null);
     assert.equal(result.feedAfterForfeit,0);
    });
+   if(base.hostname==='127.0.0.1') await run(label+' compact live team names and panel',async()=>{
+    const result=await page.evaluate(()=>{
+     const strip=document.getElementById('nextMatchStrip');
+     const short=strip?.querySelector('.nmh-team .nm-short'),full=strip?.querySelector('.nmh-team .nm-full');
+     if(!short||!full)throw Error('Next match team names missing');
+     const wasLive=strip.classList.contains('nms-live');
+     const shown=e=>getComputedStyle(e).display!=='none';
+     const read=()=>({short:shown(short),full:shown(full)});
+     try{
+      strip.classList.remove('nms-live');const scheduled=read();
+      strip.classList.add('nms-live');const live=read();
+      const probe=document.createElement('div');
+      probe.className='nm-hero nm-hero-live';
+      probe.style.cssText='position:fixed;left:-10000px;top:0;width:1014px;transition:none;visibility:hidden';
+      probe.append(document.createElement('div'),document.createElement('div'));
+      document.body.appendChild(probe);
+      try{
+       const sizes=[...probe.children].map(e=>e.getBoundingClientRect().width);
+       return {scheduled,live,share:sizes[1]/(sizes[0]+sizes[1])};
+      }finally{probe.remove();}
+     }finally{strip.classList.toggle('nms-live',wasLive);}
+    });
+    assert.deepEqual(result.scheduled,mobile?{short:true,full:false}:{short:false,full:true});
+    assert.deepEqual(result.live,{short:true,full:false});
+    if(!mobile)assert.ok(Math.abs(result.share-.18)<.005,'live feed must occupy 18%: '+JSON.stringify(result));
+   });
    if(base.hostname==='127.0.0.1') await run(label+' live scorer duplicate regression',async()=>{
     const result=await page.evaluate(()=>{
      const h='Chihame All Stars FC',a='Raiply FC';
