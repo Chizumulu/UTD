@@ -34,8 +34,25 @@ jobs:
         run: |
           set -euo pipefail
           # Read the already deployed Worker's settings, never create or migrate a DB.
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$CLOUDFLARE_API_TOKEN"
+          # Match Wrangler's single-account auto-discovery when the account ID is unset.
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            curl --silent --show-error --fail-with-body \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              'https://api.cloudflare.com/client/v4/accounts?per_page=50' \
+              -o "$RUNNER_TEMP/push-worker-accounts.json"
+            CLOUDFLARE_ACCOUNT_ID="$(node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const data = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/push-worker-accounts.json','utf8'));
+          const accounts = data.result || [];
+          if (!data.success || accounts.length !== 1 || (data.result_info?.total_count || 1) !== 1 || !/^[0-9a-f]{32}$/i.test(accounts[0]?.id || '')) throw Error('Set CLOUDFLARE_ACCOUNT_ID: an unambiguous account could not be determined');
+          process.stdout.write(accounts[0].id);
+          NODE
+            )"
+            export CLOUDFLARE_ACCOUNT_ID
+          fi
+          echo "::add-mask::$CLOUDFLARE_ACCOUNT_ID"
+          echo "CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID" >> "$GITHUB_ENV"
           curl --silent --show-error --fail-with-body \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/utd-match-push/settings" \
@@ -56,7 +73,6 @@ jobs:
         working-directory: push-worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           npx --no-install wrangler deploy --keep-vars
