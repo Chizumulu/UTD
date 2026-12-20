@@ -47,6 +47,14 @@ function corroborationReason(item,match){
  const expected=home+' '+hs+'-'+as+' '+away;
  if(match.pso==null||match.pso===''){
   if(lines.includes(expected))return null;
+  // Some numbered/keycap posts omit the space between a score and a team.
+  // Only an entire line matching two registered teams in this exact orientation
+  // and the exact structured score is admissible; no substring/guessing.
+  const registry=buildTeamRegistry();
+  const h=registry.resolve(match.homeTeam)?.id,a=registry.resolve(match.awayTeam)?.id;
+  const plain=lines.map(line=>line.match(/^(.+?)\s*(\d{1,2})\s*-\s*(\d{1,2})\s*(.+)$/)).filter(Boolean)
+   .filter(row=>h&&a&&h!==a&&registry.resolve(row[1])?.id===h&&registry.resolve(row[4])?.id===a);
+  if(plain.length&&plain.every(row=>Number(row[2])===hs&&Number(row[3])===as))return null;
   // Observed elimination report: losing club first, winning score first.
   // Do not accept arbitrary narrative or a score whose orientation disagrees.
   if(tagged&&hs!==as){
@@ -128,7 +136,7 @@ export function reconcileFinalIdentity(source,items){
    const p=pair(m),hits=p?fixtures.filter(f=>key(f)===p):[];
    if(hits.length!==1)return m;
    const f=hits[0],date=f.fixture.date,at=validTime(item.sourceTimestamp);
-   if(f.provisional||!date||!Number.isFinite(at)||!item.rawUpdateId)return m;
+   if(f.provisional||f.fixture.drawPending||f.fixture.postponed||f.fixture.cancelled||f.fixture.canceled||f.fixture.forfeit||/^(?:postponed|cancelled|canceled|abandoned|forfeit|awarded|walk[ _-]?over)$/i.test(f.fixture.status??f.fixture.resultType??'')||!date||!Number.isFinite(at)||!item.rawUpdateId)return m;
    if(present(m.roundText)&&roundKey(m.roundText)!==f.round)return m;
    if(present(m.dateText)&&parseMmbelwaDate(m.dateText,cup.year)!==date)return m;
    const missingRound=!present(m.roundText),missingDate=!present(m.dateText);
@@ -143,7 +151,11 @@ export function reconcileFinalIdentity(source,items){
    const kickoffProof=kickoff.length>0&&localDay(at)===date&&corroboratedFinal(item,m)&&
     fullTimeHeading.test(normalize(String(item.latestObservation?.text??'').trim().split(/\r?\n/,1)[0]))&&
     kickoff.every(s=>s.pair===p&&localDay(s.at)===date&&(!present(s.rawDate)||s.date===date)&&!conflictingRound(s));
-   if(!(f.round==='r1'&&prior.length)&&!kickoffProof)return m;
+   // Region R2 uses the same already-registered pair/date plus independent
+   // earlier schedule evidence. A raw, corroborated full-time result is
+   // required and neither the stated date nor round may conflict.
+   const secondRoundProof=f.round==='r2'&&prior.length>0&&localDay(at)>=date&&corroboratedFinal(item,m);
+   if(!(f.round==='r1'&&prior.length)&&!secondRoundProof&&!kickoffProof)return m;
    const round={r1:'Round 1',r2:'Round 2',p1:'Playoff 1',p2:'Playoff 2'}[f.round];
    recovered.push({source:String(item.rawUpdateId),index,fixtureId:f.id,date,round,missingRound,missingDate,scheduleSources:[...new Set(prior.map(s=>s.source))],...(kickoffProof?{kickoffSources:[...new Set(kickoff.map(s=>s.source))]}:{})});
    return {...m,...(missingRound?{roundText:round}:{}),...(missingDate?{dateText:date}:{})};
@@ -322,7 +334,7 @@ function prepareResultsPublication(source,items,{history=new Set(),now=Date.now(
  const refs=plan.transaction.evidence;
  if(!refs.length||refs.some(e=>{
   const item=filtered.find(i=>String(i.rawUpdateId)===e.source);
-  return !item||item.structured.matches.some((m,index)=>m&&!trusted.has(e.source+':'+index));
+  return !item||!Number.isSafeInteger(e.index)||!item.structured.matches[e.index]||!trusted.has(e.source+':'+e.index);
  }))return {decision:'held',reason:'result_source_not_corroborated',source,fields:[]};
  const check=validateQueueCandidate(source,plan.nextLedger,plan.transactionId,{now});
  if(check.decision!=='validated_preview')return {decision:'held',reason:check.reason,source,fields:[]};
