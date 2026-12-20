@@ -19434,7 +19434,7 @@ body.season-archive .nmc { display: none !important; }
 @media (min-width: 1200px) {
   .nmc.nmc-live-feed:not([hidden]) {
     align-items: stretch; justify-content: flex-start; text-align: left;
-    gap: 10px; padding: 14px 14px 12px; cursor: default;
+    gap: 8px; padding: 12px 12px 10px; cursor: default;
   }
   /* 목록은 절대 배치 + 내부 스크롤: 소식이 쌓여도 카드 높이는 왼쪽 실황 카드에 맞춰 그대로입니다. */
   .nmc-feed { position: relative; flex: 1 1 0; min-height: 96px; width: 100%; }
@@ -19445,10 +19445,10 @@ body.season-archive .nmc { display: none !important; }
 }
 
 
-/* 실황 중에는 다음경기 카드 : 경기 진행 카드 = 7 : 3 (기본은 8.5 : 1.5) */
+/* 실황 중에는 다음경기 카드 : 경기 진행 카드 = 7.6 : 2.4 (기본은 8.5 : 1.5) */
 @media (min-width: 1200px) {
   .nm-hero { transition: grid-template-columns .25s ease; }
-  .nm-hero.nm-hero-live { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); }
+  .nm-hero.nm-hero-live { grid-template-columns: minmax(0, 7.6fr) minmax(220px, 2.4fr); }
 }
 
 
@@ -23785,3 +23785,12 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
 /* Coach name / portrait links keep the existing lineup typography and layout. */
 .lineup-coach-link{color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .lineup-coach-link:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
+
+/* Compact desktop live-match notch; keep the scheduled/mobile cards unchanged. */
+@media (min-width: 1200px) {
+  #nextMatchStrip.nms-live:has(> .nmh-top) { --nmh-eyebrow-h: 28px; }
+  #nextMatchStrip.nms-live:has(> .nmh-top) > .nmh-eyebrow {
+    padding-inline: 16px;
+    border-radius: 0 0 10px 10px;
+  }
+}
