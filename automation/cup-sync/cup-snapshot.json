@@ -974,7 +974,9 @@
           "date": "2026-12-19",
           "time": "15:00",
           "venueEn": "Mzuzu Ground",
-          "venueKo": "음주주 그라운드"
+          "venueKo": "음주주 그라운드",
+          "homeScore": 1,
+          "awayScore": 6
         },
         {
           "id": "north-r1-3",
@@ -1033,7 +1035,8 @@
           "venueEn": "Rumphi Ground",
           "venueKo": "룸피 그라운드",
           "homeScore": 0,
-          "awayScore": 0
+          "awayScore": 0,
+          "pso": "4:3"
         },
         {
           "id": "north-r1-7",
@@ -1062,8 +1065,8 @@
           "time": "15:00",
           "venueEn": "Raiply Ground",
           "venueKo": "라이플리 그라운드",
-          "homeScore": 3,
-          "awayScore": 1
+          "homeScore": 4,
+          "awayScore": 3
         }
       ]
     },
@@ -1084,7 +1087,7 @@
         },
         {
           "id": "north-r2-2",
-          "home": "Bwabwa FC / Mzuzu City Hammers FC winner",
+          "home": "Mzuzu City Hammers FC",
           "homeKo": "브와브와 FC / 음주주 시티 해머스 FC 승자",
           "away": "Jenda United FC",
           "awayKo": "젠다 유나이티드 FC",
@@ -1097,7 +1100,7 @@
           "id": "north-r2-3",
           "home": "Songwe Border United FC / Raiply FC winner",
           "homeKo": "송궤 보더 유나이티드 FC / 라이플리 FC 승자",
-          "away": "Chibavi Real Stars FC / Santos FC winner",
+          "away": "Chibavi Real Stars FC",
           "awayKo": "치바비 리얼 스타즈 FC / 산투스 FC 승자",
           "homeWinnerOf": "north-r1-3",
           "awayWinnerOf": "north-r1-6",
