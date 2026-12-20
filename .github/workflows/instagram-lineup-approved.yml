@@ -4,14 +4,14 @@ on:
     types: [lineup-proposal-approved]
 permissions:
   contents: read
-concurrency:
-  group: approved-scorer-proposals-main
-  queue: max
 jobs:
   update-lineup:
     if: github.event.client_payload.proposal.kind == 'lineup' && github.event.client_payload.proposal.state == 'approved'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      pr: ${{ steps.open.outputs.pr }}
+      head: ${{ steps.open.outputs.head }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,19 +27,84 @@ jobs:
           node automation/instagram-lineup/apply-lineup.mjs work/lineup.json
           node --check data.js
       - name: Open reviewed lineup PR
+        id: open
         env:
           GH_TOKEN: ${{ secrets.SCORER_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           if git diff --quiet -- data.js; then exit 0; fi
-          branch="automation/lineup-${GITHUB_RUN_ID}"
+          branch="automation/lineup-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
           git add data.js
           git commit -m "Add approved official lineup announcement"
           git push origin "$branch"
-          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "Add approved lineup announcement" --body "Approved via WhatsApp. Announced lineup only; historical appearance and substitution records remain unchanged. Verify formation and fixture before merging."
+          pr=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "Add approved lineup announcement" --body "Approved via WhatsApp. Announced lineup only; historical appearance and substitution records remain unchanged. Automatically merge after successful validation.")
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  check-lineup:
+    needs: update-lineup
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Wait for approved lineup PR checks
+        if: needs.update-lineup.outputs.pr != ''
+        env:
+          GH_TOKEN: ${{ secrets.SCORER_GITHUB_TOKEN }}
+          PR_URL: ${{ needs.update-lineup.outputs.pr }}
+          HEAD_SHA: ${{ needs.update-lineup.outputs.head }}
+        run: |
+          set -euo pipefail
+          # Wait for every known PR workflow to register, not just the first check.
+          expected='["Mmbelwa Cup discovery","Chiteko News 3-B validation","Mmbelwa live API schema audit","SEO pages validation","Head-to-head deduplication validation","Cup winner-only regression","Cup notification engine validation","FA Cup sync (validation)","YouTube highlights","League prediction integrated validation","UTD browser smoke tests"]'
+          for attempt in $(seq 1 120); do
+            runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs" -f head_sha="$HEAD_SHA" -f event=pull_request -f per_page=100 --jq '.workflow_runs')
+            if jq -e --argjson expected "$expected" '($expected - [.[].name]) | length == 0' <<< "$runs" >/dev/null; then
+              gh pr checks "$PR_URL" --watch --interval 15
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Expected lineup PR workflows did not register"
+          exit 1
+  publish-lineup:
+    needs: [update-lineup, check-lineup]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: approved-scorer-proposals-main
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.SCORER_GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Revalidate against current main and merge approved lineup
+        if: needs.update-lineup.outputs.pr != ''
+        env:
+          GH_TOKEN: ${{ secrets.SCORER_GITHUB_TOKEN }}
+          PR_URL: ${{ needs.update-lineup.outputs.pr }}
+          HEAD_SHA: ${{ needs.update-lineup.outputs.head }}
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          git fetch origin main
+          git reset --hard origin/main
+          node -e 'const fs=require("node:fs"); const p=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH)).client_payload.proposal; fs.writeFileSync("work/lineup.json",JSON.stringify(p))'
+          node automation/instagram-lineup/apply-lineup.mjs work/lineup.json
+          node --check data.js
+          git restore data.js
+          gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA"
+          merged=$(gh pr view "$PR_URL" --json state,mergeCommit --jq 'select(.state=="MERGED") | .mergeCommit.oid')
+          test -n "$merged"
+          git fetch origin main
+          git reset --hard origin/main
+          git merge-base --is-ancestor "$merged" HEAD
       - name: Record publication receipt
         if: success()
         run: |
