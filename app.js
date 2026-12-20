@@ -27812,7 +27812,7 @@
       const kt = kst ? String(kst.getUTCHours()).padStart(2,'0')+':'+String(kst.getUTCMinutes()).padStart(2,'0') : '';
       const cat = m.kickoffTime || '';
       return {homeEn:m.homeEn,homeKo:m.homeKo,awayEn:m.awayEn,awayKo:m.awayKo,
-        homeCrest:it.friendly?cupLogoSrc(m.homeEn):getTeamLogo(m.homeEn),awayCrest:it.friendly?cupLogoSrc(m.awayEn):getTeamLogo(m.awayEn),
+        homeCrest:it.cup||it.friendly?cupLogoSrc(m.homeEn):getTeamLogo(m.homeEn),awayCrest:it.cup||it.friendly?cupLogoSrc(m.awayEn):getTeamLogo(m.awayEn),
         club:it.cupPriority===0||isMyTeamName(m.homeEn,m.homeKo)||isMyTeamName(m.awayEn,m.awayKo),
         cupPriority:it.cupPriority,
         matchHref:it.matchPath&&(it.friendly||!it.cup||isMyTeamName(m.homeEn,m.homeKo)||isMyTeamName(m.awayEn,m.awayKo))?'#/'+it.matchPath:'',
