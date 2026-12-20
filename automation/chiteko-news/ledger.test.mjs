@@ -97,3 +97,20 @@ test('Ekwendeni kickoff correction updates only both opening times and keeps the
  assert.ok(!getFeed(fixed,{now:revised}).some(x=>x.id===id));
  assert.deepEqual(reconcile(fixed,fixed.snapshot,options('2026-12-20T12:23:00.000Z')),fixed);
 });
+
+test('Ekwendeni post-match column is bilingual, timed and published only once',()=>{
+ const id='analysis:league:ekwendeni-away-review-2026-12-21';
+ const before='2026-12-20T15:35:40.000Z', published='2026-12-20T15:36:00.000Z';
+ const initial=apply(baseline(),input(),before);
+ assert.ok(!initial.articles.some(x=>x.id===id));
+ const state=apply(initial,input(),published);
+ const row=state.articles.find(x=>x.id===id);
+ assert.ok(row);
+ assert.equal(row.publishedAt,published);
+ assert.match(row.article.ko.paragraphs[0],/13분.*35분/);
+ assert.match(row.article.en.paragraphs[0],/13 minutes.*35th minute/);
+ assert.ok(getFeed(state,{now:published}).some(x=>x.id===id));
+ const replay=reconcile(state,state.snapshot,options('2026-12-20T15:37:00.000Z'));
+ assert.equal(replay.articles.filter(x=>x.id===id).length,1);
+ assert.equal(replay.articles.find(x=>x.id===id).publishedAt,published);
+});
