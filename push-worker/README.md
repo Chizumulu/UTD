@@ -53,6 +53,10 @@ The source API is independent of NRFA and may be delayed, corrected, or unavaila
 
 Users must allow notifications. On iPhone and iPad, they must install the site to the Home Screen and use iOS/iPadOS 16.4 or later. Android users need a browser that supports installed PWA Web Push. The PWA can be closed after subscription; the push services deliver notifications to the device in the background.
 
+## League final-score recovery
+
+The Worker reconciles a registered league fixture's final score from the live API and the published site schedule. Results recorded in `data.js` take precedence when both are available. This path still runs when the live API fails or remains live/stale, and uses the registered fixture ID as one delivery key across both sources. A fresh official result can be recovered for up to 48 hours after kickoff (administrative forfeits within 48 hours either side of kickoff are labelled separately). The published season archive is not replayed. Existing completed API match states for the same fixture are migrated silently. A pending delivery retains its original audience and payload for retries up to 24 hours; per-device D1 receipts prevent repeated sends during partial failures. The existing schema is sufficient; deploy the updated Worker to activate this behavior.
+
 ## Cup match notifications
 
 Set `CUP_NOTIFICATIONS_V2=true` to enable kickoff reminders, schedule updates and published results for registered Chizumulu fixtures in the FA Cup and Mmbelwa Cup. Live notifications fetch the public scoreboard only during an active registered fixture.
