@@ -1,0 +1,62 @@
+name: Deploy existing match push Worker
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-match-push-worker.yml'
+permissions:
+  contents: read
+concurrency:
+  group: utd-match-push-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install existing Worker dependencies
+        working-directory: push-worker
+        run: npm install --no-audit --no-fund
+      - name: Verify existing deployment and resolve its existing D1 binding
+        working-directory: push-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          # Read the already deployed Worker's settings, never create or migrate a DB.
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          curl --silent --show-error --fail-with-body \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/utd-match-push/settings" \
+            -o "$RUNNER_TEMP/push-worker-settings.json"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const settings = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/push-worker-settings.json','utf8'));
+          if (!settings.success) throw Error('Cannot verify existing match push Worker');
+          const bindings = (settings.result?.bindings || []).filter(b => b.type === 'd1' && b.name === 'DB');
+          const id = bindings[0]?.id;
+          if (bindings.length !== 1 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '')) throw Error('Cannot verify the existing D1 binding; deployment stopped');
+          const path = 'wrangler.jsonc';
+          const file = fs.readFileSync(path,'utf8');
+          if (file.split('REPLACE_WITH_D1_DATABASE_ID').length !== 2) throw Error('Expected one D1 placeholder');
+          fs.writeFileSync(path,file.replace('REPLACE_WITH_D1_DATABASE_ID',id));
+          NODE
+      - name: Deploy the existing production match push Worker
+        working-directory: push-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --no-install wrangler deploy --keep-vars
