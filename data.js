@@ -7686,6 +7686,96 @@ const announcedMatchLineups = {
     ],
     "postId": "18113269348933371",
     "approvedAt": "2026-12-06T12:41:43.912Z"
+  },
+  "league:round21:utd-2026.ekwendeni-fc.chizumulu-united-fc": {
+    "competition": "league",
+    "fixtureId": "utd-2026.ekwendeni-fc.chizumulu-united-fc",
+    "round": "round21",
+    "date": "2026-12-20",
+    "home": "Ekwendeni FC",
+    "away": "Chizumulu United FC",
+    "formation": "4-4-2",
+    "starters": [
+      {
+        "number": 22,
+        "nameKo": "티모시 카타파",
+        "pos": "LS"
+      },
+      {
+        "number": 21,
+        "nameKo": "디자이어 에노시",
+        "pos": "RS"
+      },
+      {
+        "number": 7,
+        "nameKo": "디킨스 니렌다",
+        "pos": "LM"
+      },
+      {
+        "number": 98,
+        "nameKo": "스티브 피리",
+        "pos": "LCM"
+      },
+      {
+        "number": 99,
+        "nameKo": "패트릭 지야",
+        "pos": "RCM"
+      },
+      {
+        "number": 6,
+        "nameKo": "벤자민 니렌다",
+        "pos": "RM"
+      },
+      {
+        "number": 25,
+        "nameKo": "모버트 카타파",
+        "pos": "LB"
+      },
+      {
+        "number": 13,
+        "nameKo": "조셉 반다",
+        "pos": "LCB"
+      },
+      {
+        "number": 4,
+        "nameKo": "켈빈 반다",
+        "pos": "RCB"
+      },
+      {
+        "number": 15,
+        "nameKo": "만토 카망가",
+        "pos": "RB"
+      },
+      {
+        "number": 90,
+        "nameKo": "마야미코 치우시와",
+        "pos": "GK"
+      }
+    ],
+    "bench": [
+      {
+        "number": 8,
+        "nameKo": "엑스퍼트 카망가"
+      },
+      {
+        "number": 9,
+        "nameKo": "제임스 헤르메스"
+      },
+      {
+        "number": 66,
+        "nameKo": "조던 칠와"
+      },
+      {
+        "number": 77,
+        "nameKo": "제임스 귄도안"
+      },
+      {
+        "number": 88,
+        "nameKo": "티나시 카삼발라"
+      }
+    ],
+    "postId": "18203264635388852",
+    "approvedAt": "2026-12-20T11:39:02.228Z"
   }
 };
 // END AUTOMATED ANNOUNCED LINEUPS
