@@ -1903,7 +1903,7 @@ const scheduledRounds = {
     { fixtureId: "utd-2026.ekwendeni-fc.chizumulu-united-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-12-20", kickoffTime: "14:30" },
     { fixtureId: "utd-2026.jenda-united-fc.vision-s-academy", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2026-12-06", kickoffTime: "14:30", postponed: true },
     { fixtureId: "utd-2026.chipolopolo-boys-fc.chibavi-real-stars-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2026-12-06", kickoffTime: "14:30", postponed: true },
-    { fixtureId: "utd-2026.luviri-fc.chilumba-barracks-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-12-20", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.luviri-fc.chilumba-barracks-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-12-20", kickoffTime: "14:30", postponed: true },
     { byeKo: "음벨와 워리어스 FC", byeEn: "M'mbelwa Warriors FC" }
   ],
   // ── 정규 21주차 (엑셀 "Week 21") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
