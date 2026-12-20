@@ -23812,7 +23812,7 @@
             : '';
           return `<span class="lineup-sub-chip lineup-sub-chip-in">▲ ${s.inMin && s.inMin !== '-' ? lineupMinLabel(s.inMin) + ' ' : ''}${s.number} <span class="player-name-link lineup-squad-link" data-player-number="${s.statKey || s.number}">${lineupPlayerFullName(s)}</span>${goalsHtml}</span>`;
         }).join('')
-      : `<span class="lineup-sub-empty">${lineup.officialOnly || (lineup.cupRecord && !lineup.hasSubsIn) ? (isKo ? '기록 미확인' : 'Not recorded') : (isKo ? '교체 없음' : 'No substitutions')}</span>`;
+      : `<span class="lineup-sub-empty">${lineup.substitutionsUnconfirmed || lineup.officialOnly || (lineup.cupRecord && !lineup.hasSubsIn) ? (isKo ? '기록 미확인' : 'Not recorded') : (isKo ? '교체 없음' : 'No substitutions')}</span>`;
 
     const unusedHtml = (lineup.subsUnused || []).map(num => {
       const isFormerKey = typeof num === 'string' && /^F\d+$/.test(num);
@@ -23832,7 +23832,7 @@
       </div>
       <div class="lineup-subs-section">
         <div class="lineup-subs-title lbl" data-en="Unused Substitutes" data-ko="벤치 (미출전)">${isKo ? '벤치 (미출전)' : 'Unused Substitutes'}</div>
-        <div class="lineup-subs-chips">${unusedHtml || `<span class="lineup-sub-empty">${lineup.cupRecord && !lineup.hasSubsUnused ? (isKo ? '기록 미확인' : 'Not recorded') : (isKo ? '없음' : 'None')}</span>`}</div>
+        <div class="lineup-subs-chips">${unusedHtml || `<span class="lineup-sub-empty">${lineup.substitutionsUnconfirmed || (lineup.cupRecord && !lineup.hasSubsUnused) ? (isKo ? '기록 미확인' : 'Not recorded') : (isKo ? '없음' : 'None')}</span>`}</div>
       </div>`;
   }
 

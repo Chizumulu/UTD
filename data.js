@@ -512,6 +512,30 @@ const matchLineups = {
     subsIn: [],
     subsUnused: [4, 8, 9, 15, 25, 80, 88]
   }
+  // 정규 20주차: 에크웬데니 원정. 발표 선발 명단 및 구단주 제공 최종 결과·득점 시간.
+  , round21: {
+    formation: "4-4-2",
+    opponentKo: "에크웬데니 FC",
+    result: "1 : 2 패",
+    isAway: true,
+    substitutionsUnconfirmed: true,
+    starters: [
+      {"number":22,"nameKo":"티모시 카타파","pos":"LS"},
+      {"number":21,"nameKo":"디자이어 에노시","pos":"RS","goals":["35'"]},
+      {"number":7,"nameKo":"디킨스 니렌다","pos":"LM"},
+      {"number":98,"nameKo":"스티브 피리","pos":"LCM"},
+      {"number":99,"nameKo":"패트릭 지야","pos":"RCM"},
+      {"number":6,"nameKo":"벤자민 니렌다","pos":"RM"},
+      {"number":25,"nameKo":"모버트 카타파","pos":"LB"},
+      {"number":13,"nameKo":"조셉 반다","pos":"LCB"},
+      {"number":4,"nameKo":"켈빈 반다","pos":"RCB"},
+      {"number":15,"nameKo":"만토 카망가","pos":"RB","captain":true},
+      {"number":90,"nameKo":"마야미코 치우시와","pos":"GK"}
+    ],
+    subsIn: [],
+    subsUnused: [],
+    announcedBench: [{"number":8,"nameKo":"엑스퍼트 카망가"},{"number":9,"nameKo":"제임스 헤르메스"},{"number":66,"nameKo":"조던 칠와"},{"number":77,"nameKo":"제임스 귄도안"},{"number":88,"nameKo":"티나시 카삼발라"}]
+  }
 };
 
 const squadData = [
@@ -1092,7 +1116,7 @@ function computeKeyPlayerImpact(number) {
 
     let target = null;
     if (isStarter) target = withG;
-    else if (!isSubIn) target = withoutG; // subsUnused 포함, 완전 미출전
+    else if (!isSubIn && !(lineup.substitutionsUnconfirmed && (lineup.announcedBench || []).some(p => (p.statKey || p.number) === number))) target = withoutG; // 교체 출전 미확인 벤치는 결장으로 계산하지 않음
 
     if (!target) return; // 교체로만 출전한 라운드는 비교에서 제외
 
@@ -1914,7 +1938,7 @@ const scheduledRounds = {
     { fixtureId: "utd-2026.raiply-fc.mafu-stars-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2026-12-05", kickoffTime: "14:30", postponed: true },
     { fixtureId: "utd-2026.lube-masters-fc.chihame-all-stars-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2026-12-05", kickoffTime: "14:30", postponed: true },
     { fixtureId: "utd-2026.euthini-veterans-fc.chintheche-united-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2026-12-19", kickoffTime: "14:30", homeScore: 3, awayScore: 0, forfeit: true, scorersHome: "없음", scorersAway: "없음" },
-    { fixtureId: "utd-2026.ekwendeni-fc.chizumulu-united-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-12-20", kickoffTime: "15:30" },
+    { fixtureId: "utd-2026.ekwendeni-fc.chizumulu-united-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-12-20", kickoffTime: "15:30", homeScore: 2, awayScore: 1, scorersAway: "DESIRE ENOSI" },
     { fixtureId: "utd-2026.jenda-united-fc.vision-s-academy", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2026-12-06", kickoffTime: "14:30", postponed: true },
     { fixtureId: "utd-2026.chipolopolo-boys-fc.chibavi-real-stars-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2026-12-06", kickoffTime: "14:30", postponed: true },
     { fixtureId: "utd-2026.luviri-fc.chilumba-barracks-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-12-20", kickoffTime: "14:30", postponed: true },
