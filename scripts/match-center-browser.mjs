@@ -169,6 +169,30 @@ try{
     await page.setViewportSize({width:1440,height:900});
    }
   }
+  // Exercise the approved league announcement on a cold match-center route.
+  // Keep stored result/statistics untouched even when the source fixture later finishes.
+  const official=await page.evaluate(()=>{
+   const a=Object.values(announcedMatchLineups).find(x=>x.competition==='league'&&x.starters?.length===11&&x.fixtureId);
+   if(!a)throw Error('Missing official league announcement fixture');
+   const m=buildRoundMatches(a.round).find(x=>x.fixtureId===a.fixtureId);
+   if(!m)throw Error('Official league fixture missing');
+   const fixture={...m,roundKey:a.round,kickoffDate:a.date,homeScore:null,awayScore:null,postponed:false,forfeit:false,movedToWeek:null};
+   if(leagueAnnouncedLineupForFixture({...fixture,fixtureId:'incorrect'},announcedMatchLineups))throw Error('Wrong fixture announcement leaked');
+   if(leagueAnnouncedLineupForFixture({...fixture,postponed:true},announcedMatchLineups))throw Error('Postponed fixture announcement leaked');
+   openLinkedFixture(fixture);
+   return {bench:a.bench?.length||0,formation:a.formation};
+  });
+  await page.locator('#matchDetailBody .official-match-lineup .lineup-board').waitFor();
+  await check(page,'details');
+  assert.equal(await page.locator('#matchDetailBody .official-match-lineup .pp-slot').count(),11,'Official starting XI missing');
+  assert.equal(await page.locator('#matchDetailBody .official-match-lineup .match-detail-right .nmp-chip').count(),official.bench);
+  assert.ok((await page.locator('#matchDetailBody .official-match-lineup .lineup-formation-tag').textContent()).includes(official.formation));
+  assert.equal(await page.evaluate(()=>currentMatchDetailLineup.subsIn.length+currentMatchDetailLineup.subsUnused.length),0,'Announced bench must not be recorded as appearances');
+  await page.locator('#matchDetailBody .official-match-lineup [data-lineup-mode="list"]').click();
+  assert.equal(await page.locator('#matchDetailBody .official-match-lineup .lineup-cell').count(),11,'List must include every announced position');
+  await page.locator('#matchDetailBody .official-match-lineup [data-lineup-mode="pitch"]').click();
+  await page.locator('#matchCenterView .match-center-back').click();
+  await page.locator('#matchCenterView').waitFor({state:'hidden'});
   const rows=await page.evaluate(fixtures);assert.ok(rows.length>=5,'Missing fixture case');
   for(const [i,f] of rows.entries()){
    // Exercise the actual entry controls returned by the shared card renderers,
