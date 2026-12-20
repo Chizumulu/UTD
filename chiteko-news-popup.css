@@ -592,3 +592,16 @@
 .ctn-inline-link{color:var(--ctn-blue);text-decoration:underline;text-underline-offset:3px;font-weight:inherit}
 .ctn-detail-title .ctn-inline-link{color:inherit;text-decoration-color:var(--ctn-blue)}
 .ctn-article-match-link{align-self:flex-start;font-weight:700}
+
+/* Desktop news popup scoreboard: legible team names, crests and results. */
+@media (min-width:961px){
+ .ctn-dialog .ctn-scoreboard{padding:16px 18px}
+ .ctn-dialog .ctn-score-heading{font-size:14px;margin-bottom:6px}
+ .ctn-dialog .ctn-score-row{grid-template-columns:minmax(0,1fr) minmax(100px,auto) minmax(0,1fr);gap:3px 12px;padding:9px 14px}
+ .ctn-dialog .ctn-score-row .ctn-matchday-team{font-size:16px;line-height:1.4;gap:9px}
+ .ctn-dialog .ctn-score-row .ctn-matchday-crest{width:34px;height:34px}
+ .ctn-dialog .ctn-score-mid,.ctn-dialog .ctn-score-round,.ctn-dialog .ctn-score-team-result,.ctn-dialog .ctn-pk-score{font-size:12px}
+ .ctn-dialog .ctn-score-value{font-size:22px;line-height:1.2;font-weight:800}
+ .ctn-dialog .ctn-score-row[data-winner-only] .ctn-score-status{font-size:14px}
+ .ctn-dialog .ctn-score-extra summary{font-size:14px}
+}

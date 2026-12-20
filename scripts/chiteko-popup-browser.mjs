@@ -1350,6 +1350,25 @@ try{
   await dialog.waitFor({state:'hidden'});
   await finish(s,'popup match row opens real fixture and dismisses dialog');
  }
+ // Cup-only crests must resolve in the real scoreboard, with comfortable desktop sizing.
+ {
+  const s=await appPage({notice:true,width:1440,clockDate:'2026-12-21'});
+  const {page}=s,dialog=page.locator('.ctn-dialog');
+  await dialog.waitFor();
+  const row=dialog.locator('.ctn-score-row').filter({hasText:'송궤 보더 유나이티드 FC'});
+  await row.waitFor();
+  const crest=row.locator('img.ctn-matchday-crest').first();
+  await crest.waitFor();
+  assert.match(decodeURIComponent(await crest.getAttribute('src')),/송궤보더\.webp$/);
+  await crest.evaluate(el=>el.decode());
+  assert.ok(await crest.evaluate(el=>el.getBoundingClientRect().width>=32&&el.naturalWidth>0));
+  assert.ok(await row.locator('.ctn-score-value').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=20));
+  assert.ok(await row.locator('.ctn-matchday-team').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16));
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await crest.evaluate(el=>el.getBoundingClientRect().width),16);
+  assert.equal(await row.locator('.ctn-score-value').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)),14);
+  await finish(s,'cup-only crest and responsive news scoreboard');
+ }
  for(const length of [8,23,100,1000]){
   const sample=projection.articles[0];
   const articles=Array.from({length},(_,i)=>({...sample,id:'scale:'+i,teams:[],links:[],ko:{...sample.ko,title:'기사 '+i},en:{...sample.en,title:'Story '+i+' · archiveitem'+i}}));
