@@ -23814,3 +23814,21 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   #nextMatchStrip.nms-live > .nmh-top > .nmh-center { grid-column: 2; grid-row: 1 / 4; align-self: stretch; }
   #nextMatchStrip.nms-live > .nmh-top > .nmh-team:last-child { grid-column: 3; }
 }
+
+/* Scheduled desktop cards: share name/rank tracks even when a cup opponent has no league rank. */
+@media (min-width: 721px) {
+  #nextMatchStrip:not(.nms-live) > .nmh-top {
+    grid-template-rows: 1fr 1fr;
+    row-gap: 3px;
+  }
+  #nextMatchStrip:not(.nms-live) > .nmh-top > .nmh-team {
+    grid-row: 1 / 3;
+    grid-template-rows: subgrid;
+    align-content: stretch;
+    align-self: stretch;
+    row-gap: 3px;
+  }
+  #nextMatchStrip:not(.nms-live) > .nmh-top > .nmh-team:first-child { grid-column: 1; }
+  #nextMatchStrip:not(.nms-live) > .nmh-top > .nmh-center { grid-column: 2; grid-row: 1 / 3; align-self: stretch; }
+  #nextMatchStrip:not(.nms-live) > .nmh-top > .nmh-team:last-child { grid-column: 3; }
+}
