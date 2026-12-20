@@ -209,3 +209,32 @@ test('production API 738/740: a same-day kickoff ID anchors the registered Sonda
  ])assert.equal(reconcileFinalIdentity(base,[final,wrong]).recovered.length,0);
  assert.equal(reconcileFinalIdentity(base,[final]).recovered.length,0);
 });
+
+test('Dec 20 verified R2 results recover exact dates and scores even with compact score spacing',()=>{
+ // Use the current regional draw, retaining its previously verified R1 winners.
+ const base=readFileSync('data.js','utf8').replace(/^([ \t]*)(\{"id":"mmbelwa-r2-[56]"[^\r\n]*\})(,?)(\r?)$/gm,(_,indent,json,comma,eol)=>{
+  const f=JSON.parse(json);for(const k of ['homeScore','awayScore','pso','winnerSide','winnerSource','status','resultType'])delete f[k];
+  return indent+JSON.stringify(f)+comma+eol;
+ });
+ const pairs=[['Mafu Stars FC','Vision S Academy'],['Masamba Asiyana FC','Lube Masters FC']];
+ const code='nrfa_mmbelwa_cup',date='2026-12-20';
+ const item=(id,at,text,rows)=>({rawUpdateId:id,sourceTimestamp:at,latestObservation:{text},structured:{competition:{code},matches:rows}});
+ const matches=pairs.map(([homeTeam,awayTeam])=>({homeTeam,awayTeam,status:'full_time',homeScore:1,awayScore:2,dateText:date,roundText:null}));
+ const final=item('831','2026-12-20T16:38:30Z','NRFA Mmbelwa Cup\nMafu Stars FC 1-2Vision S Academy\nMasamba Asiyana FC 1-2 Lube Masters FC\n#NRFA-MMBELWACUP',matches);
+ const prior=item('765','2026-12-18T10:00:00Z','NRFA Mmbelwa Cup schedule',matches.map(m=>({...m,status:'scheduled',homeScore:null,awayScore:null,roundText:'Round 2'})));
+ const opts={now:Date.parse('2026-12-20T17:00:00Z')};
+ const result=preparePublication(base,[final,prior],opts);
+ assert.equal(result.decision,'publishable',JSON.stringify({decision:result.decision,reason:result.reason}));
+ for(const id of ['mmbelwa-r2-5','mmbelwa-r2-6'])assert.deepEqual([fixture(result.source,id).homeScore,fixture(result.source,id).awayScore],[1,2]);
+ const bad={...final,latestObservation:{text:final.latestObservation.text.replace('1-2Vision','2-1Vision')}};
+ const partial=preparePublication(base,[bad,prior],opts);
+ assert.equal(partial.decision,'publishable');
+ assert.equal(fixture(partial.source,'mmbelwa-r2-5').homeScore,undefined);
+ assert.equal(fixture(partial.source,'mmbelwa-r2-6').awayScore,2);
+ for(const input of [[final],[final,{...prior,structured:{...prior.structured,matches:prior.structured.matches.map(m=>({...m,roundText:'Round 1'}))}}]]){
+  assert.equal(preparePublication(base,input,opts).source,base);
+ }
+ const conflict={...final,rawUpdateId:'832',structured:{...final.structured,matches:[{...matches[0],homeScore:3,roundText:'Round 2'}]},latestObservation:{text:'NRFA Mmbelwa Cup\nMafu Stars FC 3-2 Vision S Academy'}};
+ const conflicting=preparePublication(base,[final,prior,conflict],opts);
+ assert.equal(fixture(conflicting.source,'mmbelwa-r2-5').homeScore,undefined);
+});
