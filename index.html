@@ -34,10 +34,10 @@
      data.js 버전까지 전부 이 객체 하나에서만 나옵니다 — 다른 곳은 고칠 필요 없습니다. -->
 <script>
   window.ASSET_VERSIONS = {
-    style: '088',
+    style: '089',
     data: '027',
-    app: '105',
-    chitekoNews: '074',
+    app: '106',
+    chitekoNews: '075',
     report: '003',
     archive: '200',
     predictWorker: '220',
@@ -2961,26 +2961,14 @@ document.addEventListener('DOMContentLoaded',function () {
  window.UTDNewsDataLinks=function(story){
   const actions=[],add=(ko,en,run)=>actions.push({ko,en,run});
   const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-  const teams=(Array.isArray(story.teams)?story.teams:[]).map(norm);
-  const pair=(a,b)=>teams.length===2&&norm(a)!==norm(b)&&teams.includes(norm(a))&&teams.includes(norm(b));
-  const date=typeof story.eventDate==='string'?story.eventDate.slice(0,10):'';
-  const explicit=[story.fixtureId,story.matchId,story.id].filter(x=>typeof x==='string');
+  const match=window.UTDResolveNewsMatch?.(story);
+  if(match)add('경기 상세','Match details',()=>window.UTDOpenContentLink(match.href));
   if(story.competition==='league'){
-   const matches=allRoundKeysIncludingScheduled().flatMap(roundKey=>buildRoundMatches(roundKey).filter(m=>!m.isBye&&!m.movedToWeek).map(m=>({...m,roundKey})));
-   let found=matches.filter(m=>m.fixtureId&&explicit.some(id=>id===m.fixtureId||id==='league:'+m.fixtureId));
-   if(!found.length&&/^\d{4}-\d{2}-\d{2}$/.test(date))found=matches.filter(m=>m.kickoffDate===date&&pair(m.homeEn,m.awayEn));
-   if(found.length===1)add('경기 상세','Match details',()=>openLinkedFixture(found[0]));
    add('리그 순위표','League standings',()=>showView('leagueRank'));
    add('승격 예측','Promotion outlook',()=>showView('predict'));
   }else if(['faCup2627','mmbelwaCup'].includes(story.competition)){
    const cup=getCups().find(c=>c.id===story.competition);
-   if(cup){
-    const matches=(cup.rounds||[]).flatMap(r=>(r.matches||[]).map(m=>({r,m})));
-    let found=matches.filter(({m})=>[m.id,m.fixtureId].filter(Boolean).some(fid=>explicit.some(id=>id===fid||id===cup.id+':'+fid)));
-    if(!found.length&&/^\d{4}-\d{2}-\d{2}$/.test(date))found=matches.filter(({m})=>m.date===date&&pair(m.home,m.away));
-    if(found.length===1)add('경기 상세','Match details',()=>openCupLinkedFixture(cup,found[0].r,found[0].m));
-    add('컵 대진표','Cup fixtures',()=>nmcOpenCup(cup.id));
-   }
+   if(cup)add('컵 대진표','Cup fixtures',()=>nmcOpenCup(cup.id));
   }
   const articleText=' '+norm([story.en?.title,story.en?.subtitle,...(story.en?.paragraphs||[])].join(' '))+' ';
   const roster=typeof squadData==='undefined'?[]:squadData;

@@ -23781,3 +23781,7 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
 #playerProfileView .dpp-friendly-toggle[aria-checked=true] .dpp-friendly-track{border-color:#1677c9;background:#1677c9}
 #playerProfileView .dpp-friendly-toggle[aria-checked=true] .dpp-friendly-track::after{left:19px;background:#fff}
 @media(max-width:600px){#playerProfileView .dpp-friendly-row{padding:0 10px}}
+
+/* Coach name / portrait links keep the existing lineup typography and layout. */
+.lineup-coach-link{color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.lineup-coach-link:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
