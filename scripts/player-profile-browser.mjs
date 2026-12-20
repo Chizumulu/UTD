@@ -92,13 +92,22 @@ async function checkStaffCards(p,width){
  assert.equal(geometry.core,width>=1024?4:2);
  assert.equal(geometry.support,width>=1400?4:width>=1024?3:2);
  assert.ok(geometry.scroll<=geometry.client+2,JSON.stringify(geometry));
- // A single photo entry covers both of Robert's roles; clean up before other assertions.
- await p.evaluate(()=>{staffPortraits['Robert Mzizimanga']='dd.svg';renderTeamStaffTab();});
- await p.waitForFunction(()=>{
+ // A single photo entry covers both of Robert Phiri's roles; preserve the real portrait.
+ const originalRobertPortrait=await p.evaluate(()=>staffPortraits['Robert Phiri']);
+ assert.ok(originalRobertPortrait,'Robert Phiri has a registered staff portrait');
+ await p.waitForFunction(src=>{
   const images=[...document.querySelectorAll('#teamInfoStaffTab img')];
-  return images.filter(i=>i.getAttribute('src')==='dd.svg').length===2&&images.some(i=>i.getAttribute('src')==='./감독.png')&&images.every(i=>!i.hidden&&i.naturalWidth>0);
- });
- await p.evaluate(()=>{delete staffPortraits['Robert Mzizimanga'];renderTeamStaffTab();});
+  return images.filter(i=>i.getAttribute('src')===src&&!i.hidden&&i.naturalWidth>0).length===2;
+ },originalRobertPortrait);
+ try{
+  await p.evaluate(()=>{staffPortraits['Robert Phiri']='dd.svg';renderTeamStaffTab();});
+  await p.waitForFunction(()=>{
+   const images=[...document.querySelectorAll('#teamInfoStaffTab img')];
+   return images.filter(i=>i.getAttribute('src')==='dd.svg').length===2&&images.some(i=>i.getAttribute('src')==='./감독.png')&&images.every(i=>!i.hidden&&i.naturalWidth>0);
+  });
+ }finally{
+  await p.evaluate(src=>{staffPortraits['Robert Phiri']=src;renderTeamStaffTab();},originalRobertPortrait);
+ }
  const coachImage=staff.locator('.has-coach-profile .ti-staff-avatar img');
  await coachImage.waitFor({state:'visible',timeout:15000});
  await coachImage.evaluate(img=>img.decode());
