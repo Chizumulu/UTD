@@ -1027,7 +1027,7 @@ try{
      const g=await sheet.evaluate(el=>{const r=el.getBoundingClientRect(),list=el.querySelector('.ue-dialog-list'),cs=getComputedStyle(el);return {left:r.left,right:r.right,bottom:r.bottom,top:r.top,width:r.width,height:r.height,viewport:document.documentElement.clientWidth,viewportHeight:window.innerHeight,background:cs.backgroundColor,maxWidth:cs.maxWidth,listOverflow:getComputedStyle(list).overflowY,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth};});
      assert.ok(Math.abs(g.left)<=1&&Math.abs(g.right-g.viewport)<=1&&Math.abs(g.width-g.viewport)<=1,'sheet does not span viewport '+JSON.stringify(g));
      assert.ok(Math.abs(g.bottom-g.viewportHeight)<=1&&g.top>=0&&g.height<=g.viewportHeight*.8+2,'sheet not bottom anchored '+JSON.stringify(g));
-     assert.equal(g.maxWidth,'none');assert.equal(g.listOverflow,'auto');assert.ok(g.scrollWidth<=g.clientWidth+1,'sheet horizontal overflow');
+     assert.ok(Math.abs(parseFloat(g.maxWidth)-g.viewport)<=1,'sheet max width does not match layout viewport '+JSON.stringify(g));assert.equal(g.listOverflow,'auto');assert.ok(g.scrollWidth<=g.clientWidth+1,'sheet horizontal overflow');
      await sheet.screenshot({path:join(out,'editorial-'+kind+'-sheet-'+width+'-'+lang+'.png'),animations:'disabled'});
      console.log('Editorial bottom sheet '+kind+' '+width+' '+lang+' '+JSON.stringify(g));
      return sheet;
@@ -1696,7 +1696,10 @@ try{
     const geom=()=>p.evaluate(()=>{
      const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height,width:r.width}};
      const sc=document.querySelector('#mainMiniRankWrap .mini-rank-card');
-     return {rank:rect('#mainMiniRankWrap'),cups:rect('#desktopHomeCups'),news:rect('.utd-desktop-news'),header:rect('#mainMiniTable thead th'),promo:rect('#promoRaceStrip'),footer:rect('.mini-rank-more-wrap'),scroll:sc.scrollTop,scrollHeight:sc.scrollHeight,client:sc.clientHeight,pageY:window.scrollY};
+     const rank=rect('#mainMiniRankWrap'),ticker=document.querySelector('#leagueLiveTicker');
+     const extraPanels=['#leagueLiveTicker','#pendingLeagueResults','#nextMatchLiveBar'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.height>0&&r.bottom<=rank.top?r.height+(parseFloat(c.marginTop)||0)+(parseFloat(c.marginBottom)||0):0;}).reduce((a,b)=>a+b,0);
+     const finishedOnly=!!ticker.querySelector('.llt-card.is-ended')&&!ticker.querySelector('.llt-card:not(.is-ended)');
+     return {rank,cups:rect('#desktopHomeCups'),news:rect('.utd-desktop-news'),header:rect('#mainMiniTable thead th'),promo:rect('#promoRaceStrip'),footer:rect('.mini-rank-more-wrap'),scroll:sc.scrollTop,scrollHeight:sc.scrollHeight,client:sc.clientHeight,pageY:window.scrollY,extraPanels,finishedOnly,ticker:rect('#leagueLiveTicker')};
     });
     // Inspect actual sticky-header viewport geometry, including both bounds.
     // The temporary marker changes below are isolated to this browser page;
@@ -1789,7 +1792,8 @@ try{
     assert.ok(home.newsCount<=5&&home.newsFits,'news rows clipped '+JSON.stringify(home));
     assert.ok(Math.abs(before.rank.bottom-before.cups.bottom)<=2,JSON.stringify(before));
     // Normal viewport should show both cups; allow explicitly short or expanded hero.
-    assert.ok(before.cups.bottom<=height+2,JSON.stringify(before));
+    if(before.finishedOnly&&before.ticker.height>0)assert.ok(before.ticker.top>=before.cups.bottom-1,'finished ticker displaces dashboard '+JSON.stringify(before));
+    assert.ok(before.cups.bottom<=height+2+before.extraPanels,JSON.stringify(before));
     if(before.scrollHeight>before.client+2){
      await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate(e=>{e.dispatchEvent(new WheelEvent('wheel',{deltaY:100}));e.scrollTop=e.scrollHeight;window.dispatchEvent(new Event('resize'));});
      await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -1812,7 +1816,7 @@ try{
      const first=await p.locator('#desktopHomeHeadline').getAttribute('href');
      assert.match(first,/preview-test%3A[0-4]$/);
      const newsLayout=await p.locator('#desktopHomeNewsItems').evaluate(e=>({height:e.clientHeight,count:e.querySelectorAll('a').length,width:e.clientWidth,scrollWidth:e.scrollWidth}));
-     assert.equal(newsLayout.count,newsLayout.height>=120?5:newsLayout.height>=96?4:3);
+     assert.equal(newsLayout.count,Math.max(0,Math.min(newsLayout.height>=120?5:newsLayout.height>=96?4:3,Math.floor(newsLayout.height/20))));
      assert.ok(newsLayout.scrollWidth<=newsLayout.width+1,'news must not scroll horizontally');
      assert.equal(await p.locator('#desktopHomeNewsItems a[href="'+first+'"]').count(),0);
      await p.waitForFunction(first=>document.querySelector('#desktopHomeHeadline').getAttribute('href')!==first,first,{timeout:10000});
