@@ -23796,3 +23796,21 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
     border-radius: 0 0 10px 10px;
   }
 }
+
+/* PC live: both sides share the same identity and scorer rows, even when one side has no goals. */
+@media (min-width: 1200px) {
+  #nextMatchStrip.nms-live > .nmh-top {
+    grid-template-rows: 1fr 1fr auto;
+    row-gap: 3px;
+  }
+  #nextMatchStrip.nms-live > .nmh-top > .nmh-team {
+    grid-row: 1 / 4;
+    grid-template-rows: subgrid;
+    align-content: stretch;
+    align-self: stretch;
+    row-gap: 3px;
+  }
+  #nextMatchStrip.nms-live > .nmh-top > .nmh-team:first-child { grid-column: 1; }
+  #nextMatchStrip.nms-live > .nmh-top > .nmh-center { grid-column: 2; grid-row: 1 / 4; align-self: stretch; }
+  #nextMatchStrip.nms-live > .nmh-top > .nmh-team:last-child { grid-column: 3; }
+}
