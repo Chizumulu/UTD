@@ -1234,7 +1234,7 @@
     'Dedza Dynamos FC': './다이너모스.png',
     'MAFCO FC': './마프코.png',
     'Karonga United FC': './카롱가.png',
-    'Karonga Pirates FC': './karonga-pirates.webp',
+    'Karonga Pirates FC': './karonga-pirates-v2.webp',
     'Kamuzu Barracks FC': './카무주.png',
     'Creck SC': './크렉.png'
   };
