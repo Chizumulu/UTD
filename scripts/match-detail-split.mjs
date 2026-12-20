@@ -42,6 +42,20 @@ export async function splitMatchDetail(app){
     return '<div class="cup-detail-slot" aria-busy="true"></div>';
   }
 
+  function renderOptionalAnnouncedLineup(match, source, mineHome) {
+    if (typeof window.__utdMatchDetail?.layout === 'function' && clubDetailCssReady.has('matchdetail')) {
+      return renderAnnouncedMatchCenterLineup(match, source, mineHome);
+    }
+    const token = ++matchDetailLoadToken;
+    const complete = render => {
+      if (token !== matchDetailLoadToken || activeLinkedFixture !== match) return;
+      const slot = document.querySelector('#matchDetailBody .announced-detail-slot');
+      if (slot) slot.outerHTML = renderAnnouncedMatchCenterLineup(match, source, mineHome, render);
+    };
+    loadMatchDetailRenderers().then(() => complete(), error => complete(() => { throw error; }));
+    return '<div class="announced-detail-slot" aria-busy="true">' + announcedStartingXIHtml(source) + '</div>';
+  }
+
   function openMatchDetail(roundKey, weekNum) {
     returnToPlayerAfterMatch = null;
     const lineup = matchLineups[roundKey];
@@ -99,6 +113,7 @@ export async function splitMatchDetail(app){
     ++matchDetailLoadToken;
     document.getElementById('matchDetailBody')?.removeAttribute('aria-busy');`);
  replace('cupLineup = renderCupLineup(match, mineHome, played);','cupLineup = renderOptionalCupLineup(match, mineHome, played);');
+ replace('announcedLineupHtml = renderAnnouncedMatchCenterLineup(match, announcedSource, mineHome);','announcedLineupHtml = renderOptionalAnnouncedLineup(match, announcedSource, mineHome);');
  replace('  function openFriendlyLinkedFixture(m) {','  function openFriendlyLinkedFixture(m) {\n    ++matchDetailLoadToken;\n    document.getElementById("matchDetailBody")?.removeAttribute("aria-busy");');
  replace('  function renderLinkedFixtureSummary(liveRefresh = false) {','  function renderLinkedFixtureSummary(liveRefresh = false, friendlyLoadFailed = false) {');
  replace('    if (friendlyLineup && played && ownMatch) {',`    if (friendlyLineup && played && ownMatch && !friendlyLoadFailed &&
