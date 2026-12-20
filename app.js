@@ -26314,27 +26314,29 @@
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
   }
 
-  // 완료된 라운드 다음에 예정된 라운드의 첫 킥오프 날짜를 scheduledRounds에서 자동으로 찾습니다.
-  // (더 이상 NEXT_ROUND_START_DATE를 수동으로 갱신할 필요가 없습니다.)
-  function computeNextRoundStartDate() {
-    const completedRounds = sortedRoundKeys().length;
-    const nextKey = 'round' + (completedRounds + 1);
-    const nextRound = (scheduledRounds && scheduledRounds[nextKey]) || [];
-    const dates = nextRound
-      .filter(m => !m.byeKo && !m.byeEn && m.kickoffDate)
-      .map(m => m.kickoffDate)
-      .sort();
-    return dates[0] || null;
+  // 정상 리그 경기의 날짜만 기준으로, 방문자의 로컬 자정에 시작한 최신 주차를 표시합니다.
+  // 이전 주차의 미처리 결과나 연기/부전승/이전 자리표시자는 주차를 막거나 앞당기지 않습니다.
+  function computeCurrentSeasonWeek(completed, scheduled, today) {
+    const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const keys = new Set([...Object.keys(completed || {}), ...Object.keys(scheduled || {})]);
+    let latest = 0;
+    for (const key of keys) {
+      const position = /^round([1-9]\d*)$/.exec(key);
+      if (!position) continue;
+      const fixtures = [...((completed || {})[key] || []), ...((scheduled || {})[key] || [])];
+      if (fixtures.some(m => m && !m.byeKo && !m.byeEn && !m.postponed &&
+          !m.cancelled && !m.canceled && !m.movedToWeek &&
+          !['postponed', 'cancelled', 'canceled'].includes(m.status) &&
+          /^\d{4}-\d{2}-\d{2}$/.test(m.kickoffDate || '') && m.kickoffDate <= dateKey)) {
+        latest = Math.max(latest, Number(position[1]));
+      }
+    }
+    return latest;
   }
 
   function updateSeasonInfo() {
     const today = getLocalToday();
-    const nextRoundStartStr = computeNextRoundStartDate();
-    const nextRoundStart = nextRoundStartStr ? new Date(`${nextRoundStartStr}T00:00:00`) : null;
-
-    // 완료된 라운드 수를 기준 주차로 삼고, 다음 라운드 시작일이 지나면 주차를 하나 올립니다.
-    const completedRounds = sortedRoundKeys().length;
-    const week = (nextRoundStart && today >= nextRoundStart) ? completedRounds + 1 : completedRounds;
+    const week = computeCurrentSeasonWeek(roundsData, scheduledRounds, today);
 
     const weekEl = document.getElementById('weekLabel');
     const weekBadgeNumEl = document.getElementById('weekBadgeNum');
@@ -26352,6 +26354,18 @@
         ? `${today.getMonth() + 1}.${today.getDate()}`
         : today.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     }
+  }
+
+  // 새 경기일의 로컬 자정에 열린 화면도 갱신합니다. 백그라운드 복귀 시 재계산합니다.
+  let seasonInfoMidnightTimer;
+  function scheduleSeasonInfoMidnightRefresh() {
+    clearTimeout(seasonInfoMidnightTimer);
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    seasonInfoMidnightTimer = setTimeout(() => {
+      updateSeasonInfo();
+      scheduleSeasonInfoMidnightRefresh();
+    }, midnight.getTime() - now.getTime());
   }
 
   function equalizeTitleLines() {
@@ -27877,7 +27891,13 @@
 
     updateSeasonInfo();
     equalizeTitleLines();
-    setInterval(updateSeasonInfo, 60 * 60 * 1000); 
+    scheduleSeasonInfoMidnightRefresh();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        updateSeasonInfo();
+        scheduleSeasonInfoMidnightRefresh();
+      }
+    });
     setInterval(updateAllNextMatchCountdowns, 1000);
     window.addEventListener('resize', equalizeTitleLines);
 
