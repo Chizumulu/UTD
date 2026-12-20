@@ -23770,3 +23770,14 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   }
   #matchCenterView[data-tab="h2h"] #matchCompareBody .mc-compare-meet > .mc-prior-block { margin-top: 0; }
 }
+
+/* Shared player / coach profile friendly match switch */
+#playerProfileView .dpp-friendly-row{display:flex;justify-content:flex-end;align-items:center;padding:3px 18px;border-bottom:1px solid var(--color-border-chip)}
+#playerProfileView .dpp-friendly-toggle{display:inline-flex;align-items:center;gap:9px;min-height:44px;border:0;padding:4px 0;background:transparent;color:var(--color-text-secondary);font:inherit;font-size:var(--fs-sm);font-weight:750;cursor:pointer}
+#playerProfileView .dpp-friendly-toggle:focus-visible{outline:2px solid var(--color-brand-text);outline-offset:3px;border-radius:6px}
+#playerProfileView .dpp-friendly-track{position:relative;display:inline-block;width:38px;height:22px;flex:0 0 38px;border:1px solid var(--color-text-muted);border-radius:99px;background:var(--color-bg-btn-hover);box-sizing:border-box}
+#playerProfileView .dpp-friendly-track::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--color-text-muted)}
+#playerProfileView .dpp-friendly-toggle[aria-checked=true]{color:var(--color-brand-text)}
+#playerProfileView .dpp-friendly-toggle[aria-checked=true] .dpp-friendly-track{border-color:#1677c9;background:#1677c9}
+#playerProfileView .dpp-friendly-toggle[aria-checked=true] .dpp-friendly-track::after{left:19px;background:#fff}
+@media(max-width:600px){#playerProfileView .dpp-friendly-row{padding:0 10px}}
