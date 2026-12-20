@@ -59,12 +59,15 @@ async function check(page,tab){
    const cards=[...el.querySelectorAll('.pp-slot')].map(card=>card.getBoundingClientRect());
    const overlap=cards.some((a,i)=>cards.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1));
    const clipped=cards.some(c=>c.left<r.left-1||c.right>r.right+1||c.top<r.top-1||c.bottom>r.bottom+1);
-   return {width:r.width,height:r.height,within:r.left>=board.left-2&&r.right<=board.right+2,ratio:r.width/r.height,overlap,clipped};
+   const rowCenters=[...new Set(cards.map(c=>Math.round((c.top+c.bottom)/2)))].sort((a,b)=>a-b);
+   const rowGap=rowCenters.length>1?Math.min(...rowCenters.slice(1).map((y,i)=>y-rowCenters[i]))-Math.max(...cards.map(c=>c.height)):null;
+   return {width:r.width,height:r.height,within:r.left>=board.left-2&&r.right<=board.right+2,ratio:r.width/r.height,overlap,clipped,rows:rowCenters.length,rowGap};
   });
   assert.ok(pitch.width>0&&pitch.height>0&&pitch.within,'Lineup field clipped '+JSON.stringify(pitch));
   if(geometry.viewport>=721){
    assert.ok(Math.abs(pitch.ratio-1.2)<0.04,'Desktop pitch ratio changed '+JSON.stringify(pitch));
    assert.ok(!pitch.overlap&&!pitch.clipped,'Desktop player cards overlap or clip '+JSON.stringify(pitch));
+   if(pitch.rows===4)assert.ok(pitch.rowGap>=pitch.height*.02-1,'Four-row formations require visible separation for every competition '+JSON.stringify(pitch));
    const layout=await page.locator('#matchDetailBody .lineup-board').first().evaluate(board=>{
     const left=board.closest('.match-detail-left'),right=left.parentElement.querySelector('.match-detail-right');
     const b=board.getBoundingClientRect(),l=left.getBoundingClientRect(),r=right.getBoundingClientRect();
@@ -174,22 +177,43 @@ try{
   const official=await page.evaluate(()=>{
    const a=Object.values(announcedMatchLineups).find(x=>x.competition==='league'&&x.starters?.length===11&&x.fixtureId);
    if(!a)throw Error('Missing official league announcement fixture');
+   const player=(number,extra={})=>({number,...extra});
+   const captainOf=(starters,bench=[])=>withResolvedStartingCaptain({starters,bench}).starters.filter(p=>p.captain).map(p=>p.number);
+   const cases=[
+    [captainOf([player(15),player(3),player(22),player(4,{captain:true})]),[4]],
+    [captainOf([player(22),player(3),player(15)]),[15]],
+    [captainOf([player(22),player(3)],[player(15)]),[3]],
+    [captainOf([player(22),player(4)],[player(15),player(3)]),[22]],
+    [captainOf([player(4)],[player(15),player(3),player(22)]),[]],
+    [captainOf([player(15,{statKey:'F15'}),player(22)]),[22]]
+   ];
+   if(cases.some(([actual,expected])=>JSON.stringify(actual)!==JSON.stringify(expected)))throw Error('Captain fallback priority changed '+JSON.stringify(cases));
+   const original={starters:[player(15),player(4)]};
+   withResolvedStartingCaptain(original);
+   if(original.starters.some(p=>p.captain))throw Error('Captain resolver mutated source');
+
    const m=buildRoundMatches(a.round).find(x=>x.fixtureId===a.fixtureId);
    if(!m)throw Error('Official league fixture missing');
    const fixture={...m,roundKey:a.round,kickoffDate:a.date,homeScore:null,awayScore:null,postponed:false,forfeit:false,movedToWeek:null};
    if(leagueAnnouncedLineupForFixture({...fixture,fixtureId:'incorrect'},announcedMatchLineups))throw Error('Wrong fixture announcement leaked');
    if(leagueAnnouncedLineupForFixture({...fixture,postponed:true},announcedMatchLineups))throw Error('Postponed fixture announcement leaked');
    openLinkedFixture(fixture);
-   return {bench:a.bench?.length||0,formation:a.formation};
+   return {bench:a.bench?.length||0,formation:a.formation,captains:withResolvedStartingCaptain(a).starters.filter(p=>p.captain).map(p=>String(p.number))};
   });
   await page.locator('#matchDetailBody .official-match-lineup .lineup-board').waitFor();
   await check(page,'details');
   assert.equal(await page.locator('#matchDetailBody .official-match-lineup .pp-slot').count(),11,'Official starting XI missing');
+  const pitchCaptains=await page.locator('#matchDetailBody .official-match-lineup .pp-card:has(.pp-badge-c)').evaluateAll(cards=>cards.map(c=>c.dataset.playerNumber));
+  assert.deepEqual(pitchCaptains,official.captains,'Pitch must show explicit or resolved captain');
+
   assert.equal(await page.locator('#matchDetailBody .official-match-lineup .match-detail-right .nmp-chip').count(),official.bench);
   assert.ok((await page.locator('#matchDetailBody .official-match-lineup .lineup-formation-tag').textContent()).includes(official.formation));
   assert.equal(await page.evaluate(()=>currentMatchDetailLineup.subsIn.length+currentMatchDetailLineup.subsUnused.length),0,'Announced bench must not be recorded as appearances');
   await page.locator('#matchDetailBody .official-match-lineup [data-lineup-mode="list"]').click();
   assert.equal(await page.locator('#matchDetailBody .official-match-lineup .lineup-cell').count(),11,'List must include every announced position');
+  const listCaptains=await page.locator('#matchDetailBody .official-match-lineup .lineup-cell:has(.lineup-captain-tag) .lineup-squad-link').evaluateAll(cells=>cells.map(c=>c.dataset.playerNumber));
+  assert.deepEqual(listCaptains,official.captains,'List must show same captain as pitch');
+
   await page.locator('#matchDetailBody .official-match-lineup [data-lineup-mode="pitch"]').click();
   await page.locator('#matchCenterView .match-center-back').click();
   await page.locator('#matchCenterView').waitFor({state:'hidden'});
