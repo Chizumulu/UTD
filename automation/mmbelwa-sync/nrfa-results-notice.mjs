@@ -3,7 +3,7 @@
 import {canRecoverDate,validRecoveryClock} from '../cup-sync/delayed-fixture-recovery.mjs';
 import {buildTeamRegistry} from './team-registry.mjs';
 import {competitionGate} from './competition-gate.mjs';
-import {roundKey} from './strict-match.mjs';
+import {roundKey,indexFixtures} from './strict-match.mjs';
 import {parseMmbelwaDate} from './plan-changes.mjs';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 const norm=v=>String(v??'').normalize('NFKC').replace(/(\d)\uFE0F?\u20E3/g,'$1').replace(/[’']/g,'').replace(/[–—➖]/g,'-').replace(/[\u200b-\u200d\u2060\ufeff]/g,'').replace(/[*_]/g,'').trim();
@@ -80,6 +80,7 @@ export function reconcileNrfaNotice(source,item,{now=Date.now()}={}){
  if(!Array.isArray(matches)||matches.length!==preview.rows.length)return fail('notice_structured_count_mismatch');
  const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup'),registry=buildTeamRegistry();
  const fixtures=cup.rounds.flatMap(r=>(r.matches??[]).map(f=>({f,round:r.labelEn})));
+ const resolved=new Map(indexFixtures(cup,registry).map(f=>[f.id,f]));
  const used=new Set(),rows=[];
  for(const [index,m] of matches.entries()){
   if(!m||!['full_time','finished','ended'].includes(m.status)||competitionGate(item,m))return fail('notice_structured_status_or_competition');
@@ -91,7 +92,8 @@ export function reconcileNrfaNotice(source,item,{now=Date.now()}={}){
   });
   if(hits.length!==1||used.has(hits[0].fixtureId))return fail('notice_structured_pair_mismatch');
   const row=hits[0],{f,round}=fixtures.find(x=>x.f.id===row.fixtureId);
-  if(round!=='Round 1'||m.internalFixtureId&&m.internalFixtureId!==f.id||m.roundText&&roundKey(m.roundText)!==roundKey(round)||m.dateText&&parseMmbelwaDate(m.dateText,cup.year)!==row.date)return fail('notice_structured_identity_mismatch');
+  const registered=resolved.get(f.id);
+  if(!['r1','r2'].includes(roundKey(round))||!registered||registered.provisional||f.drawPending||!registered.homeId||!registered.awayId||m.internalFixtureId&&m.internalFixtureId!==f.id||m.roundText&&roundKey(m.roundText)!==roundKey(round)||m.dateText&&parseMmbelwaDate(m.dateText,cup.year)!==row.date)return fail('notice_structured_identity_mismatch');
   const at=Date.parse(item.sourceTimestamp??'');
   if(!Number.isFinite(at)||!/(?:Z|[+-]\d{2}:\d{2})$/.test(item.sourceTimestamp)||new Date(at+7200000).toISOString().slice(0,10)<row.date)return fail('notice_publication_date_unverified');
   const changedDate=f.date!==row.date;

@@ -8,6 +8,8 @@ on:
     paths:
       - '.github/workflows/mmbelwa-publish.yml'
       - 'automation/mmbelwa-sync/publish-results.mjs'
+      - 'automation/mmbelwa-sync/protected-sync.mjs'
+      - 'automation/cup-sync/final-score-recovery.mjs'
   workflow_run:
     workflows: ['Validate and deploy GitHub Pages', 'Live Match Notifications']
     types: [completed]
@@ -24,6 +26,7 @@ on:
     paths:
       - '.github/workflows/mmbelwa-publish.yml'
       - 'automation/mmbelwa-sync/**'
+      - 'automation/cup-sync/final-score-recovery.mjs'
 
 permissions:
   contents: read
@@ -63,7 +66,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - name: Check overdue club fixtures for recovery events
+      - name: Check all overdue confirmed cup fixtures for recovery events
         id: recovery
         if: github.event_name == 'workflow_run'
         run: node automation/cup-sync/final-score-recovery.mjs mmbelwaCup

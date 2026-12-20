@@ -3,6 +3,8 @@ import {readFileSync,appendFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {readSeoData} from '../../scripts/seo-pages.mjs';
 import {resolveCupParticipants} from './match-fixtures.mjs';
+import {indexFixtures} from '../mmbelwa-sync/strict-match.mjs';
+import {buildTeamRegistry} from '../mmbelwa-sync/team-registry.mjs';
 const HOUR=3600000;
 const club='chizumulu united';
 const team=x=>String(x??'').normalize('NFKC').trim().toLowerCase().replace(/\s+fc$/,'').replace(/\s+/g,' ');
@@ -18,9 +20,18 @@ export function pendingClubFinals(data,{now=Date.now(),competition}={}){
  const rows=[];
  for(const cup of data.cupTournaments??[]){
   if(!['faCup2627','mmbelwaCup'].includes(cup.id))continue;
-  // Only the FA production recovery entry point opts into other clubs.
+  // Both cup recovery entry points cover all resolved fixtures.
   // Resolve registered winner links first, never fabricate participants.
   const allFa=competition==='faCup2627'&&cup.id==='faCup2627';
+  const allMmbelwa=competition==='mmbelwaCup'&&cup.id==='mmbelwaCup';
+  if(allMmbelwa){
+   const registry=buildTeamRegistry();
+   for(const f of indexFixtures(cup,registry)){
+    if(f.provisional||f.fixture.drawPending||!f.homeId||!f.awayId||f.homeId===f.awayId)continue;
+    rows.push({...f.fixture,id:f.id,competition:cup.id,homeName:registry.byId.get(f.homeId).name,awayName:registry.byId.get(f.awayId).name});
+   }
+   continue;
+  }
   const view=allFa?resolveCupParticipants(cup):cup;
   for(const [ri,round] of (view.rounds??[]).entries())for(const [mi,f] of (round.matches??[]).entries()){
    if(allFa&&f.resultMatchBlocked)continue;
@@ -42,7 +53,7 @@ export function pendingClubFinals(data,{now=Date.now(),competition}={}){
  for(const xs of grouped.values()){
   if(xs.some(f=>{
    // A known FA qualifier without a score is still eligible for score recovery.
-   const winnerOnly=competition==='faCup2627'&&f.competition==='faCup2627'&&['home','away'].includes(f.winnerSide)&&f.homeScore==null&&f.awayScore==null&&f.pso==null;
+   const winnerOnly=['faCup2627','mmbelwaCup'].includes(competition)&&f.competition===competition&&['home','away'].includes(f.winnerSide)&&f.homeScore==null&&f.awayScore==null&&f.pso==null;
    const closed=/^(?:forfeit|postponed|cancelled|canceled|abandoned|awarded|walk[ _-]?over)$/i;
    if(f.forfeit||f.postponed||f.cancelled||f.canceled||closed.test(f.status??'')||closed.test(f.resultType??''))return true;
    return f.homeScore!=null||f.awayScore!=null||f.pso!=null||(!winnerOnly&&(f.winnerSide!=null||terminal.test(f.status??'')||terminal.test(f.resultType??'')));
@@ -50,7 +61,8 @@ export function pendingClubFinals(data,{now=Date.now(),competition}={}){
   const f=xs[0],k=kickoff(f.date,f.time);
   const h=team(f.homeName),a=team(f.awayName);
   const allFa=competition==='faCup2627'&&f.competition==='faCup2627';
-  if(!h||!a||h===a||(!allFa&&!([h,a].includes(club)))||/\bwinner\b|\btbd\b|\bbye\b/i.test(h+' '+a)||allFa&&/[\/]/.test(h+' '+a))continue;
+  const allMmbelwa=competition==='mmbelwaCup'&&f.competition==='mmbelwaCup';
+  if(!h||!a||h===a||(!allFa&&!allMmbelwa&&!([h,a].includes(club)))||/\bwinner\b|\btbd\b|\bbye\b/i.test(h+' '+a)||allFa&&/[\/]/.test(h+' '+a))continue;
   if(xs.some(x=>team(x.homeName)!==h||team(x.awayName)!==a||kickoff(x.date,x.time)!==k))continue;
   if(!Number.isFinite(k)||now-k<2*HOUR||now-k>48*HOUR)continue;
   out.push({competition:f.competition,id:f.id,kickoff:new Date(k).toISOString()});
