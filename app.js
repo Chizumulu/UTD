@@ -22385,6 +22385,11 @@
     showView('coach');
     if (!readChitekoFeed()) ensurePublicChitekoFeed();
   }
+  document.addEventListener('click',event=>{
+    const link=event.target.closest?.('[data-coach-link]');
+    if(!link||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();openCoachProfile();
+  });
   function backFromCoachProfile() {
     if (history.state?.coachOrigin && coachProfileOrigin) { history.back(); return; }
     currentTeamInfoKey = REPORT_TEAM_EN;
@@ -23722,6 +23727,9 @@
     const coachGroup = (typeof staffData !== 'undefined' ? staffData : []).find(g => g.roleEn === 'Head Coach');
     const coach = coachGroup && coachGroup.people && coachGroup.people[0];
     const coachName = coach ? escapeHtml(isKo ? coach.nameKo : coach.nameEn) : '';
+    const coachLink = coach?.nameEn === 'Mcfallen Mafuta';
+    const coachLinkAttrs = 'href="#/coach/mcfallen-mafuta" data-coach-link';
+    const coachNameHtml = coachLink ? '<a class="lineup-coach-link" '+coachLinkAttrs+'>'+coachName+'</a>' : coachName;
     const coachLabel = lineup.cupRecord
       ? (isKo ? '구단 감독' : 'Club head coach')
       : (isKo ? '감독' : 'Head Coach');
@@ -23731,7 +23739,7 @@
         ${logo ? `<img class="lineup-board-logo" src="${logo}" alt="" onerror="this.remove()">` : ''}
         <div class="lineup-board-team">
           <div class="lineup-board-name">${teamName}</div>
-          ${coachName ? `<div class="lineup-board-coach">${coachLabel} ${coachName}</div>` : ''}
+          ${coachName ? `<div class="lineup-board-coach">${coachLabel} ${coachNameHtml}</div>` : ''}
         </div>
         <div class="lineup-board-form">${String(lineup.formation || '').split('-').join(' · ')}</div>
       </div>`;
@@ -23742,7 +23750,7 @@
         <div class="lineup-side-top">
           ${logo ? `<img class="lineup-side-logo" src="${logo}" alt="" onerror="this.remove()">` : ''}
           <div class="lineup-side-team">${teamName}</div>
-          ${coachName ? `<div class="lineup-side-coach"><span>${coachLabel}</span><b>${coachName}</b><span class="lineup-side-coach-photo"><img src="./감독.png" alt="${coachName}" loading="lazy" onerror="this.parentNode.remove()"></span></div>` : ''}
+          ${coachName ? `<div class="lineup-side-coach"><span>${coachLabel}</span><b>${coachNameHtml}</b>${coachLink?`<a class="lineup-side-coach-photo lineup-coach-link" ${coachLinkAttrs}><img src="./감독.png" alt="${coachName}" loading="lazy" onerror="this.parentNode.remove()"></a>`:`<span class="lineup-side-coach-photo"><img src="./감독.png" alt="${coachName}" loading="lazy" onerror="this.parentNode.remove()"></span>`}</div>` : ''}
         </div>
         <div class="lineup-side-bench">
           <div class="lineup-side-title">${isKo ? '교체명단' : 'Substitutes'}</div>
@@ -27434,7 +27442,7 @@
           const id = m.homeEn + '|' + m.awayEn + '|' + m.kickoffDate;
           if (seen.has(id)) return;
           seen.add(id);
-          out.push({ m: m, ms: ms, pos: roundKeyPos(key) });
+          out.push({ m: m, ms: ms, pos: roundKeyPos(key), matchPath:m.fixtureId?leagueFixturePath(m.homeEn,m.awayEn,m.fixtureId):'' });
         });
       });
     });
@@ -27473,6 +27481,7 @@
               ms: ms || 0,
               pos: 0,
               cupPriority: priorities?.get(cm),
+              matchPath: chitekoConfirmedCupSide(cm.home)&&chitekoConfirmedCupSide(cm.away) ? cupMatchCenterPath(cup,r,cm) : '',
               cup: {
                 compKo: cup.chipKo || cup.nameKo || '컵대회',
                 compEn: String(cup.chipEn || cup.nameEn || 'Cup').replace(/^Presidential\s+/i, ''),
@@ -27500,7 +27509,7 @@
           kickoffDate: fm.date, kickoffTime: fm.time,
           homeScore: fm.homeScore, awayScore: fm.awayScore
         },
-        ms: ms || 0, pos: 0, friendly: true
+        ms: ms || 0, pos: 0, friendly: true, matchPath:fm.id?'friendly/match/'+encodeURIComponent(fm.id):''
       });
     }
     // 컵 경기가 리그 경기보다 위, 같은 종류끼리는 우리 경기 먼저, 그다음 킥오프 순
@@ -27735,6 +27744,62 @@
     return openChitekoNews();
   }
 
+  // Use canonical fixture identities, not free-text guesses, for every news link.
+  function resolveChitekoArticleMatch(story) {
+    if (!story || !['league','faCup2627','mmbelwaCup','friendly'].includes(story.competition)) return null;
+    const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    const teams = (Array.isArray(story.teams) ? story.teams : []).map(norm);
+    const pair = (a,b) => teams.length===2 && norm(a)!==norm(b) && teams.includes(norm(a)) && teams.includes(norm(b));
+    const date = typeof story.eventDate==='string' ? story.eventDate.slice(0,10) : '';
+    const explicit = [story.fixtureId,story.matchId,story.id].filter(id=>typeof id==='string');
+    let rows = [];
+    if (story.competition==='league') {
+      rows = allRoundKeysIncludingScheduled().flatMap(roundKey=>buildRoundMatches(roundKey)
+        .filter(m=>!m.isBye&&!m.movedToWeek&&m.fixtureId)
+        .map(m=>({id:m.fixtureId,home:m.homeEn,away:m.awayEn,homeKo:m.homeKo,awayKo:m.awayKo,date:m.kickoffDate,path:leagueFixturePath(m.homeEn,m.awayEn,m.fixtureId),score:[m.homeScore,m.awayScore],cancelled:m.cancelled||m.canceled})));
+    } else if (story.competition==='friendly') {
+      rows = clubFriendlyResults().filter(m=>m.id).map(m=>({id:m.id,home:m.home,away:m.away,homeKo:m.homeKo,awayKo:m.awayKo,date:m.date,path:'friendly/match/'+encodeURIComponent(m.id),score:[m.homeScore,m.awayScore],cancelled:m.cancelled||m.canceled}));
+    } else {
+      const cup=getDisplayCups().find(c=>c.id===story.competition);
+      if (cup) rows=(cup.rounds||[]).flatMap(r=>(r.matches||[]).map(m=>({id:m.id||m.fixtureId,home:m.home,away:m.away,homeKo:m.homeKo,awayKo:m.awayKo,date:m.date,path:cupMatchCenterPath(cup,r,m),score:[m.homeScore,m.awayScore],cancelled:m.cancelled||m.canceled})));
+    }
+    rows=rows.filter(m=>!m.cancelled&&chitekoConfirmedCupSide(m.home)&&chitekoConfirmedCupSide(m.away));
+    const byId=rows.filter(m=>m.id&&explicit.some(id=>id===m.id||id===story.competition+':'+m.id));
+    const found=byId.length?byId:/^\d{4}-\d{2}-\d{2}$/.test(date)?rows.filter(m=>m.date===date&&pair(m.home,m.away)):[];
+    return found.length===1 ? {...found[0],href:'#/'+found[0].path} : null;
+  }
+  window.UTDResolveNewsMatch=resolveChitekoArticleMatch;
+  // Normal clicks use existing in-app navigation so Back restores the prior view.
+  // Modified clicks retain the native anchor behavior (copy URL / open new tab).
+  window.UTDOpenContentLink = function(href) {
+    const path=String(href||'').replace(/^#\/?/,'');
+    if (path==='coach/mcfallen-mafuta') {openCoachProfile();return true;}
+    const parts=path.split('/').map(p=>{try{return decodeURIComponent(p);}catch{return p;}});
+    if (parts[0]==='match') {
+      const m=findLinkedFixture(parts.slice(1));
+      if(m){openLinkedFixture(m);return true;}
+    } else if(parts[0]==='friendly'&&parts[1]==='match') {
+      const m=clubFriendlyResults().find(m=>m.id===parts[2]);
+      if(m){openFriendlyLinkedFixture(m);return true;}
+    } else if(parts[0]==='cup'&&parts[2]==='match') {
+      const cup=getDisplayCups().find(c=>c.id===parts[1]);
+      if(cup){
+        const hits=(cup.rounds||[]).flatMap(r=>(r.matches||[]).filter(m=>cupMatchCenterPath(cup,r,m)===path).map(m=>({m,r})));
+        if(hits.length===1){openCupLinkedFixture(cup,hits[0].r,hits[0].m);return true;}
+      }
+    }
+    return false;
+  };
+  window.UTDOpenNewsArticleContentLink = async function(href,articleId) {
+    // Popup article fallback: put the article in history before leaving it.
+    if (currentView!=='news' && articleId) {
+      try {
+        const enter=await prepareChitekoHub({articleId});
+        if(enter?.())await Promise.resolve();
+      } catch {}
+    }
+    if(!window.UTDOpenContentLink(href))location.hash=href;
+  };
   function chitekoMatchdayRows(list, liveMatches = []) {
     const leagueLabel = it => [wkKo(it.pos), wkEn(it.pos, 'Week', ' ')];
     return list.map(it => {
@@ -27750,6 +27815,7 @@
         homeCrest:it.friendly?cupLogoSrc(m.homeEn):getTeamLogo(m.homeEn),awayCrest:it.friendly?cupLogoSrc(m.awayEn):getTeamLogo(m.awayEn),
         club:it.cupPriority===0||isMyTeamName(m.homeEn,m.homeKo)||isMyTeamName(m.awayEn,m.awayKo),
         cupPriority:it.cupPriority,
+        matchHref:it.matchPath&&(it.friendly||!it.cup||isMyTeamName(m.homeEn,m.homeKo)||isMyTeamName(m.awayEn,m.awayKo))?'#/'+it.matchPath:'',
         labelKo:label[0],labelEn:label[1],timeKo:cat&&kt?kt+' KST ('+cat+' CAT)':'시간 미정',
         timeEn:cat?cat+' CAT':'Time TBD',score:hasScore?[m.homeScore,m.awayScore]:liveScore||null,live:!!live&&!live.ended,
         winnerSide:m.winnerSide||null,forfeit:!!m.forfeit,pso:m.pso||null};

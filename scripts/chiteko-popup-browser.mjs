@@ -1309,6 +1309,47 @@ try{
   assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),article[language].title);
   await finish(s,'popup-only club names '+language);
  }
+ // Exact fixture links work in both popup and full article; no guessed IDs.
+ {
+  const fixture=Object.values(actual.roundsData).flat().find(m=>m.fixtureId&&!m.postponed&&!m.forfeit&&Number.isInteger(m.homeScore)&&Number.isInteger(m.awayScore));
+  assert.ok(fixture);
+  const article={...projection.articles[0],id:'league:'+fixture.fixtureId,competition:'league',teams:[fixture.homeEn,fixture.awayEn],eventDate:fixture.kickoffDate,
+    ko:{title:'확정 경기 결과',subtitle:'경기 소식',paragraphs:['맥감독은 경기 결과를 확인했다.']},
+    en:{title:'Confirmed match result',subtitle:'Match news',paragraphs:['Mcfallen Mafuta reviewed the result.']}};
+  const feed={...appPreview,preview:false,articles:[article],archive:[]};
+  const s=await appPage({feed,hash:'#/news/article/'+encodeURIComponent(article.id),width:390});
+  const {page,hub}=s;
+  const match=hub.locator('.ctn-detail-title a.ctn-inline-link');
+  await match.waitFor();
+  const href='#/match/id/'+encodeURIComponent(fixture.fixtureId);
+  assert.equal(await match.getAttribute('href'),href);
+  assert.equal(await page.evaluate(a=>window.UTDResolveNewsMatch({...a,id:'invalid',eventDate:'1900-01-01'}),article),null);
+  await match.click();
+  await page.locator('#matchCenterView').waitFor();
+  assert.equal(new URL(page.url()).hash,href);
+  await page.locator('#matchCenterView .match-center-back').click();
+  await hub.locator('.ctn-coach-link').waitFor();
+  await hub.locator('.ctn-coach-link').click();
+  await page.locator('#playerProfileView.is-coach-profile').waitFor();
+  assert.equal(new URL(page.url()).hash,'#/coach/mcfallen-mafuta');
+  await page.locator('[data-coach-back]').click();
+  await hub.locator('.ctn-detail-title').waitFor();
+  assert.equal(new URL(page.url()).hash,'#/news/article/'+encodeURIComponent(article.id));
+  await finish(s,'news fixture and coach deep links with return to article');
+ }
+ {
+  const s=await appPage({feed:{...appPreview,preview:false},notice:true,width:390,clockDate:'2026-12-02'});
+  const {page}=s,dialog=page.locator('.ctn-dialog');
+  await dialog.waitFor();
+  const match=dialog.locator('a.ctn-score-row.ctn-match-link').first();
+  await match.waitFor();
+  const href=await match.getAttribute('href');
+  await match.click();
+  await page.locator('#matchCenterView').waitFor();
+  assert.equal(new URL(page.url()).hash,href);
+  await dialog.waitFor({state:'hidden'});
+  await finish(s,'popup match row opens real fixture and dismisses dialog');
+ }
  for(const length of [8,23,100,1000]){
   const sample=projection.articles[0];
   const articles=Array.from({length},(_,i)=>({...sample,id:'scale:'+i,teams:[],links:[],ko:{...sample.ko,title:'기사 '+i},en:{...sample.en,title:'Story '+i+' · archiveitem'+i}}));
