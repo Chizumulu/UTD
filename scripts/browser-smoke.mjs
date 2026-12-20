@@ -1810,10 +1810,13 @@ try{
     await p.waitForTimeout(250);
    };
    try{
+    // This regression measures the scheduled cup summary, not the desktop live feed that replaces it during kick-off.
+    await p.clock.setFixedTime(new Date('2026-12-20T12:00:00+09:00'));
     const url=new URL(base.href);url.searchParams.set('lang',lang);
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
     await dismiss(p);
     await visible(p,mobile?'#nmCupPanel.nmc-dual:not(.nmc-live-feed)':'#desktopHomeCups .nmc-pc-item[data-cup="mmbelwaCup"]');
+    await p.waitForFunction(()=>{const panel=document.querySelector('#nmCupPanel');return panel?.classList.contains('nmc-dual')&&!panel.classList.contains('nmc-live-feed')&&panel.querySelectorAll(':scope > .nmc-sec').length===2;},{},{timeout:10000});
     await p.evaluate(async()=>{await document.fonts.ready;});
     // Check the abbreviation independently of the currently selected round.
     const abbreviations=await p.evaluate(()=>[nmcCompactOpponent('친테체 유나이티드'),nmcCompactOpponent('Chintheche United')]);
