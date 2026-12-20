@@ -449,9 +449,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <style id="utdEditorialBottomSheetStyles">
 /* Native dialog has a UA max-width smaller than the viewport; explicitly reset it on mobile. */
 @media(max-width:880px){
+ /* Clip accidental subpixel overflow without creating an extra scroll container. */
+ body{overflow-x:clip}
  .utd-editorial-inbox.ue-mobile-sheet[open]{
   position:fixed;inset:auto 0 0 0;margin:0;box-sizing:border-box;
-  width:100%;min-width:0;max-width:none;
+  width:100%;min-width:0;max-width:var(--ue-sheet-viewport,100%);
   height:auto;max-height:80vh;max-height:80dvh;
   border:0;border-radius:20px 20px 0 0;
   background:var(--color-surface,#fff);color:var(--color-text-darkest,#17251e);
@@ -605,6 +607,9 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  body.utd-wide-home #rankView>.home-matches-row:has(#homeRecentStrip .home-match-date:not(:last-child)) .home-match-date:last-child{grid-row:5}
  body.utd-wide-home #nmHero.nm-hero-live{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}
  body.utd-wide-home #nmHero #nmCupPanel:not(.nmc-live-feed){display:none!important}
+ /* Retain finished live cards for their existing window, below the dashboard.
+    Active or mixed live cards remain above the standings. */
+ body.utd-wide-home #leagueLiveTicker:has(.llt-card.is-ended):not(:has(.llt-card:not(.is-ended))){order:1}
  body.utd-wide-home #rankView>.home-matches-row{width:100%;margin:8px 0;gap:12px}
  body.utd-wide-home #rankView>.content-row{display:grid;grid-template-columns:minmax(0,52fr) minmax(0,48fr);gap:12px;align-items:stretch;min-height:0;height:var(--utd-home-lower-height,440px)}
  body.utd-wide-home #mainMiniRankWrap{min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -2684,7 +2689,10 @@ document.addEventListener('DOMContentLoaded',function () {
  document.body.append(dialog);
  let lastTrigger=null;
  dialog.addEventListener('close',()=>lastTrigger?.focus?.({preventScroll:true}));
- const open=(trigger)=>{lastTrigger=trigger;if(!dialog.open)dialog.showModal();render();};
+ const fitSheetViewport=()=>document.documentElement.style.setProperty('--ue-sheet-viewport',document.documentElement.clientWidth+'px');
+ const showSheet=sheet=>{fitSheetViewport();sheet.showModal();fitSheetViewport();};
+ window.addEventListener('resize',fitSheetViewport,{passive:true});
+ const open=(trigger)=>{lastTrigger=trigger;if(!dialog.open)showSheet(dialog);render();};
 
  const pcCount=pc.querySelector('.utd-pc-inbox-count');
  pc.addEventListener('click',()=>open(pc));
@@ -2704,7 +2712,7 @@ document.addEventListener('DOMContentLoaded',function () {
   const current=isLanguage?lang():(document.body.classList.contains('season-archive')?'25/26':'26/27');
   const h=make('h2','',heading);h.id='ueChooserTitle';chooser.setAttribute('aria-labelledby',h.id);
   const row=make('div','ue-dialog-top'),dismiss=btn('','×',()=>chooser.close());dismiss.setAttribute('aria-label',tr('닫기','Close','Tsekani'));row.append(h,dismiss);chooser.append(row);
-  const group=make('div','ue-dialog-list');for(const [label,act,code] of choices){const choice=btn('',label,()=>{chooser.close();act();});if(code)choice.setAttribute('aria-current',String(current===code));group.append(choice);}chooser.append(group);chooser.showModal();
+  const group=make('div','ue-dialog-list');for(const [label,act,code] of choices){const choice=btn('',label,()=>{chooser.close();act();});if(code)choice.setAttribute('aria-current',String(current===code));group.append(choice);}chooser.append(group);showSheet(chooser);
  }
  function switchLang(target){
   if(lang()===target)return;
@@ -3097,7 +3105,9 @@ document.addEventListener('DOMContentLoaded',function(){
   // Prefer readable rows to squeezing in another headline. Use the actual
   // remaining list height, accounting for zoom and the cup card allocation.
   // Featured headline is separate; the full feed is always accessible.
-  return news.clientHeight>=120?5:news.clientHeight>=96?4:3;
+  const minRow=innerHeight<=800?18:20;
+  const preferred=news.clientHeight>=120?5:news.clientHeight>=96?4:3;
+  return Math.max(0,Math.min(preferred,Math.floor(news.clientHeight/minRow)));
  }
  function renderList(){
   const list=rows.filter(a=>a.id!==shownId).slice(0,visibleNewsCount());
@@ -3273,7 +3283,7 @@ document.addEventListener('DOMContentLoaded',function(){
  new MutationObserver(sync).observe(rank,{attributes:true,attributeFilter:['style']});
  new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
  const resize=new ResizeObserver(requestSize);
- for(const e of [$('nmHero'),rank.querySelector(':scope > .home-matches-row'),promo,news,mini,rankTable])if(e)resize.observe(e);
+ for(const e of [$('nmHero'),$('leagueLiveTicker'),$('pendingLeagueResults'),rank.querySelector(':scope > .home-matches-row'),promo,news,mini,rankTable])if(e)resize.observe(e);
  mq.addEventListener?.('change',sync);reduced.addEventListener?.('change',schedule);
  window.addEventListener('resize',requestSize);window.addEventListener('focus',sync);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else sync();});
