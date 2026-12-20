@@ -1027,7 +1027,7 @@ try{
      const g=await sheet.evaluate(el=>{const r=el.getBoundingClientRect(),list=el.querySelector('.ue-dialog-list'),cs=getComputedStyle(el);return {left:r.left,right:r.right,bottom:r.bottom,top:r.top,width:r.width,height:r.height,viewport:document.documentElement.clientWidth,viewportHeight:window.innerHeight,background:cs.backgroundColor,maxWidth:cs.maxWidth,listOverflow:getComputedStyle(list).overflowY,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth};});
      assert.ok(Math.abs(g.left)<=1&&Math.abs(g.right-g.viewport)<=1&&Math.abs(g.width-g.viewport)<=1,'sheet does not span viewport '+JSON.stringify(g));
      assert.ok(Math.abs(g.bottom-g.viewportHeight)<=1&&g.top>=0&&g.height<=g.viewportHeight*.8+2,'sheet not bottom anchored '+JSON.stringify(g));
-     assert.equal(g.maxWidth,'none');assert.equal(g.listOverflow,'auto');assert.ok(g.scrollWidth<=g.clientWidth+1,'sheet horizontal overflow');
+     assert.ok(Math.abs(parseFloat(g.maxWidth)-g.viewport)<=1,'sheet max width does not match layout viewport '+JSON.stringify(g));assert.equal(g.listOverflow,'auto');assert.ok(g.scrollWidth<=g.clientWidth+1,'sheet horizontal overflow');
      await sheet.screenshot({path:join(out,'editorial-'+kind+'-sheet-'+width+'-'+lang+'.png'),animations:'disabled'});
      console.log('Editorial bottom sheet '+kind+' '+width+' '+lang+' '+JSON.stringify(g));
      return sheet;
