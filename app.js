@@ -5776,7 +5776,11 @@
     syncMatchPath();
   }
   function showMatchCenterDetail() {
-    if (currentView !== 'match') showView('match');
+    // A direct fixture-to-fixture navigation dismisses the previous match
+    // without changing currentView. Reopen the hidden container in that case.
+    if (currentView !== 'match' || document.getElementById('matchCenterView').style.display === 'none') {
+      showView('match');
+    }
     renderMatchCenterIdentity();
     setMatchCenterTab(matchCenterTab);
   }
@@ -28292,6 +28296,9 @@
 
     // 구단 정보 안에서 탭만 바뀐 경우는 뒤로가기 기록을 쌓지 않고 덮어씁니다.
     function sameBase(a, b) {
+      // In-app fixture changes share the entry that leads back to the list.
+      // Direct hash navigation and browser history are handled by applyRoute.
+      if (isMatchCenterPath(a) && isMatchCenterPath(b) && history.state?.matchOrigin) return true;
       if (a.split('?')[0] === b.split('?')[0] && (/^rounds(?:\/|\?|$)/.test(a) || isMatchCenterPath(a))) return true;
       const pa = a.split('/'), pb = b.split('/');
       if (pa[0] === pb[0] && (pa[0] === 'stats' || pa[0] === 'predict')) return true;
