@@ -76,9 +76,20 @@ const cupEvidence = vm.runInContext(`(() => {
   const karongaRows=getCups().find(c=>c.id==='faCup2627').rounds.flatMap(r=>r.matches);
   const playoff=karongaRows.find(m=>m.id==='north-playoff-2-karonga');
   const firstRound=karongaRows.find(m=>m.id==='north-r1-5');
+  const source=firstRound.winnerSource;
+  let obsolete;
+  try {
+    firstRound.winnerSource='User-confirmed winner (score unknown)';
+    obsolete=get();
+  } finally {
+    firstRound.winnerSource=source;
+  }
   const faEvidence=playoff.away==='Chandamale FC' && playoff.homeScore===0 &&
     playoff.awayScore===0 && playoff.pso==='5:3' && firstRound.winnerSide==='away' &&
-    /score unknown/i.test(firstRound.winnerSource) && actual.secondSample>=2;
+    firstRound.homeScore===0 && firstRound.awayScore===3 && /NRFA Round 1 full-time result/.test(source) &&
+    actual.officialSample===obsolete.officialSample &&
+    actual.scoredSample===obsolete.scoredSample+1 &&
+    actual.outcomeOnlySample===obsolete.outcomeOnlySample-1;
   const league=get('Mafu Stars FC');
   const reverse=predictCupMatchWithFriendlyEvidence(opponent,own,true,'2026-12-27',cutoff);
   const fixture={id:'audit-cup-result',home:own,away:opponent,date:'2026-12-14',homeScore:2,awayScore:2,pso:'5:4'};
