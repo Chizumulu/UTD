@@ -1120,7 +1120,7 @@ try{
     const fetchPage=window.fetch.bind(window);
     window.fetch=(url,options)=>{
      const path=typeof url==='string'?new URL(url,location.href).pathname:'';
-     if(path==='/api/push/config')return Promise.resolve(state==='error'
+     if(path==='/api/push/config')return Promise.resolve(state==='error'&&!window.__utdPushRecovered
       ?Response.json({error:'Test service unavailable'},{status:503})
       :Response.json({publicKey:'AQID'}));
      if(path==='/api/push/subscriptions/status')return Promise.resolve(Response.json({
@@ -1157,14 +1157,14 @@ try{
      on:{ko:'경기 알림 켜짐'},
      paused:{en:'Match alerts paused'},
      blocked:{ny:'Zaletsedwa mu zokonda za msakatuli'},
-     error:{en:'Push server unavailable'},
+     error:{en:'Retry alerts'},
      unsupported:{ny:'Zidziwitso za masewera sizikupezeka'}
     };
     const alertLabel=labelByState[alertState][lang];
     await p.waitForFunction(label=>document.getElementById('pushAlertLbl').textContent===label,alertLabel);
     const subscribed=alertState==='on'||alertState==='paused';
     assert.equal(await alerts.getAttribute('aria-pressed'),String(subscribed));
-    assert.equal(await alerts.isDisabled(),['blocked','error','unsupported'].includes(alertState));
+    assert.equal(await alerts.isDisabled(),['blocked','unsupported'].includes(alertState));
     assert.equal(await language.innerText(),({ko:'언어 설정',en:'Language settings',ny:'Zokonda za chinenero'})[lang]);
     const fixedBoxes=async()=>Promise.all([tabs,settings,language,theme,alerts].map(locator=>locator.boundingBox()));
     const [tabBox,footerBox,...buttons]=await fixedBoxes();
@@ -1204,9 +1204,17 @@ try{
     assert.equal(await theme.getAttribute('aria-pressed'),'false');
     assert.equal(await p.locator('html').getAttribute('data-theme'),null);
     if(!await alerts.isDisabled()){
+     if(alertState==='error'){
+      assert.equal(await alerts.getAttribute('title'),'Test service unavailable');
+      await p.evaluate(()=>{window.__utdPushRecovered=true;});
+     }
      await alerts.click();
      const alertDialog=p.locator(subscribed?'#disableMatchAlertsDialog':'#enableMatchAlertsDialog');
      await alertDialog.waitFor({state:'visible'});
+     if(alertState==='error'){
+      assert.equal(await alerts.getAttribute('title'),'');
+      assert.equal(await alerts.locator('#pushAlertLbl').textContent(),'Match alerts');
+     }
      await p.keyboard.press('Escape');await alertDialog.waitFor({state:'hidden'});
     }
     assert.equal(await install.isVisible(),false);
