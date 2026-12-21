@@ -2597,6 +2597,38 @@ try{
     assert.equal(await p.locator('#tcSelectB').inputValue(),mine);
     await verifyRecord(expected);
     await p.locator('#tcSwapBtn').click();
+    // Team Compare renders the same record markup outside #matchCompareBody.
+    // Check geometry as well as totals: an unstyled crest can fill the card.
+    const chipolopolo=audit.histories.find(r=>r.key==='Chipolopolo Boys FC');
+    assert.ok(chipolopolo,'Chipolopolo history missing');
+    await p.locator('#tcSelectB').selectOption(chipolopolo.key);
+    await verifyRecord(chipolopolo);
+    const recordLines=card.locator('.mc-prior-list .mc-record-line');
+    await recordLines.first().scrollIntoViewIfNeeded();
+    await p.evaluate(()=>document.fonts.ready);
+    const records=await recordLines.evaluateAll(lines=>lines.map(line=>{
+     const box=line.getBoundingClientRect();
+     const score=line.querySelector('.mc-record-score').getBoundingClientRect();
+     const teams=[...line.querySelectorAll('.mc-record-team')].map(t=>t.getBoundingClientRect());
+     return {
+      centered:Math.abs(score.left+score.width/2-box.left-box.width/2)<1.5,
+      aligned:teams.length===2&&teams.every(t=>Math.abs(t.top+t.height/2-score.top-score.height/2)<1.5),
+      fits:line.scrollWidth<=line.clientWidth+1&&teams[0].right<=score.left+1&&teams[1].left>=score.right-1,
+      crests:[...line.querySelectorAll('.mc-record-crest')].map(img=>{
+       const {width,height}=img.getBoundingClientRect();
+       return {width,height,fit:getComputedStyle(img).objectFit};
+      })
+     };
+    }));
+    assert.equal(records[0].crests.length,2,'both league crests should be present');
+    const crestSize=mobile?16:20;
+    for(const row of records){
+     assert.ok(row.centered&&row.aligned&&row.fits,label+' result row alignment '+JSON.stringify(row));
+     for(const img of row.crests)assert.deepEqual(img,{width:crestSize,height:crestSize,fit:'contain'},label+' history crest');
+    }
+    assert.ok(await card.locator('.mc-record-wdl-bar').isVisible(),'missing head-to-head bar');
+    await card.screenshot({path:join(out,'h2h-chipolopolo-'+label+'.png'),animations:'disabled'});
+    await p.locator('#tcSelectB').selectOption(mafu);
     // Exercise the actual rendered list and totals for every tracked opponent
     // in addition to all 105 pairs being checked inside the browser.
     let rendered=1;
