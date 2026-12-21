@@ -5776,7 +5776,11 @@
     syncMatchPath();
   }
   function showMatchCenterDetail() {
-    if (currentView !== 'match') showView('match');
+    // A direct fixture-to-fixture navigation dismisses the previous match
+    // without changing currentView. Reopen the hidden container in that case.
+    if (currentView !== 'match' || document.getElementById('matchCenterView').style.display === 'none') {
+      showView('match');
+    }
     renderMatchCenterIdentity();
     setMatchCenterTab(matchCenterTab);
   }

@@ -1281,6 +1281,54 @@ try{
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
   }finally{await ctx.close();}
  });
+ // Reuse the same document: a reload would hide the match-to-match routing bug.
+ if(base.hostname==='127.0.0.1')for(const width of [390,1440]){
+  await run('Match centre direct navigation and history '+width,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<881,hasTouch:width<881,serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage(),faults=[];
+   p.on('pageerror',e=>faults.push(e.message));
+   const league='#/match/id/utd-2026.ekwendeni-fc.chizumulu-united-fc';
+   const steps=[
+    [league+'?tab=compare','에크웬데니','compare'],
+    ['#/match/id/utd-2026.chizumulu-united-fc.chipolopolo-boys-fc','치폴로폴로','details'],
+    ['#/cup/faCup2627/match/north-r2-4?tab=compare','카롱가','compare'],
+    ['#/cup/mmbelwaCup/match/mmbelwa-r1-14?tab=h2h','친테체','h2h'],
+    ['#/friendly/match/friendly-2026-12-13-masamba','마삼바','details'],
+    [league,'에크웬데니','details'],
+    [league+'?tab=h2h','에크웬데니','h2h']
+   ];
+   async function check([hash,opponent,tab]){
+    await p.waitForFunction(({hash,opponent,tab})=>{
+     const view=document.getElementById('matchCenterView');
+     const panel=document.getElementById(tab==='details'?'matchDetailBody':'matchCompareBody');
+     return location.hash===hash && view?.offsetHeight>0 &&
+      view.querySelector('[data-match-center-tab][aria-selected="true"]')?.dataset.matchCenterTab===tab &&
+      view.querySelector('#matchCenterIdentity .fixture-info-hero')?.textContent.includes(opponent) &&
+      panel?.offsetHeight>0 && panel.textContent.trim().length>0 &&
+      panel.getAttribute('aria-busy')!=='true' && panel.dataset.matchCompareLoad!=='error';
+    },{hash,opponent,tab},{timeout:15000});
+   }
+   try{
+    await p.goto(new URL('?lang=ko'+steps[0][0],base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await check(steps[0]);
+    for(const step of steps.slice(1)){
+     await p.evaluate(hash=>{location.hash=hash},step[0]);
+     await check(step);
+    }
+    for(const step of steps.slice(0,-1).reverse()){
+     await p.goBack();
+     await check(step);
+    }
+    for(const step of steps.slice(1)){
+     await p.goForward();
+     await check(step);
+    }
+    assert.deepEqual(faults,[]);
+   }finally{await ctx.close()}
+  });
+ }
  // A cold push-link entry opens the registered cup fixture in the existing detail dialog.
  if(base.hostname==='127.0.0.1')for(const [width,cup,id] of [
   [390,'mmbelwaCup','mmbelwa-r1-14'],[1440,'faCup2627','north-r1-4']
