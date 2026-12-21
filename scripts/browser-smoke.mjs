@@ -1308,6 +1308,15 @@ try{
       panel?.offsetHeight>0 && panel.textContent.trim().length>0 &&
       panel.getAttribute('aria-busy')!=='true' && panel.dataset.matchCompareLoad!=='error';
     },{hash,opponent,tab},{timeout:15000});
+    if(opponent==='마삼바'){
+     const crest=p.locator('#matchCenterIdentity .fixture-info-home .fixture-info-crest');
+     assert.equal(await crest.count(),1);
+     if(await crest.evaluate(el=>el.tagName!=='IMG')){
+      assert.equal(await crest.textContent(),'');
+      assert.equal(await crest.evaluate(el=>getComputedStyle(el).visibility),'hidden');
+     }
+     assert.equal(await p.locator('#matchCenterIdentity .fixture-info-away img.fixture-info-crest').isVisible(),true);
+    }
    }
    try{
     await p.goto(new URL('?lang=ko'+steps[0][0],base).href,{waitUntil:'domcontentloaded',timeout:45000});
