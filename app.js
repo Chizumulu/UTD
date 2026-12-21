@@ -1238,6 +1238,12 @@
     'Kamuzu Barracks FC': './카무주.png',
     'Creck SC': './크렉.png'
   };
+  // 공식 로고가 없는 마삼바는 이니셜이나 임시 배지 없이 정렬 공간만 유지합니다.
+  function blankCrestSlot(nameEn, classes) {
+    if (!/^Masamba Asiyana(?: FC)?$/i.test(String(nameEn || '').trim())) return '';
+    return `<span class="${classes}" aria-hidden="true" style="visibility:hidden"></span>`;
+  }
+
   function cupLogoSrc(nameEn) {
     const t = leagueData.find(function (x) { return x.nameEn === nameEn; });
     if (t && t.logoSrc) return t.logoSrc;
@@ -1409,7 +1415,7 @@
       if (isMine) return '<img class="rmd-logo" src="./dd.svg" alt="Chizumulu United FC">';
       const lsrc = cupLogoSrc(en);
       if (lsrc) return '<img class="rmd-logo" src="' + cupEsc(lsrc) + '" alt="' + cupEsc(en) + '">';
-      return '<span class="rmd-logo cup-logo-fb" aria-hidden="true">' + cupEsc(String(full || en || '?').trim().charAt(0).toUpperCase()) + '</span>';
+      return blankCrestSlot(en, 'rmd-logo cup-logo-fb') || '<span class="rmd-logo cup-logo-fb" aria-hidden="true">' + cupEsc(String(full || en || '?').trim().charAt(0).toUpperCase()) + '</span>';
     };
     const iAmHome = isMyTeamName(m.home, m.homeKo);
     const played = Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore);
@@ -1616,7 +1622,7 @@
     const team = leagueData.find(t => t.nameEn === nameEn);
     const name = cupEsc(ko ? (nameKo || team?.nameKo || nameEn) : nameEn);
     const lsrc = cupLogoSrc(nameEn);
-    const logo = lsrc ? '<img src="' + cupEsc(lsrc) + '" alt="">' : '<i class="cup-br-dot"></i>';
+    const logo = lsrc ? '<img src="' + cupEsc(lsrc) + '" alt="">' : blankCrestSlot(nameEn, 'cup-br-dot') || '<i class="cup-br-dot"></i>';
     const mine = isMyTeamName(nameEn, nameKo) ? ' is-mine' : '';
     const tier = tiers.get(nameEn);
     const badge = tier ? `<span class="cup-br-tier${tier.district ? ' is-district' : ''}" title="${cupEsc(tier.title || tier.label)}">${cupEsc(tier.label)}</span>` : '';
@@ -2025,7 +2031,7 @@
         '<div class="cup-rq-grid">' + list.map(function (e) {
           const t = leagueData.find(function (x) { return x.nameEn === e.en; });
           const lg = e.logo || cupLogoSrc(e.en);
-          return '<div class="cup-rq-team' + (Number.isInteger(e.rank) ? ' has-rank' : '') + '">' + cupRankBadge(e.rank, ko, lgKo, lgEn) + (lg ? '<img src="' + cupEsc(lg) + '" alt="">' : '<span class="cup-rq-ph" aria-hidden="true"></span>') +
+          return '<div class="cup-rq-team' + (Number.isInteger(e.rank) ? ' has-rank' : '') + '">' + cupRankBadge(e.rank, ko, lgKo, lgEn) + (lg ? '<img src="' + cupEsc(lg) + '" alt="">' : blankCrestSlot(e.en, 'cup-rq-ph') || '<span class="cup-rq-ph" aria-hidden="true"></span>') +
             '<span class="cup-rq-tname">' + cupEsc(ko ? (e.ko || e.en) : e.en) + '</span></div>';
         }).join('') + '</div>' +
         (asOf ? '<p class="cup-rq-note">' + (ko ? '순위는 ' + cupEsc(lgKo || '리그') + ' 기준이에요 (' + cupEsc(asOf.replace(/-/g, '.')) + ' 현재).' : 'Ranks are from the ' + cupEsc(lgEn || 'league') + ' (as of ' + cupEsc(asOf) + ').') + '</p>' : '') + '</section>';
@@ -2064,7 +2070,7 @@
             const lg = e.logo || cupLogoSrc(e.en);
             const sub = ko ? e.subKo : e.subEn;
             const rk = Number.isInteger(e.rank) ? e.rank : (divRanks ? divRanks.get(e.en) : undefined);
-            return '<div class="cup-rq-team' + (Number.isInteger(rk) ? ' has-rank' : '') + '">' + cupRankBadge(rk, ko, divRanks ? '내셔널 디비전' : name, divRanks ? 'National Division' : name) + (lg ? '<img src="' + cupEsc(lg) + '" alt="">' : '<span class="cup-rq-ph" aria-hidden="true"></span>') +
+            return '<div class="cup-rq-team' + (Number.isInteger(rk) ? ' has-rank' : '') + '">' + cupRankBadge(rk, ko, divRanks ? '내셔널 디비전' : name, divRanks ? 'National Division' : name) + (lg ? '<img src="' + cupEsc(lg) + '" alt="">' : blankCrestSlot(e.en, 'cup-rq-ph') || '<span class="cup-rq-ph" aria-hidden="true"></span>') +
               '<span class="cup-rq-tname">' + cupEsc(ko ? (e.ko || e.en) : e.en) + (sub ? '<small>' + cupEsc(sub) + '</small>' : '') +
               (e.cluster ? '<small class="cup-rq-cluster">' + (ko ? '클러스터 ' : 'Cluster ') + cupEsc(e.cluster) + (Number.isInteger(e.clusterRank) ? ' · ' + (ko ? e.clusterRank + '위' : '#' + e.clusterRank) : '') + '</small>' : '') + '</span></div>';
           }).join('') + '</div>' +
@@ -4952,7 +4958,7 @@
         </div>`;
     const oppTeamHtml = `
         <div class="nmh-team${kitCls(kit && kit.opp)}"${kitAttr(kit && kit.opp)}>
-          ${nmx.oppLogo ? `<img class="team-logo nmh-crest opp-logo" data-en-name="${nmx.oppEn}" data-ko-name="${nmx.oppKo}" title="${oppNameFull}" src="${nmx.oppLogo}" alt="${nmx.oppEn}">` : `<span class="team-logo nmh-crest opp-logo nmh-crest-fallback" title="${oppNameFull}">${String(nmx.oppEn || '?').trim().charAt(0).toUpperCase()}</span>`}
+          ${nmx.oppLogo ? `<img class="team-logo nmh-crest opp-logo" data-en-name="${nmx.oppEn}" data-ko-name="${nmx.oppKo}" title="${oppNameFull}" src="${nmx.oppLogo}" alt="${nmx.oppEn}">` : blankCrestSlot(nmx.oppEn, 'team-logo nmh-crest opp-logo nmh-crest-fallback') || `<span class="team-logo nmh-crest opp-logo nmh-crest-fallback" title="${oppNameFull}">${String(nmx.oppEn || '?').trim().charAt(0).toUpperCase()}</span>`}
           <span title="${oppNameFull}">${nmNameHtml(oppNameFull)}</span>
           ${oppRankTxt ? `<span class="nms-opp-rank">${nmsRankTypographyHtml(oppRankTxt)}</span>` : ''}
         </div>`;
@@ -5593,7 +5599,7 @@
     const crest = (nameEn, name) => {
       const logo = cup || friendly ? cupLogoSrc(nameEn) : getTeamLogo(nameEn);
       return logo ? `<img class="team-logo fixture-info-crest" src="${escapeHtml(logo)}" data-en-name="${escapeHtml(nameEn)}" alt="" decoding="async">`
-        : `<span class="fixture-info-crest fixture-info-crest-fallback" aria-hidden="true">${escapeHtml(String(name || '?').trim().charAt(0) || '?')}</span>`;
+        : blankCrestSlot(nameEn, 'fixture-info-crest fixture-info-crest-fallback') || `<span class="fixture-info-crest fixture-info-crest-fallback" aria-hidden="true">${escapeHtml(String(name || '?').trim().charAt(0) || '?')}</span>`;
     };
     const teamPanel = ([nameEn, name], side) => `<div class="fixture-info-side fixture-info-${side}">
       ${crest(nameEn, name)}<span class="fixture-info-side-name">${escapeHtml(name)}</span>
@@ -6892,7 +6898,7 @@
           : '';
         return `
           <div class="home-match-item${openAttrs}">
-            ${m.oppLogo ? `<img class="team-logo home-match-crest" src="${m.oppLogo}" alt="${escapeHtml(m.oppEn)}" title="${escapeHtml(oppName)}">` : `<span class="team-logo home-match-crest crest-fallback" aria-hidden="true">${escapeHtml(String(oppName || '?').charAt(0))}</span>`}
+            ${m.oppLogo ? `<img class="team-logo home-match-crest" src="${m.oppLogo}" alt="${escapeHtml(m.oppEn)}" title="${escapeHtml(oppName)}">` : blankCrestSlot(m.oppEn, 'team-logo home-match-crest crest-fallback') || `<span class="team-logo home-match-crest crest-fallback" aria-hidden="true">${escapeHtml(String(oppName || '?').charAt(0))}</span>`}
             <span class="home-match-name" title="${escapeHtml(oppName)}">${escapeHtml(oppName)}</span>
             <span class="home-match-score">${scoreText}</span>
             <span class="home-match-result ${resultClass}">${resultLabel}</span>
@@ -6959,7 +6965,7 @@
         }
         return `
           <div class="home-match-item${openAttrs}">
-            ${m.oppLogo ? `<img class="team-logo home-match-crest" src="${m.oppLogo}" alt="${m.oppEn}" title="${oppName}">` : `<span class="team-logo home-match-crest crest-fallback" title="${oppName}">${String(m.oppEn || '?').trim().charAt(0).toUpperCase()}</span>`}
+            ${m.oppLogo ? `<img class="team-logo home-match-crest" src="${m.oppLogo}" alt="${m.oppEn}" title="${oppName}">` : blankCrestSlot(m.oppEn, 'team-logo home-match-crest crest-fallback') || `<span class="team-logo home-match-crest crest-fallback" title="${oppName}">${String(m.oppEn || '?').trim().charAt(0).toUpperCase()}</span>`}
             <span class="home-match-name" title="${oppName}">${oppName}</span>
             <span class="home-match-badges">${haBadgeHtml}<span class="home-match-comp ${compClass}">${compLabel}</span></span>
             <span class="home-match-date">${weekTxt}</span>
@@ -9427,7 +9433,7 @@
       const gdClass = rec.goalDiff > 0 ? 'gd-pos' : (rec.goalDiff < 0 ? 'gd-neg' : 'gd-zero');
       const logoImg = rec.logoSrc
         ? `<img class="team-logo team-logo-sm" src="${escapeHtml(rec.logoSrc)}" data-en-name="${escapeHtml(rec.nameEn)}" alt="${escapeHtml(rec.nameEn)}">`
-        : `<span class="ti-h2h-noimg">${escapeHtml((rec.nameKo || rec.nameEn || '?').charAt(0))}</span>`;
+        : blankCrestSlot(rec.nameEn, 'ti-h2h-noimg') || `<span class="ti-h2h-noimg">${escapeHtml((rec.nameKo || rec.nameEn || '?').charAt(0))}</span>`;
       const playedLabel = isKorean ? `${rec.played}경기` : `${rec.played} PLD`;
 
       return `
@@ -24578,7 +24584,7 @@
     const crest = (nameEn, name) => {
       const logo = cup || friendly ? cupLogoSrc(nameEn) : getTeamLogo(nameEn);
       return logo ? `<img class="team-logo fixture-info-crest" src="${escapeHtml(logo)}" data-en-name="${escapeHtml(nameEn)}" alt="" decoding="async">`
-        : `<span class="fixture-info-crest fixture-info-crest-fallback" aria-hidden="true">${escapeHtml(String(name || '?').trim().charAt(0) || '?')}</span>`;
+        : blankCrestSlot(nameEn, 'fixture-info-crest fixture-info-crest-fallback') || `<span class="fixture-info-crest fixture-info-crest-fallback" aria-hidden="true">${escapeHtml(String(name || '?').trim().charAt(0) || '?')}</span>`;
     };
     const friendlySource = friendly && match.startingXISource?.sameStartersConfirmed && Array.isArray(match.startingXISource.starters) && match.startingXISource.starters.length === 11 ? match.startingXISource : null;
     const friendlyLineup = friendlySource ? {
