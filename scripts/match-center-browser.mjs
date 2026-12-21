@@ -313,6 +313,7 @@ try{
   for(const v of videos)assert.equal(v.matches.length,1,'Ambiguous recorded highlight: '+v.roundKey);
   const video=videos.find(v=>/[?&](t|start)=/.test(v.url)) || videos[0];
   const expected=await page.evaluate(v=>matchCenterHighlightSource(v.url),video);
+  const beforeVideo=page.url();
   await page.evaluate(m=>openLinkedFixture(m),video.matches[0]);
   await check(page,'details');
   const highlight=page.locator('#matchCenterHighlight');
@@ -352,6 +353,7 @@ try{
   await check(page,'details');assert.equal(await highlight.isVisible(),false,'Other clubs must not show Chizumulu videos');
   await page.locator('#matchCenterView .match-center-back').click();
   await page.locator('#matchCenterView').waitFor({state:'hidden'});
+  await page.waitForURL(beforeVideo,{timeout:10000});
   assert.deepEqual(errors,[]);console.log('PASS',profile.width,profile.lang,profile.theme);
   await context.close();
  }
