@@ -19280,6 +19280,9 @@ tr.my-team td.team::after,
     font-weight: 700;
     line-height: 1;
   }
+  .nmc-dual .nmc-sec .nmc-body { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 4px; }
+  .nmc-dual .nmc-next-fixture { grid-column: 1 / -1; }
+  .nmc-dual .nmc-sec .nmc-head { padding-right: 5px; }
   .nmc-state-mobile.nmc-state-live { background: var(--color-red); color: #fff; }
 }
 .nmc-btn { flex: none; border: 0; cursor: pointer; padding: 3px 10px; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 600;

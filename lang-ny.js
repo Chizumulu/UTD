@@ -388,6 +388,11 @@
       'Match alerts paused': 'Zidziwitso za masewera zaimitsidwa kaye',
       'Match alerts unavailable': 'Zidziwitso za masewera sizikupezeka',
       'Push server unavailable': 'Seva ya zidziwitso sikupezeka',
+      'Retry alerts': 'Yesaninso zidziwitso', 'Repair alerts': 'Konzani zidziwitso',
+      'Repair match alerts': 'Konzani zidziwitso za masewera', 'Re-register': 'Lembetsaninso',
+      'This device’s push address was rejected. Replace the current subscription? Registration may fail in unsupported browsers.':
+        'Adiresi ya zidziwitso za chipangizochi yakanidwa. Kodi mukufuna kulembetsanso? Masakatuli ena sangavomereze izi.',
+      'Next league fixture': 'Masewera otsatira a ligi', 'No confirmed fixture': 'Palibe masewera otsimikizika',
       'Blocked in browser settings': 'Zaletsedwa mu zokonda za msakatuli',
       'Faster access, works like an app': 'Kutsegula mwachangu, imagwira ngati app', 'Install': 'Ikani',
       'Tap the': 'Dinani batani la', 'button in Safari': 'mu Safari', 'Scroll down and tap': 'Tsikani pansi ndikudina',

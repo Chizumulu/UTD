@@ -12,6 +12,8 @@
   var preferencesRequest = 0;
   var preferenceSubscription = null;
   var deviceTestInFlight = false;
+  var rejectedSubscription = null;
+  var replacingSubscription = false;
 
   function isKoreanUi() {
     if (typeof isKorean === "boolean") return isKorean;
@@ -55,8 +57,11 @@
   }
 
   async function getConfig() {
-    if (!cachedConfig) cachedConfig = await api("/api/push/config", { method: "GET" });
-    if (!cachedConfig || !cachedConfig.publicKey) throw new Error("Push server did not return a VAPID public key.");
+    if (!cachedConfig) {
+      var config = await api("/api/push/config", { method: "GET" });
+      if (!config || !config.publicKey) throw new Error("Push server did not return a VAPID public key.");
+      cachedConfig = config;
+    }
     return cachedConfig;
   }
 
@@ -137,7 +142,13 @@
     var config = await getConfig();
     var subscription = await getMatchingSubscription(config);
     if (!subscription) return { registered: false };
-    var status = await sendSubscription("subscriptions/status", subscription);
+    var status;
+    try {
+      status = await sendSubscription("subscriptions/status", subscription);
+    } catch (error) {
+      if (error.message === "invalid_push_endpoint") error.rejectedSubscription = subscription;
+      throw error;
+    }
     if (!status || typeof status.registered !== "boolean") {
       throw new Error("Push server did not return the subscription status.");
     }
@@ -175,8 +186,9 @@
       return;
     }
     if (error) {
-      setLabel(label, "알림 서버에 연결할 수 없음", "Push server unavailable");
-      button.disabled = true;
+      if (error === "invalid_push_endpoint") setLabel(label, "알림 연결 복구", "Repair alerts");
+      else setLabel(label, "알림 연결 재시도", "Retry alerts");
+      button.disabled = Notification.permission === "denied";
       button.title = error;
     } else {
       var blocked = Notification.permission === "denied";
@@ -215,12 +227,14 @@
   }
 
   async function toggleMatchAlerts() {
+    if (replacingSubscription) return;
     if (!API_BASE) {
       notice("알림 서버가 아직 설정되지 않았어요", "Push server is not configured", "관리자가 Cloudflare Worker 주소를 연결해야 합니다.", "The site maintainer must connect the Cloudflare Worker URL.");
       return;
     }
     try {
       var registered = await hasRegisteredMatchAlerts();
+      renderButton(registered, null);
       var dialog = document.getElementById(registered ? "disableMatchAlertsDialog" : "enableMatchAlertsDialog");
       if (dialog && typeof dialog.showModal === "function") {
         if (registered && !deviceTestInFlight) setDeviceTestStatus("", "");
@@ -230,7 +244,41 @@
         else await enableMatchAlerts();
       }
     } catch (error) {
+      renderButton(false, error.message);
+      if (error.rejectedSubscription) {
+        var repair = document.getElementById("repairMatchAlertsDialog");
+        if (repair && typeof repair.showModal === "function") {
+          rejectedSubscription = error.rejectedSubscription;
+          repair.onclose = function () { rejectedSubscription = null; };
+          repair.showModal();
+          return;
+        }
+      }
       notice("알림 상태를 확인하지 못했어요", "Could not check alert status", "잠시 후 다시 시도해 주세요.", "Please try again in a moment.", error.message || String(error));
+    }
+  }
+
+  // Only a confirmed repair may replace the exact subscription rejected by the server.
+  async function replaceRejectedMatchAlerts() {
+    var dialog = document.getElementById("repairMatchAlertsDialog");
+    if (!dialog || !dialog.open || !rejectedSubscription || replacingSubscription) return;
+    var rejected = rejectedSubscription;
+    rejectedSubscription = null;
+    replacingSubscription = true;
+    dialog.close();
+    try {
+      var subscription = await getMatchingSubscription(await getConfig());
+      if (!subscription || subscription.endpoint !== rejected.endpoint || Notification.permission !== "granted") {
+        await refreshButton();
+        return;
+      }
+      if (!await subscription.unsubscribe()) throw new Error("subscription_not_removed");
+      await enableMatchAlerts();
+    } catch (error) {
+      await refreshButton();
+      notice("알림 연결을 복구하지 못했어요", "Could not repair push", "브라우저의 알림 설정을 확인해 주세요.", "Check the notification settings in your browser.", error.message);
+    } finally {
+      replacingSubscription = false;
     }
   }
 
@@ -385,6 +433,10 @@
     } catch (error) {
       console.error("Web Push subscription failed:", error);
       await refreshButton();
+      if (error.message === "invalid_push_endpoint") {
+        notice("이 브라우저의 알림 주소를 지원하지 않아요", "Unsupported push address", "Chrome, Edge, Firefox 또는 Safari에서 사이트를 직접 열고 알림을 설정해 주세요.", "Open this site directly in Chrome, Edge, Firefox or Safari to set up alerts.");
+        return;
+      }
       notice("알림을 켜지 못했어요", "Could not enable alerts", "잠시 후 다시 시도해 주세요.", "Please try again in a moment.", error.message || String(error));
     }
   }
@@ -440,6 +492,7 @@
   window.enableMatchAlerts = enableMatchAlerts;
   window.confirmDisableMatchAlerts = confirmDisableMatchAlerts;
   window.repairMatchAlerts = repairMatchAlerts;
+  window.replaceRejectedMatchAlerts = replaceRejectedMatchAlerts;
   window.closeEnableMatchAlertsDialog = closeEnableMatchAlertsDialog;
   window.closeDisableMatchAlertsDialog = closeDisableMatchAlertsDialog;
   window.sendTestMatchAlert = sendTestMatchAlert;

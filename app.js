@@ -7485,6 +7485,7 @@
       const pm = undated.m, iAmHome = isMyTeamName(pm.home, pm.homeKo);
       const oEn = iAmHome ? pm.away : pm.home, oKo = iAmHome ? pm.awayKo : pm.homeKo;
       const oTeam = leagueData.find(function (x) { return x.nameEn === oEn; });
+      info.drawPending = !!pm.drawPending;
       info.stage = stageText({ ko: undated.r.labelKo, en: undated.r.labelEn }) || info.stage;
       info.opp = ko ? (oKo || (oTeam && oTeam.nameKo) || oEn) : oEn;
       info.tbd = true;
@@ -7536,24 +7537,35 @@
     const diff = day - nmcDayNum(nmcKst(Date.now()));
     return Number.isFinite(diff) && diff >= 0 ? (diff === 0 ? 'D-DAY' : 'D-' + diff) : fallback;
   }
+  // The tournament may be underway between fixtures. Only nmcSyncCupLiveStates
+  // can mark an individual match live, after matching its teams and kickoff.
+  function nmcFixtureState(cup, next) {
+    return cup.status === 'finished' ? 'finished' : next ? 'upcoming' : 'date-pending';
+  }
+  function nmcFixtureLabel(cup, state, opponentKnown) {
+    if (state === 'finished') return isKorean ? '종료' : 'Finished';
+    if (state === 'date-pending') return opponentKnown
+      ? (isKorean ? '날짜 미정' : 'Date TBD') : (isKorean ? '대진 대기' : 'Draw TBD');
+    return nmcMobileStateLabel(cup, state, isKorean ? '경기 전' : 'Pre-match');
+  }
+  function nmcCupName(cup) {
+    return isKorean ? cup.notchNameKo || cup.chipKo || cup.nameKo : cup.notchNameEn || cup.chipEn || cup.nameEn;
+  }
   function nmcMobileCupBlock(cup, info) {
     const ko = isKorean, esc = cupEsc;
     const logo = cup.logoSrc2 || cup.logoSrc;
     const logoHtml = logo
       ? `<img class="nmc-logo nmc-logo-alt" src="${esc(logo)}" alt="" onerror="this.outerHTML='<span class=&quot;nmc-logo nmc-logo-ph&quot;>🏆</span>'">`
       : '<span class="nmc-logo nmc-logo-ph">🏆</span>';
-    const tournamentState = cup.status || 'upcoming';
-    const hasNext = !!listMyCupFixtures(cup)[0];
-    const cupState = tournamentState === 'live' || tournamentState === 'finished' ? tournamentState : hasNext ? 'upcoming' : 'date-pending';
-    const labels = { upcoming: ko ? '경기 전' : 'Pre-match', live: ko ? '진행 중' : 'Live', finished: ko ? '종료' : 'Finished' };
+    const cupState = nmcFixtureState(cup, listMyCupFixtures(cup)[0]);
     const nextInner = info.pendingOpp ? nmcPendingOpponentHtml(info.pendingOpp) : info.opp
       ? `<span class="nmc-vs">vs</span> <span class="nmc-opp">${esc(info.opp)}</span>`
       : esc(info.main);
     return `
-      <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${ko ? '컵' : 'Cup'}</span></div>
+      <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${esc(nmcCupName(cup))}</span></div>
       <div class="nmc-body">
-        <p class="nmc-stage">${esc(info.stage)}</p>
-        <span class="nmc-state nmc-state-mobile nmc-state-${esc(tournamentState)}">${esc(nmcMobileStateLabel(cup, tournamentState, labels[tournamentState] || labels.upcoming))}</span>
+        <p class="nmc-stage" title="${esc(info.stage)}">${esc(info.stage.replace(/^(?:예선|Qual\.) · /, '').replace(/^Round (\d+)$/i, 'R$1'))}</p>
+        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}">${esc(nmcFixtureLabel(cup, cupState, info.opp && !info.pendingOpp && !info.drawPending))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}
         <div class="nmc-next nmc-next-fixture"><b>${nextInner}</b></div>
       </div>
@@ -7722,30 +7734,25 @@
     const compactStageTitle = ko && !eliminated && stage === 0 && region
       ? stageTitle.replace(/\s*\(.*\)/, '')
       : stageLine;
-    const compactStage = ko ? compactStageTitle.replace(/(\d+)\s*라운드/g, '$1R') : compactStageTitle;
+    const compactStage = ko ? compactStageTitle.replace(/(\d+)\s*라운드/g, '$1R')
+      : compactStageTitle.replace(/^.*?\|\s*/, '').replace(/(First|Second|Third|Fourth) Round.*$/i,
+          (_, n) => 'Reg. R' + ({first:1,second:2,third:3,fourth:4})[n.toLowerCase()]);
     const stageHtml = compactStage === stageLine ? esc(stageLine)
       : `<span class="nmc-stage-full">${esc(stageLine)}</span><abbr class="nmc-stage-compact" title="${esc(stageLine)}">${esc(compactStage)}</abbr>`;
     const opponent = nextMain.startsWith('vs ') ? nextMain.slice(3) : '';
     const opponentHtml = esc(nmcCompactOpponent(opponent)).replace(/(\s+FC)$/i, '<span class="nmc-opp-suffix">$1</span>');
     const pendingOpponentHtml = nmcPendingOpponentHtml(opponent);
-    const tournamentState = cup.status || 'upcoming';
-    const cupState = tournamentState === 'live' || tournamentState === 'finished' ? tournamentState
-      : next ? 'upcoming' : 'date-pending';
-    const tournamentLabels = {
-      upcoming: ko ? '경기 전' : 'Pre-match',
-      live: ko ? '진행 중' : 'Live',
-      finished: ko ? '종료' : 'Finished'
-    };
+    const cupState = nmcFixtureState(cup, next);
     el.hidden = false;
     el.setAttribute('role', 'group');
     el.onclick = function (e) { if (window.matchMedia('(max-width: 1199px)').matches && !cupMode && !(e.target.closest && e.target.closest('.nmc-btn'))) { const act = el.querySelector(':scope > .nmc-sec.is-active'); if (act && act.dataset.cup) nmcOpenCup(act.dataset.cup); else toggleCupView(); } }; // nmc-click: 모바일 슬림 바는 바 전체가 버튼
     el.classList.toggle('nmc-dual', !!cup2);
     el.innerHTML = `
       <div class="nmc-sec nmc-sec-1${nmcActiveIdx === 0 || !cup2 ? ' is-active' : ''}" data-cup="${esc(cup.id)}">
-      <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${ko ? '컵' : 'Cup'}</span></div>
+      <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${esc(nmcCupName(cup))}</span></div>
       <div class="nmc-body">
         <p class="nmc-stage">${stageHtml}</p>
-        <span class="nmc-state nmc-state-mobile nmc-state-${esc(tournamentState)}">${esc(nmcMobileStateLabel(cup, tournamentState, tournamentLabels[tournamentState] || tournamentLabels.upcoming))}</span>
+        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}">${esc(nmcFixtureLabel(cup, cupState, opponent && !pendingOpponentHtml && !undatedNext?.m.drawPending))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}${stageSubLine ? `<p class="nmc-stage-sub">${esc(stageSubLine)}</p>` : ''}
         <div class="nmc-next${opponent ? ' nmc-next-fixture' : ''}"><b>${pendingOpponentHtml || (opponent ? `<span class="nmc-vs">vs</span> <span class="nmc-opp">${opponentHtml}</span>` : esc(nextMain))}</b>${nextSub ? `<small>${esc(nextSub)}</small>` : ''}</div>
       </div>
@@ -22497,7 +22504,7 @@
     const venue=id=>({home:t('홈','Home'),away:t('원정','Away'),neutral:t('중립','Neutral'),unknown:t('미확인','Unknown')})[id]||'–';
     const recordCols=[t('구분','Scope'),t('경기','P'),t('승','W'),t('무','D'),t('패','L'),t('승률','Win %')];
     const recordRow=(label,ms)=>{const s=summarizeCoachMatches(ms);return [label,s.n,s.w,s.d,s.l,s.win];};
-    const profile=facts([[t('구단','Club'),clubName],[t('직책','Role'),t('제1대 감독','First head coach')],[t('국적','Nationality'),t('말라위','Malawi')],[t('지도자 자격','Coaching licence'),t('C급 라이선스','C licence')],[t('재임 기간','Tenure'),t('2024년~현재','2024–present')],[t('계약 상태','Status'),t('재임 중','In post')]]);
+    const profile=facts([[t('구단','Club'),clubName],[t('직책','Role'),t('제1대 감독','First head coach')],[t('국적','Nationality'),t('말라위','Malawi')],[t('지도자 자격','Coaching licence'),t('C등급 라이센스 지도자','C licence')],[t('재임 기간','Tenure'),t('2024년~현재','2024–present')],[t('계약 상태','Status'),t('재임 중','In post')]]);
     const recent=table([t('일자','Date'),t('상대','Opponent'),t('대회','Competition'),t('결과','Result')],rows.filter(m=>!m.forfeit && m.season==='26/27').slice(0,5).map(m=>[m.date||'–',t(m.oppKo||m.oppEn,m.oppEn),comp(m.comp),m.gf+' : '+m.ga+' '+t(({W:'승',D:'무',L:'패'})[m.res],m.res)+(m.pso?' (PK '+m.pso+')':'')]));
     const overview=card(t('2026/27 시즌 기록','2026/27 season'),table(recordCols,[
       recordRow(t('실제 공식전','Played official'),season26.filter(m=>!m.forfeit)),
@@ -22544,7 +22551,7 @@
     const panel=(id,body)=>'<section id="coach-panel-'+id+'" data-coach-panel="'+id+'" role="tabpanel" aria-labelledby="coach-tab-'+id+'"'+(id!==coachProfileTab?' hidden':'')+'>'+body+'</section>';
     const portrait=staffPortraits[person.nameEn]||'./감독.png';
     root.innerHTML='<div class="dpp-crumb"><button type="button" data-coach-back>‹ '+t('뒤로가기','Back')+'</button><span>'+esc(clubName)+' / '+t('감독 프로필','Coach profile')+'</span></div>'+
-      '<header class="dpp-hero"><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc||'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+t('HEAD COACH','HEAD COACH')+'</div><h2 id="dpp-player-name">'+esc(person.nameEn)+'</h2>'+(isKorean?'<p class="dpp-korean-name">'+esc(person.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>🇲🇼 '+t('말라위','Malawi')+'</span><span>'+t('C급 라이선스','C licence')+'</span><span>'+t('2024년~현재','2024–present')+'</span></div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img alt="'+esc(t(person.nameKo,person.nameEn))+'" src="'+esc(portrait)+'" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true"></div></header>'+
+      '<header class="dpp-hero"><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc||'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+t('HEAD COACH','HEAD COACH')+'</div><h2 id="dpp-player-name">'+esc(person.nameEn)+'</h2>'+(isKorean?'<p class="dpp-korean-name">'+esc(person.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>🇲🇼 '+t('말라위','Malawi')+'</span><span>'+t('C등급 라이센스 지도자','C licence')+'</span><span>'+t('2024년~현재','2024–present')+'</span></div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img alt="'+esc(t(person.nameKo,person.nameEn))+'" src="'+esc(portrait)+'" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true"></div></header>'+
       '<section class="dpp-season-card"><div class="dpp-friendly-row">'+profileFriendlyToggleHtml(coachIncludeFriendlies)+'</div><div class="dpp-stat-strip" aria-label="'+(coachIncludeFriendlies?t('2026/27 실제 경기 전체','2026/27 played matches incl. friendlies'):t('2026/27 실제 공식전','2026/27 played official matches'))+'">'+[[coachIncludeFriendlies?t('실제 경기','Played'):t('실제 공식전','Official played'),current.n],[t('승리','Wins'),current.w],[t('무승부','Draws'),current.d],[t('승률','Win rate'),current.win]].map(([k,v])=>'<div><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div></section>'+
       '<div class="dpp-tabs" role="tablist" aria-label="'+t('감독 정보','Coach information')+'">'+coachProfileTabs.map((id,i)=>'<button type="button" role="tab" id="coach-tab-'+id+'" data-coach-tab="'+id+'" aria-controls="coach-panel-'+id+'">'+esc(labels[i])+'</button>').join('')+'</div>'+
       panel('overview','<div class="dpp-grid"><div class="dpp-column">'+overview+'</div><div class="dpp-column">'+card(t('감독 정보','Coach information'),profile)+card(t('관련 뉴스','Related news'),'<div data-coach-news="3">'+profileNews(3)+'</div>')+'</div></div>')+
@@ -24048,7 +24055,7 @@
     bodyEl.innerHTML = `
       <div class="lineup-formation-tag">${lineup.formation}</div>
       ${buildMatchAssistSummary(lineup)}
-      ${renderMatchCenterSection(roundKey, lineup, opponentName, result)}
+      ${renderMatchCenterSection(roundKey, lineup, opponentName, result, { opponentGoalMinutes: fixture?.opponentGoalMinutes })}
       ${renderMatchLineupLayout(lineup, `
           ${renderLineupSubs(lineup)}
           ${renderMatchGoalsPanel(lineup)}
@@ -24063,8 +24070,7 @@
   // 스코어 외에는 matchLineups[roundKey]의 goals/assists/subsIn(inMin/outMin)과 teamAwards.motm을 씁니다.
   //  - 골 시간이 "-"(미상)인 골은 "시간 미상"으로 따로 모읍니다. 결과 스코어(result)가 라인업 득점 합보다
   //    크면(자책골 등) 그 차이도 "득점자 미기록"으로 취급합니다.
-  //  - 상대 득점은 시간·득점자 데이터가 없으므로, 실점이 0인 경기만 전·후반 스코어를 확정하고
-  //    실점이 있는 경기는 상대 쪽을 "?"로 둡니다.
+  //  - 상대 득점 시간이 모두 확인된 경우에만 전·후반 실점을 확정합니다.
   //  - 교체는 "전반"/"후반" 구간만 기록돼 있어서 분 단위가 아니라 구간별로 묶어 보여줍니다.
   function mcParseMinute(g) {
     const m = String(g == null ? '' : g).match(/^\s*(\d+)(?:\s*\+\s*(\d+))?/);
@@ -24118,7 +24124,7 @@
     const h1 = known.filter(g => g.min.half === 1).length;
     const h2 = known.filter(g => g.min.half === 2).length;
     // Opponent minutes may be recorded without any opponent player identity.
-    const oppMinutes = options.cup && Array.isArray(options.opponentGoalMinutes) &&
+    const oppMinutes = Array.isArray(options.opponentGoalMinutes) &&
       options.opponentGoalMinutes.length <= (oppTotal ?? 0)
       ? options.opponentGoalMinutes.filter(v => /^\d{1,3}(?:\s*\+\s*\d{1,2})?$/.test(String(v))).map(mcParseMinute).filter(Boolean).sort((a,b)=>a.key-b.key) : [];
     const oppUnknown = Math.max(0, (oppTotal ?? 0) - oppMinutes.length);
@@ -24258,10 +24264,11 @@
 
     // 0~90분 위에 골 위치를 찍는 막대 (장식용, 같은 정보가 아래 목록에 글로 있음)
     let barHtml = '';
-    if (known.length) {
-      const maxMin = Math.max(90, ...known.map(g => Math.ceil(g.min.base)));
-      const pins = known.map(g => {
-        const pct = Math.min(100, (g.min.base / maxMin) * 100);
+    const timedGoals = known.map(g => g.min).concat(oppMinutes);
+    if (timedGoals.length) {
+      const maxMin = Math.max(90, ...timedGoals.map(m => m.base));
+      const pins = timedGoals.map(m => {
+        const pct = Math.min(100, (m.base / maxMin) * 100);
         return `<span class="mcenter-pin" style="left:${pct.toFixed(1)}%"></span>`;
       }).join('');
       barHtml = `
@@ -25034,22 +25041,27 @@
     return typeof m.homeScore === 'number' && typeof m.awayScore === 'number';
   }
 
-  // 기준 주차(roundKey) '이후' 주차들에서 이 팀의 첫 경기를 찾습니다(끝난 경기든 예정이든).
-  function relNextMatchOf(teamEn, teamKo, roundKey) {
+  // 주차와 실제 경기 순서는 재편성으로 달라질 수 있습니다.
+  function relNextMatchOf(teamEn, teamKo, roundKey, opponentEn, now = Date.now()) {
     if (!roundKey) return null;
-    const curPos = roundKeyPos(roundKey);
-    const keys = allRoundKeysIncludingScheduled();
-    for (let i = 0; i < keys.length; i++) {
-      const key = keys[i];
-      const pos = roundKeyPos(key);
-      if (pos <= curPos) continue;
-      const list = (roundsData[key] || (scheduledRounds && scheduledRounds[key]) || [])
-        .filter(m => !m.byeKo && !m.byeEn && !m.movedToWeek
-          && (m.homeEn === teamEn || m.homeKo === teamKo || m.awayEn === teamEn || m.awayKo === teamKo))
-        .sort((a, b) => ((a.kickoffDate || '9999') + (a.kickoffTime || '')).localeCompare((b.kickoffDate || '9999') + (b.kickoffTime || '')));
-      if (list.length) return { key, pos, match: list[0] };
+    const matchesTeam = m => (teamEn && (m.homeEn === teamEn || m.awayEn === teamEn)) ||
+      (teamKo && (m.homeKo === teamKo || m.awayKo === teamKo));
+    const fixtures = key => (roundsData[key] || []).concat(scheduledRounds[key] || [])
+      .filter(m => m && !m.byeKo && !m.byeEn && !m.movedToWeek && !m.postponed &&
+        !m.cancelled && !m.canceled && matchesTeam(m));
+    const time = m => m.kickoffDate ? kickoffUTCMillis(m.kickoffDate, m.kickoffTime || '23:59') : null;
+    const reference = fixtures(roundKey).find(m => (m.homeEn === opponentEn || m.awayEn === opponentEn) && Number.isFinite(time(m)));
+    const after = Math.max(now, reference ? time(reference) : 0);
+    let next = null;
+    for (const key of allRoundKeysIncludingScheduled()) {
+      for (const match of fixtures(key)) {
+        if (relIsPlayed(match) || match.forfeit || match === reference) continue;
+        const at = time(match);
+        if (!Number.isFinite(at) || at <= after || (next && at >= next.at)) continue;
+        next = { key, pos: roundKeyPos(key), match, at };
+      }
     }
-    return null;
+    return next;
   }
 
   function relDateShort(dateStr) {
@@ -25062,33 +25074,21 @@
     return `<button type="button" class="mc-rel-chip lbl${extraCls ? ' ' + extraCls : ''}" ${attrs} data-en="${escapeHtml(enTxt)}" data-ko="${escapeHtml(koTxt)}">${escapeHtml(isKorean ? koTxt : enTxt)}</button>`;
   }
 
-  function relNextMatchRowHtml(teamEn, teamKo, roundKey) {
+  function relNextMatchRowHtml(teamEn, teamKo, roundKey, opponentEn) {
     const shortKo = teamKo.split(' ')[0];
     const shortEn = teamEn.split(' ')[0];
-    const nxt = relNextMatchOf(teamEn, teamKo, roundKey);
+    const nxt = relNextMatchOf(teamEn, teamKo, roundKey, opponentEn);
     let chip;
     if (!nxt) {
-      const koTxt = '남은 경기 없음', enTxt = 'No more fixtures';
+      const koTxt = '확정 일정 없음', enTxt = 'No confirmed fixture';
       chip = `<span class="mc-rel-empty lbl" data-en="${enTxt}" data-ko="${koTxt}">${isKorean ? koTxt : enTxt}</span>`;
     } else {
       const m = nxt.match;
       const isHome = m.homeEn === teamEn || m.homeKo === teamKo;
       const oppKo = (isHome ? m.awayKo : m.homeKo).split(' ')[0];
       const oppEn = (isHome ? m.awayEn : m.homeEn).split(' ')[0];
-      let tailKo = '', tailEn = '';
-      if (relIsPlayed(m)) {
-        const my = isHome ? m.homeScore : m.awayScore;
-        const op = isHome ? m.awayScore : m.homeScore;
-        tailKo = ` · ${my}:${op} ${my > op ? '승' : (my < op ? '패' : '무')}`;
-        tailEn = ` · ${my}:${op} ${my > op ? 'W' : (my < op ? 'L' : 'D')}`;
-      } else if (m.postponed) {
-        tailKo = ' · 연기'; tailEn = ' · Postponed';
-      } else if (m.kickoffDate) {
-        const dt = relDateShort(m.kickoffDate);
-        tailKo = ` · ${dt.ko}`; tailEn = ` · ${dt.en}`;
-      } else {
-        tailKo = ' · 일정 미정'; tailEn = ' · TBC';
-      }
+      const dt = relDateShort(m.kickoffDate);
+      const tailKo = ' · ' + dt.ko, tailEn = ' · ' + dt.en;
       const koTxt = `${wkKo(nxt.pos)} · ${oppKo} (${isHome ? '홈' : '원정'})${tailKo}`;
       const enTxt = `${wkEn(nxt.pos, 'Week', ' ')} · ${oppEn} (${isHome ? 'H' : 'A'})${tailEn}`;
       chip = relChip(`data-rel="week" data-week="${nxt.pos}"`, koTxt, enTxt);
@@ -25116,9 +25116,9 @@
     let html = '';
 
     if (roundKey) {
-      html += `<div class="mc-rel-group">${groupLabel('Next fixture', '다음 경기')}
-        ${relNextMatchRowHtml(homeEn, homeKo, roundKey)}
-        ${relNextMatchRowHtml(awayEn, awayKo, roundKey)}</div>`;
+      html += `<div class="mc-rel-group">${groupLabel('Next league fixture', '다음 리그 경기')}
+        ${relNextMatchRowHtml(homeEn, homeKo, roundKey, awayEn)}
+        ${relNextMatchRowHtml(awayEn, awayKo, roundKey, homeEn)}</div>`;
     }
 
     html += `<div class="mc-rel-group">${groupLabel('Top scorers', '핵심 득점자')}
@@ -27544,6 +27544,26 @@
     }
     return chitekoPublicModule;
   }
+  // Project round keys to the same public weeks as the match centre. Keep the
+  // verified feed, publication IDs, manual columns and cup rounds untouched.
+  function chitekoDisplayFeed(feed) {
+    if (!feed) return feed;
+    function articleForDisplay(article) {
+      if (article.competition !== 'league' || !article.id.startsWith('league:')) return article;
+      const weekly = article.id.match(/^league:weekly-report-round(\d+)$/);
+      function localize(copy, ko) {
+        // The headline engine also emits "치주물루, N라운드 몰수 …".
+        const pattern = ko ? /((?:NRFA )?리그 원\s+|지난\s+(?=\d+라운드 대결)|^치주물루,\s+|^)(\d+)라운드/g : /((?:NRFA )?League One\s+|^)round\s+(\d+)\b/gi;
+        const label = text => text.replace(pattern, (raw, prefix, n) => {
+          if ((!prefix || prefix.startsWith('치주물루,')) && weekly?.[1] !== n) return raw;
+          return prefix + (ko ? weekLabelKo(+n) : weekLabelEn(+n));
+        });
+        return {...copy, title:label(copy.title), subtitle:label(copy.subtitle), paragraphs:copy.paragraphs.map(label)};
+      }
+      return {...article, ko:localize(article.ko,true), en:localize(article.en,false)};
+    }
+    return {...feed, articles:feed.articles.map(articleForDisplay), archive:feed.archive.map(articleForDisplay)};
+  }
   async function ensurePublicChitekoFeed() {
     if (!publicChitekoEnabled() || window.UTD_CHITEKO_NEWS_FEED) return;
     if (!chitekoPublicRequest) {
@@ -27553,7 +27573,7 @@
             const {createPublicFeedLoader}=await loadChitekoPublicModule();
             chitekoPublicLoader=createPublicFeedLoader();
           }
-          chitekoPublicFeed=await chitekoPublicLoader.get();
+          chitekoPublicFeed=chitekoDisplayFeed(await chitekoPublicLoader.get());
         } catch {chitekoPublicFeed=null;}
         syncChitekoNavigation();
         refreshDesktopPlayerNews();

@@ -1938,7 +1938,7 @@ const scheduledRounds = {
     { fixtureId: "utd-2026.raiply-fc.mafu-stars-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2026-12-05", kickoffTime: "14:30", postponed: true },
     { fixtureId: "utd-2026.lube-masters-fc.chihame-all-stars-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2026-12-05", kickoffTime: "14:30", postponed: true },
     { fixtureId: "utd-2026.euthini-veterans-fc.chintheche-united-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2026-12-19", kickoffTime: "14:30", homeScore: 3, awayScore: 0, forfeit: true, scorersHome: "없음", scorersAway: "없음" },
-    { fixtureId: "utd-2026.ekwendeni-fc.chizumulu-united-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-12-20", kickoffTime: "15:30", homeScore: 2, awayScore: 1, scorersAway: "DESIRE ENOSI" },
+    { fixtureId: "utd-2026.ekwendeni-fc.chizumulu-united-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-12-20", kickoffTime: "15:30", homeScore: 2, awayScore: 1, opponentGoalMinutes: ["0", "13"], scorersAway: "DESIRE ENOSI" },
     { fixtureId: "utd-2026.jenda-united-fc.vision-s-academy", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2026-12-06", kickoffTime: "14:30", postponed: true },
     { fixtureId: "utd-2026.chipolopolo-boys-fc.chibavi-real-stars-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2026-12-06", kickoffTime: "14:30", postponed: true },
     { fixtureId: "utd-2026.luviri-fc.chilumba-barracks-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-12-20", kickoffTime: "14:30", postponed: true },
@@ -4263,6 +4263,9 @@ const nameAliases = {
   "FORTUNE CHILAMBO": "FORTUNE CHIRAMBO",
   // 2026-10-11: 같은 마푸 선수의 철자 차이 통일
   "NORMAN NDHLOVU": "NORMAN NDLOVU",
+  // 2026-12-21: 운영자가 두 선수의 표기 차이를 확인함. 원본 경기 기록은 유지.
+  "DANIEL SIWALE": "DANIEL SIBALE",
+  "ESSAU DABBIE": "ESAU DOBBIE",
   // 친테체 선수단 명단 기준 철자로 통일
   "ESSAU DOBIE": "ESAU DOBBIE",
   "ESAU DOBIE": "ESAU DOBBIE", // 외부 원본(득점 순위 사이트) 표기: s 한 개 + b 한 개
@@ -7471,7 +7474,7 @@ const cupTournaments = [
     logoSrc2: './fa-cup-logo.png', // 컵 화면 상단 두 번째 로고(FAM 로고 오른쪽). 없으면 표시 안 함
     chipKo: '대통령배 FA컵', chipEn: 'Presidential FA Cup',
     notchNameKo: 'FA컵', notchNameEn: 'FA Cup',
-    status: 'upcoming',
+    status: 'live',
     // 지역 플레이오프(예선)는 리그가 아니라 토너먼트(한 경기 패배 = 탈락)라 순위/승무패 표시는 쓰지 않습니다.
     descKo: '말라위 공화국 대통령과 말라위축구협회(FAM)가 주최하고 말라위 스포츠부와 축구협회가 주관하는 컵대회예요. 32강 이전은 지역 플레이오프로 치르고, 32강부터 결승까지는 토너먼트로 진행돼요. 1부 16개 팀은 32강에 자동 진출해요. 초대 대회로, 모든 디비전 클럽에 전국 무대를 열어 주고 유망주 발굴과 풀뿌리 축구 발전을 도모해요.',
     descEn: 'A cup competition hosted by the President of the Republic of Malawi and the Football Association of Malawi (FAM), and organised by the Ministry of Sports and FAM. Regional play-offs are held before the Round of 32, and a knockout bracket runs from the Round of 32 to the final. The 16 top-flight teams advance automatically to the Round of 32. The inaugural edition aims to give clubs at every level a national stage while promoting talent identification and grassroots development.',
@@ -7711,13 +7714,13 @@ const cupTournaments = [
     organizerKo: 'NRFA', organizerEn: 'NRFA',
     logoSrc: './ddds.webp',
     chipKo: '음벨와컵', chipEn: "M'mbelwa Cup",
-    status: 'upcoming',
+    status: 'live',
     registeredTeamCount: 41,
-    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회로, 2026년 12월 5~8일에 개막 일정이 예정돼 있어요. 북부지역 청소년들이 축구 재능을 펼칠 기회를 마련하는 것이 주된 목적이며, 잉코시 야 마코시 음벨와 5세가 K50M 규모로 후원해요. 등록 팀은 총 41팀으로 알려졌어요. 플레이오프 1·2R과 지역 1라운드·확정 지역 2라운드 8경기를 표시해요. 전달받은 대회 방식에 따르면 3·4부 리그 라운드 통과 9팀과 별도 지역 예선 통과 7팀(치티파·카롱가·음주주·룸피·음짐바·은카타베이·리코마에서 각 1팀)이 본선 16강에 진출해요. 이후 본선 8강, 본선 4강, 본선 결승 순으로 진행되며 본선 대진은 발표 전까지 미정이에요. 플레이오프 1R은 기존 복합 상대 표기를 선행 경기로 해석했으며 발표된 날짜와 경기장을 반영했어요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
-    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), with opening fixtures scheduled for 5–8 December 2026. It aims to provide young people in the Northern Region with a platform to showcase their football talents and is sponsored by Inkosi ya Makhosi M\'mbelwa V to the tune of K50M. A total of 41 teams have reportedly registered. Play-off Rounds 1 and 2, Regional Round 1 and eight confirmed Regional Round 2 ties are shown. Under the reported format, nine teams from the tier 3/4 league rounds and seven from separate district qualifiers (one each from Chitipa, Karonga, Mzuzu, Rumphi, Mzimba, Nkhata Bay and Likoma) advance to the main Round of 16, followed by the main quarter-finals, semi-finals and final. The main draw is pending. Play-off Round 1 interprets the composite opponent as a feeder match; the supplied date and venue are reflected. Remaining ties and dates will be added once confirmed.',
+    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회로, 2026년 12월 5~8일에 개막 경기가 열렸어요. 북부지역 청소년들이 축구 재능을 펼칠 기회를 마련하는 것이 주된 목적이며, 잉코시 야 마코시 음벨와 5세가 K50M 규모로 후원해요. 등록 팀은 총 41팀으로 알려졌어요. 플레이오프 1·2R과 지역 1라운드·확정 지역 2라운드 8경기를 표시해요. 전달받은 대회 방식에 따르면 3·4부 리그 라운드 통과 9팀과 별도 지역 예선 통과 7팀(치티파·카롱가·음주주·룸피·음짐바·은카타베이·리코마에서 각 1팀)이 본선 16강에 진출해요. 이후 본선 8강, 본선 4강, 본선 결승 순으로 진행되며 본선 대진은 발표 전까지 미정이에요. 플레이오프 1R은 기존 복합 상대 표기를 선행 경기로 해석했으며 발표된 날짜와 경기장을 반영했어요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
+    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), with opening fixtures played on 5–8 December 2026. It aims to provide young people in the Northern Region with a platform to showcase their football talents and is sponsored by Inkosi ya Makhosi M\'mbelwa V to the tune of K50M. A total of 41 teams have reportedly registered. Play-off Rounds 1 and 2, Regional Round 1 and eight confirmed Regional Round 2 ties are shown. Under the reported format, nine teams from the tier 3/4 league rounds and seven from separate district qualifiers (one each from Chitipa, Karonga, Mzuzu, Rumphi, Mzimba, Nkhata Bay and Likoma) advance to the main Round of 16, followed by the main quarter-finals, semi-finals and final. The main draw is pending. Play-off Round 1 interprets the composite opponent as a feeder match; the supplied date and venue are reflected. Remaining ties and dates will be added once confirmed.',
     infoKo: [
       ['주최', 'NRFA (북부 지역 축구협회)'],
-      ['개최 기간', '2026년 12월 5~8일 (개막 일정)'],
+      ['개막 경기', '2026년 12월 5~8일'],
       ['후원자', '잉코시 야 마코시 음벨와 5세 (Inkosi ya Makhosi M\'mbelwa V)'],
       ['우승 상금', [{ tag: '우승', name: '우승팀', meta: 'K8M', hl: true }, { note: '※ M = 100만 콰차. 후원 규모와 우승 상금은 별도 항목이에요. 원화 환산은 참고용이며 기존 공식·비공식 환율 기준을 적용해요.' }]],
       ['후원 규모 (상금과 별도)', [{ tag: '후원', name: '전체 대회 후원 규모', meta: 'K50M' }]],
@@ -7742,7 +7745,7 @@ const cupTournaments = [
     ],
     infoEn: [
       ['Host', 'NRFA (Northern Region Football Association)'],
-      ['Dates', '5–8 December 2026 (opening fixtures)'],
+      ['Opening fixtures', '5–8 December 2026'],
       ['Sponsor', 'Inkosi ya Makhosi M\'mbelwa V'],
       ['Winner’s prize', [{ tag: 'Winner', name: 'Champions', meta: 'K8M', hl: true }, { note: '* M = million kwacha. Sponsorship and the winner’s prize are separate items. KRW conversions are indicative and use the existing official and unofficial exchange-rate assumptions.' }]],
       ['Sponsorship (separate from prize money)', [{ tag: 'Sponsor', name: 'Total tournament sponsorship', meta: 'K50M' }]],
