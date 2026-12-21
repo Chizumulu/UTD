@@ -90,3 +90,34 @@ test('cancel, address change and transient errors never remove a subscription',a
   assert.equal(state.removed,0);
   assert.equal(state.notices.length,1);
 });
+
+test('confirmed scorer spellings share totals and display names',()=>{
+  const context=vm.createContext({});
+  vm.runInContext(readFileSync('data.js','utf8')+'\nthis.rows=topScorersData;',context);
+  for(const [alias,key,ko,en,minimum] of [
+    ['DANIEL SIWALE','DANIEL SIBALE','다니엘 시발레','Daniel Sibale',3],
+    ['ESSAU DABBIE','ESAU DOBBIE','에사우 도비','Esau Dobbie',5]
+  ]){
+    assert.equal(context.formatScorerNames(alias,true),ko);
+    assert.equal(context.formatScorerNames(alias+' (2골)',false),en+' (2골)');
+    const rows=context.rows.filter(p=>p.key===alias||p.key===key);
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].key,key);
+    assert.ok(rows[0].goals>=minimum);
+  }
+});
+
+test('news uses match-centre labels without changing archived evidence or cup rounds',()=>{
+  const ctx=vm.createContext({});
+  vm.runInContext(readFileSync('data.js','utf8')+'\n'+section('function chitekoDisplayFeed(', 'async function ensurePublicChitekoFeed('),ctx);
+  const story={id:'league:weekly-report-round21',competition:'league',
+    ko:{title:'NRFA 리그 원 21라운드 중간 리포트',subtitle:'',paragraphs:['FA컵 지역 2라운드']},
+    en:{title:'NRFA League One round 21 progress report',subtitle:'',paragraphs:[]}};
+  const column={...story,id:'analysis:league:manual'};
+  const display=ctx.chitekoDisplayFeed({articles:[story],archive:[story,column]});
+  assert.match(display.articles[0].ko.title,/20주차/);
+  assert.match(display.archive[0].en.title,/Week 20/);
+  assert.equal(display.articles[0].ko.paragraphs[0],'FA컵 지역 2라운드');
+  assert.equal(display.archive[1],column);
+  assert.match(story.ko.title,/21라운드/);
+});

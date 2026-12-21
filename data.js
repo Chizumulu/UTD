@@ -4263,6 +4263,9 @@ const nameAliases = {
   "FORTUNE CHILAMBO": "FORTUNE CHIRAMBO",
   // 2026-10-11: 같은 마푸 선수의 철자 차이 통일
   "NORMAN NDHLOVU": "NORMAN NDLOVU",
+  // 2026-12-21: 운영자가 두 선수의 표기 차이를 확인함. 원본 경기 기록은 유지.
+  "DANIEL SIWALE": "DANIEL SIBALE",
+  "ESSAU DABBIE": "ESAU DOBBIE",
   // 친테체 선수단 명단 기준 철자로 통일
   "ESSAU DOBIE": "ESAU DOBBIE",
   "ESAU DOBIE": "ESAU DOBBIE", // 외부 원본(득점 순위 사이트) 표기: s 한 개 + b 한 개
@@ -4730,7 +4733,7 @@ function detectPotentialScorerNameTypos() {
     });
   }
 
-  const pairs = new Map();
+  const warnings = [];
   Object.keys(rawKeysByTeam).forEach(teamEn => {
     const keys = Array.from(rawKeysByTeam[teamEn]);
     for (let i = 0; i < keys.length; i++) {
@@ -4743,21 +4746,17 @@ function detectPotentialScorerNameTypos() {
         if (resolvedA === resolvedB) continue;
         const dist = levenshteinDistance(a, b);
         if (dist >= 1 && dist <= 2) {
-          // Several raw spellings can already map to a single scorer.
-          const pair = JSON.stringify([teamEn, ...[resolvedA, resolvedB].sort()]);
-          if (!pairs.has(pair) || dist < pairs.get(pair).dist) {
-            pairs.set(pair, { teamEn, a, b, dist, resolvedA, resolvedB });
-          }
+          warnings.push({ teamEn, a, b, dist });
         }
       }
     }
   });
 
-  const warnings = Array.from(pairs.values());
   if (warnings.length && typeof console !== 'undefined') {
     warnings.forEach(w => {
       console.warn(
-        `"${w.a}" / "${w.b}". 확인 전까지 "${w.resolvedA}" 및 "${w.resolvedB}"로 별도 집계합니다.`
+        `[선수 이름 확인 필요] "${w.teamEn}" 팀에 철자가 ${w.dist}자만 다른 득점자 표기가 있습니다: ` +
+        `"${w.a}" / "${w.b}". 동일 선수라면 nameAliases 에 ` +
         `"${w.a}": "${w.b}" (또는 반대 방향) 한 줄을 추가해주세요.`
       );
     });
@@ -4765,8 +4764,8 @@ function detectPotentialScorerNameTypos() {
   return warnings;
 }
 
-// 확인된 별칭만 합산하고, 그 외의 유사 표기는 검토 대상으로만 유지한다.
-const scorerNameReviews = detectPotentialScorerNameTypos();
+// 페이지 로드 시 자동 실행 (개발자 콘솔에 경고만 띄우고, 데이터는 건드리지 않음)
+detectPotentialScorerNameTypos();
 
 // ============================================================
 // 다득점 기록 (Multi-goal Games): 한 경기에서 2골 이상 넣은 기록만 모아서

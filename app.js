@@ -1235,9 +1235,6 @@
     'MAFCO FC': './마프코.png',
     'Karonga United FC': './카롱가.png',
     'Karonga Pirates FC': './karonga-pirates-v2.webp',
-    // Neutral initials until the club supplies a crest.
-    'Masamba Asiyana FC': './masamba-initials.svg',
-    'Masamba Asiyana': './masamba-initials.svg',
     'Kamuzu Barracks FC': './카무주.png',
     'Creck SC': './크렉.png'
   };
@@ -15894,33 +15891,8 @@
       .filter(p => p.goals > 0);
   }
 
-  function renderScorerNameReviews(players) {
-    const box = document.getElementById('scorerNameReviews');
-    if (!box) return;
-    box.hidden = true;
-    if (!players || typeof scorerNameReviews === 'undefined') return;
-    const lookup = new Map(players.map(p => [p.key, p]));
-    const list = box.querySelector('ul');
-    list.replaceChildren();
-    for (const {teamEn, resolvedA, resolvedB} of scorerNameReviews) {
-      const a = lookup.get(resolvedA), b = lookup.get(resolvedB);
-      if (a?.teamEn !== teamEn || b?.teamEn !== teamEn) continue;
-      const item = document.createElement('li');
-      item.textContent = isKorean ? a.teamKo + ' · ' + a.nameKo + ' / ' + b.nameKo
-        : teamEn + ' · ' + a.nameEn + ' / ' + b.nameEn;
-      list.append(item);
-    }
-    box.querySelector('summary').textContent = isKorean
-      ? '동일 선수인지 확인 중인 이름은 따로 집계해요.'
-      : 'Similar names are counted separately until confirmed.';
-    box.hidden = !list.childElementCount;
-  }
-
   function renderScorersTable() {
     syncScorersNoPkBtn();
-    const ranked = !['team','multi','pace'].includes(scorersGroupMode);
-    const players = ranked ? getScorersList() : null;
-    renderScorerNameReviews(players);
     if (scorersGroupMode === 'team') {
       renderScorersTableByTeam();
       return;
@@ -15937,7 +15909,7 @@
     const tbody = document.getElementById('scorersTableBody');
     tbody.innerHTML = '';
 
-    const sorted = players.slice().sort((a, b) => (b.goals - a.goals) || playerMineFirst(a, b));
+    const sorted = getScorersList().slice().sort((a, b) => (b.goals - a.goals) || playerMineFirst(a, b));
 
     let displayRank = 1;
     let prevGoals = null;
@@ -27589,8 +27561,7 @@
       }
       return {...article, ko:localize(article.ko,true), en:localize(article.en,false)};
     }
-    return {...feed, articles:feed.articles.map(articleForDisplay), archive:feed.archive.map(articleForDisplay),
-      crestByTeam:{'Masamba Asiyana FC':cupLogoSrc('Masamba Asiyana FC'), ...feed.crestByTeam}};
+    return {...feed, articles:feed.articles.map(articleForDisplay), archive:feed.archive.map(articleForDisplay)};
   }
   async function ensurePublicChitekoFeed() {
     if (!publicChitekoEnabled() || window.UTD_CHITEKO_NEWS_FEED) return;
