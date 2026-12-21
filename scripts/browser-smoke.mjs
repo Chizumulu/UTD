@@ -2400,6 +2400,9 @@ try{
    assert.deepEqual(faults,[]);
   }finally{await ctx.close()}
  });
+ if(base.hostname==='127.0.0.1')await run('push repair and next league fixture selection',async()=>{
+  execFileSync(process.execPath,['--test','scripts/priority-fixes.test.mjs'],{stdio:'inherit',timeout:30000});
+ });
  if(base.hostname==='127.0.0.1')await run('match detail loads on demand, retries and preserves player return',async()=>{
   const ctx=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
   await blockAnalytics(ctx);
@@ -2430,6 +2433,12 @@ try{
    await p.evaluate(k=>openMatchDetail(k,roundKeyPos(k)),key);
    await visible(p,'#matchDetailBody .match-detail-layout');
    assert.equal(requests,2);
+   await p.evaluate(()=>closeMatchDetail());
+   await p.evaluate(()=>openMatchDetail('round21',roundKeyPos('round21')));
+   await visible(p,'#matchDetailBody .mcenter-ev-opp');
+   assert.deepEqual(await p.locator('#matchDetailBody .mcenter-half-score').allTextContents(),['1 : 2','0 : 0','1 : 2']);
+   assert.deepEqual(await p.locator('#matchDetailBody .mcenter-ev-opp .mcenter-min').allTextContents(),["0'","13'"]);
+   assert.equal(await p.locator('#matchDetailBody .mcenter-pin').count(),3);
    await p.evaluate(()=>closeMatchDetail());
    assert.deepEqual(faults,[]);
   }finally{await ctx.close()}

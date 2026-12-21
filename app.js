@@ -24048,7 +24048,7 @@
     bodyEl.innerHTML = `
       <div class="lineup-formation-tag">${lineup.formation}</div>
       ${buildMatchAssistSummary(lineup)}
-      ${renderMatchCenterSection(roundKey, lineup, opponentName, result)}
+      ${renderMatchCenterSection(roundKey, lineup, opponentName, result, { opponentGoalMinutes: fixture?.opponentGoalMinutes })}
       ${renderMatchLineupLayout(lineup, `
           ${renderLineupSubs(lineup)}
           ${renderMatchGoalsPanel(lineup)}
@@ -24063,8 +24063,7 @@
   // 스코어 외에는 matchLineups[roundKey]의 goals/assists/subsIn(inMin/outMin)과 teamAwards.motm을 씁니다.
   //  - 골 시간이 "-"(미상)인 골은 "시간 미상"으로 따로 모읍니다. 결과 스코어(result)가 라인업 득점 합보다
   //    크면(자책골 등) 그 차이도 "득점자 미기록"으로 취급합니다.
-  //  - 상대 득점은 시간·득점자 데이터가 없으므로, 실점이 0인 경기만 전·후반 스코어를 확정하고
-  //    실점이 있는 경기는 상대 쪽을 "?"로 둡니다.
+  //  - 상대 득점 시간이 모두 확인된 경우에만 전·후반 실점을 확정합니다.
   //  - 교체는 "전반"/"후반" 구간만 기록돼 있어서 분 단위가 아니라 구간별로 묶어 보여줍니다.
   function mcParseMinute(g) {
     const m = String(g == null ? '' : g).match(/^\s*(\d+)(?:\s*\+\s*(\d+))?/);
@@ -24118,7 +24117,7 @@
     const h1 = known.filter(g => g.min.half === 1).length;
     const h2 = known.filter(g => g.min.half === 2).length;
     // Opponent minutes may be recorded without any opponent player identity.
-    const oppMinutes = options.cup && Array.isArray(options.opponentGoalMinutes) &&
+    const oppMinutes = Array.isArray(options.opponentGoalMinutes) &&
       options.opponentGoalMinutes.length <= (oppTotal ?? 0)
       ? options.opponentGoalMinutes.filter(v => /^\d{1,3}(?:\s*\+\s*\d{1,2})?$/.test(String(v))).map(mcParseMinute).filter(Boolean).sort((a,b)=>a.key-b.key) : [];
     const oppUnknown = Math.max(0, (oppTotal ?? 0) - oppMinutes.length);
@@ -24258,10 +24257,11 @@
 
     // 0~90분 위에 골 위치를 찍는 막대 (장식용, 같은 정보가 아래 목록에 글로 있음)
     let barHtml = '';
-    if (known.length) {
-      const maxMin = Math.max(90, ...known.map(g => Math.ceil(g.min.base)));
-      const pins = known.map(g => {
-        const pct = Math.min(100, (g.min.base / maxMin) * 100);
+    const timedGoals = known.map(g => g.min).concat(oppMinutes);
+    if (timedGoals.length) {
+      const maxMin = Math.max(90, ...timedGoals.map(m => m.base));
+      const pins = timedGoals.map(m => {
+        const pct = Math.min(100, (m.base / maxMin) * 100);
         return `<span class="mcenter-pin" style="left:${pct.toFixed(1)}%"></span>`;
       }).join('');
       barHtml = `
@@ -25034,22 +25034,27 @@
     return typeof m.homeScore === 'number' && typeof m.awayScore === 'number';
   }
 
-  // 기준 주차(roundKey) '이후' 주차들에서 이 팀의 첫 경기를 찾습니다(끝난 경기든 예정이든).
-  function relNextMatchOf(teamEn, teamKo, roundKey) {
+  // 주차와 실제 경기 순서는 재편성으로 달라질 수 있습니다.
+  function relNextMatchOf(teamEn, teamKo, roundKey, opponentEn, now = Date.now()) {
     if (!roundKey) return null;
-    const curPos = roundKeyPos(roundKey);
-    const keys = allRoundKeysIncludingScheduled();
-    for (let i = 0; i < keys.length; i++) {
-      const key = keys[i];
-      const pos = roundKeyPos(key);
-      if (pos <= curPos) continue;
-      const list = (roundsData[key] || (scheduledRounds && scheduledRounds[key]) || [])
-        .filter(m => !m.byeKo && !m.byeEn && !m.movedToWeek
-          && (m.homeEn === teamEn || m.homeKo === teamKo || m.awayEn === teamEn || m.awayKo === teamKo))
-        .sort((a, b) => ((a.kickoffDate || '9999') + (a.kickoffTime || '')).localeCompare((b.kickoffDate || '9999') + (b.kickoffTime || '')));
-      if (list.length) return { key, pos, match: list[0] };
+    const matchesTeam = m => (teamEn && (m.homeEn === teamEn || m.awayEn === teamEn)) ||
+      (teamKo && (m.homeKo === teamKo || m.awayKo === teamKo));
+    const fixtures = key => (roundsData[key] || []).concat(scheduledRounds[key] || [])
+      .filter(m => m && !m.byeKo && !m.byeEn && !m.movedToWeek && !m.postponed &&
+        !m.cancelled && !m.canceled && matchesTeam(m));
+    const time = m => m.kickoffDate ? kickoffUTCMillis(m.kickoffDate, m.kickoffTime || '23:59') : null;
+    const reference = fixtures(roundKey).find(m => (m.homeEn === opponentEn || m.awayEn === opponentEn) && Number.isFinite(time(m)));
+    const after = Math.max(now, reference ? time(reference) : 0);
+    let next = null;
+    for (const key of allRoundKeysIncludingScheduled()) {
+      for (const match of fixtures(key)) {
+        if (relIsPlayed(match) || match.forfeit || match === reference) continue;
+        const at = time(match);
+        if (!Number.isFinite(at) || at <= after || (next && at >= next.at)) continue;
+        next = { key, pos: roundKeyPos(key), match, at };
+      }
     }
-    return null;
+    return next;
   }
 
   function relDateShort(dateStr) {
@@ -25062,33 +25067,21 @@
     return `<button type="button" class="mc-rel-chip lbl${extraCls ? ' ' + extraCls : ''}" ${attrs} data-en="${escapeHtml(enTxt)}" data-ko="${escapeHtml(koTxt)}">${escapeHtml(isKorean ? koTxt : enTxt)}</button>`;
   }
 
-  function relNextMatchRowHtml(teamEn, teamKo, roundKey) {
+  function relNextMatchRowHtml(teamEn, teamKo, roundKey, opponentEn) {
     const shortKo = teamKo.split(' ')[0];
     const shortEn = teamEn.split(' ')[0];
-    const nxt = relNextMatchOf(teamEn, teamKo, roundKey);
+    const nxt = relNextMatchOf(teamEn, teamKo, roundKey, opponentEn);
     let chip;
     if (!nxt) {
-      const koTxt = '남은 경기 없음', enTxt = 'No more fixtures';
+      const koTxt = '확정 일정 없음', enTxt = 'No confirmed fixture';
       chip = `<span class="mc-rel-empty lbl" data-en="${enTxt}" data-ko="${koTxt}">${isKorean ? koTxt : enTxt}</span>`;
     } else {
       const m = nxt.match;
       const isHome = m.homeEn === teamEn || m.homeKo === teamKo;
       const oppKo = (isHome ? m.awayKo : m.homeKo).split(' ')[0];
       const oppEn = (isHome ? m.awayEn : m.homeEn).split(' ')[0];
-      let tailKo = '', tailEn = '';
-      if (relIsPlayed(m)) {
-        const my = isHome ? m.homeScore : m.awayScore;
-        const op = isHome ? m.awayScore : m.homeScore;
-        tailKo = ` · ${my}:${op} ${my > op ? '승' : (my < op ? '패' : '무')}`;
-        tailEn = ` · ${my}:${op} ${my > op ? 'W' : (my < op ? 'L' : 'D')}`;
-      } else if (m.postponed) {
-        tailKo = ' · 연기'; tailEn = ' · Postponed';
-      } else if (m.kickoffDate) {
-        const dt = relDateShort(m.kickoffDate);
-        tailKo = ` · ${dt.ko}`; tailEn = ` · ${dt.en}`;
-      } else {
-        tailKo = ' · 일정 미정'; tailEn = ' · TBC';
-      }
+      const dt = relDateShort(m.kickoffDate);
+      const tailKo = ' · ' + dt.ko, tailEn = ' · ' + dt.en;
       const koTxt = `${wkKo(nxt.pos)} · ${oppKo} (${isHome ? '홈' : '원정'})${tailKo}`;
       const enTxt = `${wkEn(nxt.pos, 'Week', ' ')} · ${oppEn} (${isHome ? 'H' : 'A'})${tailEn}`;
       chip = relChip(`data-rel="week" data-week="${nxt.pos}"`, koTxt, enTxt);
@@ -25116,9 +25109,9 @@
     let html = '';
 
     if (roundKey) {
-      html += `<div class="mc-rel-group">${groupLabel('Next fixture', '다음 경기')}
-        ${relNextMatchRowHtml(homeEn, homeKo, roundKey)}
-        ${relNextMatchRowHtml(awayEn, awayKo, roundKey)}</div>`;
+      html += `<div class="mc-rel-group">${groupLabel('Next league fixture', '다음 리그 경기')}
+        ${relNextMatchRowHtml(homeEn, homeKo, roundKey, awayEn)}
+        ${relNextMatchRowHtml(awayEn, awayKo, roundKey, homeEn)}</div>`;
     }
 
     html += `<div class="mc-rel-group">${groupLabel('Top scorers', '핵심 득점자')}

@@ -144,7 +144,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
 <!-- Self-hosted Web Push: 경기 상태 알림 -->
 <script src="./push-config.js?v=2"></script>
-<script src="./push-client.js?v=6" defer></script>
+<script src="./push-client.js?v=7" defer></script>
 <script src="./match-alert-onboarding.js?v=3" defer></script>
 <script>
   // Generic cup button opening time: 29 Nov 2026, 22:00 KST (13:00 UTC).
@@ -823,6 +823,14 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <button type="button" class="lbl" data-ko="나중에" data-en="Not now" onclick="closeEnableMatchAlertsDialog()" autofocus>나중에</button>
     <button type="button" class="match-alert-confirm-off lbl" data-ko="알림 설정하기" data-en="Set up alerts" onclick="enableMatchAlerts()">알림 설정하기</button>
   </div>
+</dialog>
+<dialog class="match-alert-confirm" id="repairMatchAlertsDialog" aria-labelledby="repairMatchAlertsTitle" aria-describedby="repairMatchAlertsDescription">
+  <h2 class="lbl" id="repairMatchAlertsTitle" data-ko="경기 알림 연결 복구" data-en="Repair match alerts">경기 알림 연결 복구</h2>
+  <p class="lbl" id="repairMatchAlertsDescription" data-ko="이 기기의 알림 주소를 사용할 수 없어요. 기존 구독을 해제하고 다시 등록할까요? 지원되지 않는 브라우저에서는 재등록이 어려울 수 있어요." data-en="This device’s push address was rejected. Replace the current subscription? Registration may fail in unsupported browsers.">이 기기의 알림 주소를 사용할 수 없어요. 기존 구독을 해제하고 다시 등록할까요? 지원되지 않는 브라우저에서는 재등록이 어려울 수 있어요.</p>
+  <form method="dialog" class="match-alert-confirm-actions">
+    <button type="submit" class="lbl" data-ko="취소" data-en="Cancel" autofocus>취소</button>
+    <button type="button" class="match-alert-confirm-repair lbl" data-ko="다시 등록" data-en="Re-register" onclick="replaceRejectedMatchAlerts()">다시 등록</button>
+  </form>
 </dialog>
 <dialog class="match-alert-confirm" id="disableMatchAlertsDialog" aria-labelledby="disableMatchAlertsTitle" aria-describedby="disableMatchAlertsDescription">
   <h2 class="lbl" id="disableMatchAlertsTitle" data-ko="경기 알림 설정" data-en="Match alert settings">경기 알림 설정</h2>
