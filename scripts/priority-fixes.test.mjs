@@ -114,7 +114,9 @@ test('news uses match-centre labels without changing archived evidence or cup ro
     ko:{title:'NRFA 리그 원 21라운드 중간 리포트',subtitle:'',paragraphs:['FA컵 지역 2라운드']},
     en:{title:'NRFA League One round 21 progress report',subtitle:'',paragraphs:[]}};
   const column={...story,id:'analysis:league:manual'};
-  const display=ctx.chitekoDisplayFeed({articles:[story],archive:[story,column]});
+  const edited={...story,id:'league:weekly-report-round20',ko:{...story.ko,title:'치주물루, 20라운드 몰수 2경기서 승점 6점'}};
+  const display=ctx.chitekoDisplayFeed({articles:[story],archive:[story,column,edited]});
+  assert.equal(display.archive[2].ko.title,'치주물루, 19주차 몰수 2경기서 승점 6점');
   assert.match(display.articles[0].ko.title,/20주차/);
   assert.match(display.archive[0].en.title,/Week 20/);
   assert.equal(display.articles[0].ko.paragraphs[0],'FA컵 지역 2라운드');

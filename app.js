@@ -27552,9 +27552,10 @@
       if (article.competition !== 'league' || !article.id.startsWith('league:')) return article;
       const weekly = article.id.match(/^league:weekly-report-round(\d+)$/);
       function localize(copy, ko) {
-        const pattern = ko ? /((?:NRFA )?리그 원\s+|^)(\d+)라운드/g : /((?:NRFA )?League One\s+|^)round\s+(\d+)\b/gi;
+        // The headline engine also emits "치주물루, N라운드 몰수 …".
+        const pattern = ko ? /((?:NRFA )?리그 원\s+|지난\s+(?=\d+라운드 대결)|^치주물루,\s+|^)(\d+)라운드/g : /((?:NRFA )?League One\s+|^)round\s+(\d+)\b/gi;
         const label = text => text.replace(pattern, (raw, prefix, n) => {
-          if (!prefix && (!weekly || weekly[1] !== n)) return raw;
+          if ((!prefix || prefix.startsWith('치주물루,')) && weekly?.[1] !== n) return raw;
           return prefix + (ko ? weekLabelKo(+n) : weekLabelEn(+n));
         });
         return {...copy, title:label(copy.title), subtitle:label(copy.subtitle), paragraphs:copy.paragraphs.map(label)};
