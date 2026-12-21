@@ -152,17 +152,25 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     var threshold=Date.parse('2026-11-29T22:00:00+09:00');
     var desktop=document.getElementById('cupSoonBadge'), mobile=document.getElementById('cupOpenMobileBadge');
     if(!desktop||!mobile)return;
+    var dayAfterOpening=threshold+86400000;
     function refresh(){
-      var opened=Date.now()>=threshold, ko=document.documentElement.dataset.lang!=='en'&&document.documentElement.dataset.lang!=='ny';
-      desktop.setAttribute('data-en',opened?'Open':'Coming Soon');
-      desktop.textContent=ko?desktop.getAttribute('data-ko'):desktop.getAttribute('data-en');
-      mobile.textContent=ko?'개막':'Open';
+      var now=Date.now(), opened=now>=threshold, ko=document.documentElement.dataset.lang!=='en'&&document.documentElement.dataset.lang!=='ny';
+      var cups=typeof getCups==='function'?getCups():[];
+      var finished=cups.length>0&&cups.every(c=>c.status==='finished');
+      var active=now>=dayAfterOpening&&cups.some(c=>c.status==='live');
+      var labelKo=finished?'종료':active?'진행 중':'개막';
+      var labelEn=finished?'Finished':active?'In progress':opened?'Open':'Coming Soon';
+      desktop.setAttribute('data-ko',labelKo);
+      desktop.setAttribute('data-en',labelEn);
+      desktop.textContent=mobile.textContent=ko?labelKo:labelEn;
       mobile.hidden=!opened;
     }
     refresh();
     new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
-    var remaining=threshold-Date.now();
-    if(remaining>0&&remaining<2147483647)setTimeout(refresh,remaining+20);
+    for(var date of [threshold,dayAfterOpening]){
+      var remaining=date-Date.now();
+      if(remaining>0&&remaining<2147483647)setTimeout(refresh,remaining+20);
+    }
     document.addEventListener('visibilitychange',refresh);
     window.addEventListener('focus',refresh);
   });
@@ -1836,6 +1844,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <tbody id="scorersTableBody">
   </tbody>
 </table>
+<details id="scorerNameReviews" hidden>
+  <summary></summary>
+  <ul></ul>
+</details>
 <div class="multigoal-groups" id="multiGoalGroupsWrap" style="display:none;"></div>
 <div class="scorer-pace-wrap" id="scorerPaceWrap" style="display:none;"></div>
 </div>
@@ -1863,7 +1875,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </section>
     <div class="predict-intro">
       <div class="predict-intro-row">
-        <span class="predict-intro-lead lbl" data-en="Every remaining fixture is simulated thousands of times to estimate title, top-3 and relegation odds." data-ko="남은 경기를 수천 번 시뮬레이션해서 우승·상위 3위·강등권 확률을 계산해요.">남은 경기를 수천 번 시뮬레이션해서 우승·상위 3위·강등권 확률을 계산해요.</span>
+        <span class="predict-intro-lead lbl" data-en="We simulate the remaining fixtures using the latest results. Chiteko News estimates are calculated separately at publication and may differ." data-ko="최신 리그 기록으로 남은 경기를 수천 번 시뮬레이션해요. 치테코 뉴스는 기사 작성 시점에 별도로 계산해 승격 확률이 다를 수 있어요.">최신 리그 기록으로 남은 경기를 수천 번 시뮬레이션해요. 치테코 뉴스는 기사 작성 시점에 별도로 계산해 승격 확률이 다를 수 있어요.</span>
         <button class="predict-refresh-btn lbl" id="predictRefreshBtn" data-en="Re-run Simulation" data-ko="시뮬레이션 다시 돌리기" onclick="renderPredictions(true)">시뮬레이션 다시 돌리기</button>
       </div>
       <div class="predict-meta">

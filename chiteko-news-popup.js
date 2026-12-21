@@ -597,6 +597,11 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
    appendArticleParagraph(paragraph,p,match);
    d.append(paragraph);
   }
+  if(a.competition==='league' && a[lang].paragraphs.some(p=>/%/.test(p)&&/승격|promotion/i.test(p))){
+   d.append(newsText('p','ctn-subtitle',lang==='ko'
+    ? '승격 확률은 기사 작성 당시의 추정치예요. 리그 예측은 최신 기록으로 별도 시뮬레이션을 진행해 수치가 다를 수 있어요.'
+    : 'Promotion odds reflect the estimate at publication. The League Prediction page runs a separate simulation using the latest results, so the odds may differ.'));
+  }
   if(a.figures?.length&&validFigures(a.figures)){
    const table=newsText('table','ctn-stat-context');
    table.append(newsText('caption','',lang==='ko'?'치주물루 순위표 변화':'Chizumulu in the league table'));

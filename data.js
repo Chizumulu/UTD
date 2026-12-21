@@ -4730,7 +4730,7 @@ function detectPotentialScorerNameTypos() {
     });
   }
 
-  const warnings = [];
+  const pairs = new Map();
   Object.keys(rawKeysByTeam).forEach(teamEn => {
     const keys = Array.from(rawKeysByTeam[teamEn]);
     for (let i = 0; i < keys.length; i++) {
@@ -4743,17 +4743,21 @@ function detectPotentialScorerNameTypos() {
         if (resolvedA === resolvedB) continue;
         const dist = levenshteinDistance(a, b);
         if (dist >= 1 && dist <= 2) {
-          warnings.push({ teamEn, a, b, dist });
+          // Several raw spellings can already map to a single scorer.
+          const pair = JSON.stringify([teamEn, ...[resolvedA, resolvedB].sort()]);
+          if (!pairs.has(pair) || dist < pairs.get(pair).dist) {
+            pairs.set(pair, { teamEn, a, b, dist, resolvedA, resolvedB });
+          }
         }
       }
     }
   });
 
+  const warnings = Array.from(pairs.values());
   if (warnings.length && typeof console !== 'undefined') {
     warnings.forEach(w => {
       console.warn(
-        `[선수 이름 확인 필요] "${w.teamEn}" 팀에 철자가 ${w.dist}자만 다른 득점자 표기가 있습니다: ` +
-        `"${w.a}" / "${w.b}". 동일 선수라면 nameAliases 에 ` +
+        `"${w.a}" / "${w.b}". 확인 전까지 "${w.resolvedA}" 및 "${w.resolvedB}"로 별도 집계합니다.`
         `"${w.a}": "${w.b}" (또는 반대 방향) 한 줄을 추가해주세요.`
       );
     });
@@ -4761,8 +4765,8 @@ function detectPotentialScorerNameTypos() {
   return warnings;
 }
 
-// 페이지 로드 시 자동 실행 (개발자 콘솔에 경고만 띄우고, 데이터는 건드리지 않음)
-detectPotentialScorerNameTypos();
+// 확인된 별칭만 합산하고, 그 외의 유사 표기는 검토 대상으로만 유지한다.
+const scorerNameReviews = detectPotentialScorerNameTypos();
 
 // ============================================================
 // 다득점 기록 (Multi-goal Games): 한 경기에서 2골 이상 넣은 기록만 모아서
@@ -7471,7 +7475,7 @@ const cupTournaments = [
     logoSrc2: './fa-cup-logo.png', // 컵 화면 상단 두 번째 로고(FAM 로고 오른쪽). 없으면 표시 안 함
     chipKo: '대통령배 FA컵', chipEn: 'Presidential FA Cup',
     notchNameKo: 'FA컵', notchNameEn: 'FA Cup',
-    status: 'upcoming',
+    status: 'live',
     // 지역 플레이오프(예선)는 리그가 아니라 토너먼트(한 경기 패배 = 탈락)라 순위/승무패 표시는 쓰지 않습니다.
     descKo: '말라위 공화국 대통령과 말라위축구협회(FAM)가 주최하고 말라위 스포츠부와 축구협회가 주관하는 컵대회예요. 32강 이전은 지역 플레이오프로 치르고, 32강부터 결승까지는 토너먼트로 진행돼요. 1부 16개 팀은 32강에 자동 진출해요. 초대 대회로, 모든 디비전 클럽에 전국 무대를 열어 주고 유망주 발굴과 풀뿌리 축구 발전을 도모해요.',
     descEn: 'A cup competition hosted by the President of the Republic of Malawi and the Football Association of Malawi (FAM), and organised by the Ministry of Sports and FAM. Regional play-offs are held before the Round of 32, and a knockout bracket runs from the Round of 32 to the final. The 16 top-flight teams advance automatically to the Round of 32. The inaugural edition aims to give clubs at every level a national stage while promoting talent identification and grassroots development.',
@@ -7711,13 +7715,13 @@ const cupTournaments = [
     organizerKo: 'NRFA', organizerEn: 'NRFA',
     logoSrc: './ddds.webp',
     chipKo: '음벨와컵', chipEn: "M'mbelwa Cup",
-    status: 'upcoming',
+    status: 'live',
     registeredTeamCount: 41,
-    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회로, 2026년 12월 5~8일에 개막 일정이 예정돼 있어요. 북부지역 청소년들이 축구 재능을 펼칠 기회를 마련하는 것이 주된 목적이며, 잉코시 야 마코시 음벨와 5세가 K50M 규모로 후원해요. 등록 팀은 총 41팀으로 알려졌어요. 플레이오프 1·2R과 지역 1라운드·확정 지역 2라운드 8경기를 표시해요. 전달받은 대회 방식에 따르면 3·4부 리그 라운드 통과 9팀과 별도 지역 예선 통과 7팀(치티파·카롱가·음주주·룸피·음짐바·은카타베이·리코마에서 각 1팀)이 본선 16강에 진출해요. 이후 본선 8강, 본선 4강, 본선 결승 순으로 진행되며 본선 대진은 발표 전까지 미정이에요. 플레이오프 1R은 기존 복합 상대 표기를 선행 경기로 해석했으며 발표된 날짜와 경기장을 반영했어요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
-    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), with opening fixtures scheduled for 5–8 December 2026. It aims to provide young people in the Northern Region with a platform to showcase their football talents and is sponsored by Inkosi ya Makhosi M\'mbelwa V to the tune of K50M. A total of 41 teams have reportedly registered. Play-off Rounds 1 and 2, Regional Round 1 and eight confirmed Regional Round 2 ties are shown. Under the reported format, nine teams from the tier 3/4 league rounds and seven from separate district qualifiers (one each from Chitipa, Karonga, Mzuzu, Rumphi, Mzimba, Nkhata Bay and Likoma) advance to the main Round of 16, followed by the main quarter-finals, semi-finals and final. The main draw is pending. Play-off Round 1 interprets the composite opponent as a feeder match; the supplied date and venue are reflected. Remaining ties and dates will be added once confirmed.',
+    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회로, 2026년 12월 5~8일에 개막 경기가 열렸어요. 북부지역 청소년들이 축구 재능을 펼칠 기회를 마련하는 것이 주된 목적이며, 잉코시 야 마코시 음벨와 5세가 K50M 규모로 후원해요. 등록 팀은 총 41팀으로 알려졌어요. 플레이오프 1·2R과 지역 1라운드·확정 지역 2라운드 8경기를 표시해요. 전달받은 대회 방식에 따르면 3·4부 리그 라운드 통과 9팀과 별도 지역 예선 통과 7팀(치티파·카롱가·음주주·룸피·음짐바·은카타베이·리코마에서 각 1팀)이 본선 16강에 진출해요. 이후 본선 8강, 본선 4강, 본선 결승 순으로 진행되며 본선 대진은 발표 전까지 미정이에요. 플레이오프 1R은 기존 복합 상대 표기를 선행 경기로 해석했으며 발표된 날짜와 경기장을 반영했어요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
+    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), with opening fixtures played on 5–8 December 2026. It aims to provide young people in the Northern Region with a platform to showcase their football talents and is sponsored by Inkosi ya Makhosi M\'mbelwa V to the tune of K50M. A total of 41 teams have reportedly registered. Play-off Rounds 1 and 2, Regional Round 1 and eight confirmed Regional Round 2 ties are shown. Under the reported format, nine teams from the tier 3/4 league rounds and seven from separate district qualifiers (one each from Chitipa, Karonga, Mzuzu, Rumphi, Mzimba, Nkhata Bay and Likoma) advance to the main Round of 16, followed by the main quarter-finals, semi-finals and final. The main draw is pending. Play-off Round 1 interprets the composite opponent as a feeder match; the supplied date and venue are reflected. Remaining ties and dates will be added once confirmed.',
     infoKo: [
       ['주최', 'NRFA (북부 지역 축구협회)'],
-      ['개최 기간', '2026년 12월 5~8일 (개막 일정)'],
+      ['개막 경기', '2026년 12월 5~8일'],
       ['후원자', '잉코시 야 마코시 음벨와 5세 (Inkosi ya Makhosi M\'mbelwa V)'],
       ['우승 상금', [{ tag: '우승', name: '우승팀', meta: 'K8M', hl: true }, { note: '※ M = 100만 콰차. 후원 규모와 우승 상금은 별도 항목이에요. 원화 환산은 참고용이며 기존 공식·비공식 환율 기준을 적용해요.' }]],
       ['후원 규모 (상금과 별도)', [{ tag: '후원', name: '전체 대회 후원 규모', meta: 'K50M' }]],
@@ -7742,7 +7746,7 @@ const cupTournaments = [
     ],
     infoEn: [
       ['Host', 'NRFA (Northern Region Football Association)'],
-      ['Dates', '5–8 December 2026 (opening fixtures)'],
+      ['Opening fixtures', '5–8 December 2026'],
       ['Sponsor', 'Inkosi ya Makhosi M\'mbelwa V'],
       ['Winner’s prize', [{ tag: 'Winner', name: 'Champions', meta: 'K8M', hl: true }, { note: '* M = million kwacha. Sponsorship and the winner’s prize are separate items. KRW conversions are indicative and use the existing official and unofficial exchange-rate assumptions.' }]],
       ['Sponsorship (separate from prize money)', [{ tag: 'Sponsor', name: 'Total tournament sponsorship', meta: 'K50M' }]],

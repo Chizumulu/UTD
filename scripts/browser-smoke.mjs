@@ -1884,6 +1884,16 @@ try{
     await visible(p,mobile?'#nmCupPanel.nmc-dual:not(.nmc-live-feed)':'#desktopHomeCups .nmc-pc-item[data-cup="mmbelwaCup"]');
     await p.waitForFunction(()=>{const panel=document.querySelector('#nmCupPanel');return panel?.classList.contains('nmc-dual')&&!panel.classList.contains('nmc-live-feed')&&panel.querySelectorAll(':scope > .nmc-sec').length===2;},{},{timeout:10000});
     await p.evaluate(async()=>{await document.fonts.ready;});
+    const cupLabels=await p.evaluate(()=>[...document.querySelectorAll('#nmCupPanel > .nmc-sec')].map(el=>({
+     name:el.querySelector('.nmc-tag').textContent,
+     state:el.querySelector('.nmc-state-mobile').textContent,
+     live:el.querySelector('.nmc-state-mobile').classList.contains('nmc-state-live')
+    })));
+    assert.deepEqual(cupLabels.map(c=>c.name),lang==='ko'?['FA컵','음벨와컵']:['FA Cup',"M'mbelwa Cup"]);
+    assert.ok(cupLabels.every(c=>!c.live && c.state.trim()),'between fixtures the tournament alone is active');
+    assert.equal(await p.evaluate(()=>nmcFixtureLabel({status:'live'},'date-pending',false)),lang==='ko'?'대진 대기':'Draw TBD');
+    assert.equal(await p.locator('#cupSoonBadge').textContent(),lang==='ko'?'진행 중':'In progress');
+    assert.equal(await p.locator('#cupOpenMobileBadge').textContent(),lang==='ko'?'진행 중':'In progress');
     // Check the abbreviation independently of the currently selected round.
     const abbreviations=await p.evaluate(()=>[nmcCompactOpponent('친테체 유나이티드'),nmcCompactOpponent('Chintheche United')]);
     assert.deepEqual(abbreviations,['친테체 UTD','Chintheche UTD']);

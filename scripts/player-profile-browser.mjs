@@ -139,8 +139,8 @@ async function checkCoachProfile(p,width){
  await p.waitForFunction(()=>location.hash==='#/coach/mcfallen-mafuta');
  assert.equal(await p.locator('[data-coach-tab]').count(),6);
  assert.match(await p.locator('#coach-panel-overview .dpp-facts').innerText(),/말라위|Malawi/);
- assert.match(await p.locator('#coach-panel-overview .dpp-facts').innerText(),/C급 라이선스|C licence/);
- assert.match(await p.locator('.is-coach-profile .dpp-tags').innerText(),/C급 라이선스|C licence/);
+ assert.match(await p.locator('#coach-panel-overview .dpp-facts').innerText(),/C등급 라이센스 지도자|C licence/);
+ assert.match(await p.locator('.is-coach-profile .dpp-tags').innerText(),/C등급 라이센스 지도자|C licence/);
  await p.waitForFunction(()=>document.querySelector('.is-coach-profile .dpp-portrait img')?.naturalWidth>0);
  const framing=await p.locator('.is-coach-profile .dpp-portrait img').evaluate(img=>{
    const slot=img.parentElement.getBoundingClientRect(),photo=img.getBoundingClientRect(),style=getComputedStyle(img);

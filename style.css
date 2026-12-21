@@ -19238,6 +19238,9 @@ tr.my-team td.team::after,
   box-shadow: var(--card-shadow); border: 1px solid rgba(var(--color-gold-rgb), 0.45);
   text-align: left; cursor: pointer;
 }
+#scorerNameReviews { padding: 12px; font-size: var(--fs-sm); color: var(--color-text-secondary); white-space: normal; }
+#scorerNameReviews summary { cursor: pointer; }
+#scorerNameReviews ul { margin: 8px 0 0; padding-left: 1.2em; }
 .nmc-head { flex: none; display: flex; align-items: center; }
 .nmc-logo { width: 22px; height: 22px; object-fit: contain; flex: none; }
 .nmc-logo-ph { display: grid; place-items: center; font-size: 18px; }
@@ -19280,6 +19283,9 @@ tr.my-team td.team::after,
     font-weight: 700;
     line-height: 1;
   }
+  .nmc-dual .nmc-sec .nmc-body { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 4px; }
+  .nmc-dual .nmc-next-fixture { grid-column: 1 / -1; }
+  .nmc-dual .nmc-sec .nmc-head { padding-right: 5px; }
   .nmc-state-mobile.nmc-state-live { background: var(--color-red); color: #fff; }
 }
 .nmc-btn { flex: none; border: 0; cursor: pointer; padding: 3px 10px; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 600;

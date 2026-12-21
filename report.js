@@ -62,7 +62,7 @@
     return out;
   }
 
-  function weeklyPlan({round, total, results, clubBye = false, subject, rival, prior, next, context = []}) {
+  function weeklyPlan({round, roundKo, roundEn, total, results, clubBye = false, subject, rival, prior, next, context = []}) {
     const complete = results.length === total;
     const clubResults = results.filter(r => r.club);
     const club = clubResults[0];
@@ -83,8 +83,8 @@
       angle = ['치주물루전 몰수 처리','Chizumulu fixture decided by forfeit'];
     }
     const title = {
-      ko:'NRFA 리그 원 ' + round + '라운드 ' + label + (angle ? ' | ' + angle[0] : ''),
-      en:'NRFA League One round ' + round + ' ' + (complete ? 'review' : 'progress report') + (angle ? ' | ' + angle[1] : '')
+      ko:'NRFA 리그 원 ' + (roundKo || round + '라운드') + ' ' + label + (angle ? ' | ' + angle[0] : ''),
+      en:'NRFA League One ' + (roundEn || 'round ' + round) + ' ' + (complete ? 'review' : 'progress report') + (angle ? ' | ' + angle[1] : '')
     };
     const subtitle = {
       ko:results.length + '/' + total + '경기 결과 확인',
@@ -556,6 +556,8 @@ function buildRoundResultReport(roundKey) {
       score:[m.homeScore,m.awayScore],club,clubSide,forfeit:!!m.forfeit,stars};
   });
   const report = editorial.compose(editorial.weeklyPlan({
+    roundKo:typeof weekLabelKo === 'function' ? weekLabelKo(weekNum) : null,
+    roundEn:typeof weekLabelEn === 'function' ? weekLabelEn(weekNum) : null,
     round:weekNum, total:matches.filter(m => !m.isBye && !m.movedToWeek).length,
     results,clubBye:myBye,subject,rival,prior
   }));

@@ -1235,6 +1235,9 @@
     'MAFCO FC': './마프코.png',
     'Karonga United FC': './카롱가.png',
     'Karonga Pirates FC': './karonga-pirates-v2.webp',
+    // Neutral initials until the club supplies a crest.
+    'Masamba Asiyana FC': './masamba-initials.svg',
+    'Masamba Asiyana': './masamba-initials.svg',
     'Kamuzu Barracks FC': './카무주.png',
     'Creck SC': './크렉.png'
   };
@@ -7485,6 +7488,7 @@
       const pm = undated.m, iAmHome = isMyTeamName(pm.home, pm.homeKo);
       const oEn = iAmHome ? pm.away : pm.home, oKo = iAmHome ? pm.awayKo : pm.homeKo;
       const oTeam = leagueData.find(function (x) { return x.nameEn === oEn; });
+      info.drawPending = !!pm.drawPending;
       info.stage = stageText({ ko: undated.r.labelKo, en: undated.r.labelEn }) || info.stage;
       info.opp = ko ? (oKo || (oTeam && oTeam.nameKo) || oEn) : oEn;
       info.tbd = true;
@@ -7536,24 +7540,35 @@
     const diff = day - nmcDayNum(nmcKst(Date.now()));
     return Number.isFinite(diff) && diff >= 0 ? (diff === 0 ? 'D-DAY' : 'D-' + diff) : fallback;
   }
+  // The tournament may be underway between fixtures. Only nmcSyncCupLiveStates
+  // can mark an individual match live, after matching its teams and kickoff.
+  function nmcFixtureState(cup, next) {
+    return cup.status === 'finished' ? 'finished' : next ? 'upcoming' : 'date-pending';
+  }
+  function nmcFixtureLabel(cup, state, opponentKnown) {
+    if (state === 'finished') return isKorean ? '종료' : 'Finished';
+    if (state === 'date-pending') return opponentKnown
+      ? (isKorean ? '날짜 미정' : 'Date TBD') : (isKorean ? '대진 대기' : 'Draw TBD');
+    return nmcMobileStateLabel(cup, state, isKorean ? '경기 전' : 'Pre-match');
+  }
+  function nmcCupName(cup) {
+    return isKorean ? cup.notchNameKo || cup.chipKo || cup.nameKo : cup.notchNameEn || cup.chipEn || cup.nameEn;
+  }
   function nmcMobileCupBlock(cup, info) {
     const ko = isKorean, esc = cupEsc;
     const logo = cup.logoSrc2 || cup.logoSrc;
     const logoHtml = logo
       ? `<img class="nmc-logo nmc-logo-alt" src="${esc(logo)}" alt="" onerror="this.outerHTML='<span class=&quot;nmc-logo nmc-logo-ph&quot;>🏆</span>'">`
       : '<span class="nmc-logo nmc-logo-ph">🏆</span>';
-    const tournamentState = cup.status || 'upcoming';
-    const hasNext = !!listMyCupFixtures(cup)[0];
-    const cupState = tournamentState === 'live' || tournamentState === 'finished' ? tournamentState : hasNext ? 'upcoming' : 'date-pending';
-    const labels = { upcoming: ko ? '경기 전' : 'Pre-match', live: ko ? '진행 중' : 'Live', finished: ko ? '종료' : 'Finished' };
+    const cupState = nmcFixtureState(cup, listMyCupFixtures(cup)[0]);
     const nextInner = info.pendingOpp ? nmcPendingOpponentHtml(info.pendingOpp) : info.opp
       ? `<span class="nmc-vs">vs</span> <span class="nmc-opp">${esc(info.opp)}</span>`
       : esc(info.main);
     return `
-      <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${ko ? '컵' : 'Cup'}</span></div>
+      <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${esc(nmcCupName(cup))}</span></div>
       <div class="nmc-body">
-        <p class="nmc-stage">${esc(info.stage)}</p>
-        <span class="nmc-state nmc-state-mobile nmc-state-${esc(tournamentState)}">${esc(nmcMobileStateLabel(cup, tournamentState, labels[tournamentState] || labels.upcoming))}</span>
+        <p class="nmc-stage" title="${esc(info.stage)}">${esc(info.stage.replace(/^(?:예선|Qual\.) · /, '').replace(/^Round (\d+)$/i, 'R$1'))}</p>
+        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}">${esc(nmcFixtureLabel(cup, cupState, info.opp && !info.pendingOpp && !info.drawPending))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}
         <div class="nmc-next nmc-next-fixture"><b>${nextInner}</b></div>
       </div>
@@ -7722,30 +7737,25 @@
     const compactStageTitle = ko && !eliminated && stage === 0 && region
       ? stageTitle.replace(/\s*\(.*\)/, '')
       : stageLine;
-    const compactStage = ko ? compactStageTitle.replace(/(\d+)\s*라운드/g, '$1R') : compactStageTitle;
+    const compactStage = ko ? compactStageTitle.replace(/(\d+)\s*라운드/g, '$1R')
+      : compactStageTitle.replace(/^.*?\|\s*/, '').replace(/(First|Second|Third|Fourth) Round.*$/i,
+          (_, n) => 'Reg. R' + ({first:1,second:2,third:3,fourth:4})[n.toLowerCase()]);
     const stageHtml = compactStage === stageLine ? esc(stageLine)
       : `<span class="nmc-stage-full">${esc(stageLine)}</span><abbr class="nmc-stage-compact" title="${esc(stageLine)}">${esc(compactStage)}</abbr>`;
     const opponent = nextMain.startsWith('vs ') ? nextMain.slice(3) : '';
     const opponentHtml = esc(nmcCompactOpponent(opponent)).replace(/(\s+FC)$/i, '<span class="nmc-opp-suffix">$1</span>');
     const pendingOpponentHtml = nmcPendingOpponentHtml(opponent);
-    const tournamentState = cup.status || 'upcoming';
-    const cupState = tournamentState === 'live' || tournamentState === 'finished' ? tournamentState
-      : next ? 'upcoming' : 'date-pending';
-    const tournamentLabels = {
-      upcoming: ko ? '경기 전' : 'Pre-match',
-      live: ko ? '진행 중' : 'Live',
-      finished: ko ? '종료' : 'Finished'
-    };
+    const cupState = nmcFixtureState(cup, next);
     el.hidden = false;
     el.setAttribute('role', 'group');
     el.onclick = function (e) { if (window.matchMedia('(max-width: 1199px)').matches && !cupMode && !(e.target.closest && e.target.closest('.nmc-btn'))) { const act = el.querySelector(':scope > .nmc-sec.is-active'); if (act && act.dataset.cup) nmcOpenCup(act.dataset.cup); else toggleCupView(); } }; // nmc-click: 모바일 슬림 바는 바 전체가 버튼
     el.classList.toggle('nmc-dual', !!cup2);
     el.innerHTML = `
       <div class="nmc-sec nmc-sec-1${nmcActiveIdx === 0 || !cup2 ? ' is-active' : ''}" data-cup="${esc(cup.id)}">
-      <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${ko ? '컵' : 'Cup'}</span></div>
+      <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${esc(nmcCupName(cup))}</span></div>
       <div class="nmc-body">
         <p class="nmc-stage">${stageHtml}</p>
-        <span class="nmc-state nmc-state-mobile nmc-state-${esc(tournamentState)}">${esc(nmcMobileStateLabel(cup, tournamentState, tournamentLabels[tournamentState] || tournamentLabels.upcoming))}</span>
+        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}">${esc(nmcFixtureLabel(cup, cupState, opponent && !pendingOpponentHtml && !undatedNext?.m.drawPending))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}${stageSubLine ? `<p class="nmc-stage-sub">${esc(stageSubLine)}</p>` : ''}
         <div class="nmc-next${opponent ? ' nmc-next-fixture' : ''}"><b>${pendingOpponentHtml || (opponent ? `<span class="nmc-vs">vs</span> <span class="nmc-opp">${opponentHtml}</span>` : esc(nextMain))}</b>${nextSub ? `<small>${esc(nextSub)}</small>` : ''}</div>
       </div>
@@ -15884,8 +15894,33 @@
       .filter(p => p.goals > 0);
   }
 
+  function renderScorerNameReviews(players) {
+    const box = document.getElementById('scorerNameReviews');
+    if (!box) return;
+    box.hidden = true;
+    if (!players || typeof scorerNameReviews === 'undefined') return;
+    const lookup = new Map(players.map(p => [p.key, p]));
+    const list = box.querySelector('ul');
+    list.replaceChildren();
+    for (const {teamEn, resolvedA, resolvedB} of scorerNameReviews) {
+      const a = lookup.get(resolvedA), b = lookup.get(resolvedB);
+      if (a?.teamEn !== teamEn || b?.teamEn !== teamEn) continue;
+      const item = document.createElement('li');
+      item.textContent = isKorean ? a.teamKo + ' · ' + a.nameKo + ' / ' + b.nameKo
+        : teamEn + ' · ' + a.nameEn + ' / ' + b.nameEn;
+      list.append(item);
+    }
+    box.querySelector('summary').textContent = isKorean
+      ? '동일 선수인지 확인 중인 이름은 따로 집계해요.'
+      : 'Similar names are counted separately until confirmed.';
+    box.hidden = !list.childElementCount;
+  }
+
   function renderScorersTable() {
     syncScorersNoPkBtn();
+    const ranked = !['team','multi','pace'].includes(scorersGroupMode);
+    const players = ranked ? getScorersList() : null;
+    renderScorerNameReviews(players);
     if (scorersGroupMode === 'team') {
       renderScorersTableByTeam();
       return;
@@ -15902,7 +15937,7 @@
     const tbody = document.getElementById('scorersTableBody');
     tbody.innerHTML = '';
 
-    const sorted = getScorersList().slice().sort((a, b) => (b.goals - a.goals) || playerMineFirst(a, b));
+    const sorted = players.slice().sort((a, b) => (b.goals - a.goals) || playerMineFirst(a, b));
 
     let displayRank = 1;
     let prevGoals = null;
@@ -22497,7 +22532,7 @@
     const venue=id=>({home:t('홈','Home'),away:t('원정','Away'),neutral:t('중립','Neutral'),unknown:t('미확인','Unknown')})[id]||'–';
     const recordCols=[t('구분','Scope'),t('경기','P'),t('승','W'),t('무','D'),t('패','L'),t('승률','Win %')];
     const recordRow=(label,ms)=>{const s=summarizeCoachMatches(ms);return [label,s.n,s.w,s.d,s.l,s.win];};
-    const profile=facts([[t('구단','Club'),clubName],[t('직책','Role'),t('제1대 감독','First head coach')],[t('국적','Nationality'),t('말라위','Malawi')],[t('지도자 자격','Coaching licence'),t('C급 라이선스','C licence')],[t('재임 기간','Tenure'),t('2024년~현재','2024–present')],[t('계약 상태','Status'),t('재임 중','In post')]]);
+    const profile=facts([[t('구단','Club'),clubName],[t('직책','Role'),t('제1대 감독','First head coach')],[t('국적','Nationality'),t('말라위','Malawi')],[t('지도자 자격','Coaching licence'),t('C등급 라이센스 지도자','C licence')],[t('재임 기간','Tenure'),t('2024년~현재','2024–present')],[t('계약 상태','Status'),t('재임 중','In post')]]);
     const recent=table([t('일자','Date'),t('상대','Opponent'),t('대회','Competition'),t('결과','Result')],rows.filter(m=>!m.forfeit && m.season==='26/27').slice(0,5).map(m=>[m.date||'–',t(m.oppKo||m.oppEn,m.oppEn),comp(m.comp),m.gf+' : '+m.ga+' '+t(({W:'승',D:'무',L:'패'})[m.res],m.res)+(m.pso?' (PK '+m.pso+')':'')]));
     const overview=card(t('2026/27 시즌 기록','2026/27 season'),table(recordCols,[
       recordRow(t('실제 공식전','Played official'),season26.filter(m=>!m.forfeit)),
@@ -22544,7 +22579,7 @@
     const panel=(id,body)=>'<section id="coach-panel-'+id+'" data-coach-panel="'+id+'" role="tabpanel" aria-labelledby="coach-tab-'+id+'"'+(id!==coachProfileTab?' hidden':'')+'>'+body+'</section>';
     const portrait=staffPortraits[person.nameEn]||'./감독.png';
     root.innerHTML='<div class="dpp-crumb"><button type="button" data-coach-back>‹ '+t('뒤로가기','Back')+'</button><span>'+esc(clubName)+' / '+t('감독 프로필','Coach profile')+'</span></div>'+
-      '<header class="dpp-hero"><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc||'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+t('HEAD COACH','HEAD COACH')+'</div><h2 id="dpp-player-name">'+esc(person.nameEn)+'</h2>'+(isKorean?'<p class="dpp-korean-name">'+esc(person.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>🇲🇼 '+t('말라위','Malawi')+'</span><span>'+t('C급 라이선스','C licence')+'</span><span>'+t('2024년~현재','2024–present')+'</span></div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img alt="'+esc(t(person.nameKo,person.nameEn))+'" src="'+esc(portrait)+'" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true"></div></header>'+
+      '<header class="dpp-hero"><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc||'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+t('HEAD COACH','HEAD COACH')+'</div><h2 id="dpp-player-name">'+esc(person.nameEn)+'</h2>'+(isKorean?'<p class="dpp-korean-name">'+esc(person.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>🇲🇼 '+t('말라위','Malawi')+'</span><span>'+t('C등급 라이센스 지도자','C licence')+'</span><span>'+t('2024년~현재','2024–present')+'</span></div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img alt="'+esc(t(person.nameKo,person.nameEn))+'" src="'+esc(portrait)+'" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true"></div></header>'+
       '<section class="dpp-season-card"><div class="dpp-friendly-row">'+profileFriendlyToggleHtml(coachIncludeFriendlies)+'</div><div class="dpp-stat-strip" aria-label="'+(coachIncludeFriendlies?t('2026/27 실제 경기 전체','2026/27 played matches incl. friendlies'):t('2026/27 실제 공식전','2026/27 played official matches'))+'">'+[[coachIncludeFriendlies?t('실제 경기','Played'):t('실제 공식전','Official played'),current.n],[t('승리','Wins'),current.w],[t('무승부','Draws'),current.d],[t('승률','Win rate'),current.win]].map(([k,v])=>'<div><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div></section>'+
       '<div class="dpp-tabs" role="tablist" aria-label="'+t('감독 정보','Coach information')+'">'+coachProfileTabs.map((id,i)=>'<button type="button" role="tab" id="coach-tab-'+id+'" data-coach-tab="'+id+'" aria-controls="coach-panel-'+id+'">'+esc(labels[i])+'</button>').join('')+'</div>'+
       panel('overview','<div class="dpp-grid"><div class="dpp-column">'+overview+'</div><div class="dpp-column">'+card(t('감독 정보','Coach information'),profile)+card(t('관련 뉴스','Related news'),'<div data-coach-news="3">'+profileNews(3)+'</div>')+'</div></div>')+
@@ -27537,6 +27572,26 @@
     }
     return chitekoPublicModule;
   }
+  // Project round keys to the same public weeks as the match centre. Keep the
+  // verified feed, publication IDs, manual columns and cup rounds untouched.
+  function chitekoDisplayFeed(feed) {
+    if (!feed) return feed;
+    function articleForDisplay(article) {
+      if (article.competition !== 'league' || !article.id.startsWith('league:')) return article;
+      const weekly = article.id.match(/^league:weekly-report-round(\d+)$/);
+      function localize(copy, ko) {
+        const pattern = ko ? /((?:NRFA )?리그 원\s+|^)(\d+)라운드/g : /((?:NRFA )?League One\s+|^)round\s+(\d+)\b/gi;
+        const label = text => text.replace(pattern, (raw, prefix, n) => {
+          if (!prefix && (!weekly || weekly[1] !== n)) return raw;
+          return prefix + (ko ? weekLabelKo(+n) : weekLabelEn(+n));
+        });
+        return {...copy, title:label(copy.title), subtitle:label(copy.subtitle), paragraphs:copy.paragraphs.map(label)};
+      }
+      return {...article, ko:localize(article.ko,true), en:localize(article.en,false)};
+    }
+    return {...feed, articles:feed.articles.map(articleForDisplay), archive:feed.archive.map(articleForDisplay),
+      crestByTeam:{'Masamba Asiyana FC':cupLogoSrc('Masamba Asiyana FC'), ...feed.crestByTeam}};
+  }
   async function ensurePublicChitekoFeed() {
     if (!publicChitekoEnabled() || window.UTD_CHITEKO_NEWS_FEED) return;
     if (!chitekoPublicRequest) {
@@ -27546,7 +27601,7 @@
             const {createPublicFeedLoader}=await loadChitekoPublicModule();
             chitekoPublicLoader=createPublicFeedLoader();
           }
-          chitekoPublicFeed=await chitekoPublicLoader.get();
+          chitekoPublicFeed=chitekoDisplayFeed(await chitekoPublicLoader.get());
         } catch {chitekoPublicFeed=null;}
         syncChitekoNavigation();
         refreshDesktopPlayerNews();
