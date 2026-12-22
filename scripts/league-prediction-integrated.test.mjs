@@ -64,11 +64,11 @@ console.log('LEAGUE_PREDICTION_SCHEDULE_STABILITY '+JSON.stringify(scheduleEvide
 
 const cupEvidence = vm.runInContext(`(() => {
   const own='Chizumulu United FC', opponent='Karonga Pirates FC', cutoff='2026-12-15';
-  const get=(team=opponent)=>predictCupMatchWithFriendlyEvidence(own,team,true,'2026-12-27',cutoff);
+  const get=(team=opponent)=>predictCupMatchWithFriendlyEvidence(own,team,true,'2026-12-29',cutoff);
   const snapshot=()=>JSON.stringify(runMonteCarloSimulation(128,null,20261215).results);
   const baseline=snapshot(), actual=get();
-  const otherDate=predictCupMatchWithFriendlyEvidence(own,opponent,true,'2026-12-28',cutoff);
-  const historical=predictCupMatchWithFriendlyEvidence(own,opponent,true,'2026-12-27','2025-01-01');
+  const otherDate=predictCupMatchWithFriendlyEvidence(own,opponent,true,'2026-12-27',cutoff);
+  const historical=predictCupMatchWithFriendlyEvidence(own,opponent,true,'2026-12-29','2025-01-01');
   const scoped=actual.districtFinalEvidence.length===2 && actual.districtFinalSignal>0 &&
     actual.districtFinalSignal<=0.20 && otherDate.districtFinalEvidence.length===0 &&
     otherDate.districtFinalSignal===0 && actual.awayWinPct>otherDate.awayWinPct &&
@@ -91,7 +91,7 @@ const cupEvidence = vm.runInContext(`(() => {
     actual.scoredSample===obsolete.scoredSample+1 &&
     actual.outcomeOnlySample===obsolete.outcomeOnlySample-1;
   const league=get('Mafu Stars FC');
-  const reverse=predictCupMatchWithFriendlyEvidence(opponent,own,true,'2026-12-27',cutoff);
+  const reverse=predictCupMatchWithFriendlyEvidence(opponent,own,true,'2026-12-29',cutoff);
   const fixture={id:'audit-cup-result',home:own,away:opponent,date:'2026-12-14',homeScore:2,awayScore:2,pso:'5:4'};
   const duplicate={...fixture};
   const cup={id:'audit-cup-engine',rounds:[{matches:[fixture,duplicate,

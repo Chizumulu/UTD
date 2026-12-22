@@ -940,7 +940,8 @@
   }
 
   function registeredVenues() {
-    return leagueData.flatMap(team => [team.venue, ...(team.venueHistory || []).map(h => h.venue)]).filter(Boolean);
+    return leagueData.flatMap(team => [team.venue, ...(team.venueHistory || []).map(h => h.venue)]).filter(Boolean)
+      .concat({ nameEn: 'Rumphi Stadium', nameKo: '룸피 스타디움', lat: -11.02959, lng: 33.86949 });
   }
 
   function getSelectedCup() {
@@ -4944,7 +4945,7 @@
     const weatherHtml = matchWeatherPlaceholderHtml(
       nextMatchHomeEn,
       nmx.kickoffDate, nmx.kickoffTime,
-      'nms-weather', true
+      'nms-weather', true, isCupNext ? matchCompareVenue(nmx) : undefined
     );
     const kickoffMs = (typeof kickoffUTCMillis === 'function')
       ? kickoffUTCMillis(nmx.kickoffDate, nmx.kickoffTime) : null;
@@ -14673,8 +14674,7 @@
   // 날씨 위젯의 "자리"만 먼저 그리고, 실제 값은 비동기로 채워 넣습니다.
   // extraClass로 넣은 컨텍스트(팀정보/라운드뷰/메인 스트립)에 따라 위젯 스타일을 살짝 다르게 줄 수 있고,
   // compact=true면 이모지+기온만 아주 간단히 보여줍니다(메인화면 다음경기 스트립용).
-  function matchWeatherPlaceholderHtml(homeEn, dateStr, timeStr, extraClass, compact) {
-    const venue = getTeamVenue(homeEn);
+  function matchWeatherPlaceholderHtml(homeEn, dateStr, timeStr, extraClass, compact, venue = getTeamVenue(homeEn)) {
     if (!venue || typeof venue.lat !== 'number' || typeof venue.lng !== 'number' || !dateStr || !timeStr) return '';
     return `<span class="match-weather${extraClass ? ' ' + extraClass : ''}" data-pending="1" data-lat="${venue.lat}" data-lng="${venue.lng}" data-date="${dateStr}" data-time="${timeStr}"${compact ? ' data-compact="1"' : ''}>
       <span class="mw-loading lbl" data-en="Loading weather…" data-ko="날씨 불러오는 중…">${compact ? '' : (isKorean ? '날씨 불러오는 중…' : 'Loading weather…')}</span>
