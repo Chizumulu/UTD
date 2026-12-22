@@ -13,9 +13,9 @@ const AUDIT_PROTOCOL='keyed-verdicts-1';
 const MAX_CALLS_PER_RUN=4;
 const MAX_PUBLICATION_CALLS=8, MAX_ARTICLES_PER_RUN=3, MAX_SCAN=12;
 const draftRepairReasons=new Set(['under-length','over-length','repeated-copy']);
-function draftQualityIssues(copy,reason){
+function draftQualityIssues(copy,reason,plan){
   const body=articleUnits(copy).filter(unit=>unit.paragraph!==undefined);
-  const repetitions=repeatedUnits(body);
+  const repetitions=repeatedUnits(body,plan);
   const select=reason==='under-length'
     ? body.filter((unit,i)=>body[i+1]?.paragraph!==unit.paragraph)
     : [...body].sort((a,b)=>b.text.length-a.text.length);
@@ -244,7 +244,7 @@ function acceptResponse(task,phase,id,response,plan,{salvage=false}={}){
   }else{
     const pending=new Map((checked.issues??[]).map(issue=>[issue.id,issue]));
     if(task.draftQuality){
-      for(const issue of draftQualityIssues(copy,task.draftQuality)){
+      for(const issue of draftQualityIssues(copy,task.draftQuality,plan)){
         const prior=pending.get(issue.id);
         pending.set(issue.id,prior?{...prior,reasons:[...(prior.reasons??[prior.reason]),issue.reason]}:issue);
       }
@@ -269,7 +269,7 @@ function prepareFirstAudit(task,plan){
   const local=localNativeIssues(task.original,plan);
   const defects=new Map(local.map(issue=>[issue.id,issue]));
   if(task.draftQuality){
-    for(const issue of draftQualityIssues(task.original,task.draftQuality)){
+    for(const issue of draftQualityIssues(task.original,task.draftQuality,plan)){
       const prior=defects.get(issue.id);
       defects.set(issue.id,prior?{...prior,reasons:[prior.reason,issue.reason]}:issue);
     }

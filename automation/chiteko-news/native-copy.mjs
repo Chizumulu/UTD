@@ -212,7 +212,7 @@ export function nativeDraftPrompt(plan,{compact=false,partial=false,opening,feed
       plan.maximum<=400?'단신은 등록된 상태와 후속 정보만 1~2문단에 쓴다.':'',
     plan.type==='weekly-report'?'주간 결산은 여러 경기의 결과와 미확정 현황을 비교한다. 개별 경기의 전적·승격 전망을 다시 나열하지 않는다.':
       fixture?.kind==='score'?'결과와 확인된 득점이 중심이다. 같은 스코어와 과거 맞대결은 한 번만 쓴다.':
-      plan.type==='fixture'?'예정된 대진과 일시를 먼저 쓴다. 승자나 차기 대진은 추정하지 않는다.':'',
+      ['fixture','schedule'].includes(plan.type)?'대진과 일시는 본문에서 한 번만 쓴다. 다음 문단에는 다른 사실만 쓴다. 승자나 차기 대진은 추정하지 않는다.':'',
     '본문은 minimum~maximum자. 분량은 근거가 허용하는 범위에서 정한다. 같은 사실을 바꿔 쓰지 않는다.',
     feedback?.reason==='over-length'?'핵심 사실을 남겨 최대 분량 안으로 줄인다.':
       feedback?.reason==='under-length'?'미사용 근거로 맥락을 보강한다.':
@@ -385,14 +385,58 @@ function conflicts(value,bounds){
   return false;
 }
 
+// Group the fixture and its kick-off even when the writer splits them
+// into two sentences. Do not treat other teams playing at the same time,
+// a changed time, a broadcast or the Korean time as the same announcement.
+function repeatedKickoffIds(body,plan){
+  const duplicates=new Set();
+  if(!['fixture','schedule'].includes(plan?.type))return duplicates;
+  const fixture=plan.facts?.find(f=>f.kind==='fixture')?.data;
+  const teams=fixture?.teams?.map(nameKey);
+  if(teams?.length!==2||teams.some(team=>!team)||!fixture.date||!fixture.scheduledLocalTime||
+    fixture.cancelled||fixture.postponed)return duplicates;
+  const paragraphs=new Map();
+  for(const unit of body){
+    if(!paragraphs.has(unit.paragraph))paragraphs.set(unit.paragraph,[]);
+    paragraphs.get(unit.paragraph).push(unit);
+  }
+  let previous=null;
+  for(const [index,units] of paragraphs){
+    const text=units.map(u=>u.text).join(' ').normalize('NFKC');
+    const key=nameKey(text);
+    const linked=previous===index-1&&/^(?:두|양)\s*팀(?:은|이|의|간)/u.test(text);
+    if(!(linked||teams.every(team=>key.includes(team)))||
+       /한국\s*시간|KST|중계|방송|예매|변경|종전|연기|취소/iu.test(text))continue;
+    const dates=[...text.matchAll(/(\d{4})\s*(?:년|[-./])\s*(\d{1,2})\s*(?:월|[-./])\s*(\d{1,2})(?:일|(?!\d))/gu)];
+    const clocks=[...text.matchAll(/(?<!\d)(?:(오전|오후)\s*)?(\d{1,2})(?:\s*시(?:\s*(\d{1,2})분)?|:(\d{2}))(?!\d)/gu)];
+    if(dates.length!==1||clocks.length!==1)continue;
+    const [,year,month,day]=dates[0];
+    const [,period,hour,minutes,colonMinutes]=clocks[0];
+    const h=period?Number(hour)%12+(period==='오후'?12:0):Number(hour);
+    const pad=n=>String(n).padStart(2,'0');
+    if([year,pad(month),pad(day)].join('-')!==fixture.date||
+       pad(h)+':'+pad(minutes??colonMinutes??0)!==fixture.scheduledLocalTime)continue;
+    if(previous!==null){
+      for(const unit of units){
+        const line=unit.text.normalize('NFKC');
+        if(line.includes(dates[0][0])||line.includes(clocks[0][0])||
+          /맞붙|맞대결|대결을 펼|경기를 치/u.test(line))duplicates.add(unit.id);
+      }
+    }
+    previous=index;
+  }
+  return duplicates;
+}
+
 // A repeated date, round and score alone can belong to two different
 // matches. Only combine that signal with an explicit same-pair reference.
-export function repeatedUnits(body){
+export function repeatedUnits(body,plan){
+  const duplicates=repeatedKickoffIds(body,plan);
   const exact=new Set(),meetings=new Set();
   return body.filter(unit=>{
     const line=unit.text.normalize('NFKC');
     const key=line.replace(/[\p{P}\s]/gu,'');
-    if(exact.has(key))return true;
+    if(duplicates.has(unit.id)||exact.has(key))return true;
     exact.add(key);
     if(!/(?:양팀|두팀)(?:의)?지난맞대결|(?:양팀|두팀)의지난\d+라운드맞대결/u.test(key))return false;
     const date=key.match(/\d{4}년\d{1,2}월\d{1,2}일/u)?.[0];
@@ -419,7 +463,7 @@ export function nativeQuality(raw,plan){
   if(quality.characters>plan.maximum)return {reason:'over-length',characters:quality.characters};
   const body=units.filter(unit=>unit.paragraph!==undefined);
   if(quality.near||quality.distinct!==raw.paragraphs.length||
-     repeatedUnits(body).length)
+     repeatedUnits(body,plan).length)
     return {reason:'repeated-copy',characters:quality.characters};
   if(quality.characters<plan.minimum)return {reason:'under-length',characters:quality.characters};
   return {copy:raw,quality:{...quality,belowTarget:quality.characters<plan.desired[0],

@@ -3,7 +3,7 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {newsPriority,publicationOrder} from './editorial-priority.mjs';
-import {articleUnits,repeatedUnits} from './native-copy.mjs';
+import {articleUnits,repeatedUnits,nativeQuality} from './native-copy.mjs';
 import {weeklyReports} from './weekly-report.mjs';
 import {matchBackground} from './editorial-context.mjs';
 
@@ -59,4 +59,27 @@ test('league narrative uses the same public weeks as the title, preserving cup a
  assert.equal(out.articles[0].ko.title,'NRFA 리그 원 19주차');
  assert.equal(out.articles[0].ko.paragraphs[0],'이번 19주차 몰수승. 23주차 원정. FA컵 2라운드 예정.');
  assert.ok(out.articles.slice(1).every(x=>x.ko===ko));
+});
+
+const previewPlan={type:'fixture',facts:[{kind:'fixture',data:{
+  teams:['치주물루 유나이티드 FC','카롱가 파이리츠 FC'],date:'2026-12-27',scheduledLocalTime:'15:00'
+}}],base:{title:'일정',subtitle:'',paragraphs:['대진 안내']},minimum:10,maximum:1500,desired:[200,1000]};
+const lead='대통령배 FA컵 2라운드 지역 예선에서 치주물루 유나이티드 FC가 카롱가 파이리츠 FC와 맞붙는다. 경기는 2026년 12월 27일 15시에 열린다.';
+const repeat='두 팀은 대통령배 FA컵 2라운드 지역 예선에서 맞대결을 펼친다. 경기는 2026년 12월 27일 15시에 치러진다.';
+const preview=p=>({title:'FA컵 예고',subtitle:'',paragraphs:[lead,p,'지난 리그 5경기에서 치주물루는 5골을 넣었다.']});
+const flagged=copy=>repeatedUnits(articleUnits(copy).filter(u=>u.paragraph!==undefined),previewPlan).map(u=>u.id);
+test('fixture checks the exact second announcement even when the pair is referred to as both teams',()=>{
+  const draft=preview(repeat),before=structuredClone(draft);
+  assert.deepEqual(flagged(draft),['p1s0','p1s1']);
+  assert.equal(nativeQuality(draft,previewPlan).reason,'repeated-copy');
+  assert.deepEqual(draft,before);
+});
+test('equivalent date and time notation flags only repeated units, never another fixture or a separate time',()=>{
+  const same='카롱가 파이리츠와 치주물루 유나이티드는 2026-12-27 오후 3시 맞붙는다.';
+  assert.deepEqual(flagged(preview(same+' 이번 시즌 첫 만남이다.')),['p1s0']);
+  assert.deepEqual(flagged(preview(same.replace('오후 3시','15:00'))),['p1s0']);
+  for(const different of [same.replace('카롱가 파이리츠','루비리'),same.replace('오후 3시','오후 4시'),
+    same.replace('12-27','12-28'),same+' 한국 시간 기준이다.',same.replace('맞붙는다','중계가 시작된다')]){
+    assert.deepEqual(flagged(preview(different)),[]);
+  }
 });
