@@ -16,7 +16,7 @@ function harness({enabled=true,feed=null,prepare=async()=>null}={}){
    focus(){this.focused=true;}};
  }
  const root=element(),location={hash:''};
- const context=vm.createContext({document:{getElementById:()=>root,createElement:element},location,
+ const context=vm.createContext({window:{},document:{getElementById:()=>root,createElement:element},location,
   chitekoNavigation:0,chitekoHub:null,chitekoModule:null,chitekoLoadAttempt:0,failedChitekoPath:null,isKorean:true,
   syncChitekoNavigation(){},restoreStandaloneReport(){},readChitekoFeed:()=>feed,publicChitekoEnabled:()=>enabled,
   showView(view){shown.push(view);context.chitekoNavigation++;},
@@ -77,4 +77,41 @@ test('explicit mobile header, More and desktop news-center actions use news navi
  assert.match(html,/more\.onclick=\(\)=>openChitekoNews\(\)/);
  assert.match(app,/const news = !!feed \|\| publicChitekoEnabled\(\)/);
  assert.doesNotMatch(app,/if \(view === 'news' && !chitekoHub\) view = 'report'/);
+});
+for (const change of ['view','hash','rejection']) {
+ test('a delayed popup link respects newer navigation: '+change,async()=>{
+  let finish;
+  const {context,location}=harness({prepare:()=>new Promise((resolve,reject)=>{
+   finish=()=>change==='rejection'?reject(Error('offline')):resolve(null);
+  })});
+  context.currentView='home';
+  const opened=[];
+  context.window.UTDOpenContentLink=href=>opened.push(href);
+  const pending=context.window.UTDOpenNewsArticleContentLink('#/match/id/old','league:old');
+  if(change==='hash') location.hash='#/club';
+  else context.chitekoNavigation++;
+  finish();
+  await pending;
+  assert.deepEqual(opened,[]);
+  assert.equal(location.hash,change==='hash'?'#/club':'');
+ });
+}
+test('popup link still opens the match when the hub is unavailable',async()=>{
+ const {context,location}=harness();
+ context.currentView='home';
+ context.window.UTDOpenContentLink=()=>false;
+ await context.window.UTDOpenNewsArticleContentLink('#/match/id/current','league:current');
+ assert.equal(location.hash,'#/match/id/current');
+});
+test('popup waits for its own article history update before opening the match',async()=>{
+ const {context,location}=harness({prepare:async()=>()=>{
+  context.showView('news');
+  queueMicrotask(()=>{location.hash='#/news/article/current';});
+  return true;
+ }});
+ context.currentView='home';
+ const opened=[];
+ context.window.UTDOpenContentLink=href=>opened.push([location.hash,href]);
+ await context.window.UTDOpenNewsArticleContentLink('#/match/id/current','current');
+ assert.deepEqual(opened,[['#/news/article/current','#/match/id/current']]);
 });

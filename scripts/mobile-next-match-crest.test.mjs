@@ -1,3 +1,4 @@
+import postcss from 'postcss';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -6,7 +7,12 @@ const app = readFileSync('app.js', 'utf8');
 const marker = '/* Mobile next-match crest E:';
 const start = css.indexOf(marker);
 assert.ok(start >= 0);
-const block = css.slice(start);
+// Include later crest overrides without mixing in selectors from unrelated views.
+const sheet = postcss.parse(css.slice(start));
+sheet.walkRules(rule => {
+  if (!/\.(?:nmh-crest|skeleton-crest)\b/.test(rule.selector)) rule.remove();
+});
+const block = sheet.toString();
 const rule = block.match(/#nextMatchStrip \.nmh-top > \.nmh-team > \.nmh-crest\.team-logo\s*\{([^}]+)\}/)[1];
 test('mobile E crest has one symmetric silhouette treatment', () => {
   assert.match(block, /@media \(max-width: 720px\)/);

@@ -27836,9 +27836,17 @@
   window.UTDOpenNewsArticleContentLink = async function(href,articleId) {
     // Popup article fallback: put the article in history before leaving it.
     if (currentView!=='news' && articleId) {
+      const pending=prepareChitekoHub({articleId});
+      const request=chitekoNavigation, origin=location.hash;
+      const enter=await pending.catch(()=>null);
+      // A newer view or URL supersedes this popup, even if the hub failed.
+      if(request!==chitekoNavigation || origin!==location.hash) return;
       try {
-        const enter=await prepareChitekoHub({articleId});
-        if(enter?.())await Promise.resolve();
+        if(enter?.()) {
+          const articleRequest=chitekoNavigation;
+          await Promise.resolve();
+          if(articleRequest!==chitekoNavigation) return;
+        }
       } catch {}
     }
     if(!window.UTDOpenContentLink(href))location.hash=href;
