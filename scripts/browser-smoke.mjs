@@ -1281,6 +1281,37 @@ try{
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
   }finally{await ctx.close();}
  });
+ // Keep league crests and team labels aligned regardless of action count or status.
+ if(base.hostname==='127.0.0.1')for(const [width,lang] of [[390,'ko'],[820,'en'],[1440,'ko'],[1440,'en']]){
+  await run('League fixture alignment '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+   try{
+    await blockAnalytics(ctx);
+    const p=await ctx.newPage();
+    for(const mode of ['21','month/2026-12']){
+     await p.goto(new URL('?lang='+lang+'#/rounds/'+mode,base).href,{waitUntil:'domcontentloaded'});
+     await dismiss(p);
+     const list=p.locator('#roundMatchList');
+     await visible(p,'#roundMatchList .rmd-row .rmd-logo');
+     await p.evaluate(()=>document.fonts.ready);
+     const rows=await list.locator('.rmd-row').evaluateAll(items=>items.map(row=>{
+      const rect=s=>row.querySelector(s).getBoundingClientRect();
+      const mid=rect('.rmd-mid');
+      return {ref:!!row.querySelector('a[href$="ekwendeni-fc.chizumulu-united-fc"]'),
+       single:!!row.querySelector('.rmd-mid.is-single'),
+       points:[rect('.rmd-home .rmd-logo').left,rect('.rmd-away .rmd-logo').left,
+        rect('.rmd-home .rmd-team-name').right,rect('.rmd-away .rmd-team-name').left,mid.left,mid.right],
+       end:rect('.rmd-end').width};
+     }));
+     const ref=rows.find(r=>r.ref);
+     assert.ok(ref && rows.some(r=>r.single),JSON.stringify(rows));
+     if(width===1440)assert.equal(ref.end,248);
+     for(const row of rows)row.points.forEach((x,i)=>assert.ok(Math.abs(x-ref.points[i])<1,JSON.stringify({ref,row})));
+     await list.screenshot({path:join(out,'league-alignment-'+width+'-'+lang+'-'+mode.replace('/','-')+'.png'),animations:'disabled'});
+    }
+   }finally{await ctx.close();}
+  });
+ }
  // Reuse the same document: a reload would hide the match-to-match routing bug.
  if(base.hostname==='127.0.0.1')for(const width of [390,1440]){
   await run('Match centre direct navigation and history '+width,async()=>{

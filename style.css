@@ -23508,6 +23508,30 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   }
 }
 
+/* 리그 일정 주차별·월별 공통. 득점 버튼이 있는 행의 기준선을 유지한다. */
+@container rmdlist (min-width: 960px) {
+  #roundMatchList .rmd-row {
+    grid-template-columns: 64px 124px minmax(0, 1fr) 101px minmax(0, 1fr) 248px;
+  }
+}
+@container rmdlist (max-width: 959px) {
+  #roundMatchList .rmd-row {
+    grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+  }
+}
+@container rmdlist (max-width: 480px) {
+  #roundMatchList .rmd-row {
+    grid-template-columns: minmax(0, 1fr) 88px minmax(0, 1fr);
+  }
+}
+#roundMatchList .rmd-mid:not(.is-single) {
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
+}
+#roundMatchList .rmd-mid.is-single .rmd-status {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
 /* Match details use the shared page width. On desktop the team panel
    and full-width pitch occupy the first row, and records sit underneath. */
 @media (min-width: 721px) {
