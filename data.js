@@ -2419,20 +2419,22 @@ function getLeagueMatchesForTiebreak() {
 // ============================================================
 // 주차별 순위 히스토리 계산
 // ------------------------------------------------------------
-// roundsData(라운드별 홈/원정 결과)를 순서대로 누적 적용해서
-// 각 라운드가 끝난 시점의 팀별 순위를 계산합니다.
-// (부전승 라운드는 순위에 영향 없이 그대로 유지됩니다)
-// ============================================================
+// 확정표와 예정표에서 중복·연기·이전 대진을 제거한 결과를 주차별로 묶습니다.
+// 연기경기주차도 실제 round 번호를 보존해 순위·승점·승격 추이의 축을 맞춥니다.
+function leagueHistoryRounds(official = collectPlayedMatches()) {
+  const rounds = new Map();
+  for (const m of official) {
+    const round = Number(m.roundKey.slice(5));
+    if (!rounds.has(round)) rounds.set(round, []);
+    rounds.get(round).push(m);
+  }
+  return [...rounds].sort(([a], [b]) => a - b);
+}
+
 function computeStandingsHistory() {
   const state = {};
   leagueData.forEach(t => {
     state[t.nameEn] = { pts: 0, gf: 0, ga: 0, pl: 0 };
-  });
-
-  const roundKeys = Object.keys(roundsData).sort((a, b) => {
-    const na = parseInt(a.replace('round', ''), 10);
-    const nb = parseInt(b.replace('round', ''), 10);
-    return na - nb;
   });
 
   const playedMatches = []; // 승자승 계산용: 지금까지 반영된 경기
@@ -2484,22 +2486,9 @@ function computeStandingsHistory() {
     history.push({ week, ranks, points, played });
   }
 
-  roundKeys.forEach((roundKey, idx) => {
-    applyMatches(roundsData[roundKey]);
-    pushSnapshot(idx + 1);
-  });
-
-  // 다음 라운드가 아직 완전히 끝나지 않아 scheduledRounds에 남아있어도,
-  // 그 안에 스코어가 채워진 경기가 있으면(=일부만 먼저 끝난 경우) 그만큼 반영해서
-  // 순위 변동 그래프에 그 주차를 미리 보여줍니다.
-  const nextRoundKey = 'round' + (roundKeys.length + 1);
-  const nextRoundMatches = (scheduledRounds && scheduledRounds[nextRoundKey]) || [];
-  const hasPartialResult = nextRoundMatches.some(m =>
-    !m.byeKo && !m.byeEn && typeof m.homeScore === 'number' && typeof m.awayScore === 'number'
-  );
-  if (hasPartialResult) {
-    applyMatches(nextRoundMatches);
-    pushSnapshot(roundKeys.length + 1);
+  for (const [round, matches] of leagueHistoryRounds()) {
+    applyMatches(matches);
+    pushSnapshot(round);
   }
 
   return history;
@@ -5143,12 +5132,12 @@ function computeLeg1Homes() {
 }
 
 // 홈·원정을 구분한 대진마다 결과나 잔여 일정 중 하나만 반영합니다.
-function generateRemainingFixtures(official = collectPlayedMatches()) {
+function generateRemainingFixtures(official = collectPlayedMatches(), sources = [scheduledRounds, roundsData]) {
   const teams = new Map(leagueData.map(t => [t.nameEn, t]));
   const completed = new Set(official.map(m => whatIfFixtureId(m.homeEn, m.awayEn)));
   const candidates = new Map();
   const priority = m => m.movedToWeek ? 0 : m.postponed ? 1 : m.movedFromWeek ? 3 : 2;
-  for (const source of [scheduledRounds, roundsData]) {
+  for (const source of sources) {
     for (const [roundKey, matches] of Object.entries(source || {})) {
       for (const m of matches) {
         if (m.byeKo || m.byeEn || !teams.has(m.homeEn) || !teams.has(m.awayEn) || m.homeEn === m.awayEn) continue;
@@ -5218,24 +5207,13 @@ function computeTitleProbabilityHistory(iterations = 600) {
   const official = collectPlayedMatches();
   if (!official.length) return [];
   const { calibrationByDate } = computeAiPredictionTrackRecord();
-  const rounds = Object.keys(roundsData).map(key => Number(key.slice(5))).sort((a, b) => a - b);
+  const rounds = leagueHistoryRounds(official);
   const fullSchedule = generateAllSeasonFixtures(official);
-  const leagueRound = m => Number(m.roundKey.slice(5));
-  let lastDate = '';
-  const snapshots = rounds.map(round => {
-    for (const m of official) {
-      if (leagueRound(m) === round && m.kickoffDate && m.kickoffDate > lastDate) lastDate = m.kickoffDate;
-    }
-    const played = official.filter(m => m.kickoffDate && lastDate ? m.kickoffDate <= lastDate : leagueRound(m) <= round);
-    return { round, official: played };
-  });
-  if (snapshots.at(-1)?.official.length !== official.length) {
-    const latestRound = Math.max(...rounds, ...official.map(leagueRound));
-    snapshots.push({ round: latestRound, official });
-  }
-
-  return snapshots.map(({ round, official: played }, i) => {
-    const isCurrent = i === snapshots.length - 1;
+  const dated = collectPredictionMatches(official).filter(m => m.kickoffDate);
+  const played = [];
+  return rounds.map(([round, matches], i) => {
+    played.push(...matches);
+    const isCurrent = i === rounds.length - 1;
     let result;
     if (isCurrent) {
       // 현재 표와 같은 대진 순서, 반복 횟수, 시드를 사용합니다.
@@ -5245,10 +5223,14 @@ function computeTitleProbabilityHistory(iterations = 600) {
       const fixtures = fullSchedule.filter(fx => !results.has(whatIfFixtureId(fx.home.nameEn, fx.away.nameEn)));
       const training = collectPredictionMatches(played);
       const latestTrainingDate = training.at(-1)?.kickoffDate;
-      const correctionTrack = calibrationByDate.get(latestTrainingDate);
-      result = runMonteCarloSimulation(iterations, null, undefined, { official: played, fixtures, training, correctionTrack });
+      // 주차가 날짜순과 엇갈리면 다른 주차의 결과로 보정하지 않습니다.
+      const samePrefix = dated.filter(m => m.kickoffDate <= latestTrainingDate).length === training.length;
+      const correctionTrack = samePrefix ? calibrationByDate.get(latestTrainingDate) : undefined;
+      // 메인 증감에 쓰이는 직전 주차까지 현재 표와 동일한 표본 수를 사용합니다.
+      const runs = i === rounds.length - 2 ? LEAGUE_SIMULATION_ITERATIONS : iterations;
+      result = runMonteCarloSimulation(runs, null, undefined, { official: played, fixtures, training, correctionTrack });
     }
-    return { week: i + 1, round, championPct: Object.fromEntries(result.results.map(t => [t.nameEn, t.championPct])) };
+    return { week: round, round, championPct: Object.fromEntries(result.results.map(t => [t.nameEn, t.championPct])) };
   });
 }
 
@@ -5840,7 +5822,7 @@ function collectPlayedMatches() {
   for (const source of [scheduledRounds, roundsData]) {
     for (const [roundKey, fixtures] of Object.entries(source || {})) {
       for (const match of fixtures) {
-        if (match.byeKo || match.byeEn || match.postponed || match.movedToWeek) continue;
+        if (match.byeKo || match.byeEn || match.postponed || match.movedToWeek || match.cancelled || match.canceled) continue;
         if (!match.homeEn || !match.awayEn) continue;
         if (![match.homeScore, match.awayScore].every(score => Number.isInteger(score) && score >= 0)) continue;
         const pair = JSON.stringify([match.homeEn, match.awayEn]);
@@ -6384,11 +6366,12 @@ function listRemainingFixturesForWhatIf() {
 //   순위 결정: 승점 > 골득실 > 다득점 > 승자승 (rankByTiebreakers가 처리 - 기존과 동일)
 // data.js는 워커(predict-worker.js)도 importScripts로 불러오므로 워커도 이 값을 그대로 씁니다.
 const LEAGUE_RULES = { promote: 1, relegate: 3 };
+const LEAGUE_SIMULATION_ITERATIONS = 4000;
 
 // seed(선택): 정수를 주면 그 값으로, 생략하면 현재 리그 데이터(순위표·남은 대진)로 자동 결정됩니다.
 //   같은 데이터면 기준 예측과 '만약에/승무패별' 시뮬레이션이 같은 난수열을 공유합니다.
 function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model = 'integrated', forfeitWeight = 0.30 } = {}) {
-  const N = iterations || 4000;
+  const N = iterations || LEAGUE_SIMULATION_ITERATIONS;
   const official = snapshot ? snapshot.official : collectPlayedMatches();
   const fixtures = snapshot ? snapshot.fixtures : generateRemainingFixtures(official);
   // 결과 고정: 남은 경기에 실제로 존재하는 대진만, 유효한 값(H/D/A)만 받아들입니다.
@@ -6407,8 +6390,11 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
   // teamHomeAway 지수의 기준선(homeBaseline/awayBaseline) 안에 녹아 있습니다.
   const training = snapshot?.training ?? collectPredictionMatches(official);
   const integrated = model === 'integrated';
-  const beforeDate = snapshot ? (snapshot.beforeDate || official.map(m => m.kickoffDate || '').sort().at(-1) || '0000-01-01') : null;
-  const officialForm = integrated ? collectOfficialFormMatches({ includeForfeits: true, official, beforeDate }) : [];
+  // 과거 주차는 당시의 컵 결과만, 현재 시점 비교는 양쪽에 같은 승인된 컵 기록을 씁니다.
+  const beforeDate = snapshot && !snapshot.current
+    ? snapshot.beforeDate || official.map(m => m.kickoffDate || '').sort().at(-1) || '0000-01-01'
+    : null;
+  const officialForm = integrated ? collectOfficialFormMatches({ includeForfeits: true, official, beforeDate, cups: snapshot?.cups }) : [];
   const playedForm = officialForm.filter(m => !m.forfeit);
   const strengths = integrated ? computeSingleMatchStrengths(training, playedForm) : computeTeamHomeAwayStrengths(training);
   const historyRows = integrated ? computeH2HHistory() : [];
@@ -6734,7 +6720,7 @@ function computePoissonGrid(expectedHomeGoals, expectedAwayGoals, maxGoals, rho)
 // 중립구장은 양 팀에 같은 득점 기준을 적용하고 홈·원정 전력 지수를 기하평균합니다.
 // Match Prediction 2.0: official form and bounded head-to-head residuals.
 // Keep league standings, simulation and historical calibration inputs unchanged.
-function collectOfficialFormMatches({ includeForfeits = false, official = collectPlayedMatches(), beforeDate = null } = {}) {
+function collectOfficialFormMatches({ includeForfeits = false, official = collectPlayedMatches(), beforeDate = null, cups = getCups() } = {}) {
   // Display official results (including awarded scores) separately from played-match predictions.
   const rows = (includeForfeits ? official : collectPredictionMatches(official)).map(m => ({ ...m, competition: 'league', recordYear: Number((m.kickoffDate || SEASON_START).slice(0, 4)) }));
   const seen = new Set();
@@ -6745,8 +6731,8 @@ function collectOfficialFormMatches({ includeForfeits = false, official = collec
     const matches = leagueData.filter(t => normalize(t.nameEn) === normalize(en) || (ko && normalize(t.nameKo) === normalize(ko)));
     return matches.length === 1 ? matches[0].nameEn : en;
   }
-  for (const cup of getCups()) for (const round of cup.rounds || []) for (const m of round.matches || []) {
-    if (!m.home || !m.away || m.home.includes(' / ') || m.away.includes(' / ') || (!includeForfeits && m.forfeit) || m.postponed || m.cancelled ||
+  for (const cup of cups) for (const round of cup.rounds || []) for (const m of round.matches || []) {
+    if (!m.home || !m.away || m.home.includes(' / ') || m.away.includes(' / ') || (!includeForfeits && m.forfeit) || m.postponed || m.cancelled || m.canceled ||
         ![m.homeScore, m.awayScore].every(v => Number.isInteger(v) && v >= 0)) continue;
     const id = JSON.stringify([cup.id, m.id || [round.id || round.labelEn, m.home, m.away, m.date]]);
     if (seen.has(id)) continue;

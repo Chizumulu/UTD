@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
 import {snapshot,importance,CLUB} from './engine.mjs';
 import {readSiteFile} from './site-source.mjs';
 import {localPromotionEngines,promotionEvidence,promotionCopy,promotionImpactPoints} from './promotion-engine.mjs';
@@ -77,4 +79,27 @@ test('absolute 1 percentage point boundary, raw precision and safe-path flips',(
  assert.equal(promotionImpactPoints({...same,delta:1,deltaExact:.975}),25);
  assert.equal(promotionImpactPoints({...same,delta:0,safeAfter:null}),90);
  assert.equal(promotionImpactPoints({...same,delta:0,easyAfter:7}),60);
+});
+
+test('the public forecast and accepted news agree, including same-day cups and a result removed for comparison',()=>{
+ const source=readFileSync('data.js','utf8');
+ const box=vm.createContext({CLUB});
+ vm.runInContext(source,box);
+ const latest=vm.runInContext("collectPlayedMatches().map(m=>m.kickoffDate||'').sort().at(-1)",box);
+ const scoredDates=data.cups.flatMap(c=>c.rounds.flatMap(r=>(r.matches||[]).filter(m=>Number.isInteger(m.homeScore)).map(m=>m.date||'')));
+ const observedAt=[latest,...scoredDates].sort().at(-1)+'T23:59:59Z';
+ const accepted=snapshot(data,{observedAt});
+ const engine=localPromotionEngines();
+ const site=()=>vm.runInContext("runMonteCarloSimulation().results.find(t=>t.nameEn===CLUB).promotePct",box);
+ const baseline=engine.simulate(accepted,teams);
+ assert.equal(baseline.iterations,4000);
+ assert.equal(baseline.rawPct,site());
+ const last=accepted.facts.find(f=>f.competition==='league'&&f.date===latest&&f.result);
+ const control={...accepted,facts:accepted.facts.map(f=>f.id===last.id?{...f,result:null}:f)};
+ box.id=last.id.slice(7);
+ vm.runInContext(`
+  for (const source of [scheduledRounds,roundsData]) for(const m of Object.values(source).flat()){
+   if(m.fixtureId===id){delete m.homeScore;delete m.awayScore;}
+  }`,box);
+ assert.equal(engine.simulate(control,teams).rawPct,site());
 });

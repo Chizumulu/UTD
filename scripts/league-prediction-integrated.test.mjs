@@ -116,3 +116,88 @@ const cupEvidence = vm.runInContext(`(() => {
 })()`,ctx);
 for(const k of ['scoped','faEvidence','totals','unknown','lowConfidence','reverse','prior','filter','pkSeparate','withheld','isolated']) assert.equal(cupEvidence[k],true,k);
 console.log('CUP_PREDICTION_ENGINE '+JSON.stringify(cupEvidence));
+
+// Several partially played rounds can coexist in scheduledRounds. Include each result once.
+{
+  const box=vm.createContext({});
+  vm.runInContext(fs.readFileSync('data.js','utf8'),box);
+  const timeline=vm.runInContext(`(()=>{
+    const club='Chizumulu United FC';
+    const rows=collectPlayedMatches();
+    const scorers=['chibavi-real-stars-fc.lube-masters-fc','vision-s-academy.ekwendeni-fc',
+      'chintheche-united-fc.lube-masters-fc','luviri-fc.chibavi-real-stars-fc'].map(key=>{
+      const m=rows.find(x=>x.fixtureId==='utd-2026.'+key);
+      const results=roundsData[m.roundKey].filter(x=>Number.isInteger(x.homeScore)&&Number.isInteger(x.awayScore));
+      const detail=matchDetails[m.roundKey][results.findIndex(x=>x.fixtureId===m.fixtureId)];
+      const side=m.homeScore===3?'scorersHome':'scorersAway';
+      return !m.forfeit && !!detail[side] && !/^(없음|-|none)$/i.test(detail[side]);
+    });
+    const latest=computeStandingsHistory().at(-1);
+    const games=rows.filter(m=>m.homeEn===club||m.awayEn===club);
+    const picks=games.slice(0,3).map((m,i)=>({...m,kickoffDate:'2026-07-0'+(i+1),homeScore:1,awayScore:1}));
+    for(const source of [roundsData,scheduledRounds])for(const key of Object.keys(source))delete source[key];
+    roundsData.round1=[picks[0]];
+    scheduledRounds.round1=[{...picks[0],homeScore:9}];
+    scheduledRounds.round3=[picks[1],{...games[3],postponed:true}];
+    scheduledRounds.round4=[picks[2],{...games[4],movedToWeek:5}];
+    scheduledRounds.round5=[{...games[5],cancelled:true}];
+    const calls=[];
+    runMonteCarloSimulation=(n,_,seed,s)=>{
+      calls.push([n||LEAGUE_SIMULATION_ITERATIONS,(s?.official||collectPlayedMatches()).length]);
+      return {results:[]};
+    };
+    return {scorers,played:latest.played[club],actual:games.length,
+      rank:computeStandingsHistory().map(h=>[h.week,h.played[club],h.points[club]]),
+      title:computeTitleProbabilityHistory(25).map(h=>h.round),calls};
+  })()`,box);
+  assert.ok(timeline.scorers.every(Boolean),'three-goal wins have scorer evidence in matchDetails');
+  assert.equal(timeline.played,timeline.actual);
+  assert.deepEqual(Array.from(timeline.title),[1,3,4]);
+  assert.deepEqual(JSON.parse(JSON.stringify(timeline.rank)),[[1,1,1],[3,2,2],[4,3,3]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(timeline.calls)),[[25,1],[4000,2],[4000,3]]);
+}
+
+// Exercise the actual returning-visitor forecast and alert code without browser storage.
+{
+  const html=fs.readFileSync('index.html','utf8');
+  const source=html.slice(html.indexOf(' function fixtureEntry('),html.indexOf(' function setDot('));
+  const box=vm.createContext({});
+  vm.runInContext(fs.readFileSync('data.js','utf8'),box);
+  const alert=vm.runInContext(`
+    const club='Chizumulu United FC',isMyTeamName=en=>en===club;
+    const state={snap:{},pending:{}},save=()=>{},getMyRankedTeam=()=>({rank:2,team:{pts:34}});
+    const document={body:{classList:{contains:()=>false}}},$=()=>null;
+    let stored,predictionCache;
+    const localStorage={getItem:()=>null,setItem:(_,value)=>{stored=JSON.parse(value)}};
+    ${source}
+    (()=>{
+      const id='prediction:our-club';
+      const update=promotePct=>{predictionCache={results:[{nameEn:club,promotePct}]};refreshData();};
+      update(3.1);
+      const m={id:'cup-only',home:club,away:'Example FC',date:'2026-12-22'};
+      cupTournaments.push({id:'test',year:2026,rounds:[{matches:[m]}]});
+      update(3.1);
+      const scheduled=stored.change;
+      m.homeScore=2;m.awayScore=0;
+      update(1.1);
+      const first=stored;
+      state.pending[id].read=true;
+      m.homeScore=3;
+      update(1.3);
+      const corrected=stored;
+      const item={...state.pending[id]};
+      m.cancelled=true;
+      update(1.2);
+      return {scheduled,first:first.change,corrected:corrected.change,latest:corrected.forecast.pct,
+        item,removed:stored.change.removed};
+    })()`,box);
+  assert.equal(alert.scheduled,null);
+  assert.equal(alert.first.count,1);
+  assert.equal(alert.first.before,3.1);
+  assert.equal(alert.corrected.before,1.1);
+  assert.equal(alert.corrected.after,1.3);
+  assert.equal(alert.latest,1.3);
+  assert.equal(alert.item.sig,'1.3');
+  assert.equal(alert.item.read,true);
+  assert.equal(alert.removed,1);
+}

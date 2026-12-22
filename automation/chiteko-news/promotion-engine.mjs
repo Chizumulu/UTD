@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {fingerprint,CLUB} from './engine.mjs';
 import {analyzeLeague} from './analysis.mjs';
-const VERSION=2,ITERATIONS=4000,SEED=172903,MAX_SCENARIOS=4;
+const VERSION=3,MAX_SCENARIOS=4;
 export function promotionImpactPoints(impact){
  if(!impact)return 25;
  return Math.abs(impact.deltaExact??impact.delta)>=1||(impact.safeBefore===null)!==(impact.safeAfter===null)?90:impact.safeBefore!==impact.safeAfter||impact.easyBefore!==impact.easyAfter?60:25;
@@ -13,7 +13,17 @@ const league=f=>f.kind==='match'&&f.competition==='league'&&f.resolved;
 const official=f=>league(f)&&!f.postponed&&['score','forfeit'].includes(f.result?.kind);
 const row=f=>({fixtureId:f.id.slice(7),homeEn:f.home,awayEn:f.away,homeKo:f.homeKo,awayKo:f.awayKo,roundKey:f.round,kickoffDate:f.date||undefined,kickoffTime:f.time||undefined,postponed:!!f.postponed,...(official(f)?{homeScore:f.result.score[0],awayScore:f.result.score[1],forfeit:f.result.kind==='forfeit'}:{})});
 const matchState=f=>[f.id,f.home,f.away,f.round,f.date,f.time,f.postponed,f.result];
-function sourceKey(s,teams,engineVersion){return fingerprint([VERSION,engineVersion,teams.map(t=>t.nameEn),s.facts.filter(league).map(matchState)]);}
+const scoredCup=f=>f.kind==='match'&&f.competition!=='league'&&f.resolved&&!f.postponed&&['score','forfeit'].includes(f.result?.kind);
+function sourceKey(s,teams,engineVersion){return fingerprint([VERSION,engineVersion,teams.map(t=>t.nameEn),s.facts.filter(f=>league(f)||scoredCup(f)).map(matchState)]);}
+
+// Project only accepted scores, including for a control with its last league result removed.
+// Source order breaks equal kick-off times in the same way as the public forecast.
+function acceptedCups(facts,catalog){
+ return catalog.map(({id,year})=>({id,year,rounds:[{matches:facts.filter(f=>f.competition===id&&scoredCup(f)).map(f=>({
+  id:f.id,home:f.home,away:f.away,homeKo:f.homeKo,awayKo:f.awayKo,date:f.date,time:f.time,
+  homeScore:f.result.score[0],awayScore:f.result.score[1],forfeit:f.result.kind==='forfeit',pso:f.result.pso?.join(':')
+ }))}]}));
+}
 function table(s,teams){const a=analyzeLeague(s,teams);return a.complete?a.table:null;}
 function relevance(s,teams,paths=null){
  const ranked=table(s,teams),me=ranked?.find(t=>t.id===CLUB);
@@ -47,25 +57,33 @@ export function loadPromotionEngines(dataText,pathText){
  new vm.Script(pathText,{filename:'pathfinder-engine.js'}).runInContext(pf,{timeout:1000});
  const fn=pf.module.exports.computePathFinder;
  if(typeof fn!=='function')throw Error('Path finder missing');
- const rules=vm.runInContext('({promote:LEAGUE_RULES.promote,teams:leagueData.map(t=>t.nameEn)})',sandbox,{timeout:1000});
+ const rules=vm.runInContext(`({
+  promote:LEAGUE_RULES.promote,teams:leagueData.map(t=>t.nameEn),
+  fixtureIds:collectPlayedMatches().map(m=>m.fixtureId),
+  cups:getCups().map(({id,year})=>({id,year}))
+ })`,sandbox,{timeout:1000});
+ const order=new Map(rules.fixtureIds.map((id,i)=>[id,i]));
  if(!Number.isSafeInteger(rules.promote)||rules.promote<1)throw Error('Invalid promotion rules');
  const simulate=(s,teams,overrides=null)=>{
   if(JSON.stringify([...rules.teams].sort())!==JSON.stringify(teams.map(t=>t.nameEn).sort()))throw Error('Engine roster mismatch');
   const ranked=table(s,teams);if(!ranked)throw Error('Invalid ranking');
-  const matches=s.facts.filter(league),played=matches.filter(official).map(row),remaining=matches.filter(f=>!official(f));
-  const roster=new Map(teams.map(t=>[t.nameEn,t]));
-  const fixtures=remaining.map(f=>({home:roster.get(f.home),away:roster.get(f.away),leg:f.postponed||!f.date?2:1,kickoffDate:f.postponed?undefined:f.date||undefined,kickoffTime:f.postponed?undefined:f.time||undefined})).sort((a,b)=>(a.kickoffDate||'9999').localeCompare(b.kickoffDate||'9999')||(a.kickoffTime||'99:99').localeCompare(b.kickoffTime||'99:99')||a.home.nameEn.localeCompare(b.home.nameEn)||a.away.nameEn.localeCompare(b.away.nameEn));
+  const matches=s.facts.filter(league),played=matches.filter(official).map(row);
+  played.sort((a,b)=>(order.get(a.fixtureId)??Infinity)-(order.get(b.fixtureId)??Infinity));
+  const rounds={};for(const f of matches)(rounds[f.round]??=[]).push(row(f));
   const games=(teams.length-1)*2;
   if(matches.length!==teams.length*games/2||ranked.some(t=>matches.filter(f=>f.home===t.id||f.away===t.id).length!==games))throw Error('Incomplete schedule');
-  sandbox.newsInput=JSON.stringify({official:played,fixtures,overrides});
-  const result=vm.runInContext('(()=>{const x=JSON.parse(newsInput);return runMonteCarloSimulation('+ITERATIONS+',x.overrides,'+SEED+',{official:x.official,fixtures:x.fixtures,training:collectPredictionMatches(x.official)})})()',sandbox,{timeout:20000});
+  sandbox.newsInput=JSON.stringify({official:played,rounds,cups:acceptedCups(s.facts,rules.cups),overrides});
+  const result=vm.runInContext(`(()=>{
+   const {official,rounds,cups,overrides}=JSON.parse(newsInput);
+   const fixtures=generateRemainingFixtures(official,[rounds]);
+   return runMonteCarloSimulation(undefined,overrides,undefined,{current:true,official,fixtures,cups});
+  })()`,sandbox,{timeout:20000});
   const pct=result.results.find(t=>t.nameEn===CLUB)?.promotePct;
   if(!Number.isFinite(pct)||pct<0||pct>100)throw Error('Invalid simulation result');
-  const rounds={};for(const f of matches)(rounds[f.round]??=[]).push(row(f));
   pf.newsArgs=JSON.stringify([CLUB,'title',ranked.map(t=>({...t,nameEn:t.id})),rounds,games,rules.promote,{}]);
   const path=vm.runInContext('module.exports.computePathFinder(...JSON.parse(newsArgs))',pf,{timeout:3000});
   if(!path)throw Error('Path finder unavailable');
-  return {pct:Math.round(pct*10)/10,rawPct:pct,path:JSON.parse(JSON.stringify(path))};
+  return {pct:Number(pct.toFixed(1)),rawPct:pct,iterations:result.iterations,path:JSON.parse(JSON.stringify(path))};
  };
  return {version:fingerprint([dataText,pathText]),simulate};
 }
@@ -97,7 +115,7 @@ export function promotionEvidence(next,previous,teams,engines){
     scores[f.id]=Math.max(scores[f.id]||25,controlScores[f.id]||25);
     const delta=Math.round((after.pct-before.pct)*10)/10;
     const deltaExact=Math.round(((after.rawPct??after.pct)-(before.rawPct??before.pct))*1000)/1000;
-    impacts[f.id]={before:before.pct,after:after.pct,delta,deltaExact,safeBefore:safe(before),safeAfter:safe(after),easyBefore:easy(before),easyAfter:easy(after),iterations:ITERATIONS,observedAt:next.observedAt};
+    impacts[f.id]={before:before.pct,after:after.pct,delta,deltaExact,safeBefore:safe(before),safeAfter:safe(after),easyBefore:easy(before),easyAfter:easy(after),iterations:after.iterations,observedAt:next.observedAt};
     scores[f.id]=f.club?100:Math.min(96,Math.max(scores[f.id]||25,promotionImpactPoints(impacts[f.id])));
    }catch{/* A failed counterfactual cannot block news or fabricate percentages. */}
   }

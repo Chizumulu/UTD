@@ -2592,7 +2592,7 @@
       tbody.innerHTML = `<tr><td colspan="7" class="predict-loading"><span class="predict-loading-inner"><span class="predict-spinner"></span><span>${isKorean ? '시뮬레이션 실행 중...' : 'Running simulation...'}</span></span></td></tr>`;
       refreshBtn.disabled = true;
       renderWhatIf();
-      runMonteCarloSimulationAsync(4000).then(result => {
+      runMonteCarloSimulationAsync(LEAGUE_SIMULATION_ITERATIONS).then(result => {
         if (renderSeq !== predictionRenderSeq) return;
         predictionCache = result;
         drawPredictionTable();
@@ -3014,7 +3014,7 @@
   // 고정한 결과는 { "홈팀||원정팀": 'H'|'D'|'A' } 형태로 넘깁니다(data.js runMonteCarloSimulation 참고).
   // 후반기(재대결) 경기는 날짜/순서가 아직 없어도 대진은 확정이라 그대로 고를 수 있고,
   // 일정이 정해진 경기는 날짜를 함께 보여줍니다(데이터에 일정이 들어오면 자동 반영).
-  const WHATIF_ITERATIONS = 4000;
+  const WHATIF_ITERATIONS = LEAGUE_SIMULATION_ITERATIONS;
   const WHATIF_MY_TEAM_EN = 'Chizumulu United FC';
   const WHATIF_FLAT_PCT = 1.0;  // 두 번의 몬테카를로 사이의 무작위 오차(약 ±1%p) 안쪽 변화는 '변화 없음'으로 표시
   const WHATIF_FLAT_PTS = 0.5;
@@ -6308,7 +6308,7 @@
   function prsEnsureBase() {
     if (predictionCache) return Promise.resolve(predictionCache);
     if (!prsBasePromise) {
-      prsBasePromise = runMonteCarloSimulationAsync(4000)
+      prsBasePromise = runMonteCarloSimulationAsync(LEAGUE_SIMULATION_ITERATIONS)
         .then(r => { if (!predictionCache) predictionCache = r; return predictionCache; })
         .catch(err => { console.warn('승격 레이스: 기본 시뮬레이션 실패', err); return null; })
         .then(r => { prsBasePromise = null; return r; });
@@ -6330,27 +6330,10 @@
         const basePct = prsChampPct(base, myEn);
         if (basePct === null) { prsState.failedSig = sig; return; }
 
-        // 지난주 대비: 화면에 보이는 현재 값(정식 몬테카를로) − 직전 라운드 값(추이 차트의 간이 모델).
-        // 우승 확률 추이의 마지막 점과 현재 표는 같은 시뮬레이션 설정을 사용합니다.
-        // (간이 모델 마지막 두 점끼리 빼면 정식 값과 모델이 달라 부호까지 어긋날 수 있었습니다.)
-        // ※ 다만 정식 값과 간이 모델 값은 스케일이 크게 달라서(예: 정식 5% vs 간이 20%) 그대로 빼면
-        //   "▼35%p" 같은 엉뚱한 값이 나옵니다. 그래서 간이 모델 안에서의 변화율(직전 라운드 → 최근 라운드)만
-        //   가져와 정식 값에 적용합니다: 직전 정식값(추정) = 직전 간이값 × (정식 현재값 / 간이 현재값).
-        let delta = null;
+        // 최신 두 주차는 같은 반복 횟수로 계산하므로 차트의 직전 값과 직접 비교합니다.
         const hist = await ensureTitleProbabilityHistory();
-        if (hist && hist.length >= 2) {
-          const prev = hist[hist.length - 2].championPct[myEn];
-          const last = hist[hist.length - 1].championPct[myEn];
-          if (typeof prev === 'number' && typeof last === 'number') {
-            if (last >= 1) {
-              const impliedPrev = Math.min(100, prev * (basePct / last));
-              delta = basePct - impliedPrev;
-            } else {
-              // 간이 모델상 현재 확률이 사실상 0이면 비율을 쓸 수 없어서, 간이 모델끼리의 차이를 씁니다.
-              delta = last - prev;
-            }
-          }
-        }
+        const prev = hist?.at(-2)?.championPct[myEn];
+        const delta = Number.isFinite(prev) ? basePct - prev : null;
 
         // 다음 경기 승/무/패별 우승 확률 (내 팀 기준 W/D/L → 홈/원정 H/D/A로 변환)
         const scen = fx ? await wiLoadTitleScenarios(fx, wiTitleScenarioState(sig)) : null;
@@ -6632,8 +6615,8 @@
         probHtml = noWorker ? '<b class="prs-v">–</b>' : pendingHtml;
       }
       const probTip = isKorean
-        ? '몬테카를로 4,000회 시뮬레이션 기준 1위(승격) 확률. 증감은 직전 라운드 시점 확률(추이 차트의 간이 모델) 대비이며, 추이 차트의 마지막 선과 같은 기준이에요.'
-        : 'Chance of finishing 1st (promotion) from 4,000 Monte Carlo runs. Change is vs. the previous round in the trend chart (simplified model), matching the last segment of that chart.';
+        ? '몬테카를로 4,000회 시뮬레이션 기준 1위(승격) 확률. 증감은 추이 차트의 직전 주차 대비 변화예요.'
+        : 'Chance of finishing 1st (promotion) from 4,000 Monte Carlo runs. Change is measured against the previous week in the trend chart.';
       slides.push({
         key: 'odds', dwell: PRS_DWELL_LONG_MS, pending: alive && waiting,
         label: isKorean ? '우승 확률' : 'Title odds',
@@ -16517,83 +16500,17 @@
   }
 
   // ===== 순위 변동(전주 대비) 계산 =====
-  // - "이전 순위"는 가장 최근에 '완전히' 끝난 라운드(roundsData) 시점 기준 순위입니다.
-  //   (computeStandingsHistory가 라운드별로 쌓아둔 스냅샷 중, 진행 중인 라운드의
-  //    부분 결과 스냅샷은 제외하고 마지막 "완료 라운드" 스냅샷만 사용합니다.)
-  // - 아직 완료된 라운드가 하나도 없는 시즌 첫 주에는 비교 대상이 없으므로 null을 반환합니다.
-  function getPreviousRoundRanks() {
-    const completed = sortedRoundKeys().length;
-    if (completed === 0) return null;
-    const history = computeStandingsHistory();
-    // history[0]은 1라운드 종료 시점, history[completed-1]은 가장 최근 완료 라운드 종료 시점입니다.
-    // (진행 중인 라운드의 부분 결과로 추가된 마지막 스냅샷은 여기서 쓰지 않습니다.)
-    const snapshot = history[completed - 1];
-    return snapshot ? snapshot.ranks : null;
-  }
-
-  // 지금 진행 중인 라운드(scheduledRounds의 다음 라운드) 안에서, 이미 스코어가
-  // 입력되어 "그 주차 경기를 치른" 팀들만 골라 이름(nameEn) 집합으로 반환합니다.
-  // 순위 변동 표시는 이 집합에 포함된 팀에게만 보여주고, 나머지 팀은 해당 라운드
-  // 경기 결과가 들어올 때까지 잠시 숨깁니다. 새 라운드가 시작되면 이 집합은
-  // 자동으로 다시 빈 상태에서 시작되므로 별도의 리셋 로직이 필요 없습니다.
-  function getCurrentRoundPlayedTeams() {
-    const completed = sortedRoundKeys().length;
-    const currentKey = 'round' + (completed + 1);
-    const matches = (scheduledRounds && scheduledRounds[currentKey]) || [];
-    const played = new Set();
-    matches.forEach(m => {
-      if (m.byeKo || m.byeEn) return;
-      if (typeof m.homeScore === 'number' && typeof m.awayScore === 'number') {
-        played.add(m.homeEn);
-        played.add(m.awayEn);
-      }
-    });
-    return played;
-  }
-
-  // 가장 최근에 '완전히' 끝난 라운드(roundsData의 마지막 라운드)에서 실제로 경기를
-  // 치른 팀들만 이름(nameEn) 집합으로 반환합니다. n주차가 아직 시작 전일 때
-  // n-1주차 순위변동표를 그대로 보여주기 위한 fallback 용도로 사용됩니다.
-  function getLastCompletedRoundPlayedTeams() {
-    const keys = sortedRoundKeys();
-    const lastKey = keys[keys.length - 1];
-    if (!lastKey) return new Set();
-    const matches = roundsData[lastKey] || [];
-    const played = new Set();
-    matches.forEach(m => {
-      if (m.byeKo || m.byeEn) return;
-      if (typeof m.homeScore === 'number' && typeof m.awayScore === 'number') {
-        played.add(m.homeEn);
-        played.add(m.awayEn);
-      }
-    });
-    return played;
-  }
-
-  // 순위 변동 표시에 쓸 "이전 순위"와 "표시 대상 팀"을 한 번에 계산합니다.
-  // - n주차(다음 라운드) 경기가 이미 하나라도 입력됐다면: 기존처럼 n-1주차 종료
-  //   시점 대비, 이번 라운드에 경기를 치른 팀만 변동을 보여줍니다.
-  // - n주차 경기가 아직 하나도 입력되지 않았다면(=라운드 시작 전): 화면이 텅 비지
-  //   않도록, 방금 끝난 n-1주차의 순위변동표(= n-2주차 종료 시점 대비 n-1주차
-  //   종료 시점)를 그대로 이어서 보여줍니다.
+  // 일부 경기만 끝난 주차가 여러 개여도 가장 최근 결과를 직전 주차와 비교합니다.
   function getRankChangeDisplayData() {
-    const completed = sortedRoundKeys().length;
-    if (completed === 0) return { previousRanks: null, playedTeams: new Set() };
-
-    const currentPlayedTeams = getCurrentRoundPlayedTeams();
-    if (currentPlayedTeams.size > 0) {
-      return { previousRanks: getPreviousRoundRanks(), playedTeams: currentPlayedTeams };
-    }
-
-    // n주차가 아직 시작 전: n-1주차 변동표로 fallback (비교 대상이 없는 시즌
-    // 1주차 종료 직후라면 여전히 표시할 게 없으므로 빈 상태를 반환합니다)
-    if (completed < 2) return { previousRanks: null, playedTeams: new Set() };
     const history = computeStandingsHistory();
-    const snapshot = history[completed - 2];
-    return {
-      previousRanks: snapshot ? snapshot.ranks : null,
-      playedTeams: getLastCompletedRoundPlayedTeams()
-    };
+    const current = history.at(-1), previous = history.at(-2);
+    const playedTeams = new Set();
+    if (previous) {
+      for (const [team, count] of Object.entries(current.played)) {
+        if (count > previous.played[team]) playedTeams.add(team);
+      }
+    }
+    return { previousRanks: previous?.ranks || null, playedTeams };
   }
 
   // ===== 순위표 필터 전환 (전체 / 홈 / 원정) =====
@@ -20819,7 +20736,7 @@
       return margin.top + ((rank - 1) / (teamCount - 1)) * plotH;
     }
 
-    return { teamCount, weekCount, W, H, margin, plotW, plotH, logoColX, xPos, yPos };
+    return { teamCount, weekCount, weeks: history.map(h => h.week), W, H, margin, plotW, plotH, logoColX, xPos, yPos };
   }
 
   function drawRankHistBackdrop(svg, dims) {
@@ -20860,7 +20777,7 @@
       const x = xPos(w);
       svg.appendChild(svgEl('line', { x1: x, y1: margin.top, x2: x, y2: margin.top + plotH, stroke: ct.gridLine, 'stroke-width': 1, 'stroke-dasharray': '3,4' }));
       const t = svgEl('text', { x: x, y: margin.top + plotH + 20, 'text-anchor': 'middle', class: 'rank-hist-week-label' });
-      t.textContent = wkAxis(w);
+      t.textContent = wkAxis(dims.weeks[w - 1]);
       svg.appendChild(t);
     }
 
@@ -20893,10 +20810,10 @@
     return leagueData.map((team) => {
       const isMine = team.nameEn === 'Chizumulu United FC';
       const color = isMine ? '#0454e0' : RANK_HIST_COLORS[colorCursor++ % RANK_HIST_COLORS.length];
-      const coords = history.map(h => ({
+      const coords = history.map((h, index) => ({
         week: h.week,
         rank: h.ranks[team.nameEn],
-        x: xPos(h.week),
+        x: xPos(index + 1),
         y: yPos(h.ranks[team.nameEn])
       }));
       return { team, color, isMine, coords };
@@ -25507,9 +25424,7 @@
   //   돌린 기준 시뮬레이션을 씁니다(mcGetOwnBaseline). 예측표 기준으로 계산한 경우 예측표가 새로
   //   계산되면 함께 다시 계산합니다.
   // - 시뮬레이션 오차 때문에 ±WHATIF_FLAT_PCT 안쪽 변화는 "≈"로 표시합니다(만약에 시뮬레이터와 동일).
-  const MC_IMPACT_ITERATIONS = 6000;
-  // 치주물루 경기는 점수차(득실차) 효과처럼 작은 차이를 구분해야 해서 조금 더 많이 돌립니다.
-  const MC_IMPACT_ITERATIONS_MINE = 10000;
+  const MC_IMPACT_ITERATIONS = LEAGUE_SIMULATION_ITERATIONS;
   const matchTitleImpactCache = {}; // fixtureId -> { base, basedOnPC, data: { H, D, A }, running, failed }
 
   function mcTitleImpactApplicable(homeEn, awayEn, played) {
@@ -25640,7 +25555,7 @@
           : `Margin effect: winning by 2+ vs. by 1 is <strong>${sg(dWin)}</strong>; losing by 1 vs. by 2+ is <strong>${sg(dLoss)}</strong>`;
       }
     }
-    const itersShown = isMine ? MC_IMPACT_ITERATIONS_MINE : MC_IMPACT_ITERATIONS;
+    const itersShown = MC_IMPACT_ITERATIONS;
 
     el.innerHTML = `
       ${head}
@@ -25697,7 +25612,7 @@
     mcRenderTitleImpact(homeEn, awayEn);
 
     const mineMatch = homeEn === WHATIF_MY_TEAM_EN || awayEn === WHATIF_MY_TEAM_EN;
-    const iters = mineMatch ? MC_IMPACT_ITERATIONS_MINE : MC_IMPACT_ITERATIONS;
+    const iters = MC_IMPACT_ITERATIONS;
     const run = (pick) => {
       const picks = {}; picks[id] = pick;
       return requestPredictWorker({ iterations: iters, overrides: picks }, () => runMonteCarloSimulation(iters, picks));
@@ -25744,7 +25659,7 @@
   // - 우승 경쟁과 무관한 경기(두 팀 모두 현재 우승 확률 0.5% 미만, 치주물루 경기 아님)는
   //   결과가 치주물루에 줄 영향이 오차보다 작아서 계산을 건너뛰고 '영향 거의 없음'으로 표시합니다.
   // ===================================================================
-  const RFV_ITERATIONS = 5000;
+  const RFV_ITERATIONS = LEAGUE_SIMULATION_ITERATIONS;
   const RFV_SKIP_PCT = 0.5;
   const RFV_PICKS = ['H2', 'H1', 'D', 'A1', 'A2'];
   let roundFavorOpen = false;

@@ -35,8 +35,8 @@
 <script>
   window.ASSET_VERSIONS = {
     style: '094',
-    data: '030',
-    app: '108',
+    data: '031',
+    app: '109',
     chitekoNews: '075',
     report: '003',
     archive: '200',
@@ -2769,17 +2769,27 @@ document.addEventListener('DOMContentLoaded',function () {
  }
  function ingest(category,entries){
   const prev=state.snap[category];const next={};
+  let refreshed=false;
   for(const e of Object.values(entries)){
    next[e.id]=e.sig;
+   const old=state.pending[e.id];
+   // 작은 변화는 새 알림을 만들지 않되, 이미 표시 중인 예측은 최신 수치로 맞춥니다.
+   if(category==='prediction'&&prev?.[e.id]!==undefined&&Math.abs(Number(prev[e.id])-Number(e.sig))<1){
+    next[e.id]=prev[e.id];
+    if(old&&old.sig!==e.sig){
+     if(old.beforeSig===e.sig)delete state.pending[e.id];
+     else Object.assign(old,e);
+     refreshed=true;
+    }
+    continue;
+   }
    if(prev&&prev[e.id]!==e.sig){
-    if(category==='prediction'&&prev[e.id]!==undefined&&Math.abs(Number(prev[e.id])-Number(e.sig))<1){next[e.id]=prev[e.id];continue;}
-    const old=state.pending[e.id];
     const beforeSig=old&&!old.read&&Object.hasOwn(old,'beforeSig')?old.beforeSig:prev[e.id];
     state.pending[e.id]={...e,beforeSig,read:false,seenAt:Date.now()};
    }
   }
   const changed=!prev||Object.keys(prev).length!==Object.keys(next).length||Object.entries(next).some(([id,sig])=>prev[id]!==sig);
-  if(!changed)return;
+  if(!changed&&!refreshed)return;
   state.snap[category]=next;
   // Keep the most recent 200 updates, including unread items first.
   const all=Object.values(state.pending).sort((a,b)=>Number(a.read)-Number(b.read)||b.seenAt-a.seenAt);
@@ -2798,26 +2808,42 @@ document.addEventListener('DOMContentLoaded',function () {
  const forecastKey='utd:forecast-return:v2'; // 난수 엔진 변경 전 예측값과 직접 비교하지 않음
  let forecast=null,forecastChange=null,forecastRef=null;
  try{const stored=JSON.parse(localStorage.getItem(forecastKey)||'null');forecast=stored?.forecast||null;forecastChange=stored?.change||null;}catch{}
+ function forecastContext(fixtures){
+  const entries=Object.values(fixtures).filter(e=>e.target==='league');
+  // 리그 팀의 최근 폼에 들어갈 수 있는 컵 결과만 추적합니다. 예정·승자만 확정된 대진은 제외합니다.
+  const teams=new Set(leagueData.map(t=>t.nameEn));
+  for(const m of collectOfficialFormMatches({includeForfeits:true,official:[]})){
+   if(!teams.has(m.homeEn)&&!teams.has(m.awayEn))continue;
+   const e=fixtureEntry(m,m.competition);
+   e.sig=JSON.stringify([...JSON.parse(e.sig),m.homeEn,m.awayEn,m.recordYear]);
+   entries.push(e);
+  }
+  return Object.fromEntries(entries.sort((a,b)=>a.id.localeCompare(b.id)).map(e=>[e.id,{sig:e.sig,ko:e.ko,en:e.en,kind:e.kind,mine:e.mine}]));
+ }
  function updateForecast(fixtures){
   if(document.body.classList.contains('season-archive'))return;
   const cache=typeof predictionCache!=='undefined'&&predictionCache;
   const p=cache?.results?.find(x=>isMyTeamName(x.nameEn,x.nameKo));
   if(!p||!Number.isFinite(p.promotePct)||p.promotePct<0||p.promotePct>100)return;
   if(cache!==forecastRef){
-   forecastRef=cache;
-   const context=Object.fromEntries(Object.values(fixtures).filter(e=>e.target==='league').sort((a,b)=>a.id.localeCompare(b.id)).map(e=>[e.id,{sig:e.sig,ko:e.ko,en:e.en,kind:e.kind,mine:e.mine}]));
+   const context=forecastContext(fixtures);
    if(!Object.keys(context).length)return;
    const info=getMyRankedTeam(),old=forecast;
-   const fresh={pct:Number(p.promotePct.toFixed(1)),context,rank:info?.rank,pts:info?.team?.pts};
+   const fresh={pct:Number(p.promotePct.toFixed(1)),context,includesCups:true,rank:info?.rank,pts:info?.team?.pts};
    const fingerprint=ctx=>JSON.stringify(Object.entries(ctx).map(([id,e])=>[id,e.sig]));
-   if(!old?.context||fingerprint(old.context)!==fingerprint(context)){
-    if(old?.context&&Number.isFinite(old.pct)){
-     const updates=Object.entries(context).filter(([id,e])=>old.context[id]?.sig!==e.sig).map(([,e])=>e);
-     const scheduleOnly=updates.length>0&&Object.keys(old.context).every(id=>context[id])&&Object.entries(context).filter(([id,e])=>old.context[id]?.sig!==e.sig).every(([id,e])=>{const prev=old.context[id];if(!prev||prev.kind!=='fixture'||e.kind!=='fixture')return false;return JSON.stringify(JSON.parse(prev.sig).slice(3))===JSON.stringify(JSON.parse(e.sig).slice(3));});
-     forecastChange={scheduleOnly,before:old.pct,after:fresh.pct,rankBefore:old.rank,rankAfter:fresh.rank,ptsBefore:old.pts,ptsAfter:fresh.pts,updates:updates.sort((a,b)=>Number(b.mine)-Number(a.mine)||Number(b.kind==='result')-Number(a.kind==='result')).slice(0,5),count:updates.length,removed:Object.keys(old.context).filter(id=>!context[id]).length,at:Date.now()};
-    }
+   // 기존 방문자의 첫 갱신에서 예전 컵 전 경기가 새 결과로 표시되지 않게 합니다.
+   const migrating=old?.context&&!old.includesCups;
+   const comparable=migrating?Object.fromEntries(Object.entries(context).filter(([id])=>id.startsWith('league:'))):context;
+   const changed=old?.context&&fingerprint(old.context)!==fingerprint(comparable);
+   if(!old?.context||migrating||changed||old.pct!==fresh.pct){
+    if(changed&&Number.isFinite(old.pct)){
+     const updates=Object.entries(comparable).filter(([id,e])=>old.context[id]?.sig!==e.sig).map(([,e])=>e);
+     const scheduleOnly=updates.length>0&&Object.keys(old.context).every(id=>comparable[id])&&Object.entries(comparable).filter(([id,e])=>old.context[id]?.sig!==e.sig).every(([id,e])=>{const prev=old.context[id];if(!prev||prev.kind!=='fixture'||e.kind!=='fixture')return false;return JSON.stringify(JSON.parse(prev.sig).slice(3))===JSON.stringify(JSON.parse(e.sig).slice(3));});
+     forecastChange={scheduleOnly,before:old.pct,after:fresh.pct,rankBefore:old.rank,rankAfter:fresh.rank,ptsBefore:old.pts,ptsAfter:fresh.pts,updates:updates.sort((a,b)=>Number(b.mine)-Number(a.mine)||Number(b.kind==='result')-Number(a.kind==='result')).slice(0,5),count:updates.length,removed:Object.keys(old.context).filter(id=>!comparable[id]).length,at:Date.now()};
+    }else if(old?.pct!==fresh.pct||forecastChange?.after!==fresh.pct)forecastChange=null;
     forecast=fresh;try{localStorage.setItem(forecastKey,JSON.stringify({forecast,change:forecastChange}));}catch{}
    }
+   forecastRef=cache;
   }
   const host=$('predictMySummary'),change=forecastChange;if(!host)return;
   let panel=$('utdForecastChange');
@@ -2871,7 +2897,7 @@ document.addEventListener('DOMContentLoaded',function () {
   try{const fixtures=snapshotFixtures();if(Object.keys(fixtures).length){ingest('fixtures',fixtures);updateForecast(fixtures);}}catch{}
   try{const info=getMyRankedTeam();if(info&&Number.isFinite(info.team.pts)&&Number.isInteger(info.rank)){const id='standings:our-club';ingest('standings',{[id]:{id,sig:JSON.stringify([info.rank,info.team.pts]),ko:'치주물루 '+info.rank+'위 · 승점 '+info.team.pts+'점',en:'Chizumulu #'+info.rank+' · '+info.team.pts+' pts',kind:'standings',target:'standings',priority:90}});}}catch{}
   try{const rows=topScorersData.filter(p=>isMyTeamName(p.teamEn,p.teamKo));const entries={};for(const p of rows){const goals=p.goals;if(!Number.isFinite(goals)||!p.key)continue;const id='scorer:'+p.key;entries[id]={id,sig:String(goals),ko:(p.nameKo||p.nameEn)+' · '+goals+'골',en:p.nameEn+' · '+goals+' goals',kind:'scorer',target:'scorers',priority:55};}if(Object.keys(entries).length)ingest('scorers',entries);}catch{}
-  try{const p=typeof predictionCache!=='undefined'&&predictionCache?.results?.find(x=>isMyTeamName(x.nameEn,x.nameKo));if(p&&Number.isFinite(p.promotePct)&&p.promotePct>=0&&p.promotePct<=100){const id='prediction:our-club',value=(Number.isFinite(forecast?.pct)?forecast.pct:p.promotePct).toFixed(1);ingest('prediction',{[id]:{id,sig:value,ko:'치주물루 승격 확률 '+value+'%',en:'Chizumulu promotion chance '+value+'%',kind:'prediction',target:'predict',priority:85}});}}catch{}
+  try{const p=typeof predictionCache!=='undefined'&&predictionCache?.results?.find(x=>isMyTeamName(x.nameEn,x.nameKo));if(p&&Number.isFinite(p.promotePct)&&p.promotePct>=0&&p.promotePct<=100){const id='prediction:our-club',value=p.promotePct.toFixed(1);ingest('prediction',{[id]:{id,sig:value,ko:'치주물루 승격 확률 '+value+'%',en:'Chizumulu promotion chance '+value+'%',kind:'prediction',target:'predict',priority:85}});}}catch{}
   try{const feed=readChitekoFeed();if(feed&&!feed.preview){
    const entries={};
    for(const a of [...feed.articles,...feed.archive]){
