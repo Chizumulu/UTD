@@ -114,3 +114,22 @@ test('Ekwendeni post-match column is bilingual, timed and published only once',(
  assert.equal(replay.articles.filter(x=>x.id===id).length,1);
  assert.equal(replay.articles.find(x=>x.id===id).publishedAt,published);
 });
+
+test('Rumphi column persists once and keeps both editions with the same chart sequence',()=>{
+ const id='analysis:league:fa-cup-karonga-rumphi-2026-12-23';
+ const before=apply(baseline(),input(),'2026-12-22T16:39:59.000Z');
+ assert.ok(!before.articles.some(e=>e.id===id));
+ const now='2026-12-22T16:41:00.000Z';
+ const state=apply(before,input(),now);
+ const column=getFeed(state,{now}).find(a=>a.id===id);
+ assert.equal(column.competition,'faCup2627');
+ for(const lang of ['ko','en']){
+  const paragraphs=column[lang].paragraphs;
+  assert.ok(paragraphs.length<=40);
+  assert.deepEqual(paragraphs.flatMap(p=>p.match(/^\[\w+\]/)||[]),
+   ['[table]','[heading]','[compare]','[heading]','[table]','[note]','[heading]','[bars]','[donut]','[line]','[heading]','[table]','[bracket]']);
+  assert.ok(paragraphs.some(p=>p.startsWith('[donut]')&&p.includes('52.0%')&&p.includes('48.0%')));
+ }
+ const replay=reconcile(state,state.snapshot,options('2026-12-22T16:42:00.000Z'));
+ assert.deepEqual(replay.articles.filter(e=>e.id===id),state.articles.filter(e=>e.id===id));
+});
