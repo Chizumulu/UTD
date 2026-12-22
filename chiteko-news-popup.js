@@ -454,6 +454,104 @@ function instagramGallery(a,lang){
  }
  return gallery;
 }
+// Column paragraphs use readable text, including in search and older clients.
+// [kind] Caption, then one line per row, with cells separated by |.
+// Table/compare include a header. Numeric charts use label | percentage.
+// Brackets use stage | team | team, in chronological order along one path.
+function columnBlock(text){
+ const [heading,...lines]=text.split(/\r?\n/);
+ const match=/^\[(table|compare|bars|donut|line|bracket|note|heading)\] (.{1,150})$/.exec(heading);
+ if(!match||lines.length>20)return null;
+ const [,kind,title]=match;
+ if(kind==='heading')return lines.length?null:newsText('h3','ctn-column-heading',title);
+ const box=newsText('figure','ctn-chart ctn-chart-'+kind);
+ box.append(newsText('figcaption','ctn-chart-title',title));
+ if(kind==='note'){
+  if(lines.length!==1||!lines[0].trim())return null;
+  box.append(newsText('p','ctn-chart-copy',lines[0]));
+  return box;
+ }
+ const rows=lines.map(line=>line.split('|').map(s=>s.trim()));
+ if(!rows.length||rows.some(row=>row.some(cell=>!cell||cell.length>180)))return null;
+ if(kind==='table'||kind==='compare'){
+  const width=rows[0].length;
+  if(width<2||width>6||rows.length<2||rows.some(row=>row.length!==width))return null;
+  const table=newsText('table','ctn-chart-grid');
+  table.setAttribute('aria-label',title);
+  const head=table.createTHead(),body=table.createTBody();
+  rows.forEach((row,i)=>{
+   const tr=(i?body:head).insertRow();
+   row.forEach((value,j)=>{
+    const cell=newsText(i&&j?'td':'th','',value);
+    if(!i||!j)cell.scope=i?'row':'col';
+    tr.append(cell);
+   });
+  });
+  const scroll=newsText('div','ctn-chart-scroll');
+  if(width>3){scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label',title);}
+  scroll.append(table);box.append(scroll);
+ }else if(kind==='bracket'){
+  if(rows.some(row=>row.length!==3))return null;
+  const path=newsText('ol','ctn-chart-path');
+  for(const [stage,first,second] of rows){
+   const item=newsText('li','ctn-chart-round');
+   item.append(newsText('strong','',stage),newsText('span','',first),newsText('span','',second));
+   path.append(item);
+  }
+  box.append(path);
+ }else{
+  if(rows.some(row=>row.length!==2||!/^\d{1,3}(?:\.\d{1,2})?%$/.test(row[1])))return null;
+  const values=rows.map(row=>Number(row[1].slice(0,-1)));
+  if(values.some(n=>n>100))return null;
+  if(kind==='line'){
+   if(rows.length<2||rows.length>6)return null;
+   // Bounds rounded to ten points avoid magnifying tiny changes on a truncated axis.
+   const low=Math.max(0,Math.floor(Math.min(...values)/10)*10-10);
+   const high=Math.min(100,Math.ceil(Math.max(...values)/10)*10+10);
+   const plot=newsText('div','ctn-chart-plot');
+   const svgNode=name=>document.createElementNS('http://www.w3.org/2000/svg',name);
+   const svg=svgNode('svg'),line=svgNode('polyline');
+   svg.setAttribute('viewBox','0 0 100 100');
+   svg.setAttribute('preserveAspectRatio','none');
+   svg.setAttribute('aria-hidden','true');
+   const y=n=>100*(high-n)/(high-low);
+   line.setAttribute('points',values.map((v,i)=>[(i+.5)*100/rows.length,y(v)].join(',')).join(' '));
+   svg.append(line);plot.append(svg);
+   for(const tick of [high,low]){
+    const mark=newsText('span','ctn-chart-tick',tick+'%');
+    mark.style.top=y(tick)+'%';plot.append(mark);
+   }
+   rows.forEach(([date,value],i)=>{
+    const point=newsText('div','ctn-chart-point');
+    point.style.setProperty('--point',y(values[i])+'%');
+    point.append(newsText('span','',date),newsText('b','',value));plot.append(point);
+   });
+   box.append(plot);
+  }else{
+   if(kind==='donut'){
+    if(rows.length!==2||Math.abs(values[0]+values[1]-100)>0.001)return null;
+    const ring=newsText('div','ctn-chart-ring');
+    ring.setAttribute('aria-hidden','true');
+    ring.style.setProperty('--share',values[0]+'%');
+    ring.append(newsText('b','',rows[0][1]));box.append(ring);
+   }
+   const list=newsText('dl','ctn-chart-list');
+   for(const [label,value] of rows){
+    const pair=newsText('div','ctn-chart-pair');
+    pair.append(newsText('dt','',label),newsText('dd','',value));
+    if(kind==='bars'){
+     const track=newsText('span','ctn-chart-track');
+     track.style.setProperty('--share',value);
+     pair.lastChild.append(track);
+    }
+    list.append(pair);
+   }
+   box.append(list);
+  }
+ }
+ return box;
+}
+
 export function createChitekoStoryRenderer({language:lang,preview=false,crestByTeam={},clubCrest='./dd.svg',allowThumbnails=true,shortNames=new Map()}){
  const label=a=>a.competition==='video'?(lang==='ko'?'영상':'Video'):NEWS_LABELS[lang][a.competition];
  function visual(a,large=false,video=chitekoVideoMedia(a)){
@@ -593,6 +691,8 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   d.append(tags(a),title,subtitle,meta(a),detailVisual(a,video));
   if(href&&coachInTitle)d.append(newsContentLink('a','ctn-inline-link ctn-article-match-link',lang==='ko'?'경기센터 →':'Match center →',href));
   for(const p of a[lang].paragraphs){
+   const block=a.type==='column'&&p.startsWith('[')&&columnBlock(p);
+   if(block){d.append(block);continue;}
    const paragraph=newsText('p','ctn-paragraph');
    appendArticleParagraph(paragraph,p,match);
    d.append(paragraph);
