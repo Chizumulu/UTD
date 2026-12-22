@@ -6386,7 +6386,7 @@
       const step = (now) => {
         const p = Math.min(1, (now - t0) / dur);
         const e = 1 - Math.pow(1 - p, 3);
-        n.textContent = p === 1 && suf === '%' ? seasonProbabilityLabel(to) : (to * e).toFixed(dec) + suf;
+        n.textContent = p === 1 && suf === '%' ? leagueProbabilityText(to, isKorean) : (to * e).toFixed(dec) + suf;
         if (p < 1) n._prsRaf = requestAnimationFrame(step); else n._prsRaf = null;
       };
       n._prsRaf = requestAnimationFrame(step);
@@ -6600,7 +6600,7 @@
       const noWorker = alive && needsModel && prsState.failedSig === sig;
       const waiting = needsModel && !noWorker; // 계산 결과를 기다리는 중
 
-      const countB = (v, cls) => `<b class="prs-v prs-count ${cls || ''}" data-count="${v}" data-dec="1" data-suf="%">${seasonProbabilityLabel(v)}</b>`;
+      const countB = (v, cls) => `<b class="prs-v prs-count ${cls || ''}" data-count="${v}" data-dec="1" data-suf="%">${leagueProbabilityText(v, isKorean)}</b>`;
       const slides = [];
 
       // --- 슬라이드 1) 우승 확률 + 지난주 대비 ---
@@ -6793,7 +6793,7 @@
           extraPool.leader = {
             key: 'leader', dwell: PRS_DWELL_MS, pending: false,
             label: isKorean ? (info.rank === 1 ? '추격팀 동향' : '선두 동향') : (info.rank === 1 ? 'Chaser' : 'Leader'),
-            html: `<span class="prs-slide-in"><span class="prs-k">${role}</span><b class="prs-opp">${tName(rival.nameEn, rival.nameKo)}</b><span class="prs-k prs-opt">${isKorean ? '우승 확률' : 'Title odds'}</span><b class="prs-v">${seasonProbabilityLabel(prow.championPct)}</b>${dots ? `<span class="nmp-form prs-form prs-opt">${dots}</span>` : ''}</span>`
+            html: `<span class="prs-slide-in"><span class="prs-k">${role}</span><b class="prs-opp">${tName(rival.nameEn, rival.nameKo)}</b><span class="prs-k prs-opt">${isKorean ? '우승 확률' : 'Title odds'}</span><b class="prs-v">${leagueProbabilityText(prow.championPct, isKorean)}</b>${dots ? `<span class="nmp-form prs-form prs-opt">${dots}</span>` : ''}</span>`
           };
         }
       } catch (e) { /* 선두 동향을 못 만들어도 나머지는 보여줍니다 */ }
@@ -21362,7 +21362,7 @@
         const dot = svgEl('circle', { cx: c.x, cy: c.y, r: compact ? 4.5 : 3.5, fill: line.color, stroke: '#fff', 'stroke-width': 1.4, class: 'points-hist-dot' });
         dot.dataset.teamKey = line.team.nameEn;
         const title = svgEl('title', {});
-        title.textContent = `${isKorean ? line.team.nameKo : line.team.nameEn} · ${isKorean ? `${wkKo(c.round)}` : `${wkEn(c.round, 'Week', ' ')}`}: ${seasonProbabilityLabel(c.pct)}`;
+        title.textContent = `${isKorean ? line.team.nameKo : line.team.nameEn} · ${isKorean ? `${wkKo(c.round)}` : `${wkEn(c.round, 'Week', ' ')}`}: ${leagueProbabilityText(c.pct, isKorean)}`;
         dot.appendChild(title);
         svg.appendChild(dot);
         return dot;
@@ -25508,9 +25508,9 @@
       const cells = cols.map((c, i) => {
         const val = pctOf(c.pick, en);
         const best = us && i === bestIdx ? ' class="mc-ti-best"' : '';
-        return `<td${best}><span class="wi-val">${seasonProbabilityLabel(val)}</span>${wiDeltaChip(val - b, false, false)}</td>`;
+        return `<td${best}><span class="wi-val">${leagueProbabilityText(val, isKorean)}</span>${wiDeltaChip(val - b, false, false)}</td>`;
       }).join('');
-      return `<tr class="${us ? 'my-team' : ''}"><td class="mc-ti-team">${shortName(en)}</td><td><span class="wi-val">${seasonProbabilityLabel(b)}</span></td>${cells}</tr>`;
+      return `<tr class="${us ? 'my-team' : ''}"><td class="mc-ti-team">${shortName(en)}</td><td><span class="wi-val">${leagueProbabilityText(b, isKorean)}</span></td>${cells}</tr>`;
     };
 
     // 경기에 나오는 다른 팀(들)도 우승 가능성이 1% 이상 있을 때만 함께 보여줍니다.
@@ -25795,7 +25795,7 @@
       body = `<div class="rfv-opts">${an.opts.map((o, i) => `
         <div class="rfv-opt${i === an.bestIdx ? ' is-best' : ''}">
           <span class="rfv-opt-label">${o.label}</span>
-          <span class="rfv-opt-pct">${seasonProbabilityLabel(o.pct)}</span>
+          <span class="rfv-opt-pct">${leagueProbabilityText(o.pct, isKorean)}</span>
           ${wiDeltaChip(o.delta, false, false)}
         </div>`).join('')}</div>`;
     }
@@ -25850,7 +25850,7 @@
           : `Biggest swing: <strong>${nm}</strong>, where <strong>${best.label}</strong> gives <strong>${gainTxt}</strong> (up to ${top.an.swing.toFixed(1)}%p apart)`}</p>`;
       }
     }
-    const basis = basePct == null ? '' : `<span class="rfv-base">${isKorean ? `현재 우승 확률 <b>${seasonProbabilityLabel(basePct)}</b>` : `Title chance now <b>${seasonProbabilityLabel(basePct)}</b>`}</span>`;
+    const basis = basePct == null ? '' : `<span class="rfv-base">${isKorean ? `현재 우승 확률 <b>${leagueProbabilityText(basePct, isKorean)}</b>` : `Title chance now <b>${leagueProbabilityText(basePct, isKorean)}</b>`}</span>`;
 
     panel.innerHTML = `
       <div class="rfv-head">${title}${basis}</div>
