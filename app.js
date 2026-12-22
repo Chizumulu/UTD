@@ -7431,6 +7431,25 @@
     const limit = /[가-힣]/.test(text) ? 6 : 10;
     return words.length > 1 && Array.from(text.replace(/\s/g, '')).length > limit ? words[0] : text;
   }
+  // Compare the full label with the space left after the round, status and button.
+  function nmcFitOpponent(box) {
+    box.classList.remove('nmc-use-short');
+    if (box.clientWidth && box.scrollWidth > box.clientWidth) box.classList.add('nmc-use-short');
+  }
+  const nmcOpponentObserver = typeof ResizeObserver === 'function'
+    ? new ResizeObserver(entries => entries.forEach(({target}) => nmcFitOpponent(target)))
+    : null;
+  function nmcFitOpponents() {
+    nmcOpponentObserver?.disconnect();
+    document.querySelectorAll('#nmCupPanel > .nmc-sec .nmc-opp-full').forEach(label => {
+      const box = label.closest('b');
+      nmcFitOpponent(box);
+      nmcOpponentObserver?.observe(box);
+    });
+  }
+  document.fonts?.addEventListener('loadingdone', nmcFitOpponents);
+  if (!nmcOpponentObserver) window.addEventListener('resize', nmcFitOpponents);
+
   function nmcMobileOpponentHtml(name, registeredName = name) {
     const display = nmcCompactOpponent(name);
     const compact = nmcMobileOpponentShort(display);
@@ -7815,6 +7834,7 @@
       </div>${cup2 ? `
       <div class="nmc-sec nmc-sec-2${nmcActiveIdx === 1 ? ' is-active' : ''}" data-cup="${esc(cup2.id)}">${nmcMobileCupBlock(cup2, nmcCupInfo(cup2, false))}</div>` : ''}${cup2 ? `
       <div class="nmc-pcwrap">${nmcPcCupBlock(cup, nmcCupInfo(cup, eliminated), false)}${nmcPcCupBlock(cup2, nmcCupInfo(cup2, false), true)}</div>` : ''}`;
+    nmcFitOpponents();
     if (cup2 && !nmcRotateTimer) nmcRotateTimer = setInterval(nmcRotateTick, NMC_ROTATE_MS);
     try { nmsSyncPanelLive(); } catch (e) { /* 실황 소식은 부가 기능 */ }
   }

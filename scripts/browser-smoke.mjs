@@ -1959,12 +1959,21 @@ try{
      const originalPanel=document.querySelector('#nmCupPanel'),el=mobile?originalPanel:document.querySelector('#desktopHomeCups'),rect=x=>{const r=x.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}};
      return {viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,panel:rect(el),
       pc:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,box:rect(n),crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,head:rect(n.querySelector('.nmc-pc-head b')),stage:rect(n.querySelector('.nmc-pc-stage')),next:rect(n.querySelector('.nmc-pc-next')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),divider:parseFloat(getComputedStyle(n,'::after').left),overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
-      mobile:[...originalPanel.querySelectorAll(':scope > .nmc-sec')].map(n=>({cup:n.dataset.cup,box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,body:rect(n.querySelector('.nmc-body')),head:rect(n.querySelector('.nmc-head')),stage:rect(n.querySelector('.nmc-stage')),state:rect(n.querySelector('.nmc-state-mobile')),next:rect(n.querySelector('.nmc-next')),button:rect(n.querySelector('.nmc-btn')),opp:(n.querySelector('.nmc-opp-full')||n.querySelector('.nmc-opp'))?.textContent.trim(),visibleOpp:n.querySelector('.nmc-opp-short')&&getComputedStyle(n.querySelector('.nmc-opp-short')).display!=='none'?n.querySelector('.nmc-opp-short').textContent.trim():(n.querySelector('.nmc-opp')?.innerText||'').trim(),registeredOpp:n.querySelector('.nmc-opp')?.getAttribute('title'),nextFits:n.querySelector('.nmc-next b').scrollWidth<=n.querySelector('.nmc-next b').clientWidth+2,alignSelf:getComputedStyle(n).alignSelf,transform:getComputedStyle(n).transform,overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
+      mobile:[...originalPanel.querySelectorAll(':scope > .nmc-sec')].map(n=>({cup:n.dataset.cup,box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,body:rect(n.querySelector('.nmc-body')),head:rect(n.querySelector('.nmc-head')),stage:rect(n.querySelector('.nmc-stage')),state:rect(n.querySelector('.nmc-state-mobile')),next:rect(n.querySelector('.nmc-next')),button:rect(n.querySelector('.nmc-btn')),opp:(n.querySelector('.nmc-opp-full')||n.querySelector('.nmc-opp'))?.textContent.trim(),visibleOpp:n.querySelector('.nmc-opp-short')&&getComputedStyle(n.querySelector('.nmc-opp-short')).display!=='none'?n.querySelector('.nmc-opp-short').textContent.trim():(n.querySelector('.nmc-opp-full')?.textContent||n.querySelector('.nmc-opp')?.textContent||'').trim().replace(/\s+FC$/i,''),registeredOpp:n.querySelector('.nmc-opp')?.getAttribute('title'),nextFits:n.querySelector('.nmc-next b').scrollWidth<=n.querySelector('.nmc-next b').clientWidth+2,alignSelf:getComputedStyle(n).alignSelf,transform:getComputedStyle(n).transform,overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
       original:cupTournaments.find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches).find(m=>m.id==='mmbelwa-r1-14').home,
       source:[...originalPanel.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),text:[...n.children].map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()})),
       rendered:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),text:[...n.children].filter(x=>!x.classList.contains('utd-cup-details')&&!x.classList.contains('utd-cup-meta')).map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()})),
       news:rect(document.querySelector('.utd-desktop-news'))};
    },mobile);
+   const fullNameFits=async cup=>p.locator('#nmCupPanel > .nmc-sec[data-cup="'+cup+'"] .nmc-next b').evaluate(box=>{
+    const probe=box.cloneNode(true);
+    probe.classList.remove('nmc-use-short');
+    probe.style.cssText='position:absolute;visibility:hidden;width:max-content;max-width:none';
+    box.after(probe);
+    const fits=probe.offsetWidth<=box.clientWidth;
+    probe.remove();
+    return fits;
+   });
    const activate=async cup=>{
     await p.evaluate(id=>{const el=document.querySelector('#nmCupPanel');el.querySelectorAll(':scope > .nmc-sec').forEach(n=>{n.classList.toggle('is-active',n.dataset.cup===id);n.classList.remove('is-leaving');});},cup);
     await visible(p,'#nmCupPanel .nmc-sec.is-active .nmc-opp');
@@ -2016,6 +2025,17 @@ try{
      await activate('faCup2627');
      report.faActive=await measure();
      await capture('-fa',root);
+     const fa=report.faActive.mobile.find(row=>row.cup==='faCup2627');
+     if(/카롱가 파이리츠|Karonga Pirates/i.test(fa.registeredOpp||'')){
+      const box=p.locator('#nmCupPanel > .nmc-sec[data-cup="faCup2627"] .nmc-next b');
+      const resize=width=>box.evaluate(async(el,w)=>{
+       el.style.width=w;
+       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+       return el.innerText.trim();
+      },width);
+      assert.equal(await resize('64px'),lang==='ko'?'카롱가':'Karonga');
+      assert.equal(await resize(''),fa.visibleOpp,'restore opponent after widening');
+     }
      await activate('mmbelwaCup');
      report.mmbelwaActive=await measure();
     }
@@ -2076,12 +2096,15 @@ try{
        for(const cell of cells)assert.ok(cell.width>0&&Math.abs(cell.y+cell.height/2-center)<=2,'cup bar cell not on same line: '+JSON.stringify(row));
        for(let i=1;i<cells.length;i++)assert.ok(cells[i-1].right<=cells[i].x+1,'cup bar items overlap: '+JSON.stringify(row));
        if(width>=390)assert.ok(row.nextFits,'compact opponent must fit on a normal phone: '+JSON.stringify(row));
-       if(/카롱가 파이리츠|Karonga Pirates/i.test(row.registeredOpp||''))assert.equal(row.visibleOpp,lang==='ko'?'카롱가':'Karonga','Karonga compact display');
+       if(/카롱가 파이리츠|Karonga Pirates/i.test(row.registeredOpp||'')){
+        const fits=await fullNameFits(row.cup);
+        assert.equal(row.visibleOpp,lang==='ko'?(fits?'카롱가 파이리츠':'카롱가'):(fits?'Karonga Pirates':'Karonga'),'Karonga display by available width');
+       }
       }
      }
      assert.ok(Math.abs(report.faActive.panel.height-report.mmbelwaActive.panel.height)<=1,'cup bar height changed during switching');
      assert.ok(Math.abs(report.faActive.panel.y-report.mmbelwaActive.panel.y)<=1,'cup bar position changed during switching');
-     const compactExpected=await p.evaluate(n=>nmcMobileOpponentShort(n),expected);
+     const compactExpected=await fullNameFits('mmbelwaCup')?expected:await p.evaluate(n=>nmcMobileOpponentShort(n),expected);
      assert.equal((await p.locator('#nmCupPanel .nmc-sec.is-active .nmc-opp').innerText()).trim(),compactExpected,'mobile shown opponent name');
      report.checks.mobileAligned=true;
     }

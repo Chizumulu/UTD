@@ -23990,8 +23990,8 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-next .nmc-opp {
     font-size: clamp(12px, 3.2vw, var(--fs-md));
   }
-  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-opp-full { display: none; }
-  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-opp-short { display: inline; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-use-short .nmc-opp-full { display: none; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-use-short .nmc-opp-short { display: inline; }
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-vs { display: none; }
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-btn {
     padding-inline: 4px; white-space: nowrap; font-size: 0; min-width: 24px; min-height: 22px;
