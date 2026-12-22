@@ -37,7 +37,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_MERGE_SHA: ${{ github.sha }}
         run: |
-          node --test scripts/smoke-plan.test.mjs
+          node --test scripts/smoke-plan.test.mjs scripts/smoke-shards.test.mjs
           mkdir -p smoke-results
           node scripts/smoke-plan.mjs "$PR_BASE_SHA" "$PR_MERGE_SHA" smoke-results/plan.json
         # Plan is calculated on the actual merge ref, never the PR title.
@@ -80,8 +80,9 @@ jobs:
         env:
           SITE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:8080/UTD/' || 'https://chizumulu.github.io/UTD/' }}
           SMOKE_OUTPUT: smoke-results
+          SMOKE_LANES: '2'
           SMOKE_PLAN_FILE: ${{ github.event_name == 'pull_request' && 'smoke-results/plan.json' || '' }}
-        run: node scripts/browser-smoke.mjs
+        run: node scripts/smoke-shards.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

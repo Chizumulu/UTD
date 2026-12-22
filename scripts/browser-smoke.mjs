@@ -1,8 +1,9 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
-import {skipReason} from './smoke-plan.mjs';
-import {checkChangedFixtures} from './smoke-data-browser.mjs';
+import {skipReason,validScopedPlan} from './smoke-plan.mjs';
+import {checkChangedFixtures,checkPlayerAvailability} from './smoke-data-browser.mjs';
+import {shardFor} from './smoke-shards.mjs';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 const base=new URL(process.env.SITE_URL||'http://127.0.0.1:8080/UTD/');
@@ -10,11 +11,17 @@ const out=process.env.SMOKE_OUTPUT||'smoke-results';
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({headless:true});
 const results=[];
-const plan=base.hostname==='127.0.0.1'&&process.env.SMOKE_PLAN_FILE?JSON.parse(readFileSync(process.env.SMOKE_PLAN_FILE,'utf8')):{version:1,mode:'full',fixtures:[]};
-console.log('Smoke scope: '+plan.mode+' '+(plan.reason||''));
+const requestedPlan=base.hostname==='127.0.0.1'&&process.env.SMOKE_PLAN_FILE?JSON.parse(readFileSync(process.env.SMOKE_PLAN_FILE,'utf8')):null;
+const plan=validScopedPlan(requestedPlan)?requestedPlan:{version:2,mode:'full',reason:requestedPlan?.reason||'full/default',scopes:[],fixtures:[],players:[],appFunctions:[]};
+const shardCount=Number(process.env.SMOKE_SHARD_COUNT||'1'),shardIndex=Number(process.env.SMOKE_SHARD_INDEX||'0');
+if(!Number.isInteger(shardIndex)||shardIndex<0||shardIndex>=shardCount)throw Error('invalid smoke worker index');
+shardFor('validate',shardCount);
+console.log('Smoke scope: '+plan.mode+' '+(plan.reason||'')+'; worker '+(shardIndex+1)+'/'+shardCount);
 const errors=[];
 const sameSite=url=>{try{return new URL(url).origin===base.origin}catch{return false}};
 async function run(name,fn){
+ const owner=shardFor(name,shardCount);
+ if(owner!==shardIndex){results.push({name,delegated:true,to:owner});return;}
  const reason=skipReason(name,plan);
  if(reason){results.push({name,skipped:true,reason});console.log('SKIP '+name+' — '+reason);return;}
  const start=Date.now();
@@ -606,7 +613,7 @@ try{
    });
    await run(label+' JavaScript runtime',async()=>assert.deepEqual(pageErrors,[]));
   }finally{
-   await page.screenshot({path:join(out,label+'.png'),fullPage:false,timeout:10000}).catch(()=>{});
+   if(shardFor(label+' homepage and layout',shardCount)===shardIndex)await page.screenshot({path:join(out,label+'.png'),fullPage:false,timeout:10000}).catch(()=>{});
    await context.close();
   }
  }
@@ -3015,9 +3022,12 @@ try{
    assert.match(html,/<link rel="canonical"/);
   });
  }
- if(plan.version===1&&plan.mode==='fixtures'&&plan.fixtures?.length){
+ if(validScopedPlan(plan)&&plan.fixtures.length){
   await run('Smart Smoke changed fixtures actual PC/mobile summaries',()=>checkChangedFixtures({browser,base,plan,blockAnalytics,dismiss,filled,visible}));
  }
+ if(base.hostname==='127.0.0.1'&&(plan.mode==='full'||plan.scopes.includes('squad'))){
+  await run('Player availability actual cards, table, profile and predicted XI',()=>checkPlayerAvailability({browser,base,plan,blockAnalytics,dismiss,filled,visible}));
+ }
 }finally{await browser.close();writeFileSync(join(out,'results.json'),JSON.stringify(results,null,2)+'\n');}
-if(results.some(r=>!r.skipped&&!r.ok)||!results.some(r=>r.ok===true))process.exitCode=1;
-console.log('Smart Smoke summary: '+JSON.stringify({passed:results.filter(r=>r.ok===true).length,failed:results.filter(r=>r.ok===false).length,skipped:results.filter(r=>r.skipped).length}));
+if(results.some(r=>!r.skipped&&!r.delegated&&!r.ok)||!results.some(r=>r.ok===true))process.exitCode=1;
+console.log('Smart Smoke worker summary: '+JSON.stringify({worker:shardIndex+1,passed:results.filter(r=>r.ok===true).length,failed:results.filter(r=>r.ok===false).length,skipped:results.filter(r=>r.skipped).length,delegated:results.filter(r=>r.delegated).length}));
