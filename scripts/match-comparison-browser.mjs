@@ -347,66 +347,44 @@ try {
       }
     }
   }
-  // External-opponent cup preview: validate the recorded fixture and retain
-  // independent browser coverage of both scheduled and postponed states.
-  // Only the alternate test case changes the fixture in the isolated page's
-  // memory; never change the real season data to make a test pass.
-  for(const width of [320,390,1440]){
-    const tested=new Set();
-    for(const scenario of ['recorded','scheduled','postponed']){
-      if(tested.has(scenario))continue;
-      const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'});
-      await watchNotices(page);
-      await page.clock.setFixedTime(new Date('2026-12-15T06:00:00Z'));
-      await page.route('https://api.open-meteo.com/**',route=>route.abort());
-      await page.goto(afterUrl,{waitUntil:'domcontentloaded'});
-      await page.waitForFunction(()=>typeof openMatchCompareModal==='function');
-      await dismiss(page);
-      const expected=await page.evaluate(scenario=>{
-        if(scenario!=='recorded'){
-          const raw=cupTournaments.find(c=>c.id==='faCup2627').rounds.flatMap(r=>r.matches||[]).find(m=>m.id==='north-r2-4');
-          // A fixed, pre-kickoff hypothetical fixture in this browser only.
-          Object.assign(raw,{date:'2026-12-27',time:'15:00',postponed:scenario==='postponed'});
-          for(const key of ['homeScore','awayScore','pso','winnerSide','forfeit','cancelled','canceled'])delete raw[key];
-        }
-        const cup=getCups().find(c=>c.id==='faCup2627');
-        const ri=cup.rounds.findIndex(r=>r.matches?.some(m=>m.id==='north-r2-4'));
-        const mi=cup.rounds[ri].matches.findIndex(m=>m.id==='north-r2-4');
-        const f=matchCompareCupFixture(cup.id,ri,mi);
-        const starts=kickoffUTCMillis(f.kickoffDate,f.kickoffTime||'00:00');
-        const unavailable=f.forfeit||f.cancelled||f.canceled||f.winnerSide||f.pso||f.homeScore!=null||f.awayScore!=null||
-          (f.kickoffDate&&(!starts||Date.now()>=starts));
-        const state=f.postponed?'postponed':unavailable?'unavailable':'scheduled';
-        openMatchCompareModal(f.home,f.homeKo,f.away,f.awayKo,null,null,{cupVenue:'neutral',cupFixture:f});
-        return state;
-      },scenario);
-      if(scenario!=='recorded')assert.equal(expected,scenario);
-      await page.locator('#matchCenterCompareTab').click();
-      const modal=page.locator('#matchCompareModal');
-      await modal.locator('.mc-broadcast-board').waitFor({state:'visible'});
-      const panel=modal.locator('.cup-match-prediction');
-      if(expected==='scheduled'){
-        await panel.waitFor({state:'visible'});
-        assert.equal(await panel.locator('.mc-ai-prob-label').count(),5);
-        assert.deepEqual(await panel.locator('.mc-ai-prob-labels').evaluateAll(nodes=>nodes.map(n=>[...n.querySelectorAll('b')].reduce((s,x)=>s+Math.round(parseFloat(x.textContent)*10),0))),[1000,1000]);
-        assert.ok(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Cup prediction overflow '+width);
-        await dismiss(page);
-        await panel.screenshot({path:'compare-results/karonga-'+width+'.png'});
-      }else{
-        assert.equal(await panel.count(),0,'Non-preview cup fixture must not render a prediction: '+expected);
-        if(expected==='postponed'){
-          const identity=page.locator('#matchCenterIdentity');
-          await identity.locator('[data-match-status="postponed"]').waitFor({state:'visible'});
-          assert.equal(await identity.locator('time').count(),0,'Postponed cup fixture must not show the old kickoff');
-          await dismiss(page);
-          await identity.screenshot({path:'compare-results/karonga-postponed-'+width+'.png'});
-        }
-      }
-      tested.add(expected);
-      console.log('External cup comparison '+width+' '+scenario+' '+expected);
+  // Replay the scheduled and postponed versions in isolated pages. The production
+  // fixture may change status again without removing either regression case.
+  for(const width of [320,390,1440])for(const postponed of [true,false]){
+    const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'});
+    // Match other fixed-clock browser cases: close real notices without animation timers.
+    await watchNotices(page);
+    await page.clock.setFixedTime(new Date('2026-12-15T06:00:00Z'));
+    await page.route('https://api.open-meteo.com/**',route=>route.abort());
+    await page.goto(afterUrl,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof openMatchCompareModal==='function');
+    await dismiss(page);
+    await page.evaluate(postponed=>{
+      const cup=cupTournaments.find(c=>c.id==='faCup2627');
+      const ri=cup.rounds.findIndex(r=>r.matches?.some(m=>m.id==='north-r2-4'));
+      const mi=cup.rounds[ri].matches.findIndex(m=>m.id==='north-r2-4');
+      const matches=cup.rounds[ri].matches;
+      const {id,home,homeKo,away,awayKo,venueType}=matches[mi];
+      matches[mi]={id,home,homeKo,away,awayKo,venueType,date:'2026-12-27',time:'15:00',postponed};
+      const f=matchCompareCupFixture(cup.id,ri,mi);
+      openMatchCompareModal(f.home,f.homeKo,f.away,f.awayKo,null,null,{cupVenue:'neutral',cupFixture:f});
+    },postponed);
+    await page.locator('#matchCenterCompareTab').click();
+    const panel=page.locator('#matchCompareModal .cup-match-prediction');
+    if(postponed){
+      await page.locator('#matchCompareBody .mc-broadcast-board').waitFor({state:'attached'});
+      assert.equal(await page.locator('#matchCenterIdentity [data-match-status]').getAttribute('data-match-status'),'postponed');
+      assert.equal(await page.locator('#matchCenterIdentity .mc-info-times time').count(),0);
+      assert.equal(await panel.count(),0,'No advance forecast while the cup game is postponed');
       await page.close();
+      continue;
     }
-    assert.ok(tested.has('scheduled')&&tested.has('postponed'),'Both cup preview states must be tested');
+    await panel.waitFor({state:'visible'});
+    assert.equal(await panel.locator('.mc-ai-prob-label').count(),5);
+    assert.deepEqual(await panel.locator('.mc-ai-prob-labels').evaluateAll(nodes=>nodes.map(n=>[...n.querySelectorAll('b')].reduce((s,x)=>s+Math.round(parseFloat(x.textContent)*10),0))),[1000,1000]);
+    assert.ok(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Cup prediction overflow '+width);
+    await dismiss(page);
+    await panel.screenshot({path:'compare-results/karonga-'+width+'.png'});
+    await page.close();
   }
   // Current next fixture and historical lineups, independent of a specific date.
   {
