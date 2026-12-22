@@ -7421,6 +7421,25 @@
   function nmcCompactOpponent(name) {
     return String(name || '').replace(/유나이티드/g, 'UTD').replace(/\bUnited\b/gi, 'UTD');
   }
+  // Only the phone-size home cup bar uses the first word of long team names.
+  // Keep pending-draw labels, the existing wider label, and official names intact.
+  function nmcMobileOpponentShort(name) {
+    const text = nmcCompactOpponent(String(name || '').trim().replace(/\s+FC$/i, ''));
+    if (/^Opponent (?:TBD|TBC)$/i.test(text)) return text.split(/\s+/).at(-1);
+    if (!text || /^(?:상대 미정|상대 미확정|TBD|TBC)$/i.test(text) || nmcPendingOpponent(text)) return text;
+    const words = text.split(/\s+/);
+    const limit = /[가-힣]/.test(text) ? 6 : 10;
+    return words.length > 1 && Array.from(text.replace(/\s/g, '')).length > limit ? words[0] : text;
+  }
+  function nmcMobileOpponentHtml(name, registeredName = name) {
+    const display = nmcCompactOpponent(name);
+    const compact = nmcMobileOpponentShort(display);
+    const original = cupEsc(display).replace(/(\s+FC)$/i, '<span class="nmc-opp-suffix">$1</span>');
+    const label = compact !== display.replace(/\s+FC$/i, '')
+      ? '<span class="nmc-opp-full">' + original + '</span><span class="nmc-opp-short">' + cupEsc(compact) + '</span>'
+      : original;
+    return '<span class="nmc-opp" title="' + cupEsc(registeredName) + '">' + label + '</span>';
+  }
   // A winner placeholder is display-only. Never shorten a registered team or mutate a fixture.
   function nmcPendingOpponent(name) {
     const text = String(name || '').trim();
@@ -7525,6 +7544,7 @@
       }
     }
     info.pendingOpp = nmcPendingOpponent(info.opp);
+    info.fullOpponent = info.opp; // keep the registered label for the mobile bar's title
     info.opp = nmcCompactOpponent(info.opp.replace(/\s+FC$/i, '')); // 요약 카드에서만 FC 생략, United → UTD
     if (!ko && !/\bUTD\b/.test(info.opp)) info.opp = info.opp === 'TBD' ? 'Opponent TBD' : info.opp.split(/\s+/)[0]; // 기존 영문 축약 유지 (United 구단은 UTD까지 표시)
     return info;
@@ -7578,6 +7598,13 @@
   function nmcCupName(cup) {
     return isKorean ? cup.notchNameKo || cup.chipKo || cup.nameKo : cup.notchNameEn || cup.chipEn || cup.nameEn;
   }
+  function nmcMobileCupNameHtml(cup) {
+    // Drop only the redundant Cup suffix on the smallest English screens.
+    const name = nmcCupName(cup);
+    return !isKorean && name.length > 9 && /\s+Cup$/i.test(name)
+      ? cupEsc(name.replace(/\s+Cup$/i, '')) + '<span class="nmc-tag-suffix"> Cup</span>'
+      : cupEsc(name);
+  }
   function nmcMobileCupBlock(cup, info) {
     const ko = isKorean, esc = cupEsc;
     const logo = cup.logoSrc2 || cup.logoSrc;
@@ -7586,17 +7613,17 @@
       : '<span class="nmc-logo nmc-logo-ph">🏆</span>';
     const cupState = nmcFixtureState(cup, listMyCupFixtures(cup)[0]);
     const nextInner = info.pendingOpp ? nmcPendingOpponentHtml(info.pendingOpp) : info.opp
-      ? `<span class="nmc-vs">vs</span> <span class="nmc-opp">${esc(info.opp)}</span>`
+      ? `<span class="nmc-vs">vs</span> ${nmcMobileOpponentHtml(info.opp, info.fullOpponent || info.opp)}`
       : esc(info.main);
     return `
-      <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${esc(nmcCupName(cup))}</span></div>
+      <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${nmcMobileCupNameHtml(cup)}</span></div>
       <div class="nmc-body">
         <p class="nmc-stage" title="${esc(info.stage)}">${esc(info.stage.replace(/^(?:예선|Qual\.) · /, '').replace(/^Round (\d+)$/i, 'R$1'))}</p>
         <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}">${esc(nmcFixtureLabel(cup, cupState, info.opp && !info.pendingOpp && !info.drawPending))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}
         <div class="nmc-next nmc-next-fixture"><b>${nextInner}</b></div>
       </div>
-      <button type="button" class="nmc-btn" onclick="nmcOpenCup('${esc(cup.id)}')">${ko ? '자세히' : 'Details'}</button>`;
+      <button type="button" class="nmc-btn" aria-label="${ko ? '자세히' : 'Details'}" onclick="nmcOpenCup('${esc(cup.id)}')">${ko ? '자세히' : 'Details'}</button>`;
   }
   // Use the same exact fixture match as the main card. Display only:
   // never mutate tournament/fixture status or invent a result from the clock.
@@ -7622,6 +7649,7 @@
         const label = info ? info.label : base.text;
         if (mobile.className!==cls) mobile.className=cls;
         if (mobile.textContent!==label) mobile.textContent=label;
+        mobile.title = label;
         const html = info ? matchStatusBadge(info.state,'nmc-state nmc-state-desktop',isKorean) : base.desktop;
         if (desktop.outerHTML!==html) desktop.outerHTML=html;
       }
@@ -7767,7 +7795,7 @@
     const stageHtml = compactStage === stageLine ? esc(stageLine)
       : `<span class="nmc-stage-full">${esc(stageLine)}</span><abbr class="nmc-stage-compact" title="${esc(stageLine)}">${esc(compactStage)}</abbr>`;
     const opponent = nextMain.startsWith('vs ') ? nextMain.slice(3) : '';
-    const opponentHtml = esc(nmcCompactOpponent(opponent)).replace(/(\s+FC)$/i, '<span class="nmc-opp-suffix">$1</span>');
+    const opponentHtml = nmcMobileOpponentHtml(opponent);
     const pendingOpponentHtml = nmcPendingOpponentHtml(opponent);
     const cupState = nmcFixtureState(cup, next);
     el.hidden = false;
@@ -7776,14 +7804,14 @@
     el.classList.toggle('nmc-dual', !!cup2);
     el.innerHTML = `
       <div class="nmc-sec nmc-sec-1${nmcActiveIdx === 0 || !cup2 ? ' is-active' : ''}" data-cup="${esc(cup.id)}">
-      <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${esc(nmcCupName(cup))}</span></div>
+      <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${nmcMobileCupNameHtml(cup)}</span></div>
       <div class="nmc-body">
         <p class="nmc-stage">${stageHtml}</p>
         <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}">${esc(nmcFixtureLabel(cup, cupState, opponent && !pendingOpponentHtml && !undatedNext?.m.drawPending))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}${stageSubLine ? `<p class="nmc-stage-sub">${esc(stageSubLine)}</p>` : ''}
-        <div class="nmc-next${opponent ? ' nmc-next-fixture' : ''}"><b>${pendingOpponentHtml || (opponent ? `<span class="nmc-vs">vs</span> <span class="nmc-opp">${opponentHtml}</span>` : esc(nextMain))}</b>${nextSub ? `<small>${esc(nextSub)}</small>` : ''}</div>
+        <div class="nmc-next${opponent ? ' nmc-next-fixture' : ''}"><b>${pendingOpponentHtml || (opponent ? `<span class="nmc-vs">vs</span> ${opponentHtml}` : esc(nextMain))}</b>${nextSub ? `<small>${esc(nextSub)}</small>` : ''}</div>
       </div>
-      <button type="button" class="nmc-btn" onclick="nmcOpenCup('${esc(cup.id)}')">${ko ? '자세히' : 'Details'}</button>
+      <button type="button" class="nmc-btn" aria-label="${ko ? '자세히' : 'Details'}" onclick="nmcOpenCup('${esc(cup.id)}')">${ko ? '자세히' : 'Details'}</button>
       </div>${cup2 ? `
       <div class="nmc-sec nmc-sec-2${nmcActiveIdx === 1 ? ' is-active' : ''}" data-cup="${esc(cup2.id)}">${nmcMobileCupBlock(cup2, nmcCupInfo(cup2, false))}</div>` : ''}${cup2 ? `
       <div class="nmc-pcwrap">${nmcPcCupBlock(cup, nmcCupInfo(cup, eliminated), false)}${nmcPcCupBlock(cup2, nmcCupInfo(cup2, false), true)}</div>` : ''}`;
