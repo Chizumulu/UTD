@@ -1939,8 +1939,8 @@ try{
  }
 
  // Scope the home cup-summary regression to the built PR artifact.
- if(base.hostname==='127.0.0.1')for(const width of [390,1280,1440])for(const lang of ['ko','en']){
-  const mobile=width===390,label='cup-summary-'+width+'-'+lang;
+ if(base.hostname==='127.0.0.1')for(const width of [320,390,1280,1440])for(const lang of ['ko','en']){
+  const mobile=width<=720,label='cup-summary-'+width+'-'+lang;
   await run(label+' compact names, unchanged crests and aligned cards',async()=>{
    const ctx=await browser.newContext({viewport:{width,height:mobile?844:900},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
    await blockAnalytics(ctx);
@@ -1959,7 +1959,7 @@ try{
      const originalPanel=document.querySelector('#nmCupPanel'),el=mobile?originalPanel:document.querySelector('#desktopHomeCups'),rect=x=>{const r=x.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}};
      return {viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,panel:rect(el),
       pc:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,box:rect(n),crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,head:rect(n.querySelector('.nmc-pc-head b')),stage:rect(n.querySelector('.nmc-pc-stage')),next:rect(n.querySelector('.nmc-pc-next')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),divider:parseFloat(getComputedStyle(n,'::after').left),overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
-      mobile:[...originalPanel.querySelectorAll(':scope > .nmc-sec')].map(n=>({cup:n.dataset.cup,box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,body:rect(n.querySelector('.nmc-body')),button:rect(n.querySelector('.nmc-btn')),opp:n.querySelector('.nmc-opp')?.textContent.trim(),alignSelf:getComputedStyle(n).alignSelf,transform:getComputedStyle(n).transform,overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
+      mobile:[...originalPanel.querySelectorAll(':scope > .nmc-sec')].map(n=>({cup:n.dataset.cup,box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,body:rect(n.querySelector('.nmc-body')),head:rect(n.querySelector('.nmc-head')),stage:rect(n.querySelector('.nmc-stage')),state:rect(n.querySelector('.nmc-state-mobile')),next:rect(n.querySelector('.nmc-next')),button:rect(n.querySelector('.nmc-btn')),opp:(n.querySelector('.nmc-opp-full')||n.querySelector('.nmc-opp'))?.textContent.trim(),visibleOpp:n.querySelector('.nmc-opp-short')&&getComputedStyle(n.querySelector('.nmc-opp-short')).display!=='none'?n.querySelector('.nmc-opp-short').textContent.trim():(n.querySelector('.nmc-opp')?.innerText||'').trim(),registeredOpp:n.querySelector('.nmc-opp')?.getAttribute('title'),nextFits:n.querySelector('.nmc-next b').scrollWidth<=n.querySelector('.nmc-next b').clientWidth+2,alignSelf:getComputedStyle(n).alignSelf,transform:getComputedStyle(n).transform,overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
       original:cupTournaments.find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches).find(m=>m.id==='mmbelwa-r1-14').home,
       source:[...originalPanel.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),text:[...n.children].map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()})),
       rendered:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),text:[...n.children].filter(x=>!x.classList.contains('utd-cup-details')&&!x.classList.contains('utd-cup-meta')).map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()})),
@@ -1992,6 +1992,8 @@ try{
     // Check the abbreviation independently of the currently selected round.
     const abbreviations=await p.evaluate(()=>[nmcCompactOpponent('친테체 유나이티드'),nmcCompactOpponent('Chintheche United')]);
     assert.deepEqual(abbreviations,['친테체 UTD','Chintheche UTD']);
+    const phoneLabels=await p.evaluate(()=>['카롱가 파이리츠 FC','Karonga Pirates FC','친테체 유나이티드 FC','상대 미정','Opponent TBD','팀 A / 팀 B 승자'].map(nmcMobileOpponentShort));
+    assert.deepEqual(phoneLabels,['카롱가','Karonga','친테체 UTD','상대 미정','TBD','팀 A / 팀 B 승자']);
     const expected=await p.evaluate(lang=>{
      const c=getCups().find(x=>x.id==='mmbelwaCup');
      const next=listMyCupFixtures(c)[0];
@@ -2069,11 +2071,18 @@ try{
        assert.ok(Math.abs(row.logo.y+row.logo.height/2-center)<=1.5,'mobile logo not centered');
        assert.ok(Math.abs(row.button.y+row.button.height/2-center)<=1.5,'mobile details button not centered');
        assert.ok(row.box.x>=state.panel.x-1&&row.box.right<=state.panel.right+1&&!row.overflow,'mobile slide overflows');
+       assert.ok(row.box.height<=34,'cup bar must be a single compact row: '+JSON.stringify(row));
+       const cells=[row.head,row.stage,row.state,row.next,row.button];
+       for(const cell of cells)assert.ok(cell.width>0&&Math.abs(cell.y+cell.height/2-center)<=2,'cup bar cell not on same line: '+JSON.stringify(row));
+       for(let i=1;i<cells.length;i++)assert.ok(cells[i-1].right<=cells[i].x+1,'cup bar items overlap: '+JSON.stringify(row));
+       if(width>=390)assert.ok(row.nextFits,'compact opponent must fit on a normal phone: '+JSON.stringify(row));
+       if(/카롱가 파이리츠|Karonga Pirates/i.test(row.registeredOpp||''))assert.equal(row.visibleOpp,lang==='ko'?'카롱가':'Karonga','Karonga compact display');
       }
      }
      assert.ok(Math.abs(report.faActive.panel.height-report.mmbelwaActive.panel.height)<=1,'cup bar height changed during switching');
      assert.ok(Math.abs(report.faActive.panel.y-report.mmbelwaActive.panel.y)<=1,'cup bar position changed during switching');
-     assert.equal((await p.locator('#nmCupPanel .nmc-sec.is-active .nmc-opp').innerText()).trim(),expected);
+     const compactExpected=await p.evaluate(n=>nmcMobileOpponentShort(n),expected);
+     assert.equal((await p.locator('#nmCupPanel .nmc-sec.is-active .nmc-opp').innerText()).trim(),compactExpected,'mobile shown opponent name');
      report.checks.mobileAligned=true;
     }
     // Real detailed draw must still display the registered name.

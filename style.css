@@ -23909,3 +23909,59 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
     justify-self: center;
   }
 }
+
+/* Phone-only scheduled cup summary: a single row, without changing the
+   tablet/PC summary cards, alternating slide behavior or live feed. */
+#nmCupPanel .nmc-sec .nmc-opp-short { display: none; }
+@media (max-width: 720px) {
+  #nmCupPanel.nmc:not(.nmc-live-feed):not([hidden]) { padding-inline: 8px 6px; gap: 5px; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec { gap: 5px; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-head { padding-right: 4px; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-tag {
+    margin-left: 4px; font-size: clamp(11px, 3vw, var(--fs-sm));
+  }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-body {
+    display: flex; flex-flow: row nowrap; align-items: center; gap: 4px; min-width: 0;
+  }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-stage {
+    flex: 0 1 auto; min-width: 0; max-width: 38%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: clamp(11px, 3vw, var(--fs-sm));
+  }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-state-mobile { white-space: nowrap; padding-inline: 5px; flex: 0 1 auto; min-width: 0; max-width: 48%; overflow: hidden; text-overflow: ellipsis; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-next-fixture {
+    display: block; flex: 1 0 36px; min-width: 0; overflow: hidden; white-space: nowrap;
+    text-overflow: ellipsis; font-size: clamp(11px, 3vw, var(--fs-sm));
+  }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-next b {
+    display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-next .nmc-opp {
+    font-size: clamp(12px, 3.2vw, var(--fs-md));
+  }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-opp-full { display: none; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-opp-short { display: inline; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-vs { display: none; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-btn {
+    padding-inline: 4px; white-space: nowrap; font-size: 0; min-width: 24px; min-height: 22px;
+  }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-btn::before { content: "›"; font-size: 16px; line-height: 1; }
+}
+@media (max-width: 430px) {
+  /* Full statuses stay in the markup and tooltip; only the phone label shrinks. */
+  html:is([data-lang="en"],[data-lang="ny"]) #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-state-last-known,
+  html:is([data-lang="en"],[data-lang="ny"]) #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-state-postponed { font-size: 0; }
+  html:is([data-lang="en"],[data-lang="ny"]) #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-state-last-known::before { content: "Update"; font-size: 11px; }
+  html:is([data-lang="en"],[data-lang="ny"]) #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-state-postponed::before { content: "Postp."; font-size: 11px; }
+}
+@media (max-width: 359px) {
+  #nmCupPanel.nmc:not(.nmc-live-feed):not([hidden]) { padding-inline: 6px 4px; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec { gap: 3px; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-body { gap: 3px; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-tag-suffix { display: none; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-tag { margin-left: 3px; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-state-mobile { padding-inline: 3px; font-size: 10px; }
+  html:is([data-lang="en"],[data-lang="ny"]) #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-state-last-known::before,
+  html:is([data-lang="en"],[data-lang="ny"]) #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-state-postponed::before { font-size: 10px; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-btn { min-width: 21px; padding-inline: 3px; }
+}
