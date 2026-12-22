@@ -2,13 +2,27 @@ import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {minify} from 'terser';
+import postcss from 'postcss';
 
 const allowed=new Set(['roundsData','scheduledRounds','cupTournaments','squadData']);
 const scopedAppFunctions=new Set(['renderSquadView','squadTableRowHtml','renderDesktopPlayerProfile','openSquadPlayerModal','nmpPredictLineup','nmpLineupHtml']);
-const knownScopes=new Set(['league','cup','squad']);
+// Deliberately exclude shared home rendering, match selection and live code.
+const cupBarAppFunctions=new Set(['nmcMobileOpponentShort','nmcMobileCupNameHtml','nmcMobileCupBlock']);
+const appScope=name=>scopedAppFunctions.has(name)?'squad':cupBarAppFunctions.has(name)?'cup-bar':null;
+const knownScopes=new Set(['league','cup','squad','cup-bar']);
+const mobileCupBarBase='#nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec';
+const narrowSelectors=[
+ '#nmCupPanel.nmc:not(.nmc-live-feed):not([hidden])',mobileCupBarBase,
+ ...['.nmc-head','.nmc-tag','.nmc-body','.nmc-stage','.nmc-state-mobile','.nmc-next-fixture','.nmc-next b','.nmc-next .nmc-opp','.nmc-opp-full','.nmc-opp-short','.nmc-vs','.nmc-btn','.nmc-btn::before','.nmc-tag-suffix'].map(s=>mobileCupBarBase+' '+s)
+];
+const cupBarCssKeys=new Set([
+ 'root|#nmCupPanel .nmc-sec .nmc-opp-short',
+ ...['(max-width: 720px)','(max-width: 359px)'].flatMap(m=>narrowSelectors.map(s=>m+'|'+s))
+]);
+const cupBarCssProperties=new Set(['display','flex','flex-flow','flex-direction','flex-wrap','align-items','justify-content','gap','column-gap','row-gap','min-width','max-width','width','min-height','max-height','height','padding','padding-inline','padding-left','padding-right','margin','margin-left','margin-right','font-size','font-weight','line-height','white-space','overflow','overflow-x','overflow-y','text-overflow','text-align','content']);
 const fields=new Set(['homeScore','awayScore','kickoffDate','kickoffTime','date','time','postponed','forfeit','cancelled','canceled','status','winnerSide','pso','scorersHome','scorersAway','chizumuluScorers','venueKo','venueEn','pendingResult','changed']);
 const full=reason=>({version:2,mode:'full',reason,scopes:[],fixtures:[],players:[],appFunctions:[]});
-const scoped=(scopes,fixtures,players,appFunctions=[])=>({version:2,mode:'scoped',reason:'verified feature-local changes',scopes:[...new Set(scopes)].sort(),fixtures,players,appFunctions});
+const scoped=(scopes,fixtures,players,appFunctions=[],cssRules=[])=>({version:2,mode:'scoped',reason:'verified feature-local changes',scopes:[...new Set(scopes)].sort(),fixtures,players,appFunctions,cssRules});
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function literal(n){
  if(!n)throw Error('missing literal');
@@ -124,7 +138,7 @@ async function appParts(source){
  const {ast}=await minify(source,{compress:false,mangle:false,format:{ast:true,code:false}});
  const functions=new Map(),parts=[];
  for(const node of ast.body){
-  if(node.TYPE!=='Defun'||!scopedAppFunctions.has(node.name?.name))continue;
+  if(node.TYPE!=='Defun'||!appScope(node.name?.name))continue;
   const name=node.name.name;
   if(functions.has(name))throw Error('duplicate scoped app function');
   const start=node.start?.pos,end=node.end?.pos+1;
@@ -150,8 +164,40 @@ export async function classifyApp(before,after){
    if(old.raw!==now.raw)changed.push(name);
   }
   if(!changed.length)return full('no classified app function change');
-  return scoped(['squad'],[],[],changed);
+  const scopes=[...new Set(changed.map(appScope))];
+  if(scopes.length!==1)return full('mixed app feature changes');
+  return scoped(scopes,[],[],changed);
  }catch(e){return full('app classification fallback: '+String(e.message).slice(0,160));}
+}
+// Mask only existing, precisely allowlisted rule bodies. PostCSS proves
+// that declarations cannot escape the phone-only cup panel; selectors,
+// media queries and everything outside the bodies must remain byte-identical.
+function cupBarCssParts(source){
+ const root=postcss.parse(source),parts=new Map();
+ root.walkRules(rule=>{
+  const parent=rule.parent;
+  const context=parent.type==='root'?'root':parent.type==='atrule'&&parent.name==='media'&&parent.parent.type==='root'?parent.params:'';
+  const key=context+'|'+rule.selector.trim();
+  if(!cupBarCssKeys.has(key))return;
+  if(parts.has(key))throw Error('duplicate cup bar CSS rule');
+  if(!rule.nodes.every(n=>n.type==='decl'&&cupBarCssProperties.has(n.prop)&&!n.important&&!/[{}@;]|\b(?:url|expression)\s*\(/i.test(n.value)))return;
+  const start=rule.source.start.offset,end=rule.source.end.offset,segment=source.slice(start,end);
+  const open=segment.indexOf('{');
+  if(!Number.isInteger(start)||!Number.isInteger(end)||open<0||!segment.endsWith('}'))throw Error('invalid CSS range');
+  parts.set(key,{start:start+open+1,end:end-1,raw:source.slice(start+open+1,end-1)});
+ });
+ let masked=source;
+ for(const [key,r] of [...parts].sort((a,b)=>b[1].start-a[1].start))masked=masked.slice(0,r.start)+'<cup-bar-rule:'+key+'>'+masked.slice(r.end);
+ return {masked,parts};
+}
+export function classifyCupBarCss(before,after){
+ try{
+  const a=cupBarCssParts(before),b=cupBarCssParts(after);
+  if(a.masked!==b.masked||a.parts.size!==b.parts.size)return full('shared, new or unverified CSS change');
+  const changed=[...a.parts].filter(([k,v])=>b.parts.has(k)&&v.raw!==b.parts.get(k).raw).map(([k])=>k);
+  if(!changed.length)return full('no classified cup bar CSS change');
+  return scoped(['cup-bar'],[],[],[],changed);
+ }catch(e){return full('CSS classification fallback: '+String(e.message).slice(0,160));}
 }
 // The derived cup snapshot is safe only if every modified leaf belongs to an
 // already verified cup fixture and matches the approved source field value.
@@ -190,12 +236,36 @@ export function validScopedPlan(plan){
   Array.isArray(plan.fixtures)&&Array.isArray(plan.players)&&Array.isArray(plan.appFunctions)&&
   plan.fixtures.every(f=>['league','cup'].includes(f.kind)&&plan.scopes.includes(f.kind)&&typeof f.id==='string'&&f.record)&&
   plan.players.every(p=>plan.scopes.includes('squad')&&Number.isInteger(p.number)&&typeof p.nameEn==='string'&&typeof p.injured==='boolean')&&
-  plan.appFunctions.every(f=>plan.scopes.includes('squad')&&scopedAppFunctions.has(f))&&
-  plan.scopes.every(x=>x==='squad'?plan.players.length||plan.appFunctions.length:plan.fixtures.some(f=>f.kind===x));
+  plan.appFunctions.every(f=>!!appScope(f)&&plan.scopes.includes(appScope(f)))&&
+  Array.isArray(plan.cssRules??[])&&(plan.cssRules??[]).every(k=>plan.scopes.includes('cup-bar')&&cupBarCssKeys.has(k))&&
+  (!plan.scopes.includes('cup-bar')||plan.scopes.length===1)&&
+  plan.scopes.every(x=>x==='squad'?plan.players.length||plan.appFunctions.some(f=>appScope(f)==='squad'):
+   x==='cup-bar'?!!(plan.cssRules?.length||plan.appFunctions.some(f=>appScope(f)==='cup-bar')):plan.fixtures.some(f=>f.kind===x));
 }
 export function skipReason(name,plan){
  if(!validScopedPlan(plan))return '';
  const has=x=>plan.scopes.includes(x),league=has('league'),cup=has('cup'),squad=has('squad');
+ // Cup-bar-only edits keep the whole home/cup/live/notification/navigation
+ // surface. Skip only explicitly independent isolated feature checks, plus
+ // duplicate settings/league widths that retain representative coverage.
+ if(has('cup-bar')){
+  const independent=new Set([
+   'standings export loads only on demand, retries failed asset and downloads PNG',
+   'season comparison loads only on compare tab, retries, and supports direct route',
+   'head-to-head actual UI: Mafu, all opponents, and 105 league pairs',
+   'standalone desktop player profile navigation, records and mobile compatibility',
+   'player modals load on demand, retry, preserve competition and cancel stale loads',
+   'archive view module loads separately from comparison data and retries deep links',
+   'venue map module is optional and retries without affecting travel tab'
+  ]);
+  if(independent.has(name))return 'independent isolated feature; verified cup bar UI scope';
+  if(/^League fixture alignment (390 ko|820 en|1440 ko|1440 en)$/.test(name)&&!/(390 ko|1440 en)$/.test(name))return 'representative league widths retained; cup bar UI scope';
+  if(/^Personal Experience More (320|390|430|768) (ko|en|ny)$/.test(name)){
+   const keep=new Set(['320 ko','320 ny','390 ko','390 en','430 en','768 ny','768 ko','768 en']);
+   if(!keep.has(name.slice('Personal Experience More '.length)))return 'representative settings widths retained; cup bar UI scope';
+  }
+  return '';
+ }
  const localDataOnly=plan.appFunctions.length===0;
  const ourFixture=plan.fixtures.some(f=>[f.record.homeEn,f.record.awayEn,f.record.home,f.record.away].includes('Chizumulu United FC'));
  // Preserve the entire dependent PC/mobile navigation chain, JS runtime
@@ -246,7 +316,7 @@ export async function planFromGit(base,head,cwd=process.cwd()){
   const changes=git('diff','--no-ext-diff','--no-renames','--name-status','-z',base,head).split('\0').filter(Boolean);
   const paths=[];
   for(let i=0;i<changes.length;i+=2){
-   if(changes[i]!=='M'||!['data.js','app.js','automation/cup-sync/cup-snapshot.json'].includes(changes[i+1]))return full('mixed, unknown, or shared changes');
+   if(changes[i]!=='M'||!['data.js','app.js','style.css','automation/cup-sync/cup-snapshot.json'].includes(changes[i+1]))return full('mixed, unknown, or shared changes');
    paths.push(changes[i+1]);
   }
   if(!paths.length||new Set(paths).size!==paths.length)return full('ambiguous or empty diff');
@@ -255,6 +325,12 @@ export async function planFromGit(base,head,cwd=process.cwd()){
   if(data&&!validScopedPlan(data))return data;
   const app=paths.includes('app.js')?await classifyApp(...read('app.js')):null;
   if(app&&!validScopedPlan(app))return app;
+  const css=paths.includes('style.css')?classifyCupBarCss(...read('style.css')):null;
+  if(css&&!validScopedPlan(css))return css;
+  if(css||app?.scopes.includes('cup-bar')){
+   if(data||paths.includes('automation/cup-sync/cup-snapshot.json')||(app&&!app.scopes.includes('cup-bar')))return full('mixed cup bar and other changes');
+   return scoped(['cup-bar'],[],[],app?.appFunctions||[],css?.cssRules||[]);
+  }
   if(paths.includes('automation/cup-sync/cup-snapshot.json')&&(!data||!snapshotMatchesPlan(...read('automation/cup-sync/cup-snapshot.json'),data.fixtures)))return full('unverified derived cup snapshot');
   if(!data&&!app)return full('snapshot without source change');
   return scoped([...(data?.scopes||[]),...(app?.scopes||[])],data?.fixtures||[],data?.players||[],app?.appFunctions||[]);
@@ -265,5 +341,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  if(!file)throw Error('Usage: smoke-plan.mjs <base> <head> <output>');
  const plan=await planFromGit(base||'',head||'');
  writeFileSync(file,JSON.stringify(plan,null,2)+'\n');
- console.log('Smart Smoke 2: '+plan.mode+' / '+plan.reason+' / scopes='+plan.scopes.join(',')+' / '+plan.fixtures.length+' fixtures / '+plan.players.length+' players / '+plan.appFunctions.length+' app functions');
+ console.log('Smart Smoke 2.1: '+plan.mode+' / '+plan.reason+' / scopes='+plan.scopes.join(',')+' / '+plan.fixtures.length+' fixtures / '+plan.players.length+' players / '+plan.appFunctions.length+' app functions / '+(plan.cssRules?.length||0)+' CSS rules');
 }

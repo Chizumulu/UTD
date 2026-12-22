@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {classify,classifyApp,snapshotMatchesPlan,validScopedPlan,skipReason,planFromGit} from './smoke-plan.mjs';
+import {classify,classifyApp,classifyCupBarCss,snapshotMatchesPlan,validScopedPlan,skipReason,planFromGit} from './smoke-plan.mjs';
 const league={fixtureId:'fixture-1',homeEn:'Home',awayEn:'Away',homeScore:1,awayScore:0};
 const cup={id:'cup-1',home:'A',away:'B',homeScore:1,awayScore:0};
 const player={number:49,nameEn:'Test Player',nameKo:'테스트 선수',position:'FW'};
@@ -108,5 +108,46 @@ test('real git diff allows paired snapshot only with a matching source and falls
   const bad=commit();assert.equal((await planFromGit(base,bad,dir)).mode,'full');
   write(path,snap(changed));write('shared.css','body{color:red}');
   const unknown=commit();assert.equal((await planFromGit(base,unknown,dir)).mode,'full');
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('cup bar CSS declaration-only changes are scoped; shared, new, or dangerous changes fail closed',()=>{
+ const before='@media (max-width: 720px) {\n #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-body { gap: 2px; display: flex; }\n}\nbody { color: red; }\n';
+ const after=before.replace('gap: 2px','gap: 3px');
+ const p=classifyCupBarCss(before,after);
+ assert.ok(validScopedPlan(p),p.reason);assert.deepEqual(p.scopes,['cup-bar']);assert.equal(p.cssRules.length,1);
+ for(const src of [before,after.replace('color: red','color: blue'),after.replace('max-width: 720px','max-width: 721px'),after.replace('gap: 3px','position: fixed'),after.replace('gap: 3px','background: url(x)'),after.replace('.nmc-body','.nmc-body, body'),after+'\n#nmCupPanel {color:green}',after.replace('gap: 3px','--global: 3px'),after.replace('gap: 3px','gap: 3px !important'),after.replace('gap: 3px','gap: 3px; } body { display:none;')]){
+  assert.equal(classifyCupBarCss(before,src).mode,'full',src);
+ }
+ for(const name of ['cup-summary-320-ko compact names, unchanged crests and aligned cards','cup-summary-1280-en compact names, unchanged crests and aligned cards','Cup fixture summary 390 ko','Editorial header 360 ko','desktop-1440 homepage and layout','mobile-390 compact live team names and panel','automatic notices wait, preserve order and acknowledge once','accessibility overlay batching preserves inert and focus','new test'])assert.equal(skipReason(name,p),'',name);
+ assert.ok(skipReason('standings export loads only on demand, retries failed asset and downloads PNG',p));
+ assert.ok(skipReason('Personal Experience More 430 ko',p));
+ assert.equal(skipReason('Personal Experience More 430 en',p),'');
+});
+test('only existing known cup-bar app function bodies can be scoped',async()=>{
+ const before='function nmcMobileCupNameHtml(cup){return cup.name;}\nfunction renderHome(){return 1;}';
+ const after=before.replace('return cup.name','return cup.name.trim()');
+ const p=await classifyApp(before,after);
+ assert.ok(validScopedPlan(p),p.reason);assert.deepEqual(p.scopes,['cup-bar']);assert.deepEqual(p.appFunctions,['nmcMobileCupNameHtml']);
+ for(const src of [after.replace('renderHome(){return 1','renderHome(){return 2'),after.replace('(cup)','(cup,lang)'),after+'\nfunction nmcMobileOpponentShort(name){return name;}']){
+  assert.equal((await classifyApp(before,src)).mode,'full');
+ }
+});
+test('cup bar CSS and app local changes can combine; data and test changes fail closed',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'utd-smoke-v21-'));
+ const git=(...args)=>execFileSync('git',args,{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+ const write=(path,s)=>writeFileSync(join(dir,path),s);
+ const commit=()=>{git('add','.');git('-c','user.name=Smoke','-c','user.email=smoke@example.invalid','commit','-m','fixture');return git('rev-parse','HEAD');};
+ try{
+  git('init');mkdirSync(join(dir,'scripts'),{recursive:true});
+  write('data.js',src());write('style.css','@media (max-width: 720px) { #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-stage {gap:2px;} }');
+  write('app.js','function nmcMobileCupNameHtml(cup){return cup.name;}');
+  write('scripts/browser-smoke.mjs','// test');
+  const base=commit();
+  write('style.css','@media (max-width: 720px) { #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-stage {gap:3px;} }');
+  write('app.js','function nmcMobileCupNameHtml(cup){return cup.name.trim();}');
+  const head=commit(),p=await planFromGit(base,head,dir);assert.ok(validScopedPlan(p),p.reason);assert.deepEqual(p.scopes,['cup-bar']);
+  write('scripts/browser-smoke.mjs','// changed test');const testEdit=commit();assert.equal((await planFromGit(base,testEdit,dir)).mode,'full');
+  write('scripts/browser-smoke.mjs','// test');write('data.js',src({...league,homeScore:2}));const mixed=commit();assert.equal((await planFromGit(base,mixed,dir)).mode,'full');
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
