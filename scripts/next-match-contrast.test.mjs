@@ -1,3 +1,4 @@
+import postcss from 'postcss';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -46,10 +47,19 @@ test('both team panels and live labels share computed CSS contrast', () => {
   assert.ok(app.includes('--nmh-kit-fg:'));
   assert.ok(app.includes('kitAttr(kit && kit.mine)'));
   assert.ok(app.includes('kitAttr(kit && kit.opp)'));
-  const block = css.slice(css.lastIndexOf('/* Next-match automatic contrast:'));
+  const offset = css.indexOf('/* Next-match automatic contrast:');
+  assert.ok(offset >= 0);
+  const rules = [];
+  postcss.parse(css.slice(offset)).walkRules(rule => {
+    if (!rule.selector.includes('.nmh-kit')) return;
+    for (let parent = rule.parent; parent; parent = parent.parent) {
+      assert.notEqual(parent.name, 'media', rule.selector);
+    }
+    rules.push(rule.toString());
+  });
+  const block = rules.join('\n');
   assert.ok(block.includes('background: var(--tc)'));
   assert.ok(block.includes('color: var(--nmh-kit-fg)'));
   assert.ok(block.includes('.nmh-live-goal b'));
   assert.ok(block.includes('.nms-opp-rank > span'));
-  assert.ok(!block.includes('@media'));
 });
