@@ -619,9 +619,10 @@
 .ctn-chart-scroll{overflow-x:auto}
 .ctn-chart .ctn-chart-grid{width:100%;border-collapse:collapse;table-layout:auto;margin:0;font-size:inherit}
 .ctn-chart-grid :is(th,td){padding:10px 9px;text-align:left;white-space:normal;vertical-align:middle;color:inherit;border:0;border-bottom:1px solid var(--ctn-line)}
-.ctn-chart-grid thead th{background:var(--ctn-visual);color:var(--ctn-muted);font-size:.93em}
+/* Keep the global light league header's white text out of editorial tables. */
+.ctn-detail .ctn-chart .ctn-chart-grid thead th{background:var(--ctn-visual);color:var(--ctn-text);font-size:.93em}
 .ctn-chart-grid tbody tr:last-child>*{border-bottom:0}
-.ctn-chart-compare .ctn-chart-grid tr>:nth-child(2){background:var(--ctn-soft);color:var(--ctn-blue);font-weight:700}
+.ctn-detail .ctn-chart-compare .ctn-chart-grid tr>:nth-child(2){background:var(--ctn-soft);color:var(--ctn-blue);font-weight:700}
 .ctn-chart-grid:has(th:nth-child(4)){min-width:31rem}
 .ctn-detail .ctn-chart-note{padding:15px 18px;border:0;border-inline-start:4px solid var(--ctn-blue);background:var(--ctn-soft)}
 .ctn-chart-note .ctn-chart-title{color:var(--ctn-blue);margin-bottom:5px}
