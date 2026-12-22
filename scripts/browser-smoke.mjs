@@ -2028,13 +2028,14 @@ try{
      const fa=report.faActive.mobile.find(row=>row.cup==='faCup2627');
      if(/카롱가 파이리츠|Karonga Pirates/i.test(fa.registeredOpp||'')){
       const box=p.locator('#nmCupPanel > .nmc-sec[data-cup="faCup2627"] .nmc-next b');
-      const resize=width=>box.evaluate(async(el,w)=>{
-       el.style.width=w;
-       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-       return el.innerText.trim();
-      },width);
-      assert.equal(await resize('64px'),lang==='ko'?'카롱가':'Karonga');
-      assert.equal(await resize(''),fa.visibleOpp,'restore opponent after widening');
+      const resize=async(width,expectedLabel)=>{
+       await box.evaluate((el,w)=>{el.style.width=w;},width);
+       // The test clock controls animation frames independently of ResizeObserver.
+       await p.waitForFunction(label=>document.querySelector('#nmCupPanel > .nmc-sec[data-cup="faCup2627"] .nmc-next b')?.innerText.trim()===label,expectedLabel,{polling:50,timeout:3000});
+       assert.equal((await box.innerText()).trim(),expectedLabel,'opponent after resizing');
+      };
+      await resize('64px',lang==='ko'?'카롱가':'Karonga');
+      await resize('',fa.visibleOpp);
      }
      await activate('mmbelwaCup');
      report.mmbelwaActive=await measure();
