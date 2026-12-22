@@ -1,7 +1,5 @@
 import editorial from '../../report.js';
 import {CLUB,fingerprint} from './engine.mjs';
-import {matchBackground} from './editorial-context.mjs';
-import {promotionCopy} from './promotion-engine.mjs';
 function roundRace(results, table, previous) {
  if(!table?.length)return [];
  const scored=results.filter(f=>f.result.kind==='score'&&!f.club);
@@ -52,7 +50,10 @@ export function weeklyReports(snapshot,entries,now,{league=null,priorLeague=null
   const n=Number(round.slice(5)),points=clubMatch?78:55;
   const ordered=[...results].sort((a,b)=>Number(b.club)-Number(a.club)||a.id.localeCompare(b.id));
   const evidenceHash=fingerprint([{round,members:ordered.map(f=>f.id),complete},ordered.map(f=>[f.id,f.result,snapshot.editorial?.[f.id]||null])]);
-  if(existing?.article.editorialVersion===editorial.version&&existing.article.evidenceHash===evidenceHash){
+  // Refresh a recent automated recap once. Never rebuild old standings,
+  // previously audited prose or archived editions just to change the angle.
+  const refresh=recent&&existing?.status==='active'&&!existing.hybrid&&!existing.article.evidence?.roundFocus;
+  if(!refresh&&existing?.article.editorialVersion===editorial.version&&existing.article.evidenceHash===evidenceHash){
    out.push({id,article:existing.article});continue;
   }
   // Existing reports have no retained round-table snapshot. Their prose can
@@ -60,12 +61,20 @@ export function weeklyReports(snapshot,entries,now,{league=null,priorLeague=null
   const historical=!!existing&&(!recent||existing.article.evidenceHash===evidenceHash);
   const subject=!historical&&clubMatch?league?.table.find(r=>r.id===CLUB):null;
   const rival=subject?league.table[subject.rank===1?1:subject.rank-2]:null;
-  const clubContext=!historical&&clubMatch?matchBackground(
-   {fact:clubMatch,type:'result'}, {...snapshot,leagueEditorial:league,priorLeague}
-  ).filter(b=>!b.id.startsWith('table-')&&b.id!=='previous-meeting'):[];
-  const impact=!historical&&clubMatch?snapshot.promotion?.impacts?.[clubMatch.id]:null;
-  const modelKo=promotionCopy(impact,true),modelEn=promotionCopy(impact,false);
-  const context=[...roundRace(ordered,historical?null:league?.table,priorLeague?.table),...clubContext,...modelKo.map((line,i)=>editorial.block('weekly-model-'+i,line,modelEn[i]))];
+  // The match report already covers prior meetings, the club's next
+  // fixtures and the promotion model. This story covers the whole round.
+  const context=roundRace(ordered,historical?null:league?.table,priorLeague?.table);
+  const played=results.filter(f=>f.result.kind==='score');
+  if(played.length){
+   const home=played.filter(f=>f.result.winner==='home').length;
+   const away=played.filter(f=>f.result.winner==='away').length;
+   const goals=played.reduce((n,f)=>n+f.result.score[0]+f.result.score[1],0);
+   context.push(editorial.block('round-balance',
+    played.length===1?'몰수 경기를 제외하고 스코어가 확인된 경기는 한 경기로, 총 '+goals+'골이 나왔다.':
+     '실제 경기를 치러 승리한 팀은 홈 '+home+'팀, 원정 '+away+'팀이다.',
+    played.length===1?'The only confirmed match played on the pitch produced '+goals+' goals.':
+     'Excluding forfeits, home sides recorded '+home+' wins and away sides '+away+'.'));
+  }
   const report=editorial.compose(editorial.weeklyPlan({round:n,total:rows.length,subject,rival,context,prior:subject?priorLeague?.table.find(r=>r.id===CLUB):null,
    results:ordered.map(f=>{
     const meta=snapshot.editorial?.[f.id],stars=meta?.stars||[];
@@ -79,7 +88,7 @@ export function weeklyReports(snapshot,entries,now,{league=null,priorLeague=null
    })
   }));
   if(!report){out.push({id});continue;}
-  const evidence={round,members:ordered.map(f=>f.id),complete};
+  const evidence={round,members:ordered.map(f=>f.id),complete,roundFocus:true};
   out.push({id,article:{id,sourceFactId:id,type:'weekly-report',competition:'league',club:!!clubMatch,
    importance:clubMatch?'high':'medium',points,ko:report.ko,en:report.en,editorialVersion:editorial.version,
    links:[{kind:'report',url:'#/report'}],eventDate:last||null,videoUploadedAt:null,evidence,

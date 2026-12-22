@@ -15,11 +15,13 @@ function reportConfirmed(state,pending,report){
  const native=state.ledger.articles.filter(entry=>entry.hybrid?.edition?.startsWith('chiteko-native-')&&
   available.has(entry.id)&&entry.hybrid.output===fingerprint(available.get(entry.id).ko));
  const nativeNew=native.filter(entry=>available.get(entry.id).firstPublishedAt===null);
+ const activeIds=new Set(feed.articles.map(article=>article.id));
+ const nativeActive=native.filter(entry=>activeIds.has(entry.id)).length;
  const confirmedAt=Date.parse(state.publicationReceipt.availableAt);
  for(const entry of native.filter(entry=>entry.updatedAt===pending.generatedAt)){
   const task=state.hybridEditorial?.native?.jobs?.[entry.id];
   const first=Date.parse(state.firstPublished?.[entry.id]);
-  report({event:'chiteko-public-copy',id:entry.id,origin:'llm',copyHash:entry.hybrid.output,
+  report({event:'chiteko-public-copy',id:entry.id,origin:'llm',placement:activeIds.has(entry.id)?'active':'archive',copyHash:entry.hybrid.output,
    writer:entry.hybrid.provider,auditor:task?.verifier??null,firstPublishedAt:state.firstPublished?.[entry.id]??null,
    publicationId:feed.publicationId,receiptAt:state.publicationReceipt.availableAt,
    sinceBaselineMs:Number.isFinite(first)&&Number.isFinite(confirmedAt)?Math.max(0,confirmedAt-first):null});
@@ -27,7 +29,7 @@ function reportConfirmed(state,pending,report){
  report({event:'chiteko-publication-confirmed',publicationId:feed.publicationId,
   digest:pending.digest,pagesCommit:state.publicationReceipt.pagesCommit,runId:state.publicationReceipt.runId,
   active:feed.articles.length,archive:feed.archive.length,firstPublished:first.length,
-  nativeAvailable:native.length,nativeFirstPublished:nativeNew.length});
+  nativeAvailable:native.length,nativeFirstPublished:nativeNew.length,nativeActive,nativeArchive:native.length-nativeActive});
  return outcome('confirmed',state,pending);
 }
 async function recover(store,verify,pending,report,phase){

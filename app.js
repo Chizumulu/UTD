@@ -27559,15 +27559,25 @@
   function chitekoDisplayFeed(feed) {
     if (!feed) return feed;
     function articleForDisplay(article) {
-      if (article.competition !== 'league' || !article.id.startsWith('league:')) return article;
+      if (article.competition !== 'league' || article.type === 'column' || !article.id.startsWith('league:')) return article;
       const weekly = article.id.match(/^league:weekly-report-round(\d+)$/);
       function localize(copy, ko) {
         // The headline engine also emits "치주물루, N라운드 몰수 …".
         const pattern = ko ? /((?:NRFA )?리그 원\s+|지난\s+(?=\d+라운드 대결)|^치주물루,\s+|^)(\d+)라운드/g : /((?:NRFA )?League One\s+|^)round\s+(\d+)\b/gi;
-        const label = text => text.replace(pattern, (raw, prefix, n) => {
-          if ((!prefix || prefix.startsWith('치주물루,')) && weekly?.[1] !== n) return raw;
-          return prefix + (ko ? weekLabelKo(+n) : weekLabelEn(+n));
-        });
+        function label(text) {
+          const explicit = text.replace(pattern, (raw, prefix, n) => {
+            if ((!prefix || prefix.startsWith('치주물루,')) && weekly?.[1] !== n) return raw;
+            return prefix + (ko ? weekLabelKo(+n) : weekLabelEn(+n));
+          });
+          // Native league prose can list several weeks without repeating
+          // the competition name. Leave cup and mixed sentences alone.
+          if (!ko) return explicit;
+          return explicit.replace(/[^.!?。！？\n]+/g, sentence => {
+            if (/컵|플레이오프|토너먼트|지역 예선|cup\b/i.test(sentence)) return sentence;
+            return sentence.replace(/(?<!\d)([1-9]\d?)라운드/g, (raw, n) =>
+              +n <= 30 ? weekLabelKo(+n) : raw);
+          });
+        }
         return {...copy, title:label(copy.title), subtitle:label(copy.subtitle), paragraphs:copy.paragraphs.map(label)};
       }
       return {...article, ko:localize(article.ko,true), en:localize(article.en,false)};

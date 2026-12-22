@@ -5,7 +5,7 @@ const runs='workflows/chiteko-news-production.yml/runs?branch=main&per_page=20&e
 const recentMs=30*60000;
 
 export async function inspectPublicationSchedule({
- token,fetcher=fetch,now=Date.now(),externalEnabled=process.env.CHITEKO_EXTERNAL_TICK_ENABLED==='true'
+ token,fetcher=fetch,now=Date.now(),workerEnabled=false,externalEnabled=process.env.CHITEKO_EXTERNAL_TICK_ENABLED==='true'
 }={}){
  const read=async(path)=>{
   const response=await fetcher(api+path,{headers:{accept:'application/vnd.github+json',authorization:'Bearer '+token},
@@ -17,6 +17,26 @@ export async function inspectPublicationSchedule({
   const rows=(await read(runs+'schedule'))?.workflow_runs;
   primary=Array.isArray(rows)?scheduleHealth(rows,now):{status:'unavailable'};
  }catch{primary={status:'unavailable'};}
+ if(workerEnabled&&primary.status!=='recent'){
+  // A successful dispatch can still be a skip or a pending reservation.
+  // Require the explicit completion step, independent of the dispatch actor.
+  const before=primary.status;
+  try{
+   const rows=(await read(runs+'repository_dispatch'))?.workflow_runs;
+   if(!Array.isArray(rows))throw Error('Missing Worker runs');
+   const latest=rows.filter(r=>r.event==='repository_dispatch'&&r.head_branch==='main'&&
+     r.status==='completed'&&Number.isSafeInteger(r.id)&&r.id>0&&Date.parse(r.updated_at)<=now)
+    .sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at))[0];
+   if(latest?.conclusion==='success'&&now-Date.parse(latest.updated_at)<recentMs){
+    const jobs=(await read('runs/'+latest.id+'/jobs'))?.jobs;
+    if(jobs?.some(job=>job.name==='publish'&&job.conclusion==='success'&&
+      job.steps?.some(step=>step.name==='Confirm Worker publication cycle completed'&&step.conclusion==='success'))){
+     return {...primary,primary:before,status:'recent',worker:'recent',lastVerifiedWorkerCompletion:latest.updated_at};
+    }
+   }
+   primary={...primary,worker:'no-recent-completion'};
+  }catch{primary={...primary,worker:'unavailable'};}
+ }
  if(!externalEnabled)return primary;
  const result={...primary,primary:primary.status};
  try{

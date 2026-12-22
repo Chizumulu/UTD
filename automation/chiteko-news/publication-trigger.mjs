@@ -17,6 +17,13 @@ export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON
   if(payload?.inputs?.source==='external')return {mode:'full',reason:'external-schedule'};
  }
  if(['schedule','workflow_dispatch'].includes(event))return {mode:'full',reason:event};
+ if(event==='repository_dispatch'){
+  let tick;
+  try{tick=readEvent(env.GITHUB_EVENT_PATH);}catch{return skip('invalid-event');}
+  if(tick?.action!=='chiteko-news-tick'||tick.repository?.full_name!==repo||
+     env.GITHUB_REPOSITORY!==repo||env.GITHUB_REF!=='refs/heads/main')return skip('untrusted-tick');
+  return {mode:'full',reason:'worker-recovery'};
+ }
  if(event!=='workflow_run')return skip('unsupported-event');
  let payload;
  try{payload=readEvent(env.GITHUB_EVENT_PATH);}catch{return skip('invalid-event');}
@@ -31,7 +38,7 @@ export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON
   // Recovery jobs can wait behind other publication jobs. Check current primary
   // health below so a delayed completion cannot displace a recovered schedule.
   if(run.event!=='schedule'||!validConclusion||!(now-completed>=0&&now-completed<recoveryEventWindowMs))return skip('untrusted-schedule-monitor');
-  const health=await inspectPublicationSchedule({token:env.GITHUB_TOKEN,fetcher,now});
+  const health=await inspectPublicationSchedule({token:env.GITHUB_TOKEN,fetcher,now,workerEnabled:true});
   // Do not recover from unavailable/unverified API evidence or an active primary schedule.
   return ['delayed','failed'].includes(health.status)
    ?{mode:'full',reason:'schedule-recovery',sourceRunId:run.id}:skip('scheduled-run-recovered-or-unverified');

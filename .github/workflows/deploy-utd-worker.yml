@@ -7,6 +7,7 @@ on:
       - '.github/workflows/deploy-utd-worker.yml'
       - 'automation/scorer-approval/wrangler.toml'
       - 'automation/mmbelwa-sync/worker-result-dispatch.mjs'
+      - 'automation/chiteko-news/worker-tick.mjs'
       - 'automation/scorer-approval/worker.js'
       - 'automation/instagram-lineup/discover.mjs'
       - 'automation/instagram-lineup/editorial-feed.mjs'

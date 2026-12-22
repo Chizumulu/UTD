@@ -1,4 +1,5 @@
 import {handleNewsAnalytics} from './news-analytics.js';
+import { requestNewsRecovery } from '../chiteko-news/worker-tick.mjs';
 import { dispatchCupResultsIfDue } from '../mmbelwa-sync/worker-result-dispatch.mjs';
 import { probeMmbelwaPreview } from '../mmbelwa-sync/worker-preview-probe.mjs';
 import { dashboardResponse } from '../admin-center/dashboard.mjs';
@@ -64,6 +65,10 @@ export default {
   },
 
   async scheduled(_event, env, ctx) {
+    // Keep recovery independent of result scans and their health counters.
+    ctx.waitUntil(requestNewsRecovery(env).then(status => {
+      console.log(JSON.stringify({event:"chiteko_worker_recovery",status}));
+    }));
     if (env.ADMIN_CENTER_ENABLED === "true") {
       ctx.waitUntil(monitorCredentialsIfDue(env).catch(() => {
         console.error(JSON.stringify({event:"credential_monitor_storage_failed"}));

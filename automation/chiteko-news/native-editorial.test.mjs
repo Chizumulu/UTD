@@ -1282,3 +1282,37 @@ test('retention fallback resumes only when the old protected sentence can be rec
  assert.equal(recovered?.boundaryPrevious.revised,revised);
  assert.equal(restoreMissingRepairBoundary({...task,revised:{...revised,paragraphs:[revised.paragraphs[0].replace('승자는','패자는'),...revised.paragraphs.slice(1)]}},plan),null);
 });
+
+test('current failed repair gets one new draft and still needs an independent audit',async()=>{
+  const {store,next,initial}=setup();
+  const calls=[1,2,3].map(i=>({at:now-i*60000,provider:'groq',phase:'repair',status:'invalid-response'}));
+  initial.hybridEditorial={version:1,usage:[],jobs:{},benchmark:{},native:{benchmarks:{},jobs:{
+    [registered.id]:{key:plan.key,policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION,phase:'fallback',reason:'repair-failed',calls,original:native}
+  }}};
+  const manual={...structuredClone(registered),id:'analysis:league:column',article:{...base,id:'analysis:league:column',type:'column'}};
+  next.ledger.articles.push(manual);
+  const phases=[];
+  let ms=now;
+  await improveNativeArticles({old:await store.read(),next,store,config,clock:()=>ms,generate:async(provider,prompt)=>{
+    ms+=61000;
+    phases.push([provider.id,modelPromptPhase(prompt)]);
+    return modelPromptPhase(prompt)==='draft'?ok(native):ok(audit(native));
+  }});
+  const job=next.hybridEditorial.native.jobs[registered.id];
+  assert.deepEqual(phases.map(row=>row[1]),['draft','audit']);
+  assert.notEqual(phases[0][0],phases[1][0]);
+  assert.equal(job.phase,'published');
+  assert.equal(job.freshDraftV4,true);
+  assert.deepEqual(job.previousAttempt.calls,calls);
+  assert.ok(!next.hybridEditorial.native.jobs[manual.id]);
+});
+
+test('a 995-character cup preview fits the new range but an unsupported score still fails',()=>{
+  const cup=snap.facts.find(f=>f.resolved&&f.kind==='match'&&['faCup2627','mmbelwaCup'].includes(f.competition)&&!f.result&&!f.postponed&&!f.cancelled);
+  assert.ok(cup);
+  const article=renderArticle({fact:cup,type:'fixture',id:cup.id,level:'high',points:80}).article;
+  const preview=nativePlan({...registered,id:cup.id,sourceFactId:cup.id,sourceFact:cup,article},snap);
+  assert.ok(preview.minimum<995);
+  assert.equal(preview.desired[0],1000);
+  assert.ok(verifyNativeAudit(native,preview,audit(native)).status!=='accepted');
+});
