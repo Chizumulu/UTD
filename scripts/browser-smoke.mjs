@@ -2086,10 +2086,11 @@ try{
      report.checks.mobileAligned=true;
     }
     // Real detailed draw must still display the registered name.
-    if(mobile)await p.locator('#nmCupPanel .nmc-sec.is-active .nmc-btn').click();
-    else await root.locator('.nmc-pc-item[data-cup="mmbelwaCup"]').click();
+    // A late automatic news notice is unrelated to this layout/navigation test.
+    // Use the existing real snooze-and-retry helper, not a forced click.
+    await clickPastNewsNotice(p,mobile?'#nmCupPanel .nmc-sec.is-active .nmc-btn':'#desktopHomeCups .nmc-pc-item[data-cup="mmbelwaCup"]');
     await visible(p,'#cupViewContent');
-    await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
+    await clickPastNewsNotice(p,'#cupTabsWrap [data-cup-tab="bracket"]');
     await visible(p,'#cupViewContent [data-cup-panel="bracket"].is-on');
     const formal=lang==='ko'?'친테체 유나이티드 FC':'Chintheche United FC';
     assert.ok(await p.locator('#cupViewContent [data-cup-panel="bracket"] .cup-round .cup-team > span').filter({hasText:formal}).count(),'formal name missing from detailed draw');
