@@ -3,9 +3,12 @@ import {writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {minify} from 'terser';
 
-const allowed=new Set(['roundsData','scheduledRounds','cupTournaments']);
+const allowed=new Set(['roundsData','scheduledRounds','cupTournaments','squadData']);
+const scopedAppFunctions=new Set(['renderSquadView','squadTableRowHtml','renderDesktopPlayerProfile','openSquadPlayerModal','nmpPredictLineup','nmpLineupHtml']);
+const knownScopes=new Set(['league','cup','squad']);
 const fields=new Set(['homeScore','awayScore','kickoffDate','kickoffTime','date','time','postponed','forfeit','cancelled','canceled','status','winnerSide','pso','scorersHome','scorersAway','chizumuluScorers','venueKo','venueEn','pendingResult','changed']);
-const full=reason=>({version:1,mode:'full',reason,fixtures:[]});
+const full=reason=>({version:2,mode:'full',reason,scopes:[],fixtures:[],players:[],appFunctions:[]});
+const scoped=(scopes,fixtures,players,appFunctions=[])=>({version:2,mode:'scoped',reason:'verified feature-local changes',scopes:[...new Set(scopes)].sort(),fixtures,players,appFunctions});
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function literal(n){
  if(!n)throw Error('missing literal');
@@ -74,18 +77,31 @@ function cupChanges(a,b,out){
   }
  }
 }
+function playerChanges(a,b,out){
+ if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length)throw Error('squad structure change');
+ for(let i=0;i<a.length;i++){
+  const old=a[i],now=b[i];
+  if(equal(old,now))continue;
+  if(!old||!now||!Number.isInteger(now.number)||old.number!==now.number||!now.nameEn||old.nameEn!==now.nameEn)throw Error('unidentified squad player');
+  const {isInjured:was,...previous}=old,{isInjured:is,...current}=now;
+  if(!equal(previous,current)||![undefined,true,false].includes(was)||![undefined,true,false].includes(is)||!!was===!!is)throw Error('unclassified squad change');
+  if(b.filter(p=>p?.number===now.number).length!==1)throw Error('ambiguous squad number');
+  out.push({number:now.number,nameEn:now.nameEn,injured:!!is});
+ }
+}
 export async function classify(before,after){
  try{
   const a=await extract(before),b=await extract(after);
   if(a.masked!==b.masked)return full('shared code or other declarations changed');
-  const fixtures=[];
+  const fixtures=[],players=[];
   for(const name of allowed){
    if(a.parts[name].raw===b.parts[name].raw)continue;
    const old=literal(a.parts[name].node),now=literal(b.parts[name].node);
    if(name==='cupTournaments')cupChanges(old,now,fixtures);
+   else if(name==='squadData')playerChanges(old,now,players);
    else leagueChanges(old,now,name,fixtures);
   }
-  if(!fixtures.length||fixtures.length>12)return full('no semantic fixture change or large change');
+  if((!fixtures.length&&!players.length)||fixtures.length>12||players.length>8)return full('no semantic supported change or large change');
   const keys=fixtures.map(f=>[f.kind,f.cup||'',f.id].join(':'));
   if(new Set(keys).size!==keys.length)return full('ambiguous changed fixture');
   // A league fixture may be shadowed by another declaration; do not select it.
@@ -98,14 +114,93 @@ export async function classify(before,after){
     if(count!==1||Object.values(other).flat().some(m=>m?.fixtureId===f.id&&!m.movedToWeek))return full('ambiguous active league record');
    }
   }
-  return {version:1,mode:'fixtures',reason:'only existing fixture records changed',fixtures};
+  return scoped([...fixtures.map(f=>f.kind),...(players.length?['squad']:[])],fixtures,players);
  }catch(e){return full('classification fallback: '+String(e.message).slice(0,200));}
 }
+// Mask only known top-level declarations. A changed signature, duplicate,
+// missing function, comment/marker outside the functions or any other code
+// forces the full suite. Do not infer locality from filenames or PR titles.
+async function appParts(source){
+ const {ast}=await minify(source,{compress:false,mangle:false,format:{ast:true,code:false}});
+ const functions=new Map(),parts=[];
+ for(const node of ast.body){
+  if(node.TYPE!=='Defun'||!scopedAppFunctions.has(node.name?.name))continue;
+  const name=node.name.name;
+  if(functions.has(name))throw Error('duplicate scoped app function');
+  const start=node.start?.pos,end=node.end?.pos+1;
+  if(!Number.isInteger(start)||!Number.isInteger(end)||source[end-1]!=='}')throw Error('invalid app function range');
+  const raw=source.slice(start,end);
+  // Restrict signatures to unchanged plain argument declarations.
+  if(node.argnames.some(arg=>arg.TYPE!=='SymbolFunarg'))throw Error('unsupported scoped function arguments');
+  const signature={name,args:node.argnames.map(arg=>arg.name),async:!!node.async,generator:!!node.generator};
+  functions.set(name,{raw,signature});parts.push({name,start,end});
+ }
+ let masked=source;
+ for(const p of parts.sort((a,b)=>b.start-a.start))masked=masked.slice(0,p.start)+'<function:'+p.name+'>'+masked.slice(p.end);
+ return {masked,functions};
+}
+export async function classifyApp(before,after){
+ try{
+  const a=await appParts(before),b=await appParts(after);
+  if(a.masked!==b.masked||a.functions.size!==b.functions.size)return full('shared or unknown app code changed');
+  const changed=[];
+  for(const [name,old] of a.functions){
+   const now=b.functions.get(name);
+   if(!now||!equal(old.signature,now.signature))return full('app function signature changed');
+   if(old.raw!==now.raw)changed.push(name);
+  }
+  if(!changed.length)return full('no classified app function change');
+  return scoped(['squad'],[],[],changed);
+ }catch(e){return full('app classification fallback: '+String(e.message).slice(0,160));}
+}
+// The derived cup snapshot is safe only if every modified leaf belongs to an
+// already verified cup fixture and matches the approved source field value.
+export function snapshotMatchesPlan(before,after,fixtures){
+ try{
+  const byId=new Map(fixtures.filter(f=>f.kind==='cup').map(f=>[f.id,f.record]));
+  let changed=0;
+  function scan(a,b){
+   if(equal(a,b))return;
+   if(Array.isArray(a)&&Array.isArray(b)){
+    if(a.length!==b.length)throw Error('snapshot array changed');
+    for(let i=0;i<a.length;i++)scan(a[i],b[i]);
+    return;
+   }
+   if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)||Array.isArray(b))throw Error('snapshot unknown change');
+   if(typeof a.id==='string'&&a.id===b.id&&byId.has(a.id)&&a.home===b.home&&a.away===b.away){
+    const expected=byId.get(a.id);
+    if(expected.home!==b.home||expected.away!==b.away)throw Error('snapshot team mismatch');
+    for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+     if(equal(a[k],b[k]))continue;
+     if(!fields.has(k)||!equal(b[k],expected[k]))throw Error('snapshot field differs from source '+k);
+     changed++;
+    }
+    return;
+   }
+   if(!equal(Object.keys(a),Object.keys(b)))throw Error('snapshot structure changed');
+   for(const k of Object.keys(a))scan(a[k],b[k]);
+  }
+  scan(JSON.parse(before),JSON.parse(after));
+  return changed>0;
+ }catch{return false;}
+}
+export function validScopedPlan(plan){
+ return plan?.version===2&&plan.mode==='scoped'&&Array.isArray(plan.scopes)&&plan.scopes.length>0&&
+  new Set(plan.scopes).size===plan.scopes.length&&plan.scopes.every(x=>knownScopes.has(x))&&
+  Array.isArray(plan.fixtures)&&Array.isArray(plan.players)&&Array.isArray(plan.appFunctions)&&
+  plan.fixtures.every(f=>['league','cup'].includes(f.kind)&&plan.scopes.includes(f.kind)&&typeof f.id==='string'&&f.record)&&
+  plan.players.every(p=>plan.scopes.includes('squad')&&Number.isInteger(p.number)&&typeof p.nameEn==='string'&&typeof p.injured==='boolean')&&
+  plan.appFunctions.every(f=>plan.scopes.includes('squad')&&scopedAppFunctions.has(f))&&
+  plan.scopes.every(x=>x==='squad'?plan.players.length||plan.appFunctions.length:plan.fixtures.some(f=>f.kind===x));
+}
 export function skipReason(name,plan){
- if(plan?.version!==1||plan.mode!=='fixtures'||!Array.isArray(plan.fixtures)||!plan.fixtures.length)return '';
- // Only independent, synthetic/non-fixture feature tests are eligible.
- // Unknown or newly added test names run by default. The shared PC/mobile
- // navigation sequence, all cup/league details, SEO, H2H and live checks run.
+ if(!validScopedPlan(plan))return '';
+ const has=x=>plan.scopes.includes(x),league=has('league'),cup=has('cup'),squad=has('squad');
+ const localDataOnly=plan.appFunctions.length===0;
+ const ourFixture=plan.fixtures.some(f=>[f.record.homeEn,f.record.awayEn,f.record.home,f.record.away].includes('Chizumulu United FC'));
+ // Preserve the entire dependent PC/mobile navigation chain, JS runtime
+ // checks, startup, active fixture/prediction and SEO checks by default.
+ // Unknown/new test names are NEVER implicitly skipped.
  const independent=new Set([
   'match alert onboarding only in standalone mode and waits for existing modal',
   'accessibility overlay batching preserves inert and focus',
@@ -113,34 +208,62 @@ export function skipReason(name,plan){
   'external scripts slow or unavailable do not block home and Clarity queues commands',
   'venue map module is optional and retries without affecting travel tab'
  ]);
- if(independent.has(name))return 'independent feature; no implementation change';
- // Preserve every language, major width and all five explicitly mocked alert
- // states. Only the repeated default-off combinations are omitted.
- if(/^Personal Experience More (320|390|430|768) (ko|en|ny)$/.test(name)){
+ if(localDataOnly&&independent.has(name))return 'independent feature; verified data-only change';
+ const defaultOff=/^Personal Experience More (320|390|430|768) (ko|en|ny)$/.test(name);
+ if(defaultOff){
   const keep=new Set(['320 ko','320 ny','390 ko','390 en','430 en','768 ny','768 ko','768 en']);
-  if(!keep.has(name.slice('Personal Experience More '.length)))return 'repeated default-off settings matrix';
+  if(!keep.has(name.slice('Personal Experience More '.length)))return 'repeated default-off settings matrix; all five special states retained';
  }
- // A cup update can alter the lifecycle dot and header, so keep its full matrix.
- if(plan.fixtures.every(f=>f.kind==='league')&&/^Editorial header (320|360|390|412|430|768|880) (ko|en|ny)$/.test(name)){
+ // Cup result changes can affect the lifecycle indicator, so retain the
+ // complete language/width header matrix for cups.
+ if(!cup&&/^Editorial header (320|360|390|412|430|768|880) (ko|en|ny)$/.test(name)){
   const width=Number(name.split(' ')[2]);
-  if(![320,390,768,880].includes(width))return 'league data only; representative header widths retained';
+  if(![320,390,768,880].includes(width))return 'representative header widths retained for non-cup scope';
  }
+ if(!cup&&name==='Editorial cup lifecycle isolated fixtures')return 'cup lifecycle independent of verified non-cup changes';
+ if(!league&&/^League fixture alignment (390 ko|820 en|1440 ko|1440 en)$/.test(name)&&!/(390 ko|1440 en)$/.test(name))return 'representative league fixture widths retained';
+ if(!league&&!cup&&/^Linked fixture summary (320|390|1440) (ko|en)$/.test(name)&&!/(390 ko|1440 en)$/.test(name))return 'representative linked fixture summaries retained for squad scope';
+ if(!league&&!cup&&/^Next fixture competition notch (320|390|1440) (ko|en)$/.test(name)&&!/(390 ko|1440 en)$/.test(name))return 'representative next-fixture notches retained for squad scope';
+ if(!cup&&/^Cup fixture summary (320|390|1440) (ko|en)$/.test(name)&&!/(390 ko|1440 en)$/.test(name))return 'representative cup summaries retained for non-cup scope';
+ if(!cup&&/^cup-summary-(390|1280|1440)-(ko|en) compact names, unchanged crests and aligned cards$/.test(name)&&!/^cup-summary-(390-ko|1440-en) /.test(name))return 'representative home cup summaries retained';
+ if(!cup&&/^Mmbelwa event info and KRW prize (390|1440) (ko|en)$/.test(name)&&!/(390 ko|1440 en)$/.test(name))return 'representative static prize cards retained';
+ if(!cup&&!league&&/^Mmbelwa rank labels (390|1440) (ko|en)$/.test(name)&&!/(390 ko|1440 en)$/.test(name))return 'representative rank labels retained for squad scope';
+ if(!cup&&name==='Open published cup detail on desktop and mobile in Korean and English')return 'unchanged cup structure; core FA Cup and representative summary checks retained';
+ if(!league&&name==='standings export loads only on demand, retries failed asset and downloads PNG')return 'unchanged league standings export';
+ if(!league&&name==='season comparison loads only on compare tab, retries, and supports direct route')return 'unchanged league season comparison';
+ if(!league&&!cup&&name==='head-to-head actual UI: Mafu, all opponents, and 105 league pairs')return 'unchanged fixtures for squad scope';
+ if(!squad&&!ourFixture&&name==='standalone desktop player profile navigation, records and mobile compatibility')return 'no squad or own-club fixture change; core squad navigation retained';
+ if(!squad&&!ourFixture&&name==='player modals load on demand, retry, preserve competition and cancel stale loads')return 'no squad or own-club fixture change';
+ if(localDataOnly&&name==='archive view module loads separately from comparison data and retries deep links')return 'unchanged archived seasons';
+ if(localDataOnly&&/^Friendly detail actual click (390|1440)$/.test(name))return 'unchanged friendly fixture and implementation';
  return '';
 }
-const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:20*1024*1024});
-export async function planFromGit(base,head){
+export async function planFromGit(base,head,cwd=process.cwd()){
+ const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8',maxBuffer:20*1024*1024});
  try{
   if(!/^[0-9a-f]{40}$/.test(base)||!/^[0-9a-f]{40}$/.test(head)||git('rev-parse','HEAD').trim()!==head)return full('untrusted or missing comparison refs');
   git('merge-base','--is-ancestor',base,head);
   const changes=git('diff','--no-ext-diff','--no-renames','--name-status','-z',base,head).split('\0').filter(Boolean);
-  if(!equal(changes,['M','data.js']))return full('mixed, unknown, or non-data changes');
-  return await classify(git('show',base+':data.js'),git('show',head+':data.js'));
- }catch(e){return full('git comparison unavailable');}
+  const paths=[];
+  for(let i=0;i<changes.length;i+=2){
+   if(changes[i]!=='M'||!['data.js','app.js','automation/cup-sync/cup-snapshot.json'].includes(changes[i+1]))return full('mixed, unknown, or shared changes');
+   paths.push(changes[i+1]);
+  }
+  if(!paths.length||new Set(paths).size!==paths.length)return full('ambiguous or empty diff');
+  const read=path=>[git('show',base+':'+path),git('show',head+':'+path)];
+  const data=paths.includes('data.js')?await classify(...read('data.js')):null;
+  if(data&&!validScopedPlan(data))return data;
+  const app=paths.includes('app.js')?await classifyApp(...read('app.js')):null;
+  if(app&&!validScopedPlan(app))return app;
+  if(paths.includes('automation/cup-sync/cup-snapshot.json')&&(!data||!snapshotMatchesPlan(...read('automation/cup-sync/cup-snapshot.json'),data.fixtures)))return full('unverified derived cup snapshot');
+  if(!data&&!app)return full('snapshot without source change');
+  return scoped([...(data?.scopes||[]),...(app?.scopes||[])],data?.fixtures||[],data?.players||[],app?.appFunctions||[]);
+ }catch(e){return full('git comparison unavailable: '+String(e.message).slice(0,120));}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const [base,head,file]=process.argv.slice(2);
  if(!file)throw Error('Usage: smoke-plan.mjs <base> <head> <output>');
  const plan=await planFromGit(base||'',head||'');
  writeFileSync(file,JSON.stringify(plan,null,2)+'\n');
- console.log('Smart Smoke: '+plan.mode+' / '+plan.reason+' / '+plan.fixtures.length+' changed fixtures');
+ console.log('Smart Smoke 2: '+plan.mode+' / '+plan.reason+' / scopes='+plan.scopes.join(',')+' / '+plan.fixtures.length+' fixtures / '+plan.players.length+' players / '+plan.appFunctions.length+' app functions');
 }

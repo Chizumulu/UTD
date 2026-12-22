@@ -44,3 +44,57 @@ export async function checkChangedFixtures({browser,base,plan,blockAnalytics,dis
   }finally{await ctx.close();}
  }
 }
+
+
+// Verified player availability changes get an actual card/table/profile and
+// selection test on both devices; the official historical lineup is never
+// rewritten. The selection scenario uses an isolated in-memory roster.
+export async function checkPlayerAvailability({browser,base,plan,blockAnalytics,dismiss,filled,visible}){
+ for(const [mobile,lang] of [[false,'en'],[true,'ko']]){
+  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block',reducedMotion:'reduce',locale:lang==='ko'?'ko-KR':'en-US'});
+  await blockAnalytics(ctx);
+  const page=await ctx.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  try{
+   await page.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+   await filled(page,'#mainMiniTableBody');await dismiss(page);
+   const roster=await page.evaluate(()=>squadData.filter(p=>Number.isInteger(p.number)).map(p=>({number:p.number,nameEn:p.nameEn,injured:!!p.isInjured})));
+   const targets=plan.players.length?plan.players:[...roster.filter(p=>p.injured).slice(0,1),...roster.filter(p=>!p.injured).slice(0,1)];
+   assert.ok(targets.length,'no testable squad player');
+   const badge=lang==='ko'?'부상':'Injured';
+   for(const player of targets){
+    assert.deepEqual(roster.find(p=>p.number===player.number),player,'published availability mismatch');
+    await page.evaluate(()=>window.showView('squad'));
+    await visible(page,'#tiSquadBtn');await page.locator('#tiSquadBtn').click();
+    await page.locator('.squad-view-toggle-btn[data-squad-mode="card"]').click();
+    const card=page.locator('#squadGroups [data-player-number="'+player.number+'"]');
+    await card.waitFor({state:'visible'});
+    assert.equal(await card.getByText(badge,{exact:true}).count(),player.injured?1:0,'card injury label');
+    await page.locator('.squad-view-toggle-btn[data-squad-mode="table"]').click();
+    const row=page.locator('#squadTableWrap .sqt-row[data-player-key="'+player.number+'"]');
+    await row.waitFor({state:'visible'});
+    assert.equal(await row.locator('.sqt-note').getByText(badge,{exact:true}).count(),player.injured?1:0,'table injury label');
+    await page.evaluate(number=>openDesktopPlayerProfile(number),player.number);
+    const tags=page.locator('#playerProfileView .dpp-tags');
+    await tags.waitFor({state:'visible'});
+    assert.equal(await tags.getByText(badge,{exact:true}).count(),player.injured?1:0,'profile injury label');
+   }
+   const selection=await page.evaluate(()=>{
+    const people=squadData.filter(p=>Number.isInteger(p.number)&&!['released','terminated','transferred','inactive'].includes(p.status)).slice(0,12).map(p=>({...p,isInjured:false}));
+    if(people.length!==12||new Set(people.map(p=>p.number)).size!==12)throw Error('need 12 identifiable active players');
+    const slots=['GK','LB','LCB','RCB','RB','LM','LCM','RCM','RM','LS','RS'];
+    const recent=people.slice(0,11).map((p,i)=>({number:p.number,pos:slots[i]}));
+    const older=recent.map((p,i)=>i===10?{number:people[11].number,pos:p.pos}:p);
+    const history=[{lineup:{formation:'4-4-2',starters:recent}},{lineup:{formation:'4-4-2',starters:older}}];
+    const fit=nmpPredictLineup(history,people);
+    const hurt=nmpPredictLineup(history,people.map((p,i)=>i===10?{...p,isInjured:true}:p));
+    return {target:people[10].number,replacement:people[11].number,fit:fit?.starters?.map(p=>p.number),hurt:hurt?.starters?.map(p=>p.number)};
+   });
+   assert.equal(selection.fit?.length,11);assert.equal(selection.hurt?.length,11);
+   assert.ok(selection.fit.includes(selection.target),'fit player lost eligibility');
+   assert.ok(!selection.hurt.includes(selection.target)&&selection.hurt.includes(selection.replacement),'injured player not replaced');
+   assert.equal(new Set(selection.hurt).size,11);
+   assert.deepEqual(errors,[]);
+  }finally{await ctx.close();}
+ }
+}
