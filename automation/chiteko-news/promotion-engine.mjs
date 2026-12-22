@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {fingerprint,CLUB} from './engine.mjs';
 import {analyzeLeague} from './analysis.mjs';
-const VERSION=3,MAX_SCENARIOS=4;
+const VERSION=4,MAX_SCENARIOS=4;
 export function promotionImpactPoints(impact){
  if(!impact)return 25;
  return Math.abs(impact.deltaExact??impact.delta)>=1||(impact.safeBefore===null)!==(impact.safeAfter===null)?90:impact.safeBefore!==impact.safeAfter||impact.easyBefore!==impact.easyAfter?60:25;
@@ -60,6 +60,10 @@ export function loadPromotionEngines(dataText,pathText){
  const rules=vm.runInContext(`({
   promote:LEAGUE_RULES.promote,teams:leagueData.map(t=>t.nameEn),
   fixtureIds:collectPlayedMatches().map(m=>m.fixtureId),
+  // Preserve neutral and relocated league venues without copying scores into the comparison.
+  venues:Object.fromEntries(Object.values({...scheduledRounds,...roundsData}).flat()
+   .filter(m=>m.fixtureId&&!m.movedToWeek)
+   .map(({fixtureId,venueEn,venueKo,venueType,haConfirmed})=>[fixtureId,{venueEn,venueKo,venueType,haConfirmed}])),
   cups:getCups().map(({id,year})=>({id,year}))
  })`,sandbox,{timeout:1000});
  const order=new Map(rules.fixtureIds.map((id,i)=>[id,i]));
@@ -67,9 +71,10 @@ export function loadPromotionEngines(dataText,pathText){
  const simulate=(s,teams,overrides=null)=>{
   if(JSON.stringify([...rules.teams].sort())!==JSON.stringify(teams.map(t=>t.nameEn).sort()))throw Error('Engine roster mismatch');
   const ranked=table(s,teams);if(!ranked)throw Error('Invalid ranking');
-  const matches=s.facts.filter(league),played=matches.filter(official).map(row);
+  const withVenue=f=>({...row(f),...rules.venues[f.id.slice(7)]});
+  const matches=s.facts.filter(league),played=matches.filter(official).map(withVenue);
   played.sort((a,b)=>(order.get(a.fixtureId)??Infinity)-(order.get(b.fixtureId)??Infinity));
-  const rounds={};for(const f of matches)(rounds[f.round]??=[]).push(row(f));
+  const rounds={};for(const f of matches)(rounds[f.round]??=[]).push(withVenue(f));
   const games=(teams.length-1)*2;
   if(matches.length!==teams.length*games/2||ranked.some(t=>matches.filter(f=>f.home===t.id||f.away===t.id).length!==games))throw Error('Incomplete schedule');
   sandbox.newsInput=JSON.stringify({official:played,rounds,cups:acceptedCups(s.facts,rules.cups),overrides});
@@ -83,7 +88,7 @@ export function loadPromotionEngines(dataText,pathText){
   pf.newsArgs=JSON.stringify([CLUB,'title',ranked.map(t=>({...t,nameEn:t.id})),rounds,games,rules.promote,{}]);
   const path=vm.runInContext('module.exports.computePathFinder(...JSON.parse(newsArgs))',pf,{timeout:3000});
   if(!path)throw Error('Path finder unavailable');
-  return {pct:Number(pct.toFixed(1)),rawPct:pct,iterations:result.iterations,path:JSON.parse(JSON.stringify(path))};
+  return {pct:Number(pct.toFixed(pct>0&&pct<0.1?3:1)),rawPct:pct,iterations:result.iterations,path:JSON.parse(JSON.stringify(path))};
  };
  return {version:fingerprint([dataText,pathText]),simulate};
 }
@@ -132,12 +137,14 @@ export function promotionEvidence(next,previous,teams,engines){
 }
 export function promotionCopy(impact,ko){
  if(!impact||![impact.before,impact.after].every(n=>Number.isFinite(n)&&n>=0&&n<=100))return [];
- const fmt=n=>n.toFixed(1)+'%';
+ const rare=n=>n>0&&n<0.1;
+ const fmt=n=>rare(n)?(ko?'0.1% 미만':'less than 0.1%'):n.toFixed(1)+'%';
+ const past=n=>fmt(n)+(rare(n)?'이었다.':'였다.');
  const point=n=>n+(ko?'점':n===1?' point':' points');
  const meaningful=Math.abs(impact.after-impact.before)>=1;
- const after=ko?'같은 경기 조건으로 시즌을 다시 계산한 결과, 치주물루의 승격 확률은 '+fmt(impact.after)+'였다.':
+ const after=ko?'같은 경기 조건으로 시즌을 다시 계산한 결과, 치주물루의 승격 확률은 '+past(impact.after):
   'With the other registered results held fixed, the model puts Chizumulu’s promotion chances at '+fmt(impact.after)+'.';
- const comparison=meaningful?(ko?'이 경기 결과를 반영하기 전 같은 조건의 추정치는 '+fmt(impact.before)+'였다.':
+ const comparison=meaningful?(ko?'이 경기 결과를 반영하기 전 같은 조건의 추정치는 '+past(impact.before):
   'Under the same assumptions, the estimate without the updated result was '+fmt(impact.before)+'.'):'';
  const precision=ko?'남은 일정에 대한 모형 추정으로, 확정된 승격 여부와는 구분된다.':
   'That estimate is conditional on the remaining schedule.';

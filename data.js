@@ -5156,6 +5156,7 @@ function generateRemainingFixtures(official = collectPlayedMatches(), sources = 
     const datePending = match.postponed || match.movedToWeek || !match.kickoffDate;
     return {
       home: teams.get(match.homeEn), away: teams.get(match.awayEn), leg: datePending ? 2 : 1,
+      islandHome: isIslandHomeMatch(match),
       kickoffDate: datePending ? undefined : match.kickoffDate,
       kickoffTime: datePending ? undefined : match.kickoffTime
     };
@@ -5195,6 +5196,7 @@ function generateAllSeasonFixtures(official = collectPlayedMatches(), remaining 
   const teams = Object.fromEntries(leagueData.map(t => [t.nameEn, t]));
   const played = official.filter(m => teams[m.homeEn] && teams[m.awayEn]).map(m => ({
     home: teams[m.homeEn], away: teams[m.awayEn], leg: 1,
+    islandHome: isIslandHomeMatch(m),
     kickoffDate: m.kickoffDate, kickoffTime: m.kickoffTime
   }));
   // 날짜가 없는 대진은 일정에 올라온 순서 및 정해지지 않은 2차전 가중치를 유지합니다.
@@ -6366,7 +6368,65 @@ function listRemainingFixturesForWhatIf() {
 //   순위 결정: 승점 > 골득실 > 다득점 > 승자승 (rankByTiebreakers가 처리 - 기존과 동일)
 // data.js는 워커(predict-worker.js)도 importScripts로 불러오므로 워커도 이 값을 그대로 씁니다.
 const LEAGUE_RULES = { promote: 1, relegate: 3 };
-const LEAGUE_SIMULATION_ITERATIONS = 4000;
+const LEAGUE_SIMULATION_ITERATIONS = 10000;
+const LEAGUE_CUP_WEIGHT = 0.25;
+const ISLAND_HOME_TEAM = 'Chizumulu United FC';
+
+function leagueProjectionWeight(m) {
+  if (m.competition === 'historical') return /컵|\bcup\b/i.test(m.historicalCompetition || '') ? LEAGUE_CUP_WEIGHT : 1;
+  return m.competition && m.competition !== 'league' ? LEAGUE_CUP_WEIGHT : 1;
+}
+
+// Only registered home league fixtures at Chiteko qualify. A venue override takes precedence.
+function isIslandHomeMatch(m) {
+  if (m.homeEn !== ISLAND_HOME_TEAM || (m.competition && m.competition !== 'league') ||
+      m.cupId || m.haConfirmed === false || (m.venueType && m.venueType !== 'home') ||
+      m.cancelled || m.canceled || isSharedVenueMatch(m.homeEn, m.awayEn)) return false;
+  const ground = leagueData.find(t => t.nameEn === ISLAND_HOME_TEAM)?.venue;
+  if (!ground || ground.nameEn !== 'Chiteko Community Ground') return false;
+  const en = m.venueEn || m.venue?.nameEn, ko = m.venueKo || m.venue?.nameKo;
+  return (!en || en === ground.nameEn) && (!ko || ko === ground.nameKo);
+}
+
+// Five games of other clubs' home award rate temper the small island sample.
+// Read only the completed league matches available in this snapshot.
+function estimateIslandForfeitRate(official) {
+  let homes = 0, awards = 0, others = 0, otherAwards = 0;
+  for (const m of official) {
+    if (m.postponed || m.movedToWeek || m.cancelled || m.canceled || m.cupId ||
+        (m.competition && m.competition !== 'league') || m.haConfirmed === false ||
+        (m.venueType && m.venueType !== 'home') || !m.homeEn || !m.awayEn ||
+        !Number.isInteger(m.homeScore) || !Number.isInteger(m.awayScore)) continue;
+    const awarded = m.forfeit === true && m.homeScore > m.awayScore;
+    if (m.homeEn === ISLAND_HOME_TEAM) {
+      if (!isIslandHomeMatch(m)) continue;
+      homes++;
+      if (awarded) awards++;
+    } else {
+      others++;
+      if (awarded) otherAwards++;
+    }
+  }
+  const prior = others ? 5 : 0;
+  return homes + prior ? (awards + prior * (otherAwards / (others || 1))) / (homes + prior) : 0;
+}
+
+// Separate draws keep on-field scores and all other fixtures on their original streams.
+// Conditioning on a win (or a win by 2+) permits an award. Other fixed results rule it out.
+function islandScoreSampler(drawPlayed, rate, forced, randAward) {
+  if (!rate || (forced && forced !== 'H' && forced !== 'H2')) return drawPlayed;
+  return () => randAward() < rate ? { h: 3, a: 0 } : drawPlayed();
+}
+
+// Preserve positive rare outcomes for the forecast, stored comparisons and alerts.
+function leagueProbabilityText(pct, ko) {
+  if (pct > 0 && pct < 0.1) return ko ? '0.1% 미만' : '<0.1%';
+  return pct.toFixed(1) + '%';
+}
+
+function recordedLeaguePercent(pct) {
+  return Number(pct.toFixed(pct > 0 && pct < 0.1 ? 3 : 1));
+}
 
 // seed(선택): 정수를 주면 그 값으로, 생략하면 현재 리그 데이터(순위표·남은 대진)로 자동 결정됩니다.
 //   같은 데이터면 기준 예측과 '만약에/승무패별' 시뮬레이션이 같은 난수열을 공유합니다.
@@ -6396,9 +6456,10 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
     : null;
   const officialForm = integrated ? collectOfficialFormMatches({ includeForfeits: true, official, beforeDate, cups: snapshot?.cups }) : [];
   const playedForm = officialForm.filter(m => !m.forfeit);
-  const strengths = integrated ? computeSingleMatchStrengths(training, playedForm) : computeTeamHomeAwayStrengths(training);
+  const strengths = integrated ? computeSingleMatchStrengths(training, playedForm, true) : computeTeamHomeAwayStrengths(training);
   const historyRows = integrated ? computeH2HHistory() : [];
   const awardedTrend = integrated ? computeLeagueAwardedTrend(officialForm, forfeitWeight) : {};
+  const islandForfeitRate = integrated ? estimateIslandForfeitRate(official) : 0;
   // AI 예측 성적표에 쌓인 오차 패턴을 남은 경기 시뮬레이션에도 그대로 반영합니다.
   // computeAiPredictionTrackRecord()는 비용이 있으므로 한 번만 호출해서
   // 전역 계수 + 팀별(축소추정) 계수를 얻어두고, 대진별 보정은 아래
@@ -6476,7 +6537,7 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
     const { homeWeight, awayWeight } = fixtureFormWeights[idx];
     const raw = rawFixtureExpectations(strengths, fx.home.nameEn, fx.away.nameEn, homeWeight, awayWeight);
     const c = correctionForFixture(fx.home.nameEn, fx.away.nameEn);
-    const h2h = integrated ? computeHeadToHeadAdjustment(strengths, fx.home.nameEn, fx.away.nameEn, { rows: playedForm, historyRows, beforeDate }) : { firstFactor: 1, secondFactor: 1 };
+    const h2h = integrated ? computeHeadToHeadAdjustment(strengths, fx.home.nameEn, fx.away.nameEn, { rows: playedForm, historyRows, beforeDate, leagueProjection: true }) : { firstFactor: 1, secondFactor: 1 };
     const home = applyGoalCorrection(raw.rawExpectedHomeGoals, c.mode, c.homeFactor, c.homeOffset) * h2h.firstFactor;
     const away = applyGoalCorrection(raw.rawExpectedAwayGoals, c.mode, c.awayFactor, c.awayOffset) * h2h.secondFactor;
     const baseSampler = dc.active && dc.rho !== 0
@@ -6516,9 +6577,13 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
       // 이 (시뮬레이션, 고유 대진 ID) 전용 난수열 — 일정 정렬이나 다른 경기의 결과 고정/기각 샘플링이 난수를 얼마나
       // 쓰든 이 경기의 첫 번째 뽑기는 항상 같습니다.
       const fxRand = mcMulberry32(mcMixSeed(mcBaseSeed, sim, fixtureRandomKeys[fxIdx]));
-      const drawScore = () => scoreSamplers[fxIdx](fxRand);
-      let drawn = drawScore();
       const forced = forcedByIdx[fxIdx];
+      const drawPlayed = () => scoreSamplers[fxIdx](fxRand);
+      const drawScore = fx.islandHome && islandForfeitRate
+        ? islandScoreSampler(drawPlayed, islandForfeitRate, forced,
+            mcMulberry32(mcMixSeed(mcBaseSeed, sim, fixtureRandomKeys[fxIdx] ^ 0x514F3A9B)))
+        : drawPlayed;
+      let drawn = drawScore();
       if (forced) {
         // 기각 샘플링: 고정한 결과가 나올 때까지 다시 뽑습니다. 아주 희박한 결과여도 무한 루프가
         // 되지 않도록 횟수 상한을 두고, 그래도 안 되면 가장 단순한 스코어로 대체합니다.
@@ -6642,6 +6707,7 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
     }),
     myRemainingGames,
     iterations: N,
+    islandForfeitRate,
     whatIfFixedCount,
     remainingFixtureCount: fixtures.length,
     correctionApplied: correction.active,
@@ -6778,7 +6844,7 @@ function computeLeagueAwardedTrend(rows, weight = 0.30) {
   const w = Math.max(0, Math.min(1, Number.isFinite(weight) ? weight : 0.30));
   return Object.fromEntries(leagueData.map(t => {
     const recent = rows.filter(m => m.homeEn === t.nameEn || m.awayEn === t.nameEn).slice(-5);
-    const signed = recent.reduce((s, m) => s + (m.forfeit ? w * Math.sign(m.homeScore - m.awayScore) * (m.homeEn === t.nameEn ? 1 : -1) : 0), 0);
+    const signed = recent.reduce((s, m) => s + (m.forfeit ? w * leagueProjectionWeight(m) * Math.sign(m.homeScore - m.awayScore) * (m.homeEn === t.nameEn ? 1 : -1) : 0), 0);
     return [t.nameEn, 0.04 * signed / 5];
   }));
 }
@@ -6792,7 +6858,7 @@ function neutralFixtureExpectations(strengths, firstEn, secondEn, weight = 1) {
 }
 
 // Shared recent played-match form; the league season baseline always remains league-only.
-function computeSingleMatchStrengths(training = collectPredictionMatches(), rows = collectOfficialFormMatches()) {
+function computeSingleMatchStrengths(training = collectPredictionMatches(), rows = collectOfficialFormMatches(), leagueProjection = false) {
   const strengths = computeTeamHomeAwayStrengths(training);
   for (const [name, team] of Object.entries(strengths.teamHomeAway)) {
     const recent = rows.filter(m => m.homeEn === name || m.awayEn === name).slice(-5);
@@ -6801,8 +6867,8 @@ function computeSingleMatchStrengths(training = collectPredictionMatches(), rows
     for (const m of recent) {
       const home = m.homeEn === name;
       const opponent = strengths.teamHomeAway[home ? m.awayEn : m.homeEn];
-      // Unknown cup opposition receives reduced influence, not an invented rating.
-      const w = m.competition !== 'league' && !opponent ? 0.25 : 1;
+      // Promotion projections discount every cup result, including known opposition.
+      const w = leagueProjection ? leagueProjectionWeight(m) : (m.competition !== 'league' && !opponent ? 0.25 : 1);
       const defense = m.competition !== 'league' && opponent ? Math.sqrt(opponent.homeDefense * opponent.awayDefense) : 1;
       const attack = m.competition !== 'league' && opponent ? Math.sqrt(opponent.homeAttack * opponent.awayAttack) : 1;
       gf += w * (home ? m.homeScore : m.awayScore) / Math.max(0.2, defense);
@@ -6819,7 +6885,7 @@ function computeSingleMatchStrengths(training = collectPredictionMatches(), rows
   return strengths;
 }
 
-function computeHeadToHeadAdjustment(strengths, firstEn, secondEn, { rows: formRows = collectOfficialFormMatches(), historyRows = null, beforeDate = null } = {}) {
+function computeHeadToHeadAdjustment(strengths, firstEn, secondEn, { rows: formRows = collectOfficialFormMatches(), historyRows = null, beforeDate = null, leagueProjection = false } = {}) {
   const rows = formRows.filter(m =>
     (m.homeEn === firstEn && m.awayEn === secondEn) || (m.homeEn === secondEn && m.awayEn === firstEn));
   const club = 'Chizumulu United FC';
@@ -6855,7 +6921,7 @@ function computeHeadToHeadAdjustment(strengths, firstEn, secondEn, { rows: formR
     const actualDiff = m.homeScore - m.awayScore;
     const expectedDiff = expected[0] - expected[1];
     // Incomplete dates must not imply exact recency across competitions. Year-only meetings in the same year receive equal weight.
-    const w = Math.pow(0.75, newestYear - (m.recordYear || newestYear)) * (m.kickoffDate ? 1 : 0.65);
+    const w = (leagueProjection ? leagueProjectionWeight(m) : 1) * Math.pow(0.75, newestYear - (m.recordYear || newestYear)) * (m.kickoffDate ? 1 : 0.65);
     residual += w * (firstWasHome ? 1 : -1) * Math.max(-3, Math.min(3, actualDiff - expectedDiff));
     sumWeight += w;
   }
