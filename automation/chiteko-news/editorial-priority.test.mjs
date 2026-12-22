@@ -83,3 +83,12 @@ test('equivalent date and time notation flags only repeated units, never another
     assert.deepEqual(flagged(preview(different)),[]);
   }
 });
+
+test('one current clean audit can finish behind urgent work and the reserved writer',()=>{
+ const lead=row('result',1),writer=row('schedule',1,false),audit=row('result',4,false),archive=row('result',12);
+ const repairs=[lead,row('result',2),row('fixture',1),audit,archive];
+ const order=publicationOrder([],repairs,[writer],now,new Set([archive,audit]));
+ assert.deepEqual(order.slice(0,3),[lead,writer,audit]);
+ assert.equal(order.at(-1),archive);
+ assert.equal(new Set(order).size,6);
+});

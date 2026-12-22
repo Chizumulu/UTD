@@ -23,7 +23,7 @@ export function newsPriority(entry,now){
 // Publish already verified copies and finish local checks without using a slot.
 // Spend the first available free slot on a current draft when one is waiting.
 // Reserve the next passes for completing work in the same priority band.
-export function publicationOrder(local,existing,writing,now){
+export function publicationOrder(local,existing,writing,now,prepared=new Set()){
  const priority=row=>newsPriority(row.entry,now);
  const compare=(a,b)=>priority(b)-priority(a)||
    timestamp(b.entry.visibleSince||b.entry.publishedAt)-timestamp(a.entry.visibleSince||a.entry.publishedAt);
@@ -39,5 +39,9 @@ export function publicationOrder(local,existing,writing,now){
   const urgent=rest.findIndex(row=>priority(row)>priority(first)&&priority(row)>=4);
   rest.splice(urgent<0?0:1,0,first);
  }
+ // A ready current audit gets one of the first three slots. Keep the
+ // urgent lead and the reserved writer; never promote archive work here.
+ const audit=rest.findIndex(row=>prepared.has(row)&&priority(row)>0);
+ if(audit>=3)rest.splice(2,0,rest.splice(audit,1)[0]);
  return [...local,...rest];
 }

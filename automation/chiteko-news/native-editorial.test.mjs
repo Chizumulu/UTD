@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readSiteFile} from './site-source.mjs';
 import {fingerprint,snapshot} from './engine.mjs';
 import {renderArticle} from './article.mjs';
-import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,localNativeIssues,NATIVE_POLICY,NATIVE_VERSION,nativeDraftPrompt,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
-import {improveNativeArticles,rankNativeRoutes,restoreMissingRepairBoundary,restorePublicationTask,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
+import {articleUnits,repairPrompt,auditPrompt,applyNativeEdits,compareNativeCopies,localNativeIssues,NATIVE_POLICY,NATIVE_VERSION,nativeDraftPrompt,nativePlan,nativeQuality,verifyNativeAudit} from './native-copy.mjs';
+import {fitRepairPrompt,improveNativeArticles,rankNativeRoutes,restoreMissingRepairBoundary,restorePublicationTask,nativeApproved,nativeBenchmarkDigest,nativeRewritePlan,RELIABILITY_VERSION,runNativeSuite,compareGeminiAudits,rewriteSummary,runNativeBenchmark} from './native-runner.mjs';
 import {models,providerConfig,reserveUnits} from './hybrid-providers.mjs';
 import {benchmarkCases,maintainHybridRevisions} from './hybrid-runner.mjs';
 import {emptyCheckpoint,pendingPublication,reservePublication,stageFeed,validateCheckpoint} from './publication.mjs';
@@ -1315,4 +1315,71 @@ test('a 995-character cup preview fits the new range but an unsupported score st
   assert.ok(preview.minimum<995);
   assert.equal(preview.desired[0],1000);
   assert.ok(verifyNativeAudit(native,preview,audit(native)).status!=='accepted');
+});
+
+test('oversize repair keeps required, referenced and fixture evidence intact',()=>{
+ const extra=(id,kind,required=false)=>({id,kind,data:['경기 기록 '+id+'의 원문'],required});
+ const kind='calculated-and-reported-context';
+ const facts=[extra('A','fixture'),extra('B',kind,true),extra('C',kind),extra('D','recorded-context'),
+   {...extra('E',kind),data:['추가 맥락'.repeat(800)]}];
+ const issues=[{id:'p2s0',reason:'deterministic-conflict',cited:['C'],refs:['D']}];
+ const prompt=repairPrompt(native,{...plan,facts},issues);
+ const original=structuredClone(prompt);
+ const fitted=fitRepairPrompt(config.groq,prompt,350);
+ assert.ok(reserveUnits(config.groq,prompt,350).tokens>6400);
+ assert.ok(reserveUnits(config.groq,fitted,350).tokens<=6400);
+ assert.deepEqual(JSON.parse(fitted.data),{...JSON.parse(prompt.data),facts:facts.slice(0,4)});
+ assert.deepEqual(prompt,original);
+ assert.equal(fitRepairPrompt(config.groq,fitted,350),fitted);
+});
+
+test('a failed targeted repair retries one sentence and waits for an independent reviewer',async()=>{
+ const {store,next,initial}=setup();
+ const ids=['p2s0','p3s0'];
+ const issues=ids.map(id=>({id,reason:'independent-rejection'}));
+ const edits=ids.map(id=>({id,text:articleUnits(native).find(u=>u.id===id).text.replace(/다\.$/u,'다는 점을 확인할 수 있다.')}));
+ const revised=applyNativeEdits(native,issues,{edits});
+ const prior={phase:'repair',provider:'cloudflare',at:now-600000,status:'invalid-response',validation:'invalid-targeted-edit'};
+ initial.hybridEditorial={version:1,usage:[],jobs:{},benchmark:{},native:{version:NATIVE_VERSION,benchmarks:{},jobs:{
+   [fixture.id]:{key:plan.key,policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION,phase:'repair',original:native,
+    writer:'cloudflare',verifier:'gemini',models:{writer:models.cloudflare,verifier:models.gemini},
+    calls:[prior],issues,originalIssues:issues}
+ }}};
+ const batches=[],events=[];
+ let ms=now;
+ const routes={cloudflare:config.cloudflare,gemini:config.gemini};
+ await improveNativeArticles({old:await store.read(),next,store,config:routes,report:x=>events.push(x),clock:()=>ms,generate:async(provider,prompt)=>{
+   ms+=61000;
+   if(provider.id==='gemini')return {status:'unavailable'};
+   const data=JSON.parse(prompt.data);
+   const spec=prompt.schema.properties.edits;
+   assert.equal(spec.minItems,1);
+   assert.equal(spec.maxItems,1);
+   assert.deepEqual(spec.items.properties.id.enum,[ids[batches.length]]);
+   if(!batches.length)assert.ok(data.retry);
+   batches.push(data.issues.map(i=>i.id));
+   return ok({edits:[edits[batches.length-1]]});
+ }});
+ assert.deepEqual(batches,ids.map(id=>[id]));
+ assert.deepEqual(next.ledger.articles[0].article.ko,base.ko);
+ assert.deepEqual(next.hybridEditorial.native.jobs[fixture.id].revised,revised);
+ const queue=events.find(e=>e.event==='chiteko-native-queue');
+ assert.equal(queue.queueDepth.correction,1);
+ assert.equal(queue.remainingByStage['independent-audit'],1);
+ assert.equal(queue.remaining,Object.values(queue.remainingByStage).reduce((n,v)=>n+v,0));
+ ms+=600000;
+ await improveNativeArticles({old:await store.read(),next,store,config:routes,clock:()=>ms,generate:async(provider,prompt)=>{
+   assert.equal(provider.id,'gemini');
+   assert.equal(modelPromptPhase(prompt),'audit');
+   return ok(audit(revised));
+ }});
+ assert.deepEqual(next.ledger.articles[0].article.ko,revised);
+});
+
+test('a title or a sole paragraph sentence must be rewritten instead of deleted',()=>{
+ const copy={...native,paragraphs:['경기 결과다.']};
+ const textRule=id=>repairPrompt(copy,plan,[{id,reason:'repeated-copy'}],{structured:true})
+   .schema.properties.edits.items.properties.text;
+ for(const id of ['title','p0s0'])assert.deepEqual(textRule(id),{type:'string'});
+ assert.ok(textRule('subtitle').anyOf.some(option=>option.type==='null'));
 });

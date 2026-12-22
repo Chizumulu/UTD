@@ -1,6 +1,6 @@
 import {newsPriority,publicationOrder} from './editorial-priority.mjs';
 import {fingerprint} from './engine.mjs';
-import {fitsFreeLimit,generateDraft,editorialModels as models,providerFamily,reserveUnits} from './hybrid-providers.mjs';
+import {fitsFreeLimit,nextFreeLimitAt,generateDraft,editorialModels as models,providerFamily,reserveUnits} from './hybrid-providers.mjs';
 import {appendRevision,benchmarkCases,commitEditorialState,comparisonChoices,pruneEditorialState,
   reservedEditorialCall,stateOf} from './hybrid-runner.mjs';
 import {articleUnits,repeatedUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POLICY,NATIVE_VERSION,localNativeIssues,nativeDraftPrompt,
@@ -21,7 +21,41 @@ function draftQualityIssues(copy,reason,plan){
     : [...body].sort((a,b)=>b.text.length-a.text.length);
   return (reason==='repeated-copy'&&repetitions.length?repetitions:select.slice(0,3)).map(({id})=>({id,reason}));
 }
-const repairBatch=task=>task.issues.slice(task.repairPatch?.length??0,(task.repairPatch?.length??0)+3);
+const lastBadRepair=task=>task.calls.findLast(call=>call.phase==='repair'&&
+  call.status==='invalid-response'&&(call.round??0)===(task.repairRound??0)&&
+  (call.batch??0)===(task.repairPatch?.length??0));
+function repairBatch(task){
+  const offset=task.repairPatch?.length??0;
+  const reason=lastBadRepair(task)?.validation;
+  const split=reason==='invalid-targeted-edit'||reason==='edit-factual-conflict';
+  return task.issues.slice(offset,offset+(split?1:3));
+}
+function retryAdvice(task){
+  const failure=lastBadRepair(task);
+  if(!failure)return;
+  switch(failure.validation){
+    case 'edit-factual-conflict':return '직전 교정에 사실 오류가 있었다. 해당 경기의 근거로만 다시 쓴다.';
+    case 'under-length':return '직전 본문이 '+(task.repairLength?.shortBy??0)+'자 부족했다. minimumAdded를 채운다.';
+    case 'over-length':return '직전 교정이 너무 길었다. 문장을 더 짧게 쓴다.';
+    case 'repeated-copy':return '직전 교정이 다른 문장과 중복됐다. 별개의 근거를 쓴다.';
+    default:return 'units의 ID마다 원문과 다른 교정문을 하나씩 쓴다. ID와 text 외 필드는 넣지 않는다.';
+  }
+}
+
+// Only optional background may be omitted from a writer request. Never trim
+// cited or missing evidence, the requested units, or the independent review.
+export function fitRepairPrompt(provider,prompt,output){
+  const budget=Math.floor(provider.limits.tpm*0.8);
+  if(reserveUnits(provider,prompt,output).tokens<=budget)return prompt;
+  const data=JSON.parse(prompt.data);
+  const pinned=new Set(data.issues.flatMap(i=>[...(i.cited??[]),...(i.refs??[])]));
+  for(const kind of ['calculated-and-reported-context','recorded-context']){
+    data.facts=data.facts.filter(f=>f.required||pinned.has(f.id)||f.kind!==kind);
+    prompt={...prompt,data:JSON.stringify(data)};
+    if(reserveUnits(provider,prompt,output).tokens<=budget)break;
+  }
+  return prompt;
+}
 const usesCurrentModels=task=>['writer','continuation','editor','verifier'].every(role=>!task[role] || task.models?.[role]===models[task[role]]);
 const makeTask=plan=>({key:plan.key,phase:'draft',calls:[],policy:NATIVE_POLICY,reliability:RELIABILITY_VERSION});
 const terminal=new Set(['published','fallback','accepted']);
@@ -96,7 +130,8 @@ function promptFor(task,plan,id,publication=false){
     compact:true,partial:task.phase==='draft'&&splitReport(plan),opening:task.phase==='expand'?task.opening:undefined,
     feedback:task.lengthFeedback?.phase===task.phase?task.lengthFeedback:undefined});
   if(task.phase==='repair')return repairPrompt(task.repairBase??task.original,plan,repairBatch(task),
-    {minimumAdded:publication?minimumRepairExpansion(task,plan):0});
+    {minimumAdded:publication?minimumRepairExpansion(task,plan):0,
+      structured:publication&&id!=='groq',retry:publication?retryAdvice(task):undefined});
   const compactSchema=publication&&providerFamily(id)==='gemini';
   return auditPrompt(task.revised||task.original,plan,{keyed:id!=='groq'&&!compactSchema,compactSchema});
 }
@@ -163,7 +198,7 @@ function acceptResponse(task,phase,id,response,plan,{salvage=false}={}){
     const accumulated=[...(task.repairPatch??[]),...(Array.isArray(response.draft?.edits)?response.draft.edits:[])];
     const applied=task.issues.slice(0,accumulated.length);
     const partial=applyNativeEdits(baseCopy,batch,response.draft)&&applyNativeEdits(baseCopy,applied,{edits:accumulated});
-    if(!partial){
+    if(!partial||partial.paragraphs.length!==baseCopy.paragraphs.length){
       task.responseIssue='invalid-targeted-edit';return 'invalid-response';
     }
     const priorUnits=new Map(articleUnits(baseCopy).map(u=>[u.id,u.text]));
@@ -350,7 +385,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
     let retryAt=null;
     for(const provider of route){
       const now=clock();
-      const prompt=promptFor(task,plan,provider,publication);
+      let prompt=promptFor(task,plan,provider,publication);
       let output=outputLimit(task,plan,provider,publication);
       if(provider==='groq'&&['draft','expand'].includes(phase)){
         const headroom=Math.floor(config[provider].limits.tpm*0.8)-reserveUnits(config[provider],prompt,0).input;
@@ -358,8 +393,10 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
         output=Math.max(floor,Math.min(output,headroom));
       }
       if(provider==='groq'&&phase==='repair'){
+        const floor=publication?Math.min(output,Math.max(350,Math.ceil(minimumRepairExpansion(task,plan)*1.3)+100)):350;
+        if(publication)prompt=fitRepairPrompt(config[provider],prompt,floor);
         const headroom=Math.floor(config[provider].limits.tpm*0.8)-reserveUnits(config[provider],prompt,0).input;
-        output=Math.max(350,Math.min(output,headroom));
+        output=Math.max(floor,Math.min(output,headroom));
       }
       const units=reserveUnits(config[provider],prompt,output);
       if(!fitsFreeLimit(config[provider],[],units,now)){
@@ -388,10 +425,9 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       jobs[id]=task;
       // Re-evaluate remaining shared and individual free quota before reservation.
       if(!fitsFreeLimit(config[provider],state.usage,units,now)){
-        const relevant=state.usage.filter(row=>providerFamily(row.provider)===providerFamily(provider));
-        const next=Math.min(...relevant.flatMap(row=>[row.at+60000,row.at+DAY,row.at+DAY+3600000,row.pauseUntil,row.sharedPauseUntil??0]).filter(at=>at>now));
-        if(Number.isFinite(next))retryAt=Math.min(retryAt??next,next);
-        report({event:'chiteko-route-skipped',id,provider,phase,reason:'free-budget-deferred',reserved:units,retryAt:Number.isFinite(next)?next:null});
+        const next=nextFreeLimitAt(config[provider],state.usage,units,now);
+        if(next!==null)retryAt=Math.min(retryAt??next,next);
+        report({event:'chiteko-route-skipped',id,provider,phase,reason:'free-budget-deferred',reserved:units,retryAt:next});
         continue;
       }
       const result=await reservedEditorialCall({old,store,state,provider:config[provider],
@@ -437,7 +473,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       if(!fitsAccount)finishTask(task,phase+'-exceeds-free-request-budget');
       else if(!eligible)finishTask(task,phase+'-failed');
       else if(clock()-(task.startedAt??clock())>=2*DAY)finishTask(task,phase+'-wait-expired');
-      else task.wait={phase,reason:'provider-or-quota-deferred',retryAt};
+      else task.wait={phase,reason:'provider-or-quota-deferred',retryAt:retryAt??clock()+30*60000};
       break;
     }
   }
@@ -626,12 +662,12 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
   const competingClubResult=existing.some(row=>priority(row)===2)||
     writing.some(row=>priority(row)===2);
   const isVideo=row=>row.entry.article.type==='video-update';
-  const ready=publicationOrder([...publication,...deterministic],existing,writing,now)
+  const ready=publicationOrder([...publication,...deterministic],existing,writing,now,preparedSet)
     .filter(row=>!competingClubResult||!isVideo(row)||['accepted','deterministic','reaudit'].includes(row.task.phase));
   if(ready.length<readyDepth)report({event:'chiteko-low-priority-deferred',videoJobs:readyDepth-ready.length});
   const currentPending=work.filter(row=>newsPriority(row.entry,now)>0).length;
   let used=0, served=0, scanned=0, failed=0;
-  const staged=[];
+  const staged=[],scannedIds=new Set();
   for(const {entry,plan,task:plannedTask} of ready){
     if(scanned>=MAX_SCAN)break;
     if(!['accepted','deterministic'].includes(plannedTask.phase)&&(used>=MAX_PUBLICATION_CALLS||served>=MAX_ARTICLES_PER_RUN))continue;
@@ -641,6 +677,7 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
     if(archiveBlocked&&!['accepted','deterministic'].includes(plannedTask.phase))continue;
     scanned++;
     const task=jobs[entry.id]=plannedTask;
+    scannedIds.add(entry.id);
     task.queuedAt??=now;
     task.lastScannedAt=clock();
     const output=await execute({old:{...old,state:{...old.state,hybridEditorial:state}},store,config,plan,scope:'jobs',
@@ -688,13 +725,18 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
     if(!recoveryScheduling)for(const id of staged)jobs[id].phase='published';
     next.hybridEditorial=state;
   }
-  const deferred=work.filter(({entry,task})=>{
-    const current=jobs[entry.id]??task;
-    return !terminal.has(current.phase)&&current.wait?.retryAt>now;
-  }).length;
-  const retryTimes=work.map(({entry,task})=>(jobs[entry.id]??task).wait?.retryAt).filter(at=>Number.isFinite(at)&&at>now);
+  const remainingByStage=Object.fromEntries(Object.keys(queues).map(key=>[key,0]));
+  const retryTimes=[];
+  for(const {entry,task} of work){
+    // Unscanned rows may have a planned restart with a stale terminal record.
+    const current=scannedIds.has(entry.id)?jobs[entry.id]:task;
+    if(scannedIds.has(entry.id)&&terminal.has(current.phase))continue;
+    remainingByStage[queueStage(current.phase)??'writing']++;
+    if(current.wait?.retryAt>now)retryTimes.push(current.wait.retryAt);
+  }
+  const deferred=retryTimes.length;
   report({event:'chiteko-native-queue',retryAt:retryTimes.length?Math.min(...retryTimes):null,scanned,served,calls:used,staged:staged.length,failed,
-    remaining:work.length-staged.length-failed,deferred,ready:readyDepth,queueDepth,queueAgeMs,currentPending,archiveBacklog:work.length-currentPending});
+    remaining:work.length-staged.length-failed,remainingByStage,deferred,ready:readyDepth,queueDepth,queueAgeMs,currentPending,archiveBacklog:work.length-currentPending});
   return old;
 }
 

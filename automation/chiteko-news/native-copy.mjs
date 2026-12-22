@@ -287,11 +287,22 @@ const repairAdvice={
   'over-length':'Compress this unit without deleting a required fact or removing a paragraph.',
   'repeated-copy':'Replace the duplicated unit with distinct, relevant evidence or omit a redundant sentence.'
 };
-export function repairPrompt(copy,plan,issues,{minimumAdded=0}={}){
-  return {system:'교정 대상만 고친다. JSON {edits:[{id,text}]}. 지적된 ID 모두 한 번, 나머지 ID 금지. 원문을 그대로 반환하면 실패다. 대상에 title이 있으면 제목을 반드시 고쳐 쓰고 삭제하지 않는다. 근거가 없는 부제나 본문 문장은 text:null로 삭제할 수 있다. 몰수 경기 설명을 과거 정상 경기 문장에 붙이지 않는다. 같은 수치를 단어만 바꿔 반복하지 않는다.',
-    data:JSON.stringify({facts:compactDraftFacts(plan),bodyRange:[plan.minimum,plan.maximum],
+export function repairPrompt(copy,plan,issues,{minimumAdded=0,structured=false,retry}={}){
+  const ids=issues.map(issue=>issue.id);
+  const units=articleUnits(copy);
+  const canDelete=units.some(unit=>ids.includes(unit.id)&&(unit.id==='subtitle'||
+    (unit.paragraph!==undefined&&units.some(other=>other.paragraph===unit.paragraph&&other.id!==unit.id))));
+  const schema={type:'object',additionalProperties:false,required:['edits'],properties:{
+    edits:{type:'array',minItems:ids.length,maxItems:ids.length,items:{
+      type:'object',additionalProperties:false,required:['id','text'],properties:{
+        id:{type:'string',enum:ids},text:!canDelete?{type:'string'}:{anyOf:[{type:'string'},{type:'null'}]}
+      }
+    }}
+  }};
+  return {...(structured?{schema}:{}),system:'교정 대상만 고친다. JSON {edits:[{id,text}]}. 지적된 ID 모두 한 번, 나머지 ID 금지. 원문을 그대로 반환하면 실패다. 대상에 title이 있으면 제목을 반드시 고쳐 쓰고 삭제하지 않는다. 문단은 모두 남긴다. 근거가 없는 부제나 문단의 일부 문장만 text:null로 삭제할 수 있다. 몰수 경기 설명을 과거 정상 경기 문장에 붙이지 않는다. 같은 수치를 단어만 바꿔 반복하지 않는다.',
+    data:JSON.stringify({facts:compactDraftFacts(plan),...(retry?{retry}:{}),bodyRange:[plan.minimum,plan.maximum],
       bodyCharacters:measureCopy(copy).characters,...(minimumAdded?{minimumAdded,expansion:'교정 대상 본문 문장을 모두 빼고 계산한 최소 분량이다. 이 묶음에서 교체하는 본문 문장들의 합이 minimumAdded자 이상이 되게 쓴다. 서로 다른 제공 근거로 채우고, 사실을 지어내거나 다른 문단을 반복하지 않는다.'}:{}),issues:issues.map(issue=>({...issue,advice:(issue.reasons??[issue.reason])
-      .map(reason=>repairAdvice[reason]).filter(Boolean)})),units:articleUnits(copy)
+      .map(reason=>repairAdvice[reason]).filter(Boolean)})),units:units
       .filter(({id})=>issues.some(issue=>issue.id===id)).map(({id,text})=>({id,text}))})};
 }
 
