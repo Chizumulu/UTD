@@ -6963,7 +6963,7 @@
   // 앞으로 5경기 체감 난이도(FDR) 막대를 한 카드로 묶어 메인 화면에 요약합니다.
   // 새로 입력할 데이터는 없고, matchLineups / squadPlayerStats / topScorersData /
   // computeKeyPlayerImpactCandidates() / computeFixtureDifficulty()에서 자동으로 계산됩니다.
-  // 부상·징계 데이터가 없어서 "예상 라인업"은 어디까지나 직전 경기 선발 + 최근 선발 빈도 참고용입니다.
+  // 예상 라인업은 최근 선발 빈도 기준이며, 확인된 부상 선수는 후보에서 제외합니다. 징계 정보는 미반영입니다.
   function nmpFirstName(full) {
     return String(full || '').trim().split(/\s+/)[0];
   }
@@ -7019,7 +7019,7 @@
       const lu = row.lineup;
       if (validShape(lu)) formations.set(lu.formation,(formations.get(lu.formation)||0)+weights[i]+(i===0?5:0));
     }
-    const active = new Map(squad.filter(p=>Number.isInteger(p.number) &&
+    const active = new Map(squad.filter(p=>Number.isInteger(p.number) && !p.isInjured &&
       !['released','terminated','transferred','inactive'].includes(p.status)).map(p=>[p.number,p]));
     const eligible = p=>!/^F\d+$/.test(String(p.statKey||''))&&active.has(p.number);
     for (const [formation] of [...formations].sort((a,b)=>b[1]-a[1])) {
@@ -7132,8 +7132,8 @@
     }
 
     const note = isKorean
-      ? `리그·컵 최근 선발 기록 ${recent.length}경기 기준. 숫자는 선발 횟수이며 부상·징계는 미반영입니다.`
-      : `Based on ${recent.length} recorded league/cup XIs. Numbers show starts; injuries and suspensions are not included.`;
+      ? `리그·컵 최근 선발 기록 ${recent.length}경기 기준. 숫자는 선발 횟수이며 확인된 부상은 반영, 징계는 미반영입니다.`
+      : `Based on ${recent.length} recorded league/cup XIs. Numbers show starts; confirmed injuries are included, suspensions are not.`;
     const updatedAt = official && (official.updatedAt || official.updatedAtLabel)
       ? String(official.updatedAtLabel || official.updatedAt)
       : '';
@@ -13910,6 +13910,9 @@
           badges.push(`<span class="squad-band squad-band-loan lbl" data-en="Loan" data-ko="임대" title="${loanTitle}">${isKorean ? '임대' : 'Loan'}</span>`);
         }
 
+        if (p.isInjured) {
+          badges.push(`<span class="squad-band lbl" style="background:var(--color-red)" data-en="Injured" data-ko="부상" title="${isKorean ? '부상' : 'Injured'}">${isKorean ? '부상' : 'Injured'}</span>`);
+        }
         card.innerHTML = playerCardInnerHtml({
           number: hasNumber ? p.number : null, pos: p.position,
           nameKo: p.nameKo, nameEn: p.nameEn, faceSrc: p.photoSrc,
@@ -14046,6 +14049,9 @@
     if (p.isLoan) {
       const club = isKorean ? (p.loanClubKo || '') : (p.loanClubEn || '');
       tags.push(`<span class="sqt-tag sqt-tag-loan">${isKorean ? '임대' : 'Loan'}${club ? ' · ' + club : ''}</span>`);
+    }
+    if (p.isInjured) {
+      tags.push(`<span class="sqt-tag" style="background:var(--color-red)">${isKorean ? '부상' : 'Injured'}</span>`);
     }
     if (p.nationalBadge) {
       tags.push(`<span class="sqt-tag sqt-tag-nat">${isKorean ? p.nationalBadge.labelKo : p.nationalBadge.labelEn}</span>`);
@@ -22225,7 +22231,7 @@
       return '<span class="dpp-form-item '+(won?'is-win':lost?'is-loss':'is-draw')+'" title="'+esc((h.opponentKo || h.opponentEn || '')+' '+(h.result || ''))+'"><b>'+t(won?'승':lost?'패':draw?'무':'–',won?'W':lost?'L':draw?'D':'–')+'</b><small>'+esc(h.date ? h.date.slice(5) : h.weekNum ? String(h.weekNum) : '')+'</small></span>';
     }).join('')+'</div><p class="dpp-note">'+t('등록된 최근 출전 기준','Latest recorded appearances')+'</p>' : '<p class="dpp-empty">'+t('등록된 출전 기록이 없어요.','No recorded appearances.')+'</p>';
     root.innerHTML = '<div class="dpp-crumb"><button type="button" data-dpp-back>‹ '+t('뒤로가기','Back')+'</button><span>'+esc(clubName)+' / '+t('선수 프로필','Player profile')+'</span><button type="button" class="dpp-share" data-dpp-share>'+t('공유','Share')+'</button></div>'+
-      '<header class="dpp-hero"><div class="dpp-hero-number" aria-hidden="true">'+esc(hasNumber?String(p.number):'')+'</div><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc || 'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+esc(hasNumber?String(p.number):empty)+' <span>|</span> '+esc(p.position || empty)+'</div><h2 id="dpp-player-name">'+esc(p.nameEn || profileName)+'</h2>'+(isKorean&&p.nameKo?'<p class="dpp-korean-name">'+esc(p.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>'+esc(positionName)+'</span>'+(p.isCaptain?'<span>'+t('주장','Captain')+'</span>':'')+(p.isLoan?'<span>'+t('임대','On loan')+'</span>':'')+(special?'<span>'+esc(t(special.ko,special.en))+'</span>':'')+(p.nationalBadge?'<span>'+esc(t(p.nationalBadge.labelKo,p.nationalBadge.labelEn))+'</span>':'')+'</div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img id="dpp-player-photo" alt="'+esc(profileName)+'" hidden></div></header>'+
+      '<header class="dpp-hero"><div class="dpp-hero-number" aria-hidden="true">'+esc(hasNumber?String(p.number):'')+'</div><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc || 'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+esc(hasNumber?String(p.number):empty)+' <span>|</span> '+esc(p.position || empty)+'</div><h2 id="dpp-player-name">'+esc(p.nameEn || profileName)+'</h2>'+(isKorean&&p.nameKo?'<p class="dpp-korean-name">'+esc(p.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>'+esc(positionName)+'</span>'+(p.isCaptain?'<span>'+t('주장','Captain')+'</span>':'')+(p.isLoan?'<span>'+t('임대','On loan')+'</span>':'')+(p.isInjured?'<span>'+t('부상','Injured')+'</span>':'')+(special?'<span>'+esc(t(special.ko,special.en))+'</span>':'')+(p.nationalBadge?'<span>'+esc(t(p.nationalBadge.labelKo,p.nationalBadge.labelEn))+'</span>':'')+'</div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img id="dpp-player-photo" alt="'+esc(profileName)+'" hidden></div></header>'+
       '<section class="dpp-season-card">'+seasonHeader+'<div class="dpp-stat-strip" aria-label="'+(past?t('지난 시즌 확인된 리그 기록','Recorded previous-season league stats'):(includeFriendlies?t('공식전 및 친선경기 핵심 기록','Official and friendly match stats'):t('공식 경기 핵심 기록','Official match stats')))+'">'+[[t('출전','Apps'),'appearances'],[t('선발','Starts'),'starts'],[t('득점','Goals'),'goals'],[t('도움','Assists'),'assists']].map(([label,key])=>'<div><span>'+label+'</span><strong>'+val(includeFriendlies?stats.total:stats.official,key)+'</strong></div>').join('')+'</div></section>'+
       '<div class="dpp-tabs" role="tablist" aria-label="'+t('선수 정보','Player information')+'">'+desktopPlayerTabs.map(key=>'<button id="dpp-tab-'+key+'" type="button" role="tab" data-dpp-tab="'+key+'" aria-controls="dpp-panel-'+key+'">'+labels[key]+'</button>').join('')+'</div>'+
       panel('overview','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 기록','Competition stats'),records)+card(past?t('최근 득점 경기','Recent scoring matches'):t('최근 경기','Recent matches'),matches(5))+'</div><div class="dpp-column">'+card(t('선수 정보','Player information'),info)+card(t('관련 뉴스','Related news'),'<div data-dpp-news="3">'+desktopPlayerNewsHtml(context,3)+'</div>')+card(t('이적 이력','Transfer history'),moveHtml)+'</div></div>')+
@@ -22612,7 +22618,7 @@
     document.getElementById('squadPlayerModalName').textContent = isKorean ? player.nameKo : player.nameEn;
     const posLabel = POSITION_LABEL[player.position] ? (isKorean ? POSITION_LABEL[player.position].ko : POSITION_LABEL[player.position].en) : player.position;
     const numTag = hasNumber ? `#${player.number}` : (isKorean ? '번호 미정' : 'No Number');
-    document.getElementById('squadPlayerModalPosTag').textContent = `${posLabel} · ${numTag}`;
+    document.getElementById('squadPlayerModalPosTag').textContent = `${posLabel} · ${numTag}${player.isInjured ? (isKorean ? ' · 부상' : ' · Injured') : ''}`;
 
     const captainTagEl = document.getElementById('squadPlayerModalCaptainTag');
     captainTagEl.style.display = player.isCaptain ? '' : 'none';
