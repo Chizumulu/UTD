@@ -40,7 +40,8 @@ export function providerConfig(env, now = Date.now()) {
     const dimensions = family==='gemini' && Object.hasOwn(proof,'tpd') ? {...maxima,tpd:Infinity} : maxima;
     const limits = Object.entries(dimensions).map(([key, max]) => [key, Math.min(max, proof[key])]);
     if (limits.some(([key, limit]) => !Number.isSafeInteger(proof[key]) || !Number.isSafeInteger(limit) || limit < 1)) return [];
-    return [[id,{id,model:editorialModels[id],key:keys[family],limits:Object.fromEntries(limits),expiresAt:expiry,
+    return [[id,{id,model:editorialModels[id],key:keys[family],limits:Object.fromEntries(limits),
+      expiresAt:family==='gemini'?Math.min(expiry,Date.parse(project.expiresAt)):expiry,
       measuredUsage:env.CHITEKO_EDITORIAL_MEASURED_USAGE==='true',
       ...(id === 'cloudflare' ? {account:env.CLOUDFLARE_ACCOUNT_ID} : {}),
       ...(family==='gemini'?{sharedLimits:Object.fromEntries(Object.entries(geminiSharedCaps).map(([k,max])=>[k,Math.min(max,shared[k])]))}:{})}]];
@@ -114,6 +115,26 @@ export function fitsFreeLimit(provider, records, units, now) {
   if(!provider.sharedLimits)return true;
   const shared=records.filter(row=>providerFamily(row.provider)==='gemini');
   return !shared.some(row=>row.at>now||row.sharedPauseUntil>now)&&fits(shared,provider.sharedLimits);
+}
+
+// With no new calls the rolling usage and project counters only decrease.
+// Reuse the reservation rules, including Pacific midnight and provider pauses.
+// The result is a scheduling hint only. Recheck the live ledger before sending.
+export function nextFreeLimitAt(provider,records,units,now){
+  const rows=records.filter(row=>row.provider===provider.id||
+    (provider.sharedLimits&&providerFamily(row.provider)===providerFamily(provider.id)));
+  const fits=at=>fitsFreeLimit(provider,rows,units,at);
+  if(fits(now))return now;
+  let lo=now,hi=now+25*3600000;
+  for(const row of rows)hi=Math.max(hi,row.at+25*3600000,row.pauseUntil??0,row.sharedPauseUntil??0);
+  hi=Math.min(hi,provider.expiresAt-1);
+  if(hi<=now||!fits(hi))return null;
+  while(hi-lo>1){
+    const mid=lo+Math.floor((hi-lo)/2);
+    if(fits(mid))hi=mid;
+    else lo=mid;
+  }
+  return hi;
 }
 
 const googleErrors = new Set(['INVALID_ARGUMENT','FAILED_PRECONDITION','UNAUTHENTICATED','PERMISSION_DENIED','NOT_FOUND',
