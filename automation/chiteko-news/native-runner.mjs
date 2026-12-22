@@ -1,8 +1,9 @@
+import {newsPriority,publicationOrder} from './editorial-priority.mjs';
 import {fingerprint} from './engine.mjs';
 import {fitsFreeLimit,generateDraft,editorialModels as models,providerFamily,reserveUnits} from './hybrid-providers.mjs';
 import {appendRevision,benchmarkCases,commitEditorialState,comparisonChoices,pruneEditorialState,
   reservedEditorialCall,stateOf} from './hybrid-runner.mjs';
-import {articleUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POLICY,NATIVE_VERSION,localNativeIssues,nativeDraftPrompt,
+import {articleUnits,repeatedUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POLICY,NATIVE_VERSION,localNativeIssues,nativeDraftPrompt,
   nativePlan,nativeQuality,repairPrompt,verifyNativeAudit} from './native-copy.mjs';
 import {measureCopy} from './hybrid-copy.mjs';
 
@@ -14,13 +15,7 @@ const MAX_PUBLICATION_CALLS=8, MAX_ARTICLES_PER_RUN=3, MAX_SCAN=12;
 const draftRepairReasons=new Set(['under-length','over-length','repeated-copy']);
 function draftQualityIssues(copy,reason){
   const body=articleUnits(copy).filter(unit=>unit.paragraph!==undefined);
-  const seen=new Set();
-  const repetitions=body.filter(unit=>{
-    const key=unit.text.normalize('NFKC').replace(/[\p{P}\s]/gu,'');
-    const repeated=seen.has(key);
-    seen.add(key);
-    return repeated;
-  });
+  const repetitions=repeatedUnits(body);
   const select=reason==='under-length'
     ? body.filter((unit,i)=>body[i+1]?.paragraph!==unit.paragraph)
     : [...body].sort((a,b)=>b.text.length-a.text.length);
@@ -119,7 +114,8 @@ function minimumRepairExpansion(task,plan){
 }
 function outputLimit(task,plan,id,publication=false){
   if(task.phase==='draft'||task.phase==='expand'){
-    const target=splitReport(plan)?Math.ceil(plan.maximum/2):plan.maximum;
+    const target=splitReport(plan)?Math.ceil(plan.maximum/2):
+      plan.type==='weekly-report'?Math.min(plan.maximum,plan.minimum+800):plan.maximum;
     return Math.min(id==='groq'?3500:6100,Math.max(850,Math.ceil(target*1.15)+300));
   }
   if(task.phase==='repair')return Math.min(2200,Math.max(550,repairBatch(task).length*300)+(publication?Math.ceil(minimumRepairExpansion(task,plan)*1.3):0));
@@ -338,6 +334,12 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
       (!['draft','expand'].includes(phase) || Object.keys(config).some(other=>independent(other,provider,task.writer))) &&
       (phase!=='repair'||Object.keys(config).some(other=>independent(other,provider,task.writer,...(task.writers??[]),...(task.editors??[])))));
     route=rankNativeRoutes(route,config,state.usage,clock());
+    if(publication){
+      const strikes=id=>task.calls.filter(c=>c.phase===phase&&c.provider===id&&
+        c.status==='invalid-response'&&(c.round??0)===(task.repairRound??0)&&
+        (c.batch??0)===(phase==='repair'?(task.repairPatch?.length??0):0)).length;
+      route.sort((a,b)=>strikes(a)-strikes(b));
+    }
     if(task.calls.length>=12){finishTask(task,phase+'-retry-budget-exhausted');break;}
     if(!route.length){
       if(clock()-(task.startedAt??clock())>=2*DAY)finishTask(task,phase+'-no-independent-route');
@@ -443,7 +445,7 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
 }
 
 export function nativeRewritePlan(ledger,{firstPublished={}}={}){
-  const list=ledger.articles.filter(e=>['active','archived'].includes(e.status));
+  const list=ledger.articles.filter(e=>e.article.type!=='column'&&['active','archived'].includes(e.status));
   return list.map(entry=>{
     const plan=nativePlan(entry,ledger.snapshot,{historical:true});
     const old=measureCopy(entry.hybrid?.baseline||entry.article.ko);
@@ -545,7 +547,7 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
   const at=next.stage.generatedAt;
   const now=clock();
   let state=stateOf(old), jobs=editorialState(state).jobs;
-  const work=next.ledger.articles.filter(entry=>!clubResultsOnly || (entry.article.club && ['result','transfer'].includes(entry.article.type))).map(entry=>{
+  const work=next.ledger.articles.filter(entry=>entry.article.type!=='column').filter(entry=>!clubResultsOnly || (entry.article.club && ['result','transfer'].includes(entry.article.type))).map(entry=>{
       const plan=nativePlan(entry,next.ledger.snapshot,{historical:entry.publishedAt!==at});
       // Keep the original evidence, identity and the existing acceptance checks.
       // Derive the same brief after a restart from the identical evidence.
@@ -558,18 +560,31 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
       }
       return {entry,plan};
     })
+    .map(row=>{
+      const previous=jobs[row.entry.id];
+      // One fresh attempt for a current story stranded on a pre-upgrade
+      // repair. Preserve the old job until the new task is actually selected.
+      const restart=row.plan&&newsPriority(row.entry,now)>=4&&previous&&
+        !previous.freshDraftV4&&previous.key===row.plan.key&&
+        ['repair','fallback'].includes(previous.phase)&&
+        previous.calls.filter(c=>c.phase==='repair'&&c.status==='invalid-response').length>=2;
+      return {...row,restart};
+    })
     .map(row=>({...row,boundaryRecovery:row.plan&&jobs[row.entry.id]?.key===row.plan.key&&
       jobs[row.entry.id]?.policy===NATIVE_POLICY?restoreMissingRepairBoundary(jobs[row.entry.id],row.plan):null}))
-    .filter(({entry,plan,boundaryRecovery})=>plan&&entry.hybrid?.edition!==NATIVE_VERSION&&
-      !(jobs[entry.id]?.key===plan.key&&jobs[entry.id]?.policy===NATIVE_POLICY&&
+    .filter(({entry,plan,boundaryRecovery,restart})=>plan&&entry.hybrid?.edition!==NATIVE_VERSION&&
+      (restart||!(jobs[entry.id]?.key===plan.key&&jobs[entry.id]?.policy===NATIVE_POLICY&&
         jobs[entry.id]?.reliability===RELIABILITY_VERSION&&
         (jobs[entry.id].phase==='published'||!boundaryRecovery&&jobs[entry.id].phase==='fallback'&&
-          (!jobs[entry.id].reopenAt||jobs[entry.id].reopenAt>now))));
+          (!jobs[entry.id].reopenAt||jobs[entry.id].reopenAt>now)))));
   const queues={publication:[],deterministic:[],correction:[],'independent-audit':[],writing:[]};
   const readyQueues=Object.fromEntries(Object.keys(queues).map(stage=>[stage,[]]));
   for(const row of work){
     const existing=jobs[row.entry.id];
-    row.task=row.boundaryRecovery??restorePublicationTask(existing,row.plan,now);
+    row.task=row.boundaryRecovery??(row.restart?{...makeTask(row.plan),freshDraftV4:true,
+      previousAttempt:{phase:existing.phase,reason:existing.reason??null,calls:existing.calls,original:existing.original??null}}:
+      restorePublicationTask(existing,row.plan,now));
+    if(!existing)row.task.freshDraftV4=true;
     const stage=queueStage(row.task.phase)??'writing';
     queues[stage].push(row);
     // After all routes have been inspected, respect the saved retry time.
@@ -611,20 +626,26 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
   const competingClubResult=existing.some(row=>priority(row)===2)||
     writing.some(row=>priority(row)===2);
   const isVideo=row=>row.entry.article.type==='video-update';
-  const ready=[...publication,...deterministic,...existing,...writing]
+  const ready=publicationOrder([...publication,...deterministic],existing,writing,now)
     .filter(row=>!competingClubResult||!isVideo(row)||['accepted','deterministic','reaudit'].includes(row.task.phase));
   if(ready.length<readyDepth)report({event:'chiteko-low-priority-deferred',videoJobs:readyDepth-ready.length});
+  const currentPending=work.filter(row=>newsPriority(row.entry,now)>0).length;
   let used=0, served=0, scanned=0, failed=0;
   const staged=[];
   for(const {entry,plan,task:plannedTask} of ready){
     if(scanned>=MAX_SCAN)break;
     if(!['accepted','deterministic'].includes(plannedTask.phase)&&(used>=MAX_PUBLICATION_CALLS||served>=MAX_ARTICLES_PER_RUN))continue;
+    // Do not burn a day's remaining allowance on archive work when live
+    // stories are waiting on a provider. Local verification still runs.
+    const archiveBlocked=!newsPriority(entry,now)&&currentPending>0;
+    if(archiveBlocked&&!['accepted','deterministic'].includes(plannedTask.phase))continue;
     scanned++;
     const task=jobs[entry.id]=plannedTask;
     task.queuedAt??=now;
     task.lastScannedAt=clock();
     const output=await execute({old:{...old,state:{...old.state,hybridEditorial:state}},store,config,plan,scope:'jobs',
-      id:entry.id,clock,generate,report,maxCalls:Math.min(prioritizeCompletions?2:MAX_CALLS_PER_RUN,MAX_PUBLICATION_CALLS-used),
+      id:entry.id,clock,generate,report,maxCalls:archiveBlocked||served>=MAX_ARTICLES_PER_RUN?0:
+        Math.min(prioritizeCompletions?2:MAX_CALLS_PER_RUN,MAX_PUBLICATION_CALLS-used),
       preparedArticles:next.ledger.articles});
     old=output.old;state=output.state;jobs=editorialState(state).jobs;
     used+=output.used;
@@ -673,7 +694,7 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
   }).length;
   const retryTimes=work.map(({entry,task})=>(jobs[entry.id]??task).wait?.retryAt).filter(at=>Number.isFinite(at)&&at>now);
   report({event:'chiteko-native-queue',retryAt:retryTimes.length?Math.min(...retryTimes):null,scanned,served,calls:used,staged:staged.length,failed,
-    remaining:work.length-staged.length-failed,deferred,ready:readyDepth,queueDepth,queueAgeMs});
+    remaining:work.length-staged.length-failed,deferred,ready:readyDepth,queueDepth,queueAgeMs,currentPending,archiveBacklog:work.length-currentPending});
   return old;
 }
 

@@ -58,6 +58,24 @@ export function matchBackground(event, context) {
       '같은 대회에서 두 팀이 앞서 맞붙은 날은 ' + last.date + '이다. 당시 스코어는 ' + name + ' 기준 ' + score + '였다.',
       'The clubs last met in this competition on ' + last.date + ', with a ' + score + ' scoreline from ' + en + '’s perspective.'));
   }
+  if (['faCup2627','mmbelwaCup'].includes(f.competition) && played(f) && f.result.winner && f.date && !blocks.length) {
+    // A verified earlier tie adds context without assuming who advances.
+    const winner=f[f.result.winner];
+    const matches=all.filter(x=>x.id!==f.id && x.competition===f.competition && played(x) &&
+      !x.cancelled && x.date && x.date<f.date && hasTeam(x,winner)).sort((a,b)=>a.date.localeCompare(b.date));
+    const prior=matches.at(-1);
+    if(prior && prior.date!==matches.at(-2)?.date){
+      const other=prior.home===winner?'away':'home';
+      const scores=other==='away'?prior.result.score:[...prior.result.score].reverse();
+      const pen=prior.result.pso;
+      const pso=pen&&(other==='away'?pen:[...pen].reverse()).join('-');
+      blocks.push(block('earlier-cup-tie',
+        particle(korean(f,f.result.winner),'은','는')+' 같은 대회에서 '+prior.date+' '+korean(prior,other)+'전 '+scores.join('-')+
+          (pso?'(승부차기 '+pso+')':'')+'의 성적을 기록했다.',
+        english(f,f.result.winner)+' also faced '+english(prior,other)+' on '+prior.date+' in this competition. The score was '+
+          scores.join('-')+(pso?' ('+pso+' on penalties)':'')+'.'));
+    }
+  }
   if (league && f.competition === 'league' && (f.club || context.editorial?.[f.id])) {
     const row = league.table.find(x => x.id === subject);
     const rival = league.table.find(x => x.id === (isPreview ? f[opposite] : league.table[row?.rank - 2]?.id));

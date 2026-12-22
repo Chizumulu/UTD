@@ -138,11 +138,18 @@ export function nativePlan(entry,snapshot,{historical=false}={}){
   if(facts.length<2)return null;
   const desired=target(article,source);
   const types=new Set(facts.map(row=>row.kind));
-  const contextCount=['head-to-head','recent-results','registered-next-fixtures','standings','promotion-model','lineup','goals']
+  const contextCount=['head-to-head','recent-results','registered-next-fixtures','standings','promotion-model','registered-lineup','registered-scorers','confirmed-advancement']
     .filter(kind=>types.has(kind)).length;
   const bounded=source?.result?.kind==='forfeit'||source?.postponed||source?.cancelled||['video','video-update','highlight'].includes(article.type);
-  const minimumForEvidence=bounded?Math.min(desired[0],contextCount>=3?650:350):
-    article.club&&source?.result?.kind==='score'&&contextCount>=5?Math.max(desired[0],1200):desired[0];
+  // A length target is not evidence. Use the actual number of verified
+  // fixtures or distinct sources of context for the lower bound.
+  const games=facts.find(f=>f.kind==='report-matches')?.data.matches.length??0;
+  const floor=article.type==='weekly-report'?180+90*games:
+    bounded?120+70*contextCount:
+    match(source)&&!article.club?90+70*contextCount:
+    match(source)&&source.result?450+90*contextCount:
+    match(source)?200+100*contextCount:desired[0];
+  const minimumForEvidence=Math.min(desired[0],floor);
   const available=facts.reduce((sum,f)=>sum+count(JSON.stringify(f.data)),0);
   const substantive=facts.filter(f=>!['story','fixture','recorded-context','calculated-and-reported-context'].includes(f.kind));
   const sparse=article.type==='schedule'&&!source?.cancelled&&!source?.postponed&&substantive.length===0;
@@ -203,7 +210,10 @@ export function nativeDraftPrompt(plan,{compact=false,partial=false,opening,feed
     opening?'새로운 비교·합계·라운드 흐름과 결론을 쓴다.':
       partial?'전반은 치주물루 결과와 흐름에 집중하고 리그 전체 분석과 결론은 후반에 남긴다.':
       plan.maximum<=400?'단신은 등록된 상태와 후속 정보만 1~2문단에 쓴다.':'',
-    '본문은 minimum~maximum자. 자료 없는 문장으로 분량을 채우지 않는다.',
+    plan.type==='weekly-report'?'주간 결산은 여러 경기의 결과와 미확정 현황을 비교한다. 개별 경기의 전적·승격 전망을 다시 나열하지 않는다.':
+      fixture?.kind==='score'?'결과와 확인된 득점이 중심이다. 같은 스코어와 과거 맞대결은 한 번만 쓴다.':
+      plan.type==='fixture'?'예정된 대진과 일시를 먼저 쓴다. 승자나 차기 대진은 추정하지 않는다.':'',
+    '본문은 minimum~maximum자. 분량은 근거가 허용하는 범위에서 정한다. 같은 사실을 바꿔 쓰지 않는다.',
     feedback?.reason==='over-length'?'핵심 사실을 남겨 최대 분량 안으로 줄인다.':
       feedback?.reason==='under-length'?'미사용 근거로 맥락을 보강한다.':
       feedback?'앞선 초안의 품질 결함을 바로잡는다.':''
@@ -214,6 +224,7 @@ export function nativeDraftPrompt(plan,{compact=false,partial=false,opening,feed
     facts=facts.filter(row=>row.required||relevant.has(row.kind));
   }
   return {system,data:JSON.stringify({...brief(plan),
+    desired:partial||opening?undefined:[plan.minimum,Math.min(plan.maximum,plan.minimum+350)],
     minimum:partial?Math.ceil(plan.minimum/2):opening?Math.max(400,plan.minimum-measureCopy(opening).characters+20):plan.minimum,
     maximum:partial?Math.ceil(plan.maximum/2):opening?plan.maximum-measureCopy(opening).characters:plan.maximum,
     facts,
@@ -277,7 +288,7 @@ const repairAdvice={
   'repeated-copy':'Replace the duplicated unit with distinct, relevant evidence or omit a redundant sentence.'
 };
 export function repairPrompt(copy,plan,issues,{minimumAdded=0}={}){
-  return {system:'교정 대상만 고친다. JSON {edits:[{id,text}]}. 지적된 ID 모두 한 번, 나머지 ID 금지. 제목은 유지하되 잘못된 사실을 고친다. 근거가 없는 부제나 본문 문장은 text:null로 삭제할 수 있다. 몰수 경기 설명을 과거 정상 경기 문장에 붙이지 않는다. 같은 수치를 단어만 바꿔 반복하지 않는다.',
+  return {system:'교정 대상만 고친다. JSON {edits:[{id,text}]}. 지적된 ID 모두 한 번, 나머지 ID 금지. 원문을 그대로 반환하면 실패다. 대상에 title이 있으면 제목을 반드시 고쳐 쓰고 삭제하지 않는다. 근거가 없는 부제나 본문 문장은 text:null로 삭제할 수 있다. 몰수 경기 설명을 과거 정상 경기 문장에 붙이지 않는다. 같은 수치를 단어만 바꿔 반복하지 않는다.',
     data:JSON.stringify({facts:compactDraftFacts(plan),bodyRange:[plan.minimum,plan.maximum],
       bodyCharacters:measureCopy(copy).characters,...(minimumAdded?{minimumAdded,expansion:'교정 대상 본문 문장을 모두 빼고 계산한 최소 분량이다. 이 묶음에서 교체하는 본문 문장들의 합이 minimumAdded자 이상이 되게 쓴다. 서로 다른 제공 근거로 채우고, 사실을 지어내거나 다른 문단을 반복하지 않는다.'}:{}),issues:issues.map(issue=>({...issue,advice:(issue.reasons??[issue.reason])
       .map(reason=>repairAdvice[reason]).filter(Boolean)})),units:articleUnits(copy)
@@ -374,6 +385,27 @@ function conflicts(value,bounds){
   return false;
 }
 
+// A repeated date, round and score alone can belong to two different
+// matches. Only combine that signal with an explicit same-pair reference.
+export function repeatedUnits(body){
+  const exact=new Set(),meetings=new Set();
+  return body.filter(unit=>{
+    const line=unit.text.normalize('NFKC');
+    const key=line.replace(/[\p{P}\s]/gu,'');
+    if(exact.has(key))return true;
+    exact.add(key);
+    if(!/(?:양팀|두팀)(?:의)?지난맞대결|(?:양팀|두팀)의지난\d+라운드맞대결/u.test(key))return false;
+    const date=key.match(/\d{4}년\d{1,2}월\d{1,2}일/u)?.[0];
+    const round=key.match(/\d+라운드/u)?.[0];
+    const scores=pairs(line);
+    if(!date||!round||scores.length!==1||digits(line).length!==6)return false;
+    const meeting=[unit.paragraph,date,round,...scores[0]].join('/');
+    if(meetings.has(meeting))return true;
+    meetings.add(meeting);
+    return false;
+  });
+}
+
 export function nativeQuality(raw,plan){
   if(!keys(raw,['title','subtitle','paragraphs'])||!safeText(raw.title)||count(raw.title)>160||
       (raw.subtitle!==''&&(!safeText(raw.subtitle)||count(raw.subtitle)>300))||
@@ -387,7 +419,7 @@ export function nativeQuality(raw,plan){
   if(quality.characters>plan.maximum)return {reason:'over-length',characters:quality.characters};
   const body=units.filter(unit=>unit.paragraph!==undefined);
   if(quality.near||quality.distinct!==raw.paragraphs.length||
-     new Set(body.map(unit=>unit.text.normalize('NFKC').replace(/[\p{P}\s]/gu,''))).size!==body.length)
+     repeatedUnits(body).length)
     return {reason:'repeated-copy',characters:quality.characters};
   if(quality.characters<plan.minimum)return {reason:'under-length',characters:quality.characters};
   return {copy:raw,quality:{...quality,belowTarget:quality.characters<plan.desired[0],

@@ -80,7 +80,7 @@ export async function runProduction(env=process.env){
   const releaseState=await store.read();
   const scanAge=Date.now()-Date.parse(releaseState.state.ledger.snapshot?.observedAt);
   const stage=releaseState.state.stage;
-  if(trigger.reason==='schedule-recovery'&&scanAge>=0&&scanAge<9*60000&&
+  if(['schedule-recovery','worker-recovery'].includes(trigger.reason)&&scanAge>=0&&scanAge<9*60000&&
    (!stage||stage.publication)&&!pendingPublication(releaseState.state)){
    writeLog({event:'chiteko-recovery-suppressed',reason:'recent-full-scan',sourceRunId:trigger.sourceRunId});
    return {status:'skipped'};
@@ -96,7 +96,7 @@ export async function runProduction(env=process.env){
     const approval=reviewedRouting(env,state);
     return approval?improveArticles({...args,config:providers,approval}):args.old;
    }:null;
-  const schedule=await inspectPublicationSchedule({token:cfg.readToken});
+  const schedule=await inspectPublicationSchedule({token:cfg.readToken,workerEnabled:true});
   console.log(JSON.stringify({event:'chiteko-schedule-health',...schedule}));
   if(['delayed','no-evidence','unavailable','failed'].includes(schedule.status))console.log('::warning::Chiteko scheduled execution evidence '+schedule.status);
   const instagram=!rollbackHybrid&&['shadow','publish'].includes(env.CHITEKO_INSTAGRAM_MODE)
@@ -139,6 +139,8 @@ export async function runProduction(env=process.env){
    :editorial?'not-scanned':native&&!rollbackHybrid?'routes-unavailable':'inactive';
   console.log(JSON.stringify({event:'chiteko-publication-outcome',...outcome,schedule:schedule.status,
    editorialStatus,usage,receiptHealth:outcome.status==='waiting-receipt'?pendingHealth:null}));
+  if(queue?.currentPending&&queue.staged===0&&(!queue.calls||queue.failed))
+   console.log('::warning::Current news is waiting for verified copy. Check chiteko-native-queue and provider diagnostics.');
   if(stalled)throw Error('Reserved publication has no verified public receipt after 30 minutes');
   if(outcome.status==='waiting-receipt')console.log('::warning::Chiteko publication reserved without a verified public receipt');
   const suiteKey=nativeSuiteResumeKey(trigger,env);

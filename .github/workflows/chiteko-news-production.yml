@@ -1,6 +1,8 @@
 name: Chiteko News production publication
 run-name: ${{ inputs.source == 'external' && github.actor == 'github-actions[bot]' && 'Chiteko external schedule' || 'Chiteko News production publication' }}
 on:
+  repository_dispatch:
+    types: [chiteko-news-tick]
   schedule:
     - cron: '5,15,25,35,45,55 * * * *'
   workflow_dispatch:
@@ -105,6 +107,9 @@ jobs:
           CHITEKO_EXTERNAL_TICK_ENABLED: ${{ vars.CHITEKO_EXTERNAL_TICK_ENABLED }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node automation/chiteko-news/run-production.mjs
+      - name: Confirm Worker publication cycle completed
+        if: github.event_name == 'repository_dispatch' && steps.publication.outputs.cycle_complete == 'true'
+        run: node -e "console.log('Worker publication cycle completed')"
       - name: Confirm external publication cycle completed
         if: inputs.source == 'external' && github.actor == 'github-actions[bot]' && steps.publication.outputs.cycle_complete == 'true'
         run: node -e "console.log('External publication cycle completed')"
