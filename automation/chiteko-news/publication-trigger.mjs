@@ -1,6 +1,7 @@
 // Validate GitHub-generated completion evidence before opening the private store.
 // A feed-only push can reconcile a receipt but can never create another public commit.
 import {readFileSync} from 'node:fs';
+import {checkNewsRecovery} from './worker-tick.mjs';
 import {inspectPublicationSchedule} from './schedule-monitor.mjs';
 const repo='Chizumulu/UTD',workflow='.github/workflows/deploy-pages.yml';
 const monitor='.github/workflows/chiteko-news-schedule-monitor.yml';
@@ -22,6 +23,8 @@ export async function publicationTrigger(env,{fetcher=fetch,readEvent=path=>JSON
   try{tick=readEvent(env.GITHUB_EVENT_PATH);}catch{return skip('invalid-event');}
   if(tick?.action!=='chiteko-news-tick'||tick.repository?.full_name!==repo||
      env.GITHUB_REPOSITORY!==repo||env.GITHUB_REF!=='refs/heads/main')return skip('untrusted-tick');
+  const decision=await checkNewsRecovery({token:env.GITHUB_TOKEN,runId:env.GITHUB_RUN_ID,fetcher,now});
+  if(decision!=='due')return skip('worker-recovery-'+decision);
   return {mode:'full',reason:'worker-recovery'};
  }
  if(event!=='workflow_run')return skip('unsupported-event');

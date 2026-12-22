@@ -66,7 +66,7 @@ export default {
 
   async scheduled(_event, env, ctx) {
     // Keep recovery independent of result scans and their health counters.
-    ctx.waitUntil(requestNewsRecovery(env).then(status => {
+    ctx.waitUntil(requestNewsRecovery(env,{now:_event?.scheduledTime??Date.now()}).then(status => {
       console.log(JSON.stringify({event:"chiteko_worker_recovery",status}));
     }));
     if (env.ADMIN_CENTER_ENABLED === "true") {
