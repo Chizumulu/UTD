@@ -347,8 +347,9 @@ try {
       }
     }
   }
-  // External-opponent cup preview: actual fixture, dedicated mobile and desktop check.
-  for(const width of [320,390,1440]){
+  // Replay the scheduled and postponed versions in isolated pages. The production
+  // fixture may change status again without removing either regression case.
+  for(const width of [320,390,1440])for(const postponed of [true,false]){
     const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'});
     // Match other fixed-clock browser cases: close real notices without animation timers.
     await watchNotices(page);
@@ -357,15 +358,26 @@ try {
     await page.goto(afterUrl,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>typeof openMatchCompareModal==='function');
     await dismiss(page);
-    await page.evaluate(()=>{
-      const cup=getCups().find(c=>c.id==='faCup2627');
+    await page.evaluate(postponed=>{
+      const cup=cupTournaments.find(c=>c.id==='faCup2627');
       const ri=cup.rounds.findIndex(r=>r.matches?.some(m=>m.id==='north-r2-4'));
       const mi=cup.rounds[ri].matches.findIndex(m=>m.id==='north-r2-4');
+      const matches=cup.rounds[ri].matches;
+      const {id,home,homeKo,away,awayKo,venueType}=matches[mi];
+      matches[mi]={id,home,homeKo,away,awayKo,venueType,date:'2026-12-27',time:'15:00',postponed};
       const f=matchCompareCupFixture(cup.id,ri,mi);
       openMatchCompareModal(f.home,f.homeKo,f.away,f.awayKo,null,null,{cupVenue:'neutral',cupFixture:f});
-    });
+    },postponed);
     await page.locator('#matchCenterCompareTab').click();
     const panel=page.locator('#matchCompareModal .cup-match-prediction');
+    if(postponed){
+      await page.locator('#matchCompareBody .mc-broadcast-board').waitFor({state:'attached'});
+      assert.equal(await page.locator('#matchCenterIdentity [data-match-status]').getAttribute('data-match-status'),'postponed');
+      assert.equal(await page.locator('#matchCenterIdentity .mc-info-times time').count(),0);
+      assert.equal(await panel.count(),0,'No advance forecast while the cup game is postponed');
+      await page.close();
+      continue;
+    }
     await panel.waitFor({state:'visible'});
     assert.equal(await panel.locator('.mc-ai-prob-label').count(),5);
     assert.deepEqual(await panel.locator('.mc-ai-prob-labels').evaluateAll(nodes=>nodes.map(n=>[...n.querySelectorAll('b')].reduce((s,x)=>s+Math.round(parseFloat(x.textContent)*10),0))),[1000,1000]);
