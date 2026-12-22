@@ -102,6 +102,9 @@ for(const isKorean of [true,false]){
  assert.equal((html.match(/class="cup-rd-l"/g)||[]).length,20);
  assert.ok(!html.includes('cup-rd-box is-empty'));
  assert.ok(html.includes(isKorean?'장소 미정':'Venue TBD'));
+ const postponed=structuredClone(fa);
+ postponed.rounds.at(-1).matches.at(-1).postponed=true;
+ assert.ok(bracket.render(postponed,new Map()).includes(isKorean?'연기':'Postponed'));
  const compact=(h,a)=>bracket.penalty({homeScore:0,awayScore:0,pso:h+':'+a},isKorean);
  assert.ok(html.includes(compact(5,3)),'Missing Karonga penalty result');
  assert.ok(html.includes(compact(2,4)),'Missing Blue Spot penalty result');
@@ -134,7 +137,7 @@ const helper=app.slice(app.indexOf('  function mmbelwaDisplayKickoff('),app.inde
 const known={nameEn:'Maganga Ground',nameKo:'마강가 그라운드'};
 const mine='Chizumulu United FC';
 const base={home:'Chintheche United FC',away:mine,date:'2026-12-06',venueEn:'Maganga Ground'};
-const originals=[base,{...base,time:'14:30'},{...base,home:'A FC',away:'B FC'},{...base,homeScore:1,awayScore:0},{...base,postponed:true},{...base,date:undefined},{...base,venueEn:'Unregistered Ground'},{...base,venueKo:'공식 표기'},{...base,venueEn:' MAGANGA  GROUND '},{...base,venueEn:'Old Ground'},{...base,winnerSide:'away'}];
+const originals=[base,{...base,time:'14:30'},{...base,home:'A FC',away:'B FC'},{...base,homeScore:1,awayScore:0},{...base,postponed:true,time:'15:00'},{...base,date:undefined},{...base,venueEn:'Unregistered Ground'},{...base,venueKo:'공식 표기'},{...base,venueEn:' MAGANGA  GROUND '},{...base,venueEn:'Old Ground'},{...base,winnerSide:'away'}];
 const display=vm.runInNewContext(helper+'\ngetDisplayCups()',{
  leagueData:[{venue:known,venueHistory:[{venue:{nameEn:'Old Ground',nameKo:'옛 그라운드'}}]}],
  getCups:()=>['faCup2627','mmbelwaCup'].map(id=>({id,rounds:[{labelEn:'Round 1',matches:originals}]})),
@@ -146,6 +149,7 @@ for(const cup of display){
  assert.equal(m[1].time,'14:30');
  assert.equal(m[2].time,cup.id==='mmbelwaCup'?'15:00':undefined);
  for(const i of [3,4,5,10])assert.equal(m[i].time,undefined);
+ assert.equal(m[4].date,undefined);assert.equal(originals[4].date,base.date);assert.equal(originals[4].time,'15:00');
  assert.equal(m[6].venueKo,'Unregistered Ground');assert.equal(m[7].venueKo,'공식 표기');
  assert.equal(m[8].venueKo,'마강가 그라운드');assert.equal(m[9].venueKo,'옛 그라운드');
  assert.equal(m[0].venueEn,'Maganga Ground');assert.equal(base.time,undefined);assert.equal(base.venueKo,undefined);

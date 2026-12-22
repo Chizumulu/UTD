@@ -929,7 +929,7 @@
           const finished = (m.homeScore != null && m.awayScore != null) || cupWinnerSide(m);
           const time = cup.id === 'mmbelwaCup' ? mmbelwaDisplayKickoff(cup.id, m) :
             m.time || (mine && m.date && !m.postponed && !finished ? '15:00' : m.time);
-          return { ...m, venueKo, time, ...(mine ? { venueType: 'neutral' } : {}) };
+          return { ...m, venueKo, time, ...(m.postponed ? { date: undefined, time: undefined } : {}), ...(mine ? { venueType: 'neutral' } : {}) };
         })
       }))
     }));
@@ -1434,7 +1434,7 @@
     const seoul = (typeof IS_SEOUL_TZ !== 'undefined') && IS_SEOUL_TZ;
 
     // 헤더: 라운드가 큰 제목, 날짜가 보조 글씨. 끝난 경기는 오른쪽 리본에 승/무/패
-    const sub = cupEsc(competition || (ko ? '컵대회' : 'Cup')) + (m.date ? ' · ' + dateLabel(m.date) : '');
+    const sub = cupEsc(competition || (ko ? '컵대회' : 'Cup')) + (m.date && !m.postponed ? ' · ' + dateLabel(m.date) : '');
     let resCls = '', resHtml = '';
     if (finished && (homeWin || awayWin || m.homeScore === m.awayScore)) {
       const myWin = (iAmHome && homeWin) || (!iAmHome && awayWin);
@@ -1452,6 +1452,8 @@
         cupPenaltyScoreHtml(m, ko, true, 'rmd-result-note');
     } else if (winner) {
       mid = '<span class="rmd-num' + (homeWin ? ' is-win' : ' is-lose') + '">' + (ko ? (homeWin ? '승' : '패') : (homeWin ? 'W' : 'L')) + '</span>' + matchStatusBadge('finished', 'rmd-status', ko) + '<span class="rmd-num' + (awayWin ? ' is-win' : ' is-lose') + '">' + (ko ? (awayWin ? '승' : '패') : (awayWin ? 'W' : 'L')) + '</span>';
+    } else if (m.postponed) {
+      mid = matchStatusBadge('postponed', 'rmd-status', ko);
     } else if (m.date) {
       mid = matchStatusBadge('upcoming', 'rmd-status', ko);
     } else {
@@ -1491,10 +1493,10 @@
     if (hasSc) btns += '<button type="button" class="rmd-toggle" aria-expanded="false"><span>' + (ko ? '득점' : 'Goals') + '</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
     if (hlUrl) btns += '<a class="rmd-act-btn rmd-act-hl" href="' + cupEsc(hlUrl) + '" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>' + (ko ? '하이라이트 보기' : 'Watch Highlights') + '</span></a>';
 
-    const timeHtml = m.time
+    const timeHtml = m.time && !m.postponed
       ? '<b class="rmd-t-cat">' + cupEsc(m.time) + '</b>' + (kst ? '<small class="rmd-t-kst">KST ' + kst.time + (kst.shifted ? ' <i>+1</i>' : '') + '</small>' : '')
       : '<b class="rmd-time-none">–</b>';
-    const venueTxt = venue ? cupEsc(venue) : (!m.date ? (ko ? '날짜·시간·장소 발표 대기' : 'Date, time and venue to be announced') : '');
+    const venueTxt = m.postponed ? (ko ? '새 일정 미정' : 'New date TBD') : venue ? cupEsc(venue) : (!m.date ? (ko ? '날짜·시간·장소 발표 대기' : 'Date, time and venue to be announced') : '');
 
     return '<section class="rmd-day rmd-cup-card' + resCls + '">' +
       '<div class="rmd-day-head"><span class="rmd-day-title">' + cupEsc(roundLbl) + '</span><span class="rmd-day-week">' + sub + '</span>' + resHtml + '</div>' +
@@ -1536,7 +1538,7 @@
       const state = !played && !winner ? 'next' : difference > 0 ? 'won' : difference < 0 ? 'lost' : 'played';
       const score = played ? (home ? `${m.homeScore}–${m.awayScore}` : `${m.awayScore}–${m.homeScore}`) : '';
       const round = planned.find(item => item.labelKo && item.labelKo === r.labelKo || item.labelEn && item.labelEn === r.labelEn) || r;
-      Object.assign(steps.get(roundKey(round)), { opponent, state, score, drawPending: !!m.drawPending, penalties: difference && homePens !== awayPens && m.homeScore === m.awayScore });
+      Object.assign(steps.get(roundKey(round)), { opponent, state, score, postponed: !!m.postponed, drawPending: !!m.drawPending, penalties: difference && homePens !== awayPens && m.homeScore === m.awayScore });
     }
     const roadmap = [...steps.values()];
     const lastKnown = roadmap.findLastIndex(step => step.state);
@@ -1555,7 +1557,7 @@
       if (ko && step.round.labelKo === '32강') return '본선 32강';
       return fullLabel(step);
     };
-    const status = step => step.drawPending ? (ko ? '진출 확정 · 대진 발표 대기' : 'Qualified · awaiting draw') : labels[step.state] || labels.waiting;
+    const status = step => step.postponed ? (ko ? '연기' : 'Postponed') : step.drawPending ? (ko ? '진출 확정 · 대진 발표 대기' : 'Qualified · awaiting draw') : labels[step.state] || labels.waiting;
     const result = step => status(step) + (step.score ? ' · ' + step.score : '') +
       (step.penalties ? (ko ? ' (승부차기)' : ' (pens)') : '');
     return `<section class="cup-progress">
@@ -1661,7 +1663,7 @@
     };
     const box=(m,x,cy,playoffLabel='')=>{
       const venue=ko?(m.venueKo||m.venueEn):(m.venueEn||m.venueKo);
-      const when=[m.date,m.time,cupKstLabel(m,ko)].filter(Boolean).join(' · ');
+      const when=m.postponed?(ko?'연기':'Postponed'):[m.date,m.time,cupKstLabel(m,ko)].filter(Boolean).join(' · ');
       const roundTwoWinner = r2.matches.includes(m) && cupWinnerSide(m);
       const label=playoffLabel||(m.drawPending?(ko?'2R 진출 확정':'Qualified for R2'):roundTwoWinner?(ko?'다음 라운드 진출':'Next round'):'Game '+gameNo(m));
       const meta=when||venue?'<div class="cup-br-meta"><span>'+cupEsc(when||(ko?'일정 미정':'Date TBD'))+'</span><span>'+cupEsc(venue||(ko?'장소 미정':'Venue TBD'))+'</span></div>':'<div class="cup-br-meta is-tbd"><span>'+(ko?'일정·장소 미정':'Date & venue TBD')+'</span></div>';
@@ -1738,8 +1740,8 @@
     // 일정·구장 영역. 첫 줄: 날짜·현지 시간(왼쪽) / KST 시간(오른쪽), 둘째 줄: 구장. 발표 전이면 '미정'으로 자리만 잡아 둡니다.
     const metaHtml = function (m) {
       const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
-      const when = [dateLabel(m), m.time ? cupEsc(m.time) : ''].filter(Boolean).join(' ');
-      const kst = kstLabel(m);
+      const when = m.postponed ? (ko ? '연기' : 'Postponed') : [dateLabel(m), m.time ? cupEsc(m.time) : ''].filter(Boolean).join(' ');
+      const kst = m.postponed ? '' : kstLabel(m);
       const penalty = cupPenaltyScoreHtml(m, ko);
       if (!when && !venue && !penalty) return '<div class="cup-br-meta is-tbd"><span>' + (ko ? '일정·장소 미정' : 'Date & venue TBD') + '</span></div>';
       return '<div class="cup-br-meta">' +
@@ -2151,8 +2153,9 @@
         rhtml += '<section class="cup-round' + (isMmbelwaDraw ? ' cup-mmbelwa-round' : '') + '"><h3 class="cup-round-title">' + cupEsc(ko ? (r.labelKo || r.labelEn) : (r.labelEn || r.labelKo)) + '</h3><div class="cup-match-list">';
         r.matches.forEach(function (m) {
           const played = m.homeScore != null && m.awayScore != null;
-          const mid = played
-            ? '<div class="cup-score">' + m.homeScore + ' : ' + m.awayScore + cupPenaltyScoreHtml(m, ko) + '</div>'
+          const mid = m.postponed
+            ? '<div class="cup-when">' + matchStatusBadge('postponed', '', ko) + '</div>'
+            : played ? '<div class="cup-score">' + m.homeScore + ' : ' + m.awayScore + cupPenaltyScoreHtml(m, ko) + '</div>'
             : cupWinnerSide(m) ? '<div class="cup-score">' + cupBracketScore(m, 'home') + ' : ' + cupBracketScore(m, 'away') + '<small>' + (ko ? '종료 · 스코어 미확인' : 'FT · Score unknown') + '</small></div>'
             : '<div class="cup-when">' + cupEsc(m.date || 'TBD') + (m.time ? '<br>' + cupEsc(m.time) + (cupKstLabel(m, ko) ? ' <span class="cup-when-sep">|</span> <span class="cup-when-kst">' + cupEsc(cupKstLabel(m, ko)) + '</span>' : '') : '') + '</div>';
           const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
@@ -7479,6 +7482,7 @@
       const oEn = iAmHome ? pm.away : pm.home, oKo = iAmHome ? pm.awayKo : pm.homeKo;
       const oTeam = leagueData.find(function (x) { return x.nameEn === oEn; });
       info.drawPending = !!pm.drawPending;
+      info.postponed = !!pm.postponed;
       info.stage = stageText({ ko: undated.r.labelKo, en: undated.r.labelEn }) || info.stage;
       info.opp = ko ? (oKo || (oTeam && oTeam.nameKo) || oEn) : oEn;
       info.tbd = true;
@@ -7509,7 +7513,7 @@
       ? `<span class="nmc-opp">${esc(info.opp)}</span>`
       : `<span class="nmc-main">${esc(info.main)}</span>`;
     const pill = info.dday ? `<i class="nmc-sep">|</i><span class="nmc-dday">${esc(info.dday)}</span>`
-      : info.tbd ? `<i class="nmc-sep">|</i><span class="nmc-dday is-tbd">${isKorean ? '미정' : 'TBD'}</span>` : '';
+      : info.tbd ? `<i class="nmc-sep">|</i><span class="nmc-dday is-tbd">${info.postponed ? (isKorean ? '연기' : 'Postponed') : (isKorean ? '미정' : 'TBD')}</span>` : '';
     const id = esc(cup.id);
     return `<div class="nmc-pc-item${isKorean ? '' : ' nmc-en'}" data-cup="${id}" role="button" tabindex="0" title="${esc(isKorean ? cup.nameKo : cup.nameEn)}" onclick="nmcOpenCup('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();nmcOpenCup('${id}')}">
         <div class="nmc-pc-head">${logoHtml}<i class="nmc-sep">|</i><b>${esc(info.chip)}</b></div>
@@ -7533,10 +7537,14 @@
   // The tournament may be underway between fixtures. Only nmcSyncCupLiveStates
   // can mark an individual match live, after matching its teams and kickoff.
   function nmcFixtureState(cup, next) {
-    return cup.status === 'finished' ? 'finished' : next ? 'upcoming' : 'date-pending';
+    if (cup.status === 'finished') return 'finished';
+    if (next) return 'upcoming';
+    const pending = nmcMyMatches(cup).find(({m}) => m.home && m.away && m.homeScore == null && m.awayScore == null && !cupWinnerSide(m) && (!m.date || m.postponed));
+    return pending?.m.postponed ? 'postponed' : 'date-pending';
   }
   function nmcFixtureLabel(cup, state, opponentKnown) {
     if (state === 'finished') return isKorean ? '종료' : 'Finished';
+    if (state === 'postponed') return isKorean ? '연기' : 'Postponed';
     if (state === 'date-pending') return opponentKnown
       ? (isKorean ? '날짜 미정' : 'Date TBD') : (isKorean ? '대진 대기' : 'Draw TBD');
     return nmcMobileStateLabel(cup, state, isKorean ? '경기 전' : 'Pre-match');
@@ -7705,7 +7713,7 @@
         const poItem = sched.find(function (x) { return /플레이오프|play-?off/i.test(String(x[1])) && !/추첨|draw|발표|announce/i.test(String(x[1])); }); // '지역 플레이오프' 경기 기간 줄 (추첨·발표 줄 제외)
         nextLabel = ko ? '다음 경기' : 'Next match';
         nextMain = 'vs ' + (ko ? (oKo || (oTeam && oTeam.nameKo) || oEn) : oEn);
-        nextSub = stage === 0 && poItem ? poItem[0].replace(/\s*[–-]\s*/, ' ~ ') : (ko ? '날짜 미정' : 'Date TBC');
+        nextSub = !pm.postponed && stage === 0 && poItem ? poItem[0].replace(/\s*[–-]\s*/, ' ~ ') : (ko ? '날짜 미정' : 'Date TBC');
       } else {
         nextLabel = ko ? '다음 일정' : 'Next date';
         nextMain = item ? item[1] : (ko ? '대진 발표 대기 중' : 'Awaiting fixtures');
