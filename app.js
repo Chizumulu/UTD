@@ -2775,15 +2775,29 @@
       const name = isKorean ? r.nameKo : r.nameEn;
       const shortName = name.split(" ")[0];
 
-      function barCell(pct, cls, impossibleLabel) {
+      // 예상 순서로 대상 팀을 정하고, 누적값 대신 같은 시뮬레이션의 개별 순위 빈도를 표시합니다.
+      const teamCount = projected.length;
+      const firstPlace = rank <= 5 ? 1 : rank > teamCount - 5 ? teamCount - 2 : 0;
+      const places = firstPlace && r.rankPcts?.length === teamCount
+        ? r.rankPcts.slice(firstPlace - 1, firstPlace + 2) : [];
+      const placeIds = places.map((_, i) => `pt-place-${rank}-${i}`);
+
+      function barCell(pct, cls, slot, impossibleLabel = '') {
         const width = impossibleLabel ? 0 : Math.max(pct, pct > 0 ? 3 : 0);
         const title = impossibleLabel || `${Math.round(pct * predictionCache.iterations / 100).toLocaleString()} / ${predictionCache.iterations.toLocaleString()}`;
-        return `
-          <div class="pt-prob-bar-wrap">
-            <div class="pt-prob-bar-fill ${cls}" style="width:${width}%;"></div>
-            <div class="pt-prob-bar-label" title="${title}">${seasonProbabilityLabel(pct, impossibleLabel)}</div>
-          </div>
-        `;
+        const bar = `<span class="pt-prob-bar-wrap">
+          <span class="pt-prob-bar-fill ${cls}" style="width:${width}%;"></span>
+          <span class="pt-prob-bar-label" title="${title}">${seasonProbabilityLabel(pct, impossibleLabel)}</span>
+        </span>`;
+        if (!places.length) return bar;
+        const toggle = cls === (firstPlace === 1 ? 'top3' : 'bottom3');
+        const place = firstPlace + slot;
+        const detail = `<span class="pt-place" id="${placeIds[slot]}" hidden>
+          <span>${isKorean ? place + '위' : '#' + place}</span>
+          <strong>${seasonProbabilityLabel(places[slot])}</strong>
+        </span>`;
+        return (toggle ? `<button type="button" class="pt-rank-toggle" aria-expanded="false"
+          aria-controls="${placeIds.join(' ')}">${bar}</button>` : bar) + detail;
       }
 
       // 모바일(≤600px)에서는 표가 카드형으로 바뀌므로, 각 칸에 위치 클래스와 라벨(data-label)을 달아둡니다.
@@ -2799,12 +2813,24 @@
           <span class="pt-team-name-full">${name}</span>
           <span class="pt-team-name-short">${shortName}</span>
         </td>
-        <td class="pt-prob-cell pt-c-champ" data-label="${lblChamp}">${barCell(r.promotePct, 'champ', promotion)}</td>
-        <td class="pt-prob-cell pt-c-top3" data-label="${lblTop3}">${barCell(r.top3Pct, 'top3')}</td>
-        <td class="pt-prob-cell pt-c-bot3" data-label="${lblBot3}">${barCell(r.relegatePct, 'bottom3', relegation)}</td>
+        <td class="pt-prob-cell pt-c-champ" data-label="${lblChamp}">${barCell(r.promotePct, 'champ', 0, promotion)}</td>
+        <td class="pt-prob-cell pt-c-top3" data-label="${lblTop3}">${barCell(r.top3Pct, 'top3', 1)}</td>
+        <td class="pt-prob-cell pt-c-bot3" data-label="${lblBot3}">${barCell(r.relegatePct, 'bottom3', 2, relegation)}</td>
         <td class="pt-c-avgrank">${r.avgFinalRank.toFixed(1)}</td>
         <td class="pt-pts-cell pt-c-pts">${r.avgFinalPts.toFixed(1)}${(typeof r.ptsP10 === 'number' && typeof r.ptsP90 === 'number') ? `<small class="pt-pts-range" title="${isKorean ? '시뮬레이션 결과의 80% 구간 (하위 10% ~ 상위 10% 제외)' : 'Middle 80% of simulated outcomes'}">${r.ptsP10}~${r.ptsP90}</small>` : ''}<small class="pt-avgrank-inline">${avgRankTxt}</small></td>
       `;
+      const toggle = tr.querySelector('.pt-rank-toggle');
+      if (toggle) {
+        const range = isKorean ? `${firstPlace}~${firstPlace + 2}위 개별 확률` : `Chances for places ${firstPlace}–${firstPlace + 2}`;
+        const total = toggle.querySelector('.pt-prob-bar-label').textContent;
+        toggle.setAttribute('aria-label', `${name} · ${toggle.parentElement.dataset.label} ${total} · ${range}`);
+        toggle.title = range;
+        toggle.addEventListener('click', () => {
+          const open = toggle.getAttribute('aria-expanded') !== 'true';
+          toggle.setAttribute('aria-expanded', String(open));
+          tr.querySelectorAll('.pt-place').forEach(el => { el.hidden = !open; });
+        });
+      }
       tbody.appendChild(tr);
     });
 

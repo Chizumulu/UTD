@@ -91,6 +91,45 @@ async function compare(page,root){
   return {elements:elems.length,changedElements,differenceCount:count,byProperty,differences,loaded:[...clubDetailCssReady].sort()};
  },{source,root});
 }
+// Exercise the shipped lazy-loaded view, with the same figures as the worker.
+async function checkRankDetails(page,profile,root){
+ const rows=page.locator('#predictTableBody tr');
+ if(await rows.count()!==15)throw Error('Expected 15 league predictions');
+ const buttons=rows.locator('.pt-rank-toggle');
+ if(await buttons.count()!==10||await rows.locator('.pt-place:visible').count())throw Error('Expected 10 collapsed rank controls');
+ await page.locator('#predictTable').screenshot({path:join(out,profile+'-prediction-closed.png')});
+ await page.evaluate(()=>{
+  const rows=[...document.querySelectorAll('#predictTableBody tr')];
+  for(const [i,row] of rows.entries()){
+   const btn=row.querySelector('.pt-rank-toggle');
+   const start=i<5?1:i>=10?13:0;
+   if(!start){
+    if(btn||row.querySelector('.pt-place'))throw Error('Middle team has detail controls');
+    continue;
+   }
+   if(!btn?.closest(i<5?'.pt-c-top3':'.pt-c-bot3')||btn.getAttribute('aria-expanded')!=='false')throw Error('Wrong control at '+(i+1));
+   const team=predictionCache.results.find(r=>r.nameEn===row.querySelector('.pt-team img').dataset.enName);
+   const details=btn.getAttribute('aria-controls').split(' ').map(id=>document.getElementById(id));
+   if(details.length!==3||!details.every(el=>row.contains(el)&&el.hidden))throw Error('Invalid rank targets');
+   btn.click();
+   if(btn.getAttribute('aria-expanded')!=='true')throw Error('Toggle did not expand');
+   for(const [j,el] of details.entries()){
+    const rank=start+j,pct=team.rankPcts[rank-1];
+    if(!el.getClientRects().length||el.firstElementChild.textContent!==(isKorean?rank+'위':'#'+rank)||
+       el.querySelector('strong').textContent!==leagueProbabilityText(pct,isKorean))throw Error('Wrong exact chance at '+(i+1)+' / '+rank);
+   }
+  }
+ });
+ if(await rows.locator('.pt-place:visible').count()!==30)throw Error('Rows must expand independently');
+ const expanded=await compare(page,root);
+ await page.locator('#predictTable').screenshot({path:join(out,profile+'-prediction-open.png')});
+ if(profile==='mobile')await page.setViewportSize({width:320,height:740});
+ const clipped=await rows.locator('.pt-place').evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.innerText));
+ if(clipped.length)throw Error('Clipped rank details: '+clipped.join(', '));
+ await buttons.first().press('Enter');
+ if(await rows.locator('.pt-place:visible').count()!==27||await buttons.first().getAttribute('aria-expanded')!=='false')throw Error('Keyboard collapse changed other rows');
+ return expanded;
+}
 try{
  for(const {p,c:[name,action,root,selector,kinds],slow} of runs){
   const label=(slow?'slow/':'')+p.name+'/'+name;
@@ -145,6 +184,7 @@ try{
     result.revisit=await compare(page,root);
     await page.screenshot({path:join(out,p.name+'-teamcompare-revisit.png')});
    }
+   if(name==='prediction')result.revisit=await checkRankDetails(page,p.name,root);
    const record={label,...result,requests,errors};
    results.push(record);
    console.log('Cold CSS '+(result.differenceCount?'DIFF':'PASS')+' '+label+' elements='+result.elements+' changed='+result.changedElements+' properties='+result.differenceCount+' loaded='+result.loaded.join(',')+(result.revisit?' revisit='+result.revisit.differenceCount:''));
