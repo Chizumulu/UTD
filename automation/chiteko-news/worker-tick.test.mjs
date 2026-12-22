@@ -25,7 +25,7 @@ test('late schedule requests the fixed event once even when the reply is lost an
  for(const lost of [true,false]){
   let posts=0,reads=0;
   const result=await requestNewsRecovery(env,{now,fetcher:async(url,options)=>{
-   assert.equal(options.redirect,'error');
+   assert.equal(options.redirect,'manual');
    if(options.method==='POST'){
     posts++;
     assert.equal(url,'https://api.github.com/repos/Chizumulu/UTD/dispatches');
@@ -39,6 +39,20 @@ test('late schedule requests the fixed event once even when the reply is lost an
    return Response.json({workflow_runs:[run(1,'workflow_run'),run(45)]});
   }});
   assert.deepEqual([result,reads,posts],[lost?'unavailable':'requested',1,1]);
+ }
+});
+
+test('the deployed runtime rejects redirected evidence and never forwards a dispatch',async()=>{
+ for(const stage of ['read','write']){
+  const requests=[];
+  const status=await requestNewsRecovery(env,{now,fetcher:async(url,options)=>{
+   requests.push({url,redirect:options.redirect});
+   if(stage==='write'&&options.method!=='POST')return Response.json({workflow_runs:[run(45)]});
+   return Response.redirect('https://example.invalid/never-follow',307);
+  }});
+  assert.equal(status,stage==='read'?'unavailable':'dispatch-failed');
+  assert.equal(requests.length,stage==='read'?1:2);
+  assert.ok(requests.every(r=>r.redirect==='manual'&&r.url.startsWith('https://api.github.com/repos/Chizumulu/UTD/')));
  }
 });
 

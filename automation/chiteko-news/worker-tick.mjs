@@ -10,9 +10,11 @@ export async function requestNewsRecovery(env,{fetcher=fetch,now=Date.now()}={})
  if(busy)return 'busy';
  busy=true;
  try{
+  // Keep the deployed Worker's compatibility date. Manual redirects
+  // return the 3xx to us without forwarding the request or token.
   const headers={accept:'application/vnd.github+json','user-agent':'UTD-news-recovery'};
   const response=await fetcher(api+'/actions/workflows/chiteko-news-production.yml/runs?branch=main&per_page=30',
-   {headers,redirect:'error',signal:AbortSignal.timeout(8000),cache:'no-store'});
+   {headers,redirect:'manual',signal:AbortSignal.timeout(8000),cache:'no-store'});
   if(!response.ok)return 'unavailable';
   const runs=(await response.json())?.workflow_runs;
   if(!Array.isArray(runs)||!runs.length||runs.some(r=>r.head_branch!=='main'||!r.status||
@@ -26,7 +28,7 @@ export async function requestNewsRecovery(env,{fetcher=fetch,now=Date.now()}={})
   if(ticks[0]?.conclusion==='skipped'&&age(ticks[0])<60*minute)return 'paused';
   if(ticks.length>=3&&ticks.slice(0,3).every(r=>r.conclusion!=='success'&&age(r)<90*minute))return 'backoff';
   // Never retry a POST with an unknown outcome. The next Cron checks GitHub again.
-  const sent=await fetcher(api+'/dispatches',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
+  const sent=await fetcher(api+'/dispatches',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),
    headers:{...headers,'content-type':'application/json',authorization:'Bearer '+env.GITHUB_TOKEN},
    body:JSON.stringify({event_type:'chiteko-news-tick'})});
   return sent.status===204?'requested':'dispatch-failed';
