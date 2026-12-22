@@ -96,7 +96,10 @@ try{
   const label=(slow?'slow/':'')+p.name+'/'+name;
   const context=await browser.newContext({viewport:{width:p.width,height:p.height},colorScheme:p.theme,reducedMotion:'reduce',serviceWorkers:'block'});
   const page=await context.newPage(),errors=[],requests=[];
-  page.on('pageerror',e=>errors.push(e.message));
+  page.on('pageerror',e=>{
+   errors.push(e.message);
+   console.error('Cold CSS page error '+label+' '+JSON.stringify((e.stack||e.message).slice(0,1200)));
+  });
   page.on('request',r=>{if(/\/(?:feature-[a-z]+|club-(?:analysis|other|sponsors))\.css\?/.test(r.url()))requests.push(r.url())});
   try{
    await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());

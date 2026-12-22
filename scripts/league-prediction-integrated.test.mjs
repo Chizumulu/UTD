@@ -93,14 +93,15 @@ const cupEvidence = vm.runInContext(`(() => {
   const league=get('Mafu Stars FC');
   const reverse=predictCupMatchWithFriendlyEvidence(opponent,own,true,'2026-12-27',cutoff);
   const fixture={id:'audit-cup-result',home:own,away:opponent,date:'2026-12-14',homeScore:2,awayScore:2,pso:'5:4'};
-  const cup={id:'audit-cup-engine',rounds:[{matches:[fixture,{...fixture},
+  const duplicate={...fixture};
+  const cup={id:'audit-cup-engine',rounds:[{matches:[fixture,duplicate,
     {...fixture,id:'forfeit',date:'2026-12-13',homeScore:99,awayScore:0,forfeit:true},
     {...fixture,id:'future',date:'2026-12-16',homeScore:99,awayScore:0},
     {...fixture,id:'cancelled',date:'2026-12-12',homeScore:99,awayScore:0,cancelled:true},
     {...fixture,id:'unknown-score',date:'2026-12-11',homeScore:99,awayScore:0,winnerSide:'home',winnerSource:'score unknown'}]}]};
   cupTournaments.push(cup);
   const changed=get();
-  fixture.pso='4:5'; cup.rounds[0].matches[1].pso='4:5';
+  fixture.pso='4:5'; duplicate.pso='4:5';
   const otherPK=get();
   cupTournaments.pop();
   const sum=p=>Math.abs(p.homeWinPct+p.drawPct+p.awayWinPct-100)<1e-8 && Math.abs(p.firstAdvancePct+p.secondAdvancePct-100)<1e-8;
@@ -154,7 +155,7 @@ console.log('CUP_PREDICTION_ENGINE '+JSON.stringify(cupEvidence));
   assert.equal(timeline.played,timeline.actual);
   assert.deepEqual(Array.from(timeline.title),[1,3,4]);
   assert.deepEqual(JSON.parse(JSON.stringify(timeline.rank)),[[1,1,1],[3,2,2],[4,3,3]]);
-  assert.deepEqual(JSON.parse(JSON.stringify(timeline.calls)),[[25,1],[4000,2],[4000,3]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(timeline.calls)),[[25,1],[10000,2],[10000,3]]);
 }
 
 // Exercise the actual returning-visitor forecast and alert code without browser storage.
@@ -201,3 +202,46 @@ console.log('CUP_PREDICTION_ENGINE '+JSON.stringify(cupEvidence));
   assert.equal(alert.item.read,true);
   assert.equal(alert.removed,1);
 }
+
+// A scoreline alone is never an award, and future matches cannot enter past estimates.
+const projection = vm.runInContext(`(()=>{
+  const club='Chizumulu United FC', opponent='Raiply FC';
+  const game={homeEn:club,awayEn:opponent,homeScore:3,awayScore:0};
+  const other={...game,homeEn:'Ekwendeni FC'};
+  const official=[game,{...game,forfeit:true},other,{...other,forfeit:true},{...other,homeScore:0,awayScore:3,forfeit:true}];
+  const ignored=['neutral','unknown','away'].map(venueType=>({...game,forfeit:true,venueType}));
+  ignored.push({...game,venueEn:'Masamba Asiyana Ground'}, {...game,haConfirmed:false}, {...game,competition:'faCup2627'},
+    {...game,cancelled:true});
+  // A postponed home fixture stays in the season but is not a completed observation.
+  const postponed={...game,postponed:true,forfeit:true};
+  const played=()=>({h:0,a:2});
+  const sample=(forced,u)=>islandScoreSampler(played,.23,forced,()=>u)();
+  const cup={...game,competition:'faCup2627',recordYear:2026,kickoffDate:'2026-12-10'};
+  const training=collectPredictionMatches();
+  const form=m=>computeSingleMatchStrengths(training,[m],true).teamHomeAway[club].recentFormSample;
+  const award=competition=>computeLeagueAwardedTrend([{...game,competition,forfeit:true}])[club];
+  const fixtures=generateRemainingFixtures([],[{round1:[game,{...other,venueType:'neutral'}]}]);
+  const h2h=competition=>computeHeadToHeadAdjustment(computeTeamHomeAwayStrengths(training),club,opponent,
+    {historyRows:[],rows:[{...cup,competition}],leagueProjection:true}).firstFactor;
+  return {rate:estimateIslandForfeitRate(official.concat(ignored,postponed)),pending:isIslandHomeMatch(postponed),empty:estimateIslandForfeitRate([]),
+    noAward:estimateIslandForfeitRate([game]),island:isIslandHomeMatch(game),elsewhere:ignored.some(isIslandHomeMatch),
+    away:isIslandHomeMatch({...game,homeEn:opponent,awayEn:club}),
+    registered:fixtures.find(f=>f.home.nameEn===club&&f.away.nameEn===opponent)?.islandHome,
+    draws:[null,'H','H2','H1','D','A','A1','A2'].map(p=>sample(p,.1).h),played:sample(null,.25).h,
+    cupKnown:form(cup),cupOutside:form({...cup,awayEn:'Example FC'}),awardRatio:award('mmbelwaCup')/award('league'),
+    h2hReduced:Math.abs(h2h('faCup2627')-1)<Math.abs(h2h('league')-1),
+    labels:[0,.01,.025,.099,.1,1.35].map(p=>leagueProbabilityText(recordedLeaguePercent(p),true)),
+    english:leagueProbabilityText(.025,false),iterations:LEAGUE_SIMULATION_ITERATIONS};
+})()`,ctx);
+assert.ok(Math.abs(projection.rate-(1+5/3)/7)<1e-10);
+assert.equal(projection.empty,0);
+assert.equal(projection.pending,true);
+assert.equal(projection.noAward,0);
+assert.ok(projection.island&&projection.registered&&!projection.elsewhere&&!projection.away);
+assert.deepEqual([...projection.draws],[3,3,3,0,0,0,0,0]);
+assert.equal(projection.played,0);
+for(const key of ['cupKnown','cupOutside','awardRatio'])assert.equal(projection[key],.25,key);
+assert.ok(projection.h2hReduced);
+assert.deepEqual([...projection.labels],['0.0%','0.1% 미만','0.1% 미만','0.1% 미만','0.1%','1.4%']);
+assert.equal(projection.english,'<0.1%');
+assert.equal(projection.iterations,10000);

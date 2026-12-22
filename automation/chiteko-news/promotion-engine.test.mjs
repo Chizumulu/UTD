@@ -92,7 +92,7 @@ test('the public forecast and accepted news agree, including same-day cups and a
  const engine=localPromotionEngines();
  const site=()=>vm.runInContext("runMonteCarloSimulation().results.find(t=>t.nameEn===CLUB).promotePct",box);
  const baseline=engine.simulate(accepted,teams);
- assert.equal(baseline.iterations,4000);
+ assert.equal(baseline.iterations,10000);
  assert.equal(baseline.rawPct,site());
  const last=accepted.facts.find(f=>f.competition==='league'&&f.date===latest&&f.result);
  const control={...accepted,facts:accepted.facts.map(f=>f.id===last.id?{...f,result:null}:f)};
@@ -102,4 +102,11 @@ test('the public forecast and accepted news agree, including same-day cups and a
    if(m.fixtureId===id){delete m.homeScore;delete m.awayScore;}
   }`,box);
  assert.equal(engine.simulate(control,teams).rawPct,site());
+});
+
+test('a positive rare event is distinct from a zero sample in both languages',()=>{
+ const impact={before:2,after:.01,safeAfter:null,easyAfter:null};
+ assert.match(promotionCopy(impact,true)[0],/0\.1% 미만이었다/);
+ assert.match(promotionCopy(impact,false)[0],/less than 0\.1%/);
+ assert.match(promotionCopy({...impact,after:0},true)[0],/0\.0%/);
 });

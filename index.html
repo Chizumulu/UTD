@@ -35,8 +35,8 @@
 <script>
   window.ASSET_VERSIONS = {
     style: '094',
-    data: '031',
-    app: '109',
+    data: '032',
+    app: '110',
     chitekoNews: '075',
     report: '003',
     archive: '200',
@@ -1871,7 +1871,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </section>
     <div class="predict-intro">
       <div class="predict-intro-row">
-        <span class="predict-intro-lead lbl" data-en="We simulate the remaining fixtures using the latest results. Chiteko News estimates are calculated separately at publication and may differ." data-ko="최신 리그 기록으로 남은 경기를 수천 번 시뮬레이션해요. 치테코 뉴스는 기사 작성 시점에 별도로 계산해 승격 확률이 다를 수 있어요.">최신 리그 기록으로 남은 경기를 수천 번 시뮬레이션해요. 치테코 뉴스는 기사 작성 시점에 별도로 계산해 승격 확률이 다를 수 있어요.</span>
+        <span class="predict-intro-lead lbl" data-en="We simulate the remaining league fixtures. Chiteko News uses the results available when each story is written." data-ko="잔여 리그 경기의 승격 전망을 계산해요. 치테코 뉴스는 기사 작성 시점의 기록을 사용해요.">잔여 리그 경기의 승격 전망을 계산해요. 치테코 뉴스는 기사 작성 시점의 기록을 사용해요.</span>
         <button class="predict-refresh-btn lbl" id="predictRefreshBtn" data-en="Re-run Simulation" data-ko="시뮬레이션 다시 돌리기" onclick="renderPredictions(true)">시뮬레이션 다시 돌리기</button>
       </div>
       <div class="predict-meta">
@@ -1880,8 +1880,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
       <details class="predict-howto">
         <summary class="lbl" data-en="How it's calculated" data-ko="계산 방법 보기">계산 방법 보기</summary>
-        <p class="lbl" data-en="The model simulates each remaining match thousands of times using team attack and defense ratings and venue effects. The league rules determine the promotion and relegation places." data-ko="팀별 공격·수비 지수와 경기 장소를 반영해 남은 경기를 수천 번 시뮬레이션해요. 승격·강등 순위는 리그 설정을 따릅니다.">팀별 공격·수비 지수와 경기 장소를 반영해 남은 경기를 수천 번 시뮬레이션해요. 승격·강등 순위는 리그 설정을 따릅니다.</p>
-        <p class="lbl" data-en="Estimated probabilities are rounded to one decimal place. Promotion and relegation are marked impossible when the standings and remaining matches rule them out." data-ko="예측 확률은 소수점 한 자리로 표시해요. 현재 순위와 남은 경기로 승격이나 강등이 불가능하다고 확인되면 별도로 표시해요.">예측 확률은 소수점 한 자리로 표시해요. 현재 순위와 남은 경기로 승격이나 강등이 불가능하다고 확인되면 별도로 표시해요.</p>
+        <p class="lbl" data-en="We simulate the rest of the season 10,000 times using team strength and venue. Cup results carry 25% of league weight for recent form and head-to-head records. At Chiteko, we estimate the chance of a 3–0 home walkover from Chizumulu’s home record, adding five matches at the other teams’ home walkover rate." data-ko="팀 전력과 경기 장소를 반영해 남은 시즌을 1만 번 계산해요. 최근 경기와 상대 전적에서 컵 기록은 리그 경기의 25%로 반영해요. 치유의 치테코 홈경기에는 이번 시즌 홈 몰수승 비율에 다른 팀의 홈 몰수승 비율을 5경기분 더해 추정한 가능성을 적용해요. 모의 몰수승은 3대0으로 계산해요.">팀 전력과 경기 장소를 반영해 남은 시즌을 1만 번 계산해요. 최근 경기와 상대 전적에서 컵 기록은 리그 경기의 25%로 반영해요. 치유의 치테코 홈경기에는 이번 시즌 홈 몰수승 비율에 다른 팀의 홈 몰수승 비율을 5경기분 더해 추정한 가능성을 적용해요. 모의 몰수승은 3대0으로 계산해요.</p>
+        <p class="lbl" data-en="Positive chances below 0.1% are shown as less than 0.1%. A value of 0.0% means no occurrences in the simulations. Mathematically impossible promotion or relegation is marked separately." data-ko="0보다 크고 0.1%보다 낮은 확률은 ‘0.1% 미만’으로 표시해요. 0.0%는 모의실험에서 한 번도 나오지 않은 경우예요. 남은 경기로 승격이나 강등이 불가능하면 따로 표시해요.">0보다 크고 0.1%보다 낮은 확률은 ‘0.1% 미만’으로 표시해요. 0.0%는 모의실험에서 한 번도 나오지 않은 경우예요. 남은 경기로 승격이나 강등이 불가능하면 따로 표시해요.</p>
       </details>
     </div>
   <div class="predict-table-wrap">
@@ -2799,13 +2799,13 @@ document.addEventListener('DOMContentLoaded',function () {
  function describeBefore(e){
   if(e.beforeSig==null||e.kind==='news')return '';
   try{
-   if(e.kind==='prediction')return Number(e.beforeSig).toFixed(1)+'%';
+   if(e.kind==='prediction')return leagueProbabilityText(Number(e.beforeSig),lang()==='ko');
    if(e.kind==='standings'){const [rank,pts]=JSON.parse(e.beforeSig);return tr(rank+'위 · 승점 '+pts+'점','#'+rank+' · '+pts+' pts');}
    if(e.kind==='scorer')return tr(e.beforeSig+'골',e.beforeSig+' goals');
    if(['fixture','result'].includes(e.kind)){const [date,time,postponed,cancelled,h,a,w,f]=JSON.parse(e.beforeSig);if(Number.isFinite(h)&&Number.isFinite(a))return h+':'+a+(f?tr(' · 몰수',' · Forfeit'):'');if(postponed)return tr('연기','Postponed');if(cancelled)return tr('취소','Cancelled');if(w)return tr('승패 확정','Result confirmed');return [date,time].filter(Boolean).join(' ')||tr('일정 미정','Date TBA');}
   }catch{}return '';
  }
- const forecastKey='utd:forecast-return:v2'; // 난수 엔진 변경 전 예측값과 직접 비교하지 않음
+ const forecastKey='utd:forecast-return:v3'; // 모형 변경 전후 수치를 경기 결과에 의한 변화로 표시하지 않습니다.
  let forecast=null,forecastChange=null,forecastRef=null;
  try{const stored=JSON.parse(localStorage.getItem(forecastKey)||'null');forecast=stored?.forecast||null;forecastChange=stored?.change||null;}catch{}
  function forecastContext(fixtures){
@@ -2829,7 +2829,7 @@ document.addEventListener('DOMContentLoaded',function () {
    const context=forecastContext(fixtures);
    if(!Object.keys(context).length)return;
    const info=getMyRankedTeam(),old=forecast;
-   const fresh={pct:Number(p.promotePct.toFixed(1)),context,includesCups:true,rank:info?.rank,pts:info?.team?.pts};
+   const fresh={pct:recordedLeaguePercent(p.promotePct),context,includesCups:true,rank:info?.rank,pts:info?.team?.pts};
    const fingerprint=ctx=>JSON.stringify(Object.entries(ctx).map(([id,e])=>[id,e.sig]));
    // 기존 방문자의 첫 갱신에서 예전 컵 전 경기가 새 결과로 표시되지 않게 합니다.
    const migrating=old?.context&&!old.includesCups;
@@ -2864,7 +2864,7 @@ document.addEventListener('DOMContentLoaded',function () {
   const odds=make('div','ufc-odds');
   odds.setAttribute('aria-label',tr('승격 확률 변화','Promotion chance change'));
   const arrow=make('span','ufc-arrow','→');arrow.setAttribute('aria-hidden','true');
-  odds.append(make('span','ufc-before',change.before.toFixed(1)+'%'),arrow,make('strong','ufc-after',change.after.toFixed(1)+'%'),make('span','ufc-delta',(diff>0?'+':'')+diff.toFixed(1)+'%p'));
+  odds.append(make('span','ufc-before',leagueProbabilityText(change.before,lang()==='ko')),arrow,make('strong','ufc-after',leagueProbabilityText(change.after,lang()==='ko')),make('span','ufc-delta',(diff>0?'+':'')+diff.toFixed(1)+'%p'));
   const stats=make('div','ufc-stats');
   const addStat=(label,value)=>{const item=make('div','ufc-stat');item.append(make('span','ufc-stat-label',label),make('strong','',value));stats.append(item);};
   if([change.rankBefore,change.rankAfter].every(Number.isFinite))addStat(tr('현재 순위','Current rank'),change.rankBefore===change.rankAfter?tr(change.rankAfter+'위 유지','#'+change.rankAfter+' unchanged'):tr(change.rankBefore+'위 → '+change.rankAfter+'위','#'+change.rankBefore+' → #'+change.rankAfter));
@@ -2897,7 +2897,7 @@ document.addEventListener('DOMContentLoaded',function () {
   try{const fixtures=snapshotFixtures();if(Object.keys(fixtures).length){ingest('fixtures',fixtures);updateForecast(fixtures);}}catch{}
   try{const info=getMyRankedTeam();if(info&&Number.isFinite(info.team.pts)&&Number.isInteger(info.rank)){const id='standings:our-club';ingest('standings',{[id]:{id,sig:JSON.stringify([info.rank,info.team.pts]),ko:'치주물루 '+info.rank+'위 · 승점 '+info.team.pts+'점',en:'Chizumulu #'+info.rank+' · '+info.team.pts+' pts',kind:'standings',target:'standings',priority:90}});}}catch{}
   try{const rows=topScorersData.filter(p=>isMyTeamName(p.teamEn,p.teamKo));const entries={};for(const p of rows){const goals=p.goals;if(!Number.isFinite(goals)||!p.key)continue;const id='scorer:'+p.key;entries[id]={id,sig:String(goals),ko:(p.nameKo||p.nameEn)+' · '+goals+'골',en:p.nameEn+' · '+goals+' goals',kind:'scorer',target:'scorers',priority:55};}if(Object.keys(entries).length)ingest('scorers',entries);}catch{}
-  try{const p=typeof predictionCache!=='undefined'&&predictionCache?.results?.find(x=>isMyTeamName(x.nameEn,x.nameKo));if(p&&Number.isFinite(p.promotePct)&&p.promotePct>=0&&p.promotePct<=100){const id='prediction:our-club',value=p.promotePct.toFixed(1);ingest('prediction',{[id]:{id,sig:value,ko:'치주물루 승격 확률 '+value+'%',en:'Chizumulu promotion chance '+value+'%',kind:'prediction',target:'predict',priority:85}});}}catch{}
+  try{const p=typeof predictionCache!=='undefined'&&predictionCache?.results?.find(x=>isMyTeamName(x.nameEn,x.nameKo));if(p&&Number.isFinite(p.promotePct)&&p.promotePct>=0&&p.promotePct<=100){const id='prediction:our-club',value=String(recordedLeaguePercent(p.promotePct));ingest('prediction',{[id]:{id,sig:value,ko:'치주물루 승격 확률 '+leagueProbabilityText(p.promotePct,true),en:'Chizumulu promotion chance '+leagueProbabilityText(p.promotePct,false),kind:'prediction',target:'predict',priority:85}});}}catch{}
   try{const feed=readChitekoFeed();if(feed&&!feed.preview){
    const entries={};
    for(const a of [...feed.articles,...feed.archive]){

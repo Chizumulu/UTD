@@ -2480,7 +2480,7 @@
   let predictionRunning = false;
 
   // ===== 경기 예측 / 몬테카를로 시뮬레이션 (Match Projections) =====
-  // 4000회 몬테카를로 시뮬레이션 + Dixon-Coles ρ 추정 같은 무거운 수학 연산은
+  // 리그 몬테카를로 시뮬레이션 + Dixon-Coles ρ 추정 같은 무거운 수학 연산은
   // predict-worker.js(Web Worker) 안에서 돌립니다. data.js는 DOM/window를 전혀
   // 건드리지 않는 순수 계산 + 데이터라서 워커 스레드에서도 그대로 재사용할 수 있습니다.
   // 워커는 한 번만 띄워서 재사용하고(새로고침 버튼을 눌러도 매번 새로 만들지 않음),
@@ -2669,7 +2669,7 @@
   }
 
   function seasonProbabilityLabel(pct, impossibleLabel = '') {
-    return impossibleLabel || pct.toFixed(1) + '%';
+    return impossibleLabel || leagueProbabilityText(pct, isKorean);
   }
 
   function seasonRaceLabels(limits, teamEn) {
@@ -2990,14 +2990,14 @@
 
     const promo = me.promotePct;
     const barHtml = `
-      <div class="po-big">${promo.toFixed(1)}%</div>
+      <div class="po-big">${seasonProbabilityLabel(promo)}</div>
       <div class="po-bar"><div class="po-bar-fill" style="width:${Math.max(0, Math.min(100, promo)).toFixed(1)}%"></div></div>
-      <div class="po-bar-legend"><span class="po-yes">${isKorean ? '승격' : 'Promoted'} ${promo.toFixed(1)}%</span><span class="po-no">${isKorean ? '미승격' : 'Not promoted'} ${(100 - promo).toFixed(1)}%</span></div>`;
+      <div class="po-bar-legend"><span class="po-yes">${isKorean ? '승격' : 'Promoted'} ${seasonProbabilityLabel(promo)}</span><span class="po-no">${isKorean ? '미승격' : 'Not promoted'} ${seasonProbabilityLabel((100 - promo))}</span></div>`;
 
     const rowsHtml = shown.length ? shown.map(r => `
         <div class="po-row">
           <div class="po-record">${label(r)}<span>${isKorean ? `최종 ${myPts === null ? '' : myPts + r.pts}점` : `${myPts === null ? '' : myPts + r.pts} pts`}</span></div>
-          <div class="po-pct">${r.pct >= 99.95 ? '100' : (r.pct < 0.05 ? '0' : r.pct.toFixed(1))}%</div>
+          <div class="po-pct">${r.pct === 100 || r.pct === 0 ? r.pct + '%' : seasonProbabilityLabel(r.pct)}</div>
         </div>`).join('') : `<div class="po-empty">${isKorean ? '표본이 부족해 아직 보여줄 결과가 없어요.' : 'Not enough simulated outcomes to show yet.'}</div>`;
 
     host.innerHTML = `
@@ -3172,15 +3172,15 @@
       const d = fs.promotePct - fb.promotePct;
       const dTxt = Math.abs(d) < WHATIF_FLAT_PCT ? (isKorean ? '변화 없음' : 'no real change') : `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}%p`;
       headline = isKorean
-        ? `<strong>${name}</strong> 우승·승격 확률 ${fb.promotePct.toFixed(1)}% → <strong>${fs.promotePct.toFixed(1)}%</strong> (${dTxt})`
-        : `<strong>${name}</strong> title / promotion chance ${fb.promotePct.toFixed(1)}% → <strong>${fs.promotePct.toFixed(1)}%</strong> (${dTxt})`;
+        ? `<strong>${name}</strong> 우승·승격 확률 ${seasonProbabilityLabel(fb.promotePct)} → <strong>${seasonProbabilityLabel(fs.promotePct)}</strong> (${dTxt})`
+        : `<strong>${name}</strong> title / promotion chance ${seasonProbabilityLabel(fb.promotePct)} → <strong>${seasonProbabilityLabel(fs.promotePct)}</strong> (${dTxt})`;
       // 강등 확률이 의미 있는 크기(1% 이상)일 때만 한 줄 덧붙입니다.
       if (fs.relegatePct >= 1 || fb.relegatePct >= 1) {
         const dr = fs.relegatePct - fb.relegatePct;
         const drTxt = Math.abs(dr) < WHATIF_FLAT_PCT ? (isKorean ? '변화 없음' : 'no real change') : `${dr > 0 ? '+' : '−'}${Math.abs(dr).toFixed(1)}%p`;
         headline += isKorean
-          ? ` · 강등 확률 ${fb.relegatePct.toFixed(1)}% → <strong>${fs.relegatePct.toFixed(1)}%</strong> (${drTxt})`
-          : ` · relegation chance ${fb.relegatePct.toFixed(1)}% → <strong>${fs.relegatePct.toFixed(1)}%</strong> (${drTxt})`;
+          ? ` · 강등 확률 ${seasonProbabilityLabel(fb.relegatePct)} → <strong>${seasonProbabilityLabel(fs.relegatePct)}</strong> (${drTxt})`
+          : ` · relegation chance ${seasonProbabilityLabel(fb.relegatePct)} → <strong>${seasonProbabilityLabel(fs.relegatePct)}</strong> (${drTxt})`;
       }
     }
 
@@ -3189,7 +3189,7 @@
       const name = wiTeamName(r.nameEn);
       const shortName = name.split(' ')[0];
       const cls = [r.nameEn === focusEn ? 'wi-focus' : '', r.nameEn === WHATIF_MY_TEAM_EN ? 'my-team' : ''].join(' ').trim();
-      const cell = (val, baseVal, invert) => `<td class="wi-num"><span class="wi-val">${val.toFixed(1)}%</span>${b ? wiDeltaChip(val - baseVal, false, invert) : ''}</td>`;
+      const cell = (val, baseVal, invert) => `<td class="wi-num"><span class="wi-val">${seasonProbabilityLabel(val)}</span>${b ? wiDeltaChip(val - baseVal, false, invert) : ''}</td>`;
       return `<tr class="${cls}">
         <td class="wi-team"><img class="team-logo team-logo-sm" src="${wiEsc(r.logoSrc)}" alt=""><span class="wi-name-full">${name}</span><span class="wi-name-short">${shortName}</span></td>
         ${cell(r.promotePct, b ? b.promotePct : 0, false)}
@@ -6278,7 +6278,7 @@
   //  - 다음 경기 승/무/패별 우승 확률 : '만약에 시뮬레이터'와 같은 overrides 방식으로 3번 더 시뮬레이션(워커)
   // 워커 계산은 비용이 있으므로 화면에 먼저 즉시 계산분만 그리고, 비동기 값이 도착하면 다시 그립니다.
   // 결과는 (승점·경기수·다음 경기·data 버전)이 같은 동안 localStorage에 캐시해서, 재방문 시 재계산하지 않습니다.
-  const PRS_CACHE_KEY = 'prs-cache-v4'; // v4: 티커용 spark(추이 미니 그래프) 값 추가 · v3: 지난주 대비 계산 방식 변경
+  const PRS_CACHE_KEY = 'prs-cache-v5'; // 승격 모형과 반복 횟수가 바뀌면 이전 계산을 재사용하지 않습니다.
   const prsState = { model: null, running: false, timer: null, failedSig: null };
 
   function prsSignature(ranked, fx) {
@@ -6389,7 +6389,7 @@
       const step = (now) => {
         const p = Math.min(1, (now - t0) / dur);
         const e = 1 - Math.pow(1 - p, 3);
-        n.textContent = (to * e).toFixed(dec) + suf;
+        n.textContent = p === 1 && suf === '%' ? leagueProbabilityText(to, isKorean) : (to * e).toFixed(dec) + suf;
         if (p < 1) n._prsRaf = requestAnimationFrame(step); else n._prsRaf = null;
       };
       n._prsRaf = requestAnimationFrame(step);
@@ -6603,7 +6603,7 @@
       const noWorker = alive && needsModel && prsState.failedSig === sig;
       const waiting = needsModel && !noWorker; // 계산 결과를 기다리는 중
 
-      const countB = (v, cls) => `<b class="prs-v prs-count ${cls || ''}" data-count="${v}" data-dec="1" data-suf="%">${v.toFixed(1)}%</b>`;
+      const countB = (v, cls) => `<b class="prs-v prs-count ${cls || ''}" data-count="${v}" data-dec="1" data-suf="%">${leagueProbabilityText(v, isKorean)}</b>`;
       const slides = [];
 
       // --- 슬라이드 1) 우승 확률 + 지난주 대비 ---
@@ -6618,8 +6618,8 @@
         probHtml = noWorker ? '<b class="prs-v">–</b>' : pendingHtml;
       }
       const probTip = isKorean
-        ? '몬테카를로 4,000회 시뮬레이션 기준 1위(승격) 확률. 증감은 추이 차트의 직전 주차 대비 변화예요.'
-        : 'Chance of finishing 1st (promotion) from 4,000 Monte Carlo runs. Change is measured against the previous week in the trend chart.';
+        ? `몬테카를로 ${LEAGUE_SIMULATION_ITERATIONS.toLocaleString()}회 기준 1위(승격) 확률. 증감은 추이 차트의 직전 주차 대비 변화예요.`
+        : `Chance of finishing 1st (promotion) from ${LEAGUE_SIMULATION_ITERATIONS.toLocaleString()} Monte Carlo runs. Change is measured against the previous week in the trend chart.`;
       slides.push({
         key: 'odds', dwell: PRS_DWELL_LONG_MS, pending: alive && waiting,
         label: isKorean ? '우승 확률' : 'Title odds',
@@ -6796,7 +6796,7 @@
           extraPool.leader = {
             key: 'leader', dwell: PRS_DWELL_MS, pending: false,
             label: isKorean ? (info.rank === 1 ? '추격팀 동향' : '선두 동향') : (info.rank === 1 ? 'Chaser' : 'Leader'),
-            html: `<span class="prs-slide-in"><span class="prs-k">${role}</span><b class="prs-opp">${tName(rival.nameEn, rival.nameKo)}</b><span class="prs-k prs-opt">${isKorean ? '우승 확률' : 'Title odds'}</span><b class="prs-v">${prow.championPct.toFixed(1)}%</b>${dots ? `<span class="nmp-form prs-form prs-opt">${dots}</span>` : ''}</span>`
+            html: `<span class="prs-slide-in"><span class="prs-k">${role}</span><b class="prs-opp">${tName(rival.nameEn, rival.nameKo)}</b><span class="prs-k prs-opt">${isKorean ? '우승 확률' : 'Title odds'}</span><b class="prs-v">${leagueProbabilityText(prow.championPct, isKorean)}</b>${dots ? `<span class="nmp-form prs-form prs-opt">${dots}</span>` : ''}</span>`
           };
         }
       } catch (e) { /* 선두 동향을 못 만들어도 나머지는 보여줍니다 */ }
@@ -21376,7 +21376,7 @@
         const dot = svgEl('circle', { cx: c.x, cy: c.y, r: compact ? 4.5 : 3.5, fill: line.color, stroke: '#fff', 'stroke-width': 1.4, class: 'points-hist-dot' });
         dot.dataset.teamKey = line.team.nameEn;
         const title = svgEl('title', {});
-        title.textContent = `${isKorean ? line.team.nameKo : line.team.nameEn} · ${isKorean ? `${wkKo(c.round)}` : `${wkEn(c.round, 'Week', ' ')}`}: ${c.pct.toFixed(1)}%`;
+        title.textContent = `${isKorean ? line.team.nameKo : line.team.nameEn} · ${isKorean ? `${wkKo(c.round)}` : `${wkEn(c.round, 'Week', ' ')}`}: ${leagueProbabilityText(c.pct, isKorean)}`;
         dot.appendChild(title);
         svg.appendChild(dot);
         return dot;
@@ -25522,9 +25522,9 @@
       const cells = cols.map((c, i) => {
         const val = pctOf(c.pick, en);
         const best = us && i === bestIdx ? ' class="mc-ti-best"' : '';
-        return `<td${best}><span class="wi-val">${val.toFixed(1)}%</span>${wiDeltaChip(val - b, false, false)}</td>`;
+        return `<td${best}><span class="wi-val">${leagueProbabilityText(val, isKorean)}</span>${wiDeltaChip(val - b, false, false)}</td>`;
       }).join('');
-      return `<tr class="${us ? 'my-team' : ''}"><td class="mc-ti-team">${shortName(en)}</td><td><span class="wi-val">${b.toFixed(1)}%</span></td>${cells}</tr>`;
+      return `<tr class="${us ? 'my-team' : ''}"><td class="mc-ti-team">${shortName(en)}</td><td><span class="wi-val">${leagueProbabilityText(b, isKorean)}</span></td>${cells}</tr>`;
     };
 
     // 경기에 나오는 다른 팀(들)도 우승 가능성이 1% 이상 있을 때만 함께 보여줍니다.
@@ -25809,7 +25809,7 @@
       body = `<div class="rfv-opts">${an.opts.map((o, i) => `
         <div class="rfv-opt${i === an.bestIdx ? ' is-best' : ''}">
           <span class="rfv-opt-label">${o.label}</span>
-          <span class="rfv-opt-pct">${o.pct.toFixed(1)}%</span>
+          <span class="rfv-opt-pct">${leagueProbabilityText(o.pct, isKorean)}</span>
           ${wiDeltaChip(o.delta, false, false)}
         </div>`).join('')}</div>`;
     }
@@ -25864,7 +25864,7 @@
           : `Biggest swing: <strong>${nm}</strong>, where <strong>${best.label}</strong> gives <strong>${gainTxt}</strong> (up to ${top.an.swing.toFixed(1)}%p apart)`}</p>`;
       }
     }
-    const basis = basePct == null ? '' : `<span class="rfv-base">${isKorean ? `현재 우승 확률 <b>${basePct.toFixed(1)}%</b>` : `Title chance now <b>${basePct.toFixed(1)}%</b>`}</span>`;
+    const basis = basePct == null ? '' : `<span class="rfv-base">${isKorean ? `현재 우승 확률 <b>${leagueProbabilityText(basePct, isKorean)}</b>` : `Title chance now <b>${leagueProbabilityText(basePct, isKorean)}</b>`}</span>`;
 
     panel.innerHTML = `
       <div class="rfv-head">${title}${basis}</div>
