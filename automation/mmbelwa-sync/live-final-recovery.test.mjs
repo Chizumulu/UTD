@@ -60,6 +60,26 @@ test('no single-source recovery, mixed competitions, contradictory times, teams,
   [goal,post(false,{internalFixtureId:'mmbelwa-r1-1'})],
  ])assert.deepEqual(recover(rows),[]);
 });
+test('765 + 780: generic playoff labels only supplement a unique, verified playoff with matching date and ID',()=>{
+ const schedule=(rawUpdateId,sourceTimestamp,roundText,dateText)=>({
+  ...post(false,{status:'scheduled',homeScore:null,awayScore:null,events:[],roundText,dateText}),
+  rawUpdateId,sourceTimestamp,latestObservation:{text:"NRFA M'mbelwa Cup\n"+dateText+"\n"+roundText+"\nChibavi Real Stars vs Moyale Reserve"}
+ });
+ const one=schedule(765,'2026-12-15T03:47:31Z','Play off','WED 23-12-2026');
+ const two=schedule(780,'2026-12-19T11:36:57Z','PLAY-OFF','WEDNESDAY, 23 DECEMBER 2026');
+ const rows=[final,goal,two,one];
+ const proof=recover(rows)[0];
+ assert.deepEqual(proof?.scheduleSources,['780','765']);
+ assert.deepEqual(proof.goalSources,['844']);
+ assert.equal(preparePublication(base,rows,opts).decision,'publishable');
+ assert.equal(preparePublication(base,[post(false,{roundText:'Play-off'}),two],opts).decision,'publishable');
+ for(const patch of [{roundText:'Playoff 1'},{roundText:'Round 2'},{roundText:'Play-off 3'},
+  {matchId:matchId.slice(0,-1)+'8'},{matchId:null},{dateText:'2026-12-22'}]){
+  const conflict=structuredClone(one);
+  Object.assign(conflict.structured.matches[0],patch);
+  assert.deepEqual(recover([final,goal,two,conflict]),[]);
+ }
+});
 test('the final controls the score, conflicting finals stay held and stored scores are protected',()=>{
  const later={...post(false,{homeScore:3}),rawUpdateId:846,
   latestObservation:{text:final.latestObservation.text.replace('2️⃣-1️⃣','3-1')}};

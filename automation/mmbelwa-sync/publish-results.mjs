@@ -120,13 +120,13 @@ export function reconcileFinalIdentity(source,items){
   if(!m||competitionGate(item,m))continue;
   const p=pair(m),date=parseMmbelwaDate(m.dateText,cup.year),at=validTime(item.sourceTimestamp);
   if(!p||!Number.isFinite(at)||!item.rawUpdateId)continue;
-  const evidence={date,at,source:String(item.rawUpdateId),round:m.roundText};
+  const matchId=sourceMatchId(m.matchId);
+  const evidence={date,at,source:String(item.rawUpdateId),round:m.roundText,matchId};
   if(m.status==='scheduled'&&date){
    const list=schedules.get(p)??[];
    list.push(evidence);
    schedules.set(p,list);
   }
-  const matchId=sourceMatchId(m.matchId);
   if(m.status==='live'&&matchId&&Array.isArray(m.events)&&m.events.some(event=>event?.type==='kickoff')&&m.homeScore==null&&m.awayScore==null){
    const list=kickoffs.get(matchId)??[];
    list.push({...evidence,pair:p,rawDate:m.dateText});
@@ -146,17 +146,21 @@ export function reconcileFinalIdentity(source,items){
    if(hits.length!==1)return m;
    const f=hits[0],date=f.fixture.date,at=validTime(item.sourceTimestamp);
    if(f.provisional||f.fixture.drawPending||f.fixture.postponed||f.fixture.cancelled||f.fixture.canceled||f.fixture.forfeit||/^(?:postponed|cancelled|canceled|abandoned|forfeit|awarded|walk[ _-]?over)$/i.test(f.fixture.status??f.fixture.resultType??'')||!date||!Number.isFinite(at)||!item.rawUpdateId)return m;
-   if(present(m.roundText)&&roundKey(m.roundText)!==f.round)return m;
+   // "Play off" does not specify a number. Only the registered playoff
+   // with this unique pair and matching API ID may supply that number.
+   const matchId=sourceMatchId(m.matchId);
+   const genericPlayoff=label=>f.round==='p2'&&!!matchId&&/^play[ -]?off$/.test(normalize(label));
+   if(present(m.roundText)&&!genericPlayoff(m.roundText)&&roundKey(m.roundText)!==f.round)return m;
    if(present(m.dateText)&&parseMmbelwaDate(m.dateText,cup.year)!==date)return m;
-   const missingRound=!present(m.roundText),missingDate=!present(m.dateText);
+   const missingRound=!present(m.roundText)||genericPlayoff(m.roundText),missingDate=!present(m.dateText);
    if(!missingRound&&!missingDate)return m;
    if(m.internalFixtureId&&m.internalFixtureId!==f.id)return m;
    if(missingDate&&localDay(at)!==date)return m;
    const isEarlier=s=>s.at<at&&s.source!==String(item.rawUpdateId);
-   const conflictingRound=s=>present(s.round)&&roundKey(s.round)!==f.round;
+   const conflictingRound=s=>present(s.round)&&!genericPlayoff(s.round)&&roundKey(s.round)!==f.round;
    const prior=(schedules.get(p)??[]).filter(isEarlier);
-   if(prior.some(s=>s.date!==date||conflictingRound(s)))return m;
-   const matchId=sourceMatchId(m.matchId);
+   if(prior.some(s=>s.date!==date||conflictingRound(s)||
+      f.round==='p2'&&(!matchId||s.matchId!==matchId)))return m;
    const kickoff=(kickoffs.get(matchId)??[]).filter(isEarlier);
    const goal=(goals.get(matchId)??[]).filter(isEarlier);
    const sameTie=s=>s.pair===p&&localDay(s.at)===date&&(!present(s.rawDate)||s.date===date)&&!conflictingRound(s);
@@ -180,7 +184,7 @@ export function reconcileFinalIdentity(source,items){
    // earlier schedule evidence. A raw, corroborated full-time result is
    // required and neither the stated date nor round may conflict.
    const secondRoundProof=prior.length>0&&(f.round==='r2'&&localDay(at)>=date&&corroboratedFinal(item,m)||
-    f.round==='p2'&&verifiedFinal);
+    f.round==='p2'&&verifiedFinal&&kickoff.every(sameTie)&&(!goal.length||goalProof));
    if(!(f.round==='r1'&&prior.length)&&!secondRoundProof&&!kickoffProof&&!goalProof)return m;
    const round={r1:'Round 1',r2:'Round 2',p1:'Playoff 1',p2:'Playoff 2'}[f.round];
    recovered.push({source:String(item.rawUpdateId),index,fixtureId:f.id,date,round,missingRound,missingDate,scheduleSources:[...new Set(prior.map(s=>s.source))],...(kickoffProof?{kickoffSources:[...new Set(kickoff.map(s=>s.source))]}:{}),
