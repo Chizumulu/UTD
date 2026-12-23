@@ -7627,7 +7627,7 @@ const cupTournaments = [
     scheduleKo: [
       ['11/11', '대회 발표', { end: '2026-11-11' }],
       ['11/20', '지역 플레이오프 추첨 · 대회 요강 발표', { end: '2026-11-20', tag: '추첨' }],
-      ['11/28 – 12/29', '지역 플레이오프', { end: '2026-12-29' }],
+      ['11/28 – 12/28', '지역 플레이오프', { end: '2026-12-28' }],
       ['12/29', '전국 추첨', { end: '2026-12-29', tag: '추첨' }],
       ['1/10–11, 1/24–25', '32강', { end: '2027-01-25' }],
       ['2/12–13', '16강', { end: '2027-02-13' }],
@@ -7638,7 +7638,7 @@ const cupTournaments = [
     scheduleEn: [
       ['11 Nov', 'Announcement', { end: '2026-11-11' }],
       ['20 Nov', 'Regional play-offs draw & competition package', { end: '2026-11-20', tag: 'Draw' }],
-      ['28 Nov – 29 Dec', 'Regional play-offs', { end: '2026-12-29' }],
+      ['28 Nov – 28 Dec', 'Regional play-offs', { end: '2026-12-28' }],
       ['29 Dec', 'National draw', { end: '2026-12-29', tag: 'Draw' }],
       ['10–11 Jan, 24–25 Jan', 'Round of 32', { end: '2027-01-25' }],
       ['12–13 Feb', 'Round of 16', { end: '2027-02-13' }],
@@ -7753,7 +7753,7 @@ const cupTournaments = [
         { id: 'north-r2-1', home: 'Mzwawa FC / Embangweni United FC winner', homeKo: '음즈와와 FC / 엠방웨니 유나이티드 FC 승자', away: 'Chikaya Rangers FC / Blue Spot FC winner', awayKo: '치카야 레인저스 FC / 블루 스팟 FC 승자', homeWinnerOf: 'north-r1-1', awayWinnerOf: 'north-r1-8', date: '2026-12-26', time: '15:00', venueEn: 'Mzuzu Stadium', venueKo: '음주주 스타디움' },
         { id: 'north-r2-2', home: 'Bwabwa FC / Mzuzu City Hammers FC winner', homeKo: '브와브와 FC / 음주주 시티 해머스 FC 승자', away: 'Jenda United FC', awayKo: '젠다 유나이티드 FC', homeWinnerOf: 'north-r1-2', awayWinnerOf: 'north-r1-7', date: '2026-12-27', time: '15:00', venueEn: 'Mzuzu Stadium', venueKo: '음주주 스타디움' },
         { id: 'north-r2-3', home: 'Songwe Border United FC / Raiply FC winner', homeKo: '송궤 보더 유나이티드 FC / 라이플리 FC 승자', away: 'Chibavi Real Stars FC / Santos FC winner', awayKo: '치바비 리얼 스타즈 FC / 산투스 FC 승자', homeWinnerOf: 'north-r1-3', awayWinnerOf: 'north-r1-6', date: '2026-12-26', time: '15:00', venueEn: 'Rumphi Stadium', venueKo: '룸피 스타디움' },
-        { id: 'north-r2-4', home: 'Chizumulu United FC', homeKo: '치주물루 유나이티드 FC', away: 'Karonga Pirates FC', awayKo: '카롱가 파이리츠 FC', homeWinnerOf: 'north-r1-4', awayWinnerOf: 'north-r1-5', date: '2026-12-29', time: '15:00', venueEn: 'Rumphi Stadium', venueKo: '룸피 스타디움', venueType: 'neutral' }
+        { id: 'north-r2-4', home: 'Chizumulu United FC', homeKo: '치주물루 유나이티드 FC', away: 'Karonga Pirates FC', awayKo: '카롱가 파이리츠 FC', homeWinnerOf: 'north-r1-4', awayWinnerOf: 'north-r1-5', date: '2026-12-28', time: '15:00', venueEn: 'Rumphi Stadium', venueKo: '룸피 스타디움', venueType: 'neutral' }
       ] }
     ]
   },

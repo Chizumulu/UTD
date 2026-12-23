@@ -54,7 +54,17 @@ assert.ok(regional.every(m=>m.id&&m.time==='15:00'&&m.venueEn));
 const quarters=fa.rounds.find(r=>r.labelEn==='Second Round – Regional').matches;
 assert.equal(quarters.length,4);
 assert.deepEqual(Array.from(quarters,m=>[m.homeWinnerOf,m.awayWinnerOf]),[[1,8],[2,7],[3,6],[4,5]].map(pair=>pair.map(i=>'north-r1-'+i)));
-assert.deepEqual(Array.from(quarters,m=>m.date),['2026-12-26','2026-12-27','2026-12-26','2026-12-29']);
+assert.deepEqual(Array.from(quarters,m=>m.date),['2026-12-26','2026-12-27','2026-12-26','2026-12-28']);
+assert.deepEqual(Array.from(quarters,m=>[m.home,m.away]),[
+ ['Embangweni United FC','Chikaya Rangers FC'],
+ ['Mzuzu City Hammers FC','Jenda United FC'],
+ ['Songwe Border United FC','Chibavi Real Stars FC'],
+ ['Chizumulu United FC','Karonga Pirates FC']
+]);
+for(const schedule of [fa.scheduleKo,fa.scheduleEn]){
+ assert.equal(schedule[2][2].end,quarters[3].date);
+ assert.equal(schedule[3][2].end,'2026-12-29');
+}
 assert.deepEqual(Array.from(quarters,m=>[m.venueEn,m.venueKo]),[0,0,1,1].map(i=>i?['Rumphi Stadium','룸피 스타디움']:['Mzuzu Stadium','음주주 스타디움']));
 assert.equal(quarters[3].venueType,'neutral');
 assert.ok(quarters.every(m=>m.time==='15:00'&&!m.postponed&&m.homeScore==null&&m.awayScore==null));
