@@ -23972,16 +23972,24 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
     margin-left: 4px; font-size: clamp(11px, 3vw, var(--fs-sm));
   }
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-body {
-    display: flex; flex-flow: row nowrap; align-items: center; gap: 4px; min-width: 0;
+    --nmc-min-gap: 4px;
+    display: flex; flex-flow: row nowrap; align-items: center; gap: var(--nmc-min-gap); min-width: 0;
+  }
+  /* Keep the round and status readable. Only spare space widens the two
+     gaps, so they contract before the opponent needs its short label. */
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-body:has(.nmc-next-fixture) { gap: 0; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-body:has(.nmc-next-fixture)::before,
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-body:has(.nmc-next-fixture)::after {
+    content: ""; flex: 1 0 var(--nmc-min-gap); max-width: 16px;
   }
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-stage {
-    flex: 0 1 auto; min-width: 0; max-width: 38%;
+    order: -1; flex: 0 0 auto; min-width: 0; max-width: 38%;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     font-size: clamp(11px, 3vw, var(--fs-sm));
   }
-  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-state-mobile { white-space: nowrap; padding-inline: 5px; flex: 0 1 auto; min-width: 0; max-width: 48%; overflow: hidden; text-overflow: ellipsis; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-state-mobile { white-space: nowrap; padding-inline: 5px; flex: 0 0 auto; min-width: 0; max-width: 48%; overflow: hidden; text-overflow: ellipsis; }
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-next-fixture {
-    display: block; flex: 1 0 36px; min-width: 0; overflow: hidden; white-space: nowrap;
+    display: block; order: 1; flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap;
     text-overflow: ellipsis; font-size: clamp(11px, 3vw, var(--fs-sm));
   }
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-next b {
@@ -24008,7 +24016,7 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
 @media (max-width: 359px) {
   #nmCupPanel.nmc:not(.nmc-live-feed):not([hidden]) { padding-inline: 6px 4px; }
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec { gap: 3px; }
-  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-body { gap: 3px; }
+  #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-body { --nmc-min-gap: 3px; }
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-tag-suffix { display: none; }
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-tag { margin-left: 3px; }
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-state-mobile { padding-inline: 3px; font-size: 10px; }
