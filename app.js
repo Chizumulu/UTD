@@ -2102,6 +2102,7 @@
     }).join('') + '</div></div>';   // 탭 바만 화면에 고정(대회 설명 배너는 스크롤되어 사라짐)
 
     // 북부 지역 예선 대진: 대진 확정 전이라 "N팀 → M팀 진출" 구조만 먼저 보여줍니다. (경기가 정해지면 rounds 에 추가)
+    const regionalDates = (schedRows || []).find(row => row[1] === (ko ? '지역 플레이오프' : 'Regional play-offs'))?.[0];
     const regionalBracketHtml = (Array.isArray(c.regionalQualifiers) ? c.regionalQualifiers : []).map(function (rg) {
       // advance(본선 진출 팀 수)가 없는 대회(예: 음벨와컵)는 "N팀 → M팀 진출" 구조 카드를 만들지 않습니다.
       if (!rg.advance) return '';
@@ -2120,7 +2121,9 @@
         '<div class="cup-rqb-flow"><div class="cup-rqb-from"><div class="cup-rqb-cap">' + (ko ? '참가 ' + total + '팀' : total + ' teams') + '</div>' + pills + '</div>' +
         '<div class="cup-rqb-arrow" aria-hidden="true">›</div>' +
         '<div class="cup-rqb-to"><div class="cup-rqb-cap">' + (ko ? '32강 진출 ' + adv + '팀' : adv + ' advance') + '</div>' + slots + '</div></div>' +
-        '<p class="cup-br-note">' + (ko ? '지역 플레이오프는 리그가 아니라 토너먼트예요 · 한 경기에서 지면 탈락 · 경기는 11/28 – 12/27 · 아래 대진은 FAM 발표 기준이고, 날짜와 장소는 나오는 대로 업데이트돼요.' : 'The regional play-offs are a knockout, not a league: lose once and you are out. Matches run 28 Nov – 27 Dec. Fixtures below follow the FAM draw; dates and venues will be added once announced.') + '</p></section>';
+        '<p class="cup-br-note">' + (ko
+          ? '지역 플레이오프' + (regionalDates ? '(' + cupEsc(regionalDates) + ')' : '') + '는 단판 토너먼트예요. 아래 대진은 FAM 추첨 결과를 따르며, 각 경기의 날짜와 장소는 카드에서 확인할 수 있어요.'
+          : 'The regional play-offs are single-elimination matches.' + (regionalDates ? ' Matches run ' + cupEsc(regionalDates) + '.' : '') + ' The bracket follows the FAM draw. Each match card shows the date and venue.') + '</p></section>';
     }).join('');
     // 본선 대진표(32강~결승)는 접어 두고(기본 닫힘), 그 아래에 지역 플레이오프 대진을 둡니다.
     const mainBracketFold = bracketHtml
