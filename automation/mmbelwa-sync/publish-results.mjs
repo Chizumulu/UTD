@@ -24,6 +24,10 @@ const sourceMatchId=value=>typeof value==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-)
 const fullTimeHeading=/^(?:full[ -]?time|ft|final score|final result)(?:$|[\s:-])/;
 function corroborationReason(item,match){
  if(!match||!finals.has(match.status))return 'not_final';
+ return scoreEvidenceReason(item,match);
+}
+// Check a live score against its own raw post without treating it as a result.
+function scoreEvidenceReason(item,match){
  const gate=competitionGate(item,match);if(gate)return gate;
  const rawText=String(item.latestObservation?.text??'');
  const raw=rawText.split(/\r?\n/).map(normalize);
@@ -101,8 +105,8 @@ export function publicationDiagnostics(source,items){
  return {counts,rows,truncated:Object.values(counts).reduce((a,b)=>a+b,0)>rows.length};
 }
 // Recover only missing metadata, not a conflicting value. A unique registered
-// pair and earlier API evidence are required. A same-day kickoff post sharing
-// the API match ID can anchor an undated full-time report for that registered tie.
+// pair and earlier API evidence are required. A kickoff or verified goal
+// update can anchor a full-time report sharing the same API match ID.
 export function reconcileFinalIdentity(source,items){
  const cup=readSeoData(source).cupTournaments.find(c=>c.id==='mmbelwaCup');
  const registry=buildTeamRegistry(),fixtures=indexFixtures(cup,registry);
@@ -111,7 +115,7 @@ export function reconcileFinalIdentity(source,items){
  const present=v=>v!==null&&v!==undefined&&v!=='';
  const pair=m=>{const h=registry.resolve(m?.homeTeam)?.id,a=registry.resolve(m?.awayTeam)?.id;return h&&a&&h!==a?[h,a].sort().join('|'):null;};
  const key=f=>f.homeId&&f.awayId?[f.homeId,f.awayId].sort().join('|'):null;
- const schedules=new Map(),kickoffs=new Map(),recovered=[];
+ const schedules=new Map(),kickoffs=new Map(),goals=new Map(),recovered=[];
  for(const item of items)for(const m of item?.structured?.matches??[]){
   if(!m||competitionGate(item,m))continue;
   const p=pair(m),date=parseMmbelwaDate(m.dateText,cup.year),at=validTime(item.sourceTimestamp);
@@ -127,6 +131,11 @@ export function reconcileFinalIdentity(source,items){
    const list=kickoffs.get(matchId)??[];
    list.push({...evidence,pair:p,rawDate:m.dateText});
    kickoffs.set(matchId,list);
+  }
+  if(m.status==='live'&&matchId&&Array.isArray(m.events)&&m.events.some(event=>event?.type==='goal')){
+   const list=goals.get(matchId)??[];
+   list.push({...evidence,pair:p,rawDate:m.dateText,match:m,item});
+   goals.set(matchId,list);
   }
  }
  const output=items.map(item=>{
@@ -147,17 +156,35 @@ export function reconcileFinalIdentity(source,items){
    const conflictingRound=s=>present(s.round)&&roundKey(s.round)!==f.round;
    const prior=(schedules.get(p)??[]).filter(isEarlier);
    if(prior.some(s=>s.date!==date||conflictingRound(s)))return m;
-   const kickoff=(kickoffs.get(sourceMatchId(m.matchId))??[]).filter(isEarlier);
-   const kickoffProof=kickoff.length>0&&localDay(at)===date&&corroboratedFinal(item,m)&&
-    fullTimeHeading.test(normalize(String(item.latestObservation?.text??'').trim().split(/\r?\n/,1)[0]))&&
-    kickoff.every(s=>s.pair===p&&localDay(s.at)===date&&(!present(s.rawDate)||s.date===date)&&!conflictingRound(s));
-   // Region R2 uses the same already-registered pair/date plus independent
+   const matchId=sourceMatchId(m.matchId);
+   const kickoff=(kickoffs.get(matchId)??[]).filter(isEarlier);
+   const goal=(goals.get(matchId)??[]).filter(isEarlier);
+   const sameTie=s=>s.pair===p&&localDay(s.at)===date&&(!present(s.rawDate)||s.date===date)&&!conflictingRound(s);
+   const lines=String(item.latestObservation?.text??'').split(/\r?\n/).map(normalize).filter(Boolean);
+   const heading=/^(?:nrfa )?mmbelwa cup(?: 20\d\d)?$/.test(lines[0])?lines[1]:lines[0];
+   const verifiedFinal=localDay(at)===date&&fullTimeHeading.test(heading??'')&&corroboratedFinal(item,m);
+   const kickoffProof=verifiedFinal&&kickoff.length>0&&kickoff.every(sameTie);
+   // A goal can establish identity, never the final score. Require a separately
+   // corroborated FT post, a known kickoff and compatible scores in team order.
+   const start=Date.parse(date+'T'+f.fixture.time+':00+02:00');
+   const goalProof=verifiedFinal&&goal.length>0&&item.structured.matches.length===1&&
+    kickoff.every(sameTie)&&goal.every(s=>{
+     const g=s.match;
+     if(!sameTie(s)||!(s.at>=start)||s.item.structured.matches.length!==1||
+        (present(g.internalFixtureId)&&g.internalFixtureId!==f.id)||present(g.pso)||
+        scoreEvidenceReason(s.item,g)!==null)return false;
+     const reversed=registry.resolve(g.homeTeam).id!==registry.resolve(m.homeTeam).id;
+     return g.homeScore<=(reversed?m.awayScore:m.homeScore)&&g.awayScore<=(reversed?m.homeScore:m.awayScore);
+    });
+   // Regional and playoff R2 use the registered pair/date plus independent
    // earlier schedule evidence. A raw, corroborated full-time result is
    // required and neither the stated date nor round may conflict.
-   const secondRoundProof=f.round==='r2'&&prior.length>0&&localDay(at)>=date&&corroboratedFinal(item,m);
-   if(!(f.round==='r1'&&prior.length)&&!secondRoundProof&&!kickoffProof)return m;
+   const secondRoundProof=prior.length>0&&(f.round==='r2'&&localDay(at)>=date&&corroboratedFinal(item,m)||
+    f.round==='p2'&&verifiedFinal);
+   if(!(f.round==='r1'&&prior.length)&&!secondRoundProof&&!kickoffProof&&!goalProof)return m;
    const round={r1:'Round 1',r2:'Round 2',p1:'Playoff 1',p2:'Playoff 2'}[f.round];
-   recovered.push({source:String(item.rawUpdateId),index,fixtureId:f.id,date,round,missingRound,missingDate,scheduleSources:[...new Set(prior.map(s=>s.source))],...(kickoffProof?{kickoffSources:[...new Set(kickoff.map(s=>s.source))]}:{})});
+   recovered.push({source:String(item.rawUpdateId),index,fixtureId:f.id,date,round,missingRound,missingDate,scheduleSources:[...new Set(prior.map(s=>s.source))],...(kickoffProof?{kickoffSources:[...new Set(kickoff.map(s=>s.source))]}:{}),
+    ...(goalProof?{goalSources:[...new Set(goal.map(s=>s.source))]}:{})});
    return {...m,...(missingRound?{roundText:round}:{}),...(missingDate?{dateText:date}:{})};
   })}};
  });

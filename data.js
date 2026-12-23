@@ -7896,12 +7896,12 @@ const cupTournaments = [
     // Roster reconciliation: treat draw spelling Chiprerembe FC as Chipelembe FC (user-confirmed mapping).
     drawUnverifiedTeams: [],
     rounds: [
-      // Interpret the composite opponent as a feeder; supplied date and venue are recorded.
+      // Matchday 716 confirmed the feeder. Its recorded winner also appears in updates 844 and 845.
       { labelKo: "플레이오프 1R", labelEn: "Play-off Round 1", matches: [
-        {"id":"mmbelwa-playoff-r1","home":"Likoma United FC","homeKo":"리코마 유나이티드 FC","away":"Moyale Reserve FC","awayKo":"모얄레 리저브 FC","date":"2026-12-06","venueEn":"Mpamba Ground","time":"14:30","matchdayNoticeAt":"2026-12-06T05:11:58.000Z","matchdayNoticeSource":"716","homeScore":0,"awayScore":3}
+        {"id":"mmbelwa-playoff-r1","home":"Likoma United FC","homeKo":"리코마 유나이티드 FC","away":"Moyale Reserve FC","awayKo":"모얄레 리저브 FC","date":"2026-12-06","venueEn":"Mpamba Ground","time":"14:30","matchdayNoticeAt":"2026-12-06T05:11:58.000Z","matchdayNoticeSource":"716","drawConfirmed":true,"homeScore":0,"awayScore":3}
       ] },
       { labelKo: "플레이오프 2R", labelEn: "Play-off Round 2", matches: [
-        {"id":"mmbelwa-playoff-1","home":"Chibavi Real Stars FC","homeKo":"치바비 리얼 스타즈 FC","away":"Moyale Reserve FC","awayKo":"모얄레 리저브 FC","awayWinnerOf":"mmbelwa-playoff-r1","date":"2026-12-23","time":"15:00","venueEn":"Botanic Ground","venueKo":"보타닉 그라운드"}
+        {"id":"mmbelwa-playoff-1","home":"Chibavi Real Stars FC","homeKo":"치바비 리얼 스타즈 FC","away":"Moyale Reserve FC","awayKo":"모얄레 리저브 FC","awayWinnerOf":"mmbelwa-playoff-r1","date":"2026-12-23","time":"15:00","venueEn":"Botanic Ground","venueKo":"보타닉 그라운드","homeScore":2,"awayScore":1}
       ] },
       { labelKo: "지역 1라운드", labelEn: "Round 1", matches: [
         {"id":"mmbelwa-r1-5","home":"Bwabwa United","homeKo":"브와브와 유나이티드","away":"Madede FC","awayKo":"마데데 FC","date":"2026-12-05","venueEn":"Kapando Primary School Ground","homeScore":2,"awayScore":1},
