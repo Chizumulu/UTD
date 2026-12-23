@@ -67,7 +67,7 @@ export function indexFixtures(cup,registry=buildTeamRegistry()){
    }
   }
   const row={id,round,homeId:sides[0],awayId:sides[1],winner,fixture:f,
-   provisional:id==='mmbelwa-playoff-r1'};
+   provisional:id==='mmbelwa-playoff-r1'&&f.drawConfirmed!==true};
   visiting.delete(id);cache.set(id,row);return row;
  }
  for(const id of map.keys())resolve(id);

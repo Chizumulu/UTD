@@ -25,6 +25,8 @@ export function unplayedMmbelwaSource(source,{historicalDraw=false}={}){
  }
  for(const f of fixtures)reset(f.id);
  if(historicalDraw){
+  // The original replay predates the verified playoff draw.
+  delete edited.get('mmbelwa-playoff-r1').drawConfirmed;
   const edges=[[1,3,1],[4,2,2],[8,5,3],[6,7,4],[9,12,5],[10,14,6],[15,16,8],[17,18,9]];
   for(const [h,a,n] of edges){
    const id='mmbelwa-r2-'+n;
