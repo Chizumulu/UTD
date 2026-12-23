@@ -109,6 +109,17 @@ for(const isKorean of [true,false]){
   '\n({render:cupRegionalDrawHtml,penalty:cupPenaltyScoreHtml})',
   {isKorean,cupWinnerSide:winner,cupBracketScore:(m,s)=>m[s+'Score'],cupBracketTeamHtml:()=>'<div class="cup-br-team"></div>',cupKstLabel:()=> '22:00 KST'}
  );
+ const renderNote=rows=>vm.runInNewContext(
+  appSlice('  function cupEsc(s)', '  // Final shootout only:')+
+  appSlice('    const regionalDates =', '    // 본선 대진표(32강~결승)')+'\nregionalBracketHtml',
+  {ko:isKorean,c:fa,schedRows:rows}
+ );
+ const schedule=isKorean?fa.scheduleKo:fa.scheduleEn;
+ assert.ok(renderNote(schedule).includes(isKorean?'11/28 – 12/28':'28 Nov – 28 Dec'));
+ const moved=structuredClone(schedule);
+ moved[2][0]='<new dates>';
+ assert.ok(renderNote(moved).includes('&lt;new dates&gt;'));
+ assert.doesNotMatch(renderNote([]),/undefined|12\/28|28 Dec/);
  const html=bracket.render(fa,new Map());
  assert.equal((html.match(/class="cup-br-match cup-rd-box"/g)||[]).length,16);
  assert.equal((html.match(/class="cup-rd-l"/g)||[]).length,20);
