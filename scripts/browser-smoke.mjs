@@ -2097,6 +2097,14 @@ try{
        for(const cell of cells)assert.ok(cell.width>0&&Math.abs(cell.y+cell.height/2-center)<=2,'cup bar cell not on same line: '+JSON.stringify(row));
        for(let i=1;i<cells.length;i++)assert.ok(cells[i-1].right<=cells[i].x+1,'cup bar items overlap: '+JSON.stringify(row));
        if(width>=390)assert.ok(row.nextFits,'compact opponent must fit on a normal phone: '+JSON.stringify(row));
+       if(row.registeredOpp){
+        const before=row.state.x-row.stage.right,after=row.next.x-row.state.right;
+        assert.ok(Math.abs(before-after)<=1&&before>=(width<360?3:4)-0.1&&after<=16.1,'unbalanced mobile cup gaps: '+JSON.stringify(row));
+        if(width===390&&lang==='ko'&&/카롱가 파이리츠/.test(row.registeredOpp)){
+         assert.ok(before>=12&&after>=12,'mobile cup gaps should expand when space permits');
+         assert.equal(row.visibleOpp,'카롱가 파이리츠','wider gaps must preserve the full opponent');
+        }
+       }
        if(/카롱가 파이리츠|Karonga Pirates/i.test(row.registeredOpp||'')){
         const fits=await fullNameFits(row.cup);
         assert.equal(row.visibleOpp,lang==='ko'?(fits?'카롱가 파이리츠':'카롱가'):(fits?'Karonga Pirates':'Karonga'),'Karonga display by available width');
