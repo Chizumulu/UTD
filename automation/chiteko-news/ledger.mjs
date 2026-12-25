@@ -354,6 +354,29 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
    ekwendeniColumn.updatedAt=acceptedAt;
   }
  }
+ // Owner-approved correction of the published 23 Dec Chibavi–Moyale article only.
+ // Match the exact erroneous copy and verified fixture so no future score/fixture revision is overwritten.
+ const chibaviResult=findEntry(s,'mmbelwaCup:mmbelwa-playoff-1');
+ const chibaviFact=newMap.get('mmbelwaCup:mmbelwa-playoff-1');
+ if(chibaviResult?.id==='mmbelwaCup:mmbelwa-playoff-1'&&['active','archived'].includes(chibaviResult.status)&&
+    chibaviResult.article.type==='qualifier'&&chibaviFact?.round==='Play-off Round 2'&&
+    chibaviFact.date==='2026-12-23'&&chibaviFact.venue==='Botanic Ground'&&
+    chibaviFact.home==='Chibavi Real Stars FC'&&chibaviFact.away==='Moyale Reserve FC'&&
+    chibaviFact.result?.kind==='score'&&eq(chibaviFact.result.score,[2,1])&&
+    chibaviResult.article.ko.subtitle==='치바비 리얼 스타즈 FC 2-1 모얄레 리저브 FC, 음벨와컵 플레이오프 2라운드 진출 확정'&&
+    eq(chibaviResult.article.ko.paragraphs,[
+     '치바비 리얼 스타즈 FC가 2026년 12월 23일 치바비 리얼 스타즈의 홈 구장인 본테릭 그라운드에서 열린 음벨와컵 예선 플레이오프 2라운드 경기에서 모얄레 리저브 FC를 상대로 2대 1 승리를 거두었다.',
+     '치바비 리얼 스타즈 FC가 2대 1로 승리하며 모얄레 리저브 FC를 누르고 음벨와컵의 다음 라운드 진출 티켓을 챙겼다.'
+    ])&&chibaviResult.article.en.paragraphs.length===1&&
+    chibaviResult.article.en.paragraphs[0]==='Chibavi Real Stars recorded a 2-1 victory against Moyale Reserve.'){
+  const {article}=chibaviResult;
+  chibaviResult.history.push({at:acceptedAt,action:'revision',article,status:chibaviResult.status,sourceFact:chibaviResult.sourceFact});
+  chibaviResult.article={...article,
+   ko:{...article.ko,subtitle:'음벨와컵 · 예선 플레이오프 2라운드 · 2026-12-23 | 치바비 리얼 스타즈 FC 2-1 모얄레 리저브 FC',
+    paragraphs:['치바비 리얼 스타즈 FC는 2026년 12월 23일 보타닉 그라운드에서 열린 음벨와컵 예선 플레이오프 2라운드에서 모얄레 리저브 FC를 2-1로 꺾었다.']},
+   en:{...article.en,paragraphs:['Chibavi Real Stars FC beat Moyale Reserve FC 2-1 at Botanic Ground on 23 December 2026 in the M’mbelwa Cup play-off round two.']}};
+  chibaviResult.updatedAt=acceptedAt;
+ }
  // Dated FA Cup preview. Keep the text and the model snapshots together in the archive.
  const rumphiId='analysis:league:fa-cup-karonga-rumphi-2026-12-23';
  if(acceptedAt>='2026-12-22T16:40:00.000Z'&&!findEntry(s,rumphiId)){
