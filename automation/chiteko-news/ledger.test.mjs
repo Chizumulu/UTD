@@ -133,3 +133,36 @@ test('Rumphi column persists once and keeps both editions with the same chart se
  const replay=reconcile(state,state.snapshot,options('2026-12-22T16:42:00.000Z'));
  assert.deepEqual(replay.articles.filter(e=>e.id===id),state.articles.filter(e=>e.id===id));
 });
+
+test('owner article-only Chibavi correction keeps result, timestamps and all other entries; exact replay is stable',()=>{
+ const id='mmbelwaCup:mmbelwa-playoff-1';
+ const match={id:'mmbelwa-playoff-1',home:'Chibavi Real Stars FC',homeKo:'치바비 리얼 스타즈 FC',away:'Moyale Reserve FC',awayKo:'모얄레 리저브 FC',date:'2026-12-23',time:'15:00',venueEn:'Botanic Ground',venueKo:'보타닉 그라운드'};
+ const inp=m=>input(result,{cups:[{id:'mmbelwaCup',rounds:[{labelEn:'Play-off Round 2',matches:[m]}]}]});
+ const before='2026-12-23T12:00:00.000Z',published='2026-12-23T16:02:25.687Z',revised='2026-12-25T08:00:00.000Z';
+ const initial=apply(baseline(),inp(match),before);
+ const state=apply(initial,inp({...match,homeScore:2,awayScore:1}),published);
+ const row=state.articles.find(e=>e.id===id);
+ assert.equal(row.article.type,'qualifier');
+ row.article.ko={title:'치바비 리얼 스타즈, 음벨와컵 예선 플레이오프 2라운드서 모얄레 리저브 제압',subtitle:'치바비 리얼 스타즈 FC 2-1 모얄레 리저브 FC, 음벨와컵 플레이오프 2라운드 진출 확정',paragraphs:[
+  '치바비 리얼 스타즈 FC가 2026년 12월 23일 치바비 리얼 스타즈의 홈 구장인 본테릭 그라운드에서 열린 음벨와컵 예선 플레이오프 2라운드 경기에서 모얄레 리저브 FC를 상대로 2대 1 승리를 거두었다.',
+  '치바비 리얼 스타즈 FC가 2대 1로 승리하며 모얄레 리저브 FC를 누르고 음벨와컵의 다음 라운드 진출 티켓을 챙겼다.']};
+ row.article.en={title:'Chibavi Real Stars beat Moyale Reserve 2-1',subtitle:'M’mbelwa Cup · Play-off Round 2 · 2026-12-23 | Chibavi Real Stars 2-1 Moyale Reserve',paragraphs:['Chibavi Real Stars recorded a 2-1 victory against Moyale Reserve.']};
+ for(const status of ['active','archived']){
+  const prior=structuredClone(state);prior.articles.find(e=>e.id===id).status=status;
+  const next=reconcile(prior,prior.snapshot,options(revised));
+  const old=prior.articles.find(e=>e.id===id),fixed=next.articles.find(e=>e.id===id);
+  assert.equal(fixed.status,status);
+  assert.equal(fixed.publishedAt,old.publishedAt);assert.equal(fixed.visibleSince,old.visibleSince);assert.equal(fixed.updatedAt,revised);
+  assert.deepEqual(fixed.sourceFact,old.sourceFact);assert.deepEqual(fixed.phases,old.phases);
+  assert.equal(fixed.article.ko.title,old.article.ko.title);assert.equal(fixed.article.en.title,old.article.en.title);
+  assert.match(fixed.article.ko.paragraphs[0],/보타닉 그라운드.*2라운드.*2-1/);
+  assert.match(fixed.article.en.paragraphs[0],/2-1 at Botanic Ground.*23 December 2026.*round two/);
+  assert.doesNotMatch(JSON.stringify(fixed.article.ko),/본테릭|홈 구장|진출/);
+  assert.deepEqual(next.articles.filter(e=>e.id!==id),prior.articles.filter(e=>e.id!==id));
+  assert.equal(fixed.history.length,old.history.length+1);
+  assert.deepEqual(reconcile(next,next.snapshot,options('2026-12-25T08:01:00.000Z')),next);
+ }
+ const correctedScore=apply(state,inp({...match,homeScore:3,awayScore:1}),revised);
+ assert.doesNotMatch(JSON.stringify(readArticle(correctedScore,id).ko),/보타닉 그라운드에서 열린.*2-1로 꺾었다/);
+ assert.deepEqual(correctedScore.articles.find(e=>e.id===id).sourceFact.result.score,[3,1]);
+});
