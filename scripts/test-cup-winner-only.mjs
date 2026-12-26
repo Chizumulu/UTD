@@ -68,7 +68,15 @@ for(const schedule of [fa.scheduleKo,fa.scheduleEn]){
 assert.deepEqual(Array.from(quarters,m=>[m.venueEn,m.venueKo]),[0,0,1,1].map(i=>i?['Rumphi Stadium','룸피 스타디움']:['Mzuzu Stadium','음주주 스타디움']));
 assert.equal(quarters[3].venueType,'neutral');
 assert.deepEqual(Array.from(quarters,m=>m.time),['15:00','15:00','15:00','12:30']);
-assert.ok(quarters.every(m=>!m.postponed&&m.homeScore==null&&m.awayScore==null));
+assert.ok(quarters.every(m=>!m.postponed));
+assert.deepEqual([quarters[0],quarters[2]].map(m=>[m.homeScore,m.awayScore,winner(m)]),[[4,0,'home'],[4,1,'home']]);
+for(const match of [quarters[1],quarters[3]]){
+ if(match.homeScore==null&&match.awayScore==null) assert.equal(winner(match),match.winnerSide||'');
+ else {
+  assert.ok([match.homeScore,match.awayScore].every(n=>Number.isInteger(n)&&n>=0));
+  assert.ok(winner(match),'A posted regional result must resolve a winner');
+ }
+}
 const snapshotFixture=JSON.parse(readFileSync('automation/cup-sync/cup-snapshot.json','utf8')).rounds.flatMap(r=>r.matches).find(m=>m.id==='north-r2-4');
 assert.equal(snapshotFixture.date,quarters[3].date);
 assert.equal(snapshotFixture.time,quarters[3].time);
@@ -114,10 +122,12 @@ for(const isKorean of [true,false]){
   '\n({render:cupRegionalDrawHtml,penalty:cupPenaltyScoreHtml})',
   {isKorean,cupWinnerSide:winner,cupBracketScore:(m,s)=>m[s+'Score'],cupBracketTeamHtml:()=>'<div class="cup-br-team"></div>',cupKstLabel:()=> '22:00 KST'}
  );
- const renderNote=rows=>vm.runInNewContext(
+ const renderNote=(rows,c=fa)=>vm.runInNewContext(
   appSlice('  function cupEsc(s)', '  // Final shootout only:')+
+  appSlice('  function chitekoConfirmedCupSide(', '  function classifyChitekoCupMatches(')+
+  appSlice('  function cupRegionalQualifierName(', '  function renderCupView(')+
   appSlice('    const regionalDates =', '    // 본선 대진표(32강~결승)')+'\nregionalBracketHtml',
-  {ko:isKorean,c:fa,schedRows:rows}
+  {ko:isKorean,c,schedRows:rows,cupWinnerSide:winner}
  );
  const schedule=isKorean?fa.scheduleKo:fa.scheduleEn;
  assert.ok(renderNote(schedule).includes(isKorean?'11/28 – 12/28':'28 Nov – 28 Dec'));
@@ -125,6 +135,30 @@ for(const isKorean of [true,false]){
  moved[2][0]='<new dates>';
  assert.ok(renderNote(moved).includes('&lt;new dates&gt;'));
  assert.doesNotMatch(renderNote([]),/undefined|12\/28|28 Dec/);
+ // Verify the real draw and replay other result states without changing the registered scores.
+ const slots=c=>Array.from(renderNote(schedule,c).matchAll(/class="cup-rqb-slot"><span>([^<]+)<\/span><b>([^<]+)<\/b>/g),([,label,name],i)=>{
+  assert.equal(label,(isKorean?'진출 ':'Slot ')+(i+1));
+  return name;
+ });
+ const tbd=isKorean?'미정':'TBD';
+ const team=(i,side)=>quarters[i][side+(isKorean?'Ko':'')];
+ const actual=slots(fa);
+ assert.equal(actual.length,4);
+ assert.equal(actual[0],isKorean?'엠방웨니 유나이티드 FC':'Embangweni United FC');
+ assert.equal(actual[2],isKorean?'송궤 보더 유나이티드 FC':'Songwe Border United FC');
+ for(const i of [1,3]) assert.equal(actual[i],winner(quarters[i])?team(i,winner(quarters[i])):tbd);
+ const play=(matches)=>slots({...fa,rounds:[{labelKo:'지역 2라운드',matches}]});
+ const fixtures=Array.from(quarters,({id,home,homeKo,away,awayKo})=>({id,home,homeKo,away,awayKo}));
+ assert.deepEqual(play(fixtures),[tbd,tbd,tbd,tbd]);
+ const [one,two,three,four]=fixtures;
+ assert.deepEqual(play([quarters[2],quarters[0]]),[actual[0],tbd,actual[2],tbd]);
+ assert.deepEqual(play([{...four,winnerSide:'home'},{...two,homeScore:1,awayScore:1,pso:'3:4'},
+  {...one,homeScore:0,awayScore:3,forfeit:true},quarters[2]]),[team(0,'away'),team(1,'away'),actual[2],team(3,'home')]);
+ assert.deepEqual(play([{...quarters[0],postponed:true},{...two,homeScore:1,awayScore:1},
+  {...quarters[2],status:'live'},{...four,cancelled:true,winnerSide:'home'}]),[tbd,tbd,tbd,tbd]);
+ assert.deepEqual(play([{...one,home:'A / B winner',homeScore:2,awayScore:0},
+  {...two,homeScore:1,winnerSide:'home'},{...three,away:'A & B',awayKo:undefined,winnerSide:'away'}]),[tbd,tbd,'A &amp; B',tbd]);
+ assert.deepEqual(slots(getCups().find(c=>c.id==='mmbelwaCup')),[]);
  const html=bracket.render(fa,new Map());
  assert.equal((html.match(/class="cup-br-match cup-rd-box"/g)||[]).length,16);
  assert.equal((html.match(/class="cup-rd-l"/g)||[]).length,20);
@@ -165,7 +199,7 @@ for(const isKorean of [true,false]){
  delete k.date;delete k.time;delete k.venueKo;delete k.venueEn;
  assert.ok(bracket.render(noVenue,new Map()).includes(compact(5,3)),'Penalty must remain visible without schedule metadata');
 }
-console.log('FA regional bracket compact penalty scores passed in both locales');
+console.log('FA regional qualifiers and compact penalty scores passed in both locales');
 
 const helper=app.slice(app.indexOf('  function mmbelwaDisplayKickoff('),app.indexOf('  function getSelectedCup() {'));
 const known={nameEn:'Maganga Ground',nameKo:'마강가 그라운드'};
