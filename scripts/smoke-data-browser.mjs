@@ -28,17 +28,23 @@ export async function checkChangedFixtures({browser,base,plan,blockAnalytics,dis
     const cup=fixture.kind==='cup';
     const expected={home:cup?record.home:record.homeEn,away:cup?record.away:record.awayEn,homeScore:record.homeScore??null,awayScore:record.awayScore??null,date:(cup?record.date:record.kickoffDate)??null,time:(cup?record.time:record.kickoffTime)??null,postponed:!!record.postponed,forfeit:!!record.forfeit,...(cup?{pso:record.pso??null}:{})};
     assert.deepEqual(actual,expected,'built fixture mismatch '+fixture.id);
-    const root=page.locator('#matchDetailBody .linked-fixture-info');
+    const root=page.locator('#matchCenterIdentity .linked-fixture-info');
     await root.waitFor({state:'visible'});
     assert.equal(await root.locator('.fixture-info-side-name').count(),2);
     assert.equal((await root.locator('.fixture-info-home .fixture-info-side-name').innerText()).trim(),expected.home);
     assert.equal((await root.locator('.fixture-info-away .fixture-info-side-name').innerText()).trim(),expected.away);
+    if(!cup&&expected.date&&!expected.postponed){
+     const date=root.locator('.match-center-meta time.mc-info-value');
+     await date.waitFor({state:'visible'});
+     assert.equal(await date.getAttribute('datetime'),expected.date,'displayed league date '+fixture.id);
+    }
     if(Number.isInteger(record.homeScore)&&Number.isInteger(record.awayScore)){
      assert.equal((await root.locator('.fixture-info-score strong').innerText()).trim(),record.homeScore+' : '+record.awayScore);
      assert.equal((await root.locator('.fixture-info-status').innerText()).trim(),record.forfeit?'Forfeit':'FT');
     }
     await page.evaluate(()=>closeMatchDetail());
     await page.locator('#matchDetailModal').waitFor({state:'hidden'});
+    await page.waitForFunction(()=>!isMatchCenterPath(location.hash.replace(/^#\/?/,'')));
    }
    assert.deepEqual(errors,[]);
   }finally{await ctx.close();}

@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
-import {skipReason,validScopedPlan} from './smoke-plan.mjs';
+import {classify,skipReason,validScopedPlan} from './smoke-plan.mjs';
 import {checkChangedFixtures,checkPlayerAvailability} from './smoke-data-browser.mjs';
 import {shardFor} from './smoke-shards.mjs';
 import {join} from 'node:path';
@@ -3064,8 +3064,18 @@ try{
    assert.match(html,/<link rel="canonical"/);
   });
  }
- if(validScopedPlan(plan)&&plan.fixtures.length){
-  await run('Smart Smoke changed fixtures actual PC/mobile summaries',()=>checkChangedFixtures({browser,base,plan,blockAnalytics,dismiss,filled,visible}));
+ // Mixed PRs still run the full suite. Also check identifiable fixture edits
+ // against the PR base, even when a test file changed alongside data.js.
+ let fixturePlan=plan;
+ if(requestedPlan&&plan.mode==='full'&&process.env.GITHUB_EVENT_NAME==='pull_request'){
+  const sha=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')).pull_request.base.sha;
+  assert.match(sha,/^[0-9a-f]{40}$/);
+  const previous=execFileSync('git',['show',sha+':data.js'],{encoding:'utf8',maxBuffer:20*1024*1024});
+  const current=readFileSync('data.js','utf8');
+  if(previous!==current)fixturePlan=await classify(previous,current);
+ }
+ if(validScopedPlan(fixturePlan)&&fixturePlan.fixtures.length){
+  await run('Smart Smoke changed fixtures actual PC/mobile summaries',()=>checkChangedFixtures({browser,base,plan:fixturePlan,blockAnalytics,dismiss,filled,visible}));
  }
  if(base.hostname==='127.0.0.1'&&(plan.mode==='full'||plan.scopes.includes('squad'))){
   await run('Player availability actual cards, table, profile and predicted XI',()=>checkPlayerAvailability({browser,base,plan,blockAnalytics,dismiss,filled,visible}));
