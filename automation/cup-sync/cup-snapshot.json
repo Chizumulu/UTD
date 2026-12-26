@@ -1113,7 +1113,9 @@
           "date": "2026-12-26",
           "time": "15:00",
           "venueEn": "Rumphi Stadium",
-          "venueKo": "룸피 스타디움"
+          "venueKo": "룸피 스타디움",
+          "homeScore": 4,
+          "awayScore": 1
         },
         {
           "id": "north-r2-4",
