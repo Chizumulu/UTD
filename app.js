@@ -1899,6 +1899,14 @@
       '<dl class="cup-club-record-grid">' + stats.map(([label,value,cls]) => '<div class="cup-club-record-stat"><dt>' + label + '</dt><dd class="' + cls.trim() + '">' + value + '</dd></div>').join('') + '</dl>' +
       (notes.length ? '<p class="cup-club-record-note">' + notes.join(' · ') + '</p>' : '') + '</section>';
   }
+  function cupRegionalQualifierName(match, ko) {
+    if (!match || match.cancelled || match.canceled || match.live ||
+        ['live', 'in_play', 'in_progress', 'half_time', 'scheduled', 'upcoming', 'postponed', 'cancelled', 'canceled'].includes(match.status)) return '';
+    const side = cupWinnerSide(match);
+    if (!side || !chitekoConfirmedCupSide(match[side])) return '';
+    const korean = match[side + 'Ko'];
+    return ko && chitekoConfirmedCupSide(korean) ? korean : match[side];
+  }
   function renderCupView() {
     const root = document.getElementById('cupViewContent');
     const c = getSelectedCup();
@@ -2101,8 +2109,9 @@
         ' aria-selected="' + (t.id === cupTab ? 'true' : 'false') + '" onclick="setCupTab(\'' + t.id + '\')">' + (ko ? t.ko : t.en) + '</button>';
     }).join('') + '</div></div>';   // 탭 바만 화면에 고정(대회 설명 배너는 스크롤되어 사라짐)
 
-    // 북부 지역 예선 대진: 대진 확정 전이라 "N팀 → M팀 진출" 구조만 먼저 보여줍니다. (경기가 정해지면 rounds 에 추가)
+    // 경기 종료 순서와 무관하게 지역 2라운드 경기 번호와 진출 칸을 연결합니다.
     const regionalDates = (schedRows || []).find(row => row[1] === (ko ? '지역 플레이오프' : 'Regional play-offs'))?.[0];
+    const regionalFinals = (c.rounds || []).find(r => r?.labelKo === '지역 2라운드');
     const regionalBracketHtml = (Array.isArray(c.regionalQualifiers) ? c.regionalQualifiers : []).map(function (rg) {
       // advance(본선 진출 팀 수)가 없는 대회(예: 음벨와컵)는 "N팀 → M팀 진출" 구조 카드를 만들지 않습니다.
       if (!rg.advance) return '';
@@ -2114,7 +2123,11 @@
         return '<div class="cup-rqb-pill"><span class="cup-rq-tag">' + cupEsc(m ? m[1] : (ko ? '지역' : 'District')) + '</span><span>' + cupEsc(m ? m[2].replace(/\s*\(.*\)$/, '') : lbl) + '</span><b>' + (g.teams || []).length + (ko ? '팀' : '') + '</b></div>';
       }).join('');
       let slots = '';
-      for (let i = 1; i <= adv; i++) slots += '<div class="cup-rqb-slot"><span>' + (ko ? '진출 ' + i : 'Slot ' + i) + '</span><b>' + (ko ? '미정' : 'TBD') + '</b></div>';
+      for (let i = 1; i <= adv; i++) {
+        const match = regionalFinals?.matches?.find(m => m?.id === rg.id + '-r2-' + i);
+        const name = cupRegionalQualifierName(match, ko);
+        slots += '<div class="cup-rqb-slot"><span>' + (ko ? '진출 ' + i : 'Slot ' + i) + '</span><b>' + cupEsc(name || (ko ? '미정' : 'TBD')) + '</b></div>';
+      }
       return '<section class="cup-info cup-rq cup-rqb"><div class="cup-rq-head"><div class="cup-rq-title">' + cupEsc(ko ? rn + ' 예선 대진' : rn + ' qualifier draw') + '</div>' +
         '<div class="cup-rq-stats"><span class="cup-rq-stat"><b>' + total + '</b>' + (ko ? '팀 경쟁' : ' teams') + '</span>' +
         '<span class="cup-rq-stat is-hl"><b>' + adv + '</b>' + (ko ? '팀 32강 진출' : ' to Round of 32') + '</span></div></div>' +
