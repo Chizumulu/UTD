@@ -1719,8 +1719,8 @@ try{
     for(const theme of ['light','dark']){
      await p.evaluate(theme=>applyTheme(theme),theme);
      for(const item of real){
-      await p.locator('#cupViewContent .cup-chip[onclick*="'+item.cup+'"]').click();
-      await p.locator('#cupTabsWrap [data-cup-tab="about"]').click();
+      await clickPastNewsNotice(p,'#cupViewContent .cup-chip[onclick*="'+item.cup+'"]');
+      await clickPastNewsNotice(p,'#cupTabsWrap [data-cup-tab="about"]');
       // Select the registered round explicitly: the first card can advance
       // to the next round after a result is published.
       await p.evaluate(({cup,id})=>{
@@ -1733,11 +1733,11 @@ try{
       await verify(item[lang],theme,item.id,2);
      }
      // Real FA play-off verified 0:3 score and unchanged advancing team.
-     await p.locator('#cupViewContent .cup-chip[onclick*="faCup2627"]').click();
-     await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
+     await clickPastNewsNotice(p,'#cupViewContent .cup-chip[onclick*="faCup2627"]');
+     await clickPastNewsNotice(p,'#cupTabsWrap [data-cup-tab="bracket"]');
      const cupRoot=p.locator('#cupViewContent');
      for(const view of ['bracket','table']){
-      await cupRoot.locator('.cup-view-toggle [data-v="'+view+'"]').click();
+      await clickPastNewsNotice(p,'#cupViewContent .cup-view-toggle [data-v="'+view+'"]');
       const active=cupRoot.locator('[data-rview="'+view+'"]');
       await active.waitFor({state:'visible'});
       const boxes=active.locator(view==='bracket'?'.cup-rd-box':'.cup-match');
