@@ -1,5 +1,41 @@
 {
   "id": "faCup2627",
+  "firstHalfSeeds": [
+    {
+      "team": "Blue Eagles FC",
+      "points": 31
+    },
+    {
+      "team": "Nyasa Big Bullets FC",
+      "points": 30
+    },
+    {
+      "team": "Mighty Wanderers FC",
+      "points": 29
+    },
+    {
+      "team": "Silver Strikers FC",
+      "points": 29
+    },
+    {
+      "team": "Masters FC",
+      "points": 22
+    },
+    {
+      "team": "Moyale Barracks FC",
+      "points": 21
+    },
+    {
+      "team": "Chitipa United FC",
+      "points": 21
+    },
+    {
+      "team": "Mitundu Baptist FC",
+      "ko": "루아나르 미툰두",
+      "en": "LUANAR Mitundu",
+      "points": 20
+    }
+  ],
   "year": 2026,
   "updatedAt": "2026-12-08",
   "nameKo": "26/27 대통령배 FA컵",
@@ -14,8 +50,36 @@
   "notchNameKo": "FA컵",
   "notchNameEn": "FA Cup",
   "status": "live",
-  "descKo": "말라위 공화국 대통령과 말라위축구협회(FAM)가 주최하고 말라위 스포츠부와 축구협회가 주관하는 컵대회예요. 32강 이전은 지역 플레이오프로 치르고, 32강부터 결승까지는 토너먼트로 진행돼요. 1부 16개 팀은 32강에 자동 진출해요. 초대 대회로, 모든 디비전 클럽에 전국 무대를 열어 주고 유망주 발굴과 풀뿌리 축구 발전을 도모해요.",
-  "descEn": "A cup competition hosted by the President of the Republic of Malawi and the Football Association of Malawi (FAM), and organised by the Ministry of Sports and FAM. Regional play-offs are held before the Round of 32, and a knockout bracket runs from the Round of 32 to the final. The 16 top-flight teams advance automatically to the Round of 32. The inaugural edition aims to give clubs at every level a national stage while promoting talent identification and grassroots development.",
+  "descKo": "지역 플레이오프를 통과하면 본선 32강에 올라요. 1부 16팀은 32강부터 합류해요.",
+  "descEn": "Regional play-off winners reach the round of 32, where the 16 top-flight clubs join the knockout rounds.",
+  "detailsKo": [
+    [
+      "대회 취지",
+      "말라위 대통령과 말라위축구협회(FAM)가 주최하고 스포츠부와 FAM이 주관하는 첫 대회예요. 지역 구단에 전국 무대에서 뛸 기회를 주고 유망주를 발굴하기 위해 시작했어요."
+    ],
+    [
+      "지역 플레이오프",
+      "2~4부 구단과 지역 대회 우승팀이 단판으로 진출권을 다퉈요. 치주물루가 속한 북부를 비롯해 중부·남부·동부에서 4팀씩 총 16팀이 본선에 올라요."
+    ],
+    [
+      "32강 추첨과 본선",
+      "1부 16팀 중 리그 전반기 종료 시점 상위 8팀만 32강 추첨에서 시드를 받아요. 본선도 단판 승부예요. 32강부터 다섯 경기를 연달아 이기면 우승해요."
+    ]
+  ],
+  "detailsEn": [
+    [
+      "Why the cup began",
+      "The President of Malawi and the Football Association of Malawi (FAM) host this inaugural cup. The Ministry of Sports and FAM organise it to give local clubs a national stage and help young players get noticed."
+    ],
+    [
+      "Regional play-offs",
+      "Clubs from tiers 2–4 and district champions play knockout ties. The North, Centre, South and East each send four clubs to the national draw, for 16 places in all. Chizumulu compete in the North."
+    ],
+    [
+      "National draw and knockout rounds",
+      "All 16 Premiership clubs enter the round of 32. Only the top eight at the halfway point of the league season are seeded. Five straight knockout wins from the round of 32 secure the cup."
+    ]
+  ],
   "infoKo": [
     [
       "주최",
@@ -81,12 +145,13 @@
           "name": "북부·중부·남부·동부 4개 권역에서 각 4팀, 총 16팀이 본선 진출"
         },
         {
-          "tag": "시드",
-          "name": "1부 16개 팀은 32강 자동 진출"
+          "tag": "직행",
+          "name": "1부 16팀은 지역 예선 없이 32강에 진출해요."
         },
         {
           "tag": "시드",
-          "name": "프리미어십 1라운드 종료 시점 상위 8팀은 전국 추첨에서 시드 배정"
+          "name": "1부 전반기 15경기를 마친 시점의 1~8위가 시드를 받아요.",
+          "sub": "대진표 탭에서 8팀 명단과 추첨 예시를 볼 수 있어요."
         }
       ]
     ],
@@ -264,12 +329,13 @@
           "name": "4 teams from each of the Northern, Central, Southern and Eastern regions (16 in total) reach the national round"
         },
         {
-          "tag": "Seeded",
-          "name": "16 top-flight teams enter the Round of 32 automatically"
+          "tag": "Direct",
+          "name": "All 16 Premiership clubs enter the round of 32 automatically."
         },
         {
           "tag": "Seeded",
-          "name": "Top 8 Premiership teams after Round 1 of the 2026/27 season are seeded in the national draw"
+          "name": "The top eight after 15 Premiership matches receive seeds.",
+          "sub": "See the Bracket tab for the eight clubs and a draw example."
         }
       ]
     ],
