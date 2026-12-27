@@ -27,3 +27,25 @@ test('a verified external completion can supply evidence even if the primary que
  assert.equal(actual.primary,'unavailable');
  assert.equal(actual.lastVerifiedExternalCompletion,runs[0].updated_at);
 });
+
+test('only a recent verified main full scan can cover a delayed schedule after a skipped Worker',async()=>{
+ for(const [age,step,branch,expected] of [[21,'success','main','recent'],[30,'success','main','delayed'],
+  [5,'skipped','main','delayed'],[5,'success','test','delayed'],[-1,'success','main','delayed']]){
+  const row=(id,event,minutes,head_branch='main')=>({...runs[0],id,event,head_branch,
+   updated_at:new Date(now-minutes*60000).toISOString(),created_at:new Date(now-minutes*60000).toISOString()});
+  const fetcher=async url=>{
+   if(url.endsWith('=schedule'))return Response.json({workflow_runs:[row(1,'schedule',367)]});
+   if(url.endsWith('=repository_dispatch'))return Response.json({workflow_runs:[row(2,'repository_dispatch',15)]});
+   if(url.endsWith('=workflow_run'))return Response.json({workflow_runs:[row(3,'workflow_run',4),row(4,'workflow_run',age,branch)]});
+   return Response.json({jobs:[{name:'publish',conclusion:'success',steps:[
+    {name:'Confirm automatic full scan completed',conclusion:url.endsWith('/4/jobs')?step:'skipped'}]}]});
+  };
+  const result=await inspectPublicationSchedule({now,fetcher,workerEnabled:true,externalEnabled:false,includeAutomaticScans:true});
+  assert.equal(result.status,expected);
+  assert.equal(result.ageMinutes,367);
+  assert.equal(result.worker,'no-recent-completion');
+  if(expected==='recent')assert.equal(result.primary,'delayed');
+  // Other recovery triggers must not be throttled by the monitor's fallback.
+  assert.equal((await inspectPublicationSchedule({now,fetcher,workerEnabled:true,externalEnabled:false})).status,'delayed');
+ }
+});

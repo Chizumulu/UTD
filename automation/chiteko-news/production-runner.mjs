@@ -101,6 +101,7 @@ export async function runProduction(env=process.env){
   if(['delayed','no-evidence','unavailable','failed'].includes(schedule.status))console.log('::warning::Chiteko scheduled execution evidence '+schedule.status);
   const instagram=!rollbackHybrid&&['shadow','publish'].includes(env.CHITEKO_INSTAGRAM_MODE)
    ? args=>prepareInstagramPublication({...args,env}) : null;
+  let collected=false;
   const options={mode:'production',store,receiptOnly:trigger.mode==='receipt-only',editorial,instagram,rollbackHybrid,
    baselineFirst:env.CHITEKO_EDITORIAL_BASELINE_FIRST==='true',
    collect:async({checkpoint})=>{
@@ -120,6 +121,7 @@ export async function runProduction(env=process.env){
      newIds:(input.rss.videos||[]).filter(v=>!known.has('video:'+v.id)&&v.published>checkpoint.rssCutoff).map(v=>v.id),
      reviewedIds:recovery.map(v=>v.id),lastSuccess:checkpoint.rssLastSuccess});
     if(!input.rss.ok)console.log('::warning::Chiteko RSS unavailable; see chiteko-rss-intake');
+    collected=true;
     return {...input,reviewedUploads:recovery,recoverMissingClub:true,editorialReports:true,promotionEnabled:true,promotionEngines,reviewedMatches:reviewedRecoveryRequests(facts,checkpoint.ledger,input.observedAt)};
    },
    publish:createProductionPublisher({enabled:true,token:cfg.publishToken}),
@@ -150,7 +152,7 @@ export async function runProduction(env=process.env){
    const old=await store.read();
    if(old.state.hybridEditorial?.native?.suite?.active)await runNativeSuite({old,store,config:providers,report:writeLog,eventKey:suiteKey});
   }
-  return outcome;
+  return {...outcome,fullScan:collected && trigger.mode==='full'};
  }finally{
   for(const k of keys){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
   rmSync(dir,{recursive:true,force:true});
