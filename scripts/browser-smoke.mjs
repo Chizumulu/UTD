@@ -2686,6 +2686,9 @@ try{
    await visible(p,'#matchDetailBody .mcenter-ev-opp');
    assert.deepEqual(await p.locator('#matchDetailBody .mcenter-half-score').allTextContents(),['1 : 2','0 : 0','1 : 2']);
    assert.deepEqual(await p.locator('#matchDetailBody .mcenter-ev-opp .mcenter-min').allTextContents(),["0'","13'"]);
+   const opponentGoals=await p.locator('#matchDetailBody .mcenter-ev-opp .mcenter-ev-body').allTextContents();
+   assert.equal(opponentGoals.length,2);
+   for(const goal of opponentGoals) assert.match(goal,/와티파 니렌다|Watipa Nyirenda/);
    assert.equal(await p.locator('#matchDetailBody .mcenter-pin').count(),3);
    await p.evaluate(()=>closeMatchDetail());
    assert.deepEqual(faults,[]);

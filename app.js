@@ -24015,7 +24015,10 @@
     bodyEl.innerHTML = `
       <div class="lineup-formation-tag">${lineup.formation}</div>
       ${buildMatchAssistSummary(lineup)}
-      ${renderMatchCenterSection(roundKey, lineup, opponentName, result, { opponentGoalMinutes: fixture?.opponentGoalMinutes })}
+      ${renderMatchCenterSection(roundKey, lineup, opponentName, result, {
+        opponentGoalMinutes: fixture?.opponentGoalMinutes,
+        opponentScorers: fixtureAway ? fixture?.scorersHome : fixture?.scorersAway
+      })}
       ${renderMatchLineupLayout(lineup, `
           ${renderLineupSubs(lineup)}
           ${renderMatchGoalsPanel(lineup)}
@@ -24192,11 +24195,21 @@
     const groupHtml = (label, rows) => rows
       ? `<div class="mcenter-group"><div class="mcenter-group-lbl">${label}</div><ol class="mcenter-tl">${rows}</ol></div>` : '';
 
+    // A scorer list alone gives no goal order. Use a name only for a complete, single-scorer record.
+    const soleScorer = !options.cup && oppMinutes.length && !oppUnknown
+      ? String(options.opponentScorers || '').trim().match(/^([^,()]+?)(?:\s*\((\d+)\s*골\))?$/)
+      : null;
+    const scorerKey = soleScorer && soleScorer[1].trim().toUpperCase();
+    const scorerInfo = soleScorer && Number(soleScorer[2] || 1) === oppTotal
+      ? playerDirectory[nameAliases[scorerKey] || scorerKey] : null;
+    const opponentGoalLabel = scorerInfo && scorerInfo.nameEn
+      ? escapeHtml(isKo ? scorerInfo.nameKo || scorerInfo.nameEn : scorerInfo.nameEn)
+      : (isKo ? '득점 (득점자 미상)' : 'Goal (scorer unknown)');
     const opponentGoalRow = m => `
       <li class="mcenter-ev mcenter-ev-opp">
         <span class="mcenter-min">${m.label}</span>
         <span class="mcenter-ev-ic">${svgIcon('ball')}</span>
-        <span class="mcenter-ev-body"><span class="mcenter-muted">${opponentName} · ${isKo ? '득점 (득점자 미상)' : 'Goal (scorer unknown)'}</span></span>
+        <span class="mcenter-ev-body"><span class="mcenter-muted">${opponentName} · ${opponentGoalLabel}</span></span>
       </li>`;
     const halfRows = half => [
       ...known.filter(g => g.min.half === half).map(g => ({key:g.min.key,html:goalRow(g)})),
