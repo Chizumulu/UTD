@@ -42,6 +42,16 @@ async function analyticsScreen(page,group,extra={}){
  },{group,extra},{timeout:15000});
  return (await analyticsEvents(page)).at(-1);
 }
+async function checkHomeReports(page){
+ const mobile=page.viewportSize().width<=880;
+ for(const item of ['.uf-recap','.ur-home']){
+  const selector='#utdFanHome '+item+' summary';
+  await page.locator(selector).first().waitFor({state:'attached',timeout:20000});
+  if(mobile)assert.equal(await page.locator(selector).first().isVisible(),false,selector+' should be hidden on mobile');
+  else await visible(page,selector);
+ }
+ if(mobile)assert.equal(await page.locator('#utdFanHome').isVisible(),false,'no empty card on a fresh mobile home');
+}
 async function visible(page,selector){await page.locator(selector).first().waitFor({state:'visible',timeout:20000})}
 async function filled(page,selector){
  await page.waitForFunction(sel=>{const n=document.querySelector(sel);return n&&n.children.length>0&&n.textContent.trim().length>0},selector,{timeout:30000});
@@ -200,7 +210,7 @@ try{
     await layout(page,mobile);
     await analyticsScreen(page,'home',{entry_type:'entry'});
     assert.equal(await page.evaluate(()=>typeof window.UTDFan?.followEntries),'function','personal match features did not start');
-    await visible(page,'#utdFanHome .uf-recap summary');
+    await checkHomeReports(page);
     assert.equal((await analyticsEvents(page)).length,1,'initial home must count once');
    });
    if(base.hostname==='127.0.0.1') await run(label+' official result and live timeline regression',async()=>{
@@ -1392,7 +1402,7 @@ try{
   try{
    await p.goto(base.href+'?lang=ko',{waitUntil:'domcontentloaded',timeout:45000});
    await filled(p,'#mainMiniTableBody');await dismiss(p);
-   await visible(p,'#utdFanHome .ur-home summary');
+   await checkHomeReports(p);
    const news=async()=>{
     await p.evaluate(()=>{location.hash='#/news';});await visible(p,root);await dismiss(p);
    };
@@ -1480,7 +1490,7 @@ try{
   try{
    await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
    await filled(p,'#mainMiniTableBody');await dismiss(p);
-   await visible(p,'#utdFanHome .uf-recap summary');
+   await checkHomeReports(p);
    const path=await p.evaluate(()=>{
     for(const k of allRoundKeysIncludingScheduled()){
      const m=buildRoundMatches(k).find(m=>m.fixtureId&&!m.movedToWeek&&!m.postponed);
@@ -1516,6 +1526,7 @@ try{
    await p.evaluate(()=>showView('rank'));await visible(p,'#utdFanHome .uf-saved .uf-link');
    await clickPastNewsNotice(p,'#utdFanHome .uf-saved .uf-star');
    assert.equal(await p.locator('#utdFanHome .uf-saved').count(),0);
+   await checkHomeReports(p);
    assert.equal((await analyticsEvents(p,'utd_fixture_unsave')).length,1);
    await layout(p,true);
   }finally{await ctx.close();}
