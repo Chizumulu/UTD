@@ -521,7 +521,7 @@ const matchLineups = {
     substitutionsUnconfirmed: true,
     starters: [
       {"number":22,"nameKo":"티모시 카타파","pos":"LS"},
-      {"number":21,"nameKo":"디자이어 에노시","pos":"RS","goals":["35'"]},
+      {"number":21,"nameKo":"디자이어 에노시","pos":"RS","goals":["35'"],"assists":[22]},
       {"number":7,"nameKo":"디킨스 니렌다","pos":"LM"},
       {"number":98,"nameKo":"스티브 피리","pos":"LCM"},
       {"number":99,"nameKo":"패트릭 지야","pos":"RCM"},
