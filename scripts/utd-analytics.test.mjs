@@ -57,3 +57,16 @@ test('SPA loads tracker before app and preserves existing analytics tags and exp
  assert.ok(push.includes('utd_notification_subscribe')&&push.includes('utd_notification_unsubscribe'));
  assert.match(app,/trackEvent\('compare_open'/);
 });
+
+test('news list, different articles and report stay separate without leaking IDs or query text',()=>{
+ const {api,events}=create();
+ const app=readFileSync('app.js','utf8');
+ const record=app.slice(app.indexOf('function recordAnalyticsScreen()'),app.indexOf('function buildHash()'));
+ const visit=new Function('window','location','buildHash','analyticsReady','isKorean','currentView','cupTab',record+';recordAnalyticsScreen();');
+ for(const route of ['','news','news/article/secret%3A1','news/article/secret%3A1?q=private','news/article/secret%3A2','news','news/report','report',''])
+  visit({UTDAnalytics:api},{search:''},()=>route,true,true,'news',null);
+ assert.deepEqual(events.map(x=>x[2].screen_key),['home','news/list','news/article','news/article','news/list','report','home']);
+ assert.deepEqual(events.map(x=>x[2].screen_group),['home','news','news','news','news','report','home']);
+ assert.ok(events.every(x=>x[1]==='utd_screen_view'));
+ assert.doesNotMatch(JSON.stringify(events),/secret|private|%3A|utm_source/);
+});

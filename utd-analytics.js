@@ -10,11 +10,12 @@
     const raw = String(state.route || '').split('?')[0].replace(/^#?\/?/, '').replace(/\/+$/, '');
     const parts = raw.split('/');
     const head = parts[0] || 'home';
-    const group = valid(head, ['home','league','league-info','rounds','stats','scorers','predict','compare','club','venues','report','cup','archive','match','seo'], 'home');
+    const group = valid(head, ['home','league','league-info','rounds','stats','scorers','predict','compare','club','venues','report','news','cup','archive','match','seo'], 'home');
     const p = {screen_group:group,screen_key:group};
     const add = (name,value) => { if (value) p[name]=value; };
     let tab = '';
     switch (group) {
+      case 'news': tab=parts[1]==='article'?'article':'list'; break;
       case 'rounds':
         tab = parts[1] === 'month' ? 'month' : 'week';
         if (tab === 'week' && /^\d{1,3}$/.test(parts[1] || '')) add('round_key','round'+parts[1]);
@@ -50,7 +51,7 @@
     return p;
   }
   function makeTracker(env) {
-    let last=null, lang='ko';
+    let last=null, lastArticle='', lang='ko';
     const base=()=>env.location.origin+env.location.pathname;
     function referrerOrigin() {
       try { const u=new URL(env.document?.referrer || ''); return ['http:','https:'].includes(u.protocol)?u.origin:''; } catch (_) { return ''; }
@@ -66,10 +67,13 @@
       try {
         const next=screenInfo(state);
         lang=language(state.language);
-        if(last && JSON.stringify(last)===JSON.stringify(next)) return false;
+        // Compare consecutive articles locally. Never attach an article ID or URL to GA.
+        const article=next.screen_key==='news/article'?String(state.route).split('?')[0]:'';
+        if(last && article===lastArticle && JSON.stringify(last)===JSON.stringify(next)) return false;
         const entry_type=last?'navigation':'entry';
         if(!emit('utd_screen_view',{...next,entry_type})) return false;
         last=next;
+        lastArticle=article;
         return true;
       } catch (_) { return false; }
     }

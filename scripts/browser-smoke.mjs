@@ -109,9 +109,7 @@ async function navigate(page,view,mobile){
    await visible(page,'#chitekoNewsView');
    await page.waitForFunction(()=>document.getElementById('chitekoNewsTab')?.getAttribute('aria-selected')==='true');
    await page.waitForFunction(()=>location.hash==='#/news');
-   // The existing privacy allowlist in utd-analytics.js maps the news route to home.
-   // Assert that contract, not a new analytics category; the report event is checked below.
-   await analyticsScreen(page,'home');
+   await analyticsScreen(page,'news',{screen_key:'news/list',screen_tab:'list'});
    await page.locator('#chitekoReportTab').click({timeout:10000});
    await visible(page,'#chitekoReportPanel #reportView');
    assert.equal(await page.locator('#chitekoReportTab').getAttribute('aria-selected'),'true');
