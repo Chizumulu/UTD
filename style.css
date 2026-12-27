@@ -20071,6 +20071,25 @@ body:has(.share-toast.show) .coffee-fab-wrap.show,
 .cup-rqb-fold .cup-fold > summary::after { margin-left: 2px; }
 .cup-rqb-fold .cup-fold-title { flex: 1 1 auto; }
 
+/* FA Cup draw guide only. The list follows the first-half standings in reading order. */
+.cup-seeds .cup-fold-body { display: grid; gap: 12px; padding-inline: 16px; color: var(--color-text-dark); font-size: var(--fs-sm); line-height: 1.55; overflow-wrap: anywhere; }
+.cup-seeds p, .cup-seeds h4, .cup-seeds ol { margin: 0; }
+.cup-seeds h4 { font-size: var(--fs-md); color: var(--color-text-darkest); }
+.cup-seeds ol { grid-template-columns: repeat(4,minmax(0,1fr)); padding: 0; list-style: none; }
+.cup-seeds .cup-rq-team { padding: 10px; gap: 8px; }
+.cup-seeds img { flex: none; }
+.cup-seeds .cup-seeds-odds { padding: 10px 12px; border-radius: var(--radius-md); background: rgba(var(--color-tint-rgb), .06); font-weight: 700; }
+.cup-seeds a { color: var(--color-brand-text); text-underline-offset: 3px; }
+@media (max-width: 1120px) {
+  .cup-seeds ol { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 600px) {
+  .cup-seeds .cup-fold-body { padding-inline: 10px; word-break: keep-all; }
+  .cup-seeds .cup-rq-team { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: start; gap: 6px; }
+  .cup-seeds .cup-rq-tname { grid-column: 1 / -1; }
+  .cup-seeds .cup-rq-team img { width: 30px; height: 30px; }
+}
+
 /* ---- 지역 플레이오프: 대진표로 보기 / 표로 보기 ---- */
 .cup-view-toggle { display: inline-flex; gap: 2px; padding: 4px; margin: 4px 0 14px; border-radius: 14px; background: rgba(var(--color-tint-rgb), .08); }
 .cup-view-toggle button { border: 0; background: transparent; padding: 8px 16px; border-radius: 11px; font: inherit; font-size: var(--fs-sm); font-weight: 700; color: var(--color-text-muted); cursor: pointer; }

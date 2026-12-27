@@ -2087,6 +2087,28 @@ try{
      await clickPastNewsNotice(p,'#cupViewContent .cup-chip[onclick*="faCup2627"]');
      await clickPastNewsNotice(p,'#cupTabsWrap [data-cup-tab="bracket"]');
      const cupRoot=p.locator('#cupViewContent');
+     const guide=cupRoot.locator('details.cup-seeds');
+     const main=cupRoot.locator('.cup-rqb-fold details:not(.cup-seeds)').first();
+     const isOpen=el=>el.evaluate(n=>n.open);
+     assert.equal(await isOpen(guide),width>=881,'FA seed guide default');
+     assert.equal(await isOpen(main),false,'main draw starts closed');
+     assert.match(await guide.locator('summary').innerText(),lang==='ko'?/32강 시드와 추첨 방식/:/Round of 32 seeds and draw/);
+     const toggleGuide=()=>clickPastNewsNotice(p,'#cupViewContent .cup-seeds > summary');
+     if(width<881)await toggleGuide();
+     const seedItems=guide.locator('li');
+     assert.equal(await seedItems.count(),8);
+     assert.deepEqual(await seedItems.locator('small').allTextContents(),[31,30,29,29,22,21,21,20].map(n=>lang==='ko'?'승점 '+n:n+' pts'));
+     assert.match(await seedItems.first().innerText(),lang==='ko'?/블루 이글스/:/Blue Eagles/);
+     assert.match(await seedItems.last().innerText(),lang==='ko'?/미툰두/:/LUANAR Mitundu/);
+     assert.match(await guide.innerText(),/2025 FDH[\s\S]*56\.52%[\s\S]*43\.48%/);
+     assert.equal(await guide.locator('img').count(),8);
+     await guide.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+     assert.ok(await guide.evaluate(el=>[el,...el.querySelectorAll('summary,li,.cup-rq-tname,p')].every(n=>n.scrollWidth<=n.clientWidth+2)),'seed guide overflow');
+     await guide.screenshot({path:join(out,'fa-seeds-'+width+'-'+lang+'-'+theme+'.png'),animations:'disabled'});
+     await toggleGuide();
+     assert.equal(await isOpen(guide),false);
+     assert.equal(await isOpen(main),false,'independent disclosures');
+     if(width>=881)await toggleGuide();
      for(const view of ['bracket','table']){
       await clickPastNewsNotice(p,'#cupViewContent .cup-view-toggle [data-v="'+view+'"]');
       const active=cupRoot.locator('[data-rview="'+view+'"]');
@@ -2212,6 +2234,15 @@ try{
     }
     await root.locator('.cup-chip[onclick*="faCup2627"]').click();
     assert.equal(await root.locator('.cup-mmbelwa-rank').count(),0);
+    if(width===390 && lang==='ko'){
+     const guide=root.locator('details.cup-seeds');
+     for(const size of [820,881,880]){
+      await p.setViewportSize({width:size,height:900});
+      await p.waitForFunction(open=>document.querySelector('#cupViewContent .cup-seeds')?.open===open,size>=881,{timeout:5000});
+     }
+     await root.locator('.cup-chip[onclick*="mmbelwaCup"]').click();
+     assert.equal(await guide.count(),0,'no FA seeds in Mmbelwa Cup');
+    }
     assert.deepEqual(faults,[]);
    }finally{
     writeFileSync(join(out,label+'.json'),JSON.stringify(report,null,2)+'\n');

@@ -7392,6 +7392,18 @@ function getCups() {
 const cupTournaments = [
   {
     id: 'faCup2627',
+    // Fixed 15-match standings in seed order. entrants.rank is a later league snapshot.
+    // https://www.maraviexpress.com/mighty-wanderers-most-crowd-pullers-in-fdh-bank-premiership-2026-first-round/
+    firstHalfSeeds: [
+      { team: 'Blue Eagles FC', points: 31 },
+      { team: 'Nyasa Big Bullets FC', points: 30 },
+      { team: 'Mighty Wanderers FC', points: 29 },
+      { team: 'Silver Strikers FC', points: 29 },
+      { team: 'Masters FC', points: 22 },
+      { team: 'Moyale Barracks FC', points: 21 },
+      { team: 'Chitipa United FC', points: 21 },
+      { team: 'Mitundu Baptist FC', ko: '루아나르 미툰두', en: 'LUANAR Mitundu', points: 20 }
+    ],
     year: 2026,
     updatedAt: '2026-12-08', // 마지막으로 내용을 고친 날(YYYY-MM-DD). 이 날부터 7일이 안 지났으면 컵 탭에 반짝이는 NEW 뱃지가 떠요. 컵을 업데이트할 때 이 날짜만 새로 고치세요.
     nameKo: '26/27 대통령배 FA컵',
@@ -7432,8 +7444,8 @@ const cupTournaments = [
         { tag: '예선', name: '32강 이전: 지역 플레이오프' },
         { tag: '본선', name: '32강부터 결승까지 토너먼트' },
         { tag: '예선 통과', name: '북부·중부·남부·동부 4개 권역에서 각 4팀, 총 16팀이 본선 진출' },
-        { tag: '시드', name: '1부 16개 팀은 32강 자동 진출' },
-        { tag: '시드', name: '프리미어십 1라운드 종료 시점 상위 8팀은 전국 추첨에서 시드 배정' }
+        { tag: '직행', name: '1부 16팀은 지역 예선 없이 32강에 진출해요.' },
+        { tag: '시드', name: '1부 전반기 15경기를 마친 시점의 1~8위가 시드를 받아요.', sub: '대진표 탭에서 8팀 명단과 추첨 예시를 볼 수 있어요.' }
       ]],
       ['본선 상금', [
         { tag: '우승', name: '우승팀', meta: 'K150M', hl: true },
@@ -7478,8 +7490,8 @@ const cupTournaments = [
         { tag: 'Qualifying', name: 'Before Round of 32: regional play-offs' },
         { tag: 'Knockout', name: 'Round of 32 to the final' },
         { tag: 'Qualifiers', name: '4 teams from each of the Northern, Central, Southern and Eastern regions (16 in total) reach the national round' },
-        { tag: 'Seeded', name: '16 top-flight teams enter the Round of 32 automatically' },
-        { tag: 'Seeded', name: 'Top 8 Premiership teams after Round 1 of the 2026/27 season are seeded in the national draw' }
+        { tag: 'Direct', name: 'All 16 Premiership clubs enter the round of 32 automatically.' },
+        { tag: 'Seeded', name: 'The top eight after 15 Premiership matches receive seeds.', sub: 'See the Bracket tab for the eight clubs and a draw example.' }
       ]],
       ['Prize money', [
         { tag: 'Winner', name: 'Champions', meta: 'K150M', hl: true },
