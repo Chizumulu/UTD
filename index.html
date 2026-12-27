@@ -36,7 +36,7 @@
   window.ASSET_VERSIONS = {
     style: '095',
     data: '034',
-    app: '112',
+    app: '113',
     chitekoNews: '077',
     report: '004',
     archive: '200',
@@ -412,6 +412,315 @@ body .ux-cup-forecast .mc-ai-prob-label b{display:block;font-size:17px;color:var
  #luckChangeCard .luck-table td.luck-team{gap:4px;overflow-wrap:anywhere}
  .ctn-detail .ux-news-row{padding:13px}
  .ctn-detail .ux-news-row :is(span,time){font-size:13px}
+}
+</style>
+<style id="utdClubOverviewStyles">
+/* Approved Chizumulu overview only. The other tabs keep their shared header and switcher. */
+.cu-tools,.cu-profile{display:contents}
+.cu-pick,.cu-league-label{display:none}
+#squadView.cu-overview{
+  --cu-space:16px;--cu-pad:20px;--cu-radius:20px;
+  font-variant-numeric:tabular-nums
+}
+.cu-overview .cu-tools{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 12px
+}
+.cu-overview .ti-team-switcher,.cu-overview #utdFanTeam{margin:0}
+.cu-overview .ti-team-switcher{
+  padding:2px;gap:1px;background:var(--ux-surface);border-radius:14px;box-shadow:var(--ux-shadow)
+}
+.cu-overview .ti-team-switcher button{
+  min-height:40px;border:0;border-radius:12px;background:transparent;color:var(--ux-ink);box-shadow:none
+}
+.cu-overview .ti-team-switcher button:is(:hover,:focus-visible),
+.cu-overview #utdFanTeam button:is(:hover,[aria-pressed=true]){
+  color:var(--ux-blue);background:var(--ux-tint)
+}
+.cu-overview .ti-switch-current{padding:0 10px}
+.cu-overview .ti-switch-current :is(.ti-switch-logo,.ti-switch-text){display:none}
+.cu-overview .cu-pick{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.cu-overview .cu-pick::after{
+  content:"";width:6px;height:6px;transform:translateY(-2px) rotate(45deg);
+  border-right:1.7px solid;border-bottom:1.7px solid;color:var(--ux-muted)
+}
+.cu-overview #utdFanTeam button{
+  background:var(--ux-surface);border:0;border-radius:14px;box-shadow:var(--ux-shadow);
+  color:var(--ux-blue);min-height:44px;max-width:100%;overflow-wrap:anywhere
+}
+
+/* Crest, people, league line and motto share a single surface. */
+.cu-overview .cu-profile,.cu-overview #tiSection-overview{
+  color:var(--ux-ink);word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.02em
+}
+.cu-overview .cu-profile{
+  display:block;container:cu-head / inline-size;background:var(--ux-surface);border-radius:var(--cu-radius);
+  padding:var(--cu-pad) var(--cu-pad) 0;box-shadow:var(--ux-shadow);margin-bottom:12px
+}
+.cu-overview .team-info-header{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:3px 14px;
+  background:none;box-shadow:none;border-radius:0;overflow:visible;padding:0;margin:0
+}
+.cu-overview .team-info-header::before,.cu-overview .team-info-header::after,
+.cu-overview .team-motto-banner::after{display:none}
+.cu-overview .team-info-header .squad-header-logo{
+  grid-row:1/3;animation:none;filter:none;width:58px;height:58px
+}
+.cu-overview .squad-header-text{display:contents}
+.cu-overview .squad-header-text h2{
+  grid-area:1/2;align-self:end;font-size:22px;color:var(--ux-ink);line-height:1.3;margin:0;letter-spacing:-.04em
+}
+.cu-overview .squad-header-sub{grid-area:2/2;align-self:start;color:var(--ux-blue);font-size:13px}
+.cu-overview .team-info-social{grid-area:1/3/3;gap:7px;margin:0}
+.cu-overview .team-info-social-link{
+  width:40px;height:40px;border:none;border-radius:14px;background:var(--ux-tint);color:var(--ux-blue)
+}
+.cu-overview .team-info-social-link svg{width:19px;height:19px}
+.cu-overview .team-info-social-link:is(:hover,:focus-visible){background:var(--ux-blue);color:var(--ux-surface)}
+.cu-overview .team-info-people{
+  grid-column:1/-1;margin-top:12px;gap:8px 23px;display:flex;align-items:baseline
+}
+.cu-overview .team-info-person{min-width:0;gap:7px}
+.cu-overview .tip-label{color:var(--ux-muted);font-size:13px;font-weight:500;letter-spacing:0;flex:none}
+.cu-overview .tip-value{color:var(--ux-ink);font-size:14px}
+.cu-overview #teamInfoQuickStats{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:17px 0 0;gap:0;
+  padding:14px 0;border-radius:15px;background:var(--ux-soft);box-shadow:none
+}
+.cu-overview #teamInfoQuickStats .ti-stat{flex-direction:column-reverse;justify-content:flex-start;gap:5px}
+.cu-overview #teamInfoQuickStats .ti-stat+.ti-stat{border-inline-start:1px solid var(--ux-rule)}
+.cu-overview #teamInfoQuickStats .ti-stat-label{
+  margin:0;color:var(--ux-muted);font-size:12px;line-height:1.35;font-weight:550;letter-spacing:0;opacity:1;text-align:center
+}
+.cu-overview #teamInfoQuickStats .ti-stat-highlight .ti-stat-label:not(.cu-league-label){display:none}
+.cu-overview .cu-league-label{display:block}
+.cu-overview #teamInfoQuickStats .ti-stat-value{color:var(--ux-ink);font-size:22px;letter-spacing:-.03em}
+.cu-overview #teamInfoQuickStats .ti-stat:nth-child(-n+2) .ti-stat-value{color:var(--ux-blue)}
+.cu-overview .team-motto-banner{
+  flex-flow:row wrap;align-items:center;justify-content:center;gap:2px 10px;min-height:0;
+  margin:0;padding:12px 0;border:0;box-shadow:none;background:none;line-height:1.45
+}
+.cu-overview .team-motto-main,.cu-overview .team-motto-sub{
+  margin:0;color:var(--ux-muted);font-size:13px;text-shadow:none;letter-spacing:0;font-weight:500
+}
+.cu-overview .team-motto-sub{color:var(--ux-blue);font-weight:650}
+.cu-overview .team-motto-quote{color:var(--ux-blue)}
+.cu-overview #teamInfoTabFade{margin-bottom:20px}
+.cu-overview #teamInfoTabBar{box-shadow:var(--ux-shadow);background:var(--ux-surface);border-radius:14px}
+.cu-overview #teamInfoTabBar .ti-tab-indicator{background:var(--ux-blue);border-radius:10px;box-shadow:none}
+.cu-overview #teamInfoTabBar .team-info-tab-btn.active{color:var(--ux-blue);background:var(--ux-tint);box-shadow:none}
+.cu-overview #teamInfoTabBar.ti-has-indicator .team-info-tab-btn.active{background:transparent;color:var(--ux-surface)}
+@container cu-head (max-width:580px){
+  .cu-overview .team-info-header{column-gap:10px}
+  .cu-overview .team-info-header .squad-header-logo{width:46px;height:46px}
+  .cu-overview .squad-header-text h2{font-size:18px}
+  .cu-overview .team-info-social{gap:4px}
+  .cu-overview .team-info-people{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px}
+  .cu-overview .team-info-person{gap:5px}
+  .cu-overview .tip-label,.cu-overview .squad-header-sub{font-size:12px}
+  .cu-overview .tip-value{font-size:13px}
+  .cu-overview #teamInfoQuickStats{margin-top:14px;padding:12px 1px}
+  .cu-overview #teamInfoQuickStats .ti-stat-value{font-size:18px}
+  .cu-overview #teamInfoQuickStats .ti-stat-label{font-size:11px;letter-spacing:-.03em}
+  .cu-overview .team-motto-main,.cu-overview .team-motto-sub{font-size:12px}
+}
+@container cu-head (max-width:360px){
+  .cu-overview .team-info-header{column-gap:8px}
+  .cu-overview .team-info-social-link{width:36px;height:38px}
+  .cu-overview .squad-header-text h2{font-size:16px}
+  .cu-overview .team-info-people{column-gap:10px}
+  .cu-overview .tip-label{max-width:72px}
+}
+@container cu-head (max-width:305px){
+  .cu-overview .team-info-people{grid-template-columns:1fr}
+  .cu-overview #teamInfoQuickStats{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}
+  .cu-overview #teamInfoQuickStats .ti-stat:nth-child(4){border:0}
+}
+/* One record toolbar and two balanced stacks at desktop content widths. */
+#tiSection-overview{container:cu-body / inline-size}
+#tiSection-overview .cu-record-head{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px
+}
+#tiSection-overview .cu-record-head .ti-section-title{margin:0;font-size:19px;letter-spacing:-.035em}
+#teamOverviewCompFilter{display:flex;gap:3px;padding:4px;background:var(--ux-surface);border-radius:14px;box-shadow:var(--ux-shadow);margin:0}
+#teamOverviewCompFilter .round-mode-chip{
+  border:0;min-width:54px;padding:6px 12px;min-height:36px;box-shadow:none;
+  font-size:14px;font-weight:600;border-radius:11px;background:none;color:var(--ux-muted)
+}
+#teamOverviewCompFilter .round-mode-chip:is(:hover,:focus-visible){color:var(--ux-blue)}
+#teamOverviewCompFilter .round-mode-chip.active{color:var(--ux-blue);background:var(--ux-tint);font-weight:750}
+#tiSection-overview .cu-columns{
+  display:grid;gap:var(--cu-space);grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:var(--cu-space)
+}
+#teamInfoRecordTab{display:contents}
+#teamInfoRecordTab>:is(.ti-section,.club-overview-empty){grid-column:1/-1}
+#teamInfoOverviewTab{grid-area:1/2;min-width:0}
+#teamInfoOverviewTab:empty{display:none}
+#teamInfoRecordTab[data-scope="league"]+#teamInfoOverviewTab{grid-row:1/3}
+#teamInfoRecordTab:not([data-scope="league"])>.club-score-breakdown{grid-column:1/-1}
+#teamInfoOverviewTab .ti-overview-grid{
+  display:flex;flex-direction:column;gap:var(--cu-space);margin:0;height:100%;min-width:0
+}
+#tiSection-overview :is(.ti-card,.ti-record-card,.ti-next-mini .ti-next-match),
+#teamInfoRecordTab>.ti-section{
+  min-width:0;background:var(--ux-surface);border-radius:var(--cu-radius);
+  box-shadow:var(--ux-shadow);color:var(--ux-ink);margin:0
+}
+#tiSection-overview :is(.ti-card,.ti-record-card),#teamInfoRecordTab>.ti-section{padding:var(--cu-pad)}
+#tiSection-overview :is(.ti-card-title,.club-score-breakdown h3,.ti-section-title){
+  font-size:17px;font-weight:730;line-height:1.4;letter-spacing:-.03em;color:var(--ux-ink)
+}
+#tiSection-overview :is(.ti-card,.ti-record-card)::after{display:none}
+#teamInfoRecordTab>.ti-record-card{display:flex;flex-flow:column nowrap;gap:12px}
+#teamInfoRecordTab>.ti-record-card .ti-record-grid{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));min-width:0;gap:0;flex:auto;align-content:space-between
+}
+/* The league headline already contains rank, points, games and W/D/L.
+   Cup and total have their own games and W/D/L and keep those cells. */
+#myTeamInfoView #teamInfoRecordTab[data-scope="league"]>.ti-record-card :is(.ti-record-rank,[data-stat="pts"],[data-stat="played"],[data-stat="wdl"]){display:none}
+#myTeamInfoView #teamInfoRecordTab .ti-record-item{
+  grid-column:span 3;min-width:0;display:flex;flex-direction:column;align-items:flex-start;
+  padding:12px 4px 11px;justify-content:center;gap:4px;border:0;border-bottom:1px solid var(--ux-rule)
+}
+#teamInfoRecordTab .ti-record-item-label{color:var(--ux-muted);font-weight:500;line-height:1.4;font-size:13px}
+#myTeamInfoView #teamInfoRecordTab .ti-record-item-value{
+  color:var(--ux-ink);font-size:18px;font-weight:720;line-height:1.25;letter-spacing:-.025em
+}
+#myTeamInfoView #teamInfoRecordTab :is([data-stat="gf"],[data-stat="ga"],[data-stat="gd"]){
+  grid-column:span 2;order:-1;background:var(--ux-soft);border:0;text-align:center;
+  padding:14px 4px;align-items:center;margin-bottom:3px
+}
+#myTeamInfoView #teamInfoRecordTab [data-stat="gf"]{background:var(--ux-tint);border-radius:14px 0 0 14px}
+#myTeamInfoView #teamInfoRecordTab [data-stat="gd"]{border-radius:0 14px 14px 0}
+#myTeamInfoView #teamInfoRecordTab :is([data-stat="gf"],[data-stat="ga"],[data-stat="gd"]) .ti-record-item-value{font-size:24px}
+#myTeamInfoView #teamInfoRecordTab [data-stat="gf"] :is(.ti-record-item-label,.ti-record-item-value){color:var(--ux-blue)}
+#teamInfoRecordTab .ti-record-index-note{
+  flex-basis:auto;line-height:1.5;font-size:12px;font-weight:500;color:var(--ux-muted);margin:0;padding:0;border:0
+}
+#tiSection-overview .club-score-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#tiSection-overview .club-score-item{background:var(--ux-soft);padding:12px;border-radius:13px;line-height:1.45}
+#tiSection-overview .club-score-item strong{font-size:17px;color:var(--ux-ink);margin:3px 0}
+#tiSection-overview .club-score-item :is(small,span),#tiSection-overview .club-score-breakdown p{
+  color:var(--ux-muted);font-size:12px;font-weight:500;line-height:1.5
+}
+#tiSection-overview .club-score-breakdown p{margin-top:12px}
+#teamInfoOverviewTab .ti-form-card{display:flex;flex-direction:column;justify-content:center}
+#teamInfoOverviewTab>.ti-form-card{height:100%}
+#teamInfoOverviewTab .ti-form-badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+#teamInfoOverviewTab .form-badge{
+  margin:0;width:32px;height:32px;border-radius:11px;font-size:14px;outline:0;font-weight:750
+}
+#teamInfoOverviewTab .form-w{background:var(--ux-tint);color:var(--ux-blue)}
+#teamInfoOverviewTab .form-d{background:var(--ux-soft);color:var(--ux-muted)}
+#teamInfoOverviewTab .form-l{color:var(--color-red-text);background:color-mix(in srgb,var(--color-red) 11%,var(--ux-surface))}
+#teamInfoOverviewTab .form-badge:last-child{outline:1.5px solid currentColor;outline-offset:1px}
+#teamInfoOverviewTab .ti-streak-row{margin:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+#teamInfoOverviewTab :is(.ti-streak-item,.ti-ha-col){background:var(--ux-soft);padding:14px 12px;border-radius:14px}
+#teamInfoOverviewTab .ti-streak-value{color:var(--ux-blue);font-size:20px;line-height:1.2}
+#teamInfoOverviewTab :is(.ti-streak-label,.ti-streak-sub,.ti-ha-sub,.ti-ha-note,.ti-ha-goals,.ti-ha-metric-label){
+  color:var(--ux-muted);font-weight:500;font-size:12px;line-height:1.5
+}
+#teamInfoOverviewTab .ti-mini-stats{display:none}
+#teamInfoOverviewTab .ti-ha-split-card{flex:1 0 auto}
+#teamInfoOverviewTab .ti-ha-split-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#teamInfoOverviewTab .ti-ha-col{min-width:0;gap:4px}
+#teamInfoOverviewTab .ti-ha-col:first-child{background:var(--ux-tint)}
+#teamInfoOverviewTab .ti-ha-wdl{font-size:21px;line-height:1.25;color:var(--ux-ink)}
+#teamInfoOverviewTab .ti-ha-col:first-child .ti-ha-wdl{color:var(--ux-blue)}
+#teamInfoOverviewTab .ti-ha-metrics{display:grid;grid-template-columns:1.2fr 1fr;gap:5px;margin-top:8px}
+#teamInfoOverviewTab .ti-ha-metric{min-width:0}
+#teamInfoOverviewTab .ti-ha-metric-value{font-size:16px}
+#teamInfoOverviewTab .ux-venue{margin:14px 0 0;padding:12px}
+#teamInfoOverviewTab .ti-ha-note{border:0;padding:0}
+
+/* Last season in a single horizontal line; no full-height rank column. */
+#teamInfoRecordTab>.ti-section .ti-record-card-prev{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(125px,1.45fr);gap:8px;
+  align-items:center;box-shadow:none;padding:0;border-radius:0
+}
+#teamInfoRecordTab .ti-record-card-prev .ti-record-grid{display:contents}
+#myTeamInfoView #teamInfoRecordTab .ti-record-card-prev :is(.ti-record-item,.ti-record-rank){
+  grid-column:auto;display:flex;flex-direction:column;align-items:center;gap:5px;
+  min-width:0;padding:9px 2px;border:0;text-align:center;background:none
+}
+#myTeamInfoView #teamInfoRecordTab .ti-record-card-prev .ti-record-rank{background:var(--ux-tint);border-radius:12px}
+#teamInfoRecordTab .ti-record-rank-label{order:-1;color:var(--ux-blue);margin:0;font-size:13px;line-height:1.4}
+#teamInfoRecordTab .ti-record-rank-num{color:var(--ux-blue);font-size:19px;line-height:1.25}
+#teamInfoRecordTab .ti-prevseason-btn{
+  min-width:0;background:var(--ux-tint);color:var(--ux-blue);box-shadow:none;font-size:13px;padding:9px
+}
+#teamInfoRecordTab .ti-prev-delta{background:none;padding:14px 0 0;margin-top:14px;border:0;border-top:1px solid var(--ux-rule);border-radius:0}
+#teamInfoRecordTab .ti-prev-delta-title{font-size:14px;margin-bottom:12px}
+#teamInfoRecordTab .ti-prev-delta-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+#teamInfoRecordTab .ti-prev-delta-item{padding:12px;gap:4px;border-radius:13px;background:var(--ux-soft)}
+#teamInfoRecordTab .ti-prev-delta-label{color:var(--ux-muted);font-size:12px}
+#teamInfoRecordTab .ti-prev-delta-vals{font-size:14px}
+#teamInfoRecordTab .ti-prev-delta-vals b{font-size:17px}
+
+/* Continue the same rhythm through the existing lower sections. */
+#tiSection-overview .ti-section-title-row,#teamInfoHalfReviewTab:not(:empty),
+#tiSection-overview>.ti-section-title{margin-top:24px}
+#tiSection-overview .ti-yt-channel-btn,
+#teamInfoNextMatchTab .ti-next-match-compare-btn{
+  background:var(--ux-tint);color:var(--ux-blue);font-weight:650;box-shadow:none;border:0;border-radius:12px;min-height:40px
+}
+#tiSection-overview .ti-yt-card{border-radius:15px;box-shadow:none;background:var(--ux-surface)}
+#tiSection-overview .ti-yt-channel-btn::before{display:none}
+#teamOverviewPointsTrend{margin:0 0 12px}
+#teamOverviewPointsTrend summary,#teamInfoByeFlowTab .ti-bye-flow-toggle{
+  padding:15px var(--cu-pad);border:0;min-height:54px;background:var(--ux-surface);
+  color:var(--ux-ink);font-size:15px;font-weight:680;box-shadow:var(--ux-shadow);border-radius:16px
+}
+#teamOverviewPointsTrend[open] summary{border-radius:16px 16px 0 0}
+#teamInfoByeFlowTab .ti-bye-flow-card{padding:0;margin-top:12px}
+#teamInfoByeFlowTab .ti-bye-flow-toggle{box-shadow:none;margin-bottom:0}
+#teamInfoByeFlowTab .ti-bye-flow-body-inner{padding-inline:var(--cu-pad)}
+#teamInfoByeFlowTab .ti-bye-flow-card[open]{padding-bottom:var(--cu-pad)}
+#teamInfoNextMatchTab .ti-next-match::before,#teamInfoNextMatchTab .ti-next-match::after,
+#teamInfoNextMatchTab .ti-nm-head::before{display:none}
+#teamInfoNextMatchTab .ti-nm-head{background:var(--ux-soft);color:var(--ux-ink);border:0}
+#teamInfoNextMatchTab .ti-nm-res{color:var(--ux-blue);padding-left:0}
+#teamInfoNextMatchTab .ti-next-match-predict{background:var(--ux-soft);border-radius:14px}
+#teamInfoNextMatchTab .ti-next-match-predict-note{color:var(--ux-muted)}
+#teamInfoNextMatchTab .ti-next-match-compare-btn:hover,#tiSection-overview .ti-yt-channel-btn:hover{
+  background:var(--ux-blue);color:var(--ux-surface)
+}
+@container cu-body (min-width:660px){
+  #teamInfoRecordTab:not([data-scope="league"]) .club-score-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container cu-body (max-width:659.99px){
+  #tiSection-overview .cu-columns{grid-template-columns:minmax(0,1fr)}
+  #teamInfoRecordTab[data-scope]+#teamInfoOverviewTab{grid-area:auto}
+  #teamInfoRecordTab>.club-score-breakdown{order:1}
+  #teamInfoRecordTab>.ti-section{order:2}
+  #teamInfoRecordTab .ti-prev-delta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #teamInfoRecordTab>.ti-section .ti-record-card-prev{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 3px}
+  #teamInfoRecordTab .ti-prevseason-cell{grid-column:1/-1}
+  #teamInfoRecordTab .ti-prevseason-btn{min-height:42px}
+  #myTeamInfoView #teamInfoRecordTab .ti-record-card-prev :is(.ti-record-item,.ti-record-rank){align-self:stretch;justify-content:space-between}
+  #teamInfoRecordTab .ti-record-card-prev :is(.ti-record-item-label,.ti-record-rank-label){font-size:12px}
+  #myTeamInfoView #teamInfoRecordTab .ti-record-item{padding:10px 5px}
+}
+@container cu-body (max-width:380px){
+  #teamOverviewCompFilter .round-mode-chip{min-width:45px;padding-inline:8px;font-size:13px}
+  #tiSection-overview .cu-record-head .ti-section-title{font-size:17px}
+  #teamInfoOverviewTab .ti-ha-col{padding:12px 10px}
+  #teamInfoOverviewTab .ti-ha-metrics{grid-template-columns:minmax(0,1fr);gap:6px}
+  #teamInfoOverviewTab .ti-ha-metric{flex-flow:row wrap;align-items:baseline;justify-content:space-between;gap:0 4px}
+  #teamInfoOverviewTab .ti-ha-metric-label{order:-1}
+}
+@media(max-width:880px){
+  #squadView.cu-overview{--cu-space:12px;--cu-pad:16px;--cu-radius:18px}
+  .cu-overview #teamInfoTabFade{margin-bottom:14px}
+  .cu-overview .cu-tools{margin-bottom:10px}
+  .cu-overview .ti-switch-current{padding:0 6px}
+  .cu-overview .cu-pick{font-size:13px}
+  .cu-overview #utdFanTeam button{padding-inline:10px}
+}
+@media(max-width:374px){
+  .cu-overview .cu-tools{gap:5px}
+  .cu-overview .ti-team-switcher .ti-switch-current{padding-inline:3px}
+  .cu-overview #utdFanTeam button{padding-inline:7px;font-size:12px}
+  #squadView.cu-overview{--cu-pad:13px}
 }
 </style>
 <style id="utdRecordStyles">
@@ -2177,11 +2486,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </section>
 
 <div id="squadView" style="display:none;">
+  <div class="cu-tools">
   <div class="ti-team-switcher">
     <button class="ti-switch-arrow" id="tiPrevTeamBtn" onclick="switchTeamInfo(-1)" aria-label="Previous team">
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
     <button class="ti-switch-current" id="tiSwitchCurrentBtn" onclick="openOtherTeamModal()">
+      <span class="cu-pick lbl" data-en="Clubs" data-ko="구단 선택">구단 선택</span>
       <img class="ti-switch-logo" id="tiSwitchLogo" src="./dd.svg" alt="">
       <span class="ti-switch-text">
         <span class="ti-switch-rank" id="tiSwitchRank"></span>
@@ -2193,7 +2504,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </button>
   </div>
   <div class="uf-follow-host" id="utdFanTeam"></div>
+  </div>
   <div id="myTeamInfoView">
+  <div class="cu-profile">
   <div class="squad-header team-info-header">
     <img class="squad-header-logo" src="./dd.svg" alt="Chizumulu United FC">
     <div class="squad-header-text">
@@ -2236,6 +2549,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
 
 
+  </div>
   <div class="scroll-fade-wrap ti-tab-fade" id="teamInfoTabFade">
   <div class="team-info-tab-bar" id="teamInfoTabBar">
     <button class="team-info-tab-btn active lbl" id="tiOverviewBtn" data-en="Overview" data-ko="개요" onclick="switchTeamInfoTab('overview')">개요</button>
@@ -2250,10 +2564,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
 
   <section id="tiSection-overview" class="ti-section ti-tabpage active">
+    <div class="cu-record-head">
     <div class="ti-section-title lbl" data-en="Record" data-ko="구단 기록">구단 기록</div>
     <div id="teamOverviewCompFilter" class="club-comp-filter"></div>
+    </div>
+    <div class="cu-columns">
     <div id="teamInfoRecordTab" class="team-info-tab-content"></div>
     <div id="teamInfoOverviewTab" class="team-info-tab-content"></div>
+    </div>
     <details class="team-points-trend-details" id="teamOverviewPointsTrend">
       <summary class="team-points-trend-summary lbl" data-en="Cumulative Points by Round" data-ko="라운드별 누적 승점">라운드별 누적 승점</summary>
       <div class="team-points-trend-card">

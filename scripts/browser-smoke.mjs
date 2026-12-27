@@ -1321,6 +1321,59 @@ try{
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
   }finally{await ctx.close();}
  });
+ // Only Chizumulu's Overview opts into the combined header and responsive columns.
+ if(base.hostname==='127.0.0.1')for(const [width,lang,theme] of [
+  [320,'en','dark'],[390,'ko','light'],[820,'ko','dark'],[1280,'en','light']
+ ])await run('Club overview layout '+width+' '+lang+' '+theme,async()=>{
+  const ctx=await browser.newContext({viewport:{width,height:940},serviceWorkers:'block',reducedMotion:'reduce',colorScheme:theme});
+  try{
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage(),faults=[];
+   p.on('pageerror',e=>faults.push(e.message));
+   if(width===820)await p.route(/\/app\.js(\?|$)/,async r=>{await new Promise(resolve=>setTimeout(resolve,300));await r.continue();});
+   const url=new URL('?lang='+lang+'#/club/chizumulu-united-fc',base);
+   await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
+   await visible(p,'#squadView.cu-overview [data-stat="gf"]');
+   await dismiss(p);
+   const header=p.locator('#teamInfoQuickStats');
+   const totals=await header.locator('.ti-stat-value').allInnerTexts();
+   assert.equal(totals.length,6);
+   assert.equal(await p.locator('#teamInfoRecordTab>.ti-record-card .ti-record-rank').isVisible(),false);
+   assert.equal(await p.locator('#myTeamInfoView .cu-profile').evaluate(el=>getComputedStyle(el).display),'block');
+   const check=async mode=>{
+    await visible(p,'#teamInfoRecordTab[data-scope="'+mode+'"] [data-stat="gf"]');
+    assert.equal(await p.locator('#teamInfoRecordTab [data-stat="wdl"]').isVisible(),mode!=='league');
+    assert.deepEqual(await header.locator('.ti-stat-value').allInnerTexts(),totals);
+    const info=await p.evaluate(()=>{
+     const get=s=>document.querySelector(s),rect=s=>get(s).getBoundingClientRect();
+     const a=rect('#teamInfoRecordTab>.ti-record-card'),b=rect('#teamInfoOverviewTab .ti-form-card');
+     const clipped=[...document.querySelectorAll('.cu-profile,.cu-tools,.cu-record-head,.cu-columns,.cu-columns .ti-card,.cu-columns .ti-record-card,.cu-columns .ti-record-grid,.cu-columns .ti-record-item')].filter(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+2).map(el=>el.className);
+     return {clipped,wide:rect('#tiSection-overview').width>=660,beside:a.right<=b.left+1,below:b.top>=a.bottom-1};
+    });
+    assert.deepEqual(info.clipped,[],mode+' overflow '+info.clipped.join(', '));
+    assert.ok(info.wide?info.beside:info.below,mode+' grid '+JSON.stringify(info));
+   };
+   await check('league');
+   await p.locator('#myTeamInfoView .cu-profile').screenshot({path:join(out,'club-profile-'+width+'.png'),animations:'disabled'});
+   for(const mode of ['cup','total','league']){
+    await clickPastNewsNotice(p,'#teamOverviewCompFilter [data-comp="'+mode+'"]');
+    await check(mode);
+   }
+   await p.locator('.cu-columns').screenshot({path:join(out,'club-grid-'+width+'.png'),animations:'disabled'});
+   await clickPastNewsNotice(p,'#tiAboutBtn');
+   await visible(p,'#tiSection-about.active');
+   assert.equal(await p.locator('#squadView.cu-overview').count(),0);
+   await clickPastNewsNotice(p,'#tiOverviewBtn');
+   await visible(p,'#squadView.cu-overview #tiSection-overview.active');
+   await clickPastNewsNotice(p,'#tiNextTeamBtn');
+   await visible(p,'#otherTeamFullView');
+   assert.equal(await p.locator('#squadView.cu-overview').count(),0);
+   await clickPastNewsNotice(p,'#tiPrevTeamBtn');
+   await visible(p,'#squadView.cu-overview [data-stat="gf"]');
+   await check('league');
+   assert.deepEqual(faults,[]);
+  }finally{await ctx.close();}
+ });
  // Owner-approved readability cards. Exercise the built assets, including lazy panels.
  if(base.hostname==='127.0.0.1')for(const width of [390,1280])await run('Club and league readability '+width,async()=>{
   const ctx=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
