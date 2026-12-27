@@ -4258,6 +4258,13 @@ const nameAliases = {
   "ESSAU DABBIE": "ESAU DOBBIE",
   // 에우티니 베테랑스의 9월 루베전과 11월 치바비전은 같은 선수로 집계하고 경기 원문은 유지합니다.
   "MUSA PHIRI": "MUSSA PHIRI",
+  // 루베 마스터즈의 경기 원문은 유지하고 협회 표기와 이전 한글명도 검색할 수 있게 연결합니다.
+  "TYGO GOMEKA": "TAIMON GOMEKA",
+  "TAYMON GOMEKA": "TAIMON GOMEKA",
+  "타이고 고메카": "TAIMON GOMEKA",
+  "RHEMA MAKAMO": "LEMA MAKAMO",
+  "LEMA MAKATO": "LEMA MAKAMO",
+  "레마 마카토": "LEMA MAKAMO",
   // 친테체 선수단 명단 기준 철자로 통일
   "ESSAU DOBIE": "ESAU DOBBIE",
   "ESAU DOBIE": "ESAU DOBBIE", // 외부 원본(득점 순위 사이트) 표기: s 한 개 + b 한 개
@@ -4389,7 +4396,7 @@ const playerDirectory = {
   "PILIRANI MATUPI": { nameKo: "필리라니 마투피", nameEn: "Pilirani Matupi" },
   "JASTON MOYO": { nameKo: "재스톤 모요", nameEn: "Jaston Moyo" },
   "JONATHAN PHIRI": { nameKo: "조나단 피리", nameEn: "Jonathan Phiri" },
-  "LEMA MAKATO": { nameKo: "레마 마카토", nameEn: "Lema Makato" },
+  "LEMA MAKAMO": { nameKo: "레마 마카모", nameEn: "Lema Makamo" },
   "LOTTIE BANDA JUMA": { nameKo: "로티 반다", nameEn: "Lottie Banda Juma" },
   "TAONGA CHIHANA": { nameKo: "타웡가 치하나", nameEn: "Taonga Chihana" },
   "WYSON NYIRENDA": { nameKo: "와이슨 니렌다", nameEn: "Wyson Nyirenda" },
@@ -4456,7 +4463,6 @@ const playerDirectory = {
   "FOSTER SICHALI": { nameKo: "포스터 시찰리", nameEn: "Foster Sichali" },
   "ELIAS BOTTOMAN": { nameKo: "엘리아스 보토만", nameEn: "Elias Bottoman" },
   "JACK GAMA": { nameKo: "잭 가마", nameEn: "Jack Gama" },
-  "RHEMA MAKAMO": { nameKo: "레마 마카모", nameEn: "Rhema Makamo" },
   "FORTUNE CHILAMBO": { nameKo: "포춘 칠람보", nameEn: "Fortune Chilambo" },
   "FRANK KAUNDA": { nameKo: "프랭크 카운다", nameEn: "Frank Kaunda" },
   "LEVISON SILUNGWE": { nameKo: "레비슨 실룽웨", nameEn: "Levison Silungwe" },
@@ -4469,7 +4475,6 @@ const playerDirectory = {
   "MARKO PHIRI": { nameKo: "마르코 피리", nameEn: "Marko Phiri" },
   "GREEN MWALE": { nameKo: "그린 므왈레", nameEn: "Green Mwale" },
   "PETER LUNGU": { nameKo: "피터 룽구", nameEn: "Peter Lungu" },
-  "TYGO GOMEKA": { nameKo: "타이고 고메카", nameEn: "Tygo Gomeka" },
   "ALLAN NKHONJERA": { nameKo: "앨런 은콘제라", nameEn: "Allan Nkhonjera" },
   "TYSON NYIRONGO": { nameKo: "타이슨 니롱고", nameEn: "Tyson Nyirongo" },
   "EDSON NYIRENDA": { nameKo: "에드슨 니렌다", nameEn: "Edson Nyirenda" },
