@@ -2195,8 +2195,7 @@ const roundsData = {
     { fixtureId: "utd-2026.jenda-united-fc.raiply-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2026-09-13", kickoffTime: "14:30", homeScore: 2, awayScore: 1, scorersHome: "ALICK CHAVULA (2골)", scorersAway: "YAMIKANI NYIRENDA" },
     { fixtureId: "utd-2026.euthini-veterans-fc.lube-masters-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-09-13", kickoffTime: "14:30", postponed: true, movedToWeek: 11 },
     { fixtureId: "utd-2026.m-mbelwa-warriors-fc.chizumulu-united-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-09-13", kickoffTime: "14:30", homeScore: 1, awayScore: 2, scorersHome: "MASSA YOLLAM", scorersAway: "TIMOTHY KATAPA, DICKIES NYIRENDA" },
-    { byeKo: "에크웬데니 FC", byeEn: "Ekwendeni FC" },
-    // 7주차에서 연기됐던 마푸 vs 에크웬데니 경기가 10주차 경기로 확정되었습니다.
+    // 7주차 마푸전이 10주차에 열려 에크웬데니는 이 주차에 쉬지 않았습니다.
     // 이 경기는 마푸의 새 홈구장인 Fukamalaza Ground에서 열렸습니다(leagueData.venue 기준).
     { fixtureId: "utd-2026.mafu-stars-fc.ekwendeni-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-09-10", kickoffTime: "14:30", movedFromWeek: 7, homeScore: 2, awayScore: 2, scorersHome: "WANANGWA GAMA, NORMAN NDLOVU", scorersAway: "WATIPA NYIRENDA (2골)" }
   ],
@@ -3442,7 +3441,7 @@ function applyComputedLeagueStats() {
   }
 
   // 예측과 순위표는 같은 공식 결과로 시작합니다.
-  collectPlayedMatches().forEach(accumulate);
+  collectPlayedMatches().sort(compareMatchKickoff).forEach(accumulate);
 
   // 예정된 라운드에서는 각 팀의 다음 경기 후보를 찾습니다.
   scheduledKeysSorted.forEach(roundKey => {
@@ -4545,9 +4544,31 @@ function buildShortNameToTeamMap() {
   return map;
 }
 
-// matchDetails 전체를 훑어서 득점 순위를 계산합니다.
+// 득점 순위·다득점·타임라인은 같은 공식 경기 목록을 사용합니다.
+// 예전 주차의 별도 상세 기록과 경기 안에 저장된 득점자를 한 번만 합칩니다.
+// 연기 경기나 일부 상세 기록이 빠져도 다른 경기의 득점자가 밀리지 않도록 대진으로 찾습니다.
+function forEachLeagueScoringMatch(visit) {
+  const teams = buildShortNameToTeamMap();
+  const details = new Map();
+  const key = (round, home, away) => JSON.stringify([round, home, away]);
+  for (const [round, rows] of Object.entries(matchDetails)) {
+    for (const row of rows) {
+      const sides = row.match.split(':').map(s => teams[s.trim().replace(/\s+\d+$/, '')]);
+      if (sides.length !== 2 || !sides[0] || !sides[1]) continue;
+      details.set(key(round, sides[0].nameEn, sides[1].nameEn), row);
+    }
+  }
+  for (const m of collectPlayedMatches()) {
+    const d = details.get(key(m.roundKey, m.homeEn, m.awayEn));
+    visit({
+      ...m,
+      scorersHome: d?.scorersHome || m.scorersHome,
+      scorersAway: d?.scorersAway || m.scorersAway
+    }, findTeamByNameEn(m.homeEn), findTeamByNameEn(m.awayEn));
+  }
+}
+
 function computeTopScorers() {
-  const teamByShortName = buildShortNameToTeamMap();
   const goalsByPlayer = {}; // key: 정규화된 영문 이름 -> { goals, team }
 
   function addScorers(scorerText, team, roundKey) {
@@ -4586,41 +4607,10 @@ function computeTopScorers() {
     });
   }
 
-  // 1) 완전히 끝나 roundsData로 옮겨진 라운드는 matchDetails의 "match" 텍스트로 팀을 찾습니다.
-  Object.keys(matchDetails).forEach(roundKey => {
-    matchDetails[roundKey].forEach(m => {
-      const parts = m.match.split(":").map(s => s.trim());
-      if (parts.length !== 2) return;
-
-      const homeParse = parts[0].match(/^(.+?)\s+(\d+)$/);
-      const awayParse = parts[1].match(/^(.+?)\s+(\d+)$/);
-      const homeTeam = homeParse ? teamByShortName[homeParse[1]] : null;
-      const awayTeam = awayParse ? teamByShortName[awayParse[1]] : null;
-
-      addScorers(m.scorersHome, homeTeam, roundKey);
-      addScorers(m.scorersAway, awayTeam, roundKey);
-    });
+  forEachLeagueScoringMatch((m, home, away) => {
+    addScorers(m.scorersHome, home, m.roundKey);
+    addScorers(m.scorersAway, away, m.roundKey);
   });
-
-  // 2) 아직 진행 중인 라운드(scheduledRounds)에서 이미 스코어/득점자가 채워진
-  //    개별 경기는 homeEn/awayEn으로 바로 팀을 찾아 집계합니다. 라운드 전체가
-  //    끝나 roundsData로 옮겨진 뒤에도 scheduledRounds에 남아있을 경우를 대비해
-  //    roundsData에 이미 있는 라운드는 건너뛰어 중복 집계를 막습니다.
-  if (typeof scheduledRounds !== 'undefined' && scheduledRounds) {
-    Object.keys(scheduledRounds).forEach(roundKey => {
-      if (roundsData[roundKey]) return; // 이미 matchDetails 쪽에서 집계됨
-      scheduledRounds[roundKey].forEach(m => {
-        if (m.byeKo || m.byeEn) return;
-        if (typeof m.homeScore !== 'number' || typeof m.awayScore !== 'number') return;
-
-        const homeTeam = findTeamByNameEn(m.homeEn);
-        const awayTeam = findTeamByNameEn(m.awayEn);
-
-        addScorers(m.scorersHome, homeTeam, roundKey);
-        addScorers(m.scorersAway, awayTeam, roundKey);
-      });
-    });
-  }
 
   return Object.keys(goalsByPlayer)
     .map(key => {
@@ -4680,7 +4670,6 @@ function levenshteinDistance(a, b) {
 }
 
 function detectPotentialScorerNameTypos() {
-  const teamByShortName = buildShortNameToTeamMap();
   // team -> Set(원문 그대로의 raw key, alias 적용 전)
   const rawKeysByTeam = {};
 
@@ -4699,30 +4688,10 @@ function detectPotentialScorerNameTypos() {
     });
   }
 
-  Object.keys(matchDetails).forEach(roundKey => {
-    matchDetails[roundKey].forEach(m => {
-      const parts = m.match.split(":").map(s => s.trim());
-      if (parts.length !== 2) return;
-      const homeParse = parts[0].match(/^(.+?)\s+(\d+)$/);
-      const awayParse = parts[1].match(/^(.+?)\s+(\d+)$/);
-      const homeTeam = homeParse ? teamByShortName[homeParse[1]] : null;
-      const awayTeam = awayParse ? teamByShortName[awayParse[1]] : null;
-      collectRaw(m.scorersHome, homeTeam);
-      collectRaw(m.scorersAway, awayTeam);
-    });
+  forEachLeagueScoringMatch((m, home, away) => {
+    collectRaw(m.scorersHome, home);
+    collectRaw(m.scorersAway, away);
   });
-
-  if (typeof scheduledRounds !== 'undefined' && scheduledRounds) {
-    Object.keys(scheduledRounds).forEach(roundKey => {
-      if (roundsData[roundKey]) return;
-      scheduledRounds[roundKey].forEach(m => {
-        if (m.byeKo || m.byeEn) return;
-        if (typeof m.homeScore !== 'number' || typeof m.awayScore !== 'number') return;
-        collectRaw(m.scorersHome, findTeamByNameEn(m.homeEn));
-        collectRaw(m.scorersAway, findTeamByNameEn(m.awayEn));
-      });
-    });
-  }
 
   const warnings = [];
   Object.keys(rawKeysByTeam).forEach(teamEn => {
@@ -4765,7 +4734,6 @@ detectPotentialScorerNameTypos();
 // "경기별 개별 기록"을 하나씩 담습니다 (한 선수가 여러 번 등장할 수 있음).
 // ============================================================
 function computeMultiGoalGames() {
-  const teamByShortName = buildShortNameToTeamMap();
   const entries = [];
 
   function collect(scorerText, scoringTeam, opponentTeam, isHome, homeScore, awayScore, roundNum) {
@@ -4817,45 +4785,11 @@ function computeMultiGoalGames() {
     });
   }
 
-  // 1) 완전히 끝나 roundsData로 옮겨진 라운드
-  Object.keys(matchDetails).forEach(roundKey => {
-    const roundNum = parseInt(roundKey.replace('round', ''), 10);
-    matchDetails[roundKey].forEach(m => {
-      const parts = m.match.split(":").map(s => s.trim());
-      if (parts.length !== 2) return;
-
-      const homeParse = parts[0].match(/^(.+?)\s+(\d+)$/);
-      const awayParse = parts[1].match(/^(.+?)\s+(\d+)$/);
-      const homeTeam = homeParse ? teamByShortName[homeParse[1]] : null;
-      const awayTeam = awayParse ? teamByShortName[awayParse[1]] : null;
-      if (!homeTeam || !awayTeam) return;
-
-      const homeScore = parseInt(homeParse[2], 10);
-      const awayScore = parseInt(awayParse[2], 10);
-
-      collect(m.scorersHome, homeTeam, awayTeam, true, homeScore, awayScore, roundNum);
-      collect(m.scorersAway, awayTeam, homeTeam, false, homeScore, awayScore, roundNum);
-    });
+  forEachLeagueScoringMatch((m, home, away) => {
+    const roundNum = Number(m.roundKey.slice(5));
+    collect(m.scorersHome, home, away, true, m.homeScore, m.awayScore, roundNum);
+    collect(m.scorersAway, away, home, false, m.homeScore, m.awayScore, roundNum);
   });
-
-  // 2) 아직 진행 중인 라운드(scheduledRounds)에서 이미 스코어가 채워진 경기
-  if (typeof scheduledRounds !== 'undefined' && scheduledRounds) {
-    Object.keys(scheduledRounds).forEach(roundKey => {
-      if (roundsData[roundKey]) return; // 이미 matchDetails 쪽에서 집계됨
-      const roundNum = parseInt(roundKey.replace('round', ''), 10);
-      scheduledRounds[roundKey].forEach(m => {
-        if (m.byeKo || m.byeEn) return;
-        if (typeof m.homeScore !== 'number' || typeof m.awayScore !== 'number') return;
-
-        const homeTeam = findTeamByNameEn(m.homeEn);
-        const awayTeam = findTeamByNameEn(m.awayEn);
-        if (!homeTeam || !awayTeam) return;
-
-        collect(m.scorersHome, homeTeam, awayTeam, true, m.homeScore, m.awayScore, roundNum);
-        collect(m.scorersAway, awayTeam, homeTeam, false, m.homeScore, m.awayScore, roundNum);
-      });
-    });
-  }
 
   // 골 수 많은 순, 같은 골 수면 최근 라운드 순으로 정렬
   return entries.sort((a, b) => (b.goals - a.goals) || (b.roundNum - a.roundNum));
@@ -4959,9 +4893,7 @@ const assistsByPositionData = computeAssistsByPositionData();
 // 선수별 득점 타임라인 (playerGoalTimelines) 자동 계산
 // ------------------------------------------------------------
 // 득점 순위표에서 선수 이름을 클릭했을 때 보여줄 "어느 라운드에 몇 골을
-// 넣었는지" 타임라인입니다. roundsData(팀/스코어 정보)와 matchDetails
-// (라운드별 득점자 목록)를 라운드별로 같은 순서로 짝지어서 계산합니다.
-// (round-results 뷰의 buildRoundMatches() 와 동일한 정렬 방식)
+// 넣었는지" 타임라인입니다. 득점 순위와 동일한 경기별 기록을 사용합니다.
 // 반환값: { "선수이름(대문자, 정규화됨)": [ {roundKey, weekNum, goals, isPk,
 //           teamEn, teamKo, oppEn, oppKo, oppLogo, homeAway, homeScore, awayScore}, ... ] }
 // ============================================================
@@ -5009,85 +4941,20 @@ function computePlayerGoalTimelines() {
     });
   }
 
-  const roundKeysSorted = Object.keys(roundsData).sort((a, b) => {
-    return parseInt(a.replace('round', ''), 10) - parseInt(b.replace('round', ''), 10);
-  });
-
-  roundKeysSorted.forEach((roundKey, idx) => {
-    const weekNum = idx + 1;
-    const matches = roundsData[roundKey] || [];
-    const details = matchDetails[roundKey] || [];
-    let detailIdx = 0;
-
-    matches.forEach(m => {
-      if (m.byeKo || m.byeEn) return; // 부전승 라운드는 득점 기록이 없으므로 스킵
-      // 스코어가 아직 없는 경기(연기 여부와 무관하게)는 matchDetails에 애초에
-      // 항목을 만들지 않으므로(round7/round9 주석 참고), 여기서도 건너뛰어야
-      // detailIdx가 matchDetails 배열과 계속 같은 순서로 맞물립니다.
-      // (건너뛰지 않으면 이 경기가 매치디테일 슬롯 하나를 잘못 소비해서
-      // 그 뒤 모든 경기의 득점자가 한 칸씩 밀려버립니다.)
-      if (typeof m.homeScore !== 'number' || typeof m.awayScore !== 'number') return;
-
-      const d = details[detailIdx] || {};
-      detailIdx++;
-
-      const homeTeam = findTeamByNameEn(m.homeEn);
-      const awayTeam = findTeamByNameEn(m.awayEn);
-
-      addEntry(d.scorersHome, {
-        roundKey, weekNum, movedFromWeek: m.movedFromWeek || null,
-        teamEn: m.homeEn, teamKo: m.homeKo,
-        oppEn: m.awayEn, oppKo: m.awayKo,
-        oppLogo: awayTeam ? awayTeam.logoSrc : '',
-        homeAway: 'H', homeScore: m.homeScore, awayScore: m.awayScore
-      });
-      addEntry(d.scorersAway, {
-        roundKey, weekNum, movedFromWeek: m.movedFromWeek || null,
-        teamEn: m.awayEn, teamKo: m.awayKo,
-        oppEn: m.homeEn, oppKo: m.homeKo,
-        oppLogo: homeTeam ? homeTeam.logoSrc : '',
-        homeAway: 'A', homeScore: m.homeScore, awayScore: m.awayScore
-      });
+  forEachLeagueScoringMatch((m, home, away) => {
+    const fixture = {
+      roundKey: m.roundKey, weekNum: Number(m.roundKey.slice(5)), movedFromWeek: m.movedFromWeek,
+      homeScore: m.homeScore, awayScore: m.awayScore
+    };
+    addEntry(m.scorersHome, {
+      ...fixture, homeAway: 'H', teamEn: m.homeEn, teamKo: m.homeKo,
+      oppEn: m.awayEn, oppKo: m.awayKo, oppLogo: away?.logoSrc || ''
+    });
+    addEntry(m.scorersAway, {
+      ...fixture, homeAway: 'A', teamEn: m.awayEn, teamKo: m.awayKo,
+      oppEn: m.homeEn, oppKo: m.homeKo, oppLogo: home?.logoSrc || ''
     });
   });
-
-  // 3) 아직 진행 중인 라운드(scheduledRounds)에서 이미 스코어/득점자가 채워진
-  //    개별 경기도 타임라인에 포함합니다. (computeTopScorers()의 2)번 로직과 동일한 이유:
-  //    라운드 전체가 끝나 roundsData로 옮겨진 뒤에도 scheduledRounds에 남아있을 경우를
-  //    대비해 roundsData에 이미 있는 라운드는 건너뛰어 중복 집계를 막습니다.
-  if (typeof scheduledRounds !== 'undefined' && scheduledRounds) {
-    const scheduledRoundKeysSorted = Object.keys(scheduledRounds).sort((a, b) => {
-      return parseInt(a.replace('round', ''), 10) - parseInt(b.replace('round', ''), 10);
-    });
-
-    scheduledRoundKeysSorted.forEach(roundKey => {
-      if (roundsData[roundKey]) return; // 이미 위에서 집계됨
-      const weekNum = parseInt(roundKey.replace('round', ''), 10);
-
-      scheduledRounds[roundKey].forEach(m => {
-        if (m.byeKo || m.byeEn) return;
-        if (typeof m.homeScore !== 'number' || typeof m.awayScore !== 'number') return;
-
-        const homeTeam = findTeamByNameEn(m.homeEn);
-        const awayTeam = findTeamByNameEn(m.awayEn);
-
-        addEntry(m.scorersHome, {
-          roundKey, weekNum, movedFromWeek: m.movedFromWeek || null,
-          teamEn: m.homeEn, teamKo: m.homeKo,
-          oppEn: m.awayEn, oppKo: m.awayKo,
-          oppLogo: awayTeam ? awayTeam.logoSrc : '',
-          homeAway: 'H', homeScore: m.homeScore, awayScore: m.awayScore
-        });
-        addEntry(m.scorersAway, {
-          roundKey, weekNum, movedFromWeek: m.movedFromWeek || null,
-          teamEn: m.awayEn, teamKo: m.awayKo,
-          oppEn: m.homeEn, oppKo: m.homeKo,
-          oppLogo: homeTeam ? homeTeam.logoSrc : '',
-          homeAway: 'A', homeScore: m.homeScore, awayScore: m.awayScore
-        });
-      });
-    });
-  }
 
   return timelines;
 }
