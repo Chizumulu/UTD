@@ -1315,6 +1315,32 @@ try{
      if(width===1440)assert.equal(ref.end,248);
      for(const row of rows)row.points.forEach((x,i)=>assert.ok(Math.abs(x-ref.points[i])<1,JSON.stringify({ref,row})));
      await list.screenshot({path:join(out,'league-alignment-'+width+'-'+lang+'-'+mode.replace('/','-')+'.png'),animations:'disabled'});
+     if(mode.startsWith('month/')){
+      // Even on a shared matchday each move must identify its own original week.
+      const moves=await p.evaluate(month=>collectSeasonScheduleMatches()
+       .filter(m=>m.changed&&m.movedFromWeek&&m.kickoffDate?.startsWith(month)&&
+        !isMakeupPos(m.movedFromWeek)&&!isMakeupPos(roundKeyPos(m.__rk)))
+       .map(m=>({id:m.fixtureId,from:m.movedFromWeek,to:roundKeyPos(m.__rk),
+        oldWeek:regularWeekNumber(m.movedFromWeek),newWeek:regularWeekNumber(roundKeyPos(m.__rk))})),mode.slice(6));
+      for(const m of moves){
+       const link='a[href="#/match/id/'+m.id+'"]';
+       const row=list.locator('.rmd-row').filter({has:p.locator(link)});
+       assert.equal(await row.count(),1,m.id);
+       const badge=row.locator('.rmd-moved .rmc-moved-badge');
+       assert.ok(await badge.isVisible(),m.id);
+       assert.equal(await badge.getAttribute('data-ko'),m.oldWeek+'주차 → '+m.newWeek+'주차');
+       assert.equal(await badge.getAttribute('data-en'),'W'+m.oldWeek+' → W'+m.newWeek);
+      }
+      for(const m of moves){
+       await p.evaluate(from=>goToRoundWeek(from),m.from);
+       const button=list.locator('button[onclick="goToRoundWeek('+m.to+')"][data-ko*="변경"]').first();
+       assert.equal(await button.getAttribute('data-ko'),m.newWeek+'주차로\n변경');
+       assert.equal(await button.getAttribute('data-en'),'Moved to\nWeek '+m.newWeek);
+       await button.click({timeout:5000});
+       await visible(p,'#roundMatchList a[href="#/match/id/'+m.id+'"]');
+       assert.equal(await p.evaluate(()=>currentRoundKey),'round'+m.to);
+      }
+     }
     }
    }finally{await ctx.close();}
   });
