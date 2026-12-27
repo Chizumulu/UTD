@@ -502,6 +502,16 @@ try{
     await visible(page,'#cupView');
     const first=await analyticsScreen(page,'cup');
     assert.ok(['faCup2627','mmbelwaCup'].includes(first.competition_id));
+    await clickPastNewsNotice(page,'#cupViewContent .cup-chip[onclick*="faCup2627"]');
+    await clickPastNewsNotice(page,'#cupTabsWrap [data-cup-tab="about"]');
+    await clickPastNewsNotice(page,'#cupViewContent .cup-hero-more > summary');
+    assert.match(await page.locator('#cupViewContent .cup-hero-more dl').innerText(),/홈팀과 경기장|Home teams and venues/);
+    await clickPastNewsNotice(page,'#cupTabsWrap [data-cup-tab="bracket"]');
+    const draw=page.locator('#cupViewContent .cup-seeds');
+    assert.equal(await draw.evaluate(el=>el.open),!mobile);
+    if(mobile)await clickPastNewsNotice(page,'#cupViewContent .cup-seeds > summary');
+    assert.match(await draw.innerText(),/2025 FDH[\s\S]*(?:별도 추첨|separate draw)[\s\S]*(?:치티파 스타디움|Chitipa Stadium)/);
+    await clickPastNewsNotice(page,'#cupTabsWrap [data-cup-tab="about"]');
     await page.locator('#cupViewContent .cup-chip[onclick*="mmbelwaCup"]').click({timeout:10000});
     await analyticsScreen(page,'cup',{competition_id:'mmbelwaCup'});
     await page.locator('#cupTabsWrap [data-cup-tab="teams"]').click({timeout:10000});
@@ -832,6 +842,9 @@ try{
      assert.equal((await toggle.innerText()).trim(),lang==='ko'?'대회 설명 접기':'Hide cup details');
      assert.equal(await hero.locator('.cup-hero-desc').innerText(),summary);
      assert.match(await body.innerText(),cupId==='faCup2627'?/상위 8팀|top eight/:/리코마|Likoma/);
+     if(cupId==='faCup2627'){
+      assert.match(await body.innerText(),lang==='ko'?/15경기[\s\S]*홈구장 우선권[\s\S]*중립구장[\s\S]*2025 FDH/:/15 matches[\s\S]*home priority[\s\S]*neutral ground[\s\S]*2025 FDH/);
+     }else assert.doesNotMatch(await body.innerText(),/2025 FDH/);
      // The banner's decorative glow extends outside the card. Check the disclosure itself.
      assert.ok(await hero.evaluate(el=>{
       const bounds=el.getBoundingClientRect();
@@ -2101,6 +2114,9 @@ try{
      assert.match(await seedItems.first().innerText(),lang==='ko'?/블루 이글스/:/Blue Eagles/);
      assert.match(await seedItems.last().innerText(),lang==='ko'?/미툰두/:/LUANAR Mitundu/);
      assert.match(await guide.innerText(),/2025 FDH[\s\S]*56\.52%[\s\S]*43\.48%/);
+     assert.match(await guide.innerText(),lang==='ko'
+      ? /비시드 24팀[\s\S]*2026\/27[\s\S]*홈구장 우선권[\s\S]*중립구장[\s\S]*2025 FDH[\s\S]*별도 추첨[\s\S]*먼저 뽑힌 팀[\s\S]*치티파 스타디움/
+      : /24 unseeded clubs[\s\S]*2026\/27[\s\S]*neutral ground[\s\S]*2025 FDH[\s\S]*separate draw[\s\S]*first club drawn[\s\S]*Chitipa Stadium/);
      assert.equal(await guide.locator('img').count(),8);
      await guide.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
      assert.ok(await guide.evaluate(el=>[el,...el.querySelectorAll('summary,li,.cup-rq-tname,p')].every(n=>n.scrollWidth<=n.clientWidth+2)),'seed guide overflow');

@@ -1025,23 +1025,27 @@
     return '<div class="cup-folds cup-rqb-fold"><details class="cup-fold cup-seeds"' + (open ? ' open' : '') + '>' +
       '<summary><span class="cup-fold-title">' + (ko ? '32강 시드와 추첨 방식' : 'Round of 32 seeds and draw') + '</span>' +
       '<span class="cup-fold-toggle"><span class="is-closed">' + (ko ? '펼쳐보기' : 'Show') + '</span><span class="is-open">' + (ko ? '접기' : 'Hide') + '</span></span></summary>' +
-      '<div class="cup-fold-body"><p>' + (ko
-        ? '1부 16팀은 모두 32강에 직행해요. 이 중 전반기 15경기를 마쳤을 때 1~8위였던 팀이 시드를 받아요.'
-        : 'All 16 Premiership clubs enter the round of 32. The top eight after 15 matches receive seeds.') + '</p>' +
+      '<div class="cup-fold-body"><p>' + (ko ? '1부 16팀은 모두 32강에 직행해요. 시드는 전반기 15경기를 마친 시점의 1~8위에만 주어져요. 후반기에 순위가 바뀌어도 기준은 전반기 최종 순위예요.' : 'All 16 Premiership clubs enter the round of 32. Seeds go to the top eight after 15 matches. Later league results do not change that ranking.') + '</p>' +
       '<ol class="cup-rq-grid" aria-label="' + (ko ? '1부 전반기 1~8위' : 'Premiership top eight at halfway') + '">' + list + '</ol>' +
+      '<p>' + (ko ? '비시드 24팀은 1부 9~16위 8팀과 지역 예선 통과 16팀이에요. 북부·중부·남부·동부에서 4팀씩 올라오고, 치주물루가 북부 예선을 통과하면 이 그룹에 들어가요.' : 'The 24 unseeded clubs are the eight in 9th–16th place and 16 regional qualifiers, four each from the North, Centre, South and East. Chizumulu would join this group by qualifying from the North.') + '</p>' +
+      '<h4>' + (ko ? '이번 FA컵은 어느 구장에서 열리나요?' : 'Where will the FA Cup ties be played?') + '</h4>' +
+      '<p>' + (ko ? 'FAM의 2026/27 대회 요강에는 상위 8팀의 홈구장 우선권이나 비시드 간 경기의 중립구장 의무가 명시돼 있지 않아요. 치주물루가 시드팀을 만나도 상대 팀의 홈구장으로 원정을 간다고 단정할 수 없어요.' : 'The 2026/27 FAM information pack does not say whether seeds have priority at their own grounds or whether two unseeded teams must play at a neutral ground. Drawing a seed alone would not tell Chizumulu where to travel.') + '</p>' +
+      '<p>' + (ko ? '대진표의 홈팀 표기만으로는 경기 장소를 알 수 없어요. FAM이 발표하는 경기별 일정에서 실제 구장명을 확인해 주세요.' : 'The home team label alone does not establish the venue. Check the ground named in the FAM fixture list for each tie.') + '</p>' +
       '<h4>' + (ko ? '추첨 예시 · 2025 FDH 뱅크컵' : 'Draw example · 2025 FDH Bank Cup') + '</h4>' +
-      '<p>' + (ko
-        ? '시드 8팀은 서로 만나지 않았어요. 먼저 비시드 24팀(1부 9~16위와 지역 예선 통과 16팀) 중에서 시드팀의 상대를 한 팀씩 뽑고, 남은 16팀끼리 8경기를 편성했어요.'
-        : 'Each seed drew one of the 24 unseeded teams (the bottom eight in the top flight and 16 regional qualifiers). The remaining 16 teams were paired in eight matches.') + '</p>' +
+      '<p>' + (ko ? '아래는 FAM이 다른 컵대회에서 사용한 방식이에요. 이번 FA컵의 세부 추첨 절차는 아직 확인되지 않았어요.' : 'This is how FAM ran the 2025 draw. The detailed procedure for this FA Cup is still unconfirmed.') + '</p>' +
+      '<p><strong>' + (ko ? '시드팀이 포함된 8경기' : 'Eight ties involving seeds') + '</strong><br>' +
+        (ko ? '시드 8팀과 비시드 24팀을 두 그룹으로 나눠 한 팀씩 뽑아 짝을 지었어요. 시드팀끼리는 32강에서 만나지 않았고, 각 경기의 홈팀은 별도 추첨으로 정했어요.' : 'The eight seeds went into one pot and the 24 unseeded clubs into another. Drawing one club from each kept the seeds apart. A separate draw decided the home team for each tie.') + '</p>' +
+      '<p><strong>' + (ko ? '비시드끼리 치른 8경기' : 'Eight ties between unseeded clubs') + '</strong><br>' +
+        (ko ? '남은 비시드 16팀을 두 팀씩 뽑았어요. 각 대진에서 먼저 뽑힌 팀이 홈팀, 다음에 뽑힌 팀이 원정팀이었어요. 지역 예선 통과 팀끼리도 만날 수 있었어요.' : 'The remaining 16 clubs were drawn in pairs. The first club drawn in each pair was at home and the second was away. Two regional qualifiers could face each other.') + '</p>' +
+      '<p>' + (ko ? '실제로 2025년 32강에선 시드팀 니아사 빅 불렛츠가 원정팀으로 뽑혔어요. 홈팀은 2부 칠룸바 배럭스였고, 경기 장소는 치티파 스타디움이었어요.' : 'In the 2025 round of 32, seeded Nyasa Big Bullets were drawn away to second-tier Chilumba Barracks. The match was played at Chitipa Stadium.') + '</p>' +
       '<p class="cup-seeds-odds">' + (ko
         ? '치유가 32강에 올라 같은 방식으로 무작위 추첨한다면, 상대가 1부 팀일 확률은 56.52%, 하부리그 팀일 확률은 43.48%예요.'
         : 'If Chizumulu qualify and the same random draw is used, they have a 56.52% chance of facing a top-flight club and a 43.48% chance of facing a lower-league club.') + '</p>' +
-      '<p class="cup-br-note">' + (ko
-        ? '이번 대회의 세부 추첨 방식과 홈·중립구장 배정 기준은 아직 확인되지 않았어요.'
-        : 'The exact draw procedure and venue rules for this edition are unconfirmed.') + '</p>' +
       '<p class="cup-br-note"><a href="https://fam.mw/2026-2027-fa-cup-information-pack/" target="_blank" rel="noopener noreferrer">' + (ko ? '축협 대회 요강' : 'FAM competition format') +
       '</a> · <a href="https://www.maraviexpress.com/mighty-wanderers-most-crowd-pullers-in-fdh-bank-premiership-2026-first-round/" target="_blank" rel="noopener noreferrer">' + (ko ? '전반기 순위' : 'Halfway table') +
-      '</a> · <a href="https://fam.mw/2025-fdh-bank-cup-national-draw-procedure/" target="_blank" rel="noopener noreferrer">' + (ko ? '지난해 추첨 방식' : '2025 draw procedure') + '</a></p></div></details></div>';
+      '</a> · <a href="https://fam.mw/2025-fdh-bank-cup-national-draw-procedure/" target="_blank" rel="noopener noreferrer">' + (ko ? '2025년 추첨 절차' : '2025 draw procedure') + '</a>' +
+      ' · <a href="https://fam.mw/six-exciting-all-tnm-super-league-encounters-in-fdh-bank-cup-2025-round-of-32/" target="_blank" rel="noopener noreferrer">' + (ko ? '2025년 대진 결과' : '2025 draw results') + '</a>' +
+      ' · <a href="https://nyasabigbullets.com/top-stories/report-bullets-crush-chilumba-5-0-to-reach-fdh-cup-r16" target="_blank" rel="noopener noreferrer">' + (ko ? '치티파 경기 기록' : 'Chitipa match report') + '</a></p></div></details></div>';
   }
 
   // data.js 에 divisionTwo 가 없을 때 쓰는 FA컵 2부 12팀 기본값 (data.js 의 divisionTwo 가 있으면 그쪽이 우선)
