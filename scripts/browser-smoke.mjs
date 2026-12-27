@@ -1288,6 +1288,73 @@ try{
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
   }finally{await ctx.close();}
  });
+ // Cross-check the league summaries against all results, including rescheduled matches.
+ if(base.hostname==='127.0.0.1')for(const [width,lang] of [[390,'ko'],[1440,'en']]){
+  await run('League records and bye weeks '+width+' '+lang,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+   try{
+    await blockAnalytics(ctx);
+    const p=await ctx.newPage();
+    await p.goto(new URL('?lang='+lang+'#/club/chizumulu-united-fc',base).href,{waitUntil:'domcontentloaded'});
+    await dismiss(p);
+    const card=p.locator('#myTeamInfoView .ti-bye-flow-card');
+    await actPastNewsNotice(p,()=>card.locator('summary').click({timeout:10000}));
+    await visible(p,'#myTeamInfoView .ti-bye-flow-svg');
+    const issues=await p.evaluate(() => {
+     const issues=[];
+     const check=(ok,msg)=>{if(!ok)issues.push(msg)};
+     const results=collectPlayedMatches().sort(compareMatchKickoff);
+     const logs=buildTeamMatchLog();
+     for(const team of leagueData){
+      const name=team.nameEn,flow=computeByeWeekFlow(name,team.nameKo);
+      const played=results.filter(m=>m.homeEn===name||m.awayEn===name);
+      const outcomes=played.map(m=>Math.sign((m.homeScore-m.awayScore)*(m.homeEn===name?1:-1)))
+       .map(n=>n>0?'W':n<0?'L':'D').join('');
+      check(team.form.join('')===outcomes&&logs[name].map(m=>m.result).join('')===outcomes,name+' kickoff order');
+      if(flow.hasBye){
+       check(flow.before.played+flow.after.played===team.played,name+' missing games');
+       check(flow.before.points+flow.after.points===3*team.won+team.drawn,name+' bye points');
+       check([...flow.before.games,...flow.after.games].map(g=>g.result).join('')===outcomes,name+' bye form');
+      }
+     }
+     for(const key of allRoundKeysIncludingScheduled()){
+      const rows=buildRoundMatches(key);
+      for(const bye of rows.filter(m=>m.isBye)){
+       check(!rows.some(m=>!m.isBye&&!m.postponed&&!m.movedToWeek&&[m.homeEn,m.awayEn].includes(bye.teamEn)),key+' bye '+bye.teamEn);
+      }
+     }
+     // Regular week 18 stores the scorer names directly on the seven results.
+     const week=topScorersData.reduce((s,t)=>s+(t.goalsByRound[19]||0),0);
+     check(week===17,'week 18 individual goals: '+week);
+     check(computeMultiGoalGames().filter(m=>m.roundNum===19).length===3,'week 18 braces');
+     const timelines=computePlayerGoalTimelines();
+     for(const t of topScorersData){
+      const timeline=timelines[t.key]||[];
+      check(timeline.reduce((s,g)=>s+g.goals,0)===t.goals,'timeline '+t.key);
+      check(timeline.reduce((s,g)=>s+(g.isPk?g.goals:0),0)===t.pkGoals,'penalties '+t.key);
+     }
+     return issues;
+    });
+    assert.deepEqual(issues,[]);
+    const labels=await card.locator('.ti-bye-flow-col-label').allTextContents();
+    const played=await p.evaluate(()=>leagueData.find(t=>t.nameEn==='Chizumulu United FC').played);
+    assert.equal(labels.length,2);
+    assert.equal(labels.reduce((n,s)=>n+Number(s.match(/\d+/)?.[0]),0),played);
+    const axis=await card.locator('svg text').allTextContents();
+    assert.ok(axis.includes(lang==='ko'?'연기':'MU'),JSON.stringify(axis));
+    await p.goto(new URL('?lang='+lang+'#/scorers',base).href);
+    await clickPastNewsNotice(p,'#scorersView [data-mode="multi"]');
+    const rounds=await p.locator('#multiGoalGroupsWrap .multigoal-card-round').allTextContents();
+    assert.equal(rounds.filter(s=>s===(lang==='ko'?'18라운드':'Round 18')).length,3,JSON.stringify(rounds));
+    // Team comparison loads in its own bundle. Check the same completed game through its actual route.
+    await p.goto(new URL('?lang='+lang+'#/compare/chilumba-barracks-fc/m-mbelwa-warriors-fc',base).href);
+    const comparison=p.locator('#teamCompareBody .tc-h2h-card');
+    await visible(p,'#teamCompareBody .tc-h2h-card .tc-h2h-score');
+    assert.match(await comparison.locator('.tc-h2h-score').first().innerText(),/1\s*:\s*0/);
+    assert.equal(await comparison.locator('.is-upcoming').count(),0);
+   }finally{await ctx.close();}
+  });
+ }
  // Keep league crests and team labels aligned regardless of action count or status.
  if(base.hostname==='127.0.0.1')for(const [width,lang] of [[390,'ko'],[820,'en'],[1440,'ko'],[1440,'en']]){
   await run('League fixture alignment '+width+' '+lang,async()=>{

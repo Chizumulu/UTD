@@ -8314,66 +8314,29 @@
       </div>`;
   }
 
-  // 폼 가이드 카드 마크업 — 우리 팀 뿐 아니라 다른 팀에도 재사용할 수 있도록
-  // team만 인자로 받는 형태로 뽑아둡니다 (computeFormGuide 자체가 nameEn/nameKo를 받는 범용 함수라 그대로 활용).
-  // ===== 휴식 라운드(bye) 전후 승점 흐름 계산 =====
-  // roundsData(완료된 라운드) + scheduledRounds(아직 안 옮겨졌지만 스코어는 채워진 라운드)를
-  // 라운드 순서대로 훑어서 이 팀의 경기 결과(W/D/L) 시퀀스를 만들고, 그 안에서 휴식 라운드를
-  // 찾아 앞 구간(before)/뒤 구간(after)으로 나눕니다.
+  // 휴식 주간을 기준으로 순위표와 같은 공식 리그 결과를 모두 집계합니다.
+  // 연기 표시 다음에 실제 경기가 나오거나 한 주차에 두 경기가 있어도 빠지지 않게 합니다.
   function computeByeWeekFlow(nameEn, nameKo) {
-    const merged = {};
-    Object.keys(roundsData || {}).forEach(k => { merged[k] = roundsData[k]; });
-    Object.keys(scheduledRounds || {}).forEach(k => { if (!merged[k]) merged[k] = scheduledRounds[k]; });
+    const byes = allRoundKeysIncludingScheduled().filter(key =>
+      (roundsData[key] || scheduledRounds[key] || []).some(m =>
+        (nameEn && m.byeEn === nameEn) || (nameKo && m.byeKo === nameKo)));
+    const bye = byes.find(roundHasAnyResult);
+    if (!bye) return { hasBye: false, upcomingBye: byes.length ? roundKeyPos(byes[0]) : null };
 
-    const allRoundKeys = Object.keys(merged).sort((a, b) =>
-      parseInt(a.replace('round', ''), 10) - parseInt(b.replace('round', ''), 10));
-    // 휴식 라운드가 '실제로 지난' 경우만 흐름 계산에 넣습니다. scheduledRounds에는
-    // 아직 열리지 않은 미래 라운드까지 미리 채워져 있을 수 있어서, 결과가 하나도
-    // 없는(=아직 안 지난) 라운드는 걸러내야 미래 휴식주가 미리 표시되지 않습니다.
-    const roundKeys = allRoundKeys.filter(k => roundHasAnyResult(k));
-
-    const timeline = [];
-    roundKeys.forEach(key => {
-      const roundNum = parseInt(key.replace('round', ''), 10);
-      const matches = merged[key] || [];
-      for (const m of matches) {
-        if (m.byeEn === nameEn || m.byeKo === nameKo) {
-          timeline.push({ round: roundNum, type: 'bye' });
-          return;
-        }
-        if (m.homeEn === nameEn || m.awayEn === nameEn) {
-          // 연기(postponed)되었거나 아직 스코어가 없는 예정 경기는 결과 시퀀스에 넣지 않습니다.
-          if (m.postponed || typeof m.homeScore !== 'number' || typeof m.awayScore !== 'number') return;
-          const isHome = m.homeEn === nameEn;
-          const my = isHome ? m.homeScore : m.awayScore;
-          const opp = isHome ? m.awayScore : m.homeScore;
-          const result = my > opp ? 'W' : (my < opp ? 'L' : 'D');
-          timeline.push({
-            round: roundNum, type: 'match', result,
-            opponentEn: isHome ? m.awayEn : m.homeEn,
-            opponentKo: isHome ? m.awayKo : m.homeKo
-          });
-          return;
-        }
-      }
-    });
-
-    const byeIdx = timeline.findIndex(e => e.type === 'bye');
-    if (byeIdx === -1) {
-      // 이번 시즌 아직 휴식 라운드를 치르지 않은 팀: scheduledRounds에 예정된 휴식 라운드가
-      // 있으면 안내용으로 그 주차만 알려줍니다.
-      let upcomingBye = null;
-      allRoundKeys.forEach(key => {
-        const roundNum = parseInt(key.replace('round', ''), 10);
-        (merged[key] || []).forEach(m => {
-          if (!upcomingBye && (m.byeEn === nameEn || m.byeKo === nameKo)) upcomingBye = roundNum;
-        });
+    const byeRound = roundKeyPos(bye);
+    const before = [], after = [];
+    for (const m of collectPlayedMatches().sort(compareMatchKickoff)) {
+      const home = m.homeEn === nameEn || (nameKo && m.homeKo === nameKo);
+      if (!home && m.awayEn !== nameEn && !(nameKo && m.awayKo === nameKo)) continue;
+      const round = roundKeyPos(m.roundKey);
+      const margin = home ? m.homeScore - m.awayScore : m.awayScore - m.homeScore;
+      const games = round < byeRound ? before : after;
+      games.push({
+        round, type: 'match', result: margin > 0 ? 'W' : margin < 0 ? 'L' : 'D',
+        opponentEn: home ? m.awayEn : m.homeEn,
+        opponentKo: home ? m.awayKo : m.homeKo
       });
-      return { hasBye: false, upcomingBye };
     }
-
-    const before = timeline.slice(0, byeIdx).filter(e => e.type === 'match');
-    const after = timeline.slice(byeIdx + 1).filter(e => e.type === 'match');
 
     function summarize(games) {
       let won = 0, drawn = 0, lost = 0, points = 0;
@@ -8385,7 +8348,7 @@
       return { games, played: games.length, won, drawn, lost, points, ppg: games.length ? points / games.length : 0 };
     }
 
-    return { hasBye: true, byeRound: timeline[byeIdx].round, before: summarize(before), after: summarize(after) };
+    return { hasBye: true, byeRound, before: summarize(before), after: summarize(after) };
   }
 
   // 휴식 전/후 폼을 하나의 누적 승점 흐름 SVG + 전/후 요약 카드로 그립니다.
@@ -8402,7 +8365,7 @@
         ? `${wkKo(flow.upcomingBye)}에 휴식 라운드가 예정되어 있어요. 그 전후 경기가 쌓이면 여기에 흐름이 표시돼요.`
         : '이번 시즌 휴식 라운드 일정이 아직 없어요.';
       const bodyEn = flow.upcomingBye
-        ? `This team's bye is scheduled for round ${flow.upcomingBye}. The flow will appear here once matches on both sides are played.`
+        ? `This team's bye is scheduled for ${wkEn(flow.upcomingBye, 'round', ' ')}. The flow will appear here once matches on both sides are played.`
         : 'No bye round is scheduled for this team yet.';
       return `
         <details class="ti-card ti-bye-flow-card">
@@ -8458,7 +8421,7 @@
         ticksSvg += `<text x="${x.toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--color-gold-strong)">${isKorean ? '휴식' : 'Bye'}</text>`;
       } else {
         pointsSvg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" fill="${resultColor(e.result)}"/>`;
-        ticksSvg += `<text x="${x.toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--color-text-faint)">${isKorean ? e.round + '주' : 'R' + e.round}</text>`;
+        ticksSvg += `<text x="${x.toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--color-text-faint)">${wkAxis(e.round)}</text>`;
       }
     });
 
@@ -8476,7 +8439,7 @@
         <span><i class="ti-bye-dot ti-bye-dot-hollow"></i>${isKorean ? '휴식' : 'Bye'}</span>
       </div>`;
 
-    const delta = flow.after.played > 0 ? (flow.after.ppg - flow.before.ppg) : null;
+    const delta = flow.before.played && flow.after.played ? (flow.after.ppg - flow.before.ppg) : null;
     let deltaHtml = '';
     if (delta !== null) {
       const up = delta > 0.001, down = delta < -0.001;
@@ -16410,7 +16373,7 @@
         const isMine = entry.teamEn === 'Chizumulu United FC';
 
         const scoreLine = entry.isHome ? `${entry.homeScore} : ${entry.awayScore}` : `${entry.awayScore} : ${entry.homeScore}`;
-        const roundLabelKo = `${entry.roundNum}라운드`;
+        const roundLabelKo = isMakeupPos(entry.roundNum) ? wkKo(entry.roundNum) : `${regularWkNum(entry.roundNum)}라운드`;
         const roundLabelEn = `${wkEn(entry.roundNum, 'Round', ' ')}`;
 
         const scorerPhoto = entry.photoSrc
@@ -16493,52 +16456,32 @@
       state[t.nameEn] = { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, form: [] };
     });
 
-    // roundsData(완전히 끝나 옮겨진 라운드)뿐 아니라 scheduledRounds에 남아있어도
-    // 이미 스코어가 채워진 라운드(예: 아직 다음 라운드로 넘어가지 않아 scheduledRounds에
-    // 머물러 있는 현재 라운드)까지 합쳐야, 홈/원정 분할 기록이 '전체' 순위표와
-    // 동일한 시점의 최신 결과를 반영합니다.
-    const merged = {};
-    Object.keys(roundsData || {}).forEach(k => { merged[k] = roundsData[k]; });
-    Object.keys(scheduledRounds || {}).forEach(k => { if (!merged[k]) merged[k] = scheduledRounds[k]; });
+    // 이월 경기까지 포함해 전체 순위·최근 폼과 같은 킥오프 순으로 집계합니다.
+    collectPlayedMatches().sort(compareMatchKickoff).forEach(m => {
+      const wantHome = filterType === 'home';
+      // 구장 공유 경기(더비)는 양 팀 모두 '홈' 경기로 셉니다: 홈 탭에는 두 팀 다 들어가고, 원정 탭에서는 빠집니다.
+      const shared = (typeof isSharedVenueMatch === 'function') && isSharedVenueMatch(m.homeEn, m.awayEn);
+      const sides = [];
+      if (wantHome) {
+        sides.push([m.homeEn, m.homeScore, m.awayScore]);
+        if (shared) sides.push([m.awayEn, m.awayScore, m.homeScore]);
+      } else if (!shared) {
+        sides.push([m.awayEn, m.awayScore, m.homeScore]);
+      }
+      sides.forEach(([teamName, myScore, oppScore]) => {
+        const s = state[teamName];
+        if (!s) return;
 
-    const roundKeys = Object.keys(merged).sort((a, b) => {
-      const na = parseInt(a.replace('round', ''), 10);
-      const nb = parseInt(b.replace('round', ''), 10);
-      return na - nb;
-    });
+        s.played += 1;
+        s.gf += myScore;
+        s.ga += oppScore;
 
-    roundKeys.forEach(roundKey => {
-      (merged[roundKey] || []).forEach(m => {
-        if (m.byeKo || m.byeEn) return;
-        if (!m.homeEn || !m.awayEn) return;
-        // 연기(postponed)되었거나 아직 스코어가 없는 예정 경기는 집계에서 제외합니다.
-        if (m.postponed || typeof m.homeScore !== 'number' || typeof m.awayScore !== 'number') return;
+        let result;
+        if (myScore > oppScore) { s.won += 1; result = 'W'; }
+        else if (myScore < oppScore) { s.lost += 1; result = 'L'; }
+        else { s.drawn += 1; result = 'D'; }
 
-        const wantHome = filterType === 'home';
-        // 구장 공유 경기(더비)는 양 팀 모두 '홈' 경기로 셉니다: 홈 탭에는 두 팀 다 들어가고, 원정 탭에서는 빠집니다.
-        const shared = (typeof isSharedVenueMatch === 'function') && isSharedVenueMatch(m.homeEn, m.awayEn);
-        const sides = [];
-        if (wantHome) {
-          sides.push([m.homeEn, m.homeScore, m.awayScore]);
-          if (shared) sides.push([m.awayEn, m.awayScore, m.homeScore]);
-        } else if (!shared) {
-          sides.push([m.awayEn, m.awayScore, m.homeScore]);
-        }
-        sides.forEach(([teamName, myScore, oppScore]) => {
-          const s = state[teamName];
-          if (!s) return;
-
-          s.played += 1;
-          s.gf += myScore;
-          s.ga += oppScore;
-
-          let result;
-          if (myScore > oppScore) { s.won += 1; result = 'W'; }
-          else if (myScore < oppScore) { s.lost += 1; result = 'L'; }
-          else { s.drawn += 1; result = 'D'; }
-
-          s.form.push(result);
-        });
+        s.form.push(result);
       });
     });
 
@@ -18469,12 +18412,6 @@
     const log = {};
     leagueData.forEach(t => { log[t.nameEn] = []; });
 
-    const roundKeys = Object.keys(roundsData).sort((a, b) => {
-      const na = parseInt(a.replace('round', ''), 10);
-      const nb = parseInt(b.replace('round', ''), 10);
-      return na - nb;
-    });
-
     function addMatch(m) {
       if (m.byeKo || m.byeEn) return;
       if (!m.homeEn || !m.awayEn) return;
@@ -18499,23 +18436,7 @@
       }
     }
 
-    roundKeys.forEach(roundKey => {
-      roundsData[roundKey].forEach(addMatch);
-    });
-
-    // 아직 통째로 roundsData에 옮겨지지 않은(=진행 중인) 라운드라도,
-    // 그 안에 스코어가 채워진 경기는 완료된 경기이므로 함께 반영합니다.
-    if (typeof scheduledRounds !== 'undefined' && scheduledRounds) {
-      const scheduledKeys = Object.keys(scheduledRounds).sort((a, b) => {
-        const na = parseInt(a.replace('round', ''), 10);
-        const nb = parseInt(b.replace('round', ''), 10);
-        return na - nb;
-      });
-      scheduledKeys.forEach(roundKey => {
-        if (roundsData[roundKey]) return; // 이미 roundsData로 옮겨진 라운드는 중복 처리하지 않음
-        scheduledRounds[roundKey].forEach(addMatch);
-      });
-    }
+    collectPlayedMatches().sort(compareMatchKickoff).forEach(addMatch);
 
     return log;
   }
@@ -26189,17 +26110,14 @@
     ].join('');
   }
 
-  // 두 팀이 아직 안 치른(또는 일정 미정인) 맞대결을 scheduledRounds에서 찾습니다.
+  // 주차 이동 전의 안내 행은 맞대결이 아닙니다. 실제 예정 경기를 연기된 경기보다 우선합니다.
   function tcFindScheduledMeeting(aEn, bEn) {
-    const keys = allRoundKeysIncludingScheduled();
-    for (let i = 0; i < keys.length; i++) {
-      const list = (scheduledRounds && scheduledRounds[keys[i]]) || [];
-      const m = list.find(x => !x.byeKo && !x.byeEn
-        && typeof x.homeScore !== 'number'
-        && ((x.homeEn === aEn && x.awayEn === bEn) || (x.homeEn === bEn && x.awayEn === aEn)));
-      if (m) return { roundKey: keys[i], weekNum: roundKeyPos(keys[i]), match: m };
-    }
-    return null;
+    const meetings = collectUniqueH2HLeagueFixtures().filter(m =>
+      !m.played && !m.cancelled && !m.canceled &&
+      ((m.homeEn === aEn && m.awayEn === bEn) || (m.homeEn === bEn && m.awayEn === aEn)));
+    const next = meetings.filter(m => !m.postponed && m.kickoffDate).sort(compareMatchKickoff)[0]
+      || meetings.find(m => !m.postponed) || meetings[0];
+    return next ? { roundKey: next.roundKey, weekNum: roundKeyPos(next.roundKey), match: next } : null;
   }
 
   function tcSeasonH2HHtml(A, B) {
@@ -26236,7 +26154,7 @@
       const weekLbl = isKorean ? wkKo(sched.weekNum) : wkEn(sched.weekNum, 'Week', ' ');
       const homeT = m.homeEn === a.nameEn ? a : b;
       const awayT = m.homeEn === a.nameEn ? b : a;
-      const kickoff = (m.kickoffDate && m.kickoffTime) ? formatKickoff(m) : '';
+      const kickoff = (!m.postponed && m.kickoffDate && m.kickoffTime) ? formatKickoff(m) : '';
       const status = m.postponed
         ? (isKorean ? '연기 · 일정 미정' : 'Postponed · date TBC')
         : (isKorean ? '예정 경기' : 'Upcoming fixture');
