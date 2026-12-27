@@ -122,3 +122,22 @@ test('saved fixtures use stable paths, follow moved weeks and only offer confirm
  assert.equal(ctx.calendarLines(future,Date.parse('2026-12-28T10:30Z')),null);
  assert.equal(ctx.calendarLines({...future,kickoffDate:'2027-01-01'},now)[1],lines[1]);
 });
+
+test('local predictions lock at kickoff and never grade cancellations or changed opponents',()=>{
+ const fan=readFileSync(new URL('../utd-fan.js',import.meta.url),'utf8');
+ const extract=(a,b)=>fan.slice(fan.indexOf(a),fan.indexOf(b,fan.indexOf(a)));
+ const ctx={prefs:{picks:{}},text:ko=>ko,kickoffUTCMillis:()=>1000};
+ vm.runInNewContext(extract('const scored=m=>',' const dateOrder=')+extract('const pair=values=>',' function locked(')+extract('function pickLabel(',' function pickPanel('),ctx);
+ const m={path:'cup/a/match/one',homeEn:'North',awayEn:'South',kickoffDate:'2026-12-28',kickoffTime:'12:30'};
+ const entry={home:'North',away:'South',score:[2,1],model:[1,1]};
+ ctx.prefs.picks[m.path]=entry;
+ assert.equal(ctx.myPick(m),entry);
+ assert.equal(ctx.myPick({...m,homeEn:'Other'}),null);
+ assert.equal(ctx.eligible(m,999),true);
+ for(const t of [1000,1001])assert.equal(ctx.eligible(m,t),false);
+ for(const flag of ['cancelled','postponed','forfeit','winnerSide','pendingResult'])assert.equal(ctx.eligible({...m,[flag]:true},0),false);
+ for(const bad of [[1,-1],[0,0.2],[1,100],[null,0]])assert.equal(vm.runInNewContext('pair('+JSON.stringify(bad)+')',ctx),false);
+ assert.match(ctx.pickLabel({...m,homeScore:2,awayScore:1},entry),/모델 1 : 1.*실제 2 : 1 · 적중/);
+ assert.match(ctx.pickLabel({...m,homeScore:2,awayScore:1,forfeit:true},entry),/판정 제외/);
+ assert.match(ctx.pickLabel({...m,winnerSide:'home'},entry),/점수 미확인/);
+});

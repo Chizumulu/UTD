@@ -192,6 +192,8 @@ try{
     await visible(page,mobile?'#mTabbar':'#appSidebar');
     await layout(page,mobile);
     await analyticsScreen(page,'home',{entry_type:'entry'});
+    assert.equal(await page.evaluate(()=>typeof window.UTDFan?.followEntries),'function','personal match features did not start');
+    await visible(page,'#utdFanHome .uf-recap summary');
     assert.equal((await analyticsEvents(page)).length,1,'initial home must count once');
    });
    if(base.hostname==='127.0.0.1') await run(label+' official result and live timeline regression',async()=>{
@@ -373,6 +375,7 @@ try{
      await navigate(page,view,mobile);
      await filled(page,selector);
      await analyticsScreen(page,({leagueRank:'league',squad:'club'})[view]||view);
+     if(view==='squad')await visible(page,'#utdFanTeam [data-uf-follow]');
      if(view==='report'){
       await visible(page,'#reportView .report-grid');
       await filled(page,'#reportView .report-card-result');
@@ -1319,14 +1322,85 @@ try{
    await visible(p,save);await clickPastNewsNotice(p,save);
    assert.equal(await p.locator(save).getAttribute('aria-pressed'),'true');
    assert.equal((await analyticsEvents(p,'utd_fixture_save')).length,1);
+   await p.evaluate(path=>{
+    const storage='utd:editorial-updates:v1',state=JSON.parse(localStorage.getItem(storage));
+    const fixtureId=decodeURIComponent(path.split('/').at(-1));
+    if(!UTDFan.isSaved('news:test',fixtureId))throw Error('Missing linked article');
+    const key='league:'+fixtureId;
+    if(!state.snap.fixtures[key])throw Error('Missing fixture snapshot');
+    state.snap.fixtures[key]=JSON.stringify(['2026-01-01','12:00',false,false,null,null,null,null,null]);
+    localStorage.setItem(storage,JSON.stringify(state));
+   },path);
    await p.reload({waitUntil:'domcontentloaded',timeout:45000});await dismiss(p);
    await visible(p,save);assert.equal(await p.locator(save).getAttribute('aria-pressed'),'true');
    await p.evaluate(()=>showView('rank'));await visible(p,'#utdFanHome .uf-saved .uf-link');
    assert.equal(await p.locator('#utdFanHome .uf-saved .uf-link').getAttribute('href'),'#/'+path);
+   await clickPastNewsNotice(p,'.ue-inbox');await visible(p,'#utdEditorialInbox[open]');
+   await clickPastNewsNotice(p,'#utdEditorialInbox [data-filter="saved"]');
+   const update='#utdEditorialInbox .ue-update-row:not(.ue-update-related)';
+   await visible(p,update);assert.equal(await p.locator(update).count(),1);
+   assert.match(await p.locator(update+' .ue-update-meta').innerText(),/저장 경기|Saved/);
+   await clickPastNewsNotice(p,update);await visible(p,save);
+   assert.equal(await p.locator(save).getAttribute('data-uf-save'),path);
+   await p.evaluate(()=>showView('rank'));await visible(p,'#utdFanHome .uf-saved .uf-link');
    await clickPastNewsNotice(p,'#utdFanHome .uf-saved .uf-star');
    assert.equal(await p.locator('#utdFanHome .uf-saved').count(),0);
    assert.equal((await analyticsEvents(p,'utd_fixture_unsave')).length,1);
    await layout(p,true);
+  }finally{await ctx.close();}
+ });
+ if(base.hostname==='127.0.0.1')for(const width of [390,1280])await run('Favorites and local score prediction '+width,async()=>{
+  const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<800,hasTouch:width<800,serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+  await blockAnalytics(ctx);
+  const p=await ctx.newPage(),faults=[];
+  p.on('pageerror',e=>faults.push(e.message));
+  try{
+   await p.goto(base.href+'?lang=ko',{waitUntil:'domcontentloaded',timeout:45000});
+   await filled(p,'#mainMiniTableBody');await dismiss(p);
+   await p.evaluate(()=>showView('squad'));
+   const team='#utdFanTeam button',player='#utdFanPlayer button';
+   await visible(p,team);await clickPastNewsNotice(p,team);
+   assert.equal(await p.locator(team).getAttribute('aria-pressed'),'true');
+   await p.evaluate(()=>openSquadPlayerProfile(21));
+   await visible(p,player);await clickPastNewsNotice(p,player);
+   assert.equal(await p.locator(player).getAttribute('aria-pressed'),'true');
+   assert.equal(await p.locator('.uf-favorites .uf-line').count(),2);
+   const updated=await p.evaluate(()=>{
+    const read=()=>Object.values(JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending).filter(e=>e.kind==='following');
+    const before=read().length;
+    squadPlayerStats[21].goals++;window.dispatchEvent(new Event('focus'));
+    return [before,read().length,read()[0]?.read];
+   });
+   assert.deepEqual(updated,[0,1,false]);
+   const path=await p.evaluate(()=>{
+    const fixture=allRoundKeysIncludingScheduled().flatMap(k=>buildRoundMatches(k))
+     .find(x=>x.fixtureId&&x.isScheduled&&!x.postponed&&!x.movedToWeek&&!x.pendingResult&&x.kickoffDate&&x.kickoffTime&&!pendingLeagueResultForFixture(x));
+    if(!fixture)return null;
+    const kickoff=kickoffUTCMillis(fixture.kickoffDate,fixture.kickoffTime);
+    Date.now=()=>kickoff-86400000;
+    const path=leagueFixturePath(fixture.homeEn,fixture.awayEn,fixture.fixtureId);
+    location.hash='#/'+path;return path;
+   });
+   if(path){
+    const root='#utdFanMatch .uf-pick';
+    await visible(p,root);await clickPastNewsNotice(p,root+' summary');
+    const inputs=p.locator(root+' input');
+    await inputs.nth(0).fill('2');await inputs.nth(1).fill('1');
+    await clickPastNewsNotice(p,root+' button[type="submit"]');
+    await p.waitForFunction(()=>document.querySelector('#utdFanMatch .uf-pick summary')?.textContent.includes('2 : 1'));
+    assert.equal((await analyticsEvents(p,'utd_prediction_save')).length,1);
+    assert.equal(await p.locator('#utdFanHome .uf-predictions a').getAttribute('href'),'#/'+path);
+    await p.evaluate(()=>{Date.now=()=>Date.parse('2030-01-01T00:00Z');renderMatchCenterIdentity();});
+    await visible(p,'#utdFanMatch .uf-verdict');assert.equal(await p.locator(root+' input').count(),0);
+   }
+   await p.evaluate(()=>showView('rank'));await visible(p,'.uf-favorites summary');await clickPastNewsNotice(p,'.uf-favorites summary');
+   assert.equal(await p.locator('.uf-favorites .uf-line').count(),2);
+   await p.screenshot({path:join(out,'fan-home-'+width+'.png'),animations:'disabled'});
+   await p.locator('.uf-favorites .uf-line button.uf-btn').first().click();
+   assert.equal(await p.locator('.uf-favorites .uf-line').count(),1);
+   assert.equal((await analyticsEvents(p,'utd_follow')).length,2);
+   assert.equal((await analyticsEvents(p,'utd_unfollow')).length,1);
+   await layout(p,width<800);assert.deepEqual(faults,[]);
   }finally{await ctx.close();}
  });
  // Cross-check the league summaries against all results, including rescheduled matches.

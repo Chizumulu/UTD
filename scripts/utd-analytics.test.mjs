@@ -81,3 +81,17 @@ test('saved fixture events are limited to the action and competition type',()=>{
  assert.equal(events.length,11);
  assert.doesNotMatch(JSON.stringify(events),/private|match\/id/);
 });
+
+test('favorites and predicted scores only transmit category names',()=>{
+ const {api,events}=create();
+ for(const action of ['utd_follow','utd_unfollow']){
+  assert.ok(api.action(action,'club')&&api.action(action,'player'));
+  assert.equal(api.action(action,'private-name'),false);
+ }
+ for(const action of ['utd_prediction_save','utd_prediction_open']){
+  assert.ok(api.action(action,'league')&&api.action(action,'cup'));
+  assert.equal(api.action(action,'3:2'),false);
+ }
+ assert.equal(events.length,8);
+ assert.doesNotMatch(JSON.stringify(events),/private-name|3:2/);
+});
