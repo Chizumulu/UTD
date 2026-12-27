@@ -166,3 +166,35 @@ test('owner article-only Chibavi correction keeps result, timestamps and all oth
  assert.doesNotMatch(JSON.stringify(readArticle(correctedScore,id).ko),/보타닉 그라운드에서 열린.*2-1로 꺾었다/);
  assert.deepEqual(correctedScore.articles.find(e=>e.id===id).sourceFact.result.score,[3,1]);
 });
+
+test('Karonga matchday column publishes once with five tables in both languages',()=>{
+ const id='analysis:league:karonga-matchday-2026-12-28';
+ const before=apply(baseline(),input(),'2026-12-27T15:27:59.000Z');
+ assert.ok(!before.articles.some(e=>e.id===id));
+ const now='2026-12-27T15:28:00.000Z';
+ const state=apply(before,input(),now);
+ const column=getFeed(state,{now}).find(a=>a.id===id);
+ assert.equal(column.type,'column');
+ assert.equal(column.competition,'faCup2627');
+ assert.equal(column.eventDate,'2026-12-28');
+ assert.deepEqual(column.links,[{kind:'video',url:'https://www.youtube.com/watch?v=z7V-XmzNyp8'}]);
+ for(const lang of ['ko','en']){
+  const {paragraphs,subtitle}=column[lang];
+  assert.match(subtitle,/12:30.*19:30/);
+  assert.ok(paragraphs.length<=40);
+  const tables=paragraphs.filter(p=>p.startsWith('[table] ')).map(p=>p.split('\n').slice(1).map(row=>row.split('|').map(c=>c.trim())));
+  assert.deepEqual(tables.map(t=>[t.length-1,t[0].length]),[[4,4],[6,6],[9,4],[4,4],[2,4]]);
+  for(const table of tables)for(const row of table){
+   assert.equal(row.length,table[0].length);
+   assert.ok(row.every(c=>c.length>0&&c.length<=180));
+  }
+  assert.equal(tables[0][3][2],'3–0');
+  assert.deepEqual(tables[1][2].slice(2),['19','34','5 / 4','61']);
+  assert.deepEqual(tables[3][4].slice(1),['12–0','5','3']);
+  assert.deepEqual(tables[4][2].slice(2),['1–2','1–2']);
+ }
+ const replay=reconcile(state,state.snapshot,options('2026-12-27T15:38:00.000Z'));
+ assert.deepEqual(replay.articles,state.articles);
+ assert.equal(getArchive(replay).filter(a=>a.id===id).length,1);
+ assert.ok(getArchive(replay).some(a=>a.id==='analysis:league:fa-cup-karonga-rumphi-2026-12-23'));
+});
