@@ -28246,7 +28246,7 @@
       try {
         const language = new URLSearchParams(location.search).get('lang') === 'ny' ? 'ny' : (isKorean ? 'ko' : 'en');
         const route=buildHash();
-        window.UTDAnalytics?.screen({ route: route==='news/report'?'report':route.startsWith('news/article')?'news':(route.startsWith('player/')||route.startsWith('coach/'))?'club/chizumulu-united-fc/squad':route, cupId: currentView === 'cup' ? getSelectedCup()?.id : undefined, cupTab, language });
+        window.UTDAnalytics?.screen({ route: route==='news/report'?'report':(route.startsWith('player/')||route.startsWith('coach/'))?'club/chizumulu-united-fc/squad':route, cupId: currentView === 'cup' ? getSelectedCup()?.id : undefined, cupTab, language });
       } catch (_) { /* analytics is never required for navigation */ }
     }
 

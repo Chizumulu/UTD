@@ -67,3 +67,26 @@ test('season chooser reuses the full-width mobile sheet and identifies the curre
  assert.match(html,/if\(code\)choice\.setAttribute\('aria-current',String\(current===code\)\)/);
  assert.match(html,/\.ue-mobile-sheet:is\(\[data-ue-sheet=language\],\[data-ue-sheet=season\]\) \.ue-dialog-list button\[aria-current=true\]::after/);
 });
+
+test('inbox uses stored CAT signatures, localizes both times, and preserves statuses',()=>{
+ const fn=(code,a,b)=>code.slice(code.indexOf(a),code.indexOf(b,code.indexOf(a)));
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const ctx={lang:()=> 'ko',tr:(ko,en)=>ctx.lang()==='ko'?ko:en};
+ vm.runInNewContext(fn(app,'function kickoffUTCMillis','function kstMidnightUTCMillis')+
+  fn(html,'const localDate=value=>','const forecastKey=')+fn(html,'function inboxHighlights','function render()'),ctx);
+ const sig=(day,time,postponed=false)=>JSON.stringify([day,time,postponed,false,null,null,null,null,null]);
+ const fixture={mine:true,kind:'fixture',sig:sig('2026-12-28','12:30'),beforeSig:sig('2026-12-27','15:00')};
+ assert.match(ctx.scheduledDetail(fixture),/12\.28 19:30 KST · 12:30 CAT/);
+ assert.match(ctx.describeBefore(fixture),/12\.27 22:00 KST · 15:00 CAT/);
+ assert.match(ctx.inboxKickoff('2026-12-31','18:30'),/01\.01 01:30 KST · (?:2026\.)?12\.31 18:30 CAT/);
+ assert.doesNotMatch(ctx.inboxKickoff('2026-12-28',''),/KST|CAT/);
+ assert.equal(ctx.scheduledDetail({...fixture,sig:sig('2026-12-28','15:00',true)},'연기'),'연기');
+ ctx.lang=()=> 'en';
+ assert.match(ctx.scheduledDetail(fixture),/12\.28 12:30 CAT · 19:30 KST/);
+ const recent=[{...fixture,kind:'result',sig:sig('2026-12-20','15:00')}],rank=[{kind:'standings'}],next=[fixture,{kind:'news'}];
+ const rows=[[{...fixture,read:true}],[{...fixture,sig:sig('2026-12-31','14:30')}],[{...fixture,kind:'result',sig:sig('2026-12-01','15:00')}],rank,next,recent];
+ const before=JSON.stringify(rows);
+ assert.deepEqual(Array.from(ctx.inboxHighlights(rows,Date.parse('2026-12-27T01:00Z'))),[next,recent,rank]);
+ assert.equal(JSON.stringify(rows),before);
+ assert.equal(ctx.inboxHighlights([rows[0]],Date.now()).size,0);
+});
