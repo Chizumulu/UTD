@@ -43,7 +43,7 @@
     if (!row?.played) return [];
     const name = team(row, true), english = team(row, false);
     const out = [block('table-position',
-      particle(name,'은','는') + ' ' + row.played + '경기에서 승점 ' + row.pts + '점을 얻어 ' + row.rank + '위에 올랐다. 득실차는 ' + (row.gd > 0 ? '+' : '') + row.gd + '이다.',
+      particle(name,'은','는') + ' ' + row.played + '경기에서 승점 ' + row.pts + '점을 얻어 ' + row.rank + '위다. 득실차는 ' + (row.gd > 0 ? '+' : '') + row.gd + '이다.',
       english + ' sit ' + ordinal(row.rank) + ' with ' + row.pts + ' points from ' + row.played + ' matches and a goal difference of ' + row.gd + '.')];
     if (before?.played && (before.rank !== row.rank || before.pts !== row.pts)) {
       out.push(block('table-movement',
@@ -95,7 +95,7 @@
       const [hg, ag] = r.score;
       const w = hg >= ag ? h : a, l = hg >= ag ? a : h;
       const score = r.score.join('-'), win = hg >= ag ? score : [ag,hg].join('-');
-      if (r.forfeit) return ko ? particle(w,'이','가') + ' ' + l + '전에서 ' + win + ' 몰수승을 거뒀다.' :
+      if (r.forfeit) return ko ? particle(w,'이','가') + ' ' + l + '전에서 ' + win + ' 승리를 거뒀다(몰수).' :
         w + ' were awarded a ' + win + ' forfeit win over ' + l + '.';
       if (hg === ag) return ko ? particle(h,'과','와') + ' ' + particle(a,'은','는') + ' ' + score + ' 무승부를 기록했다.' :
         h + ' and ' + a + ' drew ' + score + '.';
@@ -137,7 +137,7 @@
     const scorers=results.flatMap(r=>r.stars||[]);
     if(scorers.length){
       blocks.push(block('weekly-scorers',
-        '치주물루 득점자 · '+scorers.map(g=>g.name+' '+g.count+'골').join(', ')+'.',
+        '득점자 · '+scorers.map(g=>g.teamKo+' '+g.name+'('+g.count+'골)').join(', ')+'.',
         'The scoring records include '+scorers.map(g=>g.name+' ('+g.team+', '+g.count+(g.count===1?' goal)':' goals)')).join(', ')+'.'));
     }
     const others = results.filter(r => r !== club || (clubResults.length > 1 && clubResults.every(x=>x.forfeit)));
