@@ -222,7 +222,7 @@
    box.append(body);frag.append(box);
   }
   const recap=clubRecap();if(recap)frag.append(recap);
-  for(const panel of [favoriteList(),myPredictions()])if(panel)frag.append(panel);
+  for(const panel of [favoriteList(),myPredictions(),window.UTDRecords?.home()])if(panel)frag.append(panel);
   home.replaceChildren(frag);home.hidden=!home.childElementCount;
  }
  function renderMatch(){
@@ -231,6 +231,7 @@
   const reuse=previous&&slot.dataset.ufPath===activeMatchPath&&slot.dataset.lang===document.documentElement.dataset.lang&&previous.open;
   if(reuse&&matches.has(activeMatchPath)&&!locked(matches.get(activeMatchPath))&&document.activeElement?.closest('.uf-pick')===previous)return;
   const draft=reuse?[...previous.querySelectorAll('input')].map(input=>input.value):null;
+  const keepAnalysis=slot.dataset.ufPath===activeMatchPath&&slot.querySelector('.ur-match')?.open;
   slot.replaceChildren();slot.hidden=true;
   if(document.body.classList.contains('season-archive'))return;
   const m=matches.get(activeMatchPath);
@@ -246,11 +247,14 @@
    }
    slot.append(forecast);
   }
+  const analysis=window.UTDRecords?.match(m);
+  if(analysis){analysis.open=!!keepAnalysis;slot.append(analysis);}
   slot.hidden=false;
  }
  function start(){
   if(typeof buildRoundMatches!=='function'||typeof getCups!=='function')return;
   indexFixtures();
+  window.UTDRecords?.connect(matches);
   const home=$('utdFanHome'),identity=$('matchCenterIdentity');
   // The desktop standings and cup panel share the first viewport. Keep its height budget.
   const lower=document.querySelector('#rankView > .content-row');

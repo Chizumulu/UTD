@@ -141,3 +141,57 @@ test('local predictions lock at kickoff and never grade cancellations or changed
  assert.match(ctx.pickLabel({...m,homeScore:2,awayScore:1,forfeit:true},entry),/판정 제외/);
  assert.match(ctx.pickLabel({...m,winnerSide:'home'},entry),/점수 미확인/);
 });
+
+function recordContext(){
+ const js=readFileSync(new URL('../utd-records.js',import.meta.url),'utf8');
+ const from=js.indexOf(" const club="),to=js.indexOf(' let fixtures;');
+ assert.ok(from>0&&to>from);
+ const ctx={SEASON_START:'2026-07-12',matchLineups:{},announcedMatchLineups:{},cupMatchLineups:{},
+  kickoffUTCMillis:(d,t)=>Date.parse(d+'T'+t+':00+02:00'),getTeamVenue:()=>({lat:2,lng:3}),leagueData:[]};
+ vm.runInNewContext(js.slice(from,to),ctx);return ctx;
+}
+test('records desk uses Monday KST, active players and only confirmed rivals',()=>{
+ const c=recordContext(),club='Chizumulu United FC',ko='치주물루 유나이티드 FC';
+ const m={kind:'league',homeEn:'Rival',awayEn:'Other',kickoffDate:'2026-12-27',kickoffTime:'18:30',path:'match/one'};
+ const when=Date.parse('2026-12-27T15:00Z');
+ assert.equal(c.period([m],when-1).current.length,0);
+ assert.equal(c.period([m],when).start,'2026-12-28');
+ assert.equal(c.period([m],when).current.length,1);
+ assert.equal(c.period([m],when).end,'2027-01-03');
+ const players=[{id:'1',active:true,goals:8,apps:19},{id:'2',active:true,goals:10,apps:10},{id:'F1',active:false,goals:9,apps:9}];
+ assert.deepEqual(Array.from(c.milestones(players),e=>[e.field,e.gap,e.target]),[['goals',2,10],['apps',1,20]]);
+ const ranked=[{nameEn:'Rival',pts:30},{nameEn:club,nameKo:ko,pts:28}];
+ const race=c.race(ranked,[m,{...m,kind:'cup'},{...m,awayEn:club},{...m,homeScore:1,awayScore:0},{...m,forfeit:true}],when);
+ assert.equal(race.rank,2);assert.equal(race.gap,2);assert.equal(race.games.length,1);assert.equal(race.games[0].m,m);
+ assert.equal(c.race(ranked,[m],when+3*3600000).games.length,0);
+});
+test('confirmed XI comparison skips forfeits, rejects duplicates, and tracks positions',()=>{
+ const c=recordContext(),club='Chizumulu United FC';
+ const first={kind:'league',rk:'round1',homeEn:club,awayEn:'Club',awayKo:'팀',fixtureId:'a',path:'a',homeScore:1,awayScore:0,kickoffDate:'2026-12-20'};
+ const starters=Array.from({length:11},(_,i)=>({number:i+1,pos:'A'}));
+ c.matchLineups.round1={opponentKo:'팀',starters};
+ const next={kind:'cup',id:'b',cupId:'cupId',path:'b',homeEn:club,awayEn:'Club',kickoffDate:'2026-12-28'};
+ const rows=[first,{...first,forfeit:true,rk:'round2',path:'f',kickoffDate:'2026-12-22'},next];
+ assert.equal(c.comparison(rows,next),null);
+ const announcement=c.announcedMatchLineups.b={competition:'cupId',home:club,away:'Club',fixtureId:'b',date:next.kickoffDate,
+  starters:[{number:19,pos:'A'},{number:2,pos:'B'},...starters.slice(2)]};
+ const x=c.comparison(rows,next);
+ assert.equal(x.previous,first);assert.equal(x.added[0].number,19);assert.equal(x.out[0].number,1);assert.equal(x.moved[0].p.number,2);
+ announcement.starters[0].number=2;
+ assert.equal(c.comparison(rows,next),null);
+ for(const flag of ['cancelled','postponed','forfeit','movedToWeek'])assert.equal(c.lineup({...first,[flag]:true}),null);
+});
+test('annual totals span two seasons without awarding goals or travel for forfeits',()=>{
+ const c=recordContext(),club='Chizumulu United FC';
+ const archive=[{date:'2025-12-31',us:4,them:0},{date:'2026-02-02',us:1,them:1,scorers:[{n:'A'}]},
+  {date:'2026-03-03',us:3,them:0,forfeit:true,scorers:[{n:'A'}]}];
+ const m={kind:'league',rk:'round1',homeEn:'Other',awayEn:club,homeScore:0,awayScore:3,kickoffDate:'2026-08-01',path:'m'};
+ const model={now:Date.parse('2027-01-02T00:00Z'),ours:[m,{...m,forfeit:true,rk:'round2'},{...m,kickoffDate:'2027-01-01'},
+   {...m,homeScore:null,awayScore:null,winnerSide:'away'}],
+  players:[{p:{nameKo:'A'},history:[{roundKey:'round1',goals:2},{roundKey:'round2',goals:3}]}]};
+ const y=c.annual(model,2026,archive,{'2.00000,3.00000':{roadKm:70.6}});
+ assert.equal(y.rows.length,4);assert.equal(y.wins,3);assert.equal(y.draws,1);assert.equal(y.losses,0);
+ assert.equal(y.gf,10);assert.equal(y.ga,1);assert.equal(y.forfeits,2);assert.equal(y.top.path,'m');
+ assert.equal(y.goals[0].goals,3);assert.equal(y.apps[0].apps,1);assert.equal(y.trips,1);assert.equal(y.km,71);
+ assert.equal(y.asOf,'2026-12-31');
+});

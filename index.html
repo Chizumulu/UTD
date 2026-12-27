@@ -37,7 +37,7 @@
     style: '095',
     data: '032',
     app: '111',
-    chitekoNews: '075',
+    chitekoNews: '076',
     report: '003',
     archive: '200',
     predictWorker: '220',
@@ -70,7 +70,58 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 </script>
 
 <script src="./utd-analytics.js?v=3"></script>
-<script src="./utd-fan.js?v=2" defer></script>
+<script src="./utd-records.js?v=1" defer></script>
+<script src="./utd-fan.js?v=3" defer></script>
+<style id="utdRecordStyles">
+/* Isolated from the article, automatic popup and editorial grids. */
+.ur-desk,.ur-match,.ur-home{
+ --ur-rule:var(--ctn-rule,var(--color-border-light,#d8e1e2));
+ --ur-ink:var(--ctn-ink,var(--color-text-dark,#1c2c33));
+ --ur-muted:var(--ctn-muted,var(--color-text-muted,#546568));
+ --ur-accent:var(--ctn-accent,var(--color-brand-text,#155c50));
+ min-width:0;max-width:100%;box-sizing:border-box;color:var(--ur-ink);text-align:start;
+ font-size:14px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;
+}
+.ur-desk{container-type:inline-size}
+.ur-desk *,.ur-match *{min-width:0;box-sizing:border-box}
+.ctn-hub .ur-desk{margin-top:20px}
+.ur-home>.ur-desk{margin:0 16px 8px}
+.ur-stories,.ur-cols,.ur-year-grid{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}
+.ur-stories{border-top:2px solid var(--ur-accent)}
+.ur-desk .ur-link,.ur-match .ur-link{color:var(--ur-accent);text-decoration:none;cursor:pointer}
+.ur-story,.ur-row{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;padding:11px 0}
+.ur-story strong{font-size:16px;font-weight:750;color:var(--ur-ink);line-height:1.35;letter-spacing:-.02em}
+.ur-story+.ur-story,.ur-row+.ur-row,.ur-desk>.ur-fold{border-top:1px solid var(--ur-rule)}
+.ur-key,.ur-note,.ur-desk p.ur-note{font-size:13px;line-height:1.5;color:var(--ur-muted);font-weight:500;margin:0}
+.ur-story .ur-key{font-weight:700;color:var(--ur-accent)}
+.ur-story .ur-note{font-variant-numeric:tabular-nums}
+.ur-value{font-weight:650;font-size:14px}
+.ur-fold>summary,#utdFanHome .ur-desk .ur-fold>summary{cursor:pointer;font-weight:650;color:var(--ur-ink);line-height:1.5;padding:11px 0}
+.ur-fold>summary::marker{color:var(--ur-accent)}
+.ur-link:hover strong,.ur-link:hover .ur-value,.ur-value a.ur-link:hover,.ur-list>a.ur-link:hover{text-decoration:underline;text-underline-offset:3px}
+.ur-fold>summary:focus-visible,.ur-link:focus-visible{outline:2px solid var(--ur-accent);outline-offset:-2px}
+.ur-cols,.ur-year-grid{gap:10px 24px}
+.ur-list{padding:0 0 13px}
+.ur-list>.ur-row:first-child{padding-top:3px}
+.ur-list .ur-title{font-size:14px;margin:2px 0;color:var(--ur-ink)}
+.ur-list>a.ur-link:not(.ur-row){display:inline-block;padding:10px 0;font-weight:650}
+.ur-match{flex:1 0 100%;max-width:620px;width:100%;margin:0 auto}
+.ur-match>summary{text-align:center;padding:6px 4px}
+.ur-match .ur-list{padding:8px 12px}
+.ur-year-content{padding-bottom:12px}
+.ur-canvas{display:block;width:100%;height:auto;max-width:400px;margin:auto;border-radius:12px}
+.ur-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px auto 0}
+@container (min-width:640px){
+ .ur-stories{grid-template-columns:repeat(3,minmax(0,1fr));padding:14px 0}
+ .ur-stories .ur-story{justify-content:flex-start;padding:0 16px}
+ .ur-stories .ur-story:first-child{padding-inline-start:0}
+ .ur-stories .ur-story:last-child{padding-inline-end:0}
+ .ur-stories .ur-story+.ur-story{border-inline-start:1px solid var(--ur-rule);border-top:0}
+ .ur-stories .ur-story .ur-note{margin-top:auto;padding-top:4px}
+ .ur-cols{grid-template-columns:repeat(auto-fit,minmax(295px,1fr))}
+ .ur-year-grid{grid-template-columns:minmax(240px,38%) minmax(0,1fr)}
+}
+</style>
 <style id="utdFanStyles">
 .uf-follow-host{display:flex;justify-content:flex-end;min-width:0;margin:6px 0 10px}
 .uf-follow-host:empty,body.season-archive .uf-follow-host{display:none}
