@@ -70,3 +70,14 @@ test('news list, different articles and report stay separate without leaking IDs
  assert.ok(events.every(x=>x[1]==='utd_screen_view'));
  assert.doesNotMatch(JSON.stringify(events),/secret|private|%3A|utm_source/);
 });
+
+test('saved fixture events are limited to the action and competition type',()=>{
+ const {api,events}=create();
+ for(const action of ['utd_fixture_save','utd_fixture_unsave','utd_recap_open','utd_saved_fixture_reopen','utd_next_fixture_open']){
+  for(const kind of ['league','cup'])assert.equal(api.action(action,kind),true);
+  assert.equal(api.action(action,'match/id/private'),false);
+ }
+ assert.equal(api.action('utd_calendar_download','saved'),true);
+ assert.equal(events.length,11);
+ assert.doesNotMatch(JSON.stringify(events),/private|match\/id/);
+});

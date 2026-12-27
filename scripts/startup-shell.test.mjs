@@ -90,3 +90,35 @@ test('inbox uses stored CAT signatures, localizes both times, and preserves stat
  assert.equal(JSON.stringify(rows),before);
  assert.equal(ctx.inboxHighlights([rows[0]],Date.now()).size,0);
 });
+
+test('saved fixtures use stable paths, follow moved weeks and only offer confirmed future kickoffs',()=>{
+ const data=readFileSync(new URL('../data.js',import.meta.url),'utf8');
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const fan=readFileSync(new URL('../utd-fan.js',import.meta.url),'utf8');
+ const src=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
+ const ctx={location:{href:'https://chizumulu.github.io/UTD/?q=secret',search:''},isKorean:true,URL,URLSearchParams};
+ const common=src('function kickoffUTCMillis','function kstMidnightUTCMillis')
+  +src('function toICSDate','function foldICSLine')
+  +src('function leagueFixturePath','function fixtureUrl')
+  +src('function cupMatchCenterPath','function matchCenterRoute')
+  +src('function chitekoConfirmedCupSide','\n  }')+'\n  }\n'
+  +src('function buildRoundMatches','function isMyTeamName');
+ vm.runInNewContext(data+'\n'+common+'\n'+
+  'function allRoundKeysIncludingScheduled(){return [...new Set([...Object.keys(roundsData),...Object.keys(scheduledRounds)])]}\n'+
+  fan.slice(fan.indexOf(' const key='),fan.indexOf(' function start()'))+'\nindexFixtures();globalThis.rows=matches;',ctx);
+ assert.equal([...ctx.rows.values()].filter(m=>m.kind==='league').length,210);
+ assert.ok([...ctx.rows.values()].every(m=>!m.movedToWeek));
+ const cup=ctx.rows.get('cup/faCup2627/match/north-r2-4');
+ assert.ok(cup);
+ const future={...cup,homeEn:'Club One',awayEn:'Club Two',homeKo:'홈',awayKo:'원정',homeScore:null,awayScore:null,
+  pso:null,forfeit:false,postponed:false,cancelled:false,canceled:false,winnerSide:'',pendingResult:false,kickoffDate:'2026-12-28',kickoffTime:'12:30'};
+ const now=Date.parse('2026-12-27T08:00Z');
+ const lines=ctx.calendarLines(future,now);
+ assert.ok(lines.includes('DTSTART:20261228T103000Z')&&lines.includes('TRIGGER:-PT1H'));
+ assert.ok(lines.includes('URL:https://chizumulu.github.io/UTD/#/'+future.path));
+ assert.ok(!ctx.calendarLines(future,Date.parse('2026-12-28T10:00Z')).includes('TRIGGER:-PT1H'));
+ for(const patch of [{postponed:true},{cancelled:true},{winnerSide:'home'},{forfeit:true},{kickoffTime:''},{homeScore:1,awayScore:0}])
+  assert.equal(ctx.calendarLines({...future,...patch},now),null);
+ assert.equal(ctx.calendarLines(future,Date.parse('2026-12-28T10:30Z')),null);
+ assert.equal(ctx.calendarLines({...future,kickoffDate:'2027-01-01'},now)[1],lines[1]);
+});

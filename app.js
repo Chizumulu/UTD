@@ -2191,6 +2191,8 @@
           const venue = ko ? (m.venueKo || m.venueEn) : (m.venueEn || m.venueKo);
           const advanceSide = isMmbelwaDraw && r.labelEn === 'Round 2' ? cupWinnerSide(m) : null;
           const advanceName = advanceSide ? (ko ? m[advanceSide + 'Ko'] || m[advanceSide] : m[advanceSide]) : '';
+          const savePath = m.id && chitekoConfirmedCupSide(m.home) && chitekoConfirmedCupSide(m.away) && !played && !cupWinnerSide(m)
+            ? cupMatchCenterPath(c,r,m) : '';
           rhtml += '<div class="cup-match">' + drawTeamHtml(m, 'home') + '<div class="cup-match-mid">' + mid + '</div>' +
             drawTeamHtml(m, 'away') +
             ((venue || isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo)) ? '<div class="cup-venue">' + (venue ? cupEsc(venue) : '') +
@@ -2218,7 +2220,9 @@
                       svgIcon('ball') + ' ' + names + '</div>'
                     : '';
                 })()
-              : '') + '</div>';
+              : '') +
+            (savePath ? '<div class="cup-venue" data-uf-cup="' + cupEsc(savePath) + '"></div>' : '') +
+            '</div>';
         });
         rhtml += '</div></section>';
       });

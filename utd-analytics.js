@@ -87,7 +87,12 @@
         utd_share_complete:['native','clipboard'],
         utd_notification_subscribe:['web_push'],
         utd_notification_unsubscribe:['web_push'],
-        utd_calendar_download:['next','remaining'],
+        utd_calendar_download:['next','remaining','saved'],
+        utd_fixture_save:['league','cup'],
+        utd_fixture_unsave:['league','cup'],
+        utd_recap_open:['league','cup'],
+        utd_saved_fixture_reopen:['league','cup'],
+        utd_next_fixture_open:['league','cup'],
         utd_pwa_install:['browser']
       };
       if(!Object.hasOwn(kinds,name)||!kinds[name].includes(value))return false;
