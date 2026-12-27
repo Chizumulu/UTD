@@ -149,6 +149,131 @@
    trips:trips.length,km:Math.round(trips.reduce((a,b)=>a+b,0)),routesAvailable:!!routes};
  }
 
+ // Read official appearances by both fixture and opponent. A rescheduled round
+ // can contain more than one fixture for the same club.
+ function appearance(e,m){
+  const hits=e.history.filter(h=>h.roundKey===key(m)&&
+   (!h.opponentEn||h.opponentEn===versus(m))&&
+   (!h.opponentKo||h.opponentKo===(m.homeEn===club?m.awayKo:m.homeKo)));
+  return hits.length===1?hits[0]:null;
+ }
+ function form(data,e){
+  const games=data.played.filter(scored).slice(-5).reverse().map(m=>{
+   const h=appearance(e,m),lu=lineup(m);
+   const unknown=!h&&(!lu||lu.substitutionsUnconfirmed||!Array.isArray(lu.subsIn));
+   return {m,h,unknown};
+  });
+  const apps=games.map(g=>g.h).filter(Boolean);
+  return {games,apps:apps.length,starts:apps.filter(h=>h.wasStarter).length,
+   goals:apps.reduce((n,h)=>n+(h.goals||0),0),assists:apps.reduce((n,h)=>n+(h.assists||0),0)};
+ }
+ function best(list,field){
+  const high=Math.max(0,...list.map(x=>x[field]));
+  return list.filter(x=>high>0&&x[field]===high);
+ }
+ function streaks(rows,holds){
+  const out=[];let run=[];
+  for(const r of rows){
+   if(holds(r))run.push(r);
+   else if(run.length){out.push(run);run=[];}
+  }
+  if(run.length)out.push(run);
+  return out;
+ }
+ function historyBook(data,archive){
+  const old=archive.filter(r=>r.date&&r.date<SEASON_START&&Number.isInteger(r.us)&&Number.isInteger(r.them))
+   .map(r=>({...r,path:'archive/clubs'})).sort((a,b)=>a.date.localeCompare(b.date)||a.md-b.md);
+  const current=data.ours.filter(scored).map(asResult);
+  const rows=[...old,...current],onField=rows.filter(r=>!r.forfeit);
+  const people=data.players.map(e=>({...e,goals:e.goals}));
+  const names=new Map(),historical=new Map();
+  for(const e of people){
+   for(const n of new Set([e.p.nameKo,e.p.nameEn,...(e.p.aliasesKo||[]),...(e.p.aliasesEn||[])].filter(Boolean))){
+    names.set(n,names.has(n)?null:e);
+   }
+  }
+  for(const r of old)if(!r.forfeit)for(const {n} of r.scorers||[]){
+   if(!n)continue;
+   const e=names.get(n);
+   if(e){e.goals++;continue;}
+   if(!historical.has(n))historical.set(n,{p:{nameKo:n},goals:0,apps:0,source:r});
+   historical.get(n).goals++;
+  }
+  // A campaign boundary always closes a run. Official winning runs include
+  // walkovers. Biggest wins and clean sheets refer to play on the pitch.
+  const runs=[old,current].flatMap(list=>streaks(list,r=>r.us>r.them));
+  const wins=onField.filter(r=>r.us>r.them).sort((a,b)=>(b.us-b.them)-(a.us-a.them)||b.us-a.us);
+  return {old,rows,forfeits:rows.length-onField.length,runs:best(runs,'length'),
+   big:wins.filter(r=>r.us-r.them===wins[0].us-wins[0].them),
+   goals:best([...people,...historical.values()],'goals'),apps:best(people,'apps'),
+   wins:rows.filter(r=>r.us>r.them).length,draws:rows.filter(r=>r.us===r.them).length};
+ }
+ function leagueResults(data){
+  return data.all.filter(m=>m.kind==='league'&&scored(m)&&dateOf(m)<=today(data.now));
+ }
+ function perspective(m,team){
+  const home=m.homeEn===team,gf=home?m.homeScore:m.awayScore,ga=home?m.awayScore:m.homeScore;
+  return {gf,ga,pts:gf===ga?1:gf>ga?3:0};
+ }
+ function rivalForm(data){
+  const results=leagueResults(data).filter(m=>!m.forfeit);
+  return data.ranked.flatMap((t,i)=>{
+   if(!data.race||t.nameEn===club||(i>=5&&Math.abs(t.pts-data.race.us.pts)>3))return [];
+   const games=results.filter(m=>[m.homeEn,m.awayEn].includes(t.nameEn)).slice(-6);
+   function totals(rows){
+    const x={gf:0,ga:0,pts:0,n:rows.length};
+    for(const m of rows){
+     const r=perspective(m,t.nameEn);x.gf+=r.gf;x.ga+=r.ga;x.pts+=r.pts;
+    }
+    return x;
+   }
+   return [{t,rank:i+1,last:games.at(-1),recent:totals(games.slice(-3)),previous:games.length===6?totals(games.slice(0,3)):null}];
+  });
+ }
+ function upset(m,results){
+  if(m.homeScore===m.awayScore)return null;
+  const [winner,loser]=m.homeScore>m.awayScore?[m.homeEn,m.awayEn]:[m.awayEn,m.homeEn];
+  const pts=t=>results.filter(g=>dateOf(g)<dateOf(m)&&[g.homeEn,g.awayEn].includes(t))
+   .reduce((n,g)=>n+perspective(g,t).pts,0);
+  const gap=pts(loser)-pts(winner);
+  return gap>=5?{m,winner,gap}:null;
+ }
+ function weekNumbers(data){
+  const results=leagueResults(data),played=results.filter(m=>!m.forfeit);
+  const thisWeek=monday(today(data.now));
+  const start=played.length?monday(dateOf(played.at(-1))):thisWeek;
+  const end=add(start,6),games=played.filter(m=>dateOf(m)>=start&&dateOf(m)<=end);
+  const totals=new Map(),shutouts=[],surprises=[];
+  for(const m of games){
+   for(const t of [m.homeEn,m.awayEn]){
+    if(!totals.has(t))totals.set(t,{t,gf:0,matches:[]});
+    const line=totals.get(t),{gf,ga}=perspective(m,t);
+    line.gf+=gf;line.matches.push(m);
+    if(!ga)shutouts.push({m,t});
+   }
+   const surprise=upset(m,results);
+   if(surprise)surprises.push(surprise);
+  }
+  return {start,end,thisWeek,games,leaders:best([...totals.values()],'gf'),shutouts,surprises,
+   total:games.reduce((n,m)=>n+m.homeScore+m.awayScore,0)};
+ }
+ function highlights(data){
+  const games=data.played.filter(scored),moments=[];
+  for(const e of data.players){
+   if(!e.goals)continue;
+   const apps=games.map(m=>({m,h:appearance(e,m)})).filter(x=>x.h);
+   const first=apps.find(x=>x.h.goals>0);
+   if(!first)continue;
+   for(const x of apps){
+    if(x!==first&&!(x.h.goals>=2))continue;
+    moments.push({m:x.m,e,goals:x.h.goals,first:x===first,onFirstApp:x===first&&x===apps[0]});
+   }
+  }
+  const runs=streaks(data.played.map(asResult),r=>r.them===0&&Number.isInteger(r.us));
+  for(const run of runs)if(run.length>=2)moments.push({m:run.at(-1).m,run});
+  return moments.sort((a,b)=>order(b.m,a.m)||(b.goals||0)-(a.goals||0));
+ }
+
  let fixtures;
  const lang=()=>['ny','chichewa'].includes(new URLSearchParams(location.search).get('lang'))?'ny':isKorean?'ko':'en';
  const tr=(ko,en,ny)=>lang()==='ko'?ko:lang()==='ny'?(ny||en):en;
@@ -463,7 +588,236 @@
   }
   return grid;
  }
- function desk(){
+ function note(host,ko,en){
+  host.append(html('p','ur-note',tr(ko,en)));
+ }
+ function archivePanel(title,cls,render){
+  const panel=fold(title,cls),body=html('div','ur-list');
+  let started=false;
+  body.setAttribute('aria-live','polite');panel.append(body);
+  async function load(){
+   if(started||!panel.open)return;
+   started=true;
+   body.replaceChildren();note(body,'시즌 기록을 불러오고 있어요.','Loading season records…');
+   try{
+    if(!await loadArchiveData()||!ARCHIVE_2526.chizumuluMatches?.length)throw Error('archive');
+    if(!panel.isConnected)return;
+    const data=build(fixtures),book=historyBook(data,ARCHIVE_2526.chizumuluMatches);
+    body.replaceChildren();render(body,data,book);
+   }catch{
+    started=false;body.replaceChildren();
+    note(body,'지난 시즌 기록을 불러오지 못했어요.','Could not load last season.');
+    body.append(control(tr('다시 시도','Retry','Yesaninso'),load));
+   }
+  }
+  panel.addEventListener('toggle',load);
+  return panel;
+ }
+ function archiveRow(host,r,title,value){
+  row(host,title,value,r.path,r.m?null:()=>jumpArchive(r).catch(()=>note(host,'지난 시즌 기록을 열 수 없어요.','Could not open the archive.')));
+ }
+ function resultText(r){
+  const opp=r.m?opponent(r.m):strip(tr(typeof archiveKoName==='function'&&archiveKoName(r.opp)||r.opp,r.opp));
+  return tr('치유','Chizumulu')+' '+r.us+' – '+r.them+' '+opp;
+ }
+ function hallRows(host,data,book){
+  const total=book.rows.length;
+  row(host,'2025/26 – '+season()+' · '+tr(total+'경기',total+' matches'),
+   tr(book.wins+'승 '+book.draws+'무 '+(total-book.wins-book.draws)+'패',
+    book.wins+' W · '+book.draws+' D · '+(total-book.wins-book.draws)+' L'));
+  for(const [field,label,unit] of [['goals',tr('최다 득점','Top scorer'),tr('골',' goals')],['apps',tr('최다 출전','Most appearances'),tr('경기',' apps')]]){
+   const leaders=book[field];
+   if(!leaders.length)continue;
+   const group=row(host,label+' · '+(field==='apps'?season():'2025/26 – '+season()),leaders[0][field]+unit+'　');
+   leaders.forEach((e,i)=>{
+    if(i)group.lastElementChild.append(' · ');
+    group.lastElementChild.append(e.id?link(player(e),name(e.p)):link('archive/clubs',name(e.p),()=>jumpArchive(e.source)));
+   });
+  }
+  for(const run of book.runs){
+   const count=run.filter(r=>r.forfeit).length;
+   const title=tr('최장 '+run.length+'연승',run.length+' straight wins')+(count?tr(' · 몰수승 '+count+'경기 포함',' · '+count+' walkovers'):'');
+   archiveRow(host,run.at(-1),title,run[0].date+' – '+run.at(-1).date);
+  }
+  for(const r of book.big)archiveRow(host,r,tr('최다 점수 차 승리','Biggest win')+' · '+r.date,resultText(r));
+  note(host,'지난 시즌 리그와 이번 시즌 리그·컵 기준. 승무패에 몰수 '+book.forfeits+'경기를 포함하고 연승은 시즌별로 계산해요. 개인 기록은 확인된 득점자와 이번 시즌 출전 명단만 합산해요.',
+   'Last season’s league and this season’s league and cups. Results include '+book.forfeits+' walkovers. Streaks reset each season. Only named goals and this season’s recorded appearances count.');
+ }
+ function hall(mount){
+  if(!mount||!fixtures?.size||mount.firstElementChild?.dataset.lang===lang())return;
+  const panel=archivePanel(tr('구단 역대 기록실','Club record book','Mbiri ya kilabu'),'ur-hall ur-inline',hallRows);
+  panel.dataset.lang=lang();panel.open=!!mount.firstElementChild?.open;mount.replaceChildren(panel);
+ }
+ function profile(mount,id){
+  if(!fixtures?.size||!mount||!id)return;
+  const old=mount.nextElementSibling;
+  if(old?.classList.contains('ur-form')){
+   if(old.dataset.id===id&&old.dataset.lang===lang())return;
+   old.remove();
+  }
+  const data=build(fixtures),entry=data.players.find(e=>e.id===id);
+  if(!entry)return;
+  const f=form(data,entry);
+  if(!f.games.length)return;
+  const panel=fold(tr('선수 컨디션 지표','Player form','Mawonekedwe a wosewera')+' · '+
+   tr('최근 '+f.games.length+'경기','Last '+f.games.length+' matches'),'ur-form ur-inline');
+  panel.dataset.id=id;panel.dataset.lang=lang();
+  const stats=html('span','ur-totals'),list=html('div','ur-list');
+  const any=f.apps>0||!f.games.some(g=>g.unknown);
+  for(const [title,n] of [[tr('출전','Apps'),f.apps],[tr('선발','Starts'),f.starts],[tr('득점','Goals'),f.goals],[tr('도움','Assists'),f.assists]]){
+   const item=html('span','',title+' ');item.append(html('b','',any?n:'–'));stats.append(item);
+  }
+  panel.firstElementChild.append(stats);
+  note(list,season()+' 치유 공식전 기준. 몰수 경기를 빼고 확인된 출전과 공격 기록만 집계해요.',
+   season()+' Chizumulu competitive games. Recorded appearances and contributions only, excluding walkovers.');
+  for(const {m,h,unknown} of f.games){
+   const role=unknown?tr('출전 미확인','Appearance unknown'):!h?tr('출전 기록 없음','No appearance recorded'):
+    h.wasStarter?tr('선발','Start'):tr('교체 출전','Sub');
+   const line=role+(h?tr(' · '+h.goals+'골 '+h.assists+'도움',' · '+h.goals+' G · '+h.assists+' A'):'');
+   row(list,short(dateOf(m))+' · '+fixtureText(m),line,m.path);
+  }
+  panel.append(list);mount.after(panel);
+ }
+
+ function rivalRows(host,data){
+  const rivals=rivalForm(data);
+  note(host,'리그 상위 5팀과 치유에 승점 3점 차 이내인 팀의 공격과 수비를 비교해요. 몰수 경기는 제외해요.',
+   'Top five and clubs within three points of Chizumulu. Form excludes walkovers.');
+  const totals=x=>tr('승점 '+x.pts+' · '+x.gf+'득점 '+x.ga+'실점',x.pts+' pts · '+x.gf+' GF · '+x.ga+' GA');
+  for(const {t,rank,last,recent,previous} of rivals){
+   const line=row(host,'#'+rank+' '+team(t)+' · '+tr('승점 '+t.pts,t.pts+' pts'),
+    last?short(dateOf(last))+' · '+fixtureText(last):tr('최근 결과 미확인','Awaiting results'),last?.path);
+   if(!last)continue;
+   line.append(html('span','ur-note',tr('최근 '+recent.n+'경기　','Last '+recent.n+' · ')+totals(recent)));
+   if(previous)line.append(html('span','ur-note',tr('직전 3경기　','Prior 3 · ')+totals(previous)));
+  }
+  host.append(link('league',tr('리그 순위 보기','League table')));
+ }
+ function numbersRows(host,data){
+  const w=weekNumbers(data);
+  const teamName=t=>team(data.ranked.find(e=>e.nameEn===t)||{nameEn:t});
+  if(!w.games.length){
+   note(host,'아직 확정된 리그 경기 결과가 없어요.','No confirmed league scores yet.');return;
+  }
+  if(w.start!==w.thisWeek)note(host,short(w.thisWeek)+' – '+short(add(w.thisWeek,6))+'에는 집계할 결과가 없어 최근 경기가 끝난 주를 보여줘요.',
+   'No eligible results for '+short(w.thisWeek)+' – '+short(add(w.thisWeek,6))+'. Showing the last week with results.');
+  row(host,w.start+' – '+w.end+' · KST',tr('리그 '+w.games.length+'경기 · '+w.total+'골 · 무실점 '+w.shutouts.length+'회',
+   w.games.length+' league matches · '+w.total+' goals · '+w.shutouts.length+' clean sheets'));
+  for(const x of w.leaders){
+   const label=tr('주간 최다 득점 · '+teamName(x.t)+' '+x.gf+'골','Top attack · '+teamName(x.t)+' · '+x.gf+' goals');
+   for(const m of x.matches)matchRow(host,m,data.now,label);
+  }
+  for(const x of w.shutouts)matchRow(host,x.m,data.now,tr('무실점 · ','Clean sheet · ')+teamName(x.t));
+  for(const x of w.surprises)matchRow(host,x.m,data.now,tr('이변 · '+teamName(x.winner)+', 승점 '+x.gap+'점 앞선 상대에 승리',
+   'Upset · '+teamName(x.winner)+' won from '+x.gap+' points behind'));
+  note(host,'몰수 경기는 득점과 무실점에서 제외해요. 이변은 경기 전날까지 승점이 5점 이상 뒤진 팀의 승리예요.',
+   'No walkovers in scoring or clean sheets. An upset is a win over a side at least five points ahead before match day.');
+ }
+ // Editorial selection. Photo IDs refer to public posts by the clubs.
+ // A preview stays a preview even after the corresponding result arrives.
+ function localRows(host,data){
+  const posts=[
+   {date:'2026-12-26',author:'Raiply United FC',id:'122153814177388058',
+    home:"M'mbelwa Warriors FC",away:'Raiply FC',
+    headline:tr('음벨와와의 더비를 앞둔 라이플리','Raiply before the derby'),
+    copy:tr('“월요일 카비토워에서 이웃 팀을 제대로 꺾어 보자. 가자, 라이플리!” 더비를 앞두고 팬들에게 보낸 응원 메시지예요.',
+     'Raiply rallied fans ahead of Monday’s derby at Kavitowo, promising a convincing win over their neighbours.')},
+   {date:'2026-12-20',author:club,id:'122154613545356959',home:'Ekwendeni FC',away:club,
+    headline:tr('패배 소식에도 앞세운 ‘하나의 섬, 하나의 팀’','One island, one team'),
+    copy:tr('치유는 구단 구호로 글을 열고 “경기 종료, 치주물루 유나이티드가 1–2로 졌습니다”라고 치체와어와 영어로 전했어요.',
+     'Chizumulu opened with the club motto, then reported the 2–1 defeat in Chichewa and English.')}
+  ];
+  for(const post of posts){
+   const story=html('article','ur-row');
+   story.append(html('span','ur-key',post.date+' · '+post.author),html('strong','ur-value',post.headline),
+    html('span','ur-note',post.copy));
+   const links=html('div','ur-sources'),source=html('a','ur-link',tr('페이스북 원문 ↗','Original on Facebook ↗'));
+   source.href='https://www.facebook.com/photo/?fbid='+post.id;
+   source.target='_blank';source.rel='noopener noreferrer';links.append(source);
+   const m=data.all.find(g=>g.kind==='league'&&g.homeEn===post.home&&g.awayEn===post.away&&g.kickoffDate.startsWith('2026-'));
+   if(m)links.append(link(m.path,tr('관련 경기','Match centre')));
+   story.append(links);host.append(story);
+  }
+  note(host,'구단이 공개한 게시물을 직접 확인해 뜻을 옮겼어요.','Selected and translated from public club posts.');
+ }
+ function momentsRows(host,data){
+  const items=highlights(data);
+  if(!items.length){note(host,'확인된 기록을 기다리고 있어요.','Awaiting confirmed records.');return;}
+  const more=fold(tr('이전 기록 더 보기','Earlier moments'),'ur-earlier');
+  for(const [i,x] of items.entries()){
+   const {m,e,run,goals}=x;
+   const story=html('article','ur-row'),title=short(dateOf(m))+' · '+opponent(m);
+   let headline,copy;
+   if(run){
+    headline=tr('치유, '+run.length+'경기 연속 무실점',run.length+' straight clean sheets for Chizumulu');
+    copy=tr(short(dateOf(run[0].m))+'부터 '+short(dateOf(m))+'까지 치유가 한 골도 내주지 않았어요.',
+     'Chizumulu shut out every opponent from '+short(dateOf(run[0].m))+' to '+short(dateOf(m))+'.');
+   }else{
+    const who=name(e.p);
+    const debut=x.onFirstApp&&squadMoveHistory.some(move=>move.nameEn===e.p.nameEn&&move.type==='signed'&&
+     move.newsNotBefore>=SEASON_START&&move.newsNotBefore<=m.kickoffDate);
+    const label=debut?tr('공식전 데뷔골','Competitive debut goal'):x.onFirstApp?tr('시즌 첫 출전에서 득점','Scored on season debut'):
+     x.first?tr('시즌 첫 골','First goal of the season'):tr('멀티골','Multiple goals');
+    headline=who+' · '+label+(goals>1?tr(' ('+goals+'골)',' ('+goals+' goals)'):'');
+    const lu=lineup(m),scorer=[...(lu?.starters||[]),...(lu?.subsIn||[])].find(p=>pid(p)===e.id);
+    const minutes=(scorer?.goals||[]).filter(t=>typeof t==='string'&&t!=='-');
+    const mark=minutes.length===goals?' ('+minutes.join(', ')+')':'';
+    copy=tr(who+' 선수는 '+opponent(m)+'전에서 '+goals+'골'+mark+'을 기록했어요.',
+     who+' scored '+goals+(goals===1?' goal':' goals')+mark+' against '+opponent(m)+'.');
+   }
+   story.append(html('span','ur-key',title),html('strong','ur-value',headline),html('span','ur-note',copy));
+   const links=html('div','ur-sources');links.append(link(m.path,fixtureText(m)));
+   if(e)links.append(link(player(e),tr('선수 기록','Player stats')));
+   if(run)links.append(link(run[0].path,tr('첫 무실점 경기','Start of run')));
+   story.append(links);(i<4?host:more).append(story);
+  }
+  if(items.length>4)host.append(more);
+  note(host,season()+' 리그·컵에서 확인된 기록이에요. 데뷔골은 신규 영입 선수의 첫 공식전 출전 기록 기준이며 몰수 경기는 제외해요.',
+   season()+' league and cups. A debut goal refers to a new signing’s first recorded match. Walkovers excluded.');
+ }
+ function timelineRows(host,data,book){
+  const history='club/chizumulu-united-fc/about';
+  const events=[
+   ['2024',tr('말라위호 치주물루섬에서 치주물루 유나이티드 창단','Chizumulu United founded on Chizumulu Island, Lake Malawi')],
+   ['2025-06-06',tr('창박골, 구단주 취임 계획 공개','Changbakgol announces plans to take ownership')],
+   ['2025-09-09',tr('구단 마스코트 치주물루북이 공개','Club mascot unveiled')],
+   ['2025-11-22',tr('FC 안양과 교류 협약 체결','Partnership signed with FC Anyang')],
+   ['2026-03-13',tr('공식 응원가 AMAAH! 발매','Club song AMAAH! released')],
+   ['2026-04-15',tr('코칭스태프, FC 안양 연수 시작','Coaching staff begin training at FC Anyang')]
+  ].map(([date,title])=>({date,title}));
+  function game(r,label){
+   if(r&&!events.some(x=>x.r===r))events.push({date:r.date,title:label,r});
+  }
+  game(book.old[0],tr('2025/26 리그 개막전','2025/26 league opener'));
+  game(book.old.filter(r=>!r.forfeit&&r.us>r.them).sort((a,b)=>(b.us-b.them)-(a.us-a.them))[0],tr('2025/26 최다 점수 차 승리','Biggest 2025/26 win'));
+  const current=book.rows.filter(r=>r.m&&!r.forfeit);
+  game(current.find(r=>r.m.kind==='league'),season()+tr(' 리그 개막전',' league opener'));
+  game(current.find(r=>r.m.kind!=='league'&&r.us>r.them),tr('시즌 첫 컵대회 승리 (실전)','First cup win on the pitch this season'));
+  game(current.at(-1),tr('최근 공식전','Latest match'));
+  for(const {date,title,r} of events.sort((a,b)=>a.date.localeCompare(b.date))){
+   if(r)archiveRow(host,r,date+' · '+title,resultText(r));
+   else row(host,date,title,history);
+  }
+ }
+ function editions(host,data){
+  const panels=[
+   ['rivals',tr('라이벌 동향','Rival watch','Zochitika za opikisana'),rivalRows],
+   ['numbers',tr('숫자로 보는 이번 주','This week in numbers','Ziwerengero za sabata'),numbersRows],
+   ['local',tr('말라위 축구 현지 반응','Voices from Malawi','Mawu ochokera ku Malawi'),localRows],
+   ['moments',tr('기록의 순간','Record moments','Nthawi za mbiri'),momentsRows]
+  ];
+  for(const [id,title,render] of panels){
+   const panel=fold(title,'ur-'+id+' ur-column'),list=html('div','ur-list');
+   panel.append(list);
+   panel.addEventListener('toggle',()=>{
+    if(panel.open&&!list.childElementCount)render(list,data);
+   });
+   host.append(panel);
+  }
+  host.append(archivePanel(tr('치유 타임머신','Chizumulu through the years','Mbiri ya Chizumulu'),'ur-timeline ur-column',timelineRows));
+ }
+
+ function desk(news=false){
   if(!fixtures?.size||document.body.classList.contains('season-archive'))return null;
   const data=build(fixtures),host=html('section','ur-desk');
   host.setAttribute('aria-label',heading());
@@ -485,6 +839,7 @@
   }
   host.append(weekly(data));
   const year=yearPanel(data);if(year)host.append(year);
+  if(news)editions(host,data);
   host.dataset.day=today(data.now);host.dataset.lang=lang();
   return host;
  }
@@ -525,7 +880,7 @@
   if(!fixtures?.size)return;
   for(const el of document.querySelectorAll('.ur-desk')){
    if(!el.isConnected)continue;
-   const fresh=desk();if(!fresh)continue;
+   const fresh=desk(!!el.closest('#chitekoNewsView'));if(!fresh)continue;
    for(const open of el.querySelectorAll('details[open]')){
     const target=fresh.querySelector('.'+open.classList[1]);if(target)target.open=true;
    }
@@ -546,5 +901,5 @@
   window.addEventListener('pageshow',rollover);
   setInterval(rollover,60000);
  }
- root.UTDRecords={connect,desk,home,match};
+ root.UTDRecords={connect,desk,home,match,profile,hall};
 })(window);
