@@ -6160,10 +6160,12 @@
       { ko: '무', en: 'D', value: t.drawn },
       { ko: '패', en: 'L', value: t.lost }
     ];
+    const rankLabel = isKorean ? info.total + '팀 중' : 'Rank / ' + info.total;
     wrap.innerHTML = stats.map(s => `
       <div class="ti-stat${s.highlight ? ' ti-stat-highlight' : ''}">
         <span class="ti-stat-value">${s.value}</span>
         <span class="ti-stat-label lbl" data-en="${s.en}" data-ko="${s.ko}">${isKorean ? s.ko : s.en}</span>
+        ${s.highlight ? `<span class="cu-league-label ti-stat-label lbl" data-ko="${info.total}팀 중" data-en="Rank / ${info.total}">${rankLabel}</span>` : ''}
       </div>
     `).join('');
     animateStatValues(wrap);
@@ -8659,6 +8661,7 @@
     const info = getMyRankedTeam();
     if (!info) { el.replaceChildren(); record.replaceChildren(); return; }
     const league = teamOverviewCompetition === 'league';
+    record.dataset.scope = teamOverviewCompetition;
     for (const id of ['teamOverviewPointsTrend', 'teamInfoByeFlowTab']) {
       const section = document.getElementById(id);
       if (section) section.hidden = !league;
@@ -9408,7 +9411,7 @@
     ];
 
     // 다른 구단 화면(compact): 핵심 3개(큰 칸) → 득점·실점·득실차(3칸) → 나머지는 짝지어 2열.
-    // 치주물루 화면은 compact가 없어 기존 순서/모양 그대로입니다.
+    // 개요의 대회별 항목은 개수가 달라서 위치 대신 지표 키로 배치합니다.
     const recordOrder = ['pts', 'played', 'wdl', 'gf', 'ga', 'gd', 'home', 'away', 'gpg', 'gapg', 'atk', 'def', 'cs', 'fts'];
     const recordTier = { pts: 'a', played: 'a', wdl: 'a', gf: 'b', ga: 'b', gd: 'b' };
     const recordRowsOrdered = compact
@@ -9425,7 +9428,7 @@
         </div>`}
         <div class="ti-record-grid">
           ${recordRowsOrdered.map(r => `
-            <div class="ti-record-item"${compact ? ` data-tier="${recordTier[r.k]}"` : ''}>
+            <div class="ti-record-item"${compact ? ` data-tier="${recordTier[r.k]}"` : ` data-stat="${r.k}"`}>
               <span class="ti-record-item-label lbl" data-en="${r.en}" data-ko="${r.ko}">${isKorean ? r.ko : r.en}</span>
               <span class="ti-record-item-value">${r.value}</span>
             </div>
@@ -12861,6 +12864,10 @@
   function applyTeamInfoTab(tab) {
     if (TEAM_INFO_TABS.indexOf(tab) === -1) tab = 'overview';
     currentTeamInfoTab = tab;
+    // Other club routes also set the tab to overview. Only skin our visible profile.
+    const mine = document.getElementById('myTeamInfoView');
+    document.getElementById('squadView')?.classList.toggle('cu-overview',
+      tab === 'overview' && !!mine && mine.style.display !== 'none');
     TEAM_INFO_TABS.forEach(key => {
       const sectionEl = document.getElementById('tiSection-' + key);
       if (sectionEl) sectionEl.classList.toggle('active', key === tab);
@@ -22936,6 +22943,7 @@
       if (otherEl) otherEl.style.display = 'none';
       renderTeamInfoView();
     } else {
+      document.getElementById('squadView')?.classList.remove('cu-overview');
       if (mineEl) mineEl.style.display = 'none';
       if (otherEl) otherEl.style.display = '';
       renderOtherTeamFull(team, idx + 1, ranked.length);
