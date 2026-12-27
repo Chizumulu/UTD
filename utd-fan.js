@@ -37,7 +37,7 @@
   try{localStorage.setItem(key,JSON.stringify(next));prefs=next;return true;}
   catch{showShareToast(text('이 기기에 저장할 수 없어요. 브라우저 설정을 확인해 주세요.','Unable to save. Check browser storage settings.'));return false;}
  }
- const matches=new Map(),inbox=new Map();
+ const matches=new Map(),inbox=new Map(),byFixture=new Map();
  const scored=m=>Number.isInteger(m.homeScore)&&Number.isInteger(m.awayScore);
  const finished=m=>scored(m)||!!m.winnerSide;
  const cancelled=m=>m.canceled||m.cancelled;
@@ -58,6 +58,12 @@
    matches.set(path,{...m,path,kind:'cup',cupId:c.id,homeEn:m.home,awayEn:m.away,
     kickoffDate:m.date,kickoffTime:m.time,winnerSide:cupWinnerSide(m)});
    inbox.set(c.id+':'+m.id,path);
+  }
+  // Article metadata may only provide the fixture ID. Never guess between cups.
+  byFixture.clear();
+  for(const [id,path] of inbox){
+   const fid=id.slice(id.indexOf(':')+1);
+   byFixture.set(fid,byFixture.has(fid)?null:path);
   }
  }
  function names(m){
@@ -216,16 +222,30 @@
    box.append(body);frag.append(box);
   }
   const recap=clubRecap();if(recap)frag.append(recap);
+  for(const panel of [favoriteList(),myPredictions()])if(panel)frag.append(panel);
   home.replaceChildren(frag);home.hidden=!home.childElementCount;
  }
  function renderMatch(){
   const slot=$('utdFanMatch');if(!slot)return;
+  const previous=slot.querySelector('.uf-pick');
+  const reuse=previous&&slot.dataset.ufPath===activeMatchPath&&slot.dataset.lang===document.documentElement.dataset.lang&&previous.open;
+  if(reuse&&matches.has(activeMatchPath)&&!locked(matches.get(activeMatchPath))&&document.activeElement?.closest('.uf-pick')===previous)return;
+  const draft=reuse?[...previous.querySelectorAll('input')].map(input=>input.value):null;
   slot.replaceChildren();slot.hidden=true;
   if(document.body.classList.contains('season-archive'))return;
   const m=matches.get(activeMatchPath);
   if(!m)return;
   slot.append(saveButton(m));
   if(prefs.saved.includes(m.path))appendAlert(slot,m);
+  slot.dataset.ufPath=m.path;slot.dataset.lang=document.documentElement.dataset.lang;
+  const forecast=pickPanel(m);
+  if(forecast){
+   if(draft&&forecast.matches('details')){
+    forecast.open=true;
+    forecast.querySelectorAll('input').forEach((input,i)=>{input.value=draft[i]||'';});
+   }
+   slot.append(forecast);
+  }
   slot.hidden=false;
  }
  function start(){
@@ -251,16 +271,248 @@
   }
   if(identity)new MutationObserver(renderMatch).observe(identity,{childList:true});
   function refresh(){
-   prefs=read();syncButtons();renderHome();renderMatch();
+   prefs=read();syncButtons();renderHome();renderMatch();renderFollowControls();
   }
+  watchFavorites();
   refresh();
   addEventListener('storage',e=>{if(!e.key||e.key===key)refresh();});
   addEventListener('pageshow',e=>{if(e.persisted)refresh();});
   new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
   new MutationObserver(()=>{
+   renderFollowControls();
    if(home&&(document.body.dataset.view==='rank'||document.body.classList.contains('season-archive')))renderHome();
   }).observe(document.body,{attributes:true,attributeFilter:['data-view']});
  }
- window.UTDFan={isSaved:id=>prefs.saved.includes(inbox.get(id))};
+
+ // Store namespaced keys only. Derive labels and changes from the published records on this device.
+ const club='Chizumulu United FC';
+ const rosterKey=p=>'squad:'+p.nameEn;
+ const teamKey=name=>'club:'+name;
+ const following=()=>new Set(Array.isArray(prefs.following)?prefs.following.filter(k=>typeof k==='string'):[]);
+ function scorerKey(scorer){
+  if(scorer.teamEn===club){
+   const norm=v=>String(v||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+   const aliases=new Set([scorer.nameKo,scorer.nameEn].map(norm).filter(Boolean));
+   const players=[...squadData,...formerSquadData].filter(p=>
+    [p.nameKo,p.nameEn,...(p.aliasesKo||[]),...(p.aliasesEn||[])].some(n=>aliases.has(norm(n))));
+   if(players.length===1)return rosterKey(players[0]);
+  }
+  return 'scorer:'+scorer.teamEn+':'+scorer.key;
+ }
+ function records(){
+  const ids=following(),out=new Map();
+  if(!ids.size)return out;
+  getRankedTeams('all').forEach((team,i)=>{
+   const id=teamKey(team.nameEn);
+   if(!ids.has(id))return;
+   const last=recentFor(team.nameEn),next=nextFor(team.nameEn);
+   out.set(id,{id,type:'club',name:text(team.nameKo,team.nameEn),team:team.nameEn,
+    ko:team.nameKo+' · 리그 '+(i+1)+'위 · 승점 '+team.pts,
+    en:team.nameEn+' · #'+(i+1)+' · '+team.pts+' pts',
+    next:next?.path,last:last?.path});
+  });
+  for(const p of [...squadData,...formerSquadData]){
+   const id=rosterKey(p);if(!ids.has(id))continue;
+   const pid=p.number==null?p.nameEn:(formerSquadData.includes(p)?'F':'')+p.number;
+   const league=squadPlayerStats[pid],cup=squadPlayerStatsCup[pid];
+   const apps=(league?.appearances||0)+(cup?.appearances||0),goals=(league?.goals||0)+(cup?.goals||0);
+   const ko=p.nameKo||p.nameEn;
+   out.set(id,{id,type:'player',pid,name:text(ko,p.nameEn),
+    ko:ko+(p.number==null?'':' · 공식전 '+apps+'경기 '+goals+'골')+(p.isInjured?' · 부상':''),
+    en:p.nameEn+(p.number==null?'':' · '+apps+' apps · '+goals+' goals')+(p.isInjured?' · Injured':'')});
+  }
+  if(ids.size===out.size)return out;
+  for(const p of topScorersData){
+   const id=scorerKey(p);if(!ids.has(id)||out.has(id))continue;
+   out.set(id,{id,type:'player',scorer:p.key,name:text(p.nameKo,p.nameEn),
+    ko:p.nameKo+' · '+p.teamKo+' · 리그 '+p.goals+'골',en:p.nameEn+' · '+p.teamEn+' · '+p.goals+' league goals'});
+  }
+  return out;
+ }
+ function followEntries(){
+  const entries={};
+  for(const item of records().values()){
+   const id='following:'+item.id;
+   entries[id]={id,kind:'following',target:item.id,priority:87,ko:item.ko,en:item.en,
+    sig:JSON.stringify([item.ko,item.en])};
+  }
+  return entries;
+ }
+ function openFollowing(id){
+  const item=records().get(id);
+  if(!item){showShareToast(text('현재 기록을 확인할 수 없어요','Record unavailable'));return;}
+  if(item.team)location.hash='#/club/'+matchTeamSlug(item.team)+'/overview';
+  else if(item.scorer)openPlayerModal(item.scorer);
+  else openSquadPlayerProfile(item.pid);
+ }
+ function toggleFollow(id,type){
+  const ids=following(),remove=ids.has(id);
+  if(remove)ids.delete(id);else ids.add(id);
+  if(!commit({following:[...ids]}))return;
+  trackUtdAction(remove?'utd_unfollow':'utd_follow',type);
+  renderHome();renderFollowControls();
+  document.dispatchEvent(new Event('utd:following-change'));
+  showShareToast(remove?text('관심 목록에서 뺐어요','Removed from favorites'):text('홈의 관심 목록에 추가했어요','Added to favorites'));
+ }
+ function followControl(host,id,type){
+  if(!host)return;
+  const old=host.querySelector('[data-uf-follow]');
+  if(!id){old?.remove();return;}
+  const on=following().has(id);
+  const what=type==='club'?text('관심 구단','Favorite team','Timu'):text('관심 선수','Favorite player','Wosewera');
+  const label=(on?'★ ':'☆ ')+what+text(on?' 해제':' 등록',on?' · Remove':' · Add',on?' · Chotsani':' · Onjezani');
+  if(old&&old.dataset.ufFollow===id&&old.textContent===label)return;
+  const b=button(label,()=>toggleFollow(id,type));
+  b.dataset.ufFollow=id;b.setAttribute('aria-pressed',String(on));
+  const active=old&&document.activeElement===old;
+  if(old)old.replaceWith(b);else host.prepend(b);
+  if(active)b.focus({preventScroll:true});
+ }
+ function renderFollowControls(){
+  const team=$('tiSwitchName')?.dataset.en;
+  followControl($('utdFanTeam'),team&&leagueData.some(t=>t.nameEn===team)?teamKey(team):null,'club');
+  const hero=$('playerProfileView')?.querySelector('.dpp-hero');
+  if(hero&&currentView==='player'){
+   const p=findProfilePlayer(desktopPlayerIdentifier)?.player;
+   let mount=$('utdFanPlayer');
+   if(!mount){mount=node('div','uf-follow-host');mount.id='utdFanPlayer';hero.after(mount);}
+   followControl(mount,p&&rosterKey(p),'player');
+  }
+  const s=topScorersData.find(p=>p.key===currentPlayerModalKey);
+  followControl($('utdFanScorer'),s&&scorerKey(s),'player');
+  const p=currentSquadPlayerModalNumber==null?null:findProfilePlayer(currentSquadPlayerModalNumber)?.player;
+  followControl($('utdFanRoster'),p&&rosterKey(p),'player');
+ }
+ function watchFavorites(){
+  const observer=new MutationObserver(renderFollowControls);
+  for(const id of ['tiSwitchName','playerModalName','squadPlayerModalName','playerProfileView']){
+   if($(id))observer.observe($(id),{childList:true,subtree:id!=='playerProfileView'});
+  }
+ }
+ function favoriteList(){
+  const ids=following();if(!ids.size)return null;
+  const current=records();
+  const list=node('details','uf-favorites');
+  list.open=!!$('utdFanHome')?.querySelector('.uf-favorites')?.open;
+  list.append(node('summary','',text('관심 선수·구단','Favorite players & teams','Osewera ndi matimu')+' · '+ids.size));
+  const body=node('div','uf-body');
+  for(const id of ids){
+   const item=current.get(id),row=node('div','uf-line'),copy=node('div','uf-copy');
+   if(item){
+    const b=button(text(item.ko,item.en)+' ›',()=>openFollowing(id));b.className='uf-open uf-link';copy.append(b);
+    const game=matches.get(item.next)||matches.get(item.last);
+    if(game)copy.append(link(game.path,line(game)+' · '+when(game)));
+   }else copy.append(node('span','uf-desc',text('현재 기록 없음','Record unavailable')));
+   const remove=button('×',()=>toggleFollow(id,item?.type||(id.startsWith('club:')?'club':'player')));
+   remove.setAttribute('aria-label',text('관심 해제 ','Remove favorite ')+(item?.name||''));
+   row.append(copy,remove);body.append(row);
+  }
+  list.append(body);return list;
+ }
+
+ // The forecast is frozen with the fan's pick. Never use a model recomputed after the result.
+ const pair=values=>Array.isArray(values)&&values.length===2&&values.every(v=>Number.isInteger(v)&&v>=0&&v<=99);
+ function myPick(m){
+  const entry=prefs.picks?.[m.path];
+  return entry?.home===m.homeEn&&entry?.away===m.awayEn&&pair(entry.score)?entry:null;
+ }
+ function eligible(m,now){
+  return !m.postponed&&!cancelled(m)&&!m.forfeit&&!finished(m)&&!m.pendingResult&&
+   Number.isFinite(dateTime(m))&&dateTime(m)>now;
+ }
+ function locked(m){
+  if(!eligible(m,Date.now()))return true;
+  if(m.kind==='league'&&pendingLeagueResultForFixture(m))return true;
+  const state=activeMatchPath===m.path?matchCenterScoreState({...m,comp:m.kind}):{};
+  return !!(state.live||state.pending||state.played||state.winner);
+ }
+ function modelScore(m){
+  try{
+   const forecast=m.kind==='cup'?predictCupMatchWithFriendlyEvidence(m.homeEn,m.awayEn,true,m.kickoffDate)
+    :predictSingleMatch(m.homeEn,m.homeKo,m.awayEn,m.awayKo);
+   const score=[forecast?.predictedHomeGoals,forecast?.predictedAwayGoals];
+   return pair(score)?score:null;
+  }catch{return null;}
+ }
+ function pickLabel(m,entry){
+  const parts=[text('내 예상 ','My pick ','Zanga ')+entry.score.join(' : '),
+   pair(entry.model)?text('모델 ','Model ')+entry.model.join(' : '):text('모델 예측 없음','No model forecast')];
+  if(m.forfeit||cancelled(m)||m.postponed)parts.push(text('적중 판정 제외','Not graded'));
+  else if(scored(m)){
+   const hit=entry.score[0]===m.homeScore&&entry.score[1]===m.awayScore;
+   parts.push(text('실제 ','Final ')+m.homeScore+' : '+m.awayScore+(hit?text(' · 적중',' · Correct'):text(' · 미적중',' · Miss')));
+  }else if(m.winnerSide)parts.push(text('점수 미확인','No confirmed score'));
+  else if(!eligible(m,Date.now()))parts.push(text('결과 대기','Awaiting result'));
+  return parts.join('　·　');
+ }
+ function pickPanel(m){
+  const old=myPick(m);
+  if(locked(m))return old?node('p','uf-desc uf-verdict',pickLabel(m,old)):null;
+  const box=node('details','uf-pick');
+  const label=node('summary','',old?pickLabel(m,old):text('내 예상 점수','Predict the score','Loserani zigoli'));
+  const form=node('form','uf-pick-form'),teams=names(m);
+  const inputs=teams.map((name,i)=>{
+   const field=node('label','uf-side',name);
+   const input=node('input','uf-score');input.type='number';input.inputMode='numeric';
+   input.min='0';input.max='99';input.step='1';input.required=true;
+   input.value=old?String(old.score[i]):'';
+   field.append(input);form.append(field);return input;
+  });
+  const submit=node('button','uf-btn',old?text('예상 수정','Update pick','Sinthani'):text('예상 저장','Save pick','Sungani'));
+  submit.type='submit';
+  form.append(submit,node('div','uf-desc',text('이 기기에만 저장 · 경기 시작 전까지 수정 가능 · 승부차기 제외',
+   'On this device only · Edit until kickoff · Excludes shootouts')));
+  form.addEventListener('submit',event=>{
+   event.preventDefault();
+   if(locked(m)){showShareToast(text('예상이 마감됐어요','Predictions closed'));renderMatch();return;}
+   const score=inputs.map(el=>el.valueAsNumber);
+   if(!pair(score))return;
+   const entry={home:m.homeEn,away:m.awayEn,score,model:modelScore(m)};
+   if(!commit({picks:{...read().picks,[m.path]:entry}}))return;
+   trackUtdAction('utd_prediction_save',m.kind);
+   box.open=false;renderHome();renderMatch();
+   $('utdFanMatch').querySelector('.uf-pick summary')?.focus({preventScroll:true});
+   showShareToast(text('예상 점수를 저장했어요','Prediction saved','Zasungidwa'));
+  });
+  box.append(label,form);return box;
+ }
+ function myPredictions(){
+  const items=[...matches.values()].filter(myPick).sort((a,b)=>Number(finished(a))-Number(finished(b))||(finished(a)?-1:1)*(dateOrder(a)-dateOrder(b)));
+  if(!items.length)return null;
+  const box=node('details','uf-predictions'),body=node('div','uf-body');
+  box.open=!!$('utdFanHome')?.querySelector('.uf-predictions')?.open;
+  box.append(node('summary','',text('내 예상 점수','My predictions','Zolosera zanga')+' · '+items.length));
+  for(const m of items){
+   const copy=node('div','uf-copy');
+   copy.append(link(m.path,line(m)+' ›','utd_prediction_open'),node('div','uf-desc',pickLabel(m,myPick(m))));
+   const row=node('div','uf-line');row.append(copy);
+   if(!locked(m)){
+    const remove=button('×',()=>{
+     if(locked(m)){renderHome();return;}
+     const picks={...read().picks};delete picks[m.path];
+     if(commit({picks})){renderHome();renderMatch();}
+    });
+    remove.setAttribute('aria-label',text('예상 삭제 ','Delete pick ')+line(m));row.append(remove);
+   }
+   body.append(row);
+  }
+  box.append(body);return box;
+ }
+ function fixturePath(id,fid){
+  return inbox.get(id)||(String(id).startsWith('news:')&&fid?byFixture.get(fid):null);
+ }
+ function isSaved(id,fid){
+  const path=fixturePath(id,fid);return !!path&&prefs.saved.includes(path);
+ }
+ function isFavoriteMatch(id,fid){
+  const m=matches.get(fixturePath(id,fid));if(!m)return false;
+  const ids=following();return ids.has(teamKey(m.homeEn))||ids.has(teamKey(m.awayEn));
+ }
+ function openTrackedMatch(id){
+  const path=inbox.get(id);
+  if(!path||!(isSaved(id)||isFavoriteMatch(id))||document.body.classList.contains('season-archive'))return false;
+  return window.UTDOpenContentLink('#/'+path);
+ }
+ window.UTDFan={isSaved,isFavoriteMatch,followEntries,openFollowing,openTrackedMatch};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

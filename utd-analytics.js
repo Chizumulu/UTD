@@ -91,6 +91,10 @@
         utd_fixture_save:['league','cup'],
         utd_fixture_unsave:['league','cup'],
         utd_recap_open:['league','cup'],
+        utd_follow:['player','club'],
+        utd_unfollow:['player','club'],
+        utd_prediction_save:['league','cup'],
+        utd_prediction_open:['league','cup'],
         utd_saved_fixture_reopen:['league','cup'],
         utd_next_fixture_open:['league','cup'],
         utd_pwa_install:['browser']
