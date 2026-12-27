@@ -497,13 +497,15 @@ body .ux-cup-forecast .mc-ai-prob-label b{display:block;font-size:17px;color:var
 .cu-overview #teamInfoQuickStats .ti-stat:nth-child(-n+2) .ti-stat-value{color:var(--ux-blue)}
 .cu-overview .team-motto-banner{
   flex-flow:row wrap;align-items:center;justify-content:center;gap:2px 10px;min-height:0;
-  margin:0;padding:12px 0;border:0;box-shadow:none;background:none;line-height:1.45
+  /* Extend only the background to the card edges, keeping the text width and line breaks. */
+  margin:0 calc(-1 * var(--cu-pad));padding:12px var(--cu-pad);line-height:1.45;
+  border:0;border-radius:0 0 var(--cu-radius) var(--cu-radius);box-shadow:none;
+  background:linear-gradient(105deg,var(--color-gold),var(--color-gold-light) 50%,var(--color-gold))
 }
 .cu-overview .team-motto-main,.cu-overview .team-motto-sub{
-  margin:0;color:var(--ux-muted);font-size:13px;text-shadow:none;letter-spacing:0;font-weight:500
+  margin:0;color:var(--color-navy-deep);font-size:13px;text-shadow:none;letter-spacing:0;font-weight:500
 }
-.cu-overview .team-motto-sub{color:var(--ux-blue);font-weight:650}
-.cu-overview .team-motto-quote{color:var(--ux-blue)}
+.cu-overview .team-motto-sub{font-weight:650}
 .cu-overview #teamInfoTabFade{margin-bottom:20px}
 .cu-overview #teamInfoTabBar{box-shadow:var(--ux-shadow);background:var(--ux-surface);border-radius:14px}
 .cu-overview #teamInfoTabBar .ti-tab-indicator{background:var(--ux-blue);border-radius:10px;box-shadow:none}
