@@ -1349,6 +1349,10 @@ try{
    await p.locator('.ux-team').selectOption('Chizumulu United FC');
    for(const row of await matches.allInnerTexts())assert.match(row,/치주물루/);
    await visit('coach/mcfallen-mafuta','.ux-coach');
+   assert.ok(await p.locator('.ux-donut strong').evaluate(n=>{
+    const ring=n.closest('.ux-donut').getBoundingClientRect(), value=n.getBoundingClientRect();
+    return value.height<parseFloat(getComputedStyle(n).lineHeight)*1.5 && value.width<ring.width-12;
+   }),'win rate fits on one line inside the ring');
    await visit('match/id/utd-2026.ekwendeni-fc.chizumulu-united-fc','.ux-goals');
    assert.match(await p.locator('.ux-goals').first().innerText(),/35.*디자이어[\s\S]*티모시/);
    assert.deepEqual(faults,[]);
