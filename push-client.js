@@ -189,7 +189,11 @@
       if (error === "invalid_push_endpoint") setLabel(label, "알림 연결 복구", "Repair alerts");
       else setLabel(label, "알림 연결 재시도", "Retry alerts");
       button.disabled = Notification.permission === "denied";
-      button.title = isKoreanUi() ? "알림 연결을 확인해 주세요." : "Check your notification connection.";
+      // Preserve short service notices in the UI language. Keep endpoints, codes and technical diagnostics out of the tooltip.
+      var readable = isKoreanUi()
+        ? /^[가-힣0-9 ,.?!]{3,90}$/.test(error)
+        : /^[A-Za-z][A-Za-z ,.'!?-]{2,89}$/.test(error) && /\b(?:unavailable|try again|temporarily|maintenance|offline|denied|blocked)\b/i.test(error);
+      button.title = readable ? error : (isKoreanUi() ? "알림 연결을 확인해 주세요." : "Check your notification connection.");
     } else {
       var blocked = Notification.permission === "denied";
       var paused = on && activeNotificationTypes && activeNotificationTypes.length === 0;

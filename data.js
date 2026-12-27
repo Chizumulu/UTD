@@ -7644,8 +7644,8 @@ const cupTournaments = [
     chipKo: '음벨와컵', chipEn: "M'mbelwa Cup",
     status: 'live',
     registeredTeamCount: 41,
-    descKo: '말라위 북부 청소년들이 실력을 펼칠 수 있도록 마련한 대회예요. 3·4부 리그 라운드 9팀과 지역 예선 7팀이 본선 16강에서 만나요.',
-    descEn: 'This cup gives young people in northern Malawi a chance to play. Nine teams from the third and fourth tiers join seven district qualifiers in the round of 16.',
+    descKo: '말라위 북부 청소년을 위한 대회로, 41팀이 참가하고 음벨와 5세가 K50M을 후원해요. 3·4부 리그 라운드 9팀과 지역 예선 7팀이 본선 16강에 올라요.',
+    descEn: 'This cup for young people in northern Malawi has 41 teams and K50M in sponsorship from Inkosi ya Makhosi M\'mbelwa V. Nine teams from tiers three and four join seven district qualifiers in the round of 16.',
     infoKo: [
       ['주최', 'NRFA (북부 지역 축구협회)'],
       ['개막 경기', '2026년 12월 5~8일'],
