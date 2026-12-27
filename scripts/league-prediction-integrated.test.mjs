@@ -163,12 +163,12 @@ console.log('CUP_PREDICTION_ENGINE '+JSON.stringify(cupEvidence));
 {
   const html=fs.readFileSync('index.html','utf8');
   const source=html.slice(html.indexOf(' function fixtureEntry('),html.indexOf(' function setDot('));
-  const box=vm.createContext({});
+  const box=vm.createContext({document: Object.assign(new EventTarget(), {body:{classList:{contains:()=>false}}})});
   vm.runInContext(fs.readFileSync('data.js','utf8'),box);
   const alert=vm.runInContext(`
     const club='Chizumulu United FC',isMyTeamName=en=>en===club;
     const state={snap:{},pending:{}},save=()=>{},getMyRankedTeam=()=>({rank:2,team:{pts:34}});
-    const document={body:{classList:{contains:()=>false}}},$=()=>null;
+    const $=()=>null;
     let stored,predictionCache;
     const localStorage={getItem:()=>null,setItem:(_,value)=>{stored=JSON.parse(value)}};
     ${source}
