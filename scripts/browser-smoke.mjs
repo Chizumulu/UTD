@@ -1337,6 +1337,11 @@ try{
    });
    await visible(p,root);
    await box.screenshot({path:join(out,'chiteko-records-'+width+'.png'),animations:'disabled'});
+   const groups=box.locator('.ur-group');
+   assert.equal(await groups.count(),2);
+   assert.equal(await groups.evaluateAll(els=>Math.abs(els[0].getBoundingClientRect().top-els[1].getBoundingClientRect().top)<2),width>800);
+   assert.equal(await box.locator('.ur-story .ur-icon[aria-hidden="true"]').count(),await box.locator('.ur-story').count());
+   assert.equal(await box.locator('.ur-column > summary .ur-icon').count(),5);
    for(const part of ['.ur-more','.ur-week','.ur-preview']){
     if(await box.locator(part).count())await clickPastNewsNotice(p,root+' '+part+' > summary');
    }
@@ -1369,12 +1374,19 @@ try{
    await clickPastNewsNotice(p,'.ur-form > summary');
    assert.equal(await p.locator('.ur-form .ur-totals b').count(),4);
    assert.equal(await p.locator('.ur-form a.ur-row').count(),5);
+   assert.equal(await p.locator('.ur-form .ur-score').count(),5);
+   assert.equal(await p.locator('.ur-form').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+   assert.equal(await p.locator('.ur-form .ur-totals b').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=20),true);
    await p.locator('.ur-form').screenshot({path:join(out,'player-form-'+width+'.png'),animations:'disabled'});
    await p.evaluate(()=>{location.hash='#/club/chizumulu-united-fc';});
    await visible(p,'#utdClubBook summary');
    await clickPastNewsNotice(p,'#utdClubBook summary');
    await visible(p,'#utdClubBook a[href^="#/player/"]');
    await visible(p,'#utdClubBook a[href="#/archive/clubs"]');
+   await visible(p,'#utdClubBook .ur-bar[aria-hidden="true"]');
+   await visible(p,'#utdClubBook .ur-big .ur-score');
+   assert.equal(await p.locator('#utdClubBook .ur-tile').count(),3);
+   assert.equal(await p.locator('#utdClubBook .ur-records').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await p.locator('#utdClubBook').screenshot({path:join(out,'club-book-'+width+'.png'),animations:'disabled'});
    await news();
    for(const [kind,view] of [['race','leagueRank'],['near','player'],['fixture','match']]){
