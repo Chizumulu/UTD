@@ -1255,10 +1255,16 @@ try{
     assert.equal(await settings.isVisible(),false,'settings leaked into header search');
     assert.equal(await input.evaluate(e=>document.activeElement===e),true);
     if(width===390 && (lang==='ko'||lang==='en')){
-     for(const query of ['Musa Phiri','Mussa Phiri','무사 피리']){
-      await input.fill(query);
-      assert.deepEqual(await p.locator('#moreSearchResults .more-search-result-text > span').allTextContents(),
-       [lang==='ko'?'무사 피리':'Mussa Phiri'],query);
+     for(const [en,ko,...aliases] of [
+      ['Mussa Phiri','무사 피리','Musa Phiri'],
+      ['Taimon Gomeka','타이몬 고메카','Tygo Gomeka','Taymon Gomeka','타이고 고메카'],
+      ['Lema Makamo','레마 마카모','Rhema Makamo','Lema Makato','레마 마카토']
+     ]){
+      for(const query of [en,ko,...aliases]){
+       await input.fill(query);
+       assert.deepEqual(await p.locator('#moreSearchResults .more-search-result-text > span').allTextContents(),
+        [lang==='ko'?ko:en],query);
+      }
      }
     }
     await sheet.locator('.close-btn').click();await sheet.waitFor({state:'hidden'});
@@ -1339,6 +1345,15 @@ try{
      check(phiri.length===1 && phiri[0].key==='MUSSA PHIRI' && phiri[0].teamEn==='Euthini Veterans FC','one Mussa Phiri record');
      check(!timelines['MUSA PHIRI'] && ['Lube Masters FC','Chibavi Real Stars FC'].every(opp=>
       timelines['MUSSA PHIRI']?.some(g=>g.oppEn===opp && g.homeAway==='H' && g.goals===1)),'Mussa Phiri goals against Lube and Chibavi');
+     for(const [key,aliases,side,opponents] of [
+      ['TAIMON GOMEKA',['TYGO GOMEKA','TAYMON GOMEKA'],'H',['Vision S Academy','Luviri FC']],
+      ['LEMA MAKAMO',['RHEMA MAKAMO','LEMA MAKATO'],'A',['Euthini Veterans FC',"M'mbelwa Warriors FC"]]
+     ]){
+      const rows=topScorersData.filter(t=>t.key===key || aliases.includes(t.key));
+      check(rows.length===1 && rows[0].key===key && rows[0].teamEn==='Lube Masters FC','one Lube record for '+key);
+      check(aliases.every(alias=>!timelines[alias]) && opponents.every(opp=>
+       timelines[key]?.some(g=>g.oppEn===opp && g.homeAway===side && g.goals===1)),'Lube goals for '+key);
+     }
      for(const t of topScorersData){
       const timeline=timelines[t.key]||[];
       check(timeline.reduce((s,g)=>s+g.goals,0)===t.goals,'timeline '+t.key);
