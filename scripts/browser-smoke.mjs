@@ -818,6 +818,32 @@ try{
      const labels=lang==='ko'?{upcoming:'개막',live:'진행 중',finished:'종료'}:{upcoming:'Coming soon',live:'In progress',finished:'Finished'};
      assert.equal(await root.locator('.cup-status').textContent(),labels[status]??labels.upcoming);
      assert.equal(await root.locator('.cup-chip').getByText('NEW',{exact:true}).count(),0);
+     const hero=root.locator('[data-cup-panel="about"] .cup-hero');
+     const toggle=hero.locator('.cup-hero-more > summary');
+     const body=hero.locator('.cup-hero-more > dl');
+     await toggle.waitFor({state:'visible'});
+     const summary=await hero.locator('.cup-hero-desc').innerText();
+     await p.evaluate(()=>document.fonts.ready);
+     const closed=await hero.boundingBox();
+     assert.equal(await body.isVisible(),false);
+     assert.equal((await toggle.innerText()).trim(),lang==='ko'?'대회 설명 펼치기':'Show cup details');
+     if(width===390)await toggle.tap();else await toggle.click();
+     await body.waitFor({state:'visible'});
+     assert.equal((await toggle.innerText()).trim(),lang==='ko'?'대회 설명 접기':'Hide cup details');
+     assert.equal(await hero.locator('.cup-hero-desc').innerText(),summary);
+     assert.match(await body.innerText(),cupId==='faCup2627'?/상위 8팀|top eight/:/리코마|Likoma/);
+     // The banner's decorative glow extends outside the card. Check the disclosure itself.
+     assert.ok(await hero.evaluate(el=>{
+      const bounds=el.getBoundingClientRect();
+      return [...el.querySelectorAll('.cup-hero-more :is(summary, dt, dd)')].every(node=>{
+       const rect=node.getBoundingClientRect();
+       return rect.left>=bounds.left && rect.right<=bounds.right && node.scrollWidth<=node.clientWidth+1;
+      });
+     }));
+     await hero.screenshot({path:join(out,label+'-'+cupId+'-open.png'),animations:'disabled'});
+     await toggle.press('Enter');
+     assert.equal(await body.isVisible(),false);
+     assert.equal((await hero.boundingBox()).height,closed.height);
     }
     report.tabs=await p.locator('#cupTabsWrap [data-cup-tab]').evaluateAll(nodes=>nodes.map(n=>({key:n.dataset.cupTab,text:n.textContent.trim()})));
     for(const tab of report.tabs.filter(t=>['about','teams','prize','schedule'].includes(t.key))){

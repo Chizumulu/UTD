@@ -19151,6 +19151,35 @@ tr.my-team td.team::after,
 .cup-hero-desc { margin-top: 10px; font-size: 15px; line-height: 1.65; }
 .cup-status { margin-top: 14px; padding: 6px 14px; font-size: var(--fs-sm); font-weight: 800; }
 
+@media (min-width: 881px) {
+  .cup-hero:has(.cup-hero-more[open]) > .cup-hero-logo { align-self: flex-start; margin-top: 2.25rem; }
+}
+.cup-hero-meta { display: flow-root; margin-top: 14px; }
+.cup-hero-meta .cup-status { float: left; margin: 0 12px 0 0; }
+.cup-hero-more > summary {
+  display: flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%;
+  padding: 6px 5px; border-radius: 6px; list-style: none; cursor: pointer;
+  color: #fff; font-size: var(--fs-sm); font-weight: 700;
+}
+.cup-hero-more > summary::-webkit-details-marker { display: none; }
+.cup-hero-more > summary::after {
+  content: ''; width: 7px; height: 7px; flex: none; transform: translateY(-2px) rotate(45deg);
+  border-right: 2px solid; border-bottom: 2px solid;
+}
+.cup-hero-more[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.cup-hero-more > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.cup-hero-more:not([open]) .is-open, .cup-hero-more[open] .is-closed { display: none; }
+.cup-hero-more dl { clear: both; margin: 14px 0 0; border-top: 1px solid rgba(255,255,255,.24); font-size: 15px; line-height: 1.65; }
+.cup-hero-more dt { margin-top: 12px; color: var(--color-gold-light); font-weight: 800; }
+.cup-hero-more dd { margin: 3px 0 0; color: rgba(255,255,255,.94); overflow-wrap: anywhere; }
+@media (max-width: 880px) {
+  .cup-hero-meta { margin-top: 12px; }
+  .cup-hero-more dl { font-size: 14px; }
+}
+@media (hover: hover) {
+  .cup-hero-more > summary:hover { background: rgba(255,255,255,.12); }
+}
+
 .cup-info > .cup-round-title, .cup-bracket > .cup-round-title { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin: 6px 4px 12px; }
 .cup-kv { padding: 8px 22px; border-radius: 24px; box-shadow: 0 2px 16px rgba(var(--color-navy-rgb), .06); }
 .cup-kv-row { grid-template-columns: 120px 1fr; gap: 16px; padding: 20px 0; font-size: 16px; line-height: 1.6; }

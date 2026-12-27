@@ -7406,6 +7406,16 @@ const cupTournaments = [
     // 지역 플레이오프(예선)는 리그가 아니라 토너먼트(한 경기 패배 = 탈락)라 순위/승무패 표시는 쓰지 않습니다.
     descKo: '지역 플레이오프를 통과하면 본선 32강에 올라요. 1부 16팀은 32강부터 합류해요.',
     descEn: 'Regional play-off winners reach the round of 32, where the 16 top-flight clubs join the knockout rounds.',
+    detailsKo: [
+      ['대회 취지', '말라위 대통령과 말라위축구협회(FAM)가 주최하고 스포츠부와 FAM이 주관하는 첫 대회예요. 지역 구단에 전국 무대에서 뛸 기회를 주고 유망주를 발굴하기 위해 시작했어요.'],
+      ['지역 플레이오프', '2~4부 구단과 지역 대회 우승팀이 단판으로 진출권을 다퉈요. 치주물루가 속한 북부를 비롯해 중부·남부·동부에서 4팀씩 총 16팀이 본선에 올라요.'],
+      ['32강 추첨과 본선', '1부 16팀 중 리그 전반기 종료 시점 상위 8팀만 32강 추첨에서 시드를 받아요. 본선도 단판 승부예요. 32강부터 다섯 경기를 연달아 이기면 우승해요.']
+    ],
+    detailsEn: [
+      ['Why the cup began', 'The President of Malawi and the Football Association of Malawi (FAM) host this inaugural cup. The Ministry of Sports and FAM organise it to give local clubs a national stage and help young players get noticed.'],
+      ['Regional play-offs', 'Clubs from tiers 2–4 and district champions play knockout ties. The North, Centre, South and East each send four clubs to the national draw, for 16 places in all. Chizumulu compete in the North.'],
+      ['National draw and knockout rounds', 'All 16 Premiership clubs enter the round of 32. Only the top eight at the halfway point of the league season are seeded. Five straight knockout wins from the round of 32 secure the cup.']
+    ],
     // 값 형식: 문자열 | 문자열 배열(줄바꿈) | { tag, name, sub, meta, badge } 목록(등급·단계 표시) | { note } 작은 주석 | { teams: [영문팀명…] } 로고 칩
     infoKo: [
       ['주최', '말라위 공화국 대통령 · FAM (말라위축구협회)'],
@@ -7646,6 +7656,18 @@ const cupTournaments = [
     registeredTeamCount: 41,
     descKo: '말라위 북부 청소년을 위한 대회로, 41팀이 참가하고 음벨와 5세가 K50M을 후원해요. 3·4부 리그 라운드 9팀과 지역 예선 7팀이 본선 16강에 올라요.',
     descEn: 'This cup for young people in northern Malawi has 41 teams and K50M in sponsorship from Inkosi ya Makhosi M\'mbelwa V. Nine teams from tiers three and four join seven district qualifiers in the round of 16.',
+    detailsKo: [
+      ['대회 취지', '북부 지역 축구협회(NRFA)가 지역 청소년에게 실력을 선보일 기회를 주려고 마련한 대회예요. 개막 경기는 2026년 12월 5~8일에 열렸어요.'],
+      ['치주물루의 진출 경로', '치주물루는 3·4부 구단이 참가하는 지역 라운드에서 뛰어요. 플레이오프와 지역 1·2라운드를 거쳐 총 9팀이 16강에 올라요.'],
+      ['별도 지역 예선', '나머지 7팀은 별도 예선으로 뽑아요. 치티파·카롱가·음주주·룸피·음짐바·은카타베이·리코마에서 한 팀씩 올라와요.'],
+      ['본선과 우승 상금', '16강부터 8강·4강을 거쳐 결승까지 토너먼트로 진행해요. 대회 전체 후원금은 5,000만 콰차(K50M)이고, 우승팀은 상금 800만 콰차(K8M)를 받아요.']
+    ],
+    detailsEn: [
+      ['Why the cup began', 'The Northern Region Football Association (NRFA) created the cup to give young players in northern Malawi a chance to show their skills. The opening matches took place on 5–8 December 2026.'],
+      ['Chizumulu’s route', 'Chizumulu compete in the regional rounds for clubs in tiers 3 and 4. The play-offs and two regional rounds decide nine places in the last 16.'],
+      ['Seven district places', 'Chitipa, Karonga, Mzuzu, Rumphi, Mzimba, Nkhata Bay and Likoma each hold a separate qualifier. One team from each joins the nine regional qualifiers.'],
+      ['Knockout rounds and prize', 'The last 16 play for a place in the quarter-finals, followed by the semi-finals and final. Sponsorship totals K50 million. The winners receive K8 million.']
+    ],
     infoKo: [
       ['주최', 'NRFA (북부 지역 축구협회)'],
       ['개막 경기', '2026년 12월 5~8일'],
