@@ -232,6 +232,15 @@
   if(typeof buildRoundMatches!=='function'||typeof getCups!=='function')return;
   indexFixtures();
   const home=$('utdFanHome'),identity=$('matchCenterIdentity');
+  // The desktop standings and cup panel share the first viewport. Keep its height budget.
+  const lower=document.querySelector('#rankView > .content-row');
+  const wide=matchMedia('(min-width:1200px)');
+  function placeHome(){
+   if(!home||!lower)return;
+   if(wide.matches)lower.after(home);else lower.before(home);
+   home.style.marginTop=wide.matches?'12px':'';
+  }
+  placeHome();wide.addEventListener?.('change',placeHome);
   const lists=[$('roundMatchList'),$('cupViewContent')].filter(Boolean);
   for(const list of lists){
    decorate(list);
