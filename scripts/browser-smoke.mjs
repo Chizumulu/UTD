@@ -1254,6 +1254,13 @@ try{
     await p.locator('.ue-search').click();await sheet.waitFor({state:'visible'});
     assert.equal(await settings.isVisible(),false,'settings leaked into header search');
     assert.equal(await input.evaluate(e=>document.activeElement===e),true);
+    if(width===390 && (lang==='ko'||lang==='en')){
+     for(const query of ['Musa Phiri','Mussa Phiri','무사 피리']){
+      await input.fill(query);
+      assert.deepEqual(await p.locator('#moreSearchResults .more-search-result-text > span').allTextContents(),
+       [lang==='ko'?'무사 피리':'Mussa Phiri'],query);
+     }
+    }
     await sheet.locator('.close-btn').click();await sheet.waitFor({state:'hidden'});
     assert.equal(await p.evaluate(()=>document.activeElement.classList.contains('ue-search')),true);
     if(width===768&&lang==='ko'){
@@ -1328,6 +1335,10 @@ try{
      check(week===17,'week 18 individual goals: '+week);
      check(computeMultiGoalGames().filter(m=>m.roundNum===19).length===3,'week 18 braces');
      const timelines=computePlayerGoalTimelines();
+     const phiri=topScorersData.filter(t=>t.key==='MUSA PHIRI'||t.key==='MUSSA PHIRI');
+     check(phiri.length===1 && phiri[0].key==='MUSSA PHIRI' && phiri[0].teamEn==='Euthini Veterans FC','one Mussa Phiri record');
+     check(!timelines['MUSA PHIRI'] && ['Lube Masters FC','Chibavi Real Stars FC'].every(opp=>
+      timelines['MUSSA PHIRI']?.some(g=>g.oppEn===opp && g.homeAway==='H' && g.goals===1)),'Mussa Phiri goals against Lube and Chibavi');
      for(const t of topScorersData){
       const timeline=timelines[t.key]||[];
       check(timeline.reduce((s,g)=>s+g.goals,0)===t.goals,'timeline '+t.key);

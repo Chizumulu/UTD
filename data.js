@@ -4256,6 +4256,8 @@ const nameAliases = {
   // 2026-12-21: 운영자가 두 선수의 표기 차이를 확인함. 원본 경기 기록은 유지.
   "DANIEL SIWALE": "DANIEL SIBALE",
   "ESSAU DABBIE": "ESAU DOBBIE",
+  // 에우티니 베테랑스의 9월 루베전과 11월 치바비전은 같은 선수로 집계하고 경기 원문은 유지합니다.
+  "MUSA PHIRI": "MUSSA PHIRI",
   // 친테체 선수단 명단 기준 철자로 통일
   "ESSAU DOBIE": "ESAU DOBBIE",
   "ESAU DOBIE": "ESAU DOBBIE", // 외부 원본(득점 순위 사이트) 표기: s 한 개 + b 한 개
@@ -4456,7 +4458,6 @@ const playerDirectory = {
   "JACK GAMA": { nameKo: "잭 가마", nameEn: "Jack Gama" },
   "RHEMA MAKAMO": { nameKo: "레마 마카모", nameEn: "Rhema Makamo" },
   "FORTUNE CHILAMBO": { nameKo: "포춘 칠람보", nameEn: "Fortune Chilambo" },
-  "MUSA PHIRI": { nameKo: "무사 피리", nameEn: "Musa Phiri" },
   "FRANK KAUNDA": { nameKo: "프랭크 카운다", nameEn: "Frank Kaunda" },
   "LEVISON SILUNGWE": { nameKo: "레비슨 실룽웨", nameEn: "Levison Silungwe" },
   "BENSON VIN KACHALI": { nameKo: "벤슨 카찰리", nameEn: "Benson Vin Kachali" },
