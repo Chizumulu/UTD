@@ -22658,9 +22658,10 @@
     root.innerHTML='<div class="dpp-crumb"><button type="button" data-coach-back>‹ '+t('뒤로가기','Back')+'</button><span>'+esc(clubName)+' / '+t('감독 프로필','Coach profile')+'</span></div>'+
       '<header class="dpp-hero"><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc||'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+t('HEAD COACH','HEAD COACH')+'</div><h2 id="dpp-player-name">'+esc(person.nameEn)+'</h2>'+(isKorean?'<p class="dpp-korean-name">'+esc(person.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>🇲🇼 '+t('말라위','Malawi')+'</span><span>'+t('C등급 라이센스 지도자','C licence')+'</span><span>'+t('2024년~현재','2024–present')+'</span></div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img alt="'+esc(t(person.nameKo,person.nameEn))+'" src="'+esc(portrait)+'" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true"></div></header>'+
       '<section class="dpp-season-card"><div class="dpp-friendly-row">'+profileFriendlyToggleHtml(coachIncludeFriendlies)+'</div>'+
-      '<div class="ux-coach"><div class="ux-donut" style="--win:'+ (current.n ? (current.w/current.n*100) : 0) +'%"><div><b>'+esc(current.win)+'</b>'+t('승률','Win rate')+'</div></div>'+
-      '<div><strong>'+ (coachIncludeFriendlies?t('친선 포함','Incl. friendlies'):t('실제 공식전','Official played'))+' · '+current.n+t('경기',' games')+'</strong>'+
-      '<div class="ux-stats">'+statTile(t('승리','Wins'),current.w)+statTile(t('무승부','Draws'),current.d)+statTile(t('패배','Losses'),current.l)+'</div></div></div></section>'+
+      '<div class="dpp-stat-strip ux-coach"><div class="ux-record"><b>'+ (coachIncludeFriendlies?t('친선 포함','Incl. friendlies'):t('실제 공식전','Official played'))+' · <strong>'+current.n+'</strong>'+t('경기',' games')+'</b>'+
+      '<div class="ux-stats"><div class="ux-stat"><span>'+t('승리','Wins')+'</span><strong>'+current.w+'</strong></div>'+
+      '<div class="ux-stat"><span>'+t('무승부','Draws')+'</span><strong>'+current.d+'</strong></div>'+statTile(t('패배','Losses'),current.l)+'</div></div>'+
+      '<div class="ux-donut" style="--win:'+ (current.n ? (current.w/current.n*100) : 0) +'%"><div><strong>'+esc(current.win)+'</strong>'+t('승률','Win rate')+'</div></div></div></section>'+
       '<div class="dpp-tabs" role="tablist" aria-label="'+t('감독 정보','Coach information')+'">'+coachProfileTabs.map((id,i)=>'<button type="button" role="tab" id="coach-tab-'+id+'" data-coach-tab="'+id+'" aria-controls="coach-panel-'+id+'">'+esc(labels[i])+'</button>').join('')+'</div>'+
       panel('overview','<div class="dpp-grid"><div class="dpp-column">'+overview+'</div><div class="dpp-column">'+card(t('감독 정보','Coach information'),profile)+card(t('관련 뉴스','Related news'),'<div data-coach-news="3">'+profileNews(3)+'</div>')+'</div></div>')+
       panel('results',results)+panel('tactics',tactics)+panel('career','<div class="dpp-column">'+career+'</div>')+panel('staff','<div class="dpp-column">'+staff+'</div>')+panel('news',card(t('관련 뉴스','Related news'),'<div data-coach-news="40">'+profileNews(40)+'</div>'));
@@ -24573,8 +24574,8 @@
       played ? ownScore + ' : ' + oppScore : '', { cup: true, awards, opponentScorers: oppScorers, opponentGoalMinutes: fixture.opponentGoalMinutes });
     return `<section class="cup-match-lineup">
       <div class="lineup-formation-tag">${escapeHtml(source.formation || '')}${manual ? '' : (isKorean ? ' · 공식 발표' : ' · Official lineup')}</div>
-      ${buildMatchAssistSummary(lineup)}
       ${renderMatchLineupLayout(lineup, `
+        ${buildMatchAssistSummary(lineup)}
         ${lineup.hasSubsIn || lineup.hasSubsUnused ? renderLineupSubs(lineup) : ''}
         ${bench.length ? `<div class="cup-announced-bench">${announcedBenchHtml({ bench })}</div>` : ''}
         <p class="mcenter-note cup-lineup-record-note">${played ? recordedLeagueResultText() : (isKorean ? '승패 반영 완료' : 'Outcome recorded')}</p>
