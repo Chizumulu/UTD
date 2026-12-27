@@ -1298,7 +1298,7 @@ try{
     await p.goto(new URL('?lang='+lang+'#/club/chizumulu-united-fc',base).href,{waitUntil:'domcontentloaded'});
     await dismiss(p);
     const card=p.locator('#myTeamInfoView .ti-bye-flow-card');
-    await card.locator('summary').click({timeout:10000});
+    await actPastNewsNotice(p,()=>card.locator('summary').click({timeout:10000}));
     await visible(p,'#myTeamInfoView .ti-bye-flow-svg');
     const issues=await p.evaluate(() => {
      const issues=[];
@@ -1323,13 +1323,13 @@ try{
        check(!rows.some(m=>!m.isBye&&!m.postponed&&!m.movedToWeek&&[m.homeEn,m.awayEn].includes(bye.teamEn)),key+' bye '+bye.teamEn);
       }
      }
-     check(!tcFindScheduledMeeting('Chilumba Barracks FC',"M'mbelwa Warriors FC"),'moved match already played');
      // Regular week 18 stores the scorer names directly on the seven results.
      const week=topScorersData.reduce((s,t)=>s+(t.goalsByRound[19]||0),0);
      check(week===17,'week 18 individual goals: '+week);
-     check(multiGoalGamesData.filter(m=>m.roundNum===19).length===3,'week 18 braces');
+     check(computeMultiGoalGames().filter(m=>m.roundNum===19).length===3,'week 18 braces');
+     const timelines=computePlayerGoalTimelines();
      for(const t of topScorersData){
-      const timeline=playerGoalTimelines[t.key]||[];
+      const timeline=timelines[t.key]||[];
       check(timeline.reduce((s,g)=>s+g.goals,0)===t.goals,'timeline '+t.key);
       check(timeline.reduce((s,g)=>s+(g.isPk?g.goals:0),0)===t.pkGoals,'penalties '+t.key);
      }
@@ -1343,9 +1343,15 @@ try{
     const axis=await card.locator('svg text').allTextContents();
     assert.ok(axis.includes(lang==='ko'?'연기':'MU'),JSON.stringify(axis));
     await p.goto(new URL('?lang='+lang+'#/scorers',base).href);
-    await p.locator('#scorersView [data-mode="multi"]').click({timeout:10000});
+    await clickPastNewsNotice(p,'#scorersView [data-mode="multi"]');
     const rounds=await p.locator('#multiGoalGroupsWrap .multigoal-card-round').allTextContents();
     assert.equal(rounds.filter(s=>s===(lang==='ko'?'18라운드':'Round 18')).length,3,JSON.stringify(rounds));
+    // Team comparison loads in its own bundle. Check the same completed game through its actual route.
+    await p.goto(new URL('?lang='+lang+'#/compare/chilumba-barracks-fc/m-mbelwa-warriors-fc',base).href);
+    const comparison=p.locator('#teamCompareBody .tc-h2h-card');
+    await visible(p,'#teamCompareBody .tc-h2h-card .tc-h2h-score');
+    assert.match(await comparison.locator('.tc-h2h-score').first().innerText(),/1\s*:\s*0/);
+    assert.equal(await comparison.locator('.is-upcoming').count(),0);
    }finally{await ctx.close();}
   });
  }
