@@ -1004,6 +1004,46 @@
     });
   }
   let cupRegionalView = 'bracket'; // 지역 플레이오프 보기 방식: 'bracket'(대진표로 보기) | 'table'(표로 보기)
+  // Follow the site's sidebar breakpoint. Only reset the disclosure when crossing it.
+  const faSeedDesktop = window.matchMedia?.('(min-width: 881px)');
+  faSeedDesktop?.addEventListener?.('change', event => {
+    const fold = document.querySelector('#cupViewContent .cup-seeds');
+    if (fold) fold.open = event.matches;
+  });
+
+  function faSeedGuideHtml(c, ko, open) {
+    if (c.id !== 'faCup2627' || !c.firstHalfSeeds?.length) return '';
+    const teams = new Map(c.bracket[0].entrants.map(t => [t.en, t]));
+    const list = c.firstHalfSeeds.map((seed, i) => {
+      const team = teams.get(seed.team);
+      const name = (ko ? seed.ko || team?.ko : seed.en || team?.en) || seed.team;
+      const logo = cupLogoSrc(seed.team);
+      return '<li class="cup-rq-team">' + cupRankBadge(i + 1, ko, '1부 전반기', 'Premiership at halfway') +
+        (logo ? '<img src="' + cupEsc(logo) + '" alt="" width="36" height="36">' : '') +
+        '<span class="cup-rq-tname">' + cupEsc(name) + '<small>' + (ko ? '승점 ' + seed.points : seed.points + ' pts') + '</small></span></li>';
+    }).join('');
+    return '<div class="cup-folds cup-rqb-fold"><details class="cup-fold cup-seeds"' + (open ? ' open' : '') + '>' +
+      '<summary><span class="cup-fold-title">' + (ko ? '32강 시드와 추첨 방식' : 'Round of 32 seeds and draw') + '</span>' +
+      '<span class="cup-fold-toggle"><span class="is-closed">' + (ko ? '펼쳐보기' : 'Show') + '</span><span class="is-open">' + (ko ? '접기' : 'Hide') + '</span></span></summary>' +
+      '<div class="cup-fold-body"><p>' + (ko
+        ? '1부 16팀은 모두 32강에 직행해요. 이 중 전반기 15경기를 마쳤을 때 1~8위였던 팀이 시드를 받아요.'
+        : 'All 16 Premiership clubs enter the round of 32. The top eight after 15 matches receive seeds.') + '</p>' +
+      '<ol class="cup-rq-grid" aria-label="' + (ko ? '1부 전반기 1~8위' : 'Premiership top eight at halfway') + '">' + list + '</ol>' +
+      '<h4>' + (ko ? '추첨 예시 · 2025 FDH 뱅크컵' : 'Draw example · 2025 FDH Bank Cup') + '</h4>' +
+      '<p>' + (ko
+        ? '시드 8팀은 서로 만나지 않았어요. 먼저 비시드 24팀(1부 9~16위와 지역 예선 통과 16팀) 중에서 시드팀의 상대를 한 팀씩 뽑고, 남은 16팀끼리 8경기를 편성했어요.'
+        : 'Each seed drew one of the 24 unseeded teams (the bottom eight in the top flight and 16 regional qualifiers). The remaining 16 teams were paired in eight matches.') + '</p>' +
+      '<p class="cup-seeds-odds">' + (ko
+        ? '치유가 32강에 올라 같은 방식으로 무작위 추첨한다면, 상대가 1부 팀일 확률은 56.52%, 하부리그 팀일 확률은 43.48%예요.'
+        : 'If Chizumulu qualify and the same random draw is used, they have a 56.52% chance of facing a top-flight club and a 43.48% chance of facing a lower-league club.') + '</p>' +
+      '<p class="cup-br-note">' + (ko
+        ? '이번 대회의 세부 추첨 방식과 홈·중립구장 배정 기준은 아직 확인되지 않았어요.'
+        : 'The exact draw procedure and venue rules for this edition are unconfirmed.') + '</p>' +
+      '<p class="cup-br-note"><a href="https://fam.mw/2026-2027-fa-cup-information-pack/" target="_blank" rel="noopener noreferrer">' + (ko ? '축협 대회 요강' : 'FAM competition format') +
+      '</a> · <a href="https://www.maraviexpress.com/mighty-wanderers-most-crowd-pullers-in-fdh-bank-premiership-2026-first-round/" target="_blank" rel="noopener noreferrer">' + (ko ? '전반기 순위' : 'Halfway table') +
+      '</a> · <a href="https://fam.mw/2025-fdh-bank-cup-national-draw-procedure/" target="_blank" rel="noopener noreferrer">' + (ko ? '지난해 추첨 방식' : '2025 draw procedure') + '</a></p></div></details></div>';
+  }
+
   // data.js 에 divisionTwo 가 없을 때 쓰는 FA컵 2부 12팀 기본값 (data.js 의 divisionTwo 가 있으면 그쪽이 우선)
   const CUP_FA_DIV2_FALLBACK = [
     { en: 'Songwe Border United FC', ko: '송궤 보더 유나이티드 FC' }, { en: 'Mzuzu City Hammers FC', ko: '음주주 시티 해머스 FC' },
@@ -2158,7 +2198,8 @@
         '<span class="cup-fold-toggle"><span class="is-closed">' + (ko ? '펼쳐보기' : 'Show') + '</span><span class="is-open">' + (ko ? '접기' : 'Hide') + '</span></span></summary>' +
         '<div class="cup-fold-body">' + bracketHtml + '</div></details></div>'
       : '';
-    let bracketPanel = mainBracketFold + regionalBracketHtml;
+    const seedGuide = faSeedGuideHtml(c, ko, root.querySelector('.cup-seeds')?.open ?? faSeedDesktop?.matches);
+    let bracketPanel = mainBracketFold + seedGuide + regionalBracketHtml;
 
     const rounds = roundsList;
     const mmbelwaRanks = isMmbelwaDraw ? mmbelwaRankIndex(c) : null;
