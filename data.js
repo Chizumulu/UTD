@@ -7421,12 +7421,16 @@ const cupTournaments = [
     detailsKo: [
       ['대회 취지', '말라위 대통령과 말라위축구협회(FAM)가 주최하고 스포츠부와 FAM이 주관하는 첫 대회예요. 지역 구단에 전국 무대에서 뛸 기회를 주고 유망주를 발굴하기 위해 시작했어요.'],
       ['지역 플레이오프', '2~4부 구단과 지역 대회 우승팀이 단판으로 진출권을 다퉈요. 치주물루가 속한 북부를 비롯해 중부·남부·동부에서 4팀씩 총 16팀이 본선에 올라요.'],
-      ['32강 추첨과 본선', '1부 16팀 중 리그 전반기 종료 시점 상위 8팀만 32강 추첨에서 시드를 받아요. 본선도 단판 승부예요. 32강부터 다섯 경기를 연달아 이기면 우승해요.']
+      ['32강 시드와 본선', '1부 16팀은 모두 32강에 직행해요. 전반기 15경기를 마친 시점의 상위 8팀만 시드를 받아요. 1부 9~16위와 지역 예선을 통과한 16팀은 비시드예요. 32강부터 다섯 경기를 연달아 이기면 우승해요.'],
+      ['홈팀과 경기장', '이번 대회 요강에는 시드팀의 홈구장 우선권이나 비시드 간 경기의 중립구장 사용 의무가 명시돼 있지 않아요. 실제 경기장은 말라위축구협회(FAM)의 경기별 공지를 확인해 주세요.'],
+      ['추첨 예시 · 2025 FDH 뱅크컵', '시드 8팀은 서로 만나지 않도록 비시드 24팀 중에서 상대를 뽑았어요. 시드팀이 낀 경기는 홈팀을 따로 추첨했고, 비시드끼리의 경기는 먼저 뽑힌 팀이 홈팀이었어요. 대진표 탭에서 이번 시드 8팀과 2025년 사례를 볼 수 있어요.']
     ],
     detailsEn: [
       ['Why the cup began', 'The President of Malawi and the Football Association of Malawi (FAM) host this inaugural cup. The Ministry of Sports and FAM organise it to give local clubs a national stage and help young players get noticed.'],
       ['Regional play-offs', 'Clubs from tiers 2–4 and district champions play knockout ties. The North, Centre, South and East each send four clubs to the national draw, for 16 places in all. Chizumulu compete in the North.'],
-      ['National draw and knockout rounds', 'All 16 Premiership clubs enter the round of 32. Only the top eight at the halfway point of the league season are seeded. Five straight knockout wins from the round of 32 secure the cup.']
+      ['Round of 32 seeds', 'All 16 Premiership clubs enter the round of 32. Only the top eight after 15 matches are seeded. The other eight and the 16 regional qualifiers are unseeded. Five straight wins secure the cup.'],
+      ['Home teams and venues', 'The FAM information pack does not specify home priority for seeds or a neutral ground requirement for two unseeded teams. Check the venue in the FAM fixture list for each tie.'],
+      ['Draw example · 2025 FDH Bank Cup', 'Each seed drew an unseeded opponent from a pool of 24. A separate draw picked the home team in those ties. For two unseeded clubs, the first drawn was the home team. See the Bracket tab for this season’s seeds and a past fixture.']
     ],
     // 값 형식: 문자열 | 문자열 배열(줄바꿈) | { tag, name, sub, meta, badge } 목록(등급·단계 표시) | { note } 작은 주석 | { teams: [영문팀명…] } 로고 칩
     infoKo: [
