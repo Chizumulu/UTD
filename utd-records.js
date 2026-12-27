@@ -501,11 +501,18 @@
    if(!entries.length)continue;
    const group=row(stats,c.lines[i][0],'');
    const value=group.lastElementChild;
-   entries.forEach((entry,j)=>{
-    if(j)value.append(' · ');
-    value.append(link(player(entry),name(entry.p)));
-   });
-   value.append('　'+(i?entries[0].apps+tr('경기',' apps'):entries[0].goals+tr('골',' goals')));
+   const count=i?entries[0].apps+tr('경기',' apps'):entries[0].goals+tr('골',' goals');
+   if(body.closest('.ur-news')){
+    value.classList.add('ur-leaders');
+    value.append(html('span','',count));
+    for(const entry of entries)value.append(link(player(entry),name(entry.p)));
+   }else{
+    entries.forEach((entry,j)=>{
+     if(j)value.append(' · ');
+     value.append(link(player(entry),name(entry.p)));
+    });
+    value.append('　'+count);
+   }
   }
   if(y.top)row(stats,...c.lines[2],y.top.path,y.top.m?null:()=>jumpArchive(y.top).catch(()=>{status.textContent=tr('지난 시즌을 열 수 없어요.','Archive unavailable.');}));
   row(stats,...c.lines.at(-1),'venues',()=>{showView('venues');setVenueMode('travel');});
@@ -564,10 +571,63 @@
   return panel;
  }
 
- function storyGrid(data){
+ // Two-tone glyphs are drawn locally so the controls need no icon font.
+ const pictograms={
+  trophy:['gold','M7 6H2v4q0 8 10 9v-4q-7-1-7-6h3m16-3h6v4q0 8-10 9v-4q7-1 7-6h-3M14 18h4v7h-4','M7 4q0-1 1-1h16q1 0 1 1v6q0 11-9 11T7 10M11 24h10l2 5H9z','M16 6l1.5 3 3.4.5-2.5 2.4.6 3.4-3-1.6-3 1.6.6-3.4-2.5-2.4 3.4-.5z'],
+  bars:['blue','M3 18q0-2 2-2h3q2 0 2 2v10H3zM13 11q0-2 2-2h3q2 0 2 2v17h-7z','M23 5q0-2 2-2h3q2 0 2 2v23h-7zM13 15h7v13h-7z'],
+  target:['red','M28 17a13 13 0 1 1-26 0 13 13 0 1 1 26 0','M25 17a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M21 17a6 6 0 1 0-12 0 6 6 0 1 0 12 0 M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M14 16 24 6V4l4-3v4h4l-4 4h-2L16 18z'],
+  calendar:['blue','M3 10h26v15q0 4-4 4H7q-4 0-4-4z','M3 9q0-4 4-4h2V2h3v3h8V2h3v3h2q4 0 4 4v3H3zM9 17h4v4H9zM18 17h5v4h-5z'],
+  shirt:['blue','m9 4-8 6 4 7 4-2h14l4 2 4-7-8-6z','M9 4h3q4 6 8 0h3v23q0 2-2 2H11q-2 0-2-2Z','M12 13h8v2l-4 8h-3l4-8h-5z'],
+  tactics:['mint','M3 8q0-4 4-4h18q4 0 4 4v16q0 4-4 4H7q-4 0-4-4z','M15 4h2v24h-2M3 11h6v10H3m26-10h-6v10h6M21 16a5 5 0 1 1-10 0 5 5 0 1 1 10 0','M18 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
+  paper:['lilac','M5 6q0-3 3-3h11l8 8v15q0 3-3 3H8q-3 0-3-3z','M19 3v6q0 2 2 2h6M10 14h12v3H10zM10 20h9v3h-9z'],
+  flag:['red','M5 3h3v27H5zM19 9h11l-4 6 4 6H16v-4z','M8 4h11q2 0 2 2v11H8z'],
+  talk:['mint','M13 10h12a5 5 0 0 1 5 5v5a5 5 0 0 1-4 5v5l-7-5h-6z','M2 10a6 6 0 0 1 6-6h10a6 6 0 0 1 6 6v5a6 6 0 0 1-6 6h-6l-7 5v-6a6 6 0 0 1-3-5z','M7 11h3v3H7zM12 11h3v3h-3zM17 11h3v3h-3z'],
+  medal:['gold','M5 3h7l6 10-6 3zM20 3h7l-7 13-6-3z','M26 20a10 10 0 1 1-20 0 10 10 0 1 1 20 0','M16 14l1.8 3.8 4.2.5-3 3 .8 4.2-3.8-2-3.8 2 .8-4.2-3-3 4.2-.5z'],
+  clock:['lilac','M29 16a13 13 0 1 1-26 0 13 13 0 1 1 26 0','M26 16a10 10 0 1 1-20 0 10 10 0 1 1 20 0','M14.5 9h3v6.2l5 3-1.5 2.5-6.5-4z'],
+  bolt:['gold','M29 16a13 13 0 1 1-26 0 13 13 0 1 1 26 0','M19 1 6 18h9l-2 13 13-18h-9z']
+ };
+ function icon(type){
+  const [tone,...paths]=pictograms[type];
+  const wrap=html('span','ur-icon ur-'+tone);
+  wrap.setAttribute('aria-hidden','true');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 32 32');
+  for(const d of paths){
+   const p=document.createElementNS(svg.namespaceURI,'path');
+   p.setAttribute('d',d);svg.append(p);
+  }
+  wrap.append(svg);return wrap;
+ }
+ function decoratePanel(panel,type,tag){
+  const summary=panel.firstElementChild;
+  const title=html('span','ur-caption',summary.textContent);
+  summary.replaceChildren(icon(type),title);
+  if(tag)summary.append(html('span','ur-tag',tag));
+ }
+ function newsSections(host,data){
+  host.classList.add('ur-news');
+  const body=html('div','ur-sections');
+  function group(title){
+   const section=html('section','ur-group');
+   section.append(html('h4','',title));body.append(section);return section;
+  }
+  const reports=group(tr('경기와 선수','Matches & players','Masewera ndi osewera'));
+  for(const panel of host.querySelectorAll(':scope > details'))reports.append(panel);
+  editions(group(tr('치테코 기획','Chiteko features','Nkhani za Chiteko')),data);
+  const types={more:'shirt',preview:'tactics',week:'paper',year:'trophy',rivals:'flag',
+   numbers:'bars',local:'talk',moments:'medal',timeline:'clock'};
+  for(const [id,type] of Object.entries(types)){
+   const panel=body.querySelector('.ur-'+id);
+   if(panel)decoratePanel(panel,type);
+  }
+  host.append(body);
+ }
+
+ function storyGrid(data,news=false){
   const grid=html('div','ur-stories');
   function story(id,title,primary,sub,path){
    const a=link(path,'');a.classList.add('ur-story');a.dataset.record=id;
+   if(news)a.append(icon({race:'trophy',near:'target',fixture:'calendar'}[id]));
    a.append(html('span','ur-key',title),html('strong','',primary),html('span','ur-note',sub));
    grid.append(a);
   }
@@ -614,38 +674,79 @@
   return panel;
  }
  function archiveRow(host,r,title,value){
-  row(host,title,value,r.path,r.m?null:()=>jumpArchive(r).catch(()=>note(host,'지난 시즌 기록을 열 수 없어요.','Could not open the archive.')));
+  return row(host,title,value,r.path,r.m?null:()=>jumpArchive(r).catch(()=>note(host,'지난 시즌 기록을 열 수 없어요.','Could not open the archive.')));
+ }
+ function resultOpponent(r){
+  return r.m?opponent(r.m):strip(tr(typeof archiveKoName==='function'&&archiveKoName(r.opp)||r.opp,r.opp));
  }
  function resultText(r){
-  const opp=r.m?opponent(r.m):strip(tr(typeof archiveKoName==='function'&&archiveKoName(r.opp)||r.opp,r.opp));
-  return tr('치유','Chizumulu')+' '+r.us+' – '+r.them+' '+opp;
+  return tr('치유','Chizumulu')+' '+r.us+' – '+r.them+' '+resultOpponent(r);
+ }
+ function scoreBadge(us,them){
+  const result=us>them?'win':us<them?'loss':'draw';
+  const label=result==='win'?tr('승','W'):result==='loss'?tr('패','L'):tr('무','D');
+  const badge=html('span','ur-score ur-'+result);
+  badge.append(html('span','',label),html('strong','',us+' : '+them));
+  return badge;
+ }
+ function recordTile(grid,type,label,n,unit){
+  const tile=html('div','ur-tile'),key=html('div','ur-metric-label');
+  key.append(icon(type),label);
+  const value=html('div','ur-metric-value');
+  value.append(html('strong','',n),unit);
+  tile.append(key,value);grid.append(tile);return tile;
  }
  function hallRows(host,data,book){
   const total=book.rows.length;
-  row(host,'2025/26 – '+season()+' · '+tr(total+'경기',total+' matches'),
-   tr(book.wins+'승 '+book.draws+'무 '+(total-book.wins-book.draws)+'패',
-    book.wins+' W · '+book.draws+' D · '+(total-book.wins-book.draws)+' L'));
-  for(const [field,label,unit] of [['goals',tr('최다 득점','Top scorer'),tr('골',' goals')],['apps',tr('최다 출전','Most appearances'),tr('경기',' apps')]]){
+  const summary=html('div','ur-overall'),bar=html('div','ur-bar');
+  bar.setAttribute('aria-hidden','true');
+  summary.append(html('strong','',total+tr('경기',' matches')));
+  for(const [cls,count,unit] of [['win',book.wins,tr('승',' W')],['draw',book.draws,tr('무',' D')],['loss',total-book.wins-book.draws,tr('패',' L')]]){
+   summary.append(html('span','ur-'+cls,count+unit));
+   if(count){
+    const part=html('span','ur-'+cls);part.style.flexGrow=String(count);bar.append(part);
+   }
+  }
+  const grid=html('div','ur-records');
+  host.append(summary,bar,grid);
+  for(const [field,type,label,unit] of [['goals','target',tr('최다 득점','Top scorer'),tr('골',' goals')],['apps','shirt',tr('최다 출전','Most appearances'),tr('경기',' apps')]]){
    const leaders=book[field];
    if(!leaders.length)continue;
-   const group=row(host,label+' · '+(field==='apps'?season():'2025/26 – '+season()),leaders[0][field]+unit+'　');
-   leaders.forEach((e,i)=>{
-    if(i)group.lastElementChild.append(' · ');
-    group.lastElementChild.append(e.id?link(player(e),name(e.p)):link('archive/clubs',name(e.p),()=>jumpArchive(e.source)));
-   });
+   const tile=recordTile(grid,type,label,leaders[0][field],unit);
+   const names=html('div','ur-names');
+   for(const e of leaders){
+    names.append(e.id?link(player(e),name(e.p)):link('archive/clubs',name(e.p),()=>jumpArchive(e.source)));
+   }
+   tile.append(names,html('span','ur-period',field==='apps'?season():'2025/26 – '+season()));
   }
-  for(const run of book.runs){
-   const count=run.filter(r=>r.forfeit).length;
-   const title=tr('최장 '+run.length+'연승',run.length+' straight wins')+(count?tr(' · 몰수승 '+count+'경기 포함',' · '+count+' walkovers'):'');
-   archiveRow(host,run.at(-1),title,run[0].date+' – '+run.at(-1).date);
+  if(book.runs.length){
+   const tile=recordTile(grid,'bolt',tr('최장 연승','Longest winning run'),book.runs[0].length,tr('연승',' wins'));
+   for(const run of book.runs){
+    const count=run.filter(r=>r.forfeit).length;
+    const r=run.at(-1);
+    const period=link(r.path,run[0].date+' – '+r.date,r.m?null:()=>jumpArchive(r).catch(()=>note(host,'지난 시즌 기록을 열 수 없어요.','Could not open the archive.')));
+    period.classList.add('ur-run');tile.append(period);
+    if(count)tile.append(html('span','ur-period',tr('몰수승 '+count+'경기 포함','Includes '+count+' walkovers')));
+   }
   }
-  for(const r of book.big)archiveRow(host,r,tr('최다 점수 차 승리','Biggest win')+' · '+r.date,resultText(r));
+  if(book.big.length){
+   const title=html('h4','ur-wins-title',tr('최다 점수 차 승리','Biggest wins'));
+   title.append(html('span','ur-tag',tr((book.big[0].us-book.big[0].them)+'골 차',(book.big[0].us-book.big[0].them)+' goal margin')));
+   host.append(title);
+  }
+  for(const r of book.big){
+   const a=archiveRow(host,r,'','');a.classList.add('ur-game','ur-big');
+   const teams=html('span','ur-opponent',resultOpponent(r));
+   a.replaceChildren(scoreBadge(r.us,r.them),teams,html('span','ur-date',r.date));
+   a.setAttribute('aria-label',r.date+' · '+resultText(r));
+  }
   note(host,'지난 시즌 리그와 이번 시즌 리그·컵 기준. 승무패에 몰수 '+book.forfeits+'경기를 포함하고 연승은 시즌별로 계산해요. 개인 기록은 확인된 득점자와 이번 시즌 출전 명단만 합산해요.',
    'Last season’s league and this season’s league and cups. Results include '+book.forfeits+' walkovers. Streaks reset each season. Only named goals and this season’s recorded appearances count.');
  }
  function hall(mount){
   if(!mount||!fixtures?.size||mount.firstElementChild?.dataset.lang===lang())return;
   const panel=archivePanel(tr('구단 역대 기록실','Club record book','Mbiri ya kilabu'),'ur-hall ur-inline',hallRows);
+  decoratePanel(panel,'trophy','2025/26 – '+season());
   panel.dataset.lang=lang();panel.open=!!mount.firstElementChild?.open;mount.replaceChildren(panel);
  }
  function profile(mount,id){
@@ -659,23 +760,38 @@
   if(!entry)return;
   const f=form(data,entry);
   if(!f.games.length)return;
-  const panel=fold(tr('선수 컨디션 지표','Player form','Mawonekedwe a wosewera')+' · '+
-   tr('최근 '+f.games.length+'경기','Last '+f.games.length+' matches'),'ur-form ur-inline');
+  const panel=fold(tr('선수 컨디션 지표','Player form','Mawonekedwe a wosewera'),'ur-form ur-inline');
+  decoratePanel(panel,'bars',tr('최근 '+f.games.length+'경기','Last '+f.games.length+' matches'));
   panel.dataset.id=id;panel.dataset.lang=lang();
   const stats=html('span','ur-totals'),list=html('div','ur-list');
   const any=f.apps>0||!f.games.some(g=>g.unknown);
   for(const [title,n] of [[tr('출전','Apps'),f.apps],[tr('선발','Starts'),f.starts],[tr('득점','Goals'),f.goals],[tr('도움','Assists'),f.assists]]){
-   const item=html('span','',title+' ');item.append(html('b','',any?n:'–'));stats.append(item);
+   const item=html('span','',title);item.append(html('b','',any?n:'–'));stats.append(item);
   }
   panel.firstElementChild.append(stats);
-  note(list,season()+' 치유 공식전 기준. 몰수 경기를 빼고 확인된 출전과 공격 기록만 집계해요.',
-   season()+' Chizumulu competitive games. Recorded appearances and contributions only, excluding walkovers.');
   for(const {m,h,unknown} of f.games){
    const role=unknown?tr('출전 미확인','Appearance unknown'):!h?tr('출전 기록 없음','No appearance recorded'):
     h.wasStarter?tr('선발','Start'):tr('교체 출전','Sub');
-   const line=role+(h?tr(' · '+h.goals+'골 '+h.assists+'도움',' · '+h.goals+' G · '+h.assists+' A'):'');
-   row(list,short(dateOf(m))+' · '+fixtureText(m),line,m.path);
+   const {us,them}=asResult(m);
+   const a=link(m.path,''),contribution=html('span','ur-contribution');
+   a.classList.add('ur-row','ur-game');
+   const opponentInfo=html('span','ur-opponent',opponent(m));
+   const venue=m.venueType==='neutral'?tr('중립','Neutral'):m.homeEn===club?tr('홈','Home'):tr('원정','Away');
+   const date=html('span','ur-date',short(dateOf(m))+' · '+venue);
+   const roleTag=html('span','ur-role',role);
+   if(h){
+    for(const [key,unit] of [['goals',tr('골',' G')],['assists',tr('도움',' A')]]){
+     contribution.append(html('span',h[key]?'ur-positive':'',(h[key]??'–')+unit));
+    }
+   }else{
+    a.classList.add('ur-unlisted');
+   }
+   a.append(scoreBadge(us,them),opponentInfo,date,roleTag,contribution);
+   a.setAttribute('aria-label',[dateOf(m),fixtureText(m),role,Array.from(contribution.children,c=>c.textContent).join(' ')].filter(Boolean).join(' · '));
+   list.append(a);
   }
+  note(list,season()+' 치유 공식전 기준. 몰수 경기를 빼고 확인된 출전과 공격 기록만 집계해요.',
+   season()+' Chizumulu competitive games. Recorded appearances and contributions only, excluding walkovers.');
   panel.append(list);mount.after(panel);
  }
 
@@ -821,7 +937,7 @@
   if(!fixtures?.size||document.body.classList.contains('season-archive'))return null;
   const data=build(fixtures),host=html('section','ur-desk');
   host.setAttribute('aria-label',heading());
-  host.append(html('h3','ctn-editorial-heading',heading()),storyGrid(data));
+  host.append(html('h3','ctn-editorial-heading',heading()),storyGrid(data,news));
   const extra=fold(tr('경쟁팀 일정과 선수 기록 더 보기','Rivals and player records','Mbiri ya matimu ndi osewera'),'ur-more');
   const columns=html('div','ur-cols'),a=html('div','ur-list'),b=html('div','ur-list');
   raceRows(a,data.race);b.append(html('h4','ur-title',nearLabel()));nearRows(b,data);
@@ -839,7 +955,7 @@
   }
   host.append(weekly(data));
   const year=yearPanel(data);if(year)host.append(year);
-  if(news)editions(host,data);
+  if(news)newsSections(host,data);
   host.dataset.day=today(data.now);host.dataset.lang=lang();
   return host;
  }
