@@ -1333,6 +1333,30 @@ try{
    assert.equal(await p.locator('#teamInfoAnalysisTab details.ux-panel').count(),6);
    await p.locator('.ta-nav-chip[data-target="taSecLineup"]').evaluate(b=>b.click());
    await visible(p,'#taSecLineup[open] .ux-pair');
+   const chips=p.locator('#teamInfoImpactCard button.ti-impact-chip');
+   assert.ok(await chips.count()>1);
+   const selected=await chips.nth(1).getAttribute('data-player-number');
+   await chips.nth(1).evaluate(el=>el.click());
+   assert.equal(await p.locator('#teamInfoImpactCard [aria-pressed="true"]').getAttribute('data-player-number'),selected);
+   assert.equal(await p.locator('#teamInfoImpactCard .ux-split .ux-meter').count(),2);
+   await visit('player/22','#dpp-tab-season');
+   await p.locator('#dpp-tab-season').evaluate(el=>el.click());
+   await visible(p,'#dpp-panel-season .ux-mate');
+   await visible(p,'#dpp-panel-season .ux-split');
+   for(const card of await p.locator('#dpp-panel-season .ux-player').all()){
+    assert.equal(await card.evaluate(n=>n.scrollWidth<=n.clientWidth+2),true);
+   }
+   await visit('predict/model','#aiTrackSummary .ai-track-chip-val');
+   assert.equal(await p.locator('#aiTrackSummary .ux-meter').count(),2);
+   const details=p.locator('#aiTrackDetails');
+   await details.evaluate(el=>el.open=true);
+   await visible(p,'#aiTrackSurprise .ux-upset');
+   assert.equal(await p.locator('#aiTrackSurprise .ux-chances .is-actual').count(),await p.locator('#aiTrackSurprise .ux-upset').count());
+   await p.locator('.ai-surp-details').evaluate(el=>el.open=true);
+   await visible(p,'.ai-surp-details .ai-surp-us');
+   await p.locator('#uxCorrect').evaluate(el=>el.open=true);
+   await visible(p,'#aiTrackCorrectionSummary');
+   assert.equal(await p.locator('.ai-track-section').evaluate(n=>n.scrollWidth<=n.clientWidth+2),true);
    await visit(club+'/predict','.team-magic-number-card .magic-number-item');
    await visible(p,'#teamInfoPathFinder .path-finder-card');
    const labels=await p.evaluate(()=>[pathFinderFixtureScheduleLabel({round:25}),wkKo(25)]);
@@ -2817,9 +2841,11 @@ try{
    await p.locator('#predictTabs [data-predict-tab="model"]').click();
    await visible(p,'#predictView [data-predict-panel="model"].active');
    assert.equal(await p.locator('#predictTabs [data-predict-tab="model"]').getAttribute('aria-selected'),'true');
+   await visible(p,'#aiTrackSummary .ai-track-chip-val');
    await visible(p,'#aiTrackDetails > summary');
    if(!(await p.locator('#aiTrackDetails').evaluate(el=>el.open)))await p.locator('#aiTrackDetails > summary').click();
-   await visible(p,'#aiTrackDetails[open] #aiTrackSummary');
+   await visible(p,'#aiTrackDetails[open] #uxTrackErrors .ai-track-chip-val');
+   await visible(p,'#aiTrackSummary');
    await filled(p,'#aiTrackSummary');
    await visible(p,'#aiTrackSummary .ai-track-chip-val, #aiTrackSummary .ai-track-empty');
    await p.locator('#predictTabs [data-predict-tab="outlook"]').click();
