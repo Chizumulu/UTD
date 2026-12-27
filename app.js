@@ -14348,20 +14348,27 @@
     if (match.noBadge) return '';
     if (match.movedToWeek) {
       const week = match.movedToWeek;
-      const ko = `${wkKo(week)}로\n연기`;
-      const en = `Postponed to\n${wkEn(week, 'Week', ' ')}`;
+      const ko = `${wkKo(week)}로\n${match.changed ? '변경' : '연기'}`;
+      const en = `${match.changed ? 'Moved' : 'Postponed'} to\n${wkEn(week, 'Week', ' ')}`;
       return `<button type="button" class="${classes} ${movedClass} match-status lbl" data-match-status="postponed" data-ko="${ko}" data-en="${en}" onclick="goToRoundWeek(${week})">${isKorean ? ko : en}</button>`;
     }
     const status = match.fixtureStatus || seasonFixtureStatus(match, Date.now());
     return matchStatusBadge(status, classes);
   }
 
-  // movedFromWeek가 있는(=다른 주차에서 연기되어 이 주차로 옮겨온) 완료 경기 카드 위에
-  // 붙일 안내 배지 HTML. 없으면 빈 문자열.
+  // 주차 필드는 보충 주차를 포함하는 내부 순번이므로 양쪽 모두 표시 번호로 변환합니다.
+  function changedWeekLabels(m) {
+    const from = m.movedFromWeek;
+    const to = roundKeyPos(m.__rk || m.roundKey);
+    if (!m.changed || !from || !to || isMakeupPos(from) || isMakeupPos(to)) return null;
+    return { ko: `${wkKo(from)} → ${wkKo(to)}`, en: `${wkEn(from, 'W', '')} → ${wkEn(to, 'W', '')}` };
+  }
+
   function movedFromBadgeHtml(m, ko) {
     if (!m.movedFromWeek) return '';
-    const enText = m.changed ? `Changed from ${wkEn(m.movedFromWeek, 'Week', ' ')}` : `Rescheduled from ${wkEn(m.movedFromWeek, 'Week', ' ')}`;
-    const koText = m.changed ? `${wkKo(m.movedFromWeek)}에서 변경된 경기` : `${wkKo(m.movedFromWeek)}에서 연기된 경기`;
+    const move = changedWeekLabels(m);
+    const enText = move ? move.en : m.changed ? `Changed from ${wkEn(m.movedFromWeek, 'Week', ' ')}` : `Rescheduled from ${wkEn(m.movedFromWeek, 'Week', ' ')}`;
+    const koText = move ? move.ko : m.changed ? `${wkKo(m.movedFromWeek)}에서 변경된 경기` : `${wkKo(m.movedFromWeek)}에서 연기된 경기`;
     return `<span class="rmc-moved-badge lbl" data-en="${enText}" data-ko="${koText}">${ko ? koText : enText}</span>`;
   }
 
@@ -15166,7 +15173,8 @@
         titleKo = wkKoTxt; titleEn = wkEnTxt;
         subKo = ko; subEn = en;
         const mv = list.filter(x => x.movedFromWeek);
-        if (mv.length) {
+        // 같은 날 서로 다른 주차에서 이동한 경기는 각 대진 옆에 출발·도착 주차를 표시합니다.
+        if (mv.length && !mv.some(changedWeekLabels)) {
           card.classList.add('rmd-moved-in-head');
           const seen = new Set();
           const koParts = [], enParts = [];
@@ -24366,6 +24374,8 @@
       }
       return [name, round].filter(Boolean).join(' · ');
     }
+    const move = changedWeekLabels(match);
+    if (move) return ko ? `리그 · ${move.ko}` : `League · ${move.en}`;
     const week = roundKeyPos(match.roundKey);
     return Number.isInteger(week) && week > 0
       ? nextMatchNotchLabels(null, week)[ko ? 'ko' : 'en'] : (ko ? '리그' : 'League');
