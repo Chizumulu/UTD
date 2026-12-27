@@ -1942,6 +1942,16 @@
       });
       html += '</div>';
     }
+    const details = ko ? c.detailsKo : c.detailsEn;
+    const statusHtml = '<span class="cup-status' + (c.status === 'live' ? ' is-live' : '') + '">' + (ko ? st[0] : st[1]) + '</span>';
+    const introHtml = Array.isArray(details) && details.length
+      ? '<div class="cup-hero-meta">' + statusHtml +
+        '<details class="cup-hero-more"><summary>' +
+          '<span class="is-closed">' + (ko ? '대회 설명 펼치기' : 'Show cup details') + '</span>' +
+          '<span class="is-open">' + (ko ? '대회 설명 접기' : 'Hide cup details') + '</span></summary>' +
+          '<dl>' + details.map(([title, text]) => '<dt>' + cupEsc(title) + '</dt><dd>' + cupEsc(text) + '</dd>').join('') + '</dl>' +
+        '</details></div>'
+      : statusHtml;
     let heroHtml = '';
     heroHtml += '<div class="cup-hero">' +
       (c.logoSrc ? '<img class="cup-hero-logo" src="' + cupEsc(c.logoSrc) + '" alt="' + cupEsc((ko ? c.organizerKo : c.organizerEn) || '') + '">' :
@@ -1950,7 +1960,7 @@
       '<div><div class="cup-hero-eyebrow">' + (c.eyebrowEn ? cupEsc(c.eyebrowEn) : cupEsc((ko ? c.organizerKo : c.organizerEn) || c.organizerEn || 'NRFA') + ' CUP') + '</div>' +
       '<h2 class="cup-hero-title">' + cupEsc(ko ? c.nameKo : c.nameEn) + '</h2>' +
       '<p class="cup-hero-desc">' + cupEsc(ko ? c.descKo : c.descEn) + '</p>' +
-      '<span class="cup-status' + (c.status === 'live' ? ' is-live' : '') + '">' + (ko ? st[0] : st[1]) + '</span></div></div>';
+      introHtml + '</div></div>';
 
     const infoRows = ko ? c.infoKo : c.infoEn, schedRows = ko ? c.scheduleKo : c.scheduleEn;
     // 값 하나를 화면용 HTML로 바꿉니다: 문자열 / 문자열 배열 / { tag, name, sub, meta, badge } 목록 / { note } / { teams }
