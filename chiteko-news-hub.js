@@ -370,7 +370,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    }
    if(today)grid.append(today);
    if(featured&&!preview){
-    const records=globalThis.UTDRecords?.desk();
+    const records=globalThis.UTDRecords?.desk(true);
     if(records)grid.append(records);
    }
    if(grid.childElementCount)results.append(grid);

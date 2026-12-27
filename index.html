@@ -37,7 +37,7 @@
     style: '095',
     data: '033',
     app: '111',
-    chitekoNews: '076',
+    chitekoNews: '077',
     report: '003',
     archive: '200',
     predictWorker: '220',
@@ -70,11 +70,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 </script>
 
 <script src="./utd-analytics.js?v=3"></script>
-<script src="./utd-records.js?v=1" defer></script>
-<script src="./utd-fan.js?v=3" defer></script>
+<script src="./utd-records.js?v=2" defer></script>
+<script src="./utd-fan.js?v=4" defer></script>
 <style id="utdRecordStyles">
 /* Isolated from the article, automatic popup and editorial grids. */
-.ur-desk,.ur-match,.ur-home{
+.ur-desk,.ur-match,.ur-home,.ur-inline{
  --ur-rule:var(--ctn-rule,var(--color-border-light,#d8e1e2));
  --ur-ink:var(--ctn-ink,var(--color-text-dark,#1c2c33));
  --ur-muted:var(--ctn-muted,var(--color-text-muted,#546568));
@@ -83,6 +83,20 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
  font-size:14px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;
 }
 .ur-desk{container-type:inline-size}
+.ur-inline{margin:10px 0 14px;padding-inline:14px;border:1px solid var(--ur-rule);border-radius:12px}
+.ur-inline *{box-sizing:border-box;min-width:0}
+.ur-inline .ur-link{color:var(--ur-accent);text-decoration:none}
+.ur-inline .ur-link:hover{text-decoration:underline}
+.ur-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px;font-size:13px;color:var(--ur-muted);font-weight:500}
+.ur-totals b{font-size:15px;font-variant-numeric:tabular-nums;color:var(--ur-accent)}
+.ur-sources{display:flex;flex-wrap:wrap;gap:0 16px;font-weight:650;font-size:13px}
+.ur-sources .ur-link{padding:6px 0}
+.ur-sources .ur-link:hover{text-decoration:underline}
+.ur-column article.ur-row{gap:6px}
+.ur-column .ur-earlier{border-top:1px solid var(--ur-rule)}
+.ur-column .ur-list>p.ur-note{padding-block:4px}
+.ur-column .ur-list>p.ur-note+.ur-row{margin-top:3px}
+#utdClubBook:empty,body.season-archive #utdClubBook{display:none}
 .ur-desk *,.ur-match *{min-width:0;box-sizing:border-box}
 .ctn-hub .ur-desk{margin-top:20px}
 .ur-home>.ur-desk{margin:0 16px 8px}
@@ -1672,6 +1686,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <svg id="teamInfoPointsHistorySvg" viewBox="0 0 700 300" xmlns="http://www.w3.org/2000/svg"></svg>
       </div>
     </details>
+    <div id="utdClubBook"></div>
     <div id="teamInfoByeFlowTab" class="team-info-tab-content"></div>
     <div class="ti-section-title-row">
       <div class="ti-section-title lbl" data-en="Club YouTube" data-ko="구단 유튜브">구단 유튜브</div>

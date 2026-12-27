@@ -195,3 +195,42 @@ test('annual totals span two seasons without awarding goals or travel for forfei
  assert.equal(y.goals[0].goals,3);assert.equal(y.apps[0].apps,1);assert.equal(y.trips,1);assert.equal(y.km,71);
  assert.equal(y.asOf,'2026-12-31');
 });
+
+test('five-game form and highlights keep postponed rounds, substitute uncertainty and braces distinct',()=>{
+ const c=recordContext(),club='Chizumulu United FC';
+ const matches=Array.from({length:6},(_,i)=>({path:'game'+i,rk:'round'+i,kind:'league',
+  kickoffDate:'2026-12-0'+(i+1),homeEn:club,awayEn:'A'+i,homeScore:i===4?2:0,awayScore:i>1?0:1}));
+ const e={goals:2,history:[{roundKey:'round4',opponentEn:'A4',wasStarter:true,goals:2,assists:1},
+  {roundKey:'round5',opponentEn:'B',wasStarter:true,goals:1,assists:0}]};
+ const data={played:matches,players:[e]},f=c.form(data,e);
+ assert.equal(f.games.length,5);assert.equal(f.games[0].unknown,true);
+ assert.equal(f.games[0].m,matches[5]);assert.equal(f.games.at(-1).m,matches[1]);
+ assert.deepEqual([f.apps,f.starts,f.goals,f.assists],[1,1,2,1]);
+ const h=c.highlights(data);assert.equal(h.length,2);assert.equal(h[0].run.length,4);
+ assert.equal(h[1].onFirstApp,true);assert.equal(h[1].goals,2);
+});
+test('club history keeps archive-only scorers, joint leaders and walkovers separate',()=>{
+ const c=recordContext(),club='Chizumulu United FC';
+ const old=[{date:'2025-12-01',us:2,them:0,scorers:[{n:'Other'},{n:'Other'}]},
+  {date:'2026-01-04',us:3,them:0,forfeit:true,scorers:[{n:'Other'}]},
+  {date:'2026-02-04',us:1,them:1,scorers:[{n:'Alias'}]}];
+ const data={players:[{p:{nameKo:'Name',aliasesKo:['Alias']},goals:1,apps:3},{p:{nameKo:'B'},apps:3,goals:0}],
+  ours:[{homeEn:club,awayEn:'A',homeScore:2,awayScore:0,kickoffDate:'2026-08-01'}]};
+ const b=c.historyBook(data,old);
+ assert.equal(b.rows.length,4);assert.equal(b.goals.length,2);assert.equal(b.goals[0].goals,2);
+ assert.equal(b.apps.length,2);assert.equal(b.runs[0].length,2);assert.equal(b.forfeits,1);assert.equal(b.big.length,2);
+ assert.equal(data.players[0].goals,1);
+});
+test('editorial week uses the latest non-empty KST week, tied attacks, scoreless draws and pre-day upsets',()=>{
+ const c=recordContext();
+ const game=(date,a,b,x,y,forfeit=false)=>({kind:'league',kickoffDate:'2026-12-'+date,homeEn:a,awayEn:b,homeScore:x,awayScore:y,forfeit});
+ const all=[game('08','A','B',3,0),game('09','A','D',3,0,true),game('16','B','A',2,0),
+  game('17','C','D',2,0),game('18','E','F',0,0),game('21','A','D',3,0,true)];
+ const data={all,now:Date.parse('2026-12-27T14:00Z'),ranked:[{nameEn:'B',pts:3}],race:{us:{pts:4}}};
+ const w=c.weekNumbers(data);
+ assert.equal(w.thisWeek,'2026-12-21');assert.equal(w.start,'2026-12-14');assert.equal(w.total,4);
+ assert.equal(w.leaders.length,2);assert.equal(w.shutouts.length,4);assert.equal(w.surprises.length,1);
+ assert.equal(w.surprises[0].gap,6);assert.equal(w.surprises[0].winner,'B');
+ const [r]=c.rivalForm(data);assert.equal(r.recent.n,2);assert.equal(r.recent.pts,3);assert.equal(r.previous,null);
+ assert.equal(c.weekNumbers({...data,all:[]}).games.length,0);
+});

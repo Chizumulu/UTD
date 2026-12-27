@@ -373,14 +373,16 @@
   if(active)b.focus({preventScroll:true});
  }
  function renderFollowControls(){
+  window.UTDRecords?.hall($('utdClubBook'));
   const team=$('tiSwitchName')?.dataset.en;
   followControl($('utdFanTeam'),team&&leagueData.some(t=>t.nameEn===team)?teamKey(team):null,'club');
   const hero=$('playerProfileView')?.querySelector('.dpp-hero');
   if(hero&&currentView==='player'){
-   const p=findProfilePlayer(desktopPlayerIdentifier)?.player;
+   const context=findProfilePlayer(desktopPlayerIdentifier),p=context?.player;
    let mount=$('utdFanPlayer');
    if(!mount){mount=node('div','uf-follow-host');mount.id='utdFanPlayer';hero.after(mount);}
    followControl(mount,p&&rosterKey(p),'player');
+   if(desktopPlayerSeason!=='25/26')window.UTDRecords?.profile(mount,context?.id);
   }
   const s=topScorersData.find(p=>p.key===currentPlayerModalKey);
   followControl($('utdFanScorer'),s&&scorerKey(s),'player');

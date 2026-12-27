@@ -113,6 +113,8 @@ async function navigate(page,view,mobile){
    if(await page.evaluate(()=>window.UTD_CHITEKO_PUBLIC_FEED_ENABLED===true&&!window.UTD_CHITEKO_NEWS_FEED)){
     await visible(page,'#chitekoNewsView .ur-desk [data-record="race"]');
     await visible(page,'#chitekoNewsView .ur-week > summary');
+    await visible(page,'#chitekoNewsView .ur-local > summary');
+    assert.equal(await page.locator('#chitekoNewsView .ur-column').count(),5);
     assert.equal(await page.locator('#chitekoNewsView .ur-desk').count(),1);
    }
    await page.locator('#chitekoReportTab').click({timeout:10000});
@@ -1350,6 +1352,31 @@ try{
     await png.saveAs(join(out,'chiteko-year-'+width+'.png'));
     await box.locator('.ur-year-content').screenshot({path:join(out,'year-page-'+width+'.png'),animations:'disabled'});
    }
+   assert.equal(await box.locator('details.ur-column').count(),5);
+   for(const id of ['rivals','numbers','local','moments','timeline']){
+    const panel=root+' .ur-'+id;
+    await clickPastNewsNotice(p,panel+' > summary');
+    await visible(p,panel+' .ur-list .ur-row');
+    assert.equal(await p.locator(panel).evaluate(el=>el.scrollWidth<=el.clientWidth+2),true);
+   }
+   assert.ok(await box.locator('.ur-local a[href^="https://www.facebook.com/"][rel~="noopener"]').count()>=2);
+   await visible(p,root+' .ur-local a[href^="#/match/"]');
+   await visible(p,root+' .ur-moments a[href^="#/player/"]');
+   await visible(p,root+' .ur-timeline a[href="#/club/chizumulu-united-fc/about"]');
+   await box.locator('.ur-local').screenshot({path:join(out,'chiteko-local-'+width+'.png'),animations:'disabled'});
+   await actPastNewsNotice(p,()=>box.locator('.ur-moments .ur-sources a[href^="#/player/"]').first().click({timeout:5000}));
+   await visible(p,'#playerProfileView .ur-form > summary');
+   await clickPastNewsNotice(p,'.ur-form > summary');
+   assert.equal(await p.locator('.ur-form .ur-totals b').count(),4);
+   assert.equal(await p.locator('.ur-form a.ur-row').count(),5);
+   await p.locator('.ur-form').screenshot({path:join(out,'player-form-'+width+'.png'),animations:'disabled'});
+   await p.evaluate(()=>{location.hash='#/club/chizumulu-united-fc';});
+   await visible(p,'#utdClubBook summary');
+   await clickPastNewsNotice(p,'#utdClubBook summary');
+   await visible(p,'#utdClubBook a[href^="#/player/"]');
+   await visible(p,'#utdClubBook a[href="#/archive/clubs"]');
+   await p.locator('#utdClubBook').screenshot({path:join(out,'club-book-'+width+'.png'),animations:'disabled'});
+   await news();
    for(const [kind,view] of [['race','leagueRank'],['near','player'],['fixture','match']]){
     const target=root+' [data-record="'+kind+'"]';
     if(kind!=='race'&&!await p.locator(target).count())continue;
