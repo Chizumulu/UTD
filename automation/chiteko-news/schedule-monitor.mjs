@@ -5,7 +5,7 @@ const runs='workflows/chiteko-news-production.yml/runs?branch=main&per_page=20&e
 const recentMs=30*60000;
 
 export async function inspectPublicationSchedule({
- token,fetcher=fetch,now=Date.now(),workerEnabled=false,externalEnabled=process.env.CHITEKO_EXTERNAL_TICK_ENABLED==='true'
+ token,fetcher=fetch,now=Date.now(),workerEnabled=false,includeAutomaticScans=false,externalEnabled=process.env.CHITEKO_EXTERNAL_TICK_ENABLED==='true'
 }={}){
  const read=async(path)=>{
   const response=await fetcher(api+path,{headers:{accept:'application/vnd.github+json',authorization:'Bearer '+token},
@@ -36,6 +36,25 @@ export async function inspectPublicationSchedule({
    }
    primary={...primary,worker:'no-recent-completion'};
   }catch{primary={...primary,worker:'unavailable'};}
+ }
+ // Only the independent monitor uses this evidence. Receipt reconciliation,
+ // skipped jobs and manual dispatches do not establish a fresh scan.
+ if(includeAutomaticScans && primary.status==='delayed'){
+  try{
+   const rows=(await read(runs+'workflow_run'))?.workflow_runs;
+   if(!Array.isArray(rows))throw Error('Missing automatic runs');
+   const candidates=rows.filter(r=>r.event==='workflow_run'&&r.head_branch==='main'&&
+    r.status==='completed'&&r.conclusion==='success'&&Number.isSafeInteger(r.id)&&r.id>0&&
+    Date.parse(r.created_at)<=Date.parse(r.updated_at)&&Date.parse(r.updated_at)<=now&&
+    now-Date.parse(r.created_at)<recentMs).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at));
+   for(const run of candidates.slice(0,4)){
+    const jobs=(await read('runs/'+run.id+'/jobs'))?.jobs;
+    if(jobs?.some(job=>job.name==='publish'&&job.conclusion==='success'&&
+      job.steps?.some(s=>s.name==='Confirm automatic full scan completed'&&s.conclusion==='success'))){
+     return {...primary,primary:primary.status,status:'recent',automatic:'recent',lastVerifiedAutomaticCompletion:run.updated_at};
+    }
+   }
+  }catch{primary={...primary,automatic:'unavailable'};}
  }
  if(!externalEnabled)return primary;
  const result={...primary,primary:primary.status};

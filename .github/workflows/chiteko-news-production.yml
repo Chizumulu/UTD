@@ -107,6 +107,9 @@ jobs:
           CHITEKO_EXTERNAL_TICK_ENABLED: ${{ vars.CHITEKO_EXTERNAL_TICK_ENABLED }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node automation/chiteko-news/run-production.mjs
+      - name: Confirm automatic full scan completed
+        if: github.event_name == 'workflow_run' && steps.publication.outputs.full_scan == 'true'
+        run: node -e "console.log('Automatic full scan completed')"
       - name: Confirm Worker publication cycle completed
         if: github.event_name == 'repository_dispatch' && steps.publication.outputs.cycle_complete == 'true'
         run: node -e "console.log('Worker publication cycle completed')"
