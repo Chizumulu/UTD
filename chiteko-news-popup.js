@@ -179,6 +179,91 @@ function stamp(v,lang){
  const parts=stampFormatters.get(lang).formatToParts(new Date(v));
  const m=Object.fromEntries(parts.map(p=>[p.type,p.value]));return m.year+'.'+m.month+'.'+m.day+' '+m.hour+':'+m.minute+' '+(lang==='ko'?'KST':'CAT');
 }
+// Keep the published text intact for search, links and historical snapshots.
+function localClocks(utc,lang){
+ const korea=stamp(utc,'ko'),malawi=stamp(utc,'en');
+ if(!korea||!malawi)return '';
+ const [kd,kt]=korea.split(' '),[md,mt]=malawi.split(' ');
+ const same=kd===md;
+ if(lang==='ko')return kd+' · 한국 '+kt+' · 말라위 '+(same?'':md+' ')+mt;
+ return md+' · '+mt+' CAT · '+(same?'':kd+' ')+kt+' KST';
+}
+
+function fixtureLine(line,lang){
+ const ko=lang==='ko';
+ const parts=line.split(' · ');
+ const title=parts.shift(),sentence=parts.pop()||'';
+ const date=parts.at(-1);
+ const dated=/^\d{4}-\d{2}-\d{2}$/.test(date);
+ if(dated)parts.pop();
+ const pairing=title.match(ko?/^([^·]+)·([^·]+?)( 맞대결 일정 안내|전 연기 확인)$/:/^(.+?) vs (.+?)( fixture update| postponed)$/);
+ if(!pairing||!sentence.includes(pairing[1])||!sentence.includes(pairing[2]))return null;
+ const teams=pairing[1]+' vs '+pairing[2];
+ if(!dated){
+  const clock=sentence.match(/(\d{2}:\d{2}) CAT(?: 맞붙을 예정이다)?\.$/);
+  return clock?{teams,group:parts.join(' · '),time:(ko?'날짜 미정 · 말라위 ':'Date TBD · ')+clock[1]+(ko?'':' CAT')}:null;
+ }
+ if(/연기|postponed/.test(pairing[3]) && /경기가 연기됐다\.$|has been postponed\.$/.test(sentence)){
+  return {teams,group:parts.join(' · '),time:ko?'연기 · 기존 '+date:'Postponed · originally '+date};
+ }
+ const info=sentence.match(ko?/(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) CAT(?: (.+)에서)? 맞붙을 예정이다\.$/:
+  /are due to meet on (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) CAT(?: at (.+))?\.$/);
+ if(!info){
+  const venue=sentence.match(ko?/(\d{4}-\d{2}-\d{2}) (.+)에서 맞붙을 예정이다\.$/:/meet on (\d{4}-\d{2}-\d{2}) at (.+)\.$/);
+  return venue&&venue[1]===date?{teams,group:parts.concat(venue[2]).join(' · '),time:date+(ko?' · 시간 미정':' · Time TBD')}:null;
+ }
+ if(info[1]!==date)return null;
+ const ms=Date.parse(date+'T'+info[2]+':00+02:00');
+ if(!Number.isFinite(ms))return null;
+ const time=localClocks(new Date(ms).toISOString(),lang);
+ return {teams,group:parts.concat(info[3]||[]).join(' · '),time};
+}
+export function articleLines(a,lang){
+ const copy=a[lang],ko=lang==='ko';
+ if(a.type==='schedule-roundup'){
+  return copy.paragraphs.flatMap(p=>p.split(' / ').map(line=>fixtureLine(line,lang)||line));
+ }
+ if(a.type==='video'&&isTime(a.videoUploadedAt)){
+  const source=ko?(a.headlineOriginal?.subtitle??copy.subtitle):copy.subtitle;
+  return copy.paragraphs.flatMap(p=>{
+   if(p==='치주물루 구단 채널에 새 공개 영상이 확인됐다.'||p==='A new public upload has been identified on the club channel.')return [];
+   if(p===(ko?'영상 제목: ':'Video title: ')+source && (copy.title.includes(source)||copy.subtitle.includes(source)))return [];
+   if(p===(ko?'영상 업로드 시각(UTC): ':'Video upload time (UTC): ')+a.videoUploadedAt)
+    return [{teams:ko?'영상 업로드':'Video uploaded',time:localClocks(a.videoUploadedAt,lang),utc:a.videoUploadedAt}];
+   return [p];
+  });
+ }
+ if(!ko||!['weekly-report','schedule','result'].includes(a.type))return copy.paragraphs;
+ return copy.paragraphs.map(p=>p
+  .replace(/^득점 기록에서는 (.+)의 활약이 확인됐다\.$/,(_,scorers)=>{
+   const single=scorers.match(/^([^,]+)의 ([^,()]+)\((\d+)골\)$/);
+   if(!single)return '주요 득점 선수 · '+scorers;
+   const [,club,name,goals]=single;
+   return name+'('+club+') · '+goals+'골';
+  })
+  .replace(/(\d+)-(\d+) 승리를 배정받았다\(몰수\)\./g,'$1–$2 몰수승을 거뒀다.')
+  .replace(/같은 대회에서 두 팀이 앞서 맞붙은 날은 ([\d-]+)이다\. 당시 스코어는 ([^.]+?) 기준 (\d+)-(\d+)였다\./,
+   (_,date,team,h,v)=>{
+    const [year,month,day]=date.split('-');
+    const when=year+'년 '+Number(month)+'월 '+Number(day)+'일';
+    if(h===v)return when+' 맞대결은 '+h+'–'+v+' 무승부로 끝났다.';
+    const code=team.charCodeAt(team.length-1)-0xac00;
+    const subject=team+(code>=0&&code<11172&&code%28?'이':'가');
+    const score=h+'–'+v+(/[036]$/.test(v)?'으로':'로');
+    return when+' 맞대결에서는 '+subject+' '+score+(Number(h)>Number(v)?' 이겼다.':' 졌다.');
+   })
+  .replace(/순위표에서 ([^.]+?)의 자리는 (\d+)위다\./,'$1의 리그 순위는 $2위다.')
+  .replace(/아직 확인되지 않은 결과는 (\d+)경기다\./,'$1경기는 결과를 기다리고 있다.')
+  .replace(/몰수 처리된 (\d+)경기는 공식 결과에 포함했다\. 라운드의 실제 득점 집계에서는 이 경기들을 제외했다\./,'몰수 $1경기는 공식 결과에 포함하고 주차별 득점에서는 뺐다.'));
+}
+function factRow(fact){
+ const row=newsText('p','ctn-paragraph ux-news-row');
+ if(fact.group)row.append(newsText('small','',fact.group));
+ const when=newsText(fact.utc?'time':'span','',fact.time);
+ if(fact.utc)when.dateTime=fact.utc;
+ row.append(newsText('strong','',fact.teams),when);
+ return row;
+}
 export function chitekoStories(rows){
  const seen=new Set();
  return (Array.isArray(rows)?rows:[]).filter(a=>valid(a)&&!seen.has(a.id)&&seen.add(a.id));
@@ -614,7 +699,7 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   const t=NEWS_LABELS[lang],copy=a[lang],video=chitekoVideoMedia(a);
   const el=newsText('article','ctn-story'+(hero?' ctn-hero':'')+(video?' ctn-video-story':''));
   el.append(visual(a,hero,video));const body=newsText('div','ctn-story-body');body.append(tags(a),newsText(hero?'h3':'h4','ctn-story-title',copy.title),newsText('p','ctn-subtitle',copy.subtitle),meta(a));
-  if(hero)body.append(newsText('p','ctn-excerpt',copy.paragraphs[0]||''));
+  if(hero&&!['video','schedule-roundup'].includes(a.type))body.append(newsText('p','ctn-excerpt',articleLines(a,lang)[0]||''));
   body.append(newsButton('ctn-read',t.detail,()=>onOpen(a.id)));el.append(body);return el;
  }
  function popupRow(a,index,onOpen){
@@ -686,16 +771,28 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   const href=internalHref(match?.href);
   const title=newsText(headingTag,'ctn-detail-title');title.tabIndex=-1;
   const coachInTitle=appendCoachMentions(title,a[lang].title,href);
-  const subtitle=newsText('p','ctn-subtitle');appendCoachMentions(subtitle,a[lang].subtitle);
+  const postponed=a.type==='schedule'&&/연기/.test(a.ko.title)&&/postponed/i.test(a.en.title);
+  const deck=a[lang].subtitle;
+  const subtitle=newsText('p','ctn-subtitle');
+  appendCoachMentions(subtitle,postponed?deck.replace(/\d{4}-\d{2}-\d{2}$/,date=>(lang==='ko'?'기존 일정 ':'Originally ')+date):deck);
+  if(a.type==='schedule-roundup'&&/^\d+경기 일정$/.test(deck)&&a[lang].title.includes(deck))subtitle.hidden=true;
   const video=chitekoVideoMedia(a);
   d.append(tags(a),title,subtitle,meta(a),detailVisual(a,video));
   if(href&&coachInTitle)d.append(newsContentLink('a','ctn-inline-link ctn-article-match-link',lang==='ko'?'경기센터 →':'Match center →',href));
-  for(const p of a[lang].paragraphs){
+  const lines=articleLines(a,lang);
+  let target=d;
+  for(const [i,p] of lines.entries()){
+   if(i===1&&a.type==='schedule'&&lines.length>2){
+    target=newsText('details','ux-fold');
+    target.append(newsText('summary','',lang==='ko'?'맞대결과 시즌 기록':'Past meetings and season stats'));
+    d.append(target);
+   }
+   if(typeof p!=='string'){target.append(factRow(p));continue;}
    const block=a.type==='column'&&p.startsWith('[')&&columnBlock(p);
    if(block){d.append(block);continue;}
    const paragraph=newsText('p','ctn-paragraph');
    appendArticleParagraph(paragraph,p,match);
-   d.append(paragraph);
+   target.append(paragraph);
   }
   if(a.competition==='league' && a[lang].paragraphs.some(p=>/%/.test(p)&&/승격|promotion/i.test(p))){
    d.append(newsText('p','ctn-subtitle',lang==='ko'

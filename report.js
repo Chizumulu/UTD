@@ -649,7 +649,7 @@ function findWatchFixture(pred) {
       const rivalTeam = rankedAll.find(t => t.nameEn === rival.nameEn) || null;
       const myTeam = rankedAll.find(t => t.nameEn === REPORT_TEAM_EN) || null;
       const gap = rivalTeam && myTeam ? Math.abs((rivalTeam.pts || 0) - (myTeam.pts || 0)) : null;
-      return { match, isAbove: rival.isAbove, rivalNameKo: rivalTeam ? rivalTeam.nameKo : rival.nameEn, rivalNameEn: rival.nameEn, gap };
+      return { match, isAbove: rival.isAbove, rivalNameKo: rivalTeam ? rivalTeam.nameKo : rival.nameEn, rivalNameEn: rival.nameEn, gap, points: myTeam?.pts, gamesApart: myTeam && rivalTeam ? myTeam.played - rivalTeam.played : 0 };
     }
   }
   return null;

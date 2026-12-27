@@ -546,6 +546,8 @@ try{
      await clickPastNewsNotice(archive,archiveNav('clubs'));
      await visible(archive,'#archiveClubsPane');
      await archive.waitForFunction(()=>location.hash.includes('archive/clubs'));
+     await visible(archive,'#archiveClubBody .ux-archive .ux-season-bar');
+     assert.equal(await archive.locator('#archiveClubBody .ux-archive-grid .ux-stat').count(),6);
      await archive.goBack();
      await visible(archive,'#archiveWeeklyPane');
      await archive.goForward();
@@ -1334,13 +1336,17 @@ try{
    };
    const club='club/chizumulu-united-fc';
    await visit('news/report','#reportView .ux-week');
-   assert.doesNotMatch(await p.locator('#reportView').innerText(),/이\(가\)|은\(는\)/);
+   assert.doesNotMatch(await p.locator('#reportView').innerText(),/이\(가\)|은\(는\)|현재 0점인 승점 차/);
    await p.locator('#reportView .report-card-result details').first().evaluate(d=>d.open=true);
    await visible(p,'#reportView .report-paragraph');
    await visit(club,'#teamInfoHalfReviewTab .ux-half');
    await visible(p,'.ti-ha-split-card .ux-venue');
    await visit(club+'/analysis','#teamInfoAnalysisTab .ux-overview');
    assert.equal(await p.locator('#teamInfoAnalysisTab details.ux-panel').count(),6);
+   await p.locator('.ta-nav-chip[data-target="taSecPlayers"]').evaluate(b=>b.click());
+   await visible(p,'#taSecPlayers[open] #taPlayerCompare .ux-fold summary');
+   await p.locator('#taPlayerCompare .ux-fold').evaluate(el=>el.open=true);
+   await visible(p,'#taPlayerCompare .ta-caution');
    await p.locator('.ta-nav-chip[data-target="taSecLineup"]').evaluate(b=>b.click());
    await visible(p,'#taSecLineup[open] .ux-pair');
    const chips=p.locator('#teamInfoImpactCard button.ti-impact-chip');
@@ -1356,6 +1362,16 @@ try{
    for(const card of await p.locator('#dpp-panel-season .ux-player').all()){
     assert.equal(await card.evaluate(n=>n.scrollWidth<=n.clientWidth+2),true);
    }
+   await visit('venues','#venueModeBtnTravel');
+   await p.locator('#venueModeBtnTravel').evaluate(el=>el.click());
+   await visible(p,'#travelImpactWrap .ux-miles .ux-mine');
+   assert.equal(await p.locator('#travelImpactWrap .ux-distance b').count(),3);
+   assert.doesNotMatch(await p.locator('#travelImpactWrap').innerText(),/은\(는\)|일정이 확정된 미개최|venue-matrix\.js/);
+   await p.locator('.ux-all-trips').evaluate(el=>el.open=true);
+   await visible(p,'#tiClubTable .ti-sort-btn');
+   assert.equal(await p.locator('#tiClubTable tbody tr').count(),await p.locator('.ux-miles li').count());
+   await p.locator('#tiClubTable .ti-sort-btn').first().evaluate(el=>el.click());
+   assert.equal(await p.locator('#tiClubTable thead th').first().getAttribute('aria-sort'),'ascending');
    await visit('predict/model','#aiTrackSummary .ai-track-chip-val');
    assert.equal(await p.locator('#aiTrackSummary .ux-meter').count(),2);
    const details=p.locator('#aiTrackDetails');
@@ -2471,9 +2487,16 @@ try{
       const venue=next?.venueKo||fallback?.venueKo||next?.venueEn||fallback?.venueEn||'';
       const meta=card.querySelector('.utd-cup-meta'),rows=[...meta.querySelectorAll('.utd-cup-meta-text')];
       const rect=e=>e.getBoundingClientRect();
-      return {cup:cup.id,date:rows[0].textContent,venue:rows[1].textContent,expectedVenue:venue,expectedDate:next?.kickoffDate||'',type:card.querySelector('.utd-cup-venue-type')?.textContent||'',expectedType:next?.venueType||'',fits:rect(meta).top>=rect(card.querySelector('.nmc-pc-next')).bottom-1&&rect(meta).bottom<=rect(card.querySelector('.utd-cup-details')).top+1&&rows.every(row=>rect(row).bottom<=rect(card.querySelector('.utd-cup-details')).top+1)};
+      return {cup:cup.id,date:rows[0].textContent,venue:rows[1]?.textContent,compact:fallback?.drawPending&&!fallback?.postponed&&!next&&(!venue||/^(TBD|TBC|미정)$/i.test(venue.trim())),fields:rows.length,pills:card.querySelectorAll('.nmc-dday.is-tbd').length,expectedVenue:venue,expectedDate:next?.kickoffDate||'',type:card.querySelector('.utd-cup-venue-type')?.textContent||'',expectedType:next?.venueType||'',fits:rect(meta).top>=rect(card.querySelector('.nmc-pc-next')).bottom-1&&rect(meta).bottom<=rect(card.querySelector('.utd-cup-details')).top+1&&rows.every(row=>rect(row).bottom<=rect(card.querySelector('.utd-cup-details')).top+1)};
      }));
      for(const m of metadata){
+      if(m.compact){
+       assert.equal(m.fields,1);
+       assert.equal(m.date,lang==='ko'?'일정과 구장 발표 대기':'Date and venue to follow');
+       assert.equal(m.pills,0);
+       assert.ok(m.fits,'clipped combined date and venue');
+       continue;
+      }
       assert.ok(m.date&&m.venue&&m.fits,'missing or clipped metadata '+JSON.stringify(m));
       if(!m.expectedDate)assert.equal(m.date,lang==='ko'?'경기 일정 미정':'Date TBD');
       else assert.match(m.date,/\d+\.\d+\(/);
@@ -3066,6 +3089,8 @@ try{
    await visible(p,'#teamCompareBody button');
    await p.locator('#teamCompareBody button').first().click();
    await visible(p,'#teamCompareBody .tc-card');
+   await visible(p,'#teamCompareBody .ux-duel');
+   assert.ok(await p.locator('#teamCompareBody .ux-duel').first().evaluate(el=>el.offsetHeight>25 && el.scrollWidth<=el.clientWidth+2));
    assert.equal(teams,2);assert.equal(matches,0);
    const a=await p.locator('#tcSelectA').inputValue(),b=await p.locator('#tcSelectB').inputValue();
    await p.locator('#tcSwapBtn').click();
@@ -3226,6 +3251,10 @@ try{
     assert.equal(requests,direct?1:2);
     const title=await p.locator('#seasonCompareCard .stats-title').textContent();
     assert.match(title,direct?/Season Comparison/:/두 시즌 리그 비교/);
+    assert.equal(await p.locator('#seasonCompareCard .ux-metric').count(),2);
+    await p.locator('#seasonCompareCard .ux-fold').evaluate(el=>el.open=true);
+    await visible(p,'#seasonCompareCard .sc-row');
+    assert.doesNotMatch(await p.locator('#luckChangeCard').innerText(),/운 \/경기|LUCK \/G/);
     const more=p.locator('#prevCompareBoards .more-link');
     if(await more.count()){
      await more.click();

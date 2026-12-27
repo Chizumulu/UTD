@@ -327,6 +327,92 @@ body :is(.ux-player,#teamInfoImpactCard,.ai-track-section) .ux-caption{
  .ux-split .ux-line b{font-size:14px}
  #aiTrackSurprise .ai-track-table :is(th,td){font-size:12px;padding:9px 3px}
 }
+/* Club, comparison, forecast and editorial surfaces. Keep the shared tables unchanged. */
+#teamCompareView .predict-intro,#venueModeTravel .predict-intro{
+ background:none;box-shadow:none;color:var(--ux-muted);padding:4px 3px 12px;font-weight:550;font-size:14px;line-height:1.55;margin:0
+}
+#travelImpactWrap .scatter-card,#seasonCompareCard .scatter-card,#luckChangeCard .scatter-card,
+#teamCompareBody .tc-card,body .cup-match-prediction.ux-cup-forecast{
+ background:var(--ux-surface);border:1px solid var(--ux-rule);border-radius:20px;box-shadow:var(--ux-shadow);
+ min-width:0;box-sizing:border-box;color:var(--ux-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+#travelImpactWrap .stats-title,#seasonCompareCard .stats-title,#luckChangeCard .stats-title,
+#teamCompareBody .tc-card-title{
+ background:none;color:var(--ux-ink);font-size:17px;line-height:1.4;font-weight:750;letter-spacing:-.03em;text-align:start;justify-content:flex-start
+}
+#travelImpactWrap .stats-title,#seasonCompareCard .stats-title,#luckChangeCard .stats-title{padding:18px 16px 6px;border:0}
+#travelImpactWrap .ti-card{padding:0}
+#travelImpactWrap .ti-body{padding:10px 16px 18px}
+#travelImpactWrap .ti-verdict{background:var(--ux-tint);color:var(--ux-blue);border-radius:12px;line-height:1.55}
+.ux-distance{gap:6px}
+.ux-distance .ux-stat{min-width:0;padding:12px 2px}
+.ux-distance .ux-stat b{font-size:clamp(15px,2vw,21px)}
+.ux-distance .ux-stat small{font-size:11px;font-weight:550}
+.ux-travel-title{font-size:15px;line-height:1.5;font-weight:750;margin:4px 0 12px}
+.ux-travel-title small,.ux-archive h3 small{font-size:12px;color:var(--ux-muted);font-weight:550}
+.ux-distance+.ux-travel-title{margin-top:22px}
+.ux-miles{padding:0;margin:0;list-style:none}
+.ux-miles li{display:grid;grid-template-columns:minmax(0,32%) minmax(0,1fr) 64px;gap:10px;align-items:center;padding:10px 7px;border-radius:10px;color:var(--ux-ink);font-size:13px;line-height:1.4;word-break:keep-all}
+.ux-miles li b{text-align:end}
+.ux-miles .ux-mine{background:var(--ux-tint);color:var(--ux-blue);font-weight:750}
+.ux-miles i,.ux-baseline i{display:block;height:7px;background:var(--ux-rule);border-radius:8px}
+.ux-miles i i,.ux-baseline i i{background:var(--ux-other)}
+.ux-miles .ux-mine i i,.ux-baseline:last-child i i{background:var(--ux-bar)}
+#travelImpactWrap .ti-foot,#travelImpactWrap .ti-note{font-size:12px;line-height:1.6;color:var(--ux-muted);word-break:keep-all}
+#teamCompareBody .ux-duel{display:grid;grid-template-columns:minmax(0,1fr) minmax(65px,30%) minmax(0,1fr);align-items:center;gap:10px;text-align:center;font-size:12px;color:var(--ux-muted);padding:9px 0;line-height:1.35}
+#teamCompareBody .ux-side{gap:4px}
+#teamCompareBody .ux-side:first-child{text-align:left}
+#teamCompareBody .ux-side b{font-size:16px;color:var(--ux-ink)}
+#teamCompareBody .ux-side i i{background:var(--ux-other)}
+#teamCompareBody .ux-best b{color:var(--ux-blue);font-weight:800}
+#teamCompareBody .ux-best i i{background:var(--ux-bar)}
+.ux-match-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:var(--ux-soft);border-radius:14px;font-size:13px;color:var(--ux-muted);text-align:center;margin-top:16px;padding:14px 8px;line-height:1.55}
+.ux-match-split strong{grid-column:1/-1;color:var(--ux-blue)}
+.ux-match-split b{display:block;font-size:clamp(15px,2vw,18px);color:var(--ux-ink)}
+#seasonCompareCard .sc-verdict{background:none;font-size:14px;text-align:start;color:var(--ux-muted);padding:4px 0 12px}
+.ux-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:10px}
+.ux-metric{background:var(--ux-soft);padding:16px;border-radius:15px;text-align:start}
+.ux-metric h3{margin:0 0 8px;font-size:14px;color:var(--ux-muted)}
+.ux-metric b{font-size:25px;margin-right:10px}
+.ux-metric b+span,.ux-confidence,#utdForecastChange .ux-steady{display:inline-block;border-radius:9px;padding:5px 9px;background:var(--ux-tint);color:var(--ux-blue);font-size:13px;font-weight:700}
+.ux-baseline{display:grid;grid-template-columns:auto 1fr 46px;gap:10px;align-items:center;font-size:13px;color:var(--ux-muted);margin-top:10px;text-align:end}
+#luckChangeCard .luck-table th{white-space:normal;overflow-wrap:anywhere}
+#luckChangeCard .luck-table :is(th,td){padding:11px 5px}
+#luckChangeCard .luck-body .ux-caption{margin:0 0 10px}
+#luckChangeCard .luck-table .my-team td{background:var(--ux-tint)}
+#archiveClubBody .ux-archive-head{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ux-archive h3{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+.ux-season-bar{display:flex;gap:2px;border-radius:12px;overflow:hidden;margin:16px 0 9px;height:9px}
+.ux-season-bar i{background:var(--ux-bar)}
+.ux-season-bar i:nth-child(2){background:var(--ux-other)}
+.ux-season-bar i:last-child{background:#ed7779}
+.ux-outcomes{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ux-muted);margin-bottom:14px}
+.ux-archive-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ux-archive .archive-club-cur-cell{margin-top:14px}
+#squadMoves .ux-undated li{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+#squadMoves .ux-undated li>:last-child{grid-row:1;grid-column:2;text-align:end;overflow-wrap:anywhere}
+#squadMoves .ux-caption{margin:16px 0 6px}
+#teamInfoAnalysisTab .ux-fold .ta-note{margin-top:6px;line-height:1.65}
+body .ux-cup-forecast .cup-prediction-scenario{border:0;padding:4px 0;background:transparent;line-height:1.5}
+body .ux-cup-forecast .mc-ai-prob-label{white-space:normal;min-width:0;color:var(--ux-muted);font-size:12px;overflow-wrap:anywhere}
+body .ux-cup-forecast .mc-ai-prob-label b{display:block;font-size:17px;color:var(--ux-ink)}
+.ux-advance{margin:16px 0 12px;border-radius:14px;background:var(--ux-tint);padding:14px 10px}
+.ux-advance strong{display:block;color:var(--ux-blue);font-size:15px;margin-bottom:9px}
+.ux-confidence{background:var(--ux-soft);color:var(--ux-ink)}
+#utdForecastChange.ux-unchanged .ufc-detail{margin-top:8px}
+.ctn-detail .ux-news-row{display:grid;gap:4px;line-height:1.55;border-radius:14px;background:var(--ux-soft);padding:15px 17px;margin:10px 0;text-align:left;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ux-news-row small{color:var(--ux-muted);font-size:12px}
+.ux-news-row strong{font-size:16px;color:var(--ux-ink);word-break:keep-all}
+.ctn-detail .ux-news-row :is(span,time){color:var(--ux-blue);font-weight:600;font-size:14px}
+@media(max-width:540px){
+ .ux-distance .ux-stat small{display:block}
+ #luckChangeCard .luck-table{table-layout:fixed;min-width:0}
+ #luckChangeCard .luck-table th:first-child{width:31%}
+ #luckChangeCard .luck-table :is(th,td){padding:10px 2px;font-size:12px}
+ #luckChangeCard .luck-table td.luck-team{gap:4px;overflow-wrap:anywhere}
+ .ctn-detail .ux-news-row{padding:13px}
+ .ctn-detail .ux-news-row :is(span,time){font-size:13px}
+}
 </style>
 <style id="utdRecordStyles">
 /* Isolated from the article, automatic popup and editorial grids. */
@@ -2780,7 +2866,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
   <div id="venueModeTravel" role="tabpanel" style="display:none;">
     <div class="predict-intro">
-      <span class="lbl" data-en="How far each club travels for away matches, and whether distance affects results. Distances are one-way road routes (plus the boat leg for Chizumulu matches)." data-ko="구단별 원정 이동거리와, 거리가 성적에 영향을 주는지 살펴봐요. 거리는 편도 도로 경로 기준이며, 치주물루가 낀 경기는 뱃길을 더했어요.">구단별 원정 이동거리와, 거리가 성적에 영향을 주는지 살펴봐요. 거리는 편도 도로 경로 기준이며, 치주물루가 낀 경기는 뱃길을 더했어요.</span>
+      <span class="lbl" data-en="One-way distances include the boat trip for Chizumulu matches." data-ko="편도 기준이에요. 치유 경기는 배로 이동하는 거리도 포함해요.">편도 기준이에요. 치유 경기는 배로 이동하는 거리도 포함해요.</span>
     </div>
     <div id="travelImpactWrap"></div>
   </div>
@@ -2788,7 +2874,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
 <div id="teamCompareView" style="display:none;">
   <div class="predict-intro">
-    <span class="lbl" data-en="Pick any two teams to compare goals, home/away splits, recent form and head-to-head records." data-ko="아무 두 팀이나 골라 득실, 홈/원정 성적, 최근 폼, 상대전적을 한눈에 비교해 보세요.">아무 두 팀이나 골라 득실, 홈/원정 성적, 최근 폼, 상대전적을 한눈에 비교해 보세요.</span>
+    <span class="lbl" data-en="Choose two teams to compare." data-ko="비교할 두 팀을 골라주세요.">비교할 두 팀을 골라주세요.</span>
   </div>
   <div class="tc-picker">
     <label class="tc-picker-side">
@@ -3486,7 +3572,12 @@ document.addEventListener('DOMContentLoaded',function () {
   panel.setAttribute('aria-labelledby',heading.id);
   const updates=Array.isArray(change.updates)?change.updates:[];
   const count=Number.isFinite(change.count)?change.count:updates.length,removed=Number.isFinite(change.removed)?change.removed:0;
-  head.append(heading,make('span','ufc-count',tr('데이터 변경 '+count+'건'+(removed?' · 삭제 '+removed+'건':''),count+' updates'+(removed?' · '+removed+' removed':''))));
+   const unchanged=diff===0 && leagueProbabilityText(change.before,lang()==='ko')===leagueProbabilityText(change.after,lang()==='ko')
+     && change.rankBefore===change.rankAfter && change.ptsBefore===change.ptsAfter;
+   panel.classList.toggle('ux-unchanged',unchanged);
+   if(unchanged)heading.textContent=tr('승격 전망','Promotion outlook');
+   const updated=make('span','ufc-count',tr('변경 '+count+'건'+(removed?' · 삭제 '+removed+'건':''),count+' updates'+(removed?' · '+removed+' removed':'')));
+   head.append(heading,unchanged ? make('strong','ux-steady',leagueProbabilityText(change.after,lang()==='ko')+tr(' · 변동 없음',' · No change')) : updated);
   const odds=make('div','ufc-odds');
   odds.setAttribute('aria-label',tr('승격 확률 변화','Promotion chance change'));
   const arrow=make('span','ufc-arrow','→');arrow.setAttribute('aria-hidden','true');
@@ -3496,7 +3587,8 @@ document.addEventListener('DOMContentLoaded',function () {
   if([change.rankBefore,change.rankAfter].every(Number.isFinite))addStat(tr('현재 순위','Current rank'),change.rankBefore===change.rankAfter?tr(change.rankAfter+'위 유지','#'+change.rankAfter+' unchanged'):tr(change.rankBefore+'위 → '+change.rankAfter+'위','#'+change.rankBefore+' → #'+change.rankAfter));
   if([change.ptsBefore,change.ptsAfter].every(Number.isFinite))addStat(tr('현재 승점','Current points'),change.ptsBefore===change.ptsAfter?tr(change.ptsAfter+'점 유지',change.ptsAfter+' pts unchanged'):change.ptsBefore+' → '+change.ptsAfter);
   const details=make('details','ufc-detail');details.open=wasOpen;
-  details.append(make('summary','',tr('변경 경기 및 반영 기준 보기','View changed fixtures and methodology')));
+   details.append(make('summary','',tr('변경 경기와 계산 기준','Fixtures and methodology')));
+   if(unchanged)details.append(updated,stats);
   const list=make('ul','ufc-list');
   for(const e of updates){
    if(!e||typeof e!=='object')continue;
@@ -3515,9 +3607,9 @@ document.addEventListener('DOMContentLoaded',function () {
   }
   details.append(list);
   if(count>updates.length)details.append(make('p','ufc-more',tr('주요 '+updates.length+'건 표시 · 외 '+(count-updates.length)+'건','Showing '+updates.length+' key updates · '+(count-updates.length)+' more')));
-  const note=change.scheduleOnly?tr('일정 재편성만 반영했습니다. 최근 폼 반영 순서는 달라질 수 있으며 동일 대진의 난수 조건은 유지됩니다.','Schedule-only changes may alter recent-form order; unchanged fixtures retain their random streams.')+' ':'';
-  details.append(make('p','ufc-note',note+tr('변경된 입력 데이터이며, 경기별 확률 기여도는 별도 계산하지 않았습니다.','These are observed input changes, not calculated per-match causal contributions.')));
-  panel.replaceChildren(head,odds,...(stats.childElementCount?[stats]:[]),details);
+   const note=change.scheduleOnly?tr('일정만 바뀌었어요. 일정에 따라 최근 경기 순서가 달라질 수 있어요. ','Only the schedule changed. It can affect which matches count as recent. '):'';
+   details.append(make('p','ufc-note',note+tr('경기별로 확률이 얼마나 달라졌는지는 따로 계산하지 않아요.','The effect of each fixture is not calculated separately.')));
+   panel.replaceChildren(head,...(unchanged?[]:[odds,...(stats.childElementCount?[stats]:[])]),details);
  }
  function syncFollowing(){
   if(!globalThis.UTDFan?.followEntries)return;
@@ -3904,10 +3996,11 @@ document.addEventListener('DOMContentLoaded',function(){
   const vk=next?.venueKo||m?.venueKo||'',ve=next?.venueEn||m?.venueEn||'';
   const alias=typeof nextMatchVenueNamesKo!=='undefined'?nextMatchVenueNamesKo.get(venueKey(ve||vk)):'';
   let venue=ko()?(/[가-힣]/.test(vk)?vk:alias||vk||ve):ve||vk;
+  const awaitingDraw = m?.drawPending && !hasDate && !m.postponed && (!venue || /^(TBD|TBC|미정)$/i.test(venue.trim()));
   if(!venue||/^(TBD|TBC|미정)$/i.test(venue.trim()))venue=ko()?'구장 미정':'Venue TBD';
   const vt=next?.venueType||(m?cupMyVenueType(cup.id==='faCup2627',m,isMyTeamName(m.home,m.homeKo),cup.id):'unknown');
   const types={home:['홈','Home'],away:['원정','Away'],neutral:['중립','Neutral']};
-  return {date:dateText,venue,type:types[vt]?.[ko()?0:1]||''};
+  return {awaitingDraw,date:dateText,venue,type:types[vt]?.[ko()?0:1]||''};
  }
  function renderCupMeta(card,meta){
   let el=card.querySelector('.utd-cup-meta');
@@ -3915,7 +4008,8 @@ document.addEventListener('DOMContentLoaded',function(){
   const sig=JSON.stringify(meta);if(el.dataset.meta===sig)return;el.dataset.meta=sig;
   el.replaceChildren();
   const icons=['<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>','<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>'];
-  [meta.date,meta.venue].forEach((value,i)=>{
+  const fields=meta.awaitingDraw?[ko()?'일정과 구장 발표 대기':'Date and venue to follow']:[meta.date,meta.venue];
+  fields.forEach((value,i)=>{
    const row=document.createElement('div');row.className='utd-cup-meta-row';
    const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML=icons[i];
    const label=document.createElement('span');label.className='utd-cup-meta-text';label.textContent=value;label.title=value;

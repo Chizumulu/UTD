@@ -4683,13 +4683,15 @@
     const awayName = isKorean ? match.awayKo : match.awayEn;
     const kickoffTxt = (match.kickoffDate && match.kickoffTime) ? formatKickoff(match) : '';
 
-    const noteHtml = pickSentence(mulberry32(seedFromString(pred.roundKey + ':watch')), isAbove ? [
-      [`위 순위 ${koIGa(koShort(rivalNameKo))} 승점을 잃을 경우 현재 ${gap}점인 승점 차를 좁힐 수 있는 경기다.`,
-       `How ${rivalNameEn} (currently just above Chizumulu) fare here could shrink or stretch the current ${gap}-point gap.`]
-    ] : [
-      [`아래 순위 ${koIGa(koShort(rivalNameKo))} 승점을 쌓을 경우 현재 ${gap}점인 승점 차가 좁혀질 수 있어, 추격 흐름을 가늠할 수 있는 경기다.`,
-       `Whether ${rivalNameEn} (right behind Chizumulu) pick up points here will shape how tight the chase (currently ${gap} points) becomes.`]
-    ]);
+    const rival = koShort(rivalNameKo);
+    const diff = watch.gamesApart;
+    const gamesKo = diff ? ` ${koIGa(rival)} ${Math.abs(diff)}경기를 ${diff > 0 ? '덜' : '더'} 치렀어요.` : '';
+    const gamesEn = diff ? ` ${rivalNameEn} have played ${Math.abs(diff)} ${diff > 0 ? 'fewer' : 'more'} ${Math.abs(diff) === 1 ? 'game' : 'games'}.` : '';
+    const noteHtml = gap === 0
+      ? {ko: `치유와 ${rival} 모두 승점 ${watch.points}점이에요.${gamesKo}`,
+         en: `Chizumulu and ${rivalNameEn} are level on ${watch.points} points.${gamesEn}`}
+      : {ko: `${koIGa(rival)} 치유보다 승점 ${gap}점 ${isAbove ? '앞서 있어요.' : '뒤져 있어요.'}${gamesKo}`,
+         en: `${rivalNameEn} are ${gap} ${gap === 1 ? 'point' : 'points'} ${isAbove ? 'ahead of' : 'behind'} Chizumulu.${gamesEn}`};
 
     const home = getTeamCompareSnapshot(match.homeEn, match.homeKo);
     const away = getTeamCompareSnapshot(match.awayEn, match.awayKo);
@@ -4702,7 +4704,7 @@
         <div class="report-watch-title lbl" data-en="Also worth watching this round" data-ko="이번 주차 함께 주목할 경기">${isKorean ? '이번 주차 함께 주목할 경기' : 'Also worth watching this round'}</div>
         <div class="report-watch-match">${homeName} vs ${awayName}</div>
         ${kickoffTxt ? `<div class="report-kickoff">${kickoffTxt}</div>` : ''}
-        <p class="report-paragraph">${isKorean ? noteHtml.ko : noteHtml.en}</p>
+        <p class="report-paragraph">${escapeHtml(isKorean ? noteHtml.ko : noteHtml.en)}</p>
         ${aiHtml}
       </div>
     `;
@@ -7684,7 +7686,7 @@
       ? `<span class="nmc-opp">${esc(info.opp)}</span>`
       : `<span class="nmc-main">${esc(info.main)}</span>`;
     const pill = info.dday ? `<i class="nmc-sep">|</i><span class="nmc-dday">${esc(info.dday)}</span>`
-      : info.tbd ? `<i class="nmc-sep">|</i><span class="nmc-dday is-tbd">${info.postponed ? (isKorean ? '연기' : 'Postponed') : (isKorean ? '미정' : 'TBD')}</span>` : '';
+      : info.tbd && (!info.drawPending || info.postponed) ? `<i class="nmc-sep">|</i><span class="nmc-dday is-tbd">${info.postponed ? (isKorean ? '연기' : 'Postponed') : (isKorean ? '미정' : 'TBD')}</span>` : '';
     const id = esc(cup.id);
     return `<div class="nmc-pc-item${isKorean ? '' : ' nmc-en'}" data-cup="${id}" role="button" tabindex="0" title="${esc(isKorean ? cup.nameKo : cup.nameEn)}" onclick="nmcOpenCup('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();nmcOpenCup('${id}')}">
         <div class="nmc-pc-head">${logoHtml}<i class="nmc-sep">|</i><b>${esc(info.chip)}</b></div>
@@ -7744,7 +7746,7 @@
       <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${nmcMobileCupNameHtml(cup)}</span></div>
       <div class="nmc-body">
         <p class="nmc-stage" title="${esc(info.stage)}">${esc(info.stage.replace(/^(?:예선|Qual\.) · /, '').replace(/^Round (\d+)$/i, 'R$1'))}</p>
-        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}">${esc(nmcFixtureLabel(cup, cupState, info.opp && !info.pendingOpp && !info.drawPending))}</span>
+        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}">${esc(info.drawPending && cupState === 'date-pending' ? (ko ? '진출 확정' : 'Through') : nmcFixtureLabel(cup, cupState, info.opp && !info.pendingOpp && !info.drawPending))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}
         <div class="nmc-next nmc-next-fixture"><b>${nextInner}</b></div>
       </div>
@@ -7932,7 +7934,7 @@
       <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${nmcMobileCupNameHtml(cup)}</span></div>
       <div class="nmc-body">
         <p class="nmc-stage">${stageHtml}</p>
-        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}">${esc(nmcFixtureLabel(cup, cupState, opponent && !pendingOpponentHtml && !undatedNext?.m.drawPending))}</span>
+        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}">${esc(undatedNext?.m.drawPending && cupState === 'date-pending' ? (ko ? '진출 확정' : 'Through') : nmcFixtureLabel(cup, cupState, opponent && !pendingOpponentHtml && !undatedNext?.m.drawPending))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}${stageSubLine ? `<p class="nmc-stage-sub">${esc(stageSubLine)}</p>` : ''}
         <div class="nmc-next${opponent ? ' nmc-next-fixture' : ''}"><b>${pendingOpponentHtml || (opponent ? `<span class="nmc-vs">vs</span> ${opponentHtml}` : esc(nextMain))}</b>${nextSub ? `<small>${esc(nextSub)}</small>` : ''}</div>
       </div>
@@ -14156,6 +14158,8 @@
     const heading = document.createElement('h3');
     heading.textContent = isKorean ? '선수단 변동' : 'Squad changes';
     const list = document.createElement('ul');
+    const pending = document.createElement('ul');
+    pending.className = 'ux-undated';
     for (const move of entries) {
       const player = players.get(move.nameEn);
       const row = document.createElement('li');
@@ -14169,13 +14173,22 @@
       const detail = document.createElement('span');
       const club = isKorean ? move.clubKo || move.clubEn : move.clubEn || move.clubKo;
       detail.textContent = [labels[move.type][isKorean ? 'ko' : 'en'], club].filter(Boolean).join(' · ');
-      const date = document.createElement(move.date ? 'time' : 'span');
-      if (move.date) date.dateTime = move.date;
-      date.textContent = move.date || (isKorean ? '날짜 미기록' : 'Date unrecorded');
-      row.append(name, detail, date);
-      list.append(row);
+      row.append(name, detail);
+      if (move.date) {
+        const date = document.createElement('time');
+        date.dateTime = date.textContent = move.date;
+        row.append(date);
+        list.append(row);
+      } else pending.append(row);
     }
-    section.replaceChildren(heading, list);
+    section.replaceChildren(heading);
+    if (list.children.length) section.append(list);
+    if (pending.children.length) {
+      const label = document.createElement('h4');
+      label.className = 'ux-caption';
+      label.textContent = isKorean ? '날짜 미확인' : 'Date unknown';
+      section.append(label, pending);
+    }
   }
 
   // ===== 선수단 표(엑셀) 보기 =====
@@ -17143,11 +17156,8 @@
       { ko: '순위', en: 'RANK', value: fin.pos + (isKorean ? '위' : ''), hl: true },
       { ko: '승점', en: 'PTS', value: fin.pts },
       { ko: '경기', en: 'PLAYED', value: fin.p },
-      { ko: '승', en: 'W', value: fin.w },
-      { ko: '무', en: 'D', value: fin.d },
-      { ko: '패', en: 'L', value: fin.l }
     ];
-    const quickHtml = `<div class="team-info-quickstats team-info-quickstats-bar">${quick.map(s => `
+    const quickHtml = `<div class="team-info-quickstats team-info-quickstats-bar ux-archive-head">${quick.map(s => `
       <div class="ti-stat${s.hl ? ' ti-stat-highlight' : ''}">
         <span class="ti-stat-value">${s.value}</span>
         <span class="ti-stat-label">${lbl(s.ko, s.en)}</span>
@@ -17166,10 +17176,6 @@
       : (defenseIdx !== null ? `<span class="${indexClass(defenseIdx)}">${defenseIdx}%</span>` : '-');
     const winPct = fin.p ? Math.round((fin.w / fin.p) * 100) + '%' : '-';
     const rows = [
-      ['승점', 'PTS', `<span class="pts">${fin.pts}</span>`],
-      ['경기', 'PLAYED', fin.p],
-      ['승-무-패', 'W-D-L', `${fin.w}-${fin.d}-${fin.l}`],
-      ['승률', 'WIN RATE', winPct],
       ['득점', 'GOALS FOR', fin.f],
       ['실점', 'GOALS AGAINST', fin.a],
       ['득실차', 'GOAL DIFF', `<span class="${gdClass(fin.gd)}">${fin.gd}</span>`],
@@ -17187,21 +17193,16 @@
       : '';
     const recordHtml = `
       <div class="ti-section">
-        <div class="ti-section-title">${lbl('구단 기록', 'Record')}</div>
-        <div class="ti-record-card">
-          <div class="ti-record-rank">
-            <span class="ti-record-rank-num">${fin.pos}</span>
-            <span class="ti-record-rank-label">${lbl(`위 (총 ${total}팀)`, `of ${total} teams`)}</span>
-          </div>
-          <div class="ti-record-grid">
-            ${rows.map(r => `
-              <div class="ti-record-item">
-                <span class="ti-record-item-label">${lbl(r[0], r[1])}</span>
-                <span class="ti-record-item-value">${r[2]}</span>
-              </div>`).join('')}
-            ${curBtnHtml}
-          </div>
-          ${hasIdx ? `<div class="ti-record-index-note">${lbl('공격/수비 지수 — 100%가 리그 평균, 높을수록 강함', 'Attack/Defense Index: 100% is the league average; higher is stronger')}</div>` : ''}
+        <div class="ux-panel ux-archive">
+          <h3>${lbl('시즌 성적', 'Season record')} <small>${total}${lbl('팀 참가', ' teams')}</small></h3>
+          <div class="ux-season-bar" aria-hidden="true">${[fin.w,fin.d,fin.l].map(n => `<i style="flex:${n}"></i>`).join('')}</div>
+          <div class="ux-outcomes">${lbl('승', 'Wins')} ${fin.w} · ${lbl('무', 'Draws')} ${fin.d} · ${lbl('패', 'Losses')} ${fin.l}
+            <b>${lbl('승률','Win rate')} ${winPct}</b></div>
+          <div class="ux-archive-grid">${rows.slice(0, 6).map(r => `<div class="ux-stat"><span>${lbl(r[0],r[1])}</span><b>${r[2]}</b></div>`).join('')}</div>
+          ${hasIdx ? `<details class="ux-fold"><summary>${lbl('공격·수비 지수', 'Attack and defence')}</summary>
+            ${rows.slice(6).map(r => `<p>${lbl(r[0],r[1])} <b>${r[2]}</b></p>`).join('')}
+            <span class="ux-caption">${lbl('리그 평균은 100%예요. 높을수록 강해요.', 'League average is 100%. Higher is stronger.')}</span></details>` : ''}
+          ${curBtnHtml}
         </div>
       </div>`;
 
@@ -19773,17 +19774,8 @@
     const prevTeamCount = prevFinalRows.length;
 
     const d = nowGoals - prevSame.goalsPerMatch;
-    let verdictKo, verdictEn;
-    if (Math.abs(d) < 0.15) {
-      verdictKo = `올해는 경기당 ${nowGoals.toFixed(2)}골로, 작년 같은 시점(${prevSame.goalsPerMatch.toFixed(2)}골)과 비슷한 수준이에요.`;
-      verdictEn = `Goals per match are ${nowGoals.toFixed(2)} this season, about the same as last season at this point (${prevSame.goalsPerMatch.toFixed(2)}).`;
-    } else if (d > 0) {
-      verdictKo = `네, 올해는 골이 더 많이 나와요. 경기당 ${nowGoals.toFixed(2)}골로 작년 같은 시점(${prevSame.goalsPerMatch.toFixed(2)}골)보다 ${d.toFixed(2)}골 많아요.`;
-      verdictEn = `Yes, more goals this season: ${nowGoals.toFixed(2)} per match, ${d.toFixed(2)} more than last season at this point (${prevSame.goalsPerMatch.toFixed(2)}).`;
-    } else {
-      verdictKo = `아니요, 올해는 골이 더 적게 나와요. 경기당 ${nowGoals.toFixed(2)}골로 작년 같은 시점(${prevSame.goalsPerMatch.toFixed(2)}골)보다 ${Math.abs(d).toFixed(2)}골 적어요.`;
-      verdictEn = `No, fewer goals this season: ${nowGoals.toFixed(2)} per match, ${Math.abs(d).toFixed(2)} fewer than last season at this point (${prevSame.goalsPerMatch.toFixed(2)}).`;
-    }
+    const verdictKo = '작년 같은 시점과 비교했어요.';
+    const verdictEn = 'Compared with the same stage last season.';
 
     const chg = function(v, digits, unitKo, unitEn, higherIsUp) {
       if (Math.abs(v) < Math.pow(10, -digits) / 2) return { txt: '–', cls: '' };
@@ -19806,14 +19798,29 @@
     ];
 
     const titleKo = '두 시즌 리그 비교 (25/26 vs 26/27)', titleEn = 'Season Comparison (25/26 vs 26/27)';
-    const noteKo = `올해는 시즌 진행 중(팀당 평균 ${nowMeanP.toFixed(1)}경기)이라, 작년 전체 시즌이 아니라 \'같은 시점\'과 비교한 값을 기준으로 판단했어요. 팀 수가 홀수(15팀)인 올해는 라운드마다 한 팀이 쉬어서 팀당 경기 수가 줄어요.`;
-    const noteEn = `This season is still in progress (avg ${nowMeanP.toFixed(1)} games per team), so the verdict compares against last season at the same point rather than its full-season average. With an odd number of teams (15), one team rests each round, which reduces games per team.`;
+    const noteKo = `올해 팀당 평균 ${nowMeanP.toFixed(1)}경기를 치른 시점과 비교해요. 증감은 반올림하기 전 값으로 계산했어요. 올해는 ${teamCount}팀이 참가해요.`;
+    const noteEn = `We compare the same stage (${nowMeanP.toFixed(1)} games per team). Changes use unrounded figures. This season has ${teamCount} teams.`;
+    const comparison = rows.slice(0,2).map((row,i) => {
+      const previous = i ? prevSame.drawPct : prevSame.goalsPerMatch;
+      const current = i ? nowDraw : nowGoals;
+      const max = Math.max(current,previous) || 1;
+      const before = i ? Math.round(previous) + '%' : previous.toFixed(2);
+      const delta = row.chg.txt === '–' ? (isKorean ? '변동 없음' : 'No change') : row.chg.txt;
+      return `<section class="ux-metric">
+        <h3>${isKorean ? row.ko : i ? 'Draw rate' : 'Goals per match'}</h3>
+        <div><b>${row.cur}</b><span>${delta}</span></div>
+        <div class="ux-baseline">25/26<i aria-hidden="true"><i style="width:${previous/max*100}%"></i></i>${before}</div>
+        <div class="ux-baseline">26/27<i aria-hidden="true"><i style="width:${current/max*100}%"></i></i>${row.cur}</div>
+      </section>`;
+    }).join('');
 
     host.innerHTML = `
       <div class="scatter-card season-compare-card">
         <div class="stats-title"><span class="lbl" data-en="${titleEn}" data-ko="${titleKo}">${isKorean ? titleKo : titleEn}</span></div>
         <div class="sc-body">
           <div class="sc-verdict lbl" data-en="${verdictEn}" data-ko="${verdictKo}">${isKorean ? verdictKo : verdictEn}</div>
+          <div class="ux-metrics">${comparison}</div>
+          <details class="ux-fold"><summary>${isKorean?'시즌 전체 기록과 비교 기준':'Full season data and methodology'}</summary>
           <div class="sc-grid" role="table">
             <div class="sc-head" role="row"><span></span><span>25/26</span><span>26/27</span><span class="lbl" data-en="CHANGE" data-ko="변화">${isKorean ? '변화' : 'CHANGE'}</span></div>
             ${rows.map(function(r) { return `
@@ -19825,6 +19832,7 @@
             </div>`; }).join('')}
           </div>
           <div class="sc-note lbl" data-en="${noteEn}" data-ko="${noteKo}">${isKorean ? noteKo : noteEn}</div>
+          </details>
         </div>
       </div>`;
   }
@@ -19856,34 +19864,34 @@
 
     let summaryKo, summaryEn;
     if (corr <= -0.3) {
-      summaryKo = '작년에 운이 좋았던 팀일수록 올해 경기당 승점이 떨어지는 경향이 보여요.';
-      summaryEn = 'Teams that were luckier last season tend to be dropping in points per game this season.';
+      summaryKo = '작년에 예상보다 승점을 더 챙긴 팀일수록 올해 경기당 승점이 줄어드는 경향이 있어요.';
+      summaryEn = 'Teams above expectations last year tend to have a larger drop in points per game this year.';
     } else if (corr >= 0.3) {
-      summaryKo = '작년 운과 올해 변화가 같은 방향이에요. 운이 좋았던 팀이 오히려 올해도 오르고 있어요.';
-      summaryEn = 'Last season\'s luck and this season\'s change move in the same direction; lucky teams are still rising.';
+      summaryKo = '작년에 예상보다 승점을 더 챙긴 팀일수록 올해 경기당 승점도 더 많이 늘어나는 경향이 있어요.';
+      summaryEn = 'Teams above expectations last year tend to have a larger rise in points per game this year.';
     } else {
-      summaryKo = '작년 운과 올해 변화 사이에 뚜렷한 관계는 아직 보이지 않아요.';
-      summaryEn = 'No clear relationship yet between last season\'s luck and this season\'s change.';
+      summaryKo = '작년의 실제·기대 승점 차이와 올해 승점 변화 사이에는 뚜렷한 관계가 없어요.';
+      summaryEn = 'Last season’s gap shows no clear link to the change in points per game.';
     }
     const corrTxt = (corr > 0 ? '+' : '') + corr.toFixed(2);
     const fmt = function(v) { return (v > 0 ? '+' : '') + v.toFixed(2); };
     const cls = function(v) { return v > 0.005 ? 'stat-val-pos' : (v < -0.005 ? 'stat-val-neg' : ''); };
-    const titleKo = '작년 운 vs 올해 변화', titleEn = 'Last Season Luck vs This Season';
-    const noteKo = '운 = (실제 승점 − 피타고리안 기대 승점) ÷ 경기 수. 양수면 득실에 비해 승점을 많이 챙긴 팀이에요. 작년 기록이 있는 ' + n + '팀 기준이라 참고용이에요.';
-    const noteEn = 'Luck = (actual points − Pythagorean expected points) ÷ games. Positive means the team collected more points than its goal record suggests. Based on the ' + n + ' teams with a 25/26 record, so treat it as a rough guide.';
+    const titleKo = '경기당 승점 · 실제와 기대의 차이', titleEn = 'Points per game · actual minus expected';
+    const noteKo = '실제 승점에서 득실로 계산한 기대 승점(피타고리안)을 빼고 경기 수로 나눠요. 양수면 예상보다 승점을 더 얻었다는 뜻이에요. 두 시즌에 모두 참가한 ' + n + '팀을 비교했어요.';
+    const noteEn = 'Actual points minus Pythagorean expected points, divided by games. Positive values mean extra points compared with the estimate. Based on ' + n + ' returning teams.';
 
     host.innerHTML = `
       <div class="scatter-card luck-card">
         <div class="stats-title"><span class="lbl" data-en="${titleEn}" data-ko="${titleKo}">${isKorean ? titleKo : titleEn}</span></div>
         <div class="luck-body">
-          <div class="luck-summary lbl" data-en="${summaryEn} (r = ${corrTxt})" data-ko="${summaryKo} (상관 r = ${corrTxt})">${isKorean ? summaryKo + ' (상관 r = ' + corrTxt + ')' : summaryEn + ' (r = ' + corrTxt + ')'}</div>
+          <div class="ux-caption">${isKorean?'양수는 예상보다 더 얻은 승점, 음수는 덜 얻은 승점이에요.':'Positive means more points than expected, negative means fewer.'}</div>
           <div class="luck-table-wrap">
             <table class="luck-table">
               <thead><tr>
                 <th class="lbl" data-en="TEAM" data-ko="팀">${isKorean ? '팀' : 'TEAM'}</th>
-                <th class="lbl" data-en="LAST SEASON LUCK /G" data-ko="작년 운 /경기">${isKorean ? '작년 운 /경기' : 'LAST SEASON LUCK /G'}</th>
-                <th class="lbl" data-en="PPG CHANGE" data-ko="경기당 승점 변화">${isKorean ? '경기당 승점 변화' : 'PPG CHANGE'}</th>
-                <th class="lbl" data-en="THIS SEASON LUCK /G" data-ko="올해 운 /경기">${isKorean ? '올해 운 /경기' : 'THIS SEASON LUCK /G'}</th>
+                <th class="lbl" data-en="Last gap" data-ko="작년 차이">${isKorean ? '작년 차이' : 'Last gap'}</th>
+                <th class="lbl" data-en="PPG change" data-ko="승점 변화">${isKorean ? '승점 변화' : 'PPG change'}</th>
+                <th class="lbl" data-en="Now gap" data-ko="올해 차이">${isKorean ? '올해 차이' : 'Now gap'}</th>
               </tr></thead>
               <tbody>
                 ${rows.map(function(r) {
@@ -19900,7 +19908,10 @@
               </tbody>
             </table>
           </div>
+          <details class="ux-fold"><summary>${isKorean?'계산 방법과 두 시즌의 관계':'Method and correlation'}</summary>
+            <div class="luck-summary">${isKorean ? summaryKo : summaryEn} (r = ${corrTxt})</div>
           <div class="luck-note lbl" data-en="${noteEn}" data-ko="${noteKo}">${isKorean ? noteKo : noteEn}</div>
+          </details>
         </div>
       </div>`;
     attachImageFallback();
@@ -20440,6 +20451,7 @@
     }
     const prevMore = wrap.querySelector('.ti-more');
     const wasOpen = !!(prevMore && prevMore.open);
+    const showTrips = !!wrap.querySelector('.ux-all-trips[open]');
     // 분석에서만 "전 경기를 현재 홈구장(leagueData.venue)에서 치른 것"으로 가정할 팀 목록입니다.
     // (data.js 의 venueHistory 는 그대로 두므로 달력·지도·구단 위치 목록에는 영향이 없습니다.)
     // 가정을 없애려면 아래 배열을 비우세요 → data.js 의 구장 변경 이력을 그대로 따릅니다.
@@ -20490,6 +20502,8 @@
       console.warn('구단별 원정거리 표 계산 중 오류:', e);
     }
     wrap.innerHTML = analysisCard + clubCard;
+    const trips = wrap.querySelector('.ux-all-trips');
+    if (trips) trips.open = showTrips;
   }
 
   // leagueData(팀별 현재 홈구장)에 extraVenues(구단 위치 화면에만 추가로 보여줄 보조 구장)를 합쳐서
@@ -24951,15 +24965,20 @@
       ? `공식 ${pred.officialSample}경기 (스코어 확인 ${pred.scoredSample}, 승패만 ${pred.outcomeOnlySample}) · 친선 ${pred.friendlySample} · 공통 상대 ${pred.commonSample}`
       : `${pred.officialSample} official (${pred.scoredSample} scored, ${pred.outcomeOnlySample} result only) · ${pred.friendlySample} friendlies · ${pred.commonSample} common opponents`;
     const note = isKorean ? '중립구장 · 몰수 제외 · 친선 5%' : 'Neutral · forfeits excluded · friendlies 5%';
-    const uncertain = pred.unknownOpponentPrior ? (isKorean?' · 소속 리그 미확정: 평균 전력 사전분포':' · Unknown league: average-strength prior') : '';
-    const penalty = pred.penaltyAssumption ? (isKorean?'무승부 시 승부차기 50:50 가정':'Draw: assumes 50:50 penalty shootout') : (isKorean?'승부차기 기록 기반 추정':'Shootout estimate from records');
-    return `<div class="cup-match-prediction" role="group" aria-label="${title}">${head}
+    const uncertain = pred.unknownOpponentPrior ? (isKorean?'상대 리그 정보가 없어 평균 전력으로 계산했어요.':'The opponent’s league is unknown, so we used average strength.') : '';
+    const penalty = pred.penaltyAssumption ? (isKorean?'비기면 두 팀의 승부차기 승률을 각각 50%로 봐요.':'Each team has a 50% chance in a shootout after a draw.') : (isKorean?'비기면 두 팀의 승부차기 기록을 반영해요.':'Shootout records are used in case of a draw.');
+    return `<div class="cup-match-prediction ux-cup-forecast" role="group" aria-label="${title}">${head}
       <div class="cup-prediction-scenario" data-cup-prediction-side="neutral">
         ${bar([pred.homeWinPct,pred.drawPct,pred.awayWinPct],[names[0],isKorean?'무승부':'Draw',names[1]],[colors[0],'#82868c',colors[1]])}
-        <div class="cup-prediction-label" style="margin-top:10px">${isKorean?'다음 라운드 진출 확률':'Advancement probability'}</div>
+        <div class="ux-advance"><strong>${isKorean?'다음 라운드 진출 확률':'Advancement probability'}</strong>
         ${bar([pred.firstAdvancePct,pred.secondAdvancePct],names,colors)}
-        <div class="cup-prediction-label" style="margin-top:10px">${isKorean?'신뢰도':'Confidence'}: ${confidence[isKorean?0:1]}</div>
-        <div class="mc-forecast-caption">${basis}<br>${note}${uncertain}<br>${penalty}<br>${isKorean?'단판 승자 진출 기준':'Assumes single-match winner advances'}</div>
+          <span class="ux-caption">${penalty}</span>
+        </div>
+        <div class="ux-confidence">${isKorean?'신뢰도':'Confidence'} · ${confidence[isKorean?0:1]}</div>
+        ${uncertain ? `<span class="ux-caption">${uncertain}</span>` : ''}
+        <details class="ux-fold"><summary>${isKorean?'예측에 사용한 기록':'Forecast details'}</summary>
+          <div class="mc-forecast-caption">${basis}<br>${note}<br>${isKorean?'단판 승자 진출 기준':'Single-match knockout'}</div>
+        </details>
       </div></div>`;
   }
 
@@ -26126,6 +26145,15 @@
     return `<div class="tc-streak ${cls}">${txt}</div>`;
   }
 
+  // The scales are local to each pair. A smaller value is better for goals conceded.
+  function tcMeter(en, ko, left, right, higher) {
+    const a = Number(left), b = Number(right);
+    if (![a,b].every(Number.isFinite) || Math.min(a,b) < 0) return mcStatRow(en,ko,left,right,higher);
+    const scale = Math.max(a,b) || 1;
+    const side = (value, best) => `<span class="ux-side${best ? ' ux-best' : ''}"><b>${value}</b><i aria-hidden="true"><i style="width:${Number(value)/scale*100}%"></i></i></span>`;
+    return `<div class="ux-duel">${side(left, higher ? a>b : a<b)}<span>${isKorean ? ko : en}</span>${side(right,higher ? b>a : b<a)}</div>`;
+  }
+
   // 홈(또는 원정) 한 쪽만 놓고 두 팀을 비교하는 행들. 경기수가 0이면 '-'로 표시합니다.
   function tcSideRowsHtml(a, b) {
     const per = (s, v) => s.played > 0 ? v.toFixed(2) : '-';
@@ -26133,9 +26161,9 @@
     return [
       mcStatRow('Played', '경기', a.played, b.played, null),
       mcStatRow('Record (W-D-L)', '전적(승-무-패)', `${a.won}-${a.drawn}-${a.lost}`, `${b.won}-${b.drawn}-${b.lost}`, null),
-      mcStatRow('Points / Game', '경기당 승점', per(a, a.ppg), per(b, b.ppg), true),
-      mcStatRow('Goals / Game', '경기당 득점', per(a, a.gpg), per(b, b.gpg), true),
-      mcStatRow('Conceded / Game', '경기당 실점', per(a, a.gapg), per(b, b.gapg), false),
+      tcMeter('Points / Game', '경기당 승점', per(a, a.ppg), per(b, b.ppg), true),
+      tcMeter('Goals / Game', '경기당 득점', per(a, a.gpg), per(b, b.gpg), true),
+      tcMeter('Conceded / Game', '경기당 실점', per(a, a.gapg), per(b, b.gapg), false),
       mcStatRow('Goal Difference', '득실차', gd(a), gd(b), true)
     ].join('');
   }
@@ -26261,29 +26289,35 @@
 
     const seasonRows = [
       mcStatRow('Played', '경기', a.played, b.played, null),
-      mcStatRow('Points', '승점', a.pts, b.pts, true),
+      tcMeter('Points', '승점', a.pts, b.pts, true),
       mcStatRow('Record (W-D-L)', '전적(승-무-패)', `${a.won}-${a.drawn}-${a.lost}`, `${b.won}-${b.drawn}-${b.lost}`, null),
-      mcStatRow('Goals For', '득점', a.goalsFor, b.goalsFor, true),
-      mcStatRow('Goals Against', '실점', a.goalsAgainst, b.goalsAgainst, false),
+      tcMeter('Goals For', '득점', a.goalsFor, b.goalsFor, true),
+      tcMeter('Goals Against', '실점', a.goalsAgainst, b.goalsAgainst, false),
       mcStatRow('Goal Difference', '득실차', tcSigned(a.gd), tcSigned(b.gd), true),
-      mcStatRow('Goals / Game', '경기당 득점', perGame(a, a.goalsFor), perGame(b, b.goalsFor), true),
-      mcStatRow('Conceded / Game', '경기당 실점', perGame(a, a.goalsAgainst), perGame(b, b.goalsAgainst), false),
-      mcStatRow('Clean Sheets', '클린시트', a.cleanSheets, b.cleanSheets, true),
-      mcStatRow('Failed to Score', '무득점 경기', a.failedToScore, b.failedToScore, false)
+      tcMeter('Goals / Game', '경기당 득점', perGame(a, a.goalsFor), perGame(b, b.goalsFor), true),
+      tcMeter('Conceded / Game', '경기당 실점', perGame(a, a.goalsAgainst), perGame(b, b.goalsAgainst), false),
+      tcMeter('Clean Sheets', '클린시트', a.cleanSheets, b.cleanSheets, true),
+      tcMeter('Failed to Score', '무득점 경기', a.failedToScore, b.failedToScore, false)
     ].join('');
 
     const fa = tcFormStats(A.form), fb = tcFormStats(B.form);
     const dashIfNone = (fs, v) => fs.n > 0 ? v : '-';
     const lw = (form) => form ? form.longestWinStreak.count : 0;
     const formRows = [
-      mcStatRow('Last 5 Form Points', '최근 5경기 환산점수', dashIfNone(fa, fa.pts), dashIfNone(fb, fb.pts), true),
+      tcMeter('Last 5 Form Points', '최근 5경기 환산점수', dashIfNone(fa, fa.pts), dashIfNone(fb, fb.pts), true),
       mcStatRow('Last 5 Goal Diff', '최근 5경기 득실', dashIfNone(fa, tcSigned(fa.gd)), dashIfNone(fb, tcSigned(fb.gd)), true),
-      mcStatRow('Longest Win Streak', '시즌 최다 연승', lw(A.form), lw(B.form), true)
+      tcMeter('Longest Win Streak', '시즌 최다 연승', lw(A.form), lw(B.form), true)
     ].join('');
 
     const title = (en, ko) => `<div class="tc-card-title">${isKorean ? ko : en}</div>`;
     const sub = (en, ko) => `<div class="mc-form-title">${isKorean ? ko : en}</div>`;
-
+    const fixture = tcFindScheduledMeeting(aEn,bEn)?.match;
+    const split = (S) => {
+      const home = fixture.homeEn === S.team.nameEn;
+      const record = home ? S.split.home : S.split.away;
+      return `<div><span>${escapeHtml(tcShortName(S.team))} · ${home ? (isKorean?'홈':'Home') : (isKorean?'원정':'Away')}</span>
+        <b>${isKorean ? `${record.won}승 ${record.drawn}무 ${record.lost}패` : `${record.won}W ${record.drawn}D ${record.lost}L`}</b></div>`;
+    };
     return `
       <div class="tc-grid">
         <section class="tc-card tc-card-wide tc-head-card">
@@ -26292,6 +26326,7 @@
             <div class="mc-vs">VS</div>
             ${teamCol(B)}
           </div>
+          ${fixture && !fixture.postponed ? `<div class="ux-match-split"><strong>${isKorean?'다음 맞대결 · 홈과 원정 성적':'Next meeting · home and away records'}</strong>${split(A)}${split(B)}</div>` : ''}
         </section>
 
         <section class="tc-card">
@@ -26321,9 +26356,6 @@
               <div class="mc-stats-block tc-block">${tcSideRowsHtml(A.split.away, B.split.away)}</div>
             </div>
           </div>
-          <p class="tc-note">${isKorean
-            ? '각 팀의 홈 경기끼리, 원정 경기끼리 나란히 비교한 기록이에요.'
-            : "Each team's home record is compared with the other's home record, and away with away."}</p>
         </section>
 
         <section class="tc-card tc-card-wide tc-h2h-card">
