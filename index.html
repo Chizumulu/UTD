@@ -159,6 +159,11 @@ body .ux-half .hr-compare-note{font-size:12px;line-height:1.55;color:var(--ux-mu
 .ux-rate{display:grid;grid-template-columns:minmax(70px,auto) minmax(18px,1fr) 60px;align-items:center;gap:10px;margin:12px 0;color:var(--ux-muted);font-size:14px}
 .ux-pair .ux-rate{grid-template-columns:minmax(100px,40%) 1fr 36px;gap:6px;font-size:12px;margin:7px 0}
 .ux-rate b{text-align:end;color:var(--ux-ink);font-size:15px}
+#uxRankFull[hidden]{display:none}
+#raceMore .rpm-card>.stats-title,#forfeitMatchesCard .forf-card>.stats-title{
+ background:none;color:var(--ux-ink);font-size:18px;font-weight:750;text-align:start;justify-content:flex-start;padding:0 0 10px
+}
+#raceMore .rpm-card .info-icon-btn{color:var(--ux-blue)}
 .ux-ranks{padding:14px 0 6px}
 .ux-ranks .ux-rate:first-of-type b{color:var(--ux-blue)}
 #raceAnswer .ux-answer{color:var(--ux-ink);font-size:clamp(21px,3vw,32px);line-height:1.4;overflow-wrap:anywhere}
@@ -166,7 +171,11 @@ body .ux-half .hr-compare-note{font-size:12px;line-height:1.55;color:var(--ux-mu
 body .path-finder-card .pf-plan,body .team-magic-number-card .magic-number-item{background:var(--ux-soft);border:0;border-radius:15px;padding:16px;min-width:0;overflow-wrap:anywhere}
 body .team-magic-number-card .magic-number-item strong,body .path-finder-card .pf-plan-results{font-size:clamp(18px,2vw,23px);color:var(--ux-ink);white-space:normal;line-height:1.35;word-break:keep-all}
 body .team-magic-number-card .magic-number-item small,body .path-finder-card .pf-note{display:block;font-size:13px;line-height:1.6;color:var(--ux-muted);white-space:normal}
-body .team-magic-number-card .magic-number-wins{background:var(--ux-tint);color:var(--ux-blue);white-space:normal}
+body .team-magic-number-card .magic-number-item .magic-number-wins{background:var(--ux-tint);color:var(--ux-blue);border:0;font-size:13px;border-radius:8px;padding:5px 9px;white-space:normal}
+#teamInfoPathFinder .pf-kicker{display:none}
+body .path-finder-card .pf-plan-results{margin-bottom:8px}
+body .path-finder-card .pf-fixture-round{width:auto;min-width:40px;white-space:nowrap}
+#teamInfoAnalysisTab .ta-nav-chip{min-height:40px}
 body .team-magic-number-card .ux-fold{margin-top:5px;width:100%}
 body .team-magic-number-card .team-magic-number-head{flex-wrap:wrap}
 body .team-magic-number-card .team-magic-number-head h3{font-size:17px;color:var(--ux-ink)}
@@ -2440,8 +2449,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <span class="lbl" data-ko="시즌 종료 시 각 팀이 'N위 이내'로 끝낼 확률이에요. 위 시뮬레이션 결과를 그대로 쓰고, 남은 경기 결과와 상관없이 수학적으로 이미 정해진 칸은 '확보'(그 순위 이내 확정) 또는 '불가'(도달 불가능)로 표시해요. 확정 판정은 승점만 보는 보수적 계산이라 동률은 미정으로 취급해요." data-en="The chance each team finishes the season in the top N. Uses the simulation above; cells that are already mathematically settled show LOCKED (top N guaranteed) or OUT (can no longer reach it). The check is points-only and conservative, so ties count as undecided.">시즌 종료 시 각 팀이 'N위 이내'로 끝낼 확률이에요. 위 시뮬레이션 결과를 그대로 쓰고, 남은 경기 결과와 상관없이 수학적으로 이미 정해진 칸은 '확보'(그 순위 이내 확정) 또는 '불가'(도달 불가능)로 표시해요. 확정 판정은 승점만 보는 보수적 계산이라 동률은 미정으로 취급해요.</span>
       </div>
     </div>
-    <div id="uxRankSummary"></div>
-    <details class="ux-fold" id="uxRankFull">
+    <div id="uxRankSummary" aria-live="polite"><span class="ux-caption lbl" data-ko="순위별 확률을 계산하고 있어요." data-en="Calculating final positions…">순위별 확률을 계산하고 있어요.</span></div>
+    <details class="ux-fold" id="uxRankFull" hidden>
       <summary class="lbl" data-ko="전 구단 순위별 확률표" data-en="All teams and positions">전 구단 순위별 확률표</summary>
     <div class="scroll-fade-wrap" id="rankProbMatrixFade">
       <div class="rpm-scroller" id="rankProbMatrixScroller">

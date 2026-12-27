@@ -1334,6 +1334,9 @@ try{
    await p.locator('.ta-nav-chip[data-target="taSecLineup"]').evaluate(b=>b.click());
    await visible(p,'#taSecLineup[open] .ux-pair');
    await visit(club+'/predict','.team-magic-number-card .magic-number-item');
+   await visible(p,'#teamInfoPathFinder .path-finder-card');
+   const labels=await p.evaluate(()=>[pathFinderFixtureScheduleLabel({round:25}),wkKo(25)]);
+   assert.equal(labels[0],labels[1]);
    await visit('predict/race','#uxRankSummary .ux-ranks');
    assert.equal(await p.locator('#uxRankSummary .ux-rate').count(),4);
    await p.locator('#uxRankFull').evaluate(d=>d.open=true);

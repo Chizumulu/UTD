@@ -2626,6 +2626,10 @@
       const renderSeq = ++predictionRenderSeq;
       predictionRunning = true;
       renderPredictMySummary(); // 결과가 오기 전에는 요약 카드를 '계산 중' 상태로 둡니다
+      const rankSummary = document.getElementById('uxRankSummary');
+      const rankFull = document.getElementById('uxRankFull');
+      if (rankFull) rankFull.hidden = true;
+      if (rankSummary) rankSummary.textContent = isKorean ? '순위별 확률을 계산하고 있어요.' : 'Calculating final positions…';
       tbody.innerHTML = `<tr><td colspan="7" class="predict-loading"><span class="predict-loading-inner"><span class="predict-spinner"></span><span>${isKorean ? '시뮬레이션 실행 중...' : 'Running simulation...'}</span></span></td></tr>`;
       refreshBtn.disabled = true;
       renderWhatIf();
@@ -2640,6 +2644,15 @@
         const message = timedOut
           ? (isKorean ? '시뮬레이션 응답 시간이 초과됐어요.' : 'The simulation timed out.')
           : (isKorean ? '시뮬레이션 실행에 실패했어요.' : 'The simulation failed.');
+        if (rankSummary) {
+          rankSummary.textContent = message;
+          const retry = document.createElement('button');
+          retry.className = 'ux-more';
+          retry.type = 'button';
+          retry.textContent = isKorean ? '다시 계산하기' : 'Retry';
+          retry.onclick = () => renderPredictions(true);
+          rankSummary.append(retry);
+        }
         tbody.innerHTML = `<tr><td colspan="7" class="predict-loading">${message}
           <button type="button" class="analysis-share" onclick="renderPredictions(true)">${isKorean ? '다시 시도' : 'Retry'}</button></td></tr>`;
       }).finally(() => {
@@ -3691,7 +3704,11 @@
     const teamCount = results.length;
     const overview = document.getElementById('uxRankSummary');
     if (overview) overview.replaceChildren();
-    if (teamCount < 2) { table.innerHTML = ''; return; }
+    if (teamCount < 2) {
+      table.innerHTML = '';
+      if (overview) overview.textContent = isKorean ? '비교할 팀이 부족해요.' : 'Not enough teams to compare.';
+      return;
+    }
 
     const ranked = getRankedTeams('all');
     const ctx = getMagicNumberContext(ranked);
@@ -3758,6 +3775,7 @@
     table.innerHTML = html;
     const club = results.find(r => r.nameEn === 'Chizumulu United FC');
     const full = document.getElementById('uxRankFull');
+    if (full) full.hidden = false;
     if (full) full.ontoggle = () => { if (full.open) refreshScrollFadeHints(); };
     if (overview && Array.isArray(club?.rankPcts)) {
       const bars = [1,2,3,5].filter(n => n < teamCount).map(n => {
@@ -4507,10 +4525,10 @@
     const rival = report.rivalGap;
     const tiles = report.rankAfter == null ? '' : [
       statTile(tr('리그 순위','Rank'), report.rankAfter+tr('위',''),delta),
-      statTile(tr('승점','Points'), report.ptsAfter, report.ptsBefore == null ? '' : tr('이전 ','Previous ')+report.ptsBefore),
+      statTile(tr('승점','Points'), report.ptsAfter, report.ptsBefore == null ? '' : tr('직전 ','Prev. ')+report.ptsBefore),
       rival ? statTile(tr('승점 차','Gap'),rival.points+tr('점',' pts'), (tr(rival.nameKo,rival.nameEn)||'').split(' ')[0] + (rival.played ? tr(` · 치유 ${Math.abs(rival.played)}경기 ${rival.played>0?'더':'덜'} 치름`,` · ${rival.played>0?'+':''}${rival.played} GP`) : '')) : ''
     ].join('');
-    const status = report.pendingCount ? tr(`${report.pendingCount}경기 결과 대기`,`${report.pendingCount} pending`) : tr('결과 확정','All results in');
+    const status = report.pendingCount ? tr(`${report.pendingCount}경기 결과 대기`,`${report.pendingCount} pending`) : tr('결과 집계 완료','All results in');
     return `<div class="ux-week">${games || tr('이번 주는 쉬어가요','Bye week')}
       ${tiles ? `<div class="ux-stats">${tiles}</div>` : ''}
       <span class="ux-caption">${tr(wkKo(report.weekNum),wkEn(report.weekNum,'Week',' '))} · ${report.resultsCount}${tr('경기 반영',' results')} · ${status}</span></div>`;
@@ -12483,7 +12501,7 @@
     if (s.maxUnb >= 5) { p3k += ` ${s.maxUnb}경기 연속 무패 기간이 가장 좋은 흐름이었어요.`; p3e += ` Their best run was ${s.maxUnb} games unbeaten.`; }
     else if (s.maxWin >= 3) { p3k += ` ${s.maxWin}연승을 기록한 구간이 있었어요.`; p3e += ` They had a run of ${s.maxWin} straight wins.`; }
     if (s.maxWless >= 4) { p3k += ` 반면 ${s.maxWless}경기 연속 무승의 부진도 겪었어요.`; p3e += ` They also went ${s.maxWless} games without a win at one point.`; }
-    if (s.bigW) { p3k += ` 최다 점수차 승리는 ${s.bigW.opp.nameKo} 상대 ${s.bigW.gf}-${s.bigW.ga} 승리예요.`; p3e += ` Their biggest win was ${s.bigW.gf}-${s.bigW.ga} against ${s.bigW.opp.nameEn}.`; }
+    if (s.bigW) { p3k += ` 가장 큰 점수 차로 이긴 경기는 ${s.bigW.opp.nameKo}전(${s.bigW.gf}–${s.bigW.ga})이에요.`; p3e += ` Their biggest win was ${s.bigW.gf}-${s.bigW.ga} against ${s.bigW.opp.nameEn}.`; }
     if (s.bigL) { p3k += ` 가장 큰 패배는 ${s.bigL.opp.nameKo} 상대 ${s.bigL.gf}-${s.bigL.ga} 패배예요.`; p3e += ` Their heaviest defeat was ${s.bigL.gf}-${s.bigL.ga} against ${s.bigL.opp.nameEn}.`; }
 
     // --- 문단 4: 홈/원정, 최근 폼, 상위권 상대 ---
@@ -17642,7 +17660,10 @@
   function pathFinderFixtureScheduleLabel(fx) {
     if (fx.resultPending) return isKorean ? '결과 미정' : 'Result pending';
     if (fx.schedulePending) return isKorean ? '일정 미정' : 'Date TBD';
-    return isKorean ? `${fx.round}R` : `R${fx.round}`;
+    // The fixture key also counts the extra slot for rescheduled matches.
+    if (typeof isMakeupWeek === 'function' && isMakeupWeek(fx.round)) return isKorean ? '연기 경기' : 'Makeup';
+    const week = typeof regularWeekNumber === 'function' ? regularWeekNumber(fx.round) : fx.round;
+    return isKorean ? `${week}주차` : `R${week}`;
   }
 
   function pathFinderPlanHtml(plan, teamByEnMap, label, noteHtml) {
@@ -17650,7 +17671,7 @@
     const resultsTxt = !plan.resultsNeeded
       ? (plan.note === 'INCOMPLETE_SCHEDULE'
         ? (isKorean ? '잔여 대진이 확인되면 계산해요' : 'Waiting for the remaining fixtures')
-        : (isKorean ? '이 조건에서 확정할 수 있는 조합이 없어요' : 'No qualifying path found'))
+        : (isKorean ? '남은 경기만으로는 확정을 보장하기 어려워요' : 'No qualifying path found'))
       : isExample && !plan.pointsNeeded
         ? (isKorean ? '상대 결과에 따라 추가 승점 없이 가능' : 'Possible without more points given these results')
         : pathFinderResultsLabel(plan.resultsNeeded);
@@ -17715,7 +17736,7 @@
       'With the listed results, you finish in the target places even at rivals’ remaining points ceilings.'
     );
     const easiestNote = pathFinderNoteHtml(
-      '우리 팀과 다른 팀의 잔여 경기 결과를 함께 계산한 예시예요. 표에 없는 우리 팀 경기는 패배로 가정해요.',
+      '아래 다른 팀 결과가 모두 맞을 때 가능한 예시예요. 목록에 없는 우리 팀 경기는 패배로 가정해요.',
       'An example combining both sets of results. Unlisted matches for our team are treated as losses.'
     );
     const depHtml = pathFinderRivalDepHtml(safeRival, result.rivalDependencyFixtures)
