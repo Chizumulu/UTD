@@ -1309,6 +1309,55 @@ try{
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
   }finally{await ctx.close();}
  });
+ // Owner-approved readability cards. Exercise the built assets, including lazy panels.
+ if(base.hostname==='127.0.0.1')for(const width of [390,1280])await run('Club and league readability '+width,async()=>{
+  const ctx=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+  try{
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage(),faults=[];
+   p.on('pageerror',e=>faults.push(e.message));
+   const visit=async (route,selector)=>{
+    await p.goto(new URL('?lang=ko#/'+route,base).href,{waitUntil:'domcontentloaded'});
+    await visible(p,selector);
+    await dismiss(p);
+    assert.equal(await p.locator(selector).first().evaluate(n=>n.scrollWidth<=n.clientWidth+3),true,'overflow '+route);
+   };
+   const club='club/chizumulu-united-fc';
+   await visit('news/report','#reportView .ux-week');
+   assert.doesNotMatch(await p.locator('#reportView').innerText(),/이\(가\)|은\(는\)/);
+   await p.locator('#reportView .report-card-result details').first().evaluate(d=>d.open=true);
+   await visible(p,'#reportView .report-paragraph');
+   await visit(club,'#teamInfoHalfReviewTab .ux-half');
+   await visible(p,'.ti-ha-split-card .ux-venue');
+   await visit(club+'/analysis','#teamInfoAnalysisTab .ux-overview');
+   assert.equal(await p.locator('#teamInfoAnalysisTab details.ux-panel').count(),6);
+   await p.locator('.ta-nav-chip[data-target="taSecLineup"]').evaluate(b=>b.click());
+   await visible(p,'#taSecLineup[open] .ux-pair');
+   await visit(club+'/predict','.team-magic-number-card .magic-number-item');
+   await visible(p,'#teamInfoPathFinder .path-finder-card');
+   const labels=await p.evaluate(()=>[pathFinderFixtureScheduleLabel({round:25}),wkKo(25)]);
+   assert.equal(labels[0],labels[1]);
+   await visit('predict/race','#uxRankSummary .ux-ranks');
+   assert.equal(await p.locator('#uxRankSummary .ux-rate').count(),4);
+   await p.locator('#uxRankFull').evaluate(d=>d.open=true);
+   await visible(p,'#rankProbMatrix tbody tr');
+   await visit('stats/analysis','.forf-card .ux-team');
+   const matches=p.locator('.forf-match:not([hidden])');
+   const count=await p.locator('.forf-match').count();
+   assert.equal(await matches.count(),Math.min(3,count));
+   if(count>3){await p.locator('.forf-card .ux-more').evaluate(b=>b.click());assert.equal(await matches.count(),count);}
+   await p.locator('.ux-team').selectOption('Chizumulu United FC');
+   for(const row of await matches.allInnerTexts())assert.match(row,/치주물루/);
+   await visit('coach/mcfallen-mafuta','.ux-coach');
+   assert.ok(await p.locator('.ux-donut strong').evaluate(n=>{
+    const ring=n.closest('.ux-donut').getBoundingClientRect(), value=n.getBoundingClientRect();
+    return value.height<parseFloat(getComputedStyle(n).lineHeight)*1.5 && value.width<ring.width-12;
+   }),'win rate fits on one line inside the ring');
+   await visit('match/id/utd-2026.ekwendeni-fc.chizumulu-united-fc','.ux-goals');
+   assert.match(await p.locator('.ux-goals').first().innerText(),/35.*디자이어[\s\S]*티모시/);
+   assert.deepEqual(faults,[]);
+  }finally{await ctx.close();}
+ });
  if(base.hostname==='127.0.0.1')for(const width of [390,1280])await run('Chiteko records and annual image '+width,async()=>{
   const ctx=await browser.newContext({viewport:{width,height:880},isMobile:width<800,hasTouch:width<800,
    serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR',acceptDownloads:true});

@@ -7061,19 +7061,19 @@ function buildAiPredictionNarrative(params) {
 
   if (isDrawFav) {
     lines.push(isKorean
-      ? `두 팀의 전력이 팽팽해 무승부 확률(${favPctRounded}%)이 가장 높게 나와요.`
+      ? `무승부 확률이 ${favPctRounded}%로 가장 높아요.`
       : `Both sides look evenly matched, and a draw is the single most likely result (${favPctRounded}%).`);
   } else if (favPctRounded < 45) {
     lines.push(isKorean
-      ? `${favName} 쪽이 근소하게 앞서지만(승률 ${favPctRounded}%) 어느 쪽으로도 기울 수 있는 접전으로 보여요.`
+      ? `${favName} 승리 확률은 ${favPctRounded}%로 근소하게 앞서요.`
       : `${favName} has a slight edge (${favPctRounded}% win chance), but this looks like a close, even contest.`);
   } else if (favPctRounded < 60) {
     lines.push(isKorean
-      ? `${favName}이(가) 다소 우세한 것으로 예측돼요(승률 ${favPctRounded}%).`
+      ? `${favName}의 승리 확률은 ${favPctRounded}%예요.`
       : `${favName} is projected as the moderate favorite (${favPctRounded}% win chance).`);
   } else {
     lines.push(isKorean
-      ? `${favName}의 우세가 뚜렷한 경기예요(승률 ${favPctRounded}%).`
+      ? `${favName}의 승리 확률이 ${favPctRounded}%로 높아요.`
       : `${favName} looks like a clear favorite here (${favPctRounded}% win chance).`);
   }
 
@@ -7087,14 +7087,14 @@ function buildAiPredictionNarrative(params) {
   if (Math.abs(atkDiff) >= 0.15) {
     const strongerAtk = atkDiff > 0 ? homeName : awayName;
     lines.push(isKorean
-      ? `${strongerAtk}의 공격 지수가 상대보다 높게 나왔어요.`
+      ? `공격 지수는 ${strongerAtk} 쪽이 높아요.`
       : `${strongerAtk} has the higher attack rating in this matchup.`);
   }
   const defDiff = pred.awayDefense - pred.homeDefense; // 값이 낮을수록(실점 적을수록) 수비가 좋음
   if (Math.abs(defDiff) >= 0.15) {
     const strongerDef = defDiff > 0 ? homeName : awayName;
     lines.push(isKorean
-      ? `${strongerDef}의 수비 지수가 상대보다 좋아 실점 기대치가 낮아지는 요인이에요.`
+      ? `수비 기록은 ${strongerDef} 쪽이 더 좋아요.`
       : `${strongerDef}'s stronger defensive rating lowers its expected goals conceded.`);
   }
 
@@ -7104,7 +7104,7 @@ function buildAiPredictionNarrative(params) {
     const gap = Math.abs(homeRank - awayRank);
     if (gap >= 3) {
       lines.push(isKorean
-        ? `현재 순위에서는 ${higher}이(가) ${gap}계단 앞서 있어요.`
+      ? `리그 순위는 ${higher} 쪽이 ${gap}계단 높아요.`
         : `${higher} is ${gap} places higher in the current standings.`);
     }
   }
@@ -7115,17 +7115,17 @@ function buildAiPredictionNarrative(params) {
     const aGood = aForm.w >= Math.ceil(aForm.n * 0.6);
     if (hGood && !aGood) {
       lines.push(isKorean
-        ? `${homeName}은(는) 최근 ${hForm.n}경기 ${hForm.w}승으로 상승세라는 점도 긍정적인 요소예요.`
+      ? `${homeName}, 최근 ${hForm.n}경기에서 ${hForm.w}승을 거뒀어요.`
         : `${homeName} also arrives in good form, with ${hForm.w} wins in its last ${hForm.n} games.`);
     } else if (aGood && !hGood) {
       lines.push(isKorean
-        ? `${awayName}은(는) 최근 ${aForm.n}경기 ${aForm.w}승으로 상승세라는 점도 변수예요.`
+      ? `${awayName}, 최근 ${aForm.n}경기에서 ${aForm.w}승을 거뒀어요.`
         : `${awayName} arrives in good form too, with ${aForm.w} wins in its last ${aForm.n} games, which is a potential upset factor.`);
     }
   }
 
   lines.push(isKorean
-    ? `개별 스코어 중 가장 확률이 높은 결과는 ${homeName} ${pred.predictedHomeGoals} : ${pred.predictedAwayGoals} ${awayName}이에요.`
+      ? `가장 유력한 스코어는 ${homeName} ${pred.predictedHomeGoals}–${pred.predictedAwayGoals} ${awayName}입니다.`
     : `Most likely scoreline: ${homeName} ${pred.predictedHomeGoals} - ${pred.predictedAwayGoals} ${awayName}.`);
 
   return lines;
