@@ -110,6 +110,11 @@ async function navigate(page,view,mobile){
    await page.waitForFunction(()=>document.getElementById('chitekoNewsTab')?.getAttribute('aria-selected')==='true');
    await page.waitForFunction(()=>location.hash==='#/news');
    await analyticsScreen(page,'news',{screen_key:'news/list',screen_tab:'list'});
+   if(await page.evaluate(()=>window.UTD_CHITEKO_PUBLIC_FEED_ENABLED===true&&!window.UTD_CHITEKO_NEWS_FEED)){
+    await visible(page,'#chitekoNewsView .ur-desk [data-record="race"]');
+    await visible(page,'#chitekoNewsView .ur-week > summary');
+    assert.equal(await page.locator('#chitekoNewsView .ur-desk').count(),1);
+   }
    await page.locator('#chitekoReportTab').click({timeout:10000});
    await visible(page,'#chitekoReportPanel #reportView');
    assert.equal(await page.locator('#chitekoReportTab').getAttribute('aria-selected'),'true');
@@ -1300,6 +1305,60 @@ try{
    await p.locator('.ue-inbox').click();await visible(p,'#utdEditorialInbox[open]');assert.match(await p.locator('#utdEditorialInbox .ue-dialog-list').innerText(),/순위·승점|Standings/);await p.locator('.ue-read-all').click();
    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
+  }finally{await ctx.close();}
+ });
+ if(base.hostname==='127.0.0.1')for(const width of [390,1280])await run('Chiteko records and annual image '+width,async()=>{
+  const ctx=await browser.newContext({viewport:{width,height:880},isMobile:width<800,hasTouch:width<800,
+   serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR',acceptDownloads:true});
+  await blockAnalytics(ctx);
+  const p=await ctx.newPage(),faults=[];
+  p.on('pageerror',e=>faults.push(e.message));
+  const root='#chitekoNewsView .ur-desk';
+  try{
+   await p.goto(base.href+'?lang=ko',{waitUntil:'domcontentloaded',timeout:45000});
+   await filled(p,'#mainMiniTableBody');await dismiss(p);
+   await visible(p,'#utdFanHome .ur-home summary');
+   const news=async()=>{
+    await p.evaluate(()=>{location.hash='#/news';});await visible(p,root);await dismiss(p);
+   };
+   await news();
+   const box=p.locator(root);
+   assert.equal(await box.count(),1);
+   assert.equal(await p.locator('dialog .ur-desk').count(),0);
+   assert.ok(await box.evaluate(e=>e.closest('.ctn-editorial-front')&&e.previousElementSibling));
+   await p.evaluate(()=>{
+    const input=document.getElementById('chitekoArticleSearch');input.value='UTD no match 77952';input.dispatchEvent(new Event('input'));
+   });
+   assert.equal(await box.count(),0);
+   await p.evaluate(()=>{
+    const input=document.getElementById('chitekoArticleSearch');input.value='';input.dispatchEvent(new Event('input'));
+   });
+   await visible(p,root);
+   await box.screenshot({path:join(out,'chiteko-records-'+width+'.png'),animations:'disabled'});
+   for(const part of ['.ur-more','.ur-week','.ur-preview']){
+    if(await box.locator(part).count())await clickPastNewsNotice(p,root+' '+part+' > summary');
+   }
+   assert.equal(await box.locator('.ur-week a[href="#/news/report"]').count(),1);
+   assert.equal(await box.evaluate(e=>[e,...e.querySelectorAll('.ur-row,.ur-story')].every(n=>n.scrollWidth<=n.clientWidth+2)),true);
+   if(await box.locator('.ur-year').count()){
+    await clickPastNewsNotice(p,root+' .ur-year > summary');
+    const save=root+' .ur-actions [data-ur-save]';await visible(p,save);
+    assert.deepEqual(await box.locator('canvas').evaluate(e=>[e.width,e.height]),[1080,1350]);
+    const ready=p.waitForEvent('download',{timeout:15000});
+    await clickPastNewsNotice(p,save);const png=await ready;
+    assert.match(png.suggestedFilename(),/^chizumulu-\d{4}\.png$/);
+    await png.saveAs(join(out,'chiteko-year-'+width+'.png'));
+    await box.locator('.ur-year-content').screenshot({path:join(out,'year-page-'+width+'.png'),animations:'disabled'});
+   }
+   for(const [kind,view] of [['race','leagueRank'],['near','player'],['fixture','match']]){
+    const target=root+' [data-record="'+kind+'"]';
+    if(kind!=='race'&&!await p.locator(target).count())continue;
+    const href=await p.locator(target).getAttribute('href');
+    await clickPastNewsNotice(p,target);
+    await p.waitForFunction(([view,href])=>document.body.dataset.view===view&&location.hash===href,[view,href],{timeout:15000});
+    await news();
+   }
+   await layout(p,width<800);assert.deepEqual(faults,[]);
   }finally{await ctx.close();}
  });
  if(base.hostname==='127.0.0.1')await run('Device-local fixture saves and recap',async()=>{

@@ -369,6 +369,10 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
     remaining=sortChitekoLatest(top.slice(1+followups.length),preview);
    }
    if(today)grid.append(today);
+   if(featured&&!preview){
+    const records=globalThis.UTDRecords?.desk();
+    if(records)grid.append(records);
+   }
    if(grid.childElementCount)results.append(grid);
    if(remaining.length){
     const list=newsText('section','ctn-editorial-list');
