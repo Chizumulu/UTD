@@ -1299,6 +1299,36 @@ try{
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
   }finally{await ctx.close();}
  });
+ if(base.hostname==='127.0.0.1')await run('Device-local fixture saves and recap',async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+  await blockAnalytics(ctx);
+  const p=await ctx.newPage();
+  try{
+   await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
+   await filled(p,'#mainMiniTableBody');await dismiss(p);
+   await visible(p,'#utdFanHome .uf-recap summary');
+   const path=await p.evaluate(()=>{
+    for(const k of allRoundKeysIncludingScheduled()){
+     const m=buildRoundMatches(k).find(m=>m.fixtureId&&!m.movedToWeek&&!m.postponed);
+     if(m)return leagueFixturePath(m.homeEn,m.awayEn,m.fixtureId);
+    }
+   });
+   assert.ok(path);
+   await p.evaluate(path=>{location.hash='#/'+path;},path);
+   const save='#utdFanMatch [data-uf-save]';
+   await visible(p,save);await clickPastNewsNotice(p,save);
+   assert.equal(await p.locator(save).getAttribute('aria-pressed'),'true');
+   assert.equal((await analyticsEvents(p,'utd_fixture_save')).length,1);
+   await p.reload({waitUntil:'domcontentloaded',timeout:45000});await dismiss(p);
+   await visible(p,save);assert.equal(await p.locator(save).getAttribute('aria-pressed'),'true');
+   await p.evaluate(()=>showView('rank'));await visible(p,'#utdFanHome .uf-saved .uf-link');
+   assert.equal(await p.locator('#utdFanHome .uf-saved .uf-link').getAttribute('href'),'#/'+path);
+   await clickPastNewsNotice(p,'#utdFanHome .uf-saved .uf-star');
+   assert.equal(await p.locator('#utdFanHome .uf-saved').count(),0);
+   assert.equal((await analyticsEvents(p,'utd_fixture_unsave')).length,1);
+   await layout(p,true);
+  }finally{await ctx.close();}
+ });
  // Cross-check the league summaries against all results, including rescheduled matches.
  if(base.hostname==='127.0.0.1')for(const [width,lang] of [[390,'ko'],[1440,'en']]){
   await run('League records and bye weeks '+width+' '+lang,async()=>{
