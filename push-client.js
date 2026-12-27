@@ -189,7 +189,7 @@
       if (error === "invalid_push_endpoint") setLabel(label, "알림 연결 복구", "Repair alerts");
       else setLabel(label, "알림 연결 재시도", "Retry alerts");
       button.disabled = Notification.permission === "denied";
-      button.title = error;
+      button.title = isKoreanUi() ? "알림 연결을 확인해 주세요." : "Check your notification connection.";
     } else {
       var blocked = Notification.permission === "denied";
       var paused = on && activeNotificationTypes && activeNotificationTypes.length === 0;
@@ -229,7 +229,7 @@
   async function toggleMatchAlerts() {
     if (replacingSubscription) return;
     if (!API_BASE) {
-      notice("알림 서버가 아직 설정되지 않았어요", "Push server is not configured", "관리자가 Cloudflare Worker 주소를 연결해야 합니다.", "The site maintainer must connect the Cloudflare Worker URL.");
+      notice("경기 알림을 켤 수 없어요", "Match alerts unavailable", "알림 서비스가 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요.", "The alert service is not ready. Please try again later.");
       return;
     }
     try {
@@ -254,7 +254,7 @@
           return;
         }
       }
-      notice("알림 상태를 확인하지 못했어요", "Could not check alert status", "잠시 후 다시 시도해 주세요.", "Please try again in a moment.", error.message || String(error));
+      notice("알림 상태를 확인하지 못했어요", "Could not check alert status", "잠시 후 다시 시도해 주세요.", "Please try again in a moment.");
     }
   }
 
@@ -276,7 +276,7 @@
       await enableMatchAlerts();
     } catch (error) {
       await refreshButton();
-      notice("알림 연결을 복구하지 못했어요", "Could not repair push", "브라우저의 알림 설정을 확인해 주세요.", "Check the notification settings in your browser.", error.message);
+      notice("알림 연결을 복구하지 못했어요", "Could not repair push", "브라우저의 알림 설정을 확인해 주세요.", "Check the notification settings in your browser.");
     } finally {
       replacingSubscription = false;
     }
@@ -437,7 +437,7 @@
         notice("이 브라우저의 알림 주소를 지원하지 않아요", "Unsupported push address", "Chrome, Edge, Firefox 또는 Safari에서 사이트를 직접 열고 알림을 설정해 주세요.", "Open this site directly in Chrome, Edge, Firefox or Safari to set up alerts.");
         return;
       }
-      notice("알림을 켜지 못했어요", "Could not enable alerts", "잠시 후 다시 시도해 주세요.", "Please try again in a moment.", error.message || String(error));
+      notice("알림을 켜지 못했어요", "Could not enable alerts", "잠시 후 다시 시도해 주세요.", "Please try again in a moment.");
     }
   }
 
@@ -461,7 +461,7 @@
       toast("이 기기의 경기 알림을 껐어요.", "Match alerts are off on this device.");
     } catch (error) {
       await refreshButton();
-      notice("알림을 끄지 못했어요", "Could not turn off alerts", "잠시 후 다시 시도해 주세요.", "Please try again in a moment.", error.message || String(error));
+      notice("알림을 끄지 못했어요", "Could not turn off alerts", "잠시 후 다시 시도해 주세요.", "Please try again in a moment.");
     }
   }
 
@@ -483,7 +483,7 @@
       toast("이 기기의 알림 연결을 새로 고쳤어요.", "This device's push registration was refreshed.");
     } catch (error) {
       await refreshButton();
-      notice("알림 연결을 복구하지 못했어요", "Could not repair push", "잠시 후 다시 시도해 주세요.", "Please try again in a moment.", error.message || String(error));
+      notice("알림 연결을 복구하지 못했어요", "Could not repair push", "잠시 후 다시 시도해 주세요.", "Please try again in a moment.");
     }
   }
 

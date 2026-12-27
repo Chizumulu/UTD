@@ -7087,14 +7087,14 @@ function buildAiPredictionNarrative(params) {
   if (Math.abs(atkDiff) >= 0.15) {
     const strongerAtk = atkDiff > 0 ? homeName : awayName;
     lines.push(isKorean
-      ? `공격 지수는 ${strongerAtk} 쪽이 높아요.`
+      ? `공격 지수는 ${strongerAtk} 우세예요.`
       : `${strongerAtk} has the higher attack rating in this matchup.`);
   }
   const defDiff = pred.awayDefense - pred.homeDefense; // 값이 낮을수록(실점 적을수록) 수비가 좋음
   if (Math.abs(defDiff) >= 0.15) {
     const strongerDef = defDiff > 0 ? homeName : awayName;
     lines.push(isKorean
-      ? `수비 기록은 ${strongerDef} 쪽이 더 좋아요.`
+      ? `수비 지수는 ${strongerDef} 우세예요.`
       : `${strongerDef}'s stronger defensive rating lowers its expected goals conceded.`);
   }
 
@@ -7104,7 +7104,7 @@ function buildAiPredictionNarrative(params) {
     const gap = Math.abs(homeRank - awayRank);
     if (gap >= 3) {
       lines.push(isKorean
-      ? `리그 순위는 ${higher} 쪽이 ${gap}계단 높아요.`
+      ? `${higher}의 리그 순위가 ${gap}계단 높아요.`
         : `${higher} is ${gap} places higher in the current standings.`);
     }
   }
@@ -7404,8 +7404,8 @@ const cupTournaments = [
     notchNameKo: 'FA컵', notchNameEn: 'FA Cup',
     status: 'live',
     // 지역 플레이오프(예선)는 리그가 아니라 토너먼트(한 경기 패배 = 탈락)라 순위/승무패 표시는 쓰지 않습니다.
-    descKo: '말라위 공화국 대통령과 말라위축구협회(FAM)가 주최하고 말라위 스포츠부와 축구협회가 주관하는 컵대회예요. 32강 이전은 지역 플레이오프로 치르고, 32강부터 결승까지는 토너먼트로 진행돼요. 1부 16개 팀은 32강에 자동 진출해요. 초대 대회로, 모든 디비전 클럽에 전국 무대를 열어 주고 유망주 발굴과 풀뿌리 축구 발전을 도모해요.',
-    descEn: 'A cup competition hosted by the President of the Republic of Malawi and the Football Association of Malawi (FAM), and organised by the Ministry of Sports and FAM. Regional play-offs are held before the Round of 32, and a knockout bracket runs from the Round of 32 to the final. The 16 top-flight teams advance automatically to the Round of 32. The inaugural edition aims to give clubs at every level a national stage while promoting talent identification and grassroots development.',
+    descKo: '지역 플레이오프를 통과하면 본선 32강에 올라요. 1부 16팀은 32강부터 합류해요.',
+    descEn: 'Regional play-off winners reach the round of 32, where the 16 top-flight clubs join the knockout rounds.',
     // 값 형식: 문자열 | 문자열 배열(줄바꿈) | { tag, name, sub, meta, badge } 목록(등급·단계 표시) | { note } 작은 주석 | { teams: [영문팀명…] } 로고 칩
     infoKo: [
       ['주최', '말라위 공화국 대통령 · FAM (말라위축구협회)'],
@@ -7644,8 +7644,8 @@ const cupTournaments = [
     chipKo: '음벨와컵', chipEn: "M'mbelwa Cup",
     status: 'live',
     registeredTeamCount: 41,
-    descKo: 'NRFA(북부 지역 축구협회)가 주최하는 컵대회로, 2026년 12월 5~8일에 개막 경기가 열렸어요. 북부지역 청소년들이 축구 재능을 펼칠 기회를 마련하는 것이 주된 목적이며, 잉코시 야 마코시 음벨와 5세가 K50M 규모로 후원해요. 등록 팀은 총 41팀으로 알려졌어요. 플레이오프 1·2R과 지역 1라운드·확정 지역 2라운드 8경기를 표시해요. 전달받은 대회 방식에 따르면 3·4부 리그 라운드 통과 9팀과 별도 지역 예선 통과 7팀(치티파·카롱가·음주주·룸피·음짐바·은카타베이·리코마에서 각 1팀)이 본선 16강에 진출해요. 이후 본선 8강, 본선 4강, 본선 결승 순으로 진행되며 본선 대진은 발표 전까지 미정이에요. 플레이오프 1R은 기존 복합 상대 표기를 선행 경기로 해석했으며 발표된 날짜와 경기장을 반영했어요. 나머지 대진과 경기 일정은 확인 후 업데이트돼요.',
-    descEn: 'A cup competition organised by the Northern Region Football Association (NRFA), with opening fixtures played on 5–8 December 2026. It aims to provide young people in the Northern Region with a platform to showcase their football talents and is sponsored by Inkosi ya Makhosi M\'mbelwa V to the tune of K50M. A total of 41 teams have reportedly registered. Play-off Rounds 1 and 2, Regional Round 1 and eight confirmed Regional Round 2 ties are shown. Under the reported format, nine teams from the tier 3/4 league rounds and seven from separate district qualifiers (one each from Chitipa, Karonga, Mzuzu, Rumphi, Mzimba, Nkhata Bay and Likoma) advance to the main Round of 16, followed by the main quarter-finals, semi-finals and final. The main draw is pending. Play-off Round 1 interprets the composite opponent as a feeder match; the supplied date and venue are reflected. Remaining ties and dates will be added once confirmed.',
+    descKo: '3·4부 리그 라운드에서 9팀, 지역 예선에서 7팀이 본선에 올라요. 16강부터는 한 번 지면 탈락해요.',
+    descEn: 'Nine teams from the third and fourth tiers join seven district qualifiers in a 16-team knockout tournament.',
     infoKo: [
       ['주최', 'NRFA (북부 지역 축구협회)'],
       ['개막 경기', '2026년 12월 5~8일'],

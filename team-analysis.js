@@ -1210,12 +1210,13 @@
      ) + '</div>';
    } else
       insight = '<div class="ta-insight">' + T(
-        '두 선수가 함께 뛴 <b>' + tg.both.g + '경기</b>의 승점은 경기당 <b>' + fmt2(tg.both.ppg) + '점</b>으로, 시즌 평균(' + fmt2(tg.all.ppg) + '점)보다 ' + (Math.abs(diff) < 0.05 ? '비슷해요.' : (diff > 0 ? fmt2(diff) + '점 높아요.' : fmt2(-diff) + '점 낮아요.')),
+        '두 선수가 함께 뛴 <b>' + tg.both.g + '경기</b>의 승점은 경기당 <b>' + fmt2(tg.both.ppg) + '점</b>으로, 시즌 평균(' + fmt2(tg.all.ppg) + '점)' + (Math.abs(diff) < 0.05 ? '과 비슷해요.' : '보다 ' + (diff > 0 ? fmt2(diff) + '점 높아요.' : fmt2(-diff) + '점 낮아요.')),
         'In the <b>' + tg.both.g + ' games</b> both played, the team averaged <b>' + fmt2(tg.both.ppg) + ' pts/game</b> vs. ' + fmt2(tg.all.ppg) + ' for the season' + (Math.abs(diff) < 0.05 ? ' — about the same.' : (diff > 0 ? ' (+' + fmt2(diff) + ').' : ' (−' + fmt2(-diff) + ').'))) + '</div>';
     }
-    var caution = '<div class="ta-note ta-caution">' + T(
-      '선수가 뛴 경기의 팀 성적은 그 선수 때문이라고 단정할 수 없어요(상대·일정·다른 선수의 영향이 섞여 있어요). 출전 시간(분)은 기록이 없어 경기 수 기준이에요.',
-      'Team results in games a player featured in are not caused by that player alone — opponents, fixtures and teammates all contribute. Minutes are not recorded, so figures are per appearance.') + '</div>';
+    var caution = '<details class="ux-fold"><summary>' + T('집계 기준 · 선수가 뛴 경기', 'How appearances are counted') +
+      '</summary><div class="ta-note ta-caution">' + T(
+        '출전 시간 기록이 없어 경기 수로 비교했어요. 상대와 동료가 달라지면 팀 성적도 달라질 수 있어요.',
+        'Minutes are unavailable, so we compare appearances. Team results also depend on opponents and teammates.') + '</div></details>';
     return renderRadar(ctx, pdata, A, B, nA, nB) + table + together + insight + caution;
   }
 
@@ -1235,8 +1236,8 @@
       '<label class="ta-select-wrap"><span class="ta-dim"><i class="ta-leg-a" aria-hidden="true"></i> ' + T('선수 A', 'Player A') + '</span><select class="ta-select" id="taPlayerA">' + opts(selectedPlayerA) + '</select></label>' +
       '<label class="ta-select-wrap"><span class="ta-dim"><i class="ta-leg-b" aria-hidden="true"></i> ' + T('선수 B', 'Player B') + '</span><select class="ta-select" id="taPlayerB">' + opts(selectedPlayerB) + '</select></label></div>';
     return card(title, selects + '<div id="taPlayerStatus" class="sr-only" role="status" aria-live="polite"></div><div id="taPlayerCompare">' + renderPlayerCompareBody(ctx, pdata, selectedPlayerA, selectedPlayerB) + '</div>',
-      T('라인업이 입력된 ' + pdata.teamN + '경기 기준이에요. 레이더의 골·도움은 선수단 최고치 대비, 나머지는 절대 비율이에요.',
-        'Based on the ' + pdata.teamN + ' games with lineups. Radar goals/assists are relative to the squad best; other axes are absolute ratios.'));
+      T('선발 명단을 확인한 ' + pdata.teamN + '경기 · 골과 도움은 팀 내 최다 기록과 비교해요. 다른 항목은 실제 비율이에요.',
+        pdata.teamN + ' games with lineups. Goals and assists are relative to the squad best. Other values are absolute rates.'));
   }
 
   // ---- 4) ----
@@ -1278,11 +1279,12 @@
     var minsTxt = '<div class="ta-note">' + T('투입 시점: 전반 ' + mins.first + ' · 후반 ' + mins.second + ' · 시각 미기록 ' + mins.unknown,
       'Entry time: 1st half ' + mins.first + ' · 2nd half ' + mins.second + ' · unknown ' + mins.unknown) + '</div>';
 
-    var caution = '<div class="ta-note ta-caution">' + T('교체 인원별 성적은 단순 비교예요. 뒤지고 있는 경기에서 교체를 더 쓰는 경향이 섞여 있어, 교체가 결과를 바꿨다는 뜻으로 읽을 수 없어요.',
-      'Results by number of subs is a plain comparison. Teams tend to use more subs when trailing, so it does not show that subs changed the result.') + '</div>';
-    return card(title, tiles + table + bucketTable + caution + minsTxt,
-      T('"0명"은 교체 투입은 없고 남은 벤치 명단이 입력된 경기이며, 둘 다 비어 있으면 "미입력"으로 따로 세어요. 경기 수가 적어 참고용으로 보세요.',
-        '"0" means no substitutes came on and the unused-bench list is entered; if both are empty the game is counted as "Not entered". Small sample — treat as indicative.'));
+    var caution = '<div class="ux-caption">' + T('뒤진 경기에서 교체가 늘 수 있어요. 성적만으로 교체 효과를 판단하기는 어려워요.',
+      'Teams may make more changes when trailing. Results alone cannot measure their impact.') + '</div>';
+    var criteria = '<details class="ux-fold"><summary>' + T('집계 기준과 교체 시점', 'Counting rules and timing') +
+      '</summary><div class="ta-note">' + T('교체 투입 없이 대기 명단만 있으면 0명, 두 명단이 모두 비어 있으면 미입력으로 표시해요. 경기 수가 적은 구간은 참고만 해주세요.',
+      'Zero means an unused bench was recorded with no changes. Both lists empty means unreported. Small samples can be misleading.') + '</div>' + minsTxt + '</details>';
+    return card(title, tiles + table + bucketTable + caution + criteria);
   }
 
   // ---- 5) ----

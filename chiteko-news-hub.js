@@ -1,7 +1,7 @@
 // The hub shares news rendering with the popup and mounts the existing weekly report.
 import {
  NEWS_LABELS,chitekoStories,chitekoDisplayDate,rankChitekoTopStories,sortChitekoLatest,chitekoVideoMedia,
- createChitekoStoryRenderer,newsButton,newsText,renderChitekoMatchday,appendNewsPages,NEWS_PAGE_SIZE,newsNewBadge
+ createChitekoStoryRenderer,newsButton,newsText,renderChitekoMatchday,appendNewsPages,NEWS_PAGE_SIZE,newsNewBadge,articleLines
 } from './chiteko-news-popup.js';
 
 import {createNewsAnalytics} from './chiteko-analytics.js?v=1';
@@ -321,9 +321,9 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    heading.append(link);
    body.append(storyLabel(a),heading);
    if((hero||video)&&hasDeck(a))body.append(newsText('p','ctn-subtitle',a[language].subtitle));
-   if(hero&&!video){
+   if(hero&&!video&&a.type!=='schedule-roundup'){
     const copy=a[language];
-    const excerpt=copy.paragraphs.find(p=>comparable(p)&&![comparable(copy.title),comparable(copy.subtitle)].includes(comparable(p)));
+    const excerpt=articleLines(a,language).find(p=>typeof p==='string'&&comparable(p)&&![comparable(copy.title),comparable(copy.subtitle)].includes(comparable(p)));
     if(excerpt)body.append(newsText('p','ctn-excerpt',excerpt));
    }
    const metadata=meta(a);body.append(metadata);
@@ -427,6 +427,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
   function hasDeck(a){
    const copy=a[language];
    const subtitle=comparable(copy.subtitle);
+ if(a.type==='schedule-roundup'&&/^\d+경기 일정$/.test(copy.subtitle)&&copy.title.includes(copy.subtitle))return false;
    return Boolean(subtitle&&subtitle!==comparable(copy.title));
   }
   function storyLabel(a){

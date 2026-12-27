@@ -351,7 +351,7 @@
     var ko = !!opts.isKorean, th = opts.theme;
     var t = function (kk, ee) { return ko ? kk : ee; };
     if (!res.ok) {
-      return '<div class="ti-empty">' + t('구장 간 거리표(venue-matrix.js)를 불러오지 못했어요.', 'Could not load the venue distance table (venue-matrix.js).') + '</div>';
+      return '<div class="ti-empty">' + t('구장 사이의 거리를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.', 'Could not load the venue distance table.') + '</div>';
     }
     if (!res.n) {
       return '<div class="ti-empty">' + t('아직 계산할 경기 결과가 없어요.', 'No match results to analyse yet.') + '</div>';
@@ -403,18 +403,13 @@
     h += '<div class="ti-legend"><span><i class="ti-dot" style="background:' + th.xgOver + '"></i>' + t('원정승', 'Away win') + '</span><span><i class="ti-dot" style="background:' + th.xgNeutral + '"></i>' + t('무승부', 'Draw') + '</span><span><i class="ti-dot" style="background:' + th.xgUnder + '"></i>' + t('원정패', 'Away loss') + '</span><span><i class="ti-dash" style="border-color:' + th.xgMineRing + '"></i>' + t('추세선', 'Trend') + '</span></div>';
 
     h += '<div class="ti-foot">' + t(
-      '거리는 OSRM 도로 경로(편도) 기준이고, 치주물루가 낀 경기는 항구↔섬 직선 뱃길을 더했어요. "전력 보정"은 두 팀의 시즌 평균 득실차(해당 경기 제외) 차이를, "같은 팀 안 비교"는 원정팀 고정효과와 홈팀 전력을 함께 통제한 값이에요. 표본이 작을수록 우연의 영향이 크니 참고용으로 봐주세요.',
+      '도로 거리는 OSRM의 편도 경로를 따르고, 뱃길은 항구와 섬 사이의 직선거리로 계산했어요. "전력 보정"은 두 팀의 시즌 평균 득실차(해당 경기 제외) 차이를, "같은 팀 안 비교"는 원정팀 고정효과와 홈팀 전력을 함께 통제한 값이에요. 표본이 작을수록 우연의 영향이 크니 참고용으로 봐주세요.',
       'Distances are one-way OSRM road routes; matches involving Chizumulu add the straight-line boat leg. "Strength-adjusted" controls for the gap between both teams\' season goal difference (excluding that match); "within-team" controls for away-team fixed effects and host strength. With small samples, chance matters a lot — treat as indicative.') + '</div>';
     h += '</details>';
-    if (opts.assumed && opts.assumed.length) {
-      h += '<div class="ti-foot">' + t(
-        '※ 가정: ' + opts.assumed.map(function (a) { return esc(a.name) + '은(는) 전 경기를 ' + esc(a.venue) + ' 기준'; }).join(', ') + '으로 계산했어요.',
-        'Assumption: ' + opts.assumed.map(function (a) { return esc(a.name) + ' is treated as playing every match at ' + esc(a.venue); }).join('; ') + '.') + '</div>';
-    }
     if (res.skipped) {
       h += '<div class="ti-foot ti-warn">' + t(
-        '거리 데이터가 없어 제외된 경기 ' + res.skipped + '개 — 구장이 바뀌었다면 fetch-venue-matrix.js 를 다시 실행해 venue-matrix.js 를 갱신해주세요.',
-        res.skipped + ' match(es) excluded for missing distance data — if a venue changed, re-run fetch-venue-matrix.js to refresh venue-matrix.js.') + '</div>';
+        '거리를 확인하지 못한 ' + res.skipped + '경기는 계산에서 뺐어요.',
+        res.skipped + ' matches excluded because the distance is unknown.') + '</div>';
     }
     return h;
   }
@@ -554,18 +549,33 @@
     }
     clubState = { res: res, opts: { isKorean: ko } };
 
-    var ranked = res.clubs.filter(function (c) { return c.season > 0; }).sort(function (a, b) { return b.season - a.season; });
+    var ranked = res.clubs.slice().sort(function (a, b) { return b.season - a.season; });
+    var mine = ranked.find(function (club) { return club.isMine; });
+    var longest = ranked[0].season || 1;
     var h = '';
-    if (ranked.length > 1) {
-      var most = ranked[0], least = ranked[ranked.length - 1];
-      h += '<div class="ti-meta">' + t(
-        '시즌 예상 이동거리가 가장 긴 팀은 ' + esc(shortName(most, true)) + '(' + kmText(most.season) + 'km), 가장 짧은 팀은 ' + esc(shortName(least, true)) + '(' + kmText(least.season) + 'km)예요. 머리글을 누르면 정렬돼요.',
-        'Longest projected season travel: ' + esc(shortName(most, false)) + ' (' + kmText(most.season) + ' km); shortest: ' + esc(shortName(least, false)) + ' (' + kmText(least.season) + ' km). Tap a header to sort.') + '</div>';
+    function tile(title, km, games) {
+      return '<div class="ux-stat"><span>' + title + '</span><b>' + kmText(km) +
+        '<small> km</small></b><small>' + games + t('경기', ' matches') + '</small></div>';
     }
-    h += '<div class="ti-table-wrap ti-club-wrap" id="tiClubTable">' + clubTableHtml(res, clubState.opts) + '</div>';
+    if (mine) {
+      h += '<div class="ux-travel-title">' + esc(shortName(mine, ko)) + '</div><div class="ux-stats ux-distance">' +
+        tile(t('다녀온 거리','Travelled'), mine.km, mine.played) +
+        tile(t('남은 거리','Remaining'), mine.leftKm, mine.left) +
+        tile(t('시즌 예상','Projected'), mine.season, mine.played + mine.left) + '</div>';
+    }
+    h += '<div class="ux-travel-title">' + t('시즌 예상 거리', 'Projected distance') +
+      ' <small>' + t('편도 합계 · km', 'One-way trips · km') + '</small></div>';
+    h += '<ol class="ux-miles">' + ranked.map(function (c) {
+      return '<li' + (c.isMine ? ' class="ux-mine"' : '') + '><span>' + esc(shortName(c,ko)) +
+        '</span><i aria-hidden="true"><i style="width:' + 100 * c.season / longest +
+        '%"></i></i><b>' + kmText(c.season) + '</b></li>';
+    }).join('') + '</ol>';
+    h += '<details class="ux-fold ux-all-trips"><summary>' + t('경기 수와 거리 비교 · 정렬하기', 'Compare and sort all trip stats') +
+      '</summary><div class="ti-table-wrap ti-club-wrap" id="tiClubTable" tabindex="0" role="region" aria-label="' +
+      t('구단별 원정 통계', 'Travel data by club') + '">' + clubTableHtml(res, clubState.opts) + '</div></details>';
     h += '<div class="ti-note">' + t(
-      '* 거리는 모두 편도(원정팀 홈구장 → 경기 구장)이며 귀환 이동은 포함하지 않았어요. 치주물루가 낀 경기는 항구↔치테코 구장 뱃길(직선거리)을 더한 값이에요. “남은 원정”은 일정이 확정된 미개최 경기, “시즌 예상”은 지금까지 거리와 남은 거리의 합계예요.',
-      '* All distances are one way (away team\'s home venue → match venue); the return trip is not included. Matches involving Chizumulu add the straight-line boat leg (port ↔ Chiteko). "Remaining" counts scheduled matches not yet played; "Season est." = distance so far + remaining.') + '</div>';
+      '시즌 예상 거리는 지금까지 다녀온 거리와 남은 원정 거리의 합이에요. 돌아오는 거리는 빼고 계산했어요.',
+      'The season estimate adds past and remaining one-way trips. Return journeys are excluded.') + '</div>';
     if (res.forfeits) {
       h += '<div class="ti-foot">' + t(
         '※ 몰수승·몰수패 ' + res.forfeits + '경기는 실제로 이동하지 않았으므로 원정거리에서 제외했어요.',
@@ -573,18 +583,18 @@
     }
     if (res.pending) {
       h += '<div class="ti-foot">' + t(
-        '※ 연기된 뒤 새 일정이 정해지지 않은 경기 ' + res.pending + '개도 “남은 원정”에 포함했어요. 일정이 확정되면 자동으로 해당 주차로 옮겨져요.',
+        '남은 원정에는 새 날짜가 정해지지 않은 연기 경기 ' + res.pending + '건도 포함해요.',
         'Note: ' + res.pending + ' postponed match(es) without a new date are included in "Remaining".') + '</div>';
     }
     if (opts.assumed && opts.assumed.length) {
       h += '<div class="ti-foot">' + t(
-        '※ 가정: ' + opts.assumed.map(function (a) { return esc(a.name) + '은(는) 전 경기를 ' + esc(a.venue); }).join(', ') + ' 기준으로 계산했어요.',
-        'Assumption: ' + opts.assumed.map(function (a) { return esc(a.name) + ' is treated as playing every match at ' + esc(a.venue); }).join('; ') + '.') + '</div>';
+        opts.assumed.map(function (a) { return esc(a.name) + '의 홈구장은 시즌 내내 ' + esc(a.venue) + ' 기준으로 계산했어요.'; }).join(' '),
+        opts.assumed.map(function (a) { return 'We used ' + esc(a.venue) + ' as the home ground for ' + esc(a.name) + ' all season.'; }).join(' ')) + '</div>';
     }
     if (res.skipped) {
       h += '<div class="ti-foot ti-warn">' + t(
-        '거리 데이터가 없어 제외된 경기 ' + res.skipped + '개 — 구장이 바뀌었다면 fetch-venue-matrix.js 를 다시 실행해 venue-matrix.js 를 갱신해주세요.',
-        res.skipped + ' match(es) excluded for missing distance data — if a venue changed, re-run fetch-venue-matrix.js to refresh venue-matrix.js.') + '</div>';
+        '거리를 확인하지 못한 ' + res.skipped + '경기는 계산에서 뺐어요.',
+        res.skipped + ' matches excluded because the distance is unknown.') + '</div>';
     }
     return h;
   }
