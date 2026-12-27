@@ -229,7 +229,7 @@ export function articleLines(a,lang){
    if(p==='치주물루 구단 채널에 새 공개 영상이 확인됐다.'||p==='A new public upload has been identified on the club channel.')return [];
    if(p===(ko?'영상 제목: ':'Video title: ')+source && (copy.title.includes(source)||copy.subtitle.includes(source)))return [];
    if(p===(ko?'영상 업로드 시각(UTC): ':'Video upload time (UTC): ')+a.videoUploadedAt)
-    return [{teams:ko?'영상 업로드':'Video uploaded',time:localClocks(a.videoUploadedAt,lang)}];
+    return [{teams:ko?'영상 업로드':'Video uploaded',time:localClocks(a.videoUploadedAt,lang),utc:a.videoUploadedAt}];
    return [p];
   });
  }
@@ -243,15 +243,25 @@ export function articleLines(a,lang){
   })
   .replace(/(\d+)-(\d+) 승리를 배정받았다\(몰수\)\./g,'$1–$2 몰수승을 거뒀다.')
   .replace(/같은 대회에서 두 팀이 앞서 맞붙은 날은 ([\d-]+)이다\. 당시 스코어는 ([^.]+?) 기준 (\d+)-(\d+)였다\./,
-   (_,date,team,h,v)=>h===v?date+' 맞대결은 '+h+'–'+v+'으로 끝났다.':date+' 맞대결 결과는 '+team+' 기준 '+h+'–'+v+'이다.')
+   (_,date,team,h,v)=>{
+    const [year,month,day]=date.split('-');
+    const when=year+'년 '+Number(month)+'월 '+Number(day)+'일';
+    if(h===v)return when+' 맞대결은 '+h+'–'+v+' 무승부로 끝났다.';
+    const code=team.charCodeAt(team.length-1)-0xac00;
+    const subject=team+(code>=0&&code<11172&&code%28?'이':'가');
+    const score=h+'–'+v+(/[036]$/.test(v)?'으로':'로');
+    return when+' 맞대결에서는 '+subject+' '+score+(Number(h)>Number(v)?' 이겼다.':' 졌다.');
+   })
   .replace(/순위표에서 ([^.]+?)의 자리는 (\d+)위다\./,'$1의 리그 순위는 $2위다.')
   .replace(/아직 확인되지 않은 결과는 (\d+)경기다\./,'$1경기는 결과를 기다리고 있다.')
   .replace(/몰수 처리된 (\d+)경기는 공식 결과에 포함했다\. 라운드의 실제 득점 집계에서는 이 경기들을 제외했다\./,'몰수 $1경기는 공식 결과에 포함하고 주차별 득점에서는 뺐다.'));
 }
 function factRow(fact){
- const row=newsText('div','ux-news-row');
+ const row=newsText('p','ctn-paragraph ux-news-row');
  if(fact.group)row.append(newsText('small','',fact.group));
- row.append(newsText('strong','',fact.teams),newsText('span','',fact.time));
+ const when=newsText(fact.utc?'time':'span','',fact.time);
+ if(fact.utc)when.dateTime=fact.utc;
+ row.append(newsText('strong','',fact.teams),when);
  return row;
 }
 export function chitekoStories(rows){

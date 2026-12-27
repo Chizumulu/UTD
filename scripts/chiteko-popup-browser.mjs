@@ -1105,7 +1105,25 @@ try{
     await link.click();
     assert.equal(await hub.locator('.ctn-detail-title').innerText(),revised.title);
     assert.equal(await hub.locator('.ctn-detail time').first().getAttribute('datetime'),article.firstPublishedAt??article.acceptedAt);
-    assert.deepEqual(await hub.locator('.ctn-detail .ctn-paragraph').allTextContents(),article.ko.paragraphs);
+    if(article.type==='video'&&article.videoUploadedAt){
+     const detail=hub.locator('.ctn-detail');
+     const upload=detail.locator('.ux-news-row time');
+     assert.equal(await upload.getAttribute('datetime'),article.videoUploadedAt);
+     const when=new Date(article.videoUploadedAt);
+     for(const [zone,label] of [['Asia/Seoul','한국'],['Africa/Blantyre','말라위']]){
+      const clock=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(when);
+      assert.ok((await upload.innerText()).includes(label+' '+clock));
+     }
+     const body=await detail.innerText();
+     assert.ok(body.includes(article.ko.subtitle),'the original video title is retained');
+     assert.ok(!body.includes(article.videoUploadedAt),'no raw ISO timestamp in article');
+     assert.doesNotMatch(body,/영상 제목:|새 공개 영상이 확인됐다/);
+     assert.equal(await detail.locator('.ctn-video-external').count(),1);
+     const feed=await page.request.get(new URL('chiteko-news-feed.json',page.url()).href);
+     assert.deepEqual((await feed.json()).articles.find(v=>v.id===article.id).ko.paragraphs,article.ko.paragraphs);
+    }else{
+     assert.deepEqual(await hub.locator('.ctn-detail .ctn-paragraph').allTextContents(),article.ko.paragraphs);
+    }
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
     await finish(s,'built headline presentation, original search, paragraph and date parity at '+width+'px');
    }

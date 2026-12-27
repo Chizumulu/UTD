@@ -7087,14 +7087,14 @@ function buildAiPredictionNarrative(params) {
   if (Math.abs(atkDiff) >= 0.15) {
     const strongerAtk = atkDiff > 0 ? homeName : awayName;
     lines.push(isKorean
-      ? `공격 지수는 ${strongerAtk} 우세예요.`
+      ? `${strongerAtk}의 공격 지수가 더 높아요.`
       : `${strongerAtk} has the higher attack rating in this matchup.`);
   }
   const defDiff = pred.awayDefense - pred.homeDefense; // 값이 낮을수록(실점 적을수록) 수비가 좋음
   if (Math.abs(defDiff) >= 0.15) {
     const strongerDef = defDiff > 0 ? homeName : awayName;
     lines.push(isKorean
-      ? `수비 지수는 ${strongerDef} 우세예요.`
+      ? `수비에서는 ${strongerDef} 쪽이 앞서요.`
       : `${strongerDef}'s stronger defensive rating lowers its expected goals conceded.`);
   }
 
@@ -7644,8 +7644,8 @@ const cupTournaments = [
     chipKo: '음벨와컵', chipEn: "M'mbelwa Cup",
     status: 'live',
     registeredTeamCount: 41,
-    descKo: '3·4부 리그 라운드에서 9팀, 지역 예선에서 7팀이 본선에 올라요. 16강부터는 한 번 지면 탈락해요.',
-    descEn: 'Nine teams from the third and fourth tiers join seven district qualifiers in a 16-team knockout tournament.',
+    descKo: '말라위 북부 청소년들이 실력을 펼칠 수 있도록 마련한 대회예요. 3·4부 리그 라운드 9팀과 지역 예선 7팀이 본선 16강에서 만나요.',
+    descEn: 'This cup gives young people in northern Malawi a chance to play. Nine teams from the third and fourth tiers join seven district qualifiers in the round of 16.',
     infoKo: [
       ['주최', 'NRFA (북부 지역 축구협회)'],
       ['개막 경기', '2026년 12월 5~8일'],

@@ -400,18 +400,18 @@ body .ux-cup-forecast .mc-ai-prob-label b{display:block;font-size:17px;color:var
 .ux-advance strong{display:block;color:var(--ux-blue);font-size:15px;margin-bottom:9px}
 .ux-confidence{background:var(--ux-soft);color:var(--ux-ink)}
 #utdForecastChange.ux-unchanged .ufc-detail{margin-top:8px}
-.ux-news-row{display:grid;gap:4px;line-height:1.55;border-radius:14px;background:var(--ux-soft);padding:15px 17px;margin:10px 0;text-align:left;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ctn-detail .ux-news-row{display:grid;gap:4px;line-height:1.55;border-radius:14px;background:var(--ux-soft);padding:15px 17px;margin:10px 0;text-align:left;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .ux-news-row small{color:var(--ux-muted);font-size:12px}
 .ux-news-row strong{font-size:16px;color:var(--ux-ink);word-break:keep-all}
-.ux-news-row span{color:var(--ux-blue);font-weight:600;font-size:14px}
+.ctn-detail .ux-news-row :is(span,time){color:var(--ux-blue);font-weight:600;font-size:14px}
 @media(max-width:540px){
  .ux-distance .ux-stat small{display:block}
  #luckChangeCard .luck-table{table-layout:fixed;min-width:0}
  #luckChangeCard .luck-table th:first-child{width:31%}
  #luckChangeCard .luck-table :is(th,td){padding:10px 2px;font-size:12px}
  #luckChangeCard .luck-table td.luck-team{gap:4px;overflow-wrap:anywhere}
- .ux-news-row{padding:13px}
- .ux-news-row span{font-size:13px}
+ .ctn-detail .ux-news-row{padding:13px}
+ .ctn-detail .ux-news-row :is(span,time){font-size:13px}
 }
 </style>
 <style id="utdRecordStyles">

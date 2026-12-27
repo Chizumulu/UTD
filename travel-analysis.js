@@ -588,7 +588,7 @@
     }
     if (opts.assumed && opts.assumed.length) {
       h += '<div class="ti-foot">' + t(
-        opts.assumed.map(function (a) { return esc(a.name) + '의 홈구장은 시즌 내내 ' + esc(a.venue) + ' 기준으로 계산했어요.'; }).join(' '),
+        opts.assumed.map(function (a) { return esc(a.name) + ' 홈구장 · ' + esc(a.venue) + ' (시즌 전체 적용)'; }).join(' '),
         opts.assumed.map(function (a) { return 'We used ' + esc(a.venue) + ' as the home ground for ' + esc(a.name) + ' all season.'; }).join(' ')) + '</div>';
     }
     if (res.skipped) {
