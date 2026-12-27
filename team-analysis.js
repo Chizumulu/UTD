@@ -696,13 +696,13 @@
     return '<div class="ti-card ta-card">' + wrapTables(body) +
       (note ? '<div class="ta-note">' + note + '</div>' : '') + '</div>';
   }
-  function sectionTitle(text, id) {
-    if (!id) return '<div class="ti-section-title">' + text + '</div>';
+  function analysisPanel(id, title, icon, content) {
+    var T = lang(CUR_CTX);
     var share = id === 'taSecPlayers' ? '<button type="button" class="analysis-share" onclick="shareAnalysisView(\'player-comparison\')">' +
-      lang(CUR_CTX)('선수 비교 공유', 'Share player comparison') + '</button>' : '';
-    return '<div class="ti-section-title ta-sec-title" id="' + id + '"><span>' + text + '</span>' +
-      share +
-      '<button type="button" class="ta-top-link" data-target="taSummary" aria-label="' + esc(lang(CUR_CTX)('요약으로 돌아가기', 'Back to summary')) + '">' + lang(CUR_CTX)('↑ 요약', '↑ Summary') + '</button></div>';
+      T('선수 비교 공유', 'Share player comparison') + '</button>' : '';
+    return '<details class="ux-panel" id="' + id + '"><summary><span aria-hidden="true">' + icon + '</span>' + title +
+      '</summary><div class="ux-panel-body">' + share + content +
+      '<button type="button" class="ta-top-link" data-target="taSummary">' + T('↑ 요약으로 돌아가기', '↑ Back to summary') + '</button></div></details>';
   }
   var CUR_CTX = { isKorean: true };   // sectionTitle 이 언어를 알 수 있게 render() 가 채워 둡니다
   function empty(msg) { return '<div class="ta-empty">' + msg + '</div>'; }
@@ -1440,7 +1440,7 @@
       return '<button type="button" class="ta-nav-chip" data-target="' + c[0] + '">' + c[1] + '</button>';
     }).join('');
     return '<div class="ti-card ta-card ta-summary" id="taSummary">' + renderSummaryMetrics(ctx, data) +
-      '<div class="ta-sum-title">' + T('핵심 요약', 'Key Takeaways') + '</div>' + rows.join('') +
+      '<div class="ta-sum-title">' + T('핵심 요약', 'Key Takeaways') + '</div><div class="ux-overview">' + rows.join('') + '</div>' +
       '<div class="ta-nav">' + chips + '</div></div>';
   }
 
@@ -1451,13 +1451,12 @@
     var data = compute(ctx);
     var x = ctx.extraSections || {};
     return renderSummary(ctx, data) + (ctx.scopeNote || '') +
-      sectionTitle(T('상대 유형별 성적', 'Results by Opponent Level'), 'taSecTiers') + renderTiers(ctx, data) +
-      (ctx.scoreMarginHtml || '') +
-      sectionTitle(T('득점 패턴', 'Scoring Patterns'), 'taSecScoring') + renderNetwork(ctx, data) + renderGoalTimes(ctx, data) + (x.scoring || '') +
-      sectionTitle(T('상대별 한 장 리포트', 'Opponent Scouting Report'), 'taSecReport') + renderOpponentReport(ctx, data) +
-      sectionTitle(T('선수 비교', 'Player Comparison'), 'taSecPlayers') + renderPlayerCompare(ctx, data) +
-      sectionTitle(T('교체 활용 현황', 'Substitution Usage'), 'taSecSubs') + renderSubstitutions(ctx, data) + (x.subs || '') +
-      sectionTitle(T('선발 조합·포메이션', 'Starting XI & Formation'), 'taSecLineup') + renderLineups(ctx, data) + (x.lineup || '');
+      analysisPanel('taSecTiers', T('상대 유형별 성적', 'Results by opponent level'), '01', renderTiers(ctx, data) + (ctx.scoreMarginHtml || '')) +
+      analysisPanel('taSecScoring', T('득점 패턴', 'Scoring patterns'), '02', renderNetwork(ctx, data) + renderGoalTimes(ctx, data) + (x.scoring || '')) +
+      analysisPanel('taSecReport', T('상대별 리포트', 'Opponent scouting report'), '03', renderOpponentReport(ctx, data)) +
+      analysisPanel('taSecPlayers', T('선수 비교', 'Player comparison'), '04', renderPlayerCompare(ctx, data)) +
+      analysisPanel('taSecSubs', T('교체 활용 현황', 'Substitutions'), '05', renderSubstitutions(ctx, data) + (x.subs || '')) +
+      analysisPanel('taSecLineup', T('선발 조합·포메이션', 'Starting XI & formation'), '06', renderLineups(ctx, data) + (x.lineup || ''));
   }
 
   // ---------------------------------------------------------------------
@@ -1484,6 +1483,10 @@
     Array.prototype.forEach.call(rootEl.querySelectorAll('.ta-nav-chip, .ta-top-link'), function (b) {
       b.addEventListener('click', function () {
         var t = rootEl.querySelector('#' + b.getAttribute('data-target'));
+        if (t && t.matches('details')) {
+          t.open = true;
+          t.querySelector('summary').focus({preventScroll:true});
+        }
         if (t && t.scrollIntoView) t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
       });
     });

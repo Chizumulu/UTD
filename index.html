@@ -35,14 +35,14 @@
 <script>
   window.ASSET_VERSIONS = {
     style: '095',
-    data: '033',
-    app: '111',
+    data: '034',
+    app: '112',
     chitekoNews: '077',
-    report: '003',
+    report: '004',
     archive: '200',
     predictWorker: '220',
     pathfinderEngine: '221',
-    teamAnalysis: '022',
+    teamAnalysis: '023',
     poster: '001',
     travelAnalysis: '020',
     venueMatrix: '001',
@@ -72,6 +72,143 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <script src="./utd-analytics.js?v=3"></script>
 <script src="./utd-records.js?v=3" defer></script>
 <script src="./utd-fan.js?v=4" defer></script>
+<style id="utdReadability">
+/* Readability for the weekly report, club stats, scenarios, match and coach. */
+:root{
+ --ux-surface:#fff;--ux-ink:#191f28;--ux-muted:#586577;--ux-blue:#1765d6;
+ --ux-tint:#eaf3ff;--ux-soft:#f4f6f9;--ux-rule:#e8edf3;--ux-bar:#3182f6;--ux-other:#8297b4;
+ --ux-shadow:0 3px 14px rgb(29 49 78 / 5%);
+}
+:root[data-theme="dark"]{
+ --ux-surface:#212631;--ux-ink:#f3f6fa;--ux-muted:#b1bdce;--ux-blue:#8abdff;
+ --ux-tint:#223c60;--ux-soft:#2c3341;--ux-rule:#394252;--ux-bar:#65a6ff;--ux-other:#a0b0c6;
+ --ux-shadow:0 3px 14px rgb(0 0 0 / 9%);
+}
+body :is(.ux-week,.ux-half,.ux-venue,.ux-panel,.ux-ranks,.ux-goals,.ux-coach,.ux-fold,.ux-filter,.ux-overview){
+ min-width:0;max-width:100%;box-sizing:border-box;color:var(--ux-ink);font-size:14px;line-height:1.5;
+ font-variant-numeric:tabular-nums;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere
+}
+body :is(.ux-fold,.ux-panel)>summary{
+ display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;list-style:none;
+ font-size:14px;font-weight:700;color:var(--ux-muted);text-align:start
+}
+body :is(.ux-fold,.ux-panel)>summary::-webkit-details-marker{display:none}
+body :is(.ux-fold,.ux-panel)>summary:after{
+ content:"";margin-inline-start:auto;margin-inline-end:5px;flex:none;width:7px;height:7px;
+ border:solid var(--ux-muted);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)
+}
+body :is(.ux-fold,.ux-panel)[open]>summary:after{transform:rotate(225deg) translate(-1px,-1px)}
+body :is(.ux-fold,.ux-panel)>summary:hover,body .ux-person:hover{color:var(--ux-blue)}
+body :is(.ux-panel,.ux-fold)>summary:focus-visible,body :is(.ux-person,.ux-more,.ux-team):focus-visible{outline:3px solid var(--ux-bar);outline-offset:2px;border-radius:8px}
+.ux-fold{border-top:1px solid var(--ux-rule);margin-top:14px}
+body :is(.ux-panel,.ti-ha-split-card,.hr-card,.ta-summary,.team-magic-number-card,.path-finder-card),
+#reportView .report-grid .report-card,#forfeitMatchesCard .forf-card,#raceAnswer,#raceMore .rpm-card{
+ background:var(--ux-surface);border:1px solid var(--ux-rule);border-radius:20px;box-shadow:var(--ux-shadow);padding:clamp(15px,2vw,24px);
+ min-width:0;box-sizing:border-box;color:var(--ux-ink)
+}
+.ux-stats,.ux-overview{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.ux-stat{background:var(--ux-soft);border-radius:14px;padding:13px 5px;text-align:center;display:grid;justify-items:center;align-content:center;gap:3px}
+.ux-stat :is(span,small),.ux-caption,.ux-ranks small{font-size:12px;line-height:1.5;font-weight:550;color:var(--ux-muted)}
+.ux-stat b{font-size:clamp(20px,2vw,26px);line-height:1.3;font-weight:800}
+.ux-stat:first-child{background:var(--ux-tint);color:var(--ux-blue)}
+#reportView .report-card .report-headline{font-size:clamp(17px,1.6vw,21px);line-height:1.45;color:var(--ux-ink);word-break:keep-all;overflow-wrap:anywhere}
+#reportView .report-kicker,#reportView .report-kickoff{color:var(--ux-blue)}
+#reportView .report-card .report-paragraph{font-size:15px;line-height:1.75;color:var(--ux-muted);margin:9px 0}
+.ux-result{text-align:center;padding:14px 0 20px;font-size:13px;color:var(--ux-muted)}
+.ux-result>div{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin-bottom:6px;font-weight:750;color:var(--ux-ink);font-size:15px}
+.ux-result b{font-size:clamp(24px,2.5vw,32px);letter-spacing:-.04em;white-space:nowrap}
+.ux-caption{display:block;margin-top:10px}
+#reportView .report-card .mc-ai-block{border:0;background:var(--ux-soft);border-radius:15px;padding:16px;color:var(--ux-ink)}
+#reportView .mc-ai-text li{line-height:1.6;margin-block:5px;color:var(--ux-muted)}
+body .ux-venue{padding:15px;border-radius:15px;background:var(--ux-soft);margin:16px 0}
+.ux-venue>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px;gap:8px}
+.ux-side{display:grid;gap:8px;font-size:13px;color:var(--ux-muted)}
+.ux-side:last-child{text-align:right}
+.ux-side b{display:block;font-size:24px;color:var(--ux-ink)}
+.ux-side:first-child b{color:var(--ux-blue)}
+.ux-side i,.ux-rate i{height:8px;display:block;background:var(--ux-rule);border-radius:8px}
+.ux-side i i,.ux-rate i i{background:var(--ux-bar)}
+.ux-side:first-child i i{margin-left:auto}
+.ux-side:last-child i i,.ux-pair .ux-rate+.ux-rate i i{background:var(--ux-other)}
+body .ti-ha-split-card .ti-ha-note{color:var(--ux-muted);font-size:13px;line-height:1.55;background:none;padding:0}
+body .ux-half .hr-compare{background:none;border:0;padding:0}
+body .ux-half .ti-prev-delta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(124px,100%),1fr));gap:8px}
+body .ux-half .ti-prev-delta-item{display:grid;gap:4px;padding:12px;border-radius:13px;background:var(--ux-soft);justify-items:start;font-size:13px}
+body .ux-half .ti-prev-delta-vals b{font-size:18px;color:var(--ux-ink)}
+body .ux-half .hr-headline{margin:12px 0;font-size:19px;line-height:1.45;color:var(--ux-ink)}
+body .ux-half .hr-para{line-height:1.7;color:var(--ux-muted)}
+body .ux-half .hr-compare-note{font-size:12px;line-height:1.55;color:var(--ux-muted)}
+#teamInfoAnalysisTab .ux-overview{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+#teamInfoAnalysisTab .ux-overview .ta-sum-row{display:grid;align-content:start;gap:5px;padding:13px 15px;background:var(--ux-soft);border:0;border-radius:14px}
+#teamInfoAnalysisTab .ux-overview .ta-sum-value{text-align:start;color:var(--ux-ink);font-size:15px}
+#teamInfoAnalysisTab .ta-nav-chip{color:var(--ux-blue);background:var(--ux-tint);border:0;min-height:36px;font-weight:650}
+#teamInfoAnalysisTab .ux-panel{padding:0;margin:10px 0;scroll-margin-top:100px}
+#teamInfoAnalysisTab .ux-panel>summary{padding:14px 18px;font-size:16px;color:var(--ux-ink);min-height:36px}
+.ux-panel>summary>span{display:grid;place-items:center;width:32px;height:32px;border-radius:11px;background:var(--ux-tint);color:var(--ux-blue);font-size:13px;flex:none}
+.ux-panel-body .ti-pos-pair{grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr))}
+.ux-panel-body{padding:0 clamp(8px,1.4vw,18px) 14px}
+.ux-panel-body>.ti-card{border:0;box-shadow:none;padding-inline:6px}
+.ux-panel-body>.ta-top-link{padding:10px 12px}
+.ux-pair{background:var(--ux-soft);border-radius:14px;padding:12px;min-width:0}
+.ux-names,.ux-person{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ux-names strong{margin-inline-start:auto;font-size:13px;color:var(--ux-blue)}
+.ux-names .ti-impact-chip-score-neg{color:var(--ux-muted)}
+.ux-person{cursor:pointer;border:0;background:none;padding:0;min-height:40px;font:inherit;font-weight:700;color:var(--ux-ink)}
+.ux-person span{position:relative;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;color:var(--ux-blue);background:var(--ux-tint);overflow:hidden;font-size:12px}
+.ux-person img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--ux-tint)}
+.ux-rate{display:grid;grid-template-columns:minmax(70px,auto) minmax(18px,1fr) 60px;align-items:center;gap:10px;margin:12px 0;color:var(--ux-muted);font-size:14px}
+.ux-pair .ux-rate{grid-template-columns:minmax(100px,40%) 1fr 36px;gap:6px;font-size:12px;margin:7px 0}
+.ux-rate b{text-align:end;color:var(--ux-ink);font-size:15px}
+.ux-ranks{padding:14px 0 6px}
+.ux-ranks .ux-rate:first-of-type b{color:var(--ux-blue)}
+#raceAnswer .ux-answer{color:var(--ux-ink);font-size:clamp(21px,3vw,32px);line-height:1.4;overflow-wrap:anywhere}
+#raceAnswer .race-answer-best{padding:12px 15px;font-size:14px;background:var(--ux-tint);color:var(--ux-blue);border-radius:12px;font-weight:650}
+body .path-finder-card .pf-plan,body .team-magic-number-card .magic-number-item{background:var(--ux-soft);border:0;border-radius:15px;padding:16px;min-width:0;overflow-wrap:anywhere}
+body .team-magic-number-card .magic-number-item strong,body .path-finder-card .pf-plan-results{font-size:clamp(18px,2vw,23px);color:var(--ux-ink);white-space:normal;line-height:1.35;word-break:keep-all}
+body .team-magic-number-card .magic-number-item small,body .path-finder-card .pf-note{display:block;font-size:13px;line-height:1.6;color:var(--ux-muted);white-space:normal}
+body .team-magic-number-card .magic-number-wins{background:var(--ux-tint);color:var(--ux-blue);white-space:normal}
+body .team-magic-number-card .ux-fold{margin-top:5px;width:100%}
+body .team-magic-number-card .team-magic-number-head{flex-wrap:wrap}
+body .team-magic-number-card .team-magic-number-head h3{font-size:17px;color:var(--ux-ink)}
+#forfeitMatchesCard .forf-match[hidden],.ux-more[hidden]{display:none}
+#forfeitMatchesCard .forf-quickstats .sfs-quickstat{border:0;border-radius:12px;background:var(--ux-soft);color:var(--ux-muted)}
+#forfeitMatchesCard .sfs-quickstat b{color:var(--ux-blue)}
+.ux-filter{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;font-weight:700;margin:14px 0}
+.ux-filter select,.ux-more{max-width:100%;box-sizing:border-box;padding:10px;font:inherit;color:var(--ux-ink);background:var(--ux-soft);border:0;border-radius:12px;min-height:44px}
+.ux-more{width:100%;margin-top:12px;background:var(--ux-tint);color:var(--ux-blue);font-size:14px;font-weight:700;cursor:pointer}
+body .match-assist-summary.ux-goals{display:grid;gap:5px;background:var(--ux-surface);padding:12px 16px;border-radius:15px;border:1px solid var(--ux-rule);font-size:13px;box-shadow:var(--ux-shadow);margin-inline:0}
+.ux-goals strong{color:var(--ux-blue);font-weight:700}
+.ux-goal{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-block:3px;color:var(--ux-muted)}
+.ux-goal b{font-size:15px;color:var(--ux-ink)}
+.ux-goal svg{width:16px;height:16px;display:block}
+.ux-goals .ux-fold{margin:0}
+.ux-coach{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr);gap:clamp(10px,3vw,30px);padding:14px clamp(10px,3vw,32px) 22px}
+.ux-coach .ux-stats{margin-top:10px}
+.ux-donut{display:grid;place-items:center;box-sizing:border-box;width:clamp(84px,12vw,118px);aspect-ratio:1;padding:9px;border-radius:50%;background:conic-gradient(var(--ux-bar) var(--win),var(--ux-rule) 0)}
+.ux-donut div{display:grid;place-content:center;background:var(--ux-surface);border-radius:50%;width:100%;height:100%;text-align:center;font-size:12px;color:var(--ux-muted)}
+.ux-donut b{font-size:clamp(16px,2vw,22px);color:var(--ux-blue);line-height:1.2}
+#playerProfileView.is-coach-profile .coach-profile-timeline li{position:relative;display:grid;gap:4px;border:0;border-inline-start:2px solid var(--ux-rule);padding:0 0 22px 20px;margin-inline-start:8px}
+#playerProfileView.is-coach-profile .coach-profile-timeline li:before{content:"";position:absolute;top:5px;left:-6px;background:var(--ux-bar);width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 4px var(--ux-tint)}
+#playerProfileView.is-coach-profile .coach-profile-timeline li>span{color:var(--ux-blue);font-weight:750}
+@media(max-width:540px){
+ .ux-coach .ux-stat{padding:8px 2px}.ux-coach .ux-stats{gap:4px}
+ .ux-coach .ux-stat span{font-size:11px}.ux-coach .ux-stat b{font-size:18px}
+ .ux-panel-body .ti-appear-grid{grid-template-columns:1fr}
+ #teamInfoAnalysisTab .ux-overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #teamInfoAnalysisTab .ux-overview .ta-sum-row{padding:10px}
+ #teamInfoAnalysisTab .ux-overview .ta-sum-label{white-space:normal}
+ #teamInfoAnalysisTab .ux-panel>summary{padding:12px}
+ .ux-result>div{gap:6px;font-size:14px}
+ .ux-names{gap:5px}.ux-names strong{font-size:12px}
+ .ux-filter select{max-width:100%;font-size:14px}
+ .ux-pair .ux-rate{grid-template-columns:100px 1fr 32px}
+}
+@media(max-width:365px){
+ .ux-coach{grid-template-columns:1fr;justify-items:center}
+ .ux-coach>div:last-child{width:100%;text-align:center}
+ .ux-stats{gap:4px}
+}
+</style>
 <style id="utdRecordStyles">
 /* Isolated from the article, automatic popup and editorial grids. */
 .ur-desk,.ur-match,.ur-home,.ur-inline{
@@ -2303,6 +2440,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <span class="lbl" data-ko="시즌 종료 시 각 팀이 'N위 이내'로 끝낼 확률이에요. 위 시뮬레이션 결과를 그대로 쓰고, 남은 경기 결과와 상관없이 수학적으로 이미 정해진 칸은 '확보'(그 순위 이내 확정) 또는 '불가'(도달 불가능)로 표시해요. 확정 판정은 승점만 보는 보수적 계산이라 동률은 미정으로 취급해요." data-en="The chance each team finishes the season in the top N. Uses the simulation above; cells that are already mathematically settled show LOCKED (top N guaranteed) or OUT (can no longer reach it). The check is points-only and conservative, so ties count as undecided.">시즌 종료 시 각 팀이 'N위 이내'로 끝낼 확률이에요. 위 시뮬레이션 결과를 그대로 쓰고, 남은 경기 결과와 상관없이 수학적으로 이미 정해진 칸은 '확보'(그 순위 이내 확정) 또는 '불가'(도달 불가능)로 표시해요. 확정 판정은 승점만 보는 보수적 계산이라 동률은 미정으로 취급해요.</span>
       </div>
     </div>
+    <div id="uxRankSummary"></div>
+    <details class="ux-fold" id="uxRankFull">
+      <summary class="lbl" data-ko="전 구단 순위별 확률표" data-en="All teams and positions">전 구단 순위별 확률표</summary>
     <div class="scroll-fade-wrap" id="rankProbMatrixFade">
       <div class="rpm-scroller" id="rankProbMatrixScroller">
         <table class="rpm-table" id="rankProbMatrix"></table>
@@ -2313,6 +2453,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <span><span class="rpm-chip rpm-chip-out"></span><span class="lbl" data-en="Out: can no longer reach it" data-ko="불가: 도달 불가능">불가: 도달 불가능</span></span>
       <span><span class="rpm-chip rpm-chip-heat"></span><span class="lbl" data-en="Number = probability (%); darker is likelier" data-ko="숫자: 확률(%) · 진할수록 높음">숫자: 확률(%) · 진할수록 높음</span></span>
     </div>
+    </details>
   </div>
   <div class="scatter-card sc-card">
     <div class="stats-title">

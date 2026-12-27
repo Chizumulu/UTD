@@ -43,7 +43,7 @@
     if (!row?.played) return [];
     const name = team(row, true), english = team(row, false);
     const out = [block('table-position',
-      '순위표에서 ' + name + '의 자리는 ' + row.rank + '위다. ' + row.played + '경기에서 승점 ' + row.pts + '점을 쌓았고, 득실차는 ' + row.gd + '이다.',
+      particle(name,'은','는') + ' ' + row.played + '경기에서 승점 ' + row.pts + '점을 얻어 ' + row.rank + '위에 올랐다. 득실차는 ' + (row.gd > 0 ? '+' : '') + row.gd + '이다.',
       english + ' sit ' + ordinal(row.rank) + ' with ' + row.pts + ' points from ' + row.played + ' matches and a goal difference of ' + row.gd + '.')];
     if (before?.played && (before.rank !== row.rank || before.pts !== row.pts)) {
       out.push(block('table-movement',
@@ -95,7 +95,7 @@
       const [hg, ag] = r.score;
       const w = hg >= ag ? h : a, l = hg >= ag ? a : h;
       const score = r.score.join('-'), win = hg >= ag ? score : [ag,hg].join('-');
-      if (r.forfeit) return ko ? particle(w,'이','가') + ' ' + l + '전에서 ' + win + ' 승리를 배정받았다(몰수).' :
+      if (r.forfeit) return ko ? particle(w,'이','가') + ' ' + l + '전에서 ' + win + ' 몰수승을 거뒀다.' :
         w + ' were awarded a ' + win + ' forfeit win over ' + l + '.';
       if (hg === ag) return ko ? particle(h,'과','와') + ' ' + particle(a,'은','는') + ' ' + score + ' 무승부를 기록했다.' :
         h + ' and ' + a + ' drew ' + score + '.';
@@ -137,7 +137,7 @@
     const scorers=results.flatMap(r=>r.stars||[]);
     if(scorers.length){
       blocks.push(block('weekly-scorers',
-        '득점 기록에서는 '+scorers.map(g=>g.teamKo+'의 '+g.name+'('+g.count+'골)').join(', ')+'의 활약이 확인됐다.',
+        '치주물루 득점자 · '+scorers.map(g=>g.name+' '+g.count+'골').join(', ')+'.',
         'The scoring records include '+scorers.map(g=>g.name+' ('+g.team+', '+g.count+(g.count===1?' goal)':' goals)')).join(', ')+'.'));
     }
     const others = results.filter(r => r !== club || (clubResults.length > 1 && clubResults.every(x=>x.forfeit)));
@@ -146,7 +146,7 @@
       blocks.push(block('weekly-results-' + i, matches.map(r => resultLine(r,true)).join(' '), matches.map(r => resultLine(r,false)).join(' ')));
     }
     if (administrative) blocks.push(block('weekly-administrative',
-      '몰수 처리된 ' + administrative + '경기는 공식 결과에 포함했다. 라운드의 실제 득점 집계에서는 이 경기들을 제외했다.',
+      '몰수 '+administrative+'경기는 순위에 반영했고, 실제 득점 집계에서는 제외했다.',
       'The official results include ' + administrative + (administrative === 1 ? ' forfeit.' : ' forfeits.') +
         ' The goals tally counts only matches played on the pitch.'));
     if (!complete) blocks.push(block('weekly-pending',
@@ -451,7 +451,7 @@ function buildTopScorerParagraph(teamAEn, teamAKo, teamBEn, teamBKo, rng) {
   const bName = isKorean ? teamBKo : teamBEn;
   if (a && b) {
     return pickSentence(rng, [
-      [`${aName}의 최다 득점자는 ${a.goals}골을 넣은 ${isKorean ? a.nameKo : a.nameEn}, ${bName}은(는) ${b.goals}골의 ${isKorean ? b.nameKo : b.nameEn}가 공격을 이끌고 있다.`,
+    [`두 팀의 최다 득점자는 ${aName}의 ${isKorean ? a.nameKo : a.nameEn}(${a.goals}골), ${bName}의 ${isKorean ? b.nameKo : b.nameEn}(${b.goals}골)이다.`,
        `${aName}\u2019s top scorer is ${isKorean ? a.nameKo : a.nameEn} with ${a.goals} goals, while ${isKorean ? b.nameKo : b.nameEn} leads the line for ${bName} with ${b.goals}.`]
     ]);
   }
@@ -574,6 +574,11 @@ function buildRoundResultReport(roundKey) {
   const oppGoals = isHome ? myMatch?.awayScore : myMatch?.homeScore;
   return {
     roundKey,weekNum,isBye:myBye,isHome,myGoals,oppGoals,
+    // Snapshot as of this round, including double fixtures and partial reports.
+    clubResults:results.filter(r => r.club), resultsCount:results.length,
+    pendingCount:Math.max(0,matches.filter(m => !m.isBye && !m.movedToWeek).length-results.length),
+    rivalGap:subject?.played && rival?.played ? {nameKo:rival.nameKo,nameEn:rival.id,
+      points:Math.abs(subject.pts-rival.pts),played:subject.played-rival.played} : null,
     oppKo:isHome ? myMatch?.awayKo : myMatch?.homeKo,
     oppEn:isHome ? myMatch?.awayEn : myMatch?.homeEn,
     result:myGoals > oppGoals ? 'W' : myGoals < oppGoals ? 'L' : 'D',
