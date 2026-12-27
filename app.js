@@ -407,7 +407,14 @@
   let moreSearchRecent = [];
   try {
     const saved = JSON.parse(localStorage.getItem(MORE_SEARCH_RECENT_KEY) || '[]');
-    if (Array.isArray(saved)) moreSearchRecent = saved.filter(key => typeof key === 'string').slice(0, 4);
+    if (Array.isArray(saved)) {
+      const keys = saved.filter(key => typeof key === 'string').map(key => {
+        if (!key.startsWith('scorer:')) return key;
+        const alias = key.slice('scorer:'.length);
+        return Object.hasOwn(nameAliases, alias) ? 'scorer:' + nameAliases[alias] : key;
+      });
+      moreSearchRecent = [...new Set(keys)].slice(0, 4);
+    }
   } catch (e) {}
 
   function saveMoreSearchRecent() {
@@ -488,9 +495,11 @@
         }
       });
     });
+    const scorerNamesByKey = new Map();
     topScorersData.forEach(player => {
       const names = [player.nameKo, player.nameEn];
       if (isMyTeamName(player.teamEn, player.teamKo) && names.some(name => rosterNames.has(normalizeRoundSearch(name)))) return;
+      scorerNamesByKey.set(player.key, names);
       entries.push({
         key: 'scorer:' + player.key,
         names,
@@ -503,6 +512,10 @@
         }
       });
     });
+    // Match alternate spellings without adding a second result or changing the display name.
+    for (const [alias, key] of Object.entries(nameAliases)) {
+      scorerNamesByKey.get(key)?.push(alias);
+    }
     entries.push(...moreSearchFeatures(club));
 
     let matches = query ? entries.flatMap(entry => {
