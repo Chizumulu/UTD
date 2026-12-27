@@ -1102,7 +1102,9 @@
           "date": "2026-12-27",
           "time": "15:00",
           "venueEn": "Mzuzu Stadium",
-          "venueKo": "음주주 스타디움"
+          "venueKo": "음주주 스타디움",
+          "homeScore": 3,
+          "awayScore": 0
         },
         {
           "id": "north-r2-3",
