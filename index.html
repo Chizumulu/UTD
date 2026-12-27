@@ -225,6 +225,108 @@ body .match-assist-summary.ux-goals{display:grid;gap:5px;background:var(--ux-sur
  #playerProfileView.is-coach-profile .dpp-stat-strip.ux-coach>.ux-record{grid-column:1;grid-row:2;text-align:center}
  .ux-stats{gap:4px}
 }
+/* Player and forecast cards share the palette used by the weekly report. */
+body :is(.ux-player,#teamInfoImpactCard,.ai-track-section){
+ min-width:0;box-sizing:border-box;line-height:1.5;font-size:14px;color:var(--ux-ink);text-align:start;
+ font-variant-numeric:tabular-nums;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere
+}
+body :is(.ux-player,#teamInfoImpactCard,.ai-track-section) .ux-caption{
+ margin:0;color:var(--ux-muted);font-size:13px;line-height:1.55;font-weight:500
+}
+.ux-player{display:grid;gap:12px}
+.ux-tile,.ux-upset{padding:clamp(12px,1.35vw,18px);background:var(--ux-soft);border-radius:16px;min-width:0}
+.ux-line,.ux-chosen,.ux-chances,.ux-split dl div{
+ display:flex;align-items:center;justify-content:space-between;gap:3px 8px;flex-wrap:wrap
+}
+.ux-line{color:var(--ux-muted);font-size:13px;font-weight:550}
+.ux-line b{font-size:15px;color:var(--ux-ink)}
+.ux-tile strong,.ux-chosen strong{color:var(--ux-blue);font-size:23px;font-weight:780;letter-spacing:-.035em}
+.ux-meter,.ux-odds{background:var(--ux-rule);height:7px;border-radius:12px;overflow:hidden;margin:9px 0}
+.ux-meter i{display:block;height:100%;background:var(--ux-bar);border-radius:inherit}
+.ux-split{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ux-split .ux-tile{display:flex;flex-direction:column;gap:4px}
+.ux-split .ux-line{margin-bottom:auto}
+.ux-split .ux-meter{margin:0 0 4px}
+.ux-split .ux-tile+.ux-tile strong{color:var(--ux-ink)}
+.ux-split .ux-tile+.ux-tile i{background:var(--ux-other)}
+.ux-wdl{font-size:14px;font-weight:650}
+.ux-split dl{display:grid;gap:7px;padding:10px 0 0;margin:6px 0 0;border-top:1px solid var(--ux-rule);font-size:13px}
+.ux-split dt{color:var(--ux-muted)}
+.ux-split dd{margin:0;font-weight:700}
+.ux-face{display:grid;place-items:center;border-radius:50%;background:var(--ux-tint);color:var(--ux-blue);font-size:13px;width:38px;height:38px;position:relative;overflow:hidden}
+.ux-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--ux-tint)}
+.ux-mate{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 0;font-weight:650}
+.ux-mate+.ux-mate,.ux-leaders+.ux-leaders{border-top:1px solid var(--ux-rule)}
+.ux-leaders+.ux-leaders{padding-top:13px}
+.ux-mate small{color:var(--ux-muted);font-weight:500;white-space:nowrap}
+.ux-mate strong,.ux-upset .ux-line b{color:var(--ux-blue);font-size:13px;white-space:nowrap;padding:4px 8px;border-radius:9px;background:var(--ux-tint)}
+#squadPlayerModalImpactBody .ux-mate strong{grid-column:2;justify-self:start}
+#teamInfoImpactCard{background:var(--ux-surface);padding-block:14px}
+#teamInfoImpactCard .ti-card-title{font-size:17px;color:var(--ux-ink);margin-bottom:6px}
+#teamInfoImpactCard .ti-impact-chip-row{padding:10px 4px;scroll-padding-inline:5px}
+#teamInfoImpactCard .ti-impact-chip{box-sizing:border-box;font:inherit;width:98px;gap:6px;box-shadow:none;border-radius:15px;background:var(--ux-soft);border:1px solid transparent}
+#teamInfoImpactCard .ti-impact-chip-name{font-size:13px;white-space:normal;overflow:visible;line-height:1.35;max-height:none;color:var(--ux-ink);font-weight:650}
+#teamInfoImpactCard .ti-impact-chip-score{margin-top:auto;color:var(--ux-muted);font-size:13px}
+#teamInfoImpactCard .ti-impact-chip:hover,#teamInfoImpactCard .ti-impact-chip-active{background:var(--ux-tint);border-color:var(--ux-bar)}
+#teamInfoImpactCard .ti-impact-chip-active .ti-impact-chip-score{color:var(--ux-blue)}
+#teamInfoImpactCard button:focus-visible{outline:2px solid var(--ux-blue);outline-offset:2px}
+.ux-chosen{margin:10px 0;font-size:16px}
+.ux-chosen span{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ux-muted)}
+#predictView .ai-track-section{background:var(--ux-surface);border:1px solid var(--ux-rule);border-radius:20px;box-shadow:var(--ux-shadow);padding:clamp(14px,2vw,24px)}
+#predictView .ai-track-section :is(.stats-title,.ai-track-subtitle,h3){
+ padding:0;margin:24px 0 14px;background:none;color:var(--ux-ink);font-size:18px;letter-spacing:-.03em;
+ justify-content:flex-start;text-align:left;font-weight:750;box-shadow:none;line-height:1.45
+}
+#predictView .ai-track-section>.stats-title{margin-top:0;font-size:20px}
+#predictView .ai-track-section .info-icon-btn{color:var(--ux-blue);border-color:var(--ux-rule)}
+#predictView .ai-track-summary{grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));margin:0 0 10px}
+#predictView :is(#aiTrackSummary,#aiTrackSurprise .ai-track-summary){grid-template-columns:repeat(2,minmax(0,1fr))}
+#predictView .ai-track-summary .ai-track-chip{
+ min-width:0;background:var(--ux-soft);color:var(--ux-ink);box-shadow:none;border:0;border-radius:15px;
+ padding:clamp(12px,1.5vw,20px);gap:6px;align-items:stretch;text-align:start
+}
+#predictView .ai-track-summary .ai-track-chip-lbl{color:var(--ux-muted);font-size:13px;margin:0;line-height:1.45}
+#predictView .ai-track-summary .ai-track-chip-val{color:var(--ux-ink);font-size:20px;line-height:1.25;font-weight:750;letter-spacing:-.035em}
+#aiTrackSummary .ai-track-chip-val,#aiTrackSurprise .ai-track-chip-val{margin-top:auto}
+#predictView #aiTrackSummary .ai-track-chip-val{color:var(--ux-blue);font-size:clamp(26px,2.6vw,34px)}
+#aiTrackSummary .ux-meter{margin:4px 0 2px}
+#predictView .ai-track-summary :is(.ai-track-note,.ai-track-empty){grid-column:1/-1;text-align:start;margin:0;font-size:14px}
+#predictView .ai-track-details-summary{min-height:44px;padding:10px 14px;box-sizing:border-box;background:var(--ux-tint);border-radius:12px;color:var(--ux-blue);border:0;font-size:14px}
+#predictView .ai-track-details-summary:hover{box-shadow:inset 0 0 0 1px var(--ux-bar)}
+#predictView .ai-track-section .ux-delta-note{margin:16px 0 8px}
+.ux-delta-note:has(+.ai-track-summary:empty){display:none}
+#uxCorrect .ai-track-delta{align-self:flex-start}
+.ux-upsets{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(305px,100%),1fr));gap:10px;padding:0;margin:14px 0}
+.ux-upset .ux-line b{background:var(--ux-surface)}
+.ux-scoreline{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;font-weight:650;text-align:right;margin:14px 0;font-size:15px}
+.ux-scoreline b{font-size:21px;white-space:nowrap}
+.ux-scoreline span:last-child{text-align:left}
+.ux-odds{display:flex;gap:3px;background:none}
+.ux-odds i{background:var(--ux-other);border-radius:4px}
+.ux-odds i.is-actual{background:var(--ux-bar)}
+.ux-chances{color:var(--ux-muted);font-size:13px}
+.ux-chances .is-actual{font-weight:750;color:var(--ux-blue)}
+.ux-club-pts{padding-top:10px}
+.ux-club-pts .ux-stats{margin-top:10px;font-size:13px}
+#aiTrackSurprise .ai-track-table{min-width:100%}
+#aiTrackSurprise .ai-track-table :is(th,td){padding:10px 6px;font-size:13px;white-space:normal}
+#aiTrackSurprise .ai-track-table-wrap{margin-top:10px}
+@media(max-width:480px){
+ #predictView .ai-track-summary .ai-track-chip{padding:12px 10px}
+ #predictView .ai-track-summary .ai-track-chip-lbl,#predictView .ai-track-chip .ux-caption{font-size:12px}
+ #predictView #uxTrackErrors{grid-template-columns:1fr}
+ #predictView #uxTrackErrors .ai-track-chip{flex-direction:row;align-items:center;justify-content:space-between}
+ #predictView #uxCorrect .ai-track-summary-corrected{grid-template-columns:1fr;gap:5px}
+ #predictView #uxCorrect .ai-track-chip-corrected{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto minmax(52px,auto);padding:10px}
+ #predictView #uxCorrect .ai-track-chip-corrected .ai-track-chip-lbl{grid-row:1;grid-column:1}
+ #predictView #uxCorrect .ai-track-chip-corrected .ai-track-chip-val{font-size:16px}
+ #predictView #uxCorrect .ai-track-chip-corrected .ai-track-delta{align-self:center;text-align:end;font-size:12px}
+ #teamInfoImpactCard .ti-impact-chip{width:88px}
+ .ux-split .ux-tile{padding:11px 9px}
+ .ux-split dl,.ux-split .ux-line,.ux-chances{font-size:12px}
+ .ux-split .ux-line b{font-size:14px}
+ #aiTrackSurprise .ai-track-table :is(th,td){font-size:12px;padding:9px 3px}
+}
 </style>
 <style id="utdRecordStyles">
 /* Isolated from the article, automatic popup and editorial grids. */
@@ -2538,27 +2640,29 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <div class="predict-panel" data-predict-panel="model" role="tabpanel">
   <section class="ai-track-section" aria-live="polite">
     <div class="stats-title advanced">
-      <span class="lbl" data-en="AI Prediction Accuracy" data-ko="AI 예측 성적표">AI 예측 성적표</span>
+      <span class="lbl" data-en="AI Prediction Accuracy" data-ko="경기 예측 적중률">경기 예측 적중률</span>
       <span class="info-icon-btn" onclick="toggleInfoTooltip(event, 'aiTrackInfo')">ⓘ</span>
       <div class="info-tooltip" id="aiTrackInfo" onclick="event.stopPropagation()">
-        <span class="lbl" data-en="This backtest replays the model selection and forecast for each match using results from earlier dates. The summary counts games both teams had played before. Forfeits are excluded from model training and evaluation." data-ko="경기일보다 앞선 결과로 모델을 선택하고 예측을 다시 계산한 성적입니다. 두 팀 모두 이전 경기 기록이 있는 경기를 집계하며, 몰수 경기는 전력 계산과 예측 평가에서 제외합니다.">경기일보다 앞선 결과로 모델을 선택하고 예측을 다시 계산한 성적입니다. 두 팀 모두 이전 경기 기록이 있는 경기를 집계하며, 몰수 경기는 전력 계산과 예측 평가에서 제외합니다.</span>
+        <span class="lbl" data-en="This backtest replays the model selection and forecast for each match using results from earlier dates. The summary counts games both teams had played before. Forfeits are excluded from model training and evaluation." data-ko="각 경기 전까지 나온 결과만으로 승무패와 스코어를 다시 예측했어요. 두 팀 모두 이전 기록이 있는 경기만 집계하고, 몰수 경기는 뺐어요.">각 경기 전까지 나온 결과만으로 승무패와 스코어를 다시 예측했어요. 두 팀 모두 이전 기록이 있는 경기만 집계하고, 몰수 경기는 뺐어요.</span>
       </div>
     </div>
+    <div class="ai-track-summary" id="aiTrackSummary"></div>
+    <p class="lbl ux-caption" data-ko="경기 직전까지의 기록으로 다시 계산했어요. 몰수 경기는 뺐어요." data-en="Recalculated using prior results only. Forfeits excluded.">경기 직전까지의 기록으로 다시 계산했어요. 몰수 경기는 뺐어요.</p>
     <details class="ai-track-details" id="aiTrackDetails" ontoggle="if(this.open){window.dispatchEvent(new Event('resize'));}">
       <summary class="ai-track-details-summary">
-        <span class="lbl ai-track-details-open" data-en="Show details" data-ko="자세히 보기">자세히 보기</span>
+        <span class="lbl ai-track-details-open" data-en="Show details" data-ko="이변과 경기별 예측 보기">이변과 경기별 예측 보기</span>
         <span class="lbl ai-track-details-close" data-en="Hide details" data-ko="접기">접기</span>
         <svg class="ai-track-details-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </summary>
-    <p class="ai-track-note lbl" data-en="Results for the model selected before each match" data-ko="경기 전에 선택된 모델의 재검증 성적">경기 전에 선택된 모델의 재검증 성적</p>
-    <div class="ai-track-summary" id="aiTrackSummary"></div>
+    <div class="ai-track-summary" id="uxTrackErrors"></div>
+    <p class="lbl ux-caption" data-ko="세 수치 모두 낮을수록 정확해요. 브라이어 점수는 0부터 2까지예요." data-en="Lower is better for all three metrics. Brier scores range from 0 to 2.">세 수치 모두 낮을수록 정확해요. 브라이어 점수는 0부터 2까지예요.</p>
     <div class="ai-track-surprise" id="aiTrackSurprise"></div>
 
     <div class="ai-track-subtitle">
-      <span class="lbl" data-en="Expected vs Actual" data-ko="예상 득점 vs 실제 득점">예상 득점 vs 실제 득점</span>
+      <span class="lbl" data-en="Expected vs Actual" data-ko="예상 득점과 실제 득점">예상 득점과 실제 득점</span>
       <span class="info-icon-btn" onclick="toggleInfoTooltip(event, 'xgScatterInfo')">ⓘ</span>
       <div class="info-tooltip" id="xgScatterInfo" onclick="event.stopPropagation()">
-        <span class="lbl" data-en="Every completed match's home/away side plotted as one dot each: x-axis is the model's expected goals for that side going into the match, y-axis is the actual goals scored. Dots above the diagonal scored more than expected, dots below scored less. Chizumulu United's own matches are outlined in gold." data-ko="완료된 경기마다 홈/원정 양쪽에서 점을 하나씩 찍어요. x축은 그 경기를 앞두고 모델이 예측한 기대 득점, y축은 실제로 넣은 골이에요. 대각선보다 위쪽이면 예상보다 많이 넣은 것, 아래쪽이면 적게 넣은 거예요. 치주물루 유나이티드 경기는 금색 테두리로 표시돼요.">완료된 경기마다 홈/원정 양쪽에서 점을 하나씩 찍어요. x축은 그 경기를 앞두고 모델이 예측한 기대 득점, y축은 실제로 넣은 골이에요. 대각선보다 위쪽이면 예상보다 많이 넣은 것, 아래쪽이면 적게 넣은 거예요. 치주물루 유나이티드 경기는 금색 테두리로 표시돼요.</span>
+        <span class="lbl" data-en="Every completed match's home/away side plotted as one dot each: x-axis is the model's expected goals for that side going into the match, y-axis is the actual goals scored. Dots above the diagonal scored more than expected, dots below scored less. Chizumulu United's own matches are outlined in gold." data-ko="한 경기에서 홈팀과 원정팀을 각각 점으로 표시했어요. 가로축은 예상 득점, 세로축은 실제 득점이에요. 대각선 위는 예상보다 많이 넣은 팀, 아래는 적게 넣은 팀이에요. 금색 테두리는 치유 경기예요.">한 경기에서 홈팀과 원정팀을 각각 점으로 표시했어요. 가로축은 예상 득점, 세로축은 실제 득점이에요. 대각선 위는 예상보다 많이 넣은 팀, 아래는 적게 넣은 팀이에요. 금색 테두리는 치유 경기예요.</span>
       </div>
     </div>
     <div class="scatter-card" style="margin-top:0;">
@@ -2573,17 +2677,20 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
     <p class="ai-track-empty lbl" id="xgScatterEmpty" style="display:none;" data-en="Not enough completed matches yet." data-ko="아직 완료된 경기가 없어요.">아직 완료된 경기가 없어요.</p>
 
+    <details id="uxCorrect" class="ux-fold">
+    <summary class="lbl " data-ko="예상 득점은 어떻게 보정할까?" data-en="How goal predictions are adjusted">예상 득점은 어떻게 보정할까?</summary>
     <div class="ai-track-subtitle">
       <span class="lbl" data-en="Auto-Correction" data-ko="자동 보정">자동 보정</span>
       <span class="info-icon-btn" onclick="toggleInfoTooltip(event, 'aiTrackCorrectionInfo')">ⓘ</span>
       <div class="info-tooltip" id="aiTrackCorrectionInfo" onclick="event.stopPropagation()">
-        <span class="lbl" data-en="Compares the baseline and correction options on earlier forecasts. A correction must improve the Brier score without increasing log loss over the baseline." data-ko="앞선 경기의 예측 성적으로 기본 모델과 보정 후보를 비교합니다. 기본 모델보다 브라이어 점수가 낮고 로그 손실이 커지지 않는 보정만 채택합니다.">앞선 경기의 예측 성적으로 기본 모델과 보정 후보를 비교합니다. 기본 모델보다 브라이어 점수가 낮고 로그 손실이 커지지 않는 보정만 채택합니다.</span>
+        <span class="lbl" data-en="Compares the baseline and correction options on earlier forecasts. A correction must improve the Brier score without increasing log loss over the baseline." data-ko="이전 경기에서 보정 전보다 브라이어 점수가 낮아지고 로그 손실이 늘지 않았을 때만 보정해요.">이전 경기에서 보정 전보다 브라이어 점수가 낮아지고 로그 손실이 늘지 않았을 때만 보정해요.</span>
       </div>
     </div>
     <div class="ai-track-summary" id="aiTrackCorrectionSummary"></div>
+    <p class="lbl ux-caption ux-delta-note" data-ko="득점 보정 후 성적 · 보정 전과 비교" data-en="Goal adjustment compared with the baseline">득점 보정 후 성적 · 보정 전과 비교</p>
     <div class="ai-track-summary ai-track-summary-corrected" id="aiTrackCorrectedSummary"></div>
     <div class="ai-track-team-correction-wrap" id="aiTrackTeamCorrectionWrap" style="display:none;">
-      <p class="ai-track-note lbl" data-en="Each team's home/away correction is shrunk toward the league-wide value above until it has enough matches of its own. Small samples lean on the league number, bigger samples move toward the team's own." data-ko="팀별 홈/원정 보정은 그 팀 표본이 쌓이기 전까진 위 리그 전체 값 쪽으로 축소추정돼요. 표본이 적으면 리그값에, 쌓이면 그 팀 고유값 쪽으로 이동해요.">각 팀의 홈/원정 보정은 그 팀 표본이 쌓이기 전까진 위 리그 전체 값 쪽으로 축소추정돼요. 표본이 적으면 리그값에, 쌓이면 그 팀 고유값 쪽으로 이동해요.</p>
+      <p class="ai-track-note lbl" data-en="Each team's home/away correction is shrunk toward the league-wide value above until it has enough matches of its own. Small samples lean on the league number, bigger samples move toward the team's own." data-ko="경기를 적게 치른 팀은 리그 평균을 더 많이 반영해요. 경기를 치를수록 그 팀의 홈·원정 성적을 더 많이 반영해요.">경기를 적게 치른 팀은 리그 평균을 더 많이 반영해요. 경기를 치를수록 그 팀의 홈·원정 성적을 더 많이 반영해요.</p>
       <div class="table-wrap ai-track-table-wrap">
         <table class="stats-table ai-track-table ai-track-team-correction-table">
           <thead>
@@ -2602,12 +2709,15 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <span class="lbl" data-en="Dixon-Coles Low-Score Fix (ρ)" data-ko="저득점 보정 (Dixon-Coles ρ)">저득점 보정 (Dixon-Coles ρ)</span>
       <span class="info-icon-btn" onclick="toggleInfoTooltip(event, 'aiTrackDCInfo')">ⓘ</span>
       <div class="info-tooltip" id="aiTrackDCInfo" onclick="event.stopPropagation()">
-        <span class="lbl" data-en="Estimates a low-score correction from earlier league results and compares it with the other forecast options on the same matches." data-ko="앞선 경기 결과로 0-0, 1-0, 0-1, 1-1의 저득점 보정을 추정하고, 같은 경기에서 다른 예측 후보와 성적을 비교합니다.">앞선 경기 결과로 0-0, 1-0, 0-1, 1-1의 저득점 보정을 추정하고, 같은 경기에서 다른 예측 후보와 성적을 비교합니다.</span>
+        <span class="lbl" data-en="Estimates a low-score correction from earlier league results and compares it with the other forecast options on the same matches." data-ko="0–0, 1–0, 0–1, 1–1처럼 두 팀 모두 한 골 이하로 넣는 경기의 확률을 조정해요. 같은 경기를 놓고 조정 전후의 정확도를 비교해요.">0–0, 1–0, 0–1, 1–1처럼 두 팀 모두 한 골 이하로 넣는 경기의 확률을 조정해요. 같은 경기를 놓고 조정 전후의 정확도를 비교해요.</span>
       </div>
     </div>
     <div class="ai-track-summary" id="aiTrackDCSummary"></div>
+    <p class="lbl ux-caption ux-delta-note" data-ko="저득점 보정 후 성적 · 득점 보정만 했을 때와 비교" data-en="Low-score adjustment compared with goal adjustment alone">저득점 보정 후 성적 · 득점 보정만 했을 때와 비교</p>
     <div class="ai-track-summary ai-track-summary-corrected" id="aiTrackDCComparedSummary"></div>
 
+    </details>
+    <h3 class="lbl " data-ko="경기별 예측과 결과" data-en="Predictions by match">경기별 예측과 결과</h3>
     <div class="scroll-fade-wrap ai-track-fade" id="aiTrackTableFade">
       <div class="table-wrap ai-track-table-wrap" id="aiTrackTableScroller">
         <table class="stats-table ai-track-table">
@@ -2615,7 +2725,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <tr>
               <th class="lbl" data-en="WK" data-ko="주차">주차</th>
               <th class="lbl" data-en="MATCH" data-ko="경기">경기</th>
-              <th class="lbl" data-en="AI PICK" data-ko="AI 예측">AI 예측</th>
+              <th class="lbl" data-en="AI PICK" data-ko="예측">예측</th>
               <th class="lbl" data-en="ACTUAL" data-ko="실제 결과">실제 결과</th>
               <th class="lbl" data-en="W/D/L" data-ko="승무패">승무패</th>
               <th class="lbl" data-en="SCORE" data-ko="스코어">스코어</th>
@@ -2843,10 +2953,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
         <div id="squadPlayerModalAwardsRow" class="spm-award-row" style="display:none;"></div>
 
-        <div class="spm-section-title lbl" id="squadPlayerModalAssistTitle" data-en="Assist Connections" data-ko="도움 관계" style="display:none;">도움 관계</div>
+        <div class="spm-section-title lbl" id="squadPlayerModalAssistTitle" data-en="Assist Connections" data-ko="리그 도움 기록" style="display:none;">리그 도움 기록</div>
         <div class="spm-assist-list" id="squadPlayerModalAssistBody" style="display:none;"></div>
 
-        <div class="spm-section-title lbl" id="squadPlayerModalImpactTitle" data-en="Team Results" data-ko="팀 성적과의 관계" style="display:none;">팀 성적과의 관계</div>
+        <div class="spm-section-title lbl" id="squadPlayerModalImpactTitle" data-en="Team Results" data-ko="출전과 팀 성적" style="display:none;">출전과 팀 성적</div>
         <div class="spm-impact" id="squadPlayerModalImpactBody" style="display:none;"></div>
 
         <div class="spm-section-title lbl" id="squadPlayerModalFormTitle" data-en="Season Form" data-ko="시즌 흐름">시즌 흐름</div>

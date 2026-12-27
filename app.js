@@ -4098,37 +4098,30 @@
     function fmtPct(v) { return v.toFixed(1) + '%'; }
 
     if (!s) {
-      summaryEl.innerHTML = `<div class="ai-track-empty lbl" data-en="Not enough completed matches yet to score prediction accuracy. Check back after more games." data-ko="아직 적중률을 계산할 만큼 경기가 쌓이지 않았어요. 경기가 더 끝나면 보여드릴게요.">${isKorean ? '아직 적중률을 계산할 만큼 경기가 쌓이지 않았어요. 경기가 더 끝나면 보여드릴게요.' : 'Not enough completed matches yet to score prediction accuracy. Check back after more games.'}</div>`;
+      summaryEl.innerHTML = `<div class="ai-track-empty">${isKorean ? '두 팀 모두 이전 경기 기록이 있어야 적중률을 계산할 수 있어요.' : 'Both teams need a previous result before we can measure accuracy.'}</div>`;
       bodyEl.innerHTML = '';
+      document.getElementById('aiTrackSurprise').replaceChildren();
+      document.getElementById('aiTrackDetails').hidden = true;
       return;
     }
 
-    summaryEl.innerHTML = `
-      <div class="ai-track-chip">
-        <span class="ai-track-chip-val">${fmtPct(s.wdlAccuracyPct)}</span>
-        <span class="ai-track-chip-lbl lbl" data-en="Win/Draw/Loss accuracy" data-ko="승무패 적중률">${isKorean ? '승무패 적중률' : 'Win/Draw/Loss accuracy'}</span>
-      </div>
-      <div class="ai-track-chip">
-        <span class="ai-track-chip-val">${fmtPct(s.exactScoreAccuracyPct)}</span>
-        <span class="ai-track-chip-lbl lbl" data-en="Exact score accuracy" data-ko="정확한 스코어 적중률">${isKorean ? '정확한 스코어 적중률' : 'Exact score accuracy'}</span>
-      </div>
-      <div class="ai-track-chip">
-        <span class="ai-track-chip-val">${s.avgGoalError.toFixed(2)}</span>
-        <span class="ai-track-chip-lbl lbl" data-en="Avg. goal error (xG vs actual)" data-ko="평균 득점 오차(예상-실제)">${isKorean ? '평균 득점 오차(예상-실제)' : 'Avg. goal error (xG vs actual)'}</span>
-      </div>
-      <div class="ai-track-chip">
-        <span class="ai-track-chip-val">${s.avgBrierScore.toFixed(3)}</span>
-        <span class="ai-track-chip-lbl lbl" data-en="Brier score (0=perfect, 2=worst)" data-ko="브라이어 점수(0=완벽, 2=최악)">${isKorean ? '브라이어 점수(0=완벽, 2=최악)' : 'Brier score (0=perfect, 2=worst)'}</span>
-      </div>
-      <div class="ai-track-chip">
-        <span class="ai-track-chip-val">${s.avgLogLoss.toFixed(3)}</span>
-        <span class="ai-track-chip-lbl lbl" data-en="Log loss (lower is better)" data-ko="로그 손실(낮을수록 좋음)">${isKorean ? '로그 손실(낮을수록 좋음)' : 'Log loss (lower is better)'}</span>
-      </div>
-      <div class="ai-track-chip ai-track-chip-n">
-        <span class="ai-track-chip-val">${s.n}</span>
-        <span class="ai-track-chip-lbl lbl" data-en="Matches scored" data-ko="집계 경기 수">${isKorean ? '집계 경기 수' : 'Matches scored'}</span>
-      </div>
-    `;
+    document.getElementById('aiTrackDetails').hidden = false;
+    const accuracy = (label, pct) => {
+      const hits = Math.round(s.n * pct / 100);
+      return `<div class="ai-track-chip">
+        <span class="ai-track-chip-lbl">${label}</span>
+        <strong class="ai-track-chip-val">${fmtPct(pct)}</strong>
+        <div class="ux-meter" aria-hidden="true"><i style="width:${pct}%"></i></div>
+        <span class="ux-caption">${isKorean ? `${s.n}경기 중 ${hits}경기 적중` : `${hits} of ${s.n} correct`}</span>
+      </div>`;
+    };
+    summaryEl.innerHTML = accuracy(isKorean ? '승무패 적중률' : 'Win/Draw/Loss accuracy', s.wdlAccuracyPct)
+      + accuracy(isKorean ? '스코어 적중률' : 'Exact score accuracy', s.exactScoreAccuracyPct);
+    document.getElementById('uxTrackErrors').innerHTML = `
+      <div class="ai-track-chip"><span class="ai-track-chip-lbl">${isKorean ? '팀당 평균 득점 오차' : 'Mean goal error per team'}</span><b class="ai-track-chip-val">${s.avgGoalError.toFixed(2)}${isKorean ? '골' : ''}</b></div>
+      <div class="ai-track-chip"><span class="ai-track-chip-lbl">${isKorean ? '브라이어 점수' : 'Brier score'}</span><b class="ai-track-chip-val">${s.avgBrierScore.toFixed(3)}</b></div>
+      <div class="ai-track-chip"><span class="ai-track-chip-lbl">${isKorean ? '로그 손실' : 'Log loss'}</span><b class="ai-track-chip-val">${s.avgLogLoss.toFixed(3)}</b></div>`;
+
 
     renderAiAutoCorrection(track, track.summaryRaw);
     renderAiDCCorrection(track);
@@ -4180,27 +4173,30 @@
     const weekTxt = (w) => isMakeupPos(w) ? (isKorean ? '연기' : 'MU') : (isKorean ? regularWkNum(w) + '주차' : 'Wk ' + regularWkNum(w));
     const sgn = (v) => (v > 0 ? '+' : '') + v.toFixed(1);
 
-    const chip = (val, ko, en) => `
-      <div class="ai-track-chip">
-        <span class="ai-track-chip-val">${val}</span>
-        <span class="ai-track-chip-lbl lbl" data-en="${en}" data-ko="${ko}">${isKorean ? ko : en}</span>
-      </div>`;
-    const chips = chip(`${S.favoriteUpsets}/${S.favoriteGames}`, '우세(50%↑) 팀이 못 이긴 경기', 'Favorites (50%+) that failed to win')
-      + chip(`${S.lowProbCount}`, `확률 20% 미만 결과 (모델 기대 ${S.expectedLowProb.toFixed(1)}경기)`, `Results under 20% (model expects ${S.expectedLowProb.toFixed(1)})`);
+    const chip = (label, val, note) => `<div class="ai-track-chip">
+      <span class="ai-track-chip-lbl">${label}</span><b class="ai-track-chip-val">${val}</b>
+      <span class="ux-caption">${note}</span></div>`;
+    const chips = chip(isKorean ? '예측이 빗나간 경기' : 'Favorites that missed',
+      isKorean ? `${S.favoriteUpsets}경기` : S.favoriteUpsets,
+      isKorean ? `예측 확률 50% 이상인 ${S.favoriteGames}경기 중` : `Of ${S.favoriteGames} matches with a 50%+ pick`)
+      + chip(isKorean ? '확률 20% 미만의 결과' : 'Results rated under 20%',
+        isKorean ? `${S.lowProbCount}경기` : S.lowProbCount,
+        isKorean ? `예상 ${S.expectedLowProb.toFixed(1)}경기` : `Expected ${S.expectedLowProb.toFixed(1)}`);
 
     const rows = S.topSurprises.map(m => {
       const home = nameOf(m.homeEn, m.homeKo), away = nameOf(m.awayEn, m.awayKo);
-      const tag = m.favoriteUpset
-        ? `<span class="ai-surp-tag">${isKorean ? '이변' : 'Upset'}</span>` : '';
-      return `
-        <div class="ai-surp-row">
-          <span class="ai-surp-week">${weekTxt(m.weekNum)}</span>
-          <span class="ai-surp-match">${home} ${m.homeScore}-${m.awayScore} ${away}${tag}</span>
-          <span class="ai-surp-prob">${pct(m.pActual)}%</span>
-          <div class="ai-surp-meta">${isKorean
-            ? `경기 전 확률 홈 ${pct(m.pH)} · 무 ${pct(m.pD)} · 원정 ${pct(m.pA)} → ${resLabel[m.actualResult]}`
-            : `Pre-match: home ${pct(m.pH)} · draw ${pct(m.pD)} · away ${pct(m.pA)} → ${resLabel[m.actualResult]}`}</div>
-        </div>`;
+      const chances = [['H',m.pH],['D',m.pD],['A',m.pA]];
+      return `<li class="ux-upset">
+        <div class="ux-line">
+          <span>${weekTxt(m.weekNum)}${m.favoriteUpset ? (isKorean ? ' · 이변' : ' · Upset') : ''}</span>
+          <b>${resLabel[m.actualResult]} ${pct(m.pActual)}%</b>
+        </div>
+        <div class="ux-scoreline"><span>${escapeHtml(home)}</span><b>${m.homeScore} – ${m.awayScore}</b><span>${escapeHtml(away)}</span></div>
+        <div class="ux-odds" aria-hidden="true">${chances.map(([key,p]) =>
+          `<i style="flex:${p}" class="${key === m.actualResult ? 'is-actual' : ''}"></i>`).join('')}</div>
+        <div class="ux-chances">${chances.map(([key,p]) =>
+          `<span class="${key === m.actualResult ? 'is-actual' : ''}">${resLabel[key]} ${pct(p)}%</span>`).join('')}</div>
+      </li>`;
     }).join('');
 
     const teamRows = S.teams.map(t => {
@@ -4213,19 +4209,27 @@
       </tr>`;
     }).join('');
 
-    const titleKo = '이변 지수 & 기대 승점', titleEn = 'Upsets & Expected Points';
-    const topKo = '가장 의외였던 경기 (실제 결과의 경기 전 확률이 낮은 순)', topEn = 'Biggest surprises (lowest pre-match chance of the actual result)';
-    const noteKo = `개막 초반 경기를 뺀 ${S.n}경기 기준이에요. 기대 승점은 경기마다 (3×승리 확률 + 무승부 확률)을 더한 값이라 상대 전력과 홈/원정이 반영돼 있어요. 차이가 +면 모델 기대보다 승점을 더 땄다는 뜻이고, 운과 모델 오차가 섞여 있어요.`;
-    const noteEn = `Based on ${S.n} matches excluding early-season games. Expected points = sum of (3 × win chance + draw chance) per match, so opponent strength and venue are included. A positive gap means more points than the model expected. That gap is a mix of luck and model error.`;
-    const sumKo = '팀별 실제 승점 vs 기대 승점', sumEn = 'Actual vs expected points by team';
+    const ours = S.teams.find(t => isOurTeamLabel(t.nameKo) || isOurTeamLabel(t.nameEn));
+    const comparison = ours ? `<div class="ux-club-pts">
+      <div class="ux-line"><b>${isKorean ? '치유의 예측 대상 경기 승점' : 'Chizumulu points'}</b>
+        <span>${isKorean ? `${ours.played}경기 기준` : `${ours.played} evaluated games`}</span></div>
+      <div class="ux-stats">
+        <div class="ux-stat">${isKorean ? '실제' : 'Actual'}<b>${ours.pts}</b></div>
+        <div class="ux-stat">${isKorean ? '기대' : 'Expected'}<b>${ours.xPts.toFixed(1)}</b></div>
+        <div class="ux-stat">${isKorean ? '차이' : 'Gap'}<b>${sgn(ours.diff)}</b></div>
+      </div></div>` : '';
+    const noteKo = `개막 초반을 뺀 ${S.n}경기 기준이에요. 경기별 기대 승점은 승리 확률에 3을 곱한 뒤 무승부 확률을 더한 값이에요. 실제 승점과의 차이에는 운과 예측 오차도 영향을 줘요.`;
+    const noteEn = `Based on ${S.n} games excluding early matches. Expected points are the sum of three times the win probability plus the draw probability for each game. A positive gap means more points than expected. Chance and model error both affect it.`;
 
     el.innerHTML = `
-      <div class="ai-track-subtitle"><span class="lbl" data-en="${titleEn}" data-ko="${titleKo}">${isKorean ? titleKo : titleEn}</span></div>
+      <h3>${isKorean ? '예상을 뒤집은 경기' : 'Biggest surprises'}</h3>
       <div class="ai-track-summary">${chips}</div>
-      <div class="ai-surp-head lbl" data-en="${topEn}" data-ko="${topKo}">${isKorean ? topKo : topEn}</div>
-      <div class="ai-surp-list">${rows}</div>
-      <details class="ai-surp-details">
-        <summary class="lbl" data-en="${sumEn}" data-ko="${sumKo}">${isKorean ? sumKo : sumEn}</summary>
+      <p class="ux-caption">${isKorean ? '파란색은 실제 결과예요. 경기 전 예상 확률이 낮은 순으로 모았어요.' : 'Lowest pre-match chances first. Actual results are in blue.'}</p>
+      <ol class="ux-upsets">${rows}</ol>
+      ${comparison}
+      <details class="ux-fold ai-surp-details">
+        <summary>${isKorean ? '전 구단 실제 승점과 기대 승점' : 'Actual vs expected points by team'}</summary>
+        <p class="ux-caption">${isKorean ? noteKo : noteEn}</p>
         <div class="table-wrap ai-track-table-wrap">
           <table class="stats-table ai-track-table">
             <thead><tr>
@@ -4238,8 +4242,7 @@
             <tbody>${teamRows}</tbody>
           </table>
         </div>
-      </details>
-      <p class="ai-track-note lbl" data-en="${noteEn}" data-ko="${noteKo}">${isKorean ? noteKo : noteEn}</p>`;
+      </details>`;
   }
 
   // ===== AI 자동 보정 (Auto-Correction) 요약 렌더링 =====
@@ -4283,7 +4286,7 @@
     if (!c || !c.active) {
       const minSamples = (typeof AUTO_CORRECTION_MIN_SAMPLES === 'number') ? AUTO_CORRECTION_MIN_SAMPLES : 8;
       const soFar = c ? c.n : 0;
-      const msgKo = `보정 후보는 평가 경기 ${minSamples}건부터 비교합니다. 현재 ${soFar}경기가 쌓였습니다.`;
+      const msgKo = `${minSamples}경기부터 보정 효과를 비교해요. 지금까지 ${soFar}경기를 치렀어요.`;
       const msgEn = `Correction options are compared after ${minSamples} scored matches. There are ${soFar} so far.`;
       corrEl.innerHTML = `<div class="ai-track-empty lbl" data-en="${msgEn}" data-ko="${msgKo}">${isKorean ? msgKo : msgEn}</div>`;
       compEl.innerHTML = '';
@@ -4292,7 +4295,7 @@
       return;
     }
 
-    const selectedKo = mode === 'off' ? '보정 없는 기본 모델' : (isAdditive ? '득점 덧셈 보정' : '득점 배율 보정');
+    const selectedKo = mode === 'off' ? '보정 없이 예측' : (isAdditive ? '기대 득점에 일정한 값을 더해요' : '기대 득점에 배율을 곱해요');
     const selectedEn = mode === 'off' ? 'Unadjusted baseline' : (isAdditive ? 'Additive goal correction' : 'Goal ratio correction');
     const modelLabel = `<div class="ai-track-note lbl" data-ko="현재 모델 · ${selectedKo}" data-en="Current model · ${selectedEn}">${isKorean ? '현재 모델 · ' + selectedKo : 'Current model · ' + selectedEn}</div>`;
     corrEl.innerHTML = mode === 'off' ? modelLabel : `
@@ -4307,7 +4310,7 @@
       </div>
       <div class="ai-track-chip ai-track-chip-correction ai-track-chip-n">
         <span class="ai-track-chip-val">${c.n}</span>
-        <span class="ai-track-chip-lbl lbl" data-en="Matches used" data-ko="반영 표본 경기 수">${isKorean ? '반영 표본 경기 수' : 'Matches used'}</span>
+        <span class="ai-track-chip-lbl lbl" data-en="Matches used" data-ko="반영한 경기">${isKorean ? '반영한 경기' : 'Matches used'}</span>
       </div>
     `;
 
@@ -4327,27 +4330,27 @@
       <div class="ai-track-chip ai-track-chip-corrected">
         <span class="ai-track-chip-val">${sc.wdlAccuracyPct.toFixed(1)}%</span>
         ${deltaHtml(sc.wdlAccuracyPct, rawSummary.wdlAccuracyPct, true)}
-        <span class="ai-track-chip-lbl lbl" data-en="W/D/L accuracy w/ correction" data-ko="보정 적용 시 승무패 적중률">${isKorean ? '보정 적용 시 승무패 적중률' : 'W/D/L accuracy w/ correction'}</span>
+        <span class="ai-track-chip-lbl lbl" data-en="W/D/L accuracy w/ correction" data-ko="승무패 적중률">${isKorean ? '승무패 적중률' : 'W/D/L accuracy w/ correction'}</span>
       </div>
       <div class="ai-track-chip ai-track-chip-corrected">
         <span class="ai-track-chip-val">${sc.exactScoreAccuracyPct.toFixed(1)}%</span>
         ${deltaHtml(sc.exactScoreAccuracyPct, rawSummary.exactScoreAccuracyPct, true)}
-        <span class="ai-track-chip-lbl lbl" data-en="Exact score accuracy w/ correction" data-ko="보정 적용 시 정확한 스코어 적중률">${isKorean ? '보정 적용 시 정확한 스코어 적중률' : 'Exact score accuracy w/ correction'}</span>
+        <span class="ai-track-chip-lbl lbl" data-en="Exact score accuracy w/ correction" data-ko="스코어 적중률">${isKorean ? '스코어 적중률' : 'Exact score accuracy w/ correction'}</span>
       </div>
       <div class="ai-track-chip ai-track-chip-corrected">
         <span class="ai-track-chip-val">${sc.avgGoalError.toFixed(2)}</span>
         ${deltaHtml(sc.avgGoalError, rawSummary.avgGoalError, false, true)}
-        <span class="ai-track-chip-lbl lbl" data-en="Avg. goal error w/ correction" data-ko="보정 적용 시 평균 득점 오차">${isKorean ? '보정 적용 시 평균 득점 오차' : 'Avg. goal error w/ correction'}</span>
+        <span class="ai-track-chip-lbl lbl" data-en="Avg. goal error w/ correction" data-ko="평균 득점 오차">${isKorean ? '평균 득점 오차' : 'Avg. goal error w/ correction'}</span>
       </div>
       <div class="ai-track-chip ai-track-chip-corrected">
         <span class="ai-track-chip-val">${sc.avgBrierScore.toFixed(3)}</span>
         ${deltaHtml(sc.avgBrierScore, rawSummary.avgBrierScore, false, true)}
-        <span class="ai-track-chip-lbl lbl" data-en="Brier score w/ correction" data-ko="보정 적용 시 브라이어 점수">${isKorean ? '보정 적용 시 브라이어 점수' : 'Brier score w/ correction'}</span>
+        <span class="ai-track-chip-lbl lbl" data-en="Brier score w/ correction" data-ko="브라이어 점수">${isKorean ? '브라이어 점수' : 'Brier score w/ correction'}</span>
       </div>
       <div class="ai-track-chip ai-track-chip-corrected">
         <span class="ai-track-chip-val">${sc.avgLogLoss.toFixed(3)}</span>
         ${deltaHtml(sc.avgLogLoss, rawSummary.avgLogLoss, false, true)}
-        <span class="ai-track-chip-lbl lbl" data-en="Log loss w/ correction" data-ko="보정 적용 시 로그 손실">${isKorean ? '보정 적용 시 로그 손실' : 'Log loss w/ correction'}</span>
+        <span class="ai-track-chip-lbl lbl" data-en="Log loss w/ correction" data-ko="로그 손실">${isKorean ? '로그 손실' : 'Log loss w/ correction'}</span>
       </div>
     `;
   }
@@ -4404,8 +4407,8 @@
     bodyEl.innerHTML = rows.map(({ label, c }) => `
       <tr>
         <td class="ai-track-match">${label}</td>
-        <td><span class="ai-track-delta ${isAdditive ? offsetCls(c.homeOffset) : factorCls(c.homeFactor)}">${isAdditive ? fmtOffset(c.homeOffset) : fmtFactor(c.homeFactor)}</span> <span class="ai-track-chip-lbl">(n=${c.homeN})</span></td>
-        <td><span class="ai-track-delta ${isAdditive ? offsetCls(c.awayOffset) : factorCls(c.awayFactor)}">${isAdditive ? fmtOffset(c.awayOffset) : fmtFactor(c.awayFactor)}</span> <span class="ai-track-chip-lbl">(n=${c.awayN})</span></td>
+        <td><span class="ai-track-delta ${isAdditive ? offsetCls(c.homeOffset) : factorCls(c.homeFactor)}">${isAdditive ? fmtOffset(c.homeOffset) : fmtFactor(c.homeFactor)}</span> <span class="ai-track-chip-lbl">${c.homeN}${isKorean ? '경기' : ' games'}</span></td>
+        <td><span class="ai-track-delta ${isAdditive ? offsetCls(c.awayOffset) : factorCls(c.awayFactor)}">${isAdditive ? fmtOffset(c.awayOffset) : fmtFactor(c.awayFactor)}</span> <span class="ai-track-chip-lbl">${c.awayN}${isKorean ? '경기' : ' games'}</span></td>
       </tr>
     `).join('');
   }
@@ -4438,12 +4441,12 @@
       let msgKo, msgEn;
       if (!track.dcSampleOk) {
         // 표본 자체가 아직 부족한 경우
-        msgKo = `ρ 추정은 최소 ${minSamples}경기가 쌓이면 켜져요. 지금까지 ${soFar}경기 집계됨 — 조금만 더 기다려주세요.`;
+        msgKo = `저득점 보정값은 ${minSamples}경기부터 계산해요. 지금까지 ${soFar}경기를 치렀어요.`;
         msgEn = `ρ estimation turns on once at least ${minSamples} matches build up (${soFar} so far).`;
       } else {
         // 추정할 표본은 충분하지만 현재 모델이 저득점 보정을 쓰지 않는 경우
         const wouldBeRho = (typeof track.estimatedDCRho === 'number') ? track.estimatedDCRho.toFixed(3) : '0';
-        msgKo = `현재 선택한 모델은 저득점 보정을 사용하지 않습니다. ${soFar}경기에서 추정한 ρ는 ${wouldBeRho}입니다.`;
+        msgKo = `지금은 저득점 보정을 쓰지 않아요. ${soFar}경기로 계산한 보정값(ρ)은 ${wouldBeRho}예요.`;
         msgEn = `The selected model leaves low-score correction off. The estimate from ${soFar} matches is ρ=${wouldBeRho}.`;
       }
       rhoEl.innerHTML = `<div class="ai-track-empty lbl" data-en="${msgEn}" data-ko="${msgKo}">${isKorean ? msgKo : msgEn}</div>`;
@@ -4456,11 +4459,11 @@
       rhoEl.innerHTML = `
         <div class="ai-track-chip ai-track-chip-correction">
           <span class="ai-track-chip-val">${track.currentDCRho.toFixed(3)}</span>
-          <span class="ai-track-chip-lbl lbl" data-en="Estimated ρ (MLE)" data-ko="추정된 ρ(MLE)">${isKorean ? '추정된 ρ(MLE)' : 'Estimated ρ (MLE)'}</span>
+          <span class="ai-track-chip-lbl lbl" data-en="Estimated ρ (MLE)" data-ko="저득점 보정값(ρ)">${isKorean ? '저득점 보정값(ρ)' : 'Estimated ρ (MLE)'}</span>
         </div>
         <div class="ai-track-chip ai-track-chip-correction ai-track-chip-n">
           <span class="ai-track-chip-val">${track.currentDCSampleSize}</span>
-          <span class="ai-track-chip-lbl lbl" data-en="Matches used" data-ko="반영 표본 경기 수">${isKorean ? '반영 표본 경기 수' : 'Matches used'}</span>
+          <span class="ai-track-chip-lbl lbl" data-en="Matches used" data-ko="반영한 경기">${isKorean ? '반영한 경기' : 'Matches used'}</span>
         </div>
       `;
     }
@@ -4474,17 +4477,17 @@
       <div class="ai-track-chip ai-track-chip-corrected">
         <span class="ai-track-chip-val">${withDC.wdlAccuracyPct.toFixed(1)}%</span>
         ${deltaHtml(withDC.wdlAccuracyPct, baseline.wdlAccuracyPct, true)}
-        <span class="ai-track-chip-lbl lbl" data-en="W/D/L accuracy w/ ρ (vs correction only)" data-ko="ρ 적용 시 승무패 적중률(자동 보정 대비)">${isKorean ? 'ρ 적용 시 승무패 적중률(자동 보정 대비)' : 'W/D/L accuracy w/ ρ (vs correction only)'}</span>
+        <span class="ai-track-chip-lbl lbl" data-en="W/D/L accuracy w/ ρ (vs correction only)" data-ko="승무패 적중률">${isKorean ? '승무패 적중률' : 'W/D/L accuracy w/ ρ (vs correction only)'}</span>
       </div>
       <div class="ai-track-chip ai-track-chip-corrected">
         <span class="ai-track-chip-val">${withDC.exactScoreAccuracyPct.toFixed(1)}%</span>
         ${deltaHtml(withDC.exactScoreAccuracyPct, baseline.exactScoreAccuracyPct, true)}
-        <span class="ai-track-chip-lbl lbl" data-en="Exact score accuracy w/ ρ (vs correction only)" data-ko="ρ 적용 시 정확한 스코어 적중률(자동 보정 대비)">${isKorean ? 'ρ 적용 시 정확한 스코어 적중률(자동 보정 대비)' : 'Exact score accuracy w/ ρ (vs correction only)'}</span>
+        <span class="ai-track-chip-lbl lbl" data-en="Exact score accuracy w/ ρ (vs correction only)" data-ko="스코어 적중률">${isKorean ? '스코어 적중률' : 'Exact score accuracy w/ ρ (vs correction only)'}</span>
       </div>
       <div class="ai-track-chip ai-track-chip-corrected">
         <span class="ai-track-chip-val">${withDC.avgBrierScore.toFixed(3)}</span>
         ${deltaHtml(withDC.avgBrierScore, baseline.avgBrierScore, false, true)}
-        <span class="ai-track-chip-lbl lbl" data-en="Brier score w/ ρ (vs correction only)" data-ko="ρ 적용 시 브라이어 점수(자동 보정 대비)">${isKorean ? 'ρ 적용 시 브라이어 점수(자동 보정 대비)' : 'Brier score w/ ρ (vs correction only)'}</span>
+        <span class="ai-track-chip-lbl lbl" data-en="Brier score w/ ρ (vs correction only)" data-ko="브라이어 점수">${isKorean ? '브라이어 점수' : 'Brier score w/ ρ (vs correction only)'}</span>
       </div>
     `;
   }
@@ -13760,30 +13763,65 @@
   // ===== 핵심 선수 출전/결장 영향도 카드 (With & Without Stats) =====
   // computeKeyPlayerImpactCandidates()/computeKeyPlayerImpact()(data.js)로 계산된
   // "선발 출전 시" vs "결장(미출전) 시" 팀 성적을 선수 선택 칩과 함께 보여줍니다.
-  function impactStatColHtml(titleKo, titleEn, group, accentClass) {
-    const wdlLabel = { W: isKorean ? '승' : 'W', D: isKorean ? '무' : 'D', L: isKorean ? '패' : 'L' };
-    return `
-      <div class="ti-impact-col ${accentClass}">
-        <div class="ti-impact-col-head lbl" data-en="${titleEn}" data-ko="${titleKo}">${isKorean ? titleKo : titleEn}</div>
-        <div class="ti-impact-col-matches">${group.matches}${isKorean ? '경기' : ' matches'}</div>
-        <div class="ti-impact-wdl">
-          <span class="ti-impact-wdl-w">${group.wins}${wdlLabel.W}</span>
-          <span class="ti-impact-wdl-d">${group.draws}${wdlLabel.D}</span>
-          <span class="ti-impact-wdl-l">${group.losses}${wdlLabel.L}</span>
-        </div>
-        <div class="ti-impact-winrate">${group.winRate}%<span class="lbl" data-en=" win rate" data-ko=" 승률">${isKorean ? ' 승률' : ' win rate'}</span></div>
-        <div class="ti-impact-avg-row">
-          <div class="ti-impact-avg-item">
-            <b>${group.goalsForAvg}</b>
-            <span class="lbl" data-en="Goals/gm" data-ko="경기당 득점">${isKorean ? '경기당 득점' : 'Goals/gm'}</span>
-          </div>
-          <div class="ti-impact-avg-item">
-            <b>${group.goalsAgainstAvg}</b>
-            <span class="lbl" data-en="Conceded/gm" data-ko="경기당 실점">${isKorean ? '경기당 실점' : 'Conceded/gm'}</span>
-          </div>
-        </div>
-      </div>`;
+  // Keep the player page, match sheet and club comparison on the same league sample.
+  function uxTeammate(key, detail) {
+    const p = findProfilePlayer(key)?.player;
+    const number = escapeHtml(String(p?.number ?? key));
+    const name = escapeHtml(p ? (isKorean ? p.nameKo : p.nameEn) : '#' + number);
+    const photo = p?.photoSrc ? `<img alt="" loading="lazy" src="${escapeHtml(p.photoSrc)}" onerror="this.remove()">` : '';
+    return `<div class="ux-mate">
+      <span class="ux-face" aria-hidden="true">${number}${photo}</span>
+      <span>${name} <small>#${number}</small></span>
+      <strong>${detail}</strong></div>`;
   }
+
+  function uxPlayerAssists(rel) {
+    if (!rel) return '';
+    const confirmed = rel.assistedGoals + rel.unassistedGoals;
+    const rate = confirmed ? Math.round(100 * rel.assistedGoals / confirmed) : null;
+    const leaders = (list, title, received) => {
+      if (!list.length) return '';
+      const first = list.filter(r => r.count === list[0].count);
+      return `<div class="ux-leaders"><div class="ux-caption">${title}</div>
+        ${first.map(r => uxTeammate(r.key, isKorean ? r.count + (received ? '도움' : '골') : r.count + (received ? (r.count === 1 ? ' assist' : ' assists') : (r.count === 1 ? ' goal' : ' goals')))).join('')}</div>`;
+    };
+    const made = leaders(rel.assistedTo, isKorean ? '도움을 가장 많이 받은 동료' : 'Most goals from this player’s assists', false);
+    const received = leaders(rel.assistedBy, isKorean ? '도움을 가장 많이 준 동료' : 'Most assists received from', true);
+    const ratio = rate === null ? '' : `<div class="ux-tile">
+      <div class="ux-line"><span>${isKorean ? '도움으로 넣은 골' : 'Assisted goals'}</span><strong>${rate}%</strong></div>
+      <div aria-hidden="true" class="ux-meter"><i style="width:${rate}%"></i></div>
+      <div class="ux-caption">${isKorean ? `${confirmed}골 중 ${rel.assistedGoals}골` : `${rel.assistedGoals} of ${confirmed}`}</div></div>`;
+    const note = rel.unconfirmedGoals ? (isKorean ? `도움 여부를 확인 중인 ${rel.unconfirmedGoals}골은 뺐어요.` : `Unconfirmed assists excluded (${rel.unconfirmedGoals}).`) : '';
+    if (!made && !received && !ratio && !note) return '';
+    return `<div class="ux-player">${ratio}${made}${received}${note ? `<p class="ux-caption">${note}</p>` : ''}</div>`;
+  }
+
+  function uxTeamSplit(impact, detailed = false) {
+    if (!impact?.with.matches) return '';
+    const group = (g, title) => {
+      const label = isKorean ? `${g.matches}경기` : `${g.matches} ${g.matches === 1 ? 'match' : 'matches'}`;
+      const record = isKorean ? `${g.wins}승 ${g.draws}무 ${g.losses}패` : `${g.wins}W ${g.draws}D ${g.losses}L`;
+      return `<div class="ux-tile">
+        <div class="ux-line"><b>${title}</b><span>${label}</span></div>
+        ${g.matches ? `<strong>${g.ptsPerGame.toFixed(2)}</strong>
+          <div class="ux-meter" aria-hidden="true"><i style="width:${g.ptsPerGame / 3 * 100}%"></i></div>
+          <div class="ux-wdl">${record}</div>
+          ${detailed ? `<dl>
+            <div><dt>${isKorean ? '승률' : 'Win rate'}</dt><dd>${g.winRate}%</dd></div>
+            <div><dt>${isKorean ? '경기당 득점' : 'Goals/game'}</dt><dd>${g.goalsForAvg}</dd></div>
+            <div><dt>${isKorean ? '경기당 실점' : 'Against/game'}</dt><dd>${g.goalsAgainstAvg}</dd></div>
+          </dl>` : ''}` : `<p class="ux-caption">${isKorean ? '결장한 경기가 없어요.' : 'No games missed.'}</p>`}
+      </div>`;
+    };
+    const few = impact.without.matches && Math.min(impact.with.matches, impact.without.matches) < 5;
+    return `<div class="ux-player">
+      <div class="ux-caption">${isKorean ? '경기당 승점' : 'Points per match'}</div>
+      <div class="ux-split">${group(impact.with, isKorean ? '선발' : 'Started')}${group(impact.without, isKorean ? '결장' : 'Did not play')}</div>
+      <p class="ux-caption">${isKorean ? '리그 기준으로 교체 출전은 제외했어요.' : 'League games only. Substitute appearances excluded.'}
+        ${few ? (isKorean ? '한쪽 기록이 5경기 미만이에요.' : 'Few matches to compare.') : ''}</p>
+    </div>`;
+  }
+
 
   function renderKeyPlayerImpactCard() {
     const candidates = (typeof computeKeyPlayerImpactCandidates === 'function') ? computeKeyPlayerImpactCandidates() : [];
@@ -13791,7 +13829,7 @@
       return `
         <div class="ti-card ti-impact-card" id="teamInfoImpactCard">
           <div class="ti-card-title lbl" data-en="Key Player Impact" data-ko="핵심 선수 영향도">${isKorean ? '핵심 선수 영향도' : 'Key Player Impact'}</div>
-          <div class="ti-appear-empty lbl" data-en="Not enough lineup data yet" data-ko="아직 비교할 만큼 라인업 데이터가 쌓이지 않았어요">${isKorean ? '아직 비교할 만큼 라인업 데이터가 쌓이지 않았어요' : 'Not enough lineup data yet'}</div>
+          <div class="ti-appear-empty lbl" data-en="Not enough lineup data yet" data-ko="선발과 결장 기록이 모두 있는 선수가 아직 없어요.">${isKorean ? '선발과 결장 기록이 모두 있는 선수가 아직 없어요.' : 'Not enough lineup data yet'}</div>
         </div>`;
     }
 
@@ -13804,28 +13842,27 @@
       const name = isKorean ? c.nameKo : c.nameEn;
       const isActive = c.number === selectedImpactPlayerNumber;
       const photo = c.photoSrc
-        ? `<img class="ti-impact-chip-photo" src="${c.photoSrc}" alt="${c.nameEn}">`
-        : `<div class="ti-impact-chip-photo ti-impact-chip-photo-placeholder">${svgIcon('user')}</div>`;
+        ? `<img loading="lazy" src="${escapeHtml(c.photoSrc)}" alt="" onerror="this.remove()">` : '';
       const scoreSign = c.impactScore > 0 ? '+' : '';
       const scoreClass = c.impactScore > 0 ? 'ti-impact-chip-score-pos' : (c.impactScore < 0 ? 'ti-impact-chip-score-neg' : '');
       return `
-        <div class="ti-impact-chip${isActive ? ' ti-impact-chip-active' : ''}" data-player-number="${c.number}">
-          ${photo}
-          <span class="ti-impact-chip-name lbl" data-en="${c.nameEn}" data-ko="${c.nameKo}">${name}</span>
-          <span class="ti-impact-chip-score ${scoreClass}">${scoreSign}${c.impactScore}</span>
-        </div>`;
+        <button type="button" class="ti-impact-chip${isActive ? ' ti-impact-chip-active' : ''}" aria-pressed="${isActive}" data-player-number="${c.number}">
+          <span class="ux-face" aria-hidden="true">${c.number}${photo}</span>
+          <span class="ti-impact-chip-name">${escapeHtml(name)}</span>
+          <span class="ti-impact-chip-score ${scoreClass}">${scoreSign}${c.impactScore.toFixed(2)}</span>
+        </button>`;
     }).join('');
 
     return `
       <div class="ti-card ti-impact-card" id="teamInfoImpactCard">
-        <div class="ti-card-title lbl" data-en="Key Player Impact" data-ko="핵심 선수 영향도">${isKorean ? '핵심 선수 영향도' : 'Key Player Impact'}</div>
-        <div class="ti-gk-card-note lbl" data-en="Ranked by impact: points/game with the player starting vs. not featuring at all" data-ko="영향력(선발 출전 시·결장 시 경기당 승점 차이) 높은 순">${isKorean ? '영향력(선발 출전 시·결장 시 경기당 승점 차이) 높은 순' : 'Ranked by impact: points/game with the player starting vs. not featuring at all'}</div>
+        <div class="ti-card-title">${isKorean ? '선수별 선발·결장 비교' : 'Key Player Impact'}</div>
+        <div class="ux-caption">${isKorean ? '선발 때의 경기당 승점에서 결장 때의 승점을 뺀 값이에요.' : 'Ranked by points per match when starting minus points per match when absent.'}</div>
         <div class="ti-impact-chip-row">${chipsHtml}</div>
-        <div class="ti-impact-compare">
-          ${impactStatColHtml('선발 출전 시', 'Starting', current.impact.with, 'ti-impact-col-with')}
-          <div class="ti-impact-vs">VS</div>
-          ${impactStatColHtml('결장 시', 'Absent', current.impact.without, 'ti-impact-col-without')}
+        <div aria-live="polite" class="ux-chosen">
+          <b>${escapeHtml(isKorean ? current.nameKo : current.nameEn)}</b>
+          <span>${isKorean ? '경기당 승점 차' : 'Points per match gap'} <strong>${current.impactScore > 0 ? '+' : ''}${current.impactScore.toFixed(2)}</strong></span>
         </div>
+        ${uxTeamSplit(current.impact, true)}
       </div>`;
   }
 
@@ -13896,7 +13933,15 @@
     if (chip && chip.dataset.playerNumber) {
       selectedImpactPlayerNumber = parseInt(chip.dataset.playerNumber, 10);
       const el = document.getElementById('teamInfoImpactCard');
-      if (el) el.outerHTML = renderKeyPlayerImpactCard();
+      if (el) {
+        const left = el.querySelector('.ti-impact-chip-row').scrollLeft;
+        el.outerHTML = renderKeyPlayerImpactCard();
+        const row = document.querySelector('#teamInfoImpactCard .ti-impact-chip-row');
+        if (row) {
+          row.scrollLeft = left;
+          row.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+        }
+      }
     }
   });
 
@@ -21853,112 +21898,23 @@
   }
 
   // ===== 선수 모달: 도움 관계 =====
-  // "가장 많이 도운 선수 / 가장 많이 도움받은 선수 / 골 중 도움받은 비율"을 보여줍니다.
-  // 계산은 data.js의 computeAssistRelationsForPlayer()가 하고, 여기서는 그리기만 합니다.
-  // 보여줄 내용이 없는 항목은 아예 그리지 않고, 항목이 하나도 없으면 섹션 제목까지 숨깁니다.
-  // (언어 전환 시 openSquadPlayerModal이 다시 호출되므로 한/영 전환도 자동으로 반영됩니다.)
+  // The modal and season tab share the league-only assist cards.
   function renderSquadPlayerAssistRelations(statsKey, hasNumber) {
     const titleEl = document.getElementById('squadPlayerModalAssistTitle');
     const bodyEl = document.getElementById('squadPlayerModalAssistBody');
     if (!titleEl || !bodyEl) return;
-
-    const rel = (hasNumber && typeof computeAssistRelationsForPlayer === 'function')
-      ? computeAssistRelationsForPlayer(statsKey) : null;
-
-    const former = (typeof formerSquadData !== 'undefined' && Array.isArray(formerSquadData)) ? formerSquadData : [];
-    // 라인업에 적힌 키(등번호 또는 방출 선수의 'F9')를 화면에 보일 이름/번호로 바꿉니다.
-    const resolvePerson = (key) => {
-      const isFormerKey = typeof key === 'string' && /^F\d+$/.test(key);
-      const num = isFormerKey ? parseInt(key.slice(1), 10) : key;
-      const p = (isFormerKey ? former : squadData).find(x => x.number === num);
-      return { num, name: p ? (isKorean ? p.nameKo : (p.nameEn || p.nameKo)) : '#' + num };
-    };
-    // 가장 많이 한 상대. 동률이면 공동 1위를 모두 돌려줍니다.
-    const topOf = (list) => {
-      if (!list || !list.length) return null;
-      const max = list[0].count;
-      return { count: max, people: list.filter(x => x.count === max).map(x => resolvePerson(x.key)) };
-    };
-    const MAX_NAMES = 3;
-    const peopleHtml = (top) => {
-      const shown = top.people.slice(0, MAX_NAMES).map(p =>
-        `<span class="spm-assist-person">${escapeHtml(p.name)}<small>#${p.num}</small></span>`).join('');
-      const extra = top.people.length - MAX_NAMES;
-      return shown + (extra > 0 ? `<span class="spm-assist-more">${isKorean ? `외 ${extra}명` : `+${extra} more`}</span>` : '');
-    };
-    const countText = (top) => {
-      const tie = top.people.length > 1;
-      return isKorean
-        ? (tie ? `각 ${top.count}회` : `${top.count}회`)
-        : (tie ? `×${top.count} each` : `×${top.count}`);
-    };
-    const relationItemHtml = (labelKo, labelEn, top) => `
-      <div class="spm-assist-item">
-        <span class="spm-assist-item-label">${isKorean ? labelKo : labelEn}</span>
-        <div class="spm-assist-item-main">
-          <div class="spm-assist-people">${peopleHtml(top)}</div>
-          <span class="spm-assist-count">${countText(top)}</span>
-        </div>
-      </div>`;
-
-    const items = [];
-    let barPct = null;
-
-    if (rel) {
-      // 골 중 도움받은 비율: 도움 여부가 확정된 골(도움 있음 + 도움 없음으로 확정)만 분모로 씁니다.
-      // 도움 기록을 아직 안 적은 골까지 "도움 없음"으로 세면 비율이 실제보다 낮게 나오기 때문입니다.
-      const confirmed = rel.assistedGoals + rel.unassistedGoals;
-      if (confirmed > 0) {
-        barPct = Math.round((rel.assistedGoals / confirmed) * 100);
-        const sub = isKorean
-          ? `${confirmed}골 중 ${rel.assistedGoals}골이 도움받은 골`
-          : `${rel.assistedGoals} of ${confirmed} ${confirmed === 1 ? 'goal was' : 'goals were'} assisted`;
-        const note = rel.unconfirmedGoals > 0
-          ? (isKorean ? ` · 도움 미확인 ${rel.unconfirmedGoals}골 제외` : ` · ${rel.unconfirmedGoals} unconfirmed excluded`)
-          : '';
-        items.push(`
-          <div class="spm-assist-item spm-assist-item-ratio">
-            <div class="spm-assist-item-head">
-              <span class="spm-assist-item-label">${isKorean ? '골 중 도움받은 비율' : 'Share of Goals Assisted'}</span>
-              <span class="spm-assist-ratio-value">${barPct}%</span>
-            </div>
-            <div class="spm-assist-bar" aria-hidden="true"><span class="spm-assist-bar-fill" style="width:0"></span></div>
-            <div class="spm-assist-item-sub">${sub}${note}</div>
-          </div>`);
-      }
-      const topGiven = topOf(rel.assistedTo);
-      if (topGiven) items.push(relationItemHtml('가장 많이 도운 선수', 'Most Assisted Teammate', topGiven));
-      const topReceived = topOf(rel.assistedBy);
-      if (topReceived) items.push(relationItemHtml('가장 많이 도움받은 선수', 'Most Assisted By', topReceived));
-    }
-
-    if (!items.length) {
-      titleEl.style.display = 'none';
-      bodyEl.style.display = 'none';
-      bodyEl.innerHTML = '';
-      return;
-    }
-
-    bodyEl.innerHTML = items.join('');
-    titleEl.style.display = '';
-    bodyEl.style.display = '';
-
-    // 비율 막대는 0%에서 시작해 채워지도록 두 프레임 뒤에 목표 너비를 줍니다(CSS transition).
-    if (barPct !== null) {
-      const fill = bodyEl.querySelector('.spm-assist-bar-fill');
-      if (fill) requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = barPct + '%'; }));
-    }
+    const html = hasNumber ? uxPlayerAssists(computeAssistRelationsForPlayer(statsKey)) : '';
+    bodyEl.innerHTML = html;
+    titleEl.style.display = bodyEl.style.display = html ? '' : 'none';
   }
 
   // ===== 선수 모달: 팀 성적과의 관계 =====
   // 새로 입력할 데이터 없이 matchLineups(리그 라인업·결과)만으로 계산합니다.
-  //  1) 선발 vs 결장: 이 선수가 선발인 경기와 명단에도 없던 경기의 팀 성적
-  //     (교체로만 뛴 경기는 어느 쪽에도 넣지 않습니다. computeKeyPlayerImpact와 같은 기준)
+  //  1) 선발과 결장 비교는 구단과 동일한 computeKeyPlayerImpact를 사용합니다.
   //  2) 골 넣은 경기: 이 선수가 골을 넣은 경기의 팀 승/무/패
   //  3) 함께 선발: 같은 경기에 같이 선발이었던 선수 중, 그때 팀 성적(경기당 승점)이 좋았던 순
   //     (거의 매 경기 선발인 선수가 항상 1~2위가 되지 않도록 횟수가 아니라 성적으로 정렬)
-  // 인과가 아니라 "그때 팀 성적이 어땠나"의 기록이라 표본이 적으면 참고용 문구를 붙입니다.
-  const SPM_IMPACT_SAMPLE_OK = 5;
+  // 선발 조합은 함께 네 경기 이상 선발로 뛴 선수 중에서 찾습니다.
   const SPM_IMPACT_PARTNERS = 3;
   const SPM_IMPACT_PARTNER_MIN = 4;   // 함께 선발이 이보다 적으면 우연일 수 있어 제외
   function computeSquadPlayerTeamResults(statsKey) {
@@ -21966,7 +21922,7 @@
     const keyOf = (p) => String(p.statKey || p.number);
     const rec = () => ({ n: 0, w: 0, d: 0, l: 0 });
     const add = (r, outcome) => { r.n++; if (outcome === 'W') r.w++; else if (outcome === 'D') r.d++; else r.l++; };
-    const started = rec(), absent = rec(), scored = rec();
+    const scored = rec();
     const partners = {};
     Object.keys(matchLineups || {}).forEach(roundKey => {
       const lu = matchLineups[roundKey];
@@ -21975,15 +21931,14 @@
       const me = (lu.starters || []).find(p => keyOf(p) === key);
       const sub = (lu.subsIn || []).find(p => keyOf(p) === key);
       if (me) {
-        add(started, parsed.outcome);
+
         (lu.starters || []).forEach(p => {
           const k = keyOf(p);
           if (k === key) return;
           if (!partners[k]) partners[k] = rec();
           add(partners[k], parsed.outcome);
         });
-      } else if (!sub) {
-        add(absent, parsed.outcome);
+
       }
       const goals = ((me && me.goals) || []).length + ((sub && sub.goals) || []).length;
       if (goals > 0) add(scored, parsed.outcome);
@@ -21994,7 +21949,7 @@
       .filter(r => r.n >= SPM_IMPACT_PARTNER_MIN)
       .sort((a, b) => (ppg(b) - ppg(a)) || (b.n - a.n))
       .slice(0, SPM_IMPACT_PARTNERS);
-    return { started, absent, scored, partners: partnerList, ppg };
+    return { scored, partners: partnerList };
   }
 
   function renderSquadPlayerTeamResults(statsKey, hasNumber) {
@@ -22005,85 +21960,25 @@
     if (!hasNumber || typeof parseLineupResult !== 'function') { hide(); return; }
 
     const r = computeSquadPlayerTeamResults(statsKey);
-    if (r.started.n === 0 && r.scored.n === 0) { hide(); return; }
-
-    const former = (typeof formerSquadData !== 'undefined' && Array.isArray(formerSquadData)) ? formerSquadData : [];
-    const resolvePerson = (key) => {
-      const isFormerKey = /^F\d+$/.test(key);
-      const num = isFormerKey ? parseInt(key.slice(1), 10) : parseInt(key, 10);
-      const p = (isFormerKey ? former : squadData).find(x => x.number === num);
-      return { num, name: p ? (isKorean ? p.nameKo : (p.nameEn || p.nameKo)) : '#' + num };
-    };
-    const recordText = (x) => isKorean ? `${x.w}승 ${x.d}무 ${x.l}패` : `${x.w}W ${x.d}D ${x.l}L`;
-    const gamesText = (n) => isKorean ? `${n}경기` : `${n} ${n === 1 ? 'match' : 'matches'}`;
-    const ppgText = (x) => isKorean ? `경기당 승점 ${r.ppg(x).toFixed(2)}` : `${r.ppg(x).toFixed(2)} pts/game`;
-
-    const items = [];
-    let barPct = null;
-
-    // 1) 선발 vs 결장
-    if (r.started.n > 0) {
-      const cell = (labelKo, labelEn, x, emptyKo, emptyEn) => `
-        <div class="spm-impact-cell">
-          <span class="spm-assist-item-label">${isKorean ? labelKo : labelEn}</span>
-          ${x.n > 0
-            ? `<span class="spm-impact-big">${recordText(x)}</span>
-               <span class="spm-impact-meta">${gamesText(x.n)} · ${ppgText(x)}</span>`
-            : `<span class="spm-impact-meta spm-impact-none">${isKorean ? emptyKo : emptyEn}</span>`}
-        </div>`;
-      const lowSample = r.absent.n > 0 && Math.min(r.started.n, r.absent.n) < SPM_IMPACT_SAMPLE_OK;
-      const noteParts = [isKorean ? '교체 출전만 한 경기는 제외' : 'Sub-only matches excluded'];
-      if (lowSample) noteParts.push(isKorean ? '표본이 적어 참고용' : 'small sample, for reference');
-      items.push(`
-        <div class="spm-assist-item">
-          <div class="spm-impact-compare">
-            ${cell('선발한 경기', 'When starting', r.started, '', '')}
-            ${cell('결장한 경기', 'When not in squad', r.absent, '결장한 경기 없음', 'Never missed')}
-          </div>
-          <div class="spm-assist-item-sub">${noteParts.join(' · ')}</div>
-        </div>`);
+    const record = x => isKorean ? `${x.n}경기 · ${x.w}승 ${x.d}무 ${x.l}패` : `${x.n} games · ${x.w}W ${x.d}D ${x.l}L`;
+    const parts = [uxTeamSplit(computeKeyPlayerImpact(statsKey))];
+    if (r.scored.n) {
+      const pct = Math.round(100 * r.scored.w / r.scored.n);
+      parts.push(`<div class="ux-player ux-tile">
+        <div class="ux-line"><span>${isKorean ? '득점한 날 팀 승률' : 'Win rate when scoring'}</span><strong>${pct}%</strong></div>
+        <div class="ux-meter" aria-hidden="true"><i style="width:${pct}%"></i></div>
+        <div class="ux-caption">${record(r.scored)}</div></div>`);
     }
-
-    // 2) 골 넣은 경기
-    if (r.scored.n > 0) {
-      barPct = Math.round((r.scored.w / r.scored.n) * 100);
-      items.push(`
-        <div class="spm-assist-item spm-assist-item-ratio">
-          <div class="spm-assist-item-head">
-            <span class="spm-assist-item-label">${isKorean ? '골 넣은 경기 팀 승률' : 'Team Win Rate When Scoring'}</span>
-            <span class="spm-assist-ratio-value">${barPct}%</span>
-          </div>
-          <div class="spm-assist-bar" aria-hidden="true"><span class="spm-assist-bar-fill" style="width:0"></span></div>
-          <div class="spm-assist-item-sub">${gamesText(r.scored.n)} · ${recordText(r.scored)}</div>
-        </div>`);
-    }
-
-    // 3) 함께 선발한 선수
     if (r.partners.length) {
-      const rows = r.partners.map(p => {
-        const who = resolvePerson(p.key);
-        return `
-          <div class="spm-impact-partner">
-            <span class="spm-assist-person">${escapeHtml(who.name)}<small>#${who.num}</small></span>
-            <span class="spm-impact-partner-rec">${gamesText(p.n)} · ${recordText(p)}</span>
-          </div>`;
-      }).join('');
-      items.push(`
-        <div class="spm-assist-item">
-          <span class="spm-assist-item-label">${isKorean ? '함께 선발했을 때 성적이 좋았던 선수' : 'Best Results Alongside'}</span>
-          <div class="spm-impact-partners">${rows}</div>
-          <div class="spm-assist-item-sub">${isKorean ? `함께 선발 ${SPM_IMPACT_PARTNER_MIN}경기 이상 기준 · 경기당 승점 순` : `Min. ${SPM_IMPACT_PARTNER_MIN} shared starts · ranked by pts/game`}</div>
-        </div>`);
+      parts.push(`<div class="ux-player">
+        <b>${isKorean ? '함께 선발로 뛴 동료' : 'Starting partners'}</b>
+        ${r.partners.map(p => uxTeammate(p.key, record(p))).join('')}
+        <div class="ux-caption">${isKorean ? `동시 선발 ${SPM_IMPACT_PARTNER_MIN}경기 이상 · 경기당 승점 순` : `At least ${SPM_IMPACT_PARTNER_MIN} starts together · ranked by points per match`}</div>
+      </div>`);
     }
-
-    bodyEl.innerHTML = items.join('');
-    titleEl.style.display = '';
-    bodyEl.style.display = '';
-
-    if (barPct !== null) {
-      const fill = bodyEl.querySelector('.spm-assist-bar-fill');
-      if (fill) requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = barPct + '%'; }));
-    }
+    if (!parts.some(Boolean)) { hide(); return; }
+    bodyEl.innerHTML = parts.join('');
+    titleEl.style.display = bodyEl.style.display = '';
   }
 
   // ===== 스쿼드 선수 통산 기록 모달 (Squad Player Career Stats Modal) =====
@@ -22381,22 +22276,8 @@
     const officialMetrics = '<dl class="dpp-facts">'+extra.map(([k,v])=>field(k,v)).join('')+'</dl>';
     const statKey = isFormer ? context.id : p.number;
     const relation = !past && hasNumber ? computeAssistRelationsForPlayer(statKey) : null;
-    const topPartner = list => {
-      if (!list?.length) return empty;
-      return list.filter(x=>x.count===list[0].count).map(x=>{
-        const teammate=findProfilePlayer(x.key)?.player;
-        return (teammate ? t(teammate.nameKo,teammate.nameEn) : '#'+x.key)+' ('+x.count+')';
-      }).join(', ');
-    };
-    const confirmedGoals = (relation?.assistedGoals || 0)+(relation?.unassistedGoals || 0);
-    const assistHtml = relation ? '<dl class="dpp-facts">'+
-      field(t('가장 많이 도운 선수','Most assisted teammate'),topPartner(relation.assistedTo))+
-      field(t('가장 많이 도움받은 선수','Most assisted by'),topPartner(relation.assistedBy))+
-      field(t('도움받은 득점 비율','Share of goals assisted'),confirmedGoals?Math.round(relation.assistedGoals/confirmedGoals*100)+'%':empty)+'</dl>'+
-      '<p class="dpp-note">'+t('리그 라인업 기준 · 도움 미확인 골 제외','League lineups · unconfirmed assists excluded')+'</p>' : '';
-    const impact = !past && hasNumber ? computeKeyPlayerImpact(statKey) : null;
-    const impactHtml = impact && impact.with.matches ? '<dl class="dpp-facts">'+[[t('선발한 경기','When starting'),impact.with],[t('미출전 경기','Not played'),impact.without]].map(([label,r])=>
-      field(label,r.matches ? t(r.wins+'승 '+r.draws+'무 '+r.losses+'패',r.wins+'W '+r.draws+'D '+r.losses+'L')+' · '+r.ptsPerGame+' '+t('승점/경기','pts/game') : empty)).join('')+'</dl><p class="dpp-note">'+t('확인된 리그 라인업 기준 · 교체 출전은 제외 · 단순 성적 비교','Recorded league lineups · substitutes excluded · descriptive comparison only')+'</p>' : '';
+    const assistHtml = uxPlayerAssists(relation);
+    const impactHtml = !past && hasNumber ? uxTeamSplit(computeKeyPlayerImpact(statKey)) : '';
     const formHistory = stats.histories.slice(0,12).reverse();
     const formHtml = formHistory.length ? '<div class="dpp-form">'+formHistory.map(h=>{
       const won=/승|W$/.test(h.result||''),lost=/패|L$/.test(h.result||''),draw=/무|D$/.test(h.result||'');
@@ -22407,7 +22288,7 @@
       '<section class="dpp-season-card">'+seasonHeader+'<div class="dpp-stat-strip" aria-label="'+(past?t('지난 시즌 확인된 리그 기록','Recorded previous-season league stats'):(includeFriendlies?t('공식전 및 친선경기 핵심 기록','Official and friendly match stats'):t('공식 경기 핵심 기록','Official match stats')))+'">'+[[t('출전','Apps'),'appearances'],[t('선발','Starts'),'starts'],[t('득점','Goals'),'goals'],[t('도움','Assists'),'assists']].map(([label,key])=>'<div><span>'+label+'</span><strong>'+val(includeFriendlies?stats.total:stats.official,key)+'</strong></div>').join('')+'</div></section>'+
       '<div class="dpp-tabs" role="tablist" aria-label="'+t('선수 정보','Player information')+'">'+desktopPlayerTabs.map(key=>'<button id="dpp-tab-'+key+'" type="button" role="tab" data-dpp-tab="'+key+'" aria-controls="dpp-panel-'+key+'">'+labels[key]+'</button>').join('')+'</div>'+
       panel('overview','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 기록','Competition stats'),records)+card(past?t('최근 득점 경기','Recent scoring matches'):t('최근 경기','Recent matches'),matches(5))+'</div><div class="dpp-column">'+card(t('선수 정보','Player information'),info)+card(t('관련 뉴스','Related news'),'<div data-dpp-news="3">'+desktopPlayerNewsHtml(context,3)+'</div>')+card(t('이적 이력','Transfer history'),moveHtml)+'</div></div>')+
-      panel('season','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 시즌 기록','Season stats by competition'),records)+(past?card(t('득점 경기','Scoring matches'),matches(12)):card(t('최근 출전 흐름','Recent form'),formHtml))+(impactHtml?card(t('리그 팀 성적과의 관계','League team results'),impactHtml):'')+'</div><div class="dpp-column">'+card(t('공식 경기 세부 기록','Official match details'),officialMetrics)+(assistHtml?card(t('리그 도움 관계','League assist connections'),assistHtml):'')+'</div></div>')+
+      panel('season','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 시즌 기록','Season stats by competition'),records)+(past?card(t('득점 경기','Scoring matches'),matches(12)):card(t('최근 출전 흐름','Recent form'),formHtml))+(impactHtml?card(t('선발·결장 때 팀 성적','League team results'),impactHtml):'')+'</div><div class="dpp-column">'+card(t('공식 경기 세부 기록','Official match details'),officialMetrics)+(assistHtml?card(t('리그 도움 기록','League assist connections'),assistHtml):'')+'</div></div>')+
       panel('history',card(past?t('경기별 득점 기록','Scoring match history'):t('경기별 출전 기록','Match history'),matches(Infinity)))+
       panel('news',card(t('관련 뉴스','Related news'),'<div data-dpp-news="40">'+desktopPlayerNewsHtml(context,40)+'</div>'));
     root.querySelector('[data-dpp-back]').onclick=backFromDesktopPlayer;
