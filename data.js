@@ -7427,9 +7427,15 @@ const cupTournaments = [
       'Songwe Border United FC': ['카롱가현 송궤', 'Songwe, Karonga'],
       'Chizumulu United FC': ['리코마현 치주물루섬', 'Chizumulu Island, Likoma']
     },
+    // 28 Dec: club reports and ERFA. Salima win confirmed by site owner.
+    // FAM fixture artwork (FB photo IDs) East 1635509898603957, Central 1635510155270598, South 1635510468603900.
     confirmedQualifiers: [
       { en: 'Extreme FC', ko: '익스트림 FC', tier: 2, subKo: '중부 · 음친지현 왈리란지', subEn: 'Central · Waliranji, Mchinji' },
       { en: 'Chimbiya Stars', ko: '침비야 스타즈', tier: 3, subKo: '중부 · 데드자현 침비야', subEn: 'Central · Chimbiya, Dedza' },
+      { en: 'Salima Sparrows FC', ko: '살리마 스패로우스 FC', tier: 4, subKo: '중부 · 살리마', subEn: 'Central · Salima' },
+      { en: 'Dedza Soccer Saints FC', ko: '데드자 사커 세인츠 FC', district: true, subKo: '중부 · 데드자', subEn: 'Central · Dedza' },
+      { en: 'FC Thondwe', ko: '톤드웨 FC', tier: 3, subKo: '남부 · 톤드웨', subEn: 'South · Thondwe' },
+      { en: 'Rutrand FC', ko: '루트랜드 FC', tier: 3, subKo: '동부 · 홈경기 장소 울롱궤', subEn: 'East · Home venue in Ulongwe' },
       { en: 'FOMO FC', ko: '포모 FC', tier: 2, subKo: '남부 · 물란제', subEn: 'South · Mulanje' },
       { en: 'Chilobwe United FC', ko: '칠롭웨 유나이티드 FC', tier: 2, subKo: '남부 · 블랜타이어 칠롭웨', subEn: 'South · Chilobwe, Blantyre' },
       { en: 'Liberty FC', ko: '리버티 FC', tier: 3, subKo: '남부 · 홈경기 장소 블랜타이어', subEn: 'South · Home venue in Blantyre' },
