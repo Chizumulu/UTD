@@ -2815,6 +2815,9 @@ try{
      await activate('faCup2627');
      report.faActive=await measure();
      await capture('-fa',root);
+     // Rebind the current label nodes after the synthetic fixture render and
+     // manual panel activation. Both width changes below rely on ResizeObserver.
+     await p.evaluate(()=>nmcFitOpponents());
      const fa=report.faActive.mobile.find(row=>row.cup==='faCup2627');
      if(/카롱가 파이리츠|Karonga Pirates/i.test(fa.registeredOpp||'')){
       const box=p.locator('#nmCupPanel > .nmc-sec[data-cup="faCup2627"] .nmc-next b');
