@@ -184,8 +184,7 @@ try{
   await mobile.screenshot({path:out+'/320-dark-scoreboard.png'});
   await mobile.close();results.push({scoreboard:true});
  }
- // Both viewport modes must render club today, club yesterday, other yesterday,
- // then other today, without repeating a fixture in the same day/competition.
+ // Both viewport modes group each date once, keeping the club first within each group.
  for(const [width,language] of [[320,'ko'],[1440,'en']]){
   const page=await browser.newPage({viewport:{width,height:720}});
   await page.goto(url);await page.waitForFunction(()=>!!window.news);
@@ -203,11 +202,13 @@ try{
   await page.locator('#open').click();
   const board=page.locator('.ctn-scoreboard');await board.waitFor();
   const groups=board.locator('.ctn-score-group');
-  assert.equal(await groups.count(),3);
-  assert.deepEqual(await groups.locator('time').evaluateAll(els=>els.map(e=>e.dateTime)),['2026-12-06','2026-12-05','2026-12-06']);
+  assert.equal(await groups.count(),2);
+  assert.deepEqual(await groups.locator('time').evaluateAll(els=>els.map(e=>e.dateTime)),['2026-12-06','2026-12-05']);
   assert.equal(await board.locator('.ctn-score-row').count(),6);
   assert.deepEqual(await board.locator('.ctn-score-row').evaluateAll(els=>els.map(e=>[e.dataset.club==='true',e.querySelector('.ctn-score-status').textContent])),
-   language==='ko'?[[true,'예정'],[true,'종료'],[false,'종료'],[false,'종료'],[false,'종료'],[false,'예정']]:[[true,'Scheduled'],[true,'FT'],[false,'FT'],[false,'FT'],[false,'FT'],[false,'Scheduled']]);
+   language==='ko'?[[true,'예정'],[false,'예정'],[true,'종료'],[false,'종료'],[false,'종료'],[false,'종료']]:[[true,'Scheduled'],[false,'Scheduled'],[true,'FT'],[false,'FT'],[false,'FT'],[false,'FT']]);
+  assert.equal(await groups.first().locator('.ctn-score-row').count(),2);
+  assert.equal(await groups.last().locator('.ctn-score-row').count(),4);
   const winnerOnly=board.locator('[data-winner-only]');
   assert.equal(await winnerOnly.count(),2);
   assert.equal(await winnerOnly.locator('.ctn-score-value').count(),0);
@@ -323,7 +324,7 @@ try{
  const badgeFeed={...appPreview,preview:false,articles:[badgeVideo,badgeRoundup],archive:[badgeVideo,badgeRoundup]};
  const badgeDeadline=iso=>Date.parse(iso)+86400000;
  for(const [width,shown,other,iso,label] of [
-  [390,badgeVideo,badgeRoundup,actualNewsTimes.video,'공개 확인 2026.12.04 02:25 KST'],
+  [390,badgeVideo,badgeRoundup,actualNewsTimes.video,'확인 시각 2026.12.04 02:25 KST'],
   [1440,badgeRoundup,badgeVideo,actualNewsTimes.roundup,'입력 2026.12.04 06:37 KST']
  ]){
   const end=badgeDeadline(iso);
@@ -639,7 +640,7 @@ try{
   ]);
   assert.equal(await card.locator('.ctn-new-badge').count(),1);
   assert.ok(await card.locator('time').first().isVisible());
-  assert.match(await card.locator('time').first().innerText(),/공개 확인/);
+  assert.match(await card.locator('time').first().innerText(),/확인 시각/);
   assert.equal(await hub.locator('.ctn-editorial-story').filter({hasText:ordinary.ko.title}).locator('.ctn-thumb').count(),0);
   await card.locator('.ctn-read').click();
   const detailPoster=hub.locator('.ctn-detail .ctn-video-visual');
@@ -719,7 +720,7 @@ try{
   assert.equal(await s.hub.locator('.ctn-story-title').first().innerText(),unsafe);
   assert.equal(await s.hub.locator('.ctn-story-title img').count(),0);
   assert.equal(await s.hub.locator('.ctn-meta time').first().getAttribute('datetime'),firstPublishedAt);
-  assert.match(await s.hub.locator('.ctn-meta time').first().innerText(),/공개 확인/);
+  assert.match(await s.hub.locator('.ctn-meta time').first().innerText(),/확인 시각/);
   assert.match(await s.hub.locator('.ctn-meta time').last().innerText(),/입력/);
   await s.page.setViewportSize({width:768,height:900});
   await s.hub.locator('.ctn-story').first().waitFor();
