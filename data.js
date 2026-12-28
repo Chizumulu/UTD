@@ -919,7 +919,7 @@ const cupMatchLineups = {
     ]
   }
 };
-const cupTeamAwards = { motm: { 'mmbelwaCup:mmbelwa-r1-14': [21] } };
+const cupTeamAwards = { motm: { 'mmbelwaCup:mmbelwa-r1-14': [21], 'faCup2627:north-r2-4': [98] } };
 
 function cupMotmNumbers(cupId, fixtureId, lineupKey) {
   return cupTeamAwards.motm[lineupKey] ?? cupTeamAwards.motm[`${cupId}:${fixtureId}`] ?? [];
@@ -1914,7 +1914,7 @@ const scheduledRounds = {
   round22: [
     { fixtureId: "utd-2026.chilumba-barracks-fc.m-mbelwa-warriors-fc", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "음벨와 워리어스 FC", awayEn: "M'mbelwa Warriors FC", kickoffDate: "2026-12-12", kickoffTime: "15:00", postponed: true, movedToWeek: 19, changed: true }, // 18주차(round19, 11/21)로 변경됨
     { fixtureId: "utd-2026.chibavi-real-stars-fc.luviri-fc", homeKo: "치바비 리얼 스타즈 FC", homeEn: "Chibavi Real Stars FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-12-12", kickoffTime: "14:30", postponed: true },
-    { fixtureId: "utd-2026.vision-s-academy.chipolopolo-boys-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2026-12-28", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.vision-s-academy.chipolopolo-boys-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2026-12-28", kickoffTime: "14:30", homeScore: 2, awayScore: 1, scorersHome: "KUMBUKANI MSISKA, NATHAN MSISKA", scorersAway: "BENJAMIN NTHANGA" },
     { fixtureId: "utd-2026.chintheche-united-fc.jenda-united-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "젠다 유나이티드 FC", awayEn: "Jenda United FC", kickoffDate: "2026-12-12", kickoffTime: "14:30", postponed: true },
     { fixtureId: "utd-2026.chihame-all-stars-fc.ekwendeni-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-12-30", kickoffTime: "14:30" },
     { fixtureId: "utd-2026.mafu-stars-fc.lube-masters-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-13", kickoffTime: "14:30", postponed: true },
@@ -4370,6 +4370,8 @@ const playerDirectory = {
   "HENDERSON KANYIKA": { nameKo: "헨더슨 칸이카", nameEn: "Henderson Kanyika" },
   "ZAKARIA MPHAMBA": { nameKo: "자카리아 음팜바", nameEn: "Zakaria Mphamba" },
   "NATHAN MSISKA": { nameKo: "네이단 음시스카", nameEn: "Nathan Msiska" },
+  "KUMBUKANI MSISKA": { nameKo: "쿰부카니 음시스카", nameEn: "Kumbukani Msiska" },
+  "BENJAMIN NTHANGA": { nameKo: "벤자민 은탕가", nameEn: "Benjamin Nthanga" },
   "JOMOLE PHIRI": { nameKo: "조몰레 피리", nameEn: "Jomole Phiri" },
   "KONDWANI CHIRWA": { nameKo: "콘드와니 치르와", nameEn: "Kondwani Chirwa" },
   "TEMWA NDHLOVU": { nameKo: "템와 은들로부", nameEn: "Temwa Ndhlovu" },
