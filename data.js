@@ -4332,6 +4332,7 @@ const nameAliases = {
   "WAYTON NYIRENDA": "WYSON NYIRENDA",
   "TONY MSUKWA": "TONNY MSUKWA", // API spelling variant for the same fixture scorer
   "JASAN ZIMBA": "JASON ZIMBA", // API 철자 변형; 기존 선수 사전의 제이슨 짐바와 연결
+  "SHELLIF MAULANA": "SHELIF MAULANA", // 친테체 12월 28일 루비리전 표기
 };
 
 // 우리 선수단(squadData)의 aliasesEn(영문 별칭)을 위 nameAliases 에 자동으로 합칩니다.
