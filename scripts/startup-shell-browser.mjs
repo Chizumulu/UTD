@@ -262,7 +262,8 @@ async function checkMatchday(){
   const before=await checkTicker(baseline,'before',profile,now,rows);
   const after=await checkTicker(changed,'after',profile,now,rows);
   assert.deepEqual(after.settled,before.settled,'live ticker design changed');
-  assert.ok(after.delta<before.delta/2,profile[0]+' late live rows displaced the standings');
+  // The pinned baseline already reserves these rows. Zero movement must stay zero.
+  assert.equal(after.delta,0,profile[0]+' late live rows displaced the standings');
  }
  await checkTicker(changed,'after',profiles[0],now,rows,true);
 }
