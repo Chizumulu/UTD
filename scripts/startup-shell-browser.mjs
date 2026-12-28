@@ -80,7 +80,60 @@ async function preApp(p,profile){
   return {state:document.readyState,appReady:typeof window.openChitekoNews==='function',mobile:visible(h),old:visible(side.querySelector(':scope > .side-crest-row')),oldSeason:visible(side.querySelector('#sideSeasonRow')),pc:visible(pc),mobileInert:h.inert,pcInert:pc.inert,week:h.querySelector('.ue-week strong').textContent,brand:h.querySelector('.ue-brand-name').textContent,news:h.querySelector('.ue-news span').textContent,wide:visible(document.getElementById('desktopHomeEditorial')),width,lang};
  },{width:profile[1],lang:profile[3]});
 }
+// Record first-visit shifts separately from the snoozed, settled shell checks.
+// Keep both JS gates deterministic so even a fast local server paints each phase.
+async function entryTrace(base,side,width,height){
+ const ctx=await browser.newContext({viewport:{width,height},isMobile:width<=880,hasTouch:width<=880,locale:'ko-KR',timezoneId:'Asia/Seoul',serviceWorkers:'block'});
+ try{
+  const p=await ctx.newPage();
+  await p.clock.setFixedTime(new Date('2026-12-28T13:30:00Z'));
+  await p.addInitScript(()=>{
+   window.entryShifts=[];
+   new PerformanceObserver(list=>{
+    for(const e of list.getEntries())if(!e.hadRecentInput)window.entryShifts.push([Math.round(e.startTime),+e.value.toFixed(4),e.sources.map(s=>[s.node?.id||s.node?.className?.toString().slice(0,32),s.previousRect.y,s.currentRect.y,s.previousRect.x,s.currentRect.x])]);
+   }).observe({type:'layout-shift',buffered:true});
+  });
+  const origin=new URL(base).origin;
+  let allowApp,allowLang;
+  const appGate=new Promise(r=>allowApp=r),langGate=new Promise(r=>allowLang=r);
+  await ctx.route('**/*',async r=>{
+   const u=new URL(r.request().url());
+   if(u.origin!==origin)return r.abort();
+   if(u.pathname.endsWith('/app.js'))await appGate;
+   if(u.pathname.endsWith('/lang-ny.js'))await langGate;
+   return r.continue();
+  });
+  const cdp=await ctx.newCDPSession(p);
+  await cdp.send('Performance.enable');
+  const metrics=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.filter(m=>/^(LayoutCount|RecalcStyleCount|LayoutDuration|RecalcStyleDuration|ScriptDuration|TaskDuration|Nodes)$/.test(m.name)).map(m=>[m.name,Math.round(m.value*(m.name.endsWith('Duration')?1000:1))]));
+  const frame=async phase=>{
+   await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+   const data=await p.evaluate(()=>{
+    const boxes={};
+    for(const sel of ['.app-shell','#mainContent','#nmHero','#nextMatchStrip','#nmCupPanel','#nextMatchPreviewCard','#leagueLiveTicker','#pendingLeagueResults','#rankView','.home-matches-row','#homeRecentStrip','#homeUpcomingStrip','#rankView>.content-row','#mainMiniTable','.my-team','#desktopHomeCups']){
+     const el=document.querySelector(sel);if(!el)continue;
+     const b=el.getBoundingClientRect();
+     if(b.width)boxes[sel]=[b.x,b.y,b.width,b.height].map(Math.round);
+    }
+    return {time:Math.round(performance.now()),boxes,shifts:window.entryShifts.splice(0),body:document.body.className,hero:document.querySelector('#nextMatchStrip').className};
+   });
+   console.log('ENTRY',side,width,phase,JSON.stringify({...data,metrics:await metrics()}));
+  };
+  await p.goto(base,{waitUntil:'commit'});
+  await p.waitForSelector('#rankView');
+  await p.evaluate(()=>document.fonts.ready);
+  await frame('shell');allowApp();
+  await p.waitForFunction(()=>document.getElementById('nextMatchStrip')?.getAttribute('aria-busy')!=='true');
+  await frame('hero');allowLang();
+  await p.waitForLoadState('load');
+  await p.evaluate(()=>document.fonts.ready);
+  await p.waitForTimeout(800);
+  await frame('settled');
+  await p.screenshot({path:join(out,'first-visit-'+side+'-'+width+'.png'),animations:'disabled'});
+ }finally{await ctx.close();}
+}
 try{
+ for(const [width,height] of [[1350,940],[1365,768],[390,844]])for(const [base,side] of [[baseline,'before'],[changed,'after']])await entryTrace(base,side,width,height);
  for(const profile of profiles){
   const [name,width,,lang]=profile;
   const a=await safe(baseline,profile),b=await safe(changed,profile);
