@@ -71,7 +71,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
 <script src="./utd-analytics.js?v=3"></script>
 <script src="./utd-records.js?v=3" defer></script>
-<script src="./utd-fan.js?v=5" defer></script>
+<script src="./utd-fan.js?v=6" defer></script>
 <style id="utdReadability">
 /* Readability for the weekly report, club stats, scenarios, match and coach. */
 :root{
@@ -1034,14 +1034,16 @@ input.uf-score{box-sizing:border-box;width:100%;min-width:0;height:40px;text-ali
 .uf-pick summary:focus-visible,input.uf-score:focus-visible{outline:2px solid var(--color-brand-text);outline-offset:2px}
 @media(max-width:520px){.uf-pick-form{grid-template-columns:repeat(2,minmax(0,1fr))}.uf-pick-form .uf-btn{grid-column:1/-1}}
 #utdFanHome[hidden],#utdFanMatch[hidden],body.season-archive #utdFanHome,body.season-archive #utdFanMatch{display:none}
-#utdFanHome{margin:0 0 14px;border:1px solid var(--color-border-light);border-radius:14px;background:var(--color-surface,#fff);color:var(--color-text-dark);font-size:14px;line-height:1.5;min-width:0}
+#utdFanMore{grid-column:1/-1}
+#utdFanMore[hidden],body.season-archive #utdFanMore,#moreSheetModal:is(.pe-query,.is-search-only) #utdFanMore{display:none}
+#utdFanHome,#utdFanMore{margin:0 0 14px;border:1px solid var(--color-border-light);border-radius:14px;background:var(--color-surface,#fff);color:var(--color-text-dark);font-size:14px;line-height:1.5;min-width:0}
 #utdFanHome>details+details{border-top:1px solid var(--color-border-light)}
 @media(max-width:880px){
  #utdFanHome>.uf-recap,#utdFanHome>.ur-home{display:none}
  #utdFanHome:not(:has(>:not(.uf-recap,.ur-home))){display:none}
  #utdFanHome>.uf-recap:first-child+details{border-top:0}
 }
-#utdFanHome summary{padding:12px 16px;cursor:pointer;font-weight:700;overflow-wrap:anywhere}
+:is(#utdFanHome,#utdFanMore) summary{padding:12px 16px;cursor:pointer;font-weight:700;overflow-wrap:anywhere}
 .uf-body{display:grid;gap:9px;padding:0 16px 14px;min-width:0}
 .uf-saved>.uf-body{max-height:min(360px,45vh);overflow-y:auto;overscroll-behavior:contain}
 .uf-line,#utdFanMatch{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
@@ -1054,14 +1056,14 @@ input.uf-score{box-sizing:border-box;width:100%;min-width:0;height:40px;text-ali
 button.uf-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;flex:none;box-sizing:border-box;border:1px solid var(--color-border-light);border-radius:999px;color:var(--color-brand-text,var(--color-teal));background:var(--color-surface);padding:6px 12px;min-height:36px;font:inherit;font-size:13px;font-weight:650;line-height:1.4}
 button.uf-btn.uf-star{width:36px;padding:0;font-size:20px;line-height:1}
 button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srgb,var(--color-brand-text,#355f47) 10%,var(--color-surface,#fff));border-color:currentColor}
-.uf-link:focus-visible,button.uf-btn:focus-visible,#utdFanHome summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.uf-link:focus-visible,button.uf-btn:focus-visible,:is(#utdFanHome,#utdFanMore) summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 /* Home favorites. Keep the disclosure, profile and match as separate targets. */
-#utdFanHome .uf-favorites{position:relative;container:uf-favs / inline-size;color:var(--ux-ink)}
-#utdFanHome .uf-favorites>summary{
+:is(#utdFanHome,#utdFanMore) .uf-favorites{position:relative;container:uf-favs / inline-size;color:var(--ux-ink)}
+:is(#utdFanHome,#utdFanMore) .uf-favorites>summary{
  display:flex;position:relative;align-items:center;gap:7px;list-style:none;
  padding:13px 44px 13px 16px;font-size:15px;line-height:1.45;letter-spacing:-.02em
 }
-#utdFanHome .uf-favorites[open]>summary{padding-inline-end:112px}
+:is(#utdFanHome,#utdFanMore) .uf-favorites[open]>summary{padding-inline-end:112px}
 .uf-favorites>summary::-webkit-details-marker{display:none}
 .uf-favorites>summary::after,.uf-favorites .uf-open::after{
  content:"";flex:none;width:7px;height:7px;border:solid var(--ux-muted);border-width:0 1.6px 1.6px 0
@@ -3668,6 +3670,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div id="moreSearchResults" onkeydown="handleMoreSearchResultKey(event)" hidden></div>
       </div>
       <div class="more-sheet-list">
+        <section id="utdFanMore" hidden></section>
         <button type="button" class="more-sheet-item" data-view="predict" data-btn="viewPredictBtn" onclick="openViewFromMore('predict')">
           <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M9 18V5l10-2v13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18.5" r="2.3" stroke="currentColor" stroke-width="1.7"/><circle cx="16.5" cy="16.5" r="2.3" stroke="currentColor" stroke-width="1.7"/></svg>
           <span class="lbl" data-ko="리그 예측" data-en="Match Projections">리그 예측</span>

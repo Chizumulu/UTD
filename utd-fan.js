@@ -195,6 +195,7 @@
    if(m&&(!finished(m)||prefs.saved.includes(path)))slot.append(saveButton(m,true));
   }
  }
+ let mobileFavorites;
  function renderHome(){
   const home=$('utdFanHome');if(!home)return;
   if(document.body.classList.contains('season-archive')){home.hidden=true;return;}
@@ -222,7 +223,14 @@
    box.append(body);frag.append(box);
   }
   const recap=clubRecap();if(recap)frag.append(recap);
-  for(const panel of [favoriteList(),myPredictions(),window.UTDRecords?.home()])if(panel)frag.append(panel);
+  const more=$('utdFanMore'),favorites=favoriteList();
+  const inMore=more&&mobileFavorites.matches;
+  if(more){
+   more.replaceChildren();
+   if(inMore&&favorites)more.append(favorites);
+   more.hidden=!more.childElementCount;
+  }
+  for(const panel of [inMore?null:favorites,myPredictions(),window.UTDRecords?.home()])if(panel)frag.append(panel);
   home.replaceChildren(frag);home.hidden=!home.childElementCount;
  }
  function renderMatch(){
@@ -277,6 +285,11 @@
   function refresh(){
    prefs=read();syncButtons();renderHome();renderMatch();renderFollowControls();
   }
+  mobileFavorites=matchMedia('(max-width:880px)');
+  mobileFavorites.addEventListener('change',renderHome);
+  $('utdFanMore')?.addEventListener('click',e=>{
+   if(e.target.closest('.uf-open,.uf-fixture')&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)closeMoreSheet(false);
+  },true);
   watchFavorites();
   refresh();
   addEventListener('storage',e=>{if(!e.key||e.key===key)refresh();});
@@ -362,7 +375,7 @@
   trackUtdAction(remove?'utd_unfollow':'utd_follow',type);
   renderHome();renderFollowControls();
   document.dispatchEvent(new Event('utd:following-change'));
-  showShareToast(remove?text('관심 목록에서 뺐어요','Removed from favorites'):text('홈의 관심 목록에 추가했어요','Added to favorites'));
+  showShareToast(remove?text('관심 목록에서 뺐어요','Removed from favorites'):text('관심 목록에 추가했어요','Added to favorites'));
  }
  function followControl(host,id,type){
   if(!host)return;
@@ -455,7 +468,7 @@
 
  function favoriteList(){
   const ids=following();if(!ids.size)return null;
-  const current=records(),prev=$('utdFanHome')?.querySelector('.uf-favorites');
+  const current=records(),prev=document.querySelector('.uf-favorites');
   const list=node('details','uf-favorites');
   list.open=!!prev?.open;
   const summary=node('summary','');
@@ -470,7 +483,7 @@
   list.addEventListener('toggle',()=>{if(!list.open)setEditing(false);});
   list.addEventListener('keydown',e=>{
    if(e.key==='Escape'&&list.classList.contains('is-editing')){
-    setEditing(false);edit.focus();
+    e.stopPropagation();setEditing(false);edit.focus();
    }
   });
   const body=node('div','uf-body');
@@ -484,8 +497,8 @@
    const remove=button(text('해제','Remove','Chotsani'),()=>{
     const index=Array.from(body.children).indexOf(row);
     toggleFollow(id,item?.type||(id.startsWith('club:')?'club':'player'));
-    const remaining=$('utdFanHome').querySelectorAll('.uf-favorites .uf-remove');
-    (remaining[index]||remaining[index-1]||$('utdFanHome').querySelector('summary'))?.focus({preventScroll:true});
+    const remaining=document.querySelectorAll('.uf-favorites .uf-remove');
+    (remaining[index]||remaining[index-1]||(mobileFavorites.matches?$('moreSearchInput'):$('utdFanHome').querySelector('summary')))?.focus({preventScroll:true});
    });
    remove.classList.add('uf-remove');
    remove.setAttribute('aria-label',text('관심 해제 ','Remove favorite ','Chotsani ')+(item?.name||id));
