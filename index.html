@@ -1584,7 +1584,7 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  #appSidebar .utd-pc-brand>span{font-size:11px;line-height:1.2;color:#c2d5eb}
  html[data-lang=en] #appSidebar .utd-pc-brand strong,html[lang=ny] #appSidebar .utd-pc-brand strong{font-size:clamp(13px,1.1vw,16px)}
  #appSidebar .side-season-wrap{flex:none}
- #appSidebar .side-season-row{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;align-items:center;gap:0;position:relative;box-sizing:border-box;margin:0 0 8px;padding:0;min-height:var(--ds-season-h);border:0;background:var(--ds-tile);border-radius:6px}
+ #appSidebar .side-season-row{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;align-items:center;gap:0;position:relative;box-sizing:border-box;margin:0 0 8px;padding:0;min-height:var(--ds-season-h);border:0;background:var(--ds-tile);border-radius:11px}
  #appSidebar .side-season-row::after{content:"›";grid-column:3;grid-row:1;text-align:center;color:var(--ds-muted);opacity:.45;font-size:18px;pointer-events:none}
  body.season-archive #appSidebar .side-season-row::after{content:"‹";grid-column:1}
  #appSidebar .side-season-row .side-season-seg{grid-row:1;color:var(--ds-blue);padding:0;background:none;border:0;box-shadow:none;height:var(--ds-season-h);min-height:var(--ds-season-h);line-height:1.2;white-space:nowrap}
@@ -1600,7 +1600,7 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  #appSidebar .side-week-text{color:var(--ds-muted);font-size:11px}
  #appSidebar .side-week-text b{font-size:19px;color:var(--ds-blue);line-height:1.15}
  #appSidebar .side-week-search{color:var(--ds-muted);border:0;flex-basis:32px;border-radius:5px}
- #appSidebar .side-cup-btn{display:flex;align-items:center;justify-content:flex-start;gap:7px;width:100%;min-height:32px;margin:7px 0 0;padding:5px 8px;background:var(--ds-tile);border:0;box-shadow:none;color:var(--ds-blue);font-size:12px;border-radius:5px}
+ #appSidebar .side-cup-btn{display:flex;align-items:center;justify-content:flex-start;gap:7px;width:100%;min-height:32px;margin:7px 0 0;padding:5px 8px;background:var(--ds-tile);border:0;box-shadow:none;color:var(--ds-blue);font-size:12px;border-radius:11px}
  #appSidebar .side-cup-soon{margin-left:auto;background:none;color:var(--ds-blue);font-size:10px;padding:0;box-shadow:none;animation:none}
  #appSidebar #cupSoonBadge:not([hidden])::after{content:"";display:inline-block;vertical-align:middle;width:6px;height:6px;margin-left:5px;border-radius:50%;background:#e33446;box-shadow:0 0 5px #e3344670;animation:utdDesktopCupDot 1.8s ease-in-out infinite}
  @keyframes utdDesktopCupDot{0%,100%{opacity:1}50%{opacity:.25}}
@@ -1640,7 +1640,8 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  #appSidebar>.side-controls{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 0;padding:calc(6px + var(--ds-room) * .022222) 0 4px;gap:2px;border-top:1px solid var(--ds-line)}
  #appSidebar>.side-controls :is(#langBtn,#langBtnNy,.side-community-btn){display:none}
  #appSidebar>.side-controls #moreLanguageBtn{display:flex}
- #appSidebar>.side-controls button.theme-toggle-btn{flex-direction:column;justify-content:center;align-items:center;gap:3px;width:100%;height:auto;min-height:var(--ds-control-h);padding:3px 1px;border:0;border-radius:5px;background:transparent;box-shadow:none;color:var(--ds-muted);font-size:10.5px;line-height:1.15;white-space:normal;text-align:center}
+ #appSidebar>.side-controls button.theme-toggle-btn{flex-direction:column;justify-content:center;align-items:center;gap:3px;width:100%;height:auto;min-height:var(--ds-control-h);padding:3px 1px;border:0;border-radius:5px;background:transparent;box-shadow:none;color:var(--ds-ink);letter-spacing:-.02em;font-size:10.5px;line-height:1.15;white-space:normal;text-align:center}
+ html[data-lang=ko]:not([lang=ny]) #appSidebar>.side-controls button.theme-toggle-btn{font-size:12px;word-break:keep-all;padding-block:2px}
  #appSidebar>.side-controls button.theme-toggle-btn .lbl{position:static;width:auto;height:auto;margin:0;padding:0;overflow:visible;clip:auto;white-space:normal;overflow-wrap:anywhere}
  #appSidebar>.side-controls button.theme-toggle-btn svg{width:var(--ds-control-icon);height:var(--ds-control-icon);flex:none}
  #appSidebar #themeBtn .icon-moon{color:var(--ds-blue)}

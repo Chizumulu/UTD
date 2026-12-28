@@ -101,7 +101,7 @@ async function layout(page,mobile){
 // and colors after the background transition, including direct archive links.
 async function checkDesktopMenu(page,selected,theme){
  const archive=selected.startsWith('archiveNav'),cup=selected==='cupToggleSide';
- const {menu,dark,cupColor,cupOn}=await page.locator('#viewToggleWrap').evaluate(async nav=>{
+ const {menu,dark,cupColor,cupOn,radii,koSettingsSize}=await page.locator('#viewToggleWrap').evaluate(async nav=>{
   const toggle=document.getElementById('cupToggleSide');
   const controls=[...nav.querySelectorAll(':scope > .view-toggle-btn')].filter(b=>b.clientHeight);
   const transitions=[...controls,toggle].flatMap(b=>b.getAnimations()).filter(a=>a.transitionProperty==='background-color');
@@ -115,9 +115,15 @@ async function checkDesktopMenu(page,selected,theme){
     visible:getComputedStyle(art).display!=='none'&&art.getBoundingClientRect().width>0&&getComputedStyle(standard).display==='none',
     fits:r.left>=box.left-1&&r.right<=box.right+1&&r.bottom<=box.bottom+1&&r.top>=box.top-1};
   });
-  return {menu,dark:document.documentElement.dataset.theme==='dark',cupColor:getComputedStyle(toggle).backgroundColor,cupOn:toggle.getAttribute('aria-pressed')==='true'};
+  const radii=[document.getElementById('sideSeasonRow'),toggle].map(el=>getComputedStyle(el).borderRadius);
+  const koSettingsSize=document.documentElement.matches('[data-lang=ko]:not([lang=ny])')
+   ?getComputedStyle(document.getElementById('themeBtn')).fontSize:null;
+  return {menu,dark:document.documentElement.dataset.theme==='dark',cupColor:getComputedStyle(toggle).backgroundColor,
+   cupOn:toggle.getAttribute('aria-pressed')==='true',radii,koSettingsSize};
  });
  if(theme)assert.equal(dark,theme==='dark');
+ assert.deepEqual(radii,['11px','11px'],'season and cup corners on '+selected);
+ if(koSettingsSize!==null)assert.equal(koSettingsSize,'12px','Korean sidebar settings on '+selected);
  assert.equal(menu.length,archive?3:12);
  assert.ok(menu.every(row=>row.visible&&row.fits&&row.radius==='12px'),JSON.stringify(menu));
  assert.equal(new Set(menu.map(row=>row.color)).size,archive?1:4,'icon palette for '+selected);
