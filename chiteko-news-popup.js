@@ -1,7 +1,7 @@
 import {chitekoArticleTimestamp,newBadgeUntil,validFigures,instagramPostUrl,validInstagramArticle,validInstagramMedia} from './chiteko-public-feed.js';
 export {newBadgeUntil};
 // 3-F standalone news dialog. Explicit opt-in mount/open only; no startup or notice hooks.
-export const NEWS_LABELS={ko:{brand:'치테코 뉴스',tag:'CHITEKO NEWS',intro:'북부 축구의 모든 순간',top:'오늘의 주요 뉴스',latest:'최신 소식',all:'크게 보기',detail:'자세히 보기',back:'목록으로',close:'닫기',empty:'현재 새로 등록된 뉴스가 없어요.',input:'입력',published:'확인 시각',edit:'수정',video:'영상 시청',preview:'개발 미리보기 · 실제 발행 아님',club:'치주물루',league:'리그',faCup2627:'FA컵',mmbelwaCup:'음벨와컵',transfer:'선수단 소식',instagram:'구단 SNS',high:'주요 뉴스',medium:'일반 뉴스',low:'기타 소식',archive:'전체 뉴스'},en:{brand:'Chiteko News',tag:'CHITEKO NEWS',intro:'Every moment of Northern football',top:'Top stories',latest:'Latest news',all:'View larger',detail:'Read more',back:'Back to news',close:'Close',empty:'No new stories at the moment.',input:'Accepted',published:'Published',edit:'Updated',video:'Watch video',preview:'Development preview · not published',club:'Chizumulu',league:'League',faCup2627:'FA Cup',mmbelwaCup:'M’mbelwa Cup',transfer:'Squad news',instagram:'Club social',high:'Top story',medium:'News',low:'Brief',archive:'All news'}};
+export const NEWS_LABELS={ko:{brand:'치테코 뉴스',tag:'CHITEKO NEWS',intro:'말라위 북부 축구 소식',top:'오늘의 주요 뉴스',latest:'최신 소식',all:'크게 보기',detail:'자세히 보기',back:'목록으로',close:'닫기',empty:'현재 새로 등록된 뉴스가 없어요.',input:'입력',published:'확인 시각',edit:'수정',video:'영상 시청',preview:'개발 미리보기 · 실제 발행 아님',club:'치주물루',league:'리그',faCup2627:'FA컵',mmbelwaCup:'음벨와컵',transfer:'선수단 소식',instagram:'구단 SNS',high:'주요 뉴스',medium:'일반 뉴스',low:'기타 소식',archive:'전체 뉴스'},en:{brand:'Chiteko News',tag:'CHITEKO NEWS',intro:'Every moment of Northern football',top:'Top stories',latest:'Latest news',all:'View larger',detail:'Read more',back:'Back to news',close:'Close',empty:'No new stories at the moment.',input:'Accepted',published:'Published',edit:'Updated',video:'Watch video',preview:'Development preview · not published',club:'Chizumulu',league:'League',faCup2627:'FA Cup',mmbelwaCup:'M’mbelwa Cup',transfer:'Squad news',instagram:'Club social',high:'Top story',medium:'News',low:'Brief',archive:'All news'}};
 export const newsText=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!=null)e.textContent=String(value);return e;};
 export const newsButton=(cls,label,fn)=>{const e=newsText('button',cls,label);e.type='button';e.addEventListener('click',fn);return e;};
 const internalHref = value => typeof value==='string' && /^#\/(?:match\/id\/[^/?#]+|cup\/[^/?#]+\/match\/[^/?#]+|friendly\/match\/[^/?#]+|coach\/mcfallen-mafuta)$/.test(value) ? value : '';
@@ -701,13 +701,16 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   if(hero&&!['video','schedule-roundup'].includes(a.type))body.append(newsText('p','ctn-excerpt',articleLines(a,lang)[0]||''));
   body.append(newsButton('ctn-read',t.detail,()=>onOpen(a.id)));el.append(body);return el;
  }
- function popupRow(a,index,onOpen){
+ function popupRow(a,index,onOpen,seenMedia){
   const video=chitekoVideoMedia(a);
   const item=newsText('article','ctn-story ctn-popup-story'+(index===0?' ctn-hero':'')+(video?' ctn-video-story':''));
   if(index<2)item.classList.add('ctn-popup-lead');
   if(index===2)item.classList.add('ctn-popup-secondary');
   if(video){
    const graphic=visual(a,false,video);
+   // Keep both articles and the play control, but feature a shared video only once.
+   if(seenMedia?.has(video.watchUrl))item.classList.add('ctn-shared-video');
+   seenMedia?.add(video.watchUrl);
    graphic.setAttribute('aria-hidden','true');
    item.append(graphic);
   }else{
@@ -971,7 +974,8 @@ export function createChitekoNewsPopup({articles=[],archive=articles,language='k
     if(mode==='feed'){
      const leads=newsText('div','ctn-popup-leads');
      if(list.length)grid.append(leads);
-     list.forEach((a,index)=>(index<3?leads:grid).append(popupRow(a,index,id=>navigate('article',id))));
+     const seenMedia=new Set();
+   list.forEach((a,index)=>(index<3?leads:grid).append(popupRow(a,index,id=>navigate('article',id),seenMedia)));
     }else{
      const today=todaySection();if(today)grid.prepend(today);
      const more=newsText('button','ctn-search-more',lang==='ko'?'더 보기':'Show more');more.type='button';

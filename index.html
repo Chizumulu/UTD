@@ -36,8 +36,8 @@
   window.ASSET_VERSIONS = {
     style: '096',
     data: '035',
-    app: '116',
-    chitekoNews: '078',
+    app: '117',
+    chitekoNews: '079',
     report: '004',
     archive: '200',
     predictWorker: '220',
@@ -70,8 +70,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 </script>
 
 <script src="./utd-analytics.js?v=3"></script>
-<script src="./utd-records.js?v=3" defer></script>
-<script src="./utd-fan.js?v=6" defer></script>
+<script src="./utd-records.js?v=4" defer></script>
+<script src="./utd-fan.js?v=7" defer></script>
 <style id="utdReadability">
 /* Readability for the weekly report, club stats, scenarios, match and coach. */
 :root{
@@ -1636,7 +1636,7 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
 <style id="utdDesktopWideStyles">
 /* PC home only. Other views, sidebar and mobile remain untouched. */
 .utd-desktop-editorial{display:none}
-@media(min-width:1200px){
+@media(min-width:1100px){
  body.utd-wide-home{padding-top:max(5px,env(safe-area-inset-top))}
  body.utd-wide-home #nmHero{grid-template-columns:minmax(0,1fr);margin-top:0}
  /* Desktop home: one 26px toolbar. The preview toggle is absolutely
@@ -1747,7 +1747,7 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  .utd-cup-details{grid-column:1 / -1;grid-row:5;align-self:end;font-size:13px;color:var(--color-brand-text);text-align:right;font-weight:600;line-height:1.2}
  .utd-desktop-cups .nmc-pc-item:focus-visible,#desktopHomeHeadline:focus-visible,#mainMiniRankWrap .mini-rank-card:focus-visible{outline:2px solid var(--color-teal);outline-offset:-2px}
 }
-@media(min-width:1200px) and (max-height:800px){
+@media(min-width:1100px) and (max-height:800px){
  body.utd-wide-home #rankView>.home-matches-row{margin:6px 0}
  body.utd-wide-home .utd-desktop-editorial{grid-template-rows:minmax(0,1fr) minmax(145px,42%);gap:8px}
  .utd-desktop-news{padding:7px 10px;gap:3px}
@@ -1763,7 +1763,7 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  .utd-cup-meta-row svg{width:11px;height:11px}
  .utd-cup-venue-type{font-size:11px}
 }
-@media(min-width:1200px) and (prefers-reduced-motion:reduce){
+@media(min-width:1100px) and (prefers-reduced-motion:reduce){
  body.utd-wide-home #nmHero{transition:none}
  #desktopHomeHeadlineText.utd-headline-enter{animation:none}
 }
@@ -1968,6 +1968,176 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  :root[data-theme=dark] #nmCupPanel.nmc .nmc-sec .nmc-state-postponed{--cup-tone:#ffbf73}
  :root[data-theme=dark] #nmCupPanel.nmc .nmc-sec .nmc-state-live{--cup-tone:#ff97a8}
  #nmCupPanel.nmc:not(.nmc-live-feed)> .nmc-sec .nmc-btn{background:var(--ux-soft);color:var(--ux-muted);border-radius:50%}
+}
+</style>
+<style id="utdPcHomePolish">
+/* Keep the familiar mobile match strip and preview. */
+@media(max-width:880px){
+ .home-match-crest.home-crest-empty{visibility:hidden}
+ .nmp-kp.nmp-combined{display:none}
+}
+@media(min-width:881px){
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar{
+  --nav-accent:#1764d5;--nav-soft:#eaf3ff;
+ }
+ :root[data-theme=dark] body:is([data-view="rank"],.utd-wide-home) #appSidebar{
+  --nav-accent:#99c4ff;--nav-soft:#233c60;
+ }
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn{
+  background:transparent;font-weight:600;border-radius:12px;letter-spacing:-.018em;
+ }
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn .side-nav-icon{color:var(--nav-accent)}
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn:is(.active,:hover,:focus-visible){
+  background:var(--nav-soft);color:var(--nav-accent);font-weight:750;box-shadow:none;
+ }
+ body[data-view="rank"]:not(.season-archive) #appSidebar :is(.side-season-row,.side-cup-btn){border-radius:11px}
+ body[data-view="rank"]:not(.season-archive) #appSidebar .utd-pc-inbox-count{
+  color:var(--nav-accent);background:var(--nav-soft);padding-inline:7px;box-shadow:0 0 0 2px var(--nav-soft);border-radius:20px;font-weight:700;
+ }
+ body[data-view="rank"]:not(.season-archive) #appSidebar>.side-controls button.theme-toggle-btn{color:var(--ds-ink);letter-spacing:-.02em}
+ html[data-lang=ko]:not([lang=ny]) body[data-view="rank"]:not(.season-archive) #appSidebar>.side-controls button.theme-toggle-btn{font-size:12px;word-break:keep-all;padding-block:2px}
+ body[data-view="rank"] #appSidebar .side-visitor-count img{border-radius:20px;filter:grayscale(.75);opacity:.87}
+ body[data-view="rank"] #appSidebar .side-visitor-count:hover img{filter:none;opacity:1}
+ /* Search grows downwards to keep the field stationary between queries. */
+ #moreSheetModal.is-search-only.pe-ready{align-items:flex-start;padding-block-start:clamp(16px,calc((100dvh - 530px) / 2),22vh)}
+ #moreSheetModal.is-search-only.pe-ready .more-sheet-content{height:auto;max-height:min(530px,calc(100dvh - 32px));border-radius:20px}
+ #moreSheetModal.is-search-only.pe-ready :is(.modal-body,.more-search,.pe-scroll,#moreSearchResults){flex:0 1 auto;min-height:0}
+ #moreSheetModal.is-search-only.pe-ready #moreSearchResults{overflow:visible;scrollbar-gutter:auto}
+ #moreSheetModal.is-search-only.pe-ready .more-search-field input{border-radius:13px;padding-right:68px}
+ #moreSheetModal.is-search-only.pe-ready input::-webkit-search-cancel-button{appearance:none}
+ #moreSheetModal.is-search-only .search-shortcut-caption{display:none}
+ #moreSheetModal.is-search-only #moreSearchResults .more-sheet-item{min-height:50px;border-radius:13px}
+ #moreSheetModal.is-search-only #moreSearchResults .more-sheet-item:is(:hover,:focus-visible){background:var(--color-bg-btn-hover)}
+ #rankView .home-match-item{border-radius:13px;font-variant-numeric:tabular-nums}
+ #rankView .home-match-crest.home-crest-empty{background:transparent;color:#8295ae}
+ #rankView .home-match-item :is(.home-match-ha,.home-match-comp,.home-match-result){
+  font-size:12px;font-weight:700;padding:2px 5px;border-radius:6px;line-height:1.2;white-space:nowrap;
+ }
+ #rankView .home-match-badges{gap:3px;flex-wrap:nowrap}
+ #rankView .home-match-name{font-weight:650;letter-spacing:-.02em}
+ #rankView .home-match-date{font-size:12px;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+ #rankView .home-match-score{font-weight:750;font-size:15px}
+ #rankView :is(.home-match-ha.neutral,.home-match-comp.cup){color:#835700;background:#fff2d8}
+ #rankView .home-match-ha.away{background:#e7f1ff;color:#155dc5}
+ :root[data-theme=dark] #rankView .home-match-ha.away{background:#203e63;color:#acd1ff}
+ :root[data-theme=dark] #rankView :is(.home-match-ha.neutral,.home-match-comp.cup){background:#443527;color:#ffda8b}
+ :root[data-theme=dark] #rankView .home-match-comp.league{background:#343d4f;color:#d9e1ef}
+ :root[data-theme=dark] #rankView .home-match-crest:not(.crest-fallback),:root[data-theme=dark] #desktopHomeCups img.nmc-logo{
+  background:#eef3fa;border-radius:9px;padding:2px;box-sizing:border-box;
+ }
+ :root[data-theme=dark] #rankView .home-match-result.loss{color:#ffaba4;background:#4a3037}
+ #nextMatchPreviewCard .nmp-kp.nmp-separate{display:none}
+ #nextMatchPreviewCard .nmp-kp{padding:11px 13px;border-radius:14px;background:var(--color-bg-table-alt)}
+ #nextMatchPreviewCard .nmp-kp:is(:hover,:focus-visible){background:var(--color-bg-btn-hover)}
+ #nextMatchPreviewCard .nmp-kp-name{font-size:15px;font-weight:700}
+ #nextMatchPreviewCard .nmp-kp-val{color:var(--color-brand-text);font-variant-numeric:tabular-nums}
+ #nextMatchPreviewCard .nmp-kp-tag{font-size:13px}
+ #nextMatchPreviewCard .nmp-kp-sub{font-size:12px}
+}
+@media(min-width:1100px){
+ /* Limit vertical dead space and keep the right edge free for the existing support button. */
+ body.utd-wide-home .utd-desktop-editorial{grid-template-rows:minmax(0,1fr) clamp(176px,40%,202px)}
+ .utd-desktop-cups .nmc-pc-item{
+  --cup-highlight:#1764d5;--cup-tint:#ebf4ff;
+  background:linear-gradient(115deg,var(--cup-tint),transparent 66%) top/100% 65px no-repeat,var(--color-surface);
+  border:0;box-shadow:inset 0 0 0 1px var(--color-border-light),var(--card-shadow);border-radius:17px;
+ }
+ .utd-desktop-cups [data-cup=mmbelwaCup].nmc-pc-item{--cup-highlight:#007869;--cup-tint:#e4f7f2}
+ :root[data-theme=dark] .utd-desktop-cups .nmc-pc-item{--cup-highlight:#a4ceff;--cup-tint:#243e60}
+ :root[data-theme=dark] .utd-desktop-cups [data-cup=mmbelwaCup].nmc-pc-item{--cup-highlight:#75e3cc;--cup-tint:#193d3c}
+ .utd-desktop-cups .nmc-pc-item:hover{box-shadow:inset 0 0 0 1px var(--cup-highlight)}
+ .utd-desktop-cups .nmc-pc-item .nmc-pc-stage{color:var(--cup-highlight)}
+ .utd-desktop-cups .nmc-pc-item .nmc-pc-next{border:0;justify-content:flex-start;gap:4px}
+ .utd-desktop-cups .nmc-pc-next :is(.nmc-opp,.nmc-main){color:var(--color-text-darkest);font-weight:750;letter-spacing:-.025em}
+ .utd-desktop-cups .utd-cup-details{text-align:left;color:var(--cup-highlight)}
+ .utd-desktop-cups .utd-cup-meta{align-content:start;gap:5px;font-size:13px}
+ .utd-desktop-cups .utd-cup-meta-text{flex:0 1 auto}
+ .utd-desktop-cups .utd-cup-venue-type{color:var(--cup-highlight);font-weight:650}
+ .utd-desktop-cups .utd-cup-meta-row:only-child .utd-cup-meta-text{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+ .utd-desktop-cups .utd-cup-meta-row svg{color:var(--cup-highlight)}
+ body.utd-wide-home #rankView .home-match-badges :is(.home-match-ha,.home-match-comp){font-size:12px;padding:2px 4px}
+}
+@media(min-width:1100px) and (max-height:800px){
+ body.utd-wide-home .utd-desktop-editorial{grid-template-rows:minmax(0,1fr) clamp(148px,43%,169px)}
+ .utd-desktop-cups .nmc-pc-item{background-size:100% 45px,auto}
+ .utd-desktop-cups .utd-cup-meta{gap:3px}
+}
+@media(min-width:1100px) and (max-width:1250px){
+ body.utd-wide-home #rankView>.home-matches-row .home-match-card{padding-inline:8px}
+ body.utd-wide-home #rankView>.home-matches-row .home-match-strip{gap:2px}
+ body.utd-wide-home #rankView .home-match-badges :is(.home-match-ha,.home-match-comp){font-size:11px;padding-inline:3px}
+ body.utd-wide-home #rankView .home-match-badges{gap:2px}
+ .utd-desktop-cups .nmc-pc-item{padding-inline:8px;column-gap:5px}
+ .utd-desktop-cups .nmc-pc-item .nmc-pc-head b{font-size:14px}
+ .utd-desktop-cups .nmc-pc-item .nmc-pc-stage,.utd-desktop-cups .utd-cup-meta{font-size:12px}
+}
+@media(min-width:881px){
+ #utdFanHome{
+  --home-blue:#1764d5;--home-soft:#f3f6fa;--home-tint:#eaf3ff;--home-up:#008270;--home-down:#bf3a49;
+  border-radius:18px;font-variant-numeric:tabular-nums;
+ }
+ :root[data-theme=dark] #utdFanHome{
+  --home-blue:#a0caff;--home-soft:#2c3341;--home-tint:#233d60;--home-up:#79decc;--home-down:#ff9fa8;
+ }
+ #utdFanHome>:is(.uf-recap,.ur-home)>summary{
+  display:flex;align-items:center;gap:12px;list-style:none;min-height:64px;padding:12px 20px;
+  font-size:17px;font-weight:700;letter-spacing:-.025em;color:var(--color-text-darkest);
+ }
+ #utdFanHome>:is(.uf-recap,.ur-home)>summary::-webkit-details-marker{display:none}
+ #utdFanHome>:is(.uf-recap,.ur-home)>summary::after{
+  content:"";width:8px;height:8px;flex:none;border:solid var(--color-text-muted);border-width:0 2px 2px 0;
+  transform:rotate(45deg);margin:-3px 6px 0 auto;
+ }
+ #utdFanHome>:is(.uf-recap,.ur-home)[open]>summary::after{transform:rotate(225deg);margin-block:4px 0}
+ #utdFanHome .uf-recap-title{color:var(--home-blue);white-space:nowrap}
+ #utdFanHome .uf-score{display:flex;align-items:center;gap:11px;font-size:15px;word-break:keep-all}
+ #utdFanHome .uf-score strong{padding:5px 12px;color:var(--home-blue);border-radius:11px;background:var(--home-tint);font-size:19px;white-space:nowrap}
+ #utdFanHome .uf-recap>.uf-body{display:flex;flex-wrap:wrap;gap:10px;padding:0 20px 20px}
+ #utdFanHome .uf-recap>.uf-body>*{
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;flex:1 1 144px;
+  border-radius:14px;padding:14px 16px;background:var(--home-soft);font-weight:650;line-height:1.45;
+  color:var(--color-text-darkest);font-size:15px;overflow-wrap:anywhere;
+ }
+ #utdFanHome .uf-recap>.uf-body>.uf-recap-next{flex:1.45 1 206px;background:var(--home-tint)}
+ #utdFanHome .uf-recap>.uf-body a:hover{color:var(--home-blue);text-decoration:none;box-shadow:inset 0 0 0 1px var(--home-blue)}
+ #utdFanHome .uf-recap>.uf-body :is(span,small){font-weight:550;color:var(--color-text-muted);font-size:13px}
+ #utdFanHome .ur-home>.ur-desk{container:ur-news / inline-size;margin:0 20px 12px}
+ #utdFanHome .ur-stories{margin-bottom:16px}
+ #utdFanHome .ur-home .ur-stories .ur-story{background:var(--home-soft);box-shadow:none;min-width:0;overflow-wrap:anywhere;border-radius:16px}
+ #utdFanHome .ur-home .ur-stories .ur-story:hover{background:var(--home-tint)}
+ #utdFanHome .ur-home .ur-stories .ur-story .ur-note{margin:0;align-self:start}
+ #utdFanHome .ur-home .ur-stories .ur-story strong{align-self:start}
+ #utdFanHome .ur-home .ur-story:has(.ur-progress){grid-template-rows:auto auto auto 1fr}
+ #utdFanHome .ur-progress{grid-column:1/-1;display:flex;align-items:center;gap:10px;width:100%;margin-top:4px;align-self:end}
+ #utdFanHome .ur-progress b{font-size:13px;white-space:nowrap;color:var(--home-blue)}
+ #utdFanHome .ur-progress progress{appearance:none;flex:1;min-width:0;width:100%;height:7px;border:none;border-radius:12px;background:var(--color-border-chip);overflow:hidden}
+ #utdFanHome progress::-webkit-progress-bar{background:var(--color-border-chip)}
+ #utdFanHome progress::-webkit-progress-value{background:#3986f8;border-radius:12px}
+ #utdFanHome progress::-moz-progress-bar{background:#3986f8;border-radius:12px}
+ #utdFanHome .ur-desk .ur-fold>summary{font-size:16px;padding:14px 3px}
+ #utdFanHome .ur-desk .ur-fold>summary .ur-icon,#utdFanHome .ur-home>summary .ur-icon{width:32px;height:32px;border-radius:11px}
+ #utdFanHome .ur-desk .ur-cols{gap:12px;padding:0 0 16px}
+ #utdFanHome .ur-desk .ur-cols>.ur-list,#utdFanHome .ur-week-part{padding:14px 18px;background:var(--home-soft);border-radius:14px}
+ #utdFanHome .ur-desk .ur-row+.ur-row{border-color:var(--color-border-light)}
+ #utdFanHome .ur-desk .ur-key{font-weight:600}
+ #utdFanHome .ur-in .ur-key{color:var(--home-up)}
+ #utdFanHome .ur-out .ur-key{color:var(--home-down)}
+ #utdFanHome .ur-move .ur-key{color:var(--home-blue)}
+ #utdFanHome .ur-in .ur-key:before{content:"↗  "}
+ #utdFanHome .ur-out .ur-key:before{content:"↘  "}
+ #utdFanHome .ur-move .ur-key:before{content:"⇄  "}
+ #utdFanHome .ur-week>.ur-list,#utdFanHome .ur-year-grid>.ur-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:12px}
+ #utdFanHome .ur-week>.ur-list>a{grid-column:1/-1;justify-self:start;margin-top:0}
+ #utdFanHome .ur-week-part .ur-title{color:var(--home-blue)}
+ #utdFanHome .ur-year-grid{grid-template-columns:minmax(0,1fr);gap:4px}
+ #utdFanHome .ur-year-grid>.ur-list>.ur-row{padding:15px 17px;border:0;background:var(--home-soft);border-radius:14px}
+ #utdFanHome .ur-year-grid>.ur-list>.ur-row:first-child{grid-column:1/-1;background:var(--home-tint)}
+ #utdFanHome .ur-year-grid>.ur-list>.ur-row:first-child .ur-value{font-size:21px;color:var(--home-blue);letter-spacing:-.03em}
+ #utdFanHome .ur-year-grid>.ur-list>p{grid-column:1/-1}
+ #utdFanHome .ur-year-grid .ur-poster{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;justify-content:space-between}
+ #utdFanHome .ur-share-preview{flex:1}
+ #utdFanHome .ur-share-preview>summary{justify-content:space-between;color:var(--home-blue);font-size:14px}
+ #utdFanHome .ur-actions{margin:4px 0}
 }
 </style>
 </head>
@@ -2228,7 +2398,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true" focusable="false"><path d="M8.5 2.8c-.9 1.1.9 1.9 0 3.2M12.5 2.8c-.9 1.1.9 1.9 0 3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M5 9.5h11V14a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V9.5z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16 11h1.2a2.3 2.3 0 0 1 0 4.6h-1.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 21.5h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       <span class="lbl" data-ko="커피 한 잔 후원하기" data-en="Buy us a coffee">커피 한 잔 후원하기</span>
     </a>
-    <a href="https://myhits.vercel.app" target="_blank" rel="noopener noreferrer"><img src="https://myhits.vercel.app/api/hit/https%3A%2F%2Fchizumulu.github.io%2FUTD%2F?color=blue&label=hits&size=small&base_count=229" alt="hits"></a>
+    <a class="side-visitor-count" href="https://myhits.vercel.app" target="_blank" rel="noopener noreferrer"><img src="https://myhits.vercel.app/api/hit/https%3A%2F%2Fchizumulu.github.io%2FUTD%2F?color=blue&label=hits&size=small&base_count=229" alt="hits"></a>
   </div>
 </aside>
 <script>
@@ -2408,11 +2578,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div id="rankView">
 <div class="home-matches-row">
   <div class="home-match-card">
-    <div class="home-match-card-title lbl" data-en="Previous Matches" data-ko="이전 경기">이전 경기</div>
+    <div class="home-match-card-title lbl" data-en="Recent results" data-ko="최근 경기">최근 경기</div>
     <div class="home-match-strip" id="homeRecentStrip"></div>
   </div>
   <div class="home-match-card home-match-card--upcoming">
-    <div class="home-match-card-title lbl" data-en="Upcoming Fixtures" data-ko="예정 경기">예정 경기</div>
+    <div class="home-match-card-title lbl" data-en="Upcoming Fixtures" data-ko="다가오는 경기">다가오는 경기</div>
     <div class="home-match-strip" id="homeUpcomingStrip"></div>
     <button type="button" class="home-match-more-btn lbl" data-en="See more" data-ko="자세히 보기" onclick="showView('rounds')">자세히 보기</button>
   </div>
@@ -4388,13 +4558,24 @@ document.addEventListener('DOMContentLoaded',function(){
  const $=id=>document.getElementById(id);
  const panel=$('nmCupPanel'),rank=$('rankView'),cards=$('desktopHomeCups'),news=$('desktopHomeNewsItems'),more=$('desktopHomeNewsMore'),title=$('desktopHomeNewsTitle'),headline=$('desktopHomeHeadline'),headlineText=$('desktopHomeHeadlineText'),progress=$('desktopHomeHeadlineProgress')?.firstElementChild,promo=$('promoRaceStrip'),mini=$('mainMiniRankWrap')?.querySelector('.mini-rank-card'),lower=rank?.querySelector(':scope > .content-row');
  if(!panel||!rank||!cards||!news||!more||!headline||!headlineText||!progress||!mini||!lower||typeof nmsSyncPanelLive!=='function')return;
- const mq=matchMedia('(min-width:1200px)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const mq=matchMedia('(min-width:1100px)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const ko=()=>typeof isKorean==='boolean'?isKorean:document.documentElement.dataset.lang!=='en';
  const active=()=>mq.matches&&!document.body.classList.contains('season-archive')&&(document.body.dataset.view||'rank')==='rank'&&rank.style.display!=='none';
  more.onclick=()=>openChitekoNews();
  let lastNews='',lastCups='',selectionKey='',selectedAt=0,rows=[],featured=[],current=0,shownId='',timer=0,animation=null,resizeFrame=0;
  const DELAY=6000;
- const textFor=a=>ko()?a.ko?.title:a.en?.title;
+ // Keep schedule batches distinct without changing article titles or ordering in the hub.
+ function textFor(a){
+  const copy=ko()?a.ko:a.en;
+  if(a.type!=='schedule-roundup'||!Array.isArray(copy?.paragraphs))return copy?.title;
+  const games=copy.paragraphs.map(p=>typeof p==='string'&&p.match(ko()
+   ?/^([^·]+)·([^·]+?) 맞대결 일정 안내/
+   :/^(.+?) vs (.+?) fixture update/));
+  if(!games.length||games.some(g=>!g))return copy.title;
+  const pair=games[0][1]+' vs '+games[0][2];
+  const more=games.length-1;
+  return pair+(more?(ko()?' 외 '+more+'경기':' + '+more):'')+' · '+(ko()?'경기 일정':'Fixtures');
+ }
  const linkFor=a=>'#/news/article/'+encodeURIComponent(a.id);
  const labels={league:['리그','League'],faCup2627:['FA컵','FA Cup'],mmbelwaCup:['음벨와컵','M’mbelwa'],video:['영상','Video'],club:['구단','Club'],instagram:['SNS','SNS']};
  const category=a=>(labels[a.competition]|| (a.club?labels.club:null))?.[ko()?0:1]||'';
@@ -4417,7 +4598,9 @@ document.addEventListener('DOMContentLoaded',function(){
   return Math.max(0,Math.min(preferred,Math.floor(news.clientHeight/minRow)));
  }
  function renderList(){
-  const list=rows.filter(a=>a.id!==shownId).slice(0,visibleNewsCount());
+  // A headline change must never move a link out from under the pointer.
+  const rotating=new Set(featured.map(a=>a.id));
+  const list=rows.filter(a=>!rotating.has(a.id)).slice(0,visibleNewsCount());
   const sig=JSON.stringify([ko(),list.map(a=>[a.id,textFor(a),category(a)])]);
   if(sig===lastNews)return;lastNews=sig;news.replaceChildren();
   if(!list.length){const p=document.createElement('p');p.textContent=ko()?'최신 소식은 치테코 뉴스에서 확인할 수 있어요.':'View the latest updates in Chiteko News.';news.append(p);return;}
@@ -4454,7 +4637,9 @@ document.addEventListener('DOMContentLoaded',function(){
   const key=JSON.stringify([ko(),feed?.revision,rows.map(a=>[a.id,a.firstPublishedAt,textFor(a),a.club,a.type])]);
   if(key!==selectionKey||now-selectedAt>=3600000){
    selectionKey=key;selectedAt=now;
-   featured=rows.filter(clubArticle).sort((a,b)=>priority(b,now)-priority(a,now)||Date.parse(b.firstPublishedAt)-Date.parse(a.firstPublishedAt)).slice(0,5);
+   // Reserve room for up to five fixed links even when the feed is small.
+   const slots=Math.max(1,Math.min(5,rows.length-5));
+   featured=rows.filter(clubArticle).sort((a,b)=>priority(b,now)-priority(a,now)||Date.parse(b.firstPublishedAt)-Date.parse(a.firstPublishedAt)).slice(0,slots);
    current=Math.max(0,featured.findIndex(a=>a.id===shownId));showHeadline();
   }else{renderList();if(!timer)schedule();}
  }
@@ -4503,7 +4688,7 @@ document.addEventListener('DOMContentLoaded',function(){
   const sig=JSON.stringify(meta);if(el.dataset.meta===sig)return;el.dataset.meta=sig;
   el.replaceChildren();
   const icons=['<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>','<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>'];
-  const fields=meta.awaitingDraw?[ko()?'일정과 구장 발표 대기':'Date and venue to follow']:[meta.date,meta.venue];
+  const fields=meta.awaitingDraw?[ko()?'경기 일정과 장소는 아직 미정이에요':'Date and venue to follow']:[meta.date,meta.venue];
   fields.forEach((value,i)=>{
    const row=document.createElement('div');row.className='utd-cup-meta-row';
    const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML=icons[i];

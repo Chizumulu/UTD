@@ -679,3 +679,23 @@
  .ctn-chart-donut .ctn-chart-pair{display:block;font-size:14px}
  .ctn-chart-plot{font-size:11px}
 }
+
+/* Desktop only. Keep long names flexible, with both crests by the score. */
+@media(min-width:961px){
+ .ctn-dialog .ctn-scoreboard{padding:18px 24px;border-radius:20px}
+ .ctn-dialog .ctn-score-group,.ctn-dialog .ctn-scoreboard>.ctn-content-title{max-width:920px;margin-inline:auto}
+ .ctn-dialog .ctn-score-row{border-radius:14px;column-gap:clamp(14px,2vw,32px);padding-inline:16px}
+ .ctn-dialog .ctn-score-row[data-club]{border-color:transparent}
+ .ctn-dialog .ctn-score-row>.ctn-matchday-team:first-child,
+ .ctn-dialog .ctn-score-side:first-child .ctn-matchday-team{flex-direction:row-reverse;text-align:end}
+ .ctn-dialog .ctn-score-row>.ctn-matchday-team:nth-child(3),
+ .ctn-dialog .ctn-score-side:nth-child(3) .ctn-matchday-team{flex-direction:row;text-align:start}
+ .ctn-dialog .ctn-score-side:first-child{justify-items:end}
+ .ctn-dialog .ctn-score-side:nth-child(3){justify-items:start}
+ .ctn-dialog .ctn-score-extra summary{padding:10px 12px;color:var(--ctn-blue)}
+ .ctn-dialog .ctn-popup-leads>.ctn-popup-story.ctn-shared-video:not(:first-child){grid-template-columns:52px minmax(0,1fr);gap:14px}
+ .ctn-dialog .ctn-popup-story.ctn-shared-video .ctn-video-visual{display:grid;place-items:center;width:48px;height:48px;min-height:0;border-radius:16px;background:var(--ctn-soft)}
+ .ctn-dialog .ctn-popup-story.ctn-shared-video .ctn-video-visual img{display:none}
+ .ctn-dialog .ctn-popup-story.ctn-shared-video .ctn-play{position:static;display:grid;place-items:center;color:var(--ctn-blue);background:transparent;box-shadow:none}
+ .ctn-dialog .ctn-popup-leads>.ctn-popup-story{border-radius:17px}
+}
