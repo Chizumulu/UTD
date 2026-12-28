@@ -5096,6 +5096,65 @@
     return { background: '#' + panel.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(), foreground, darkText, corrected: panel !== rgb };
   }
 
+  // Home card only. Compare rendered panel colours with opaque crest pixels.
+  function nmsCrestPanel(pixels, current, alternate, other) {
+    const linear = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    const luminance = (r, g, b) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    const samples = [];
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3] >= 192) samples.push(luminance(pixels[i], pixels[i+1], pixels[i+2]));
+    }
+    if (!samples.length) return current;
+    const coverage = hex => {
+      const bg = luminance(...nmsKitContrast(hex).background.slice(1).match(/../g).map(v => parseInt(v, 16)));
+      return samples.filter(v => (Math.max(bg, v) + 0.05) / (Math.min(bg, v) + 0.05) >= 3).length / samples.length;
+    };
+    let best = current, score = coverage(current);
+    if (score >= 0.5) return current;
+    for (const hex of [alternate, '#FFFFFF', '#111827']) {
+      const panel = nmsKitContrast(hex);
+      if (!panel || kitColorDistance(panel.background, nmsKitContrast(other).background) < KIT_SIMILAR_DISTANCE) continue;
+      const next = coverage(hex);
+      if (next > score) { best = hex; score = next; }
+      if (score >= 0.5) break;
+    }
+    return best;
+  }
+
+  function nmsCheckCrests(el, kit, opponent) {
+    const palette = TEAM_COLORS[opponent];
+    const panels = { ...kit };
+    el.querySelectorAll('.nmh-team.nmh-kit img.nmh-crest').forEach(img => {
+      const team = img.closest('.nmh-team');
+      const mine = team.classList.contains('nmh-team-mine');
+      const side = mine ? 'mine' : 'opp';
+      const colors = mine ? { main: MY_TEAM_KIT.home, sub: MY_TEAM_KIT.away } : palette;
+      const alternate = colors && (kit[side] === colors.main ? colors.sub : colors.main);
+      const check = () => {
+        if (!el.contains(img) || !img.naturalWidth) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 32;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        let pixels;
+        try {
+          ctx.drawImage(img, 0, 0, 32, 32);
+          pixels = ctx.getImageData(0, 0, 32, 32).data;
+        } catch { return; } // Keep the original kit for unreadable images.
+        const hex = nmsCrestPanel(pixels, kit[side], alternate, panels[mine ? 'opp' : 'mine']);
+        if (hex === kit[side]) return;
+        panels[side] = hex;
+        const panel = nmsKitContrast(hex);
+        team.style.setProperty('--tc', panel.background);
+        team.style.setProperty('--nmh-kit-fg', panel.foreground);
+        team.classList.toggle('nmh-kit-light', panel.darkText);
+        team.classList.toggle('nmh-kit-white', panel.background === '#FFFFFF');
+      };
+      if (img.complete) check();
+      else img.addEventListener('load', check, { once: true });
+    });
+  }
+
   function renderNextMatchStripInner() {
     const el = document.getElementById('nextMatchStrip');
     if (!el) return;
@@ -5225,6 +5284,9 @@
       ? (getMatchKitColors(nmx.oppEn, isCupNext ? 'H' : nmx.homeAway) ||
         (isCupNext ? { mine: MY_TEAM_KIT.home, opp: '#FFFFFF' } : null))
       : null;
+    // Approved Luviri pairing, independent of home/away order.
+    const luviri = nmx.oppEn === 'Luviri FC';
+    if (kit && luviri) Object.assign(kit, { opp: '#FDE8E8', mine: '#073B91' });
     const kitAttr = (hex) => {
       const colors = nmsKitContrast(hex);
       return colors ? ` style="--tc:${colors.background};--nmh-kit-fg:${colors.foreground}"` : '';
@@ -5285,6 +5347,7 @@
         </span>
       </div>`;
 
+    if (kit && !luviri) nmsCheckCrests(el, kit, nmx.oppEn);
     const liveBar = document.getElementById('nextMatchLiveBar');
     if (liveBar) {
       const kickoffMs = kickoffUTCMillis(nmx.kickoffDate, nmx.kickoffTime);
