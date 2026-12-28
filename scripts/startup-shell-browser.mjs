@@ -64,6 +64,10 @@ async function pickSeason(p,current,next){
 async function snapshot(p,profile){
  const selectors=profile[1]<=880?['#appSidebar','.utd-editorial-header','.ue-top','.ue-logo','.ue-brand-name','.ue-season','.ue-strip','.ue-week','.ue-news','#mainContent']:
   ['#appSidebar','.side-crest-row','#sideSeasonRow','.utd-editorial-pc-inbox','#mainContent',...(profile[1]>=1200?['#nmHero','#rankView>.content-row','#desktopHomeEditorial']:[])];
+ for(const child of ['.nmh-team:first-child','.nmh-center','.nmh-team:last-child']){
+  const sel='#nextMatchStrip > .nmh-top > '+child;
+  if(await p.locator(sel).count())selectors.push(sel);
+ }
  return p.evaluate(selectors=>{
   const props=['display','position','color','background-color','font-family','font-size','font-weight','line-height','padding','margin','gap','border-radius','box-shadow','grid-template-columns','align-items'];
   return selectors.map(sel=>{
@@ -123,6 +127,10 @@ async function entryTrace(base,side,width,height){
   await p.clock.setFixedTime(new Date('2026-12-28T13:30:00Z'));
   await p.addInitScript(()=>{
    window.entryShifts=[];
+   window.entryPaints=[];
+   new PerformanceObserver(list=>{
+    for(const e of list.getEntries())window.entryPaints.push([Math.round(e.startTime),e.size,e.element?.className?.toString().slice(0,80)]);
+   }).observe({type:'largest-contentful-paint',buffered:true});
    new PerformanceObserver(list=>{
     for(const e of list.getEntries())if(!e.hadRecentInput)window.entryShifts.push([Math.round(e.startTime),+e.value.toFixed(4),e.sources.map(s=>[s.node?.id||s.node?.className?.toString().slice(0,32),s.previousRect.y,s.currentRect.y,s.previousRect.x,s.currentRect.x])]);
    }).observe({type:'layout-shift',buffered:true});
@@ -151,7 +159,7 @@ async function entryTrace(base,side,width,height){
      const b=el.getBoundingClientRect();
      if(b.width)boxes[sel]=[b.x,b.y,b.width,b.height].map(Math.round);
     }
-    return {time:Math.round(performance.now()),boxes,shifts:window.entryShifts.splice(0),body:document.body.className,hero:document.querySelector('#nextMatchStrip').className};
+    return {time:Math.round(performance.now()),boxes,paints:window.entryPaints.splice(0),shifts:window.entryShifts.splice(0),body:document.body.className,hero:document.querySelector('#nextMatchStrip').className};
    });
    stages.push(data.boxes);
    console.log('ENTRY',side,width,phase,JSON.stringify({...data,metrics:await metrics()}));
@@ -297,6 +305,23 @@ try{
    assert.equal(initial.brand,lang==='ko'?'치주물루 UTD':'Chizumulu UTD');
    assert.equal(initial.news,lang==='ko'?'치테코 뉴스':'Chiteko News');
    assert.equal(initial.wide,width>=1200,'old desktop layout exposed before app');
+   const teamInfo=page=>page.evaluate(()=>[...document.querySelectorAll('#nextMatchStrip > .nmh-top > .nmh-team')].map(t=>[
+    t.className,t.getAttribute('style'),t.querySelector('img')?.getAttribute('src'),t.querySelector('.nms-opp-rank')?.textContent,
+    t.querySelector('.nm-full')?.textContent
+   ]));
+   const previewed=await b.p.evaluate(()=>{
+    if(!performance.getEntriesByName('utd-match-preview').length)return false;
+    window.__previewTeams=[...document.querySelectorAll('#nextMatchStrip > .nmh-top > .nmh-team')];
+    return true;
+   });
+   if(previewed){
+    assert.equal(await b.p.locator('#nextMatchStrip').getAttribute('aria-busy'),'true');
+    assert.equal(await b.p.locator('#nextMatchStrip .nms-action-btn').count(),0);
+    assert.deepEqual(await teamInfo(b.p),await teamInfo(a.p),'early team or rank differs from the reference');
+    const kickoff=page=>page.locator('#nextMatchStrip .nmh-meta').first().textContent();
+    assert.equal(await kickoff(b.p),await kickoff(a.p),'early fixture time differs');
+    await b.p.waitForFunction(()=>[...document.querySelectorAll('#nextMatchStrip .nmh-team img')].every(i=>i.naturalWidth>0));
+   }
    // Do not wait for the gated page load while capturing the initial viewport.
    await b.p.screenshot({path:join(out,name+'-before-app.png'),timeout:30000});
    release();
@@ -309,6 +334,10 @@ try{
     pcButtons:document.querySelectorAll('.utd-editorial-pc-inbox').length
    }));
    assert.deepEqual(hydrated,{header:true,pc:true,enabled:true,headers:1,pcButtons:1},'replaced or duplicated shell');
+   if(previewed){
+    assert.deepEqual(await b.p.evaluate(()=>window.__previewTeams.map(t=>t.isConnected)),[true,true],'matching team panels should stay mounted');
+    assert.deepEqual(await b.p.locator('#nextMatchStrip .nms-action-btn').evaluateAll(btns=>btns.map(b=>typeof b.onclick)),['function','function','function']);
+   }
    const after=await snapshot(b.p,profile);
    await b.p.screenshot({path:join(out,name+'-settled.png'),animations:'disabled'});
    assert.deepEqual(after,before,'settled design changed');
@@ -402,6 +431,11 @@ try{
   assert.equal(await f.p.locator('#appSidebar>.side-crest-row').isVisible(),false);
   assert.equal(await f.p.locator('#utdEditorialHeader').getAttribute('inert'),'');
   await f.p.screenshot({path:join(out,'mobile-app-failure.png')});
+  await f.p.unroute(/\/app\.js(?:\?|$)/);
+  await f.p.reload({waitUntil:'domcontentloaded',timeout:45000});
+  await ready(f.p,profiles[0]);
+  assert.equal(await f.p.locator('#nextMatchStrip').getAttribute('aria-busy'),null);
+  assert.equal(await f.p.locator('#utdEditorialHeader').getAttribute('inert'),null);
   records.push({name:'app-download-failure',result:'pass'});
  }catch(e){records.push({name:'app-download-failure',result:'fail',error:String(e.stack||e)});console.error(e);}
  finally{await f.ctx.close()}

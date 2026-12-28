@@ -1,3 +1,4 @@
+import { initialMatch, insertInitialMatch } from './initial-match.mjs';
 import { reserveInitialTicker } from './initial-live.mjs';
 import { stampPredictionData, protectPredictionCache, protectPredictionWorker } from './prediction-cache-coherence.mjs';
 import { optimizeStartupDom } from './startup-dom.mjs';
@@ -93,6 +94,7 @@ function releaseInitialPanelRows(app) {
   return app;
 }
 function reserveInitialPanelRows(html) {
+  html = insertInitialMatch(html,matchPreview);
   html = reserveInitialTicker(html,initialPanelData,initialClub?.nameEn);
   // Reserve the desktop match-card row with the existing item geometry, not a
   // fixed pixel height. The runtime renderer replaces these children normally.
@@ -119,7 +121,9 @@ const optionalData = splitOptionalData(deferredStats.data);
 writeFileSync(join(output,'data.js'),stampPredictionData(optionalData.data).data);
 const predictWorkerPath = join(output,'predict-worker.js');
 writeFileSync(predictWorkerPath,protectPredictionWorker(readFileSync(predictWorkerPath,'utf8')));
-const splitExport = await splitStandingsExport(optimizeStartupDom(releaseInitialPanelRows(renderEarlyHero(optimizeAppLayout(prioritizeInitialRender(applyResponsiveCrests(protectPredictionCache(deferredStats.app), manifest)))))));
+const responsiveApp = applyResponsiveCrests(protectPredictionCache(deferredStats.app), manifest);
+const matchPreview = initialMatch(rawData,responsiveApp,initialPanelData);
+const splitExport = await splitStandingsExport(optimizeStartupDom(releaseInitialPanelRows(renderEarlyHero(optimizeAppLayout(prioritizeInitialRender(responsiveApp))))));
 const splitCompare = await splitSeasonCompare(splitExport.app);
 const splitTeamMatch = await splitTeamMatchCompare(splitCompare.app);
 const splitPlayers = await splitPlayerModals(splitTeamMatch.app);
@@ -185,7 +189,7 @@ const feedVersion=createHash('sha256').update(readFileSync(newsFeedPath)).digest
 writeFileSync(newsPopupPath,readFileSync(newsPopupPath,'utf8').replace("'./chiteko-public-feed.js'","'./chiteko-public-feed.js?v="+feedVersion+"'"));
 const popupVersion=createHash('sha256').update(readFileSync(join(output,'chiteko-news-popup.js'))).digest('hex').slice(0,16);
 writeFileSync(newsHubPath,readFileSync(newsHubPath,'utf8').replace("'./chiteko-news-popup.js'","'./chiteko-news-popup.js?v="+popupVersion+"'"));
-await minifyPagesAssets(output);
+await minifyPagesAssets(output, { compactStyles: true });
 for (const file of ['app.js','a11y.js',splitExport.file,splitCompare.file,...splitTeamMatch.assets.map(asset=>asset.file),splitPlayers.file,splitDetails.file,splitVenues.file,splitArchive.file,splitExtras.file,splitPrediction.file,splitCup.file]) execFileSync(process.execPath,['--check',join(output,file)],{stdio:'inherit'});
 
 function assetVersion(file) {

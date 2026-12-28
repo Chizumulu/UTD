@@ -5,7 +5,7 @@ import postcss from 'postcss';
 import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {minifyJs,minifyCss,minifyPagesAssets,JS_FILES,CSS_FILES} from './minify-pages-assets.mjs';
+import {compactShippedStyles,cssSignature,minifyJs,minifyCss,minifyPagesAssets,JS_FILES,CSS_FILES} from './minify-pages-assets.mjs';
 
 test('classic-script globals and behavior survive minification',async()=>{
  const source='// comment\nconst leagueName = "NRFA";\nfunction showView(name) { return leagueName + ":" + name; }\nwindow.openMatch = showView;';
@@ -30,7 +30,7 @@ test('deployment-only minification preserves data and does not increase gzip byt
  try{
   for(const file of [...JS_FILES,...CSS_FILES,'data.js'])writeFileSync(join(dir,file),readFileSync(file));
   const before=readFileSync(join(dir,'data.js'));
-  const results=await minifyPagesAssets(dir);
+  const results=await minifyPagesAssets(dir,{compactStyles:true});
   assert.equal(results.length,3);
   assert.ok(results.some(r=>r.applied),'expected at least one smaller asset');
   for(const r of results){assert.ok(r.after<=r.before);assert.ok(r.gzipAfter<=r.gzipBefore);}
@@ -38,4 +38,33 @@ test('deployment-only minification preserves data and does not increase gzip byt
   for(const file of CSS_FILES)postcss.parse(readFileSync(join(dir,file),'utf8'));
   assert.deepEqual(readFileSync(join(dir,'data.js')),before);
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('shipped CSS keeps required comments, token boundaries and literal text',async()=>{
+  const css=`/*! keep */ /* Copyright (c) club */ /* @license MIT */ /*# sourceMappingURL=style.map */
+  /* 개발 설명 */
+  @media(min-width: 700px) { /* nested explanation */
+    .a/**/.b { /* layout explanation */ --raw: a/**/b; content: "/* literal */"; color: red!important }
+    .a/**/.b { color: blue }
+  }`;
+  const formatted=await minifyCss(css);
+  assert.ok(formatted.includes('개발 설명'));
+  const result=compactShippedStyles(formatted);
+  for(const entry of ['/*! keep */','Copyright (c) club','@license MIT','sourceMappingURL=style.map','"/* literal */"','a/**/b','.a/**/.b'])assert.ok(result.includes(entry),entry);
+  assert.doesNotMatch(result,/개발 설명|nested explanation|layout explanation/);
+  const expected=formatted.replace('/* 개발 설명 */','').replace('/* nested explanation */','').replace('/* layout explanation */','');
+  assert.equal(cssSignature(result),cssSignature(expected));
+  assert.equal(compactShippedStyles(result),result);
+});
+
+test('all rules and declarations in the actual main sheet survive the deployment pass',async()=>{
+  const formatted=await minifyCss(readFileSync('style.css','utf8'));
+  const result=compactShippedStyles(formatted);
+  const withoutComments=css=>{
+    const tree=postcss.parse(css);
+    tree.walkComments(c=>c.remove());
+    return cssSignature(tree.toString());
+  };
+  assert.equal(withoutComments(result),withoutComments(formatted));
+  assert.ok(Buffer.byteLength(result)<Buffer.byteLength(formatted));
 });

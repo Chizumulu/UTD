@@ -30,7 +30,7 @@ export function cssSignature(css) {
     const {type,selector,name,params,prop,value,important,text,nodes}=node;
     return {type,selector,name,params,prop,value,important,text,nodes:nodes?.map(visit)};
   }
-  return JSON.stringify(visit(postcss.parse(css)));
+  return JSON.stringify(visit(typeof css === 'string' ? postcss.parse(css) : css));
 }
 export async function minifyCss(source) {
   const root=postcss.parse(source);
@@ -48,13 +48,31 @@ export async function minifyCss(source) {
   return css;
 }
 
-export async function minifyPagesAssets(output) {
+// Run only on the published main sheet, after feature splitting and the
+// formatting check. PostCSS exposes standalone comments as separate nodes.
+// Strings, selectors, custom properties and other token streams stay intact.
+export function compactShippedStyles(css) {
+  const root = postcss.parse(css);
+  root.walkComments(note => {
+    // Keep attribution, tooling directives, hacks and empty separators.
+    const value = note.text.trim();
+    if (!value || /^[!#@*\\/]/.test(value) ||
+        /copyright|copyleft|licen[cs]e|@preserve|\bSPDX\b|\bMIT\b|\(c\)|©|https?:|저작권|라이[센선]스|sourceURL|sourceMappingURL|stylelint|autoprefixer|postcss|prettier|cssnano|purgecss/i.test(value)) return;
+    note.remove();
+  });
+  const result = root.toString();
+  if (cssSignature(result) !== cssSignature(root)) throw Error('Shipped CSS changed during serialization');
+  return result;
+}
+
+export async function minifyPagesAssets(output, { compactStyles = false } = {}) {
   const results = [];
   for (const [files,transform] of [[JS_FILES,minifyJs],[CSS_FILES,minifyCss]]) {
     for (const file of files) {
       const path = join(output,file);
       const original = readFileSync(path,'utf8');
-      const optimized = await transform(original);
+      const formatted = await transform(original);
+      const optimized = compactStyles && file === 'style.css' ? compactShippedStyles(formatted) : formatted;
       const before = Buffer.byteLength(original), after = Buffer.byteLength(optimized);
       const gzipBefore = gzipSync(original).length, gzipAfter = gzipSync(optimized).length;
       const applied = after < before && gzipAfter <= gzipBefore;
