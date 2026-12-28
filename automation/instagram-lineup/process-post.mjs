@@ -2,7 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {ACCOUNT_ID,USERNAME,selectNewLineups} from './discover.mjs';
-import {planLineup} from './plan-lineup.mjs';
+import {prepareLineup} from './plan-lineup.mjs';
 
 const event=JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH,'utf8'));
 const {postId,cutoff}=event.client_payload??{};
@@ -27,6 +27,8 @@ for(let i=0;i<5;i++){
 }
 const post=selectNewLineups(entries,cutoff).find(p=>p.id===String(postId));
 if(!post)throw Error('Official new lineup post not found');
+const pending=prepareLineup(await readFile('data.js','utf8'),post);
+console.log('Matched lineup fixture '+JSON.stringify({post:post.permalink,fixtureId:pending.fixture.fixtureId,date:pending.fixture.matchDate}));
 const imageUrl=new URL(entries.find(p=>p.id===post.id).media_url);
 if(imageUrl.protocol!=='https:'||!imageUrl.hostname.endsWith('.cdninstagram.com'))throw Error('Unexpected image host');
 const image=await fetch(imageUrl,{redirect:'error',signal:AbortSignal.timeout(45000)});
@@ -35,7 +37,15 @@ const chunks=[];let size=0;
 for await(const chunk of image.body){size+=chunk.length;if(size>15*1024*1024)throw Error('Image exceeds limit');chunks.push(Buffer.from(chunk));}
 const reader=fileURLToPath(new URL('./read-new-card.py',import.meta.url));
 const ocr=JSON.parse(execFileSync('/usr/bin/python3',[reader],{input:Buffer.concat(chunks),encoding:'utf8',timeout:900000,maxBuffer:2*1024*1024}));
-const proposal=planLineup(await readFile('data.js','utf8'),post,ocr);
+const proposal=pending.resolve(ocr);
+console.log('Lineup review '+JSON.stringify({
+ fixtureId:proposal.fixtureId,formation:proposal.formation,
+ starters:proposal.starters.map(p=>p.number),bench:proposal.bench.map(p=>p.number),
+ reviewSlots:(proposal.reviewMatches??[]).map(m=>m.slot+1),
+ unresolvedSlots:(proposal.unresolvedSlots??[]).map(m=>m.slot+1)
+}));
 const response=await fetch('https://utd.likey00700.workers.dev/admin/lineup-proposal',{method:'POST',headers:{authorization:'Bearer '+ingest,'content-type':'application/json'},body:JSON.stringify(proposal),signal:AbortSignal.timeout(45000)});
 if(!response.ok)throw Error('Lineup ingest HTTP '+response.status);
-console.log('Lineup proposal accepted for post '+post.id);
+const receipt=await response.json();
+if(receipt.ok!==true)throw Error('Lineup ingest not confirmed');
+console.log((receipt.duplicate?'Existing lineup proposal for post ':'Lineup proposal accepted for post ')+post.id);

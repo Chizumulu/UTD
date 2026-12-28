@@ -2,6 +2,8 @@ import {runInNewContext} from 'node:vm';
 import {resolveProductionSlot,resolveFallbackSlot} from './resolve-production.mjs';
 const key=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'').replace(/fc$/,'').replace('라이플라이','라이플리');
 const club=key('Chizumulu United FC');
+// Match complete caption aliases to the registered English club, never a city prefix.
+const faCupAliases=new Map([[key('카롱가 파이렛츠 FC'),key('Karonga Pirates FC')]]);
 const formations=Object.freeze({'4-2-3-1':['ST','LW','CAM','RW','LCM','RCM','LB','LCB','RCB','RB','GK'],'4-4-2':['LS','RS','LM','LCM','RCM','RM','LB','LCB','RCB','RB','GK']});
 export function matchFixture(data,post){
  const caption=String(post.caption??'');
@@ -16,11 +18,14 @@ export function matchFixture(data,post){
  const isLeague=/NRFA\s*(?:리그\s*원|League\s*One|League\s*1)|NRFA\s*리그\s*1/i.test(caption);
  const isMmbelwa=/(?:m[’'ʼ]?mbelwa[\s_-]*cup|음벨와\s*컵|엠벨와\s*컵|음벨와\s*배)/i.test(caption);
  if([isCup,isLeague,isMmbelwa].filter(Boolean).length!==1)throw Error('Ambiguous competition');
+ const opponentKey=key(opponent[1]);
+ const alias=isCup?faCupAliases.get(opponentKey):undefined;
  const hits=[];
  function inspect(f,meta,h,a,hko,ako,date){
-  if(f.forfeit||f.postponed||f.cancelled||f.movedToWeek!=null||['postponed','cancelled'].includes(f.status)||!dates.includes(date))return;
+  if(f.forfeit||f.postponed||f.cancelled||f.canceled||f.movedToWeek!=null||['postponed','cancelled','canceled'].includes(f.status)||!dates.includes(date))return;
   const other=key(h)===club?[a,ako]:key(a)===club?[h,hko]:null;
-  if(!other||!other.some(n=>key(n)===key(opponent[1])))return;
+  if(!other||!opponentKey)return;
+  if(alias?key(other[0])!==alias:!other.some(n=>key(n)===opponentKey))return;
   hits.push({...meta,matchDate:date,home:h,away:a,opponentKo:other[1]});
  }
  if(isLeague){
@@ -104,12 +109,18 @@ export function validateCandidates(ocr,squad,{allowFallback=true,allowPartial=fa
  if(valid.some(v=>signature(v)!==signature(valid[0])))throw Error('Conflicting OCR layouts');
  return valid[0];
 }
-export function planLineup(source,post,ocr){
+export function prepareLineup(source,post){
  if(!/^\d{5,30}$/.test(String(post.id)))throw Error('Invalid Instagram post ID');
  const data=runInNewContext(source+'\n;({roundsData,scheduledRounds,squadData,matchLineups,cupTournaments})',{}, {timeout:3000});
  const fixture=matchFixture(data,post);
  if(fixture.competition==='league'&&data.matchLineups[fixture.round]?.starters?.length)throw Error('Existing lineup requires manual review');
- const lineup=validateCandidates(ocr,data.squadData,{allowPartial:true});
- if(lineup.unresolvedSlots?.length)lineup.correctionRoster=data.squadData.filter(p=>Number.isInteger(p.number)&&p.number>0&&p.number<100&&typeof p.nameKo==='string').map(p=>({number:p.number,nameKo:p.nameKo}));
- return {...fixture,...lineup,kind:'lineup',postId:post.id,source:post.permalink,needsReview:true};
+ // Do this inexpensive check before downloading or reading an unrelated card.
+ return {fixture,resolve(ocr){
+   const lineup=validateCandidates(ocr,data.squadData,{allowPartial:true});
+   if(lineup.unresolvedSlots?.length)lineup.correctionRoster=data.squadData.filter(p=>Number.isInteger(p.number)&&p.number>0&&p.number<100&&typeof p.nameKo==='string').map(p=>({number:p.number,nameKo:p.nameKo}));
+   return {...fixture,...lineup,kind:'lineup',postId:post.id,source:post.permalink,needsReview:true};
+ }};
+}
+export function planLineup(source,post,ocr){
+ return prepareLineup(source,post).resolve(ocr);
 }
