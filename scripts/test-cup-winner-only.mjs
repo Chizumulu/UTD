@@ -115,6 +115,23 @@ const app=readFileSync('app.js','utf8');
 
 // FA bracket uses the same compact, final-only penalty markup as Mmbelwa.
 const appSlice=(from,to)=>{const a=app.indexOf(from),b=app.indexOf(to,a);assert.ok(a>=0&&b>a);return app.slice(a,b);};
+// The main card and cup bar share the same completed-tie check with the bracket.
+const awaitingFaDraw=vm.runInNewContext(
+ appSlice('  function chitekoConfirmedCupSide(', '  function classifyChitekoCupMatches(')+
+ appSlice('  function cupRegionalQualifierName(', '  function cupKstLabel(')+
+ appSlice('  function isMyTeamName(', '  // roundKey가')+
+ appSlice('  function nmcStageIdx(', '  function nmcKst(')+
+ appSlice('  function nmcAwaitingFaDraw(', '  function nmcCupInfo(')+'\nnmcAwaitingFaDraw',
+ {cupWinnerSide:winner}
+);
+const northFinal={id:'north-r2-4',home:'Chizumulu United FC',away:'Karonga Pirates FC'};
+const waiting=(result,extra=[],cup=fa)=>awaitingFaDraw(cup,[{r:{labelKo:'지역 2라운드'},m:{...northFinal,...result}},...extra]);
+assert.equal(waiting({homeScore:1,awayScore:0}),true);
+assert.equal(waiting({winnerSide:'home'}),true);
+for(const state of [{},{homeScore:0,awayScore:1},{homeScore:1,awayScore:1},{homeScore:1,awayScore:0,live:true},
+ {winnerSide:'home',cancelled:true},{winnerSide:'home',postponed:true}])assert.equal(waiting(state),false);
+for(const result of [{},{homeScore:2,awayScore:0}])assert.equal(waiting({winnerSide:'home'},[{r:{labelKo:'32강'},m:{home:northFinal.home,away:'Opponent',...result}}]),false);
+assert.equal(waiting({winnerSide:'home'},[],{id:'mmbelwaCup'}),false);
 for(const isKorean of [true,false]){
  const bracket=vm.runInNewContext(
   appSlice('  function cupEsc(s)', '  // ── 원화로 보기 토글')+
@@ -125,7 +142,7 @@ for(const isKorean of [true,false]){
  const renderNote=(rows,c=fa)=>vm.runInNewContext(
   appSlice('  function cupEsc(s)', '  // Final shootout only:')+
   appSlice('  function chitekoConfirmedCupSide(', '  function classifyChitekoCupMatches(')+
-  appSlice('  function cupRegionalQualifierName(', '  function renderCupView(')+
+  appSlice('  function cupRegionalQualifierName(', '  function cupKstLabel(')+
   appSlice('    const regionalDates =', '    // 본선 대진표(32강~결승)')+'\nregionalBracketHtml',
   {ko:isKorean,c,schedRows:rows,cupWinnerSide:winner}
  );

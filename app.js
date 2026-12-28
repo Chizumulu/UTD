@@ -1759,6 +1759,15 @@
       return;
     }
   });
+  // Shared by the home summary and the on-demand cup bracket.
+  function cupRegionalQualifierName(match, ko) {
+    if (!match || match.cancelled || match.canceled || match.live ||
+        ['live', 'in_play', 'in_progress', 'half_time', 'scheduled', 'upcoming', 'postponed', 'cancelled', 'canceled'].includes(match.status)) return '';
+    const side = cupWinnerSide(match);
+    if (!side || !chitekoConfirmedCupSide(match[side])) return '';
+    const korean = match[side + 'Ko'];
+    return ko && chitekoConfirmedCupSide(korean) ? korean : match[side];
+  }
   // 말라위(CAT, UTC+2) 현지 시간 → KST(UTC+9): +7시간. 자정을 넘기면 '다음날'/'+1d'를 붙입니다. 날짜·시간이 없으면 ''.
   function cupKstLabel(m, ko) {
     const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(m && m.date || ''), t = /^(\d{1,2}):(\d{2})$/.exec(m && m.time || '');
@@ -2123,14 +2132,6 @@
       '<h3 class="cup-club-record-title">' + (ko ? '치주물루 대회 성적' : 'Chizumulu cup record') + '</h3>' +
       '<dl class="cup-club-record-grid">' + stats.map(([label,value,cls]) => '<div class="cup-club-record-stat"><dt>' + label + '</dt><dd class="' + cls.trim() + '">' + value + '</dd></div>').join('') + '</dl>' +
       (notes.length ? '<p class="cup-club-record-note">' + notes.join(' · ') + '</p>' : '') + '</section>';
-  }
-  function cupRegionalQualifierName(match, ko) {
-    if (!match || match.cancelled || match.canceled || match.live ||
-        ['live', 'in_play', 'in_progress', 'half_time', 'scheduled', 'upcoming', 'postponed', 'cancelled', 'canceled'].includes(match.status)) return '';
-    const side = cupWinnerSide(match);
-    if (!side || !chitekoConfirmedCupSide(match[side])) return '';
-    const korean = match[side + 'Ko'];
-    return ko && chitekoConfirmedCupSide(korean) ? korean : match[side];
   }
   function renderCupView() {
     const root = document.getElementById('cupViewContent');
@@ -7950,6 +7951,14 @@
     pop.style.top = Math.max(12, anchor.bottom + bounds.height + 20 <= window.innerHeight ? anchor.bottom + 8 : anchor.top - bounds.height - 8) + 'px';
     pop.addEventListener('toggle', e => { if (e.newState === 'closed') pop.remove(); });
   }
+  function nmcAwaitingFaDraw(cup, mine) {
+    if (cup.id !== 'faCup2627' || cup.status === 'finished') return false;
+    // Once a national tie is registered (even undated or played), use its
+    // actual fixture state. A placeholder without an opponent is not a tie.
+    if (mine.some(({r, m}) => nmcStageIdx(r.labelKo + ' ' + r.labelEn) > 0 && !m.drawPending)) return false;
+    return mine.some(({r, m}) => r.labelKo === '지역 2라운드' && /^north-r2-[1-4]$/.test(m.id) &&
+      isMyTeamName(cupRegionalQualifierName(m, false), cupRegionalQualifierName(m, true)));
+  }
   function nmcCupInfo(cup, elim) {
     const ko = isKorean;
     const nowK = nmcKst(Date.now());
@@ -7977,7 +7986,13 @@
     };
     if (elim) { info.stage = ko ? '탈락' : 'Eliminated'; return info; }
     const next = listMyCupFixtures(cup)[0] || null;
-    const undated = nmcMyMatches(cup).find(({ m }) => m.home && m.away && m.homeScore == null && m.awayScore == null && !cupWinnerSide(m) && !m.date);
+    const mine = nmcMyMatches(cup);
+    const undated = mine.find(({ m }) => m.home && m.away && m.homeScore == null && m.awayScore == null && !cupWinnerSide(m) && !m.date);
+    if (!next && (!undated || (undated.m.drawPending && !undated.m.postponed)) && nmcAwaitingFaDraw(cup, mine)) {
+      // Do not count down to a tournament-wide deadline as if it were our game.
+      return { ...info, qualified32: true, stage: ko ? '대진 발표 대기' : 'Awaiting draw',
+        main: ko ? '본선 32강 진출' : 'Qualified for the Round of 32' };
+    }
     if (next) {
       info.stage = stageText({ ko: next.roundLabelKo, en: next.roundLabelEn }) || info.stage;
       info.opp = ko ? next.oppKo : next.oppEn;
@@ -8023,7 +8038,7 @@
     const pill = info.dday ? `<i class="nmc-sep">|</i><span class="nmc-dday">${esc(info.dday)}</span>`
       : info.tbd && (!info.drawPending || info.postponed) ? `<i class="nmc-sep">|</i><span class="nmc-dday is-tbd">${info.postponed ? (isKorean ? '연기' : 'Postponed') : (isKorean ? '미정' : 'TBD')}</span>` : '';
     const id = esc(cup.id);
-    return `<div class="nmc-pc-item${isKorean ? '' : ' nmc-en'}" data-cup="${id}" role="button" tabindex="0" title="${esc(isKorean ? cup.nameKo : cup.nameEn)}" onclick="nmcOpenCup('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();nmcOpenCup('${id}')}">
+    return `<div class="nmc-pc-item${isKorean ? '' : ' nmc-en'}" data-cup="${id}"${info.qualified32 ? ' data-fa-qualified' : ''} role="button" tabindex="0" title="${esc(isKorean ? cup.nameKo : cup.nameEn)}" onclick="nmcOpenCup('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();nmcOpenCup('${id}')}">
         <div class="nmc-pc-head">${logoHtml}<i class="nmc-sep">|</i><b>${esc(info.chip)}</b></div>
         <div class="nmc-pc-stage">${esc(info.stage)}</div>
         <div class="nmc-pc-next">${who}${pill}</div>
@@ -8206,9 +8221,13 @@
         : `${region.nameEn.replace(/\s*Region$/, '')} ${region.count} teams`;
     } else if (stage >= 1) stageSub = ko ? '본선 토너먼트' : 'Knockout stage';
 
+    const primaryInfo = nmcCupInfo(cup, eliminated);
+    const qualified32 = primaryInfo.qualified32;
     // --- 다음 경기 / 다음 일정 (토스 스타일: 회색 라벨 + 굵은 본문 + 회색 부가정보) ---
     let nextLabel = '', nextMain = '', nextSub = '';
-    if (next) {
+    if (qualified32) {
+      nextMain = primaryInfo.stage;
+    } else if (next) {
       const ms = kickoffUTCMillis(next.kickoffDate, next.kickoffTime);
       let when = '';
       if (ms != null) {
@@ -8254,12 +8273,15 @@
     const compactStage = ko ? compactStageTitle.replace(/(\d+)\s*라운드/g, '$1R')
       : compactStageTitle.replace(/^.*?\|\s*/, '').replace(/(First|Second|Third|Fourth) Round.*$/i,
           (_, n) => 'Reg. R' + ({first:1,second:2,third:3,fourth:4})[n.toLowerCase()]);
-    const stageHtml = compactStage === stageLine ? esc(stageLine)
+    const stageHtml = qualified32 ? (ko ? '본선 32강' : 'R32') : compactStage === stageLine ? esc(stageLine)
       : `<span class="nmc-stage-full">${esc(stageLine)}</span><abbr class="nmc-stage-compact" title="${esc(stageLine)}">${esc(compactStage)}</abbr>`;
     const opponent = nextMain.startsWith('vs ') ? nextMain.slice(3) : '';
     const opponentHtml = nmcMobileOpponentHtml(opponent);
     const pendingOpponentHtml = nmcPendingOpponentHtml(opponent);
     const cupState = nmcFixtureState(cup, next);
+    const through = qualified32 || (undatedNext?.m.drawPending && cupState === 'date-pending');
+    const stateLabel = qualified32 ? (ko ? '진출' : 'Through') : through ? (ko ? '진출 확정' : 'Through')
+      : nmcFixtureLabel(cup, cupState, opponent && !pendingOpponentHtml && !undatedNext?.m.drawPending);
     el.hidden = false;
     el.setAttribute('role', 'group');
     el.onclick = function (e) { if (window.matchMedia('(max-width: 1199px)').matches && !cupMode && !(e.target.closest && e.target.closest('.nmc-btn'))) { const act = el.querySelector(':scope > .nmc-sec.is-active'); if (act && act.dataset.cup) nmcOpenCup(act.dataset.cup); else toggleCupView(); } }; // nmc-click: 모바일 슬림 바는 바 전체가 버튼
@@ -8267,16 +8289,16 @@
     el.innerHTML = `
       <div class="nmc-sec nmc-sec-1${nmcActiveIdx === 0 || !cup2 ? ' is-active' : ''}" data-cup="${esc(cup.id)}">
       <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${nmcMobileCupNameHtml(cup)}</span></div>
-      <div class="nmc-body">
+      <div class="nmc-body"${qualified32 ? ' title="' + esc(primaryInfo.main) + '"' : ''}>
         <p class="nmc-stage">${stageHtml}</p>
-        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}${undatedNext?.m.drawPending && cupState === 'date-pending' ? ' is-through' : ''}">${esc(undatedNext?.m.drawPending && cupState === 'date-pending' ? (ko ? '진출 확정' : 'Through') : nmcFixtureLabel(cup, cupState, opponent && !pendingOpponentHtml && !undatedNext?.m.drawPending))}</span>
+        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}${through ? ' is-through' : ''}">${esc(stateLabel)}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}${stageSubLine ? `<p class="nmc-stage-sub">${esc(stageSubLine)}</p>` : ''}
-        <div class="nmc-next${opponent ? ' nmc-next-fixture' : ''}"><b>${pendingOpponentHtml || (opponent ? `<span class="nmc-vs">vs</span> ${opponentHtml}` : esc(nextMain))}</b>${nextSub ? `<small>${esc(nextSub)}</small>` : ''}</div>
+        <div class="nmc-next${opponent || qualified32 ? ' nmc-next-fixture' : ''}"><b>${pendingOpponentHtml || (opponent ? `<span class="nmc-vs">vs</span> ${opponentHtml}` : esc(nextMain))}</b>${nextSub ? `<small>${esc(nextSub)}</small>` : ''}</div>
       </div>
       <button type="button" class="nmc-btn" aria-label="${ko ? '자세히' : 'Details'}" onclick="nmcOpenCup('${esc(cup.id)}')">${ko ? '자세히' : 'Details'}</button>
       </div>${cup2 ? `
       <div class="nmc-sec nmc-sec-2${nmcActiveIdx === 1 ? ' is-active' : ''}" data-cup="${esc(cup2.id)}">${nmcMobileCupBlock(cup2, nmcCupInfo(cup2, false))}</div>` : ''}${cup2 ? `
-      <div class="nmc-pcwrap">${nmcPcCupBlock(cup, nmcCupInfo(cup, eliminated), false)}${nmcPcCupBlock(cup2, nmcCupInfo(cup2, false), true)}</div>` : ''}`;
+      <div class="nmc-pcwrap">${nmcPcCupBlock(cup, primaryInfo, false)}${nmcPcCupBlock(cup2, nmcCupInfo(cup2, false), true)}</div>` : ''}`;
     nmcFitOpponents();
     if (cup2 && !nmcRotateTimer) nmcRotateTimer = setInterval(nmcRotateTick, NMC_ROTATE_MS);
     try { nmsSyncPanelLive(); } catch (e) { /* 실황 소식은 부가 기능 */ }

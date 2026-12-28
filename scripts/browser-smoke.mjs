@@ -2710,6 +2710,11 @@ try{
       timeFits:cards.every(card=>{
        const date=card.querySelector('.utd-cup-meta-text');
        const bottom=card.querySelector('.utd-cup-details').getBoundingClientRect().top;
+       if(card.hasAttribute('data-fa-qualified')){
+        const main=card.querySelector('.nmc-main'),next=card.querySelector('.nmc-pc-next');
+        return card.dataset.cup==='faCup2627'&&!date&&!card.querySelector('.nmc-dday')&&
+         main.scrollWidth<=main.clientWidth+1&&next.getBoundingClientRect().bottom<=bottom+1;
+       }
        return date.scrollWidth<=date.clientWidth+1 && card.querySelector('.utd-cup-meta').getBoundingClientRect().bottom<=bottom+1;
       }),
       fits:cards.map(c=>c.scrollHeight<=c.clientHeight+2 && c.scrollWidth<=c.clientWidth+2),
@@ -2800,6 +2805,24 @@ try{
     await dismiss(p);
     await visible(p,mobile?'#nmCupPanel.nmc-dual:not(.nmc-live-feed)':'#desktopHomeCups .nmc-pc-item[data-cup="mmbelwaCup"]');
     await p.waitForFunction(()=>{const panel=document.querySelector('#nmCupPanel');return panel?.classList.contains('nmc-dual')&&!panel.classList.contains('nmc-live-feed')&&panel.querySelectorAll(':scope > .nmc-sec').length===2;},{},{timeout:10000});
+    // Check the registered result before replaying the earlier opponent layout.
+    const faSummary=await p.evaluate(()=>{
+     const cup=getDisplayCups().find(c=>c.id==='faCup2627'),mine=nmcMyMatches(cup);
+     const final=mine.find(({m})=>m.id==='north-r2-4')?.m;
+     if(!final||cupWinnerSide(final)!=='home'||mine.some(({r})=>nmcStageIdx(r.labelKo+' '+r.labelEn)>0))return null;
+     const mobile=document.querySelector('#nmCupPanel > .nmc-sec[data-cup="faCup2627"]');
+     const pc=document.querySelector('#nmCupPanel .nmc-pc-item[data-cup="faCup2627"]');
+     const pick=(node,s)=>node.querySelector(s).textContent.trim();
+     return {mobile:['.nmc-stage','.nmc-state-mobile','.nmc-next b'].map(s=>pick(mobile,s)),
+       pc:['.nmc-pc-stage','.nmc-main'].map(s=>pick(pc,s)),pill:!!pc.querySelector('.nmc-dday'),
+       fits:['.nmc-stage','.nmc-state-mobile','.nmc-next b'].every(s=>{const n=mobile.querySelector(s);return n.scrollWidth<=n.clientWidth+2;})};
+    });
+    if(faSummary){
+     assert.deepEqual(faSummary.mobile,lang==='ko'?['본선 32강','진출','대진 발표 대기']:['R32','Through','Awaiting draw']);
+     assert.deepEqual(faSummary.pc,lang==='ko'?['대진 발표 대기','본선 32강 진출']:['Awaiting draw','Qualified for the Round of 32']);
+     assert.equal(faSummary.pill,false);
+     if(mobile)assert.ok(faSummary.fits,'qualification label clipped');
+    }
     // Match the fixed Dec 20 clock in this isolated browser context. Published
     // results otherwise remove Karonga from the upcoming-opponent layout test.
     if(mobile){
@@ -2894,11 +2917,20 @@ try{
       const cup=getDisplayCups().find(c=>c.id===card.dataset.cup),next=listMyCupFixtures(cup)[0];
       const fallback=!next?nmcMyMatches(cup).find(({m})=>m.home&&m.away&&m.homeScore==null&&m.awayScore==null&&!cupWinnerSide(m)&&!m.date&&!m.cancelled&&!m.canceled)?.m:null;
       const venue=next?.venueKo||fallback?.venueKo||next?.venueEn||fallback?.venueEn||'';
+      if(card.hasAttribute('data-fa-qualified'))return {cup:cup.id,qualified:true,summary:card.innerText,
+       hasFixtureFields:!!card.querySelector('.utd-cup-meta,.nmc-dday'),next:!!next};
       const meta=card.querySelector('.utd-cup-meta'),rows=[...meta.querySelectorAll('.utd-cup-meta-text')];
       const rect=e=>e.getBoundingClientRect();
       return {cup:cup.id,date:rows[0].textContent,venue:rows[1]?.textContent,compact:fallback?.drawPending&&!fallback?.postponed&&!next&&(!venue||/^(TBD|TBC|미정)$/i.test(venue.trim())),fields:rows.length,pills:card.querySelectorAll('.nmc-dday.is-tbd').length,expectedVenue:venue,expectedDate:next?.kickoffDate||'',type:card.querySelector('.utd-cup-venue-type')?.textContent||'',expectedType:next?.venueType||'',fits:rect(meta).top>=rect(card.querySelector('.nmc-pc-next')).bottom-1&&rect(meta).bottom<=rect(card.querySelector('.utd-cup-details')).top+1&&rows.every(row=>rect(row).bottom<=rect(card.querySelector('.utd-cup-details')).top+1)};
      }));
      for(const m of metadata){
+      if(m.qualified){
+       assert.equal(m.cup,'faCup2627');
+       assert.ok(faSummary);
+       assert.equal(m.hasFixtureFields||m.next,false);
+       assert.ok(faSummary.pc.every(label=>m.summary.includes(label)));
+       continue;
+      }
       if(m.compact){
        assert.equal(m.fields,1);
        assert.equal(m.date,lang==='ko'?'경기 일정과 장소는 아직 미정이에요':'Date and venue to follow');
