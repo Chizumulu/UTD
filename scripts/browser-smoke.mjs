@@ -1627,8 +1627,15 @@ try{
   }finally{await ctx.close();}
  });
  // A fresh context owns these temporary follows on both the PR build and Pages.
+ async function showFavorites(p,width){
+  if(width<=880){
+   assert.equal(await p.locator('#utdFanHome .uf-favorites').count(),0);
+   await clickPastNewsNotice(p,'.m-tab[data-view="more"]');
+   await visible(p,'#utdFanMore .uf-favorites summary');
+  }else await visible(p,'#utdFanHome .uf-favorites summary');
+ }
  for(const [width,lang,theme] of [[320,'en','dark'],[390,'ko','light'],[820,'ny','dark'],[1280,'ko','light']]){
-  await run('Home favorite card '+width+' '+lang+' '+theme,async()=>{
+  await run('Favorite card '+width+' '+lang+' '+theme,async()=>{
    const ctx=await browser.newContext({viewport:{width,height:860},serviceWorkers:'block',reducedMotion:'reduce',colorScheme:theme});
    try{
     await blockAnalytics(ctx);
@@ -1637,7 +1644,7 @@ try{
     await visible(p,'#utdFanTeam button');await dismiss(p);
     await clickPastNewsNotice(p,'#utdFanTeam button');
     await p.evaluate(()=>showView('rank'));
-    await visible(p,'.uf-favorites summary');
+    await showFavorites(p,width);
     await clickPastNewsNotice(p,'.uf-favorites summary');
     const card=p.locator('.uf-favorites');
     await visible(p,'.uf-favorites .uf-name');
@@ -1702,7 +1709,7 @@ try{
     await p.evaluate(()=>{Date.now=()=>Date.parse('2030-01-01T00:00Z');renderMatchCenterIdentity();});
     await visible(p,'#utdFanMatch .uf-verdict');assert.equal(await p.locator(root+' input').count(),0);
    }
-   await p.evaluate(()=>showView('rank'));await visible(p,'.uf-favorites summary');await clickPastNewsNotice(p,'.uf-favorites summary');
+   await p.evaluate(()=>showView('rank'));await showFavorites(p,width);await clickPastNewsNotice(p,'.uf-favorites summary');
    assert.equal(await p.locator('.uf-favorites .uf-line').count(),2);
    const favorites=p.locator('.uf-favorites');
    assert.equal(await favorites.locator('.uf-count').innerText(),'2');
