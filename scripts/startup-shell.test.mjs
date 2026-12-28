@@ -234,3 +234,36 @@ test('editorial week uses the latest non-empty KST week, tied attacks, scoreless
  const [r]=c.rivalForm(data);assert.equal(r.recent.n,2);assert.equal(r.recent.pts,3);assert.equal(r.previous,null);
  assert.equal(c.weekNumbers({...data,all:[]}).games.length,0);
 });
+
+import {reserveInitialTicker} from './initial-live.mjs';
+
+test('live reservation requires an unplayed league fixture on home and expires without the app',()=>{
+ const match={fixtureId:'a.b',homeEn:'A',awayEn:'B',kickoffDate:'2026-12-28',kickoffTime:'14:30'};
+ const omit=[{postponed:true},{cancelled:true},{canceled:true},{forfeit:true},{movedToWeek:3},
+  {homeScore:0,awayScore:0},{awayEn:'Club'},{homeEn:'Club'},{kickoffTime:null}];
+ const data={scheduledRounds:{round1:[match,...omit.map((extra,i)=>({...match,fixtureId:'omit.'+i,...extra}))]},roundsData:{}};
+ const marker='<meta charset="UTF-8"><div class="league-live-ticker" id="leagueLiveTicker"';
+ const run=Array.from(reserveInitialTicker(marker,data,'Club').matchAll(/<script>([\s\S]+?)<\/script>/g),m=>m[1]).join('\n');
+ const kickoff=Date.parse('2026-12-28T12:30:00Z');
+ function visit(delta,hash=''){
+  let node,expiry;
+  const document={createElement:()=>({style:{},setAttribute(){},remove(){node=null;}}),currentScript:{before(n){node=n;}}};
+  const fetch=()=>new Promise(()=>{});
+  vm.runInNewContext(run,{location:{hash},document,Date:{now:()=>kickoff+delta},fetch,AbortController,
+    window:{fetch,AbortController,addEventListener(){},removeEventListener(){}},setTimeout(fn){expiry=fn;}});
+  if(!node)return 0;
+  const rows=node.innerHTML.match(/class="llt-card"/g).length;
+  assert.ok(node.inert);
+  expiry();
+  assert.equal(node,null);
+  return rows;
+ }
+ assert.equal(visit(-1),0);
+ assert.equal(visit(0),1);
+ assert.equal(visit(60000,'#/rounds/21'),0);
+ assert.equal(visit(2*3600000+60000),1);
+ assert.equal(visit(4*3600000),1);
+ assert.equal(visit(4*3600000+1),0);
+ data.roundsData.round1=[{...match,homeScore:1,awayScore:0}];
+ assert.equal(reserveInitialTicker(marker,data,'Club'),marker);
+});

@@ -1,3 +1,4 @@
+import { reserveInitialTicker } from './initial-live.mjs';
 import { stampPredictionData, protectPredictionCache, protectPredictionWorker } from './prediction-cache-coherence.mjs';
 import { optimizeStartupDom } from './startup-dom.mjs';
 import { deferOptionalStats, splitOptionalData, assertNoOptionalDataReference } from './deferred-stats.mjs';
@@ -92,6 +93,7 @@ function releaseInitialPanelRows(app) {
   return app;
 }
 function reserveInitialPanelRows(html) {
+  html = reserveInitialTicker(html,initialPanelData,initialClub?.nameEn);
   // Reserve the desktop match-card row with the existing item geometry, not a
   // fixed pixel height. The runtime renderer replaces these children normally.
   if (initialPlayed > 0) {

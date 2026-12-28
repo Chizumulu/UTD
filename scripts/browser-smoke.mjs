@@ -3379,7 +3379,7 @@ try{
    assert.equal(requests,1);
    assert.ok(!(await p.locator('body').evaluate(e=>e.classList.contains('season-archive'))));
    assert.ok(await p.evaluate(()=>location.hash.includes('archive/weekly')));
-   await p.locator('#shareToast .share-toast-action').click();
+   await clickPastNewsNotice(p,'#shareToast .share-toast-action');
    await visible(p,'#archiveWeeklyPane');
    await filled(p,'#archiveTableBody');
    assert.equal(requests,2);
@@ -3413,7 +3413,7 @@ try{
    assert.equal(requests,0);
    await p.evaluate(()=>setVenueMode('map'));
    await visible(p,'#venueLeafletMap button');
-   await p.locator('#venueLeafletMap button').click();
+   await clickPastNewsNotice(p,'#venueLeafletMap button');
    await filled(p,'#venuesList');
    assert.equal(requests,2);
    await p.evaluate(()=>setVenueSort('straight'));

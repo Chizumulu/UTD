@@ -10640,13 +10640,19 @@
   }
 
   async function readLeagueLiveMatches(signal) {
-    const res = await fetch(CHIZUMULU_API_BASE + '/v1/live', { signal });
+    const url = CHIZUMULU_API_BASE + '/v1/live';
+    const first = typeof window !== 'undefined' && window.__utdInitialLeague;
+    if (first) delete window.__utdInitialLeague;
+    const packet = first && first.url === url && Date.now() - first.started < 10000
+      ? await first.result : null;
+    if (packet?.error) throw packet.error;
+    const res = packet ? packet.res : await fetch(url, { signal });
     if (!res.ok) {
       const err = new Error('Chizumulu API /v1/live 요청 실패: ' + res.status);
       err.status = res.status;
       throw err;
     }
-    const data = await res.json();
+    const data = packet ? packet.data : await res.json();
     if (!Array.isArray(data?.matches)) throw new Error('Live response has no matches array');
     const matches = data.matches;
     const now = Date.now();
@@ -10890,12 +10896,14 @@
     // 라이브 창은 메인(순위) 화면에서만 노출합니다. 다른 탭에 있을 땐 경기가
     // 진행 중이어도 숨겨두고, rank 화면으로 돌아왔을 때 다시 그립니다(아래 showView 참고).
     if (currentView !== 'rank') {
+      document.getElementById('initialLeagueSpace')?.remove();
       wrap.style.display = 'none';
       return;
     }
 
     const status = document.getElementById('leagueLiveRefreshStatus');
     const unavailable = leagueLiveRefreshFailed && getLeaguePollWindowState(Date.now()).inWindow;
+    if (matches.length || unavailable) document.getElementById('initialLeagueSpace')?.remove();
     const liveTitle = wrap.querySelector('.llt-title');
     liveTitle.dataset.ko = leagueLiveRefreshFailed ? '리그 실황 · NRFA 리그 원' : '지금 진행 중 · NRFA 리그 원';
     liveTitle.dataset.en = leagueLiveRefreshFailed ? 'Live scores · NRFA League One' : 'Live Now · NRFA League One';
@@ -12265,6 +12273,9 @@
   function updateLeagueResultViews(matches, observations) {
     const pendingChanged = syncPendingLeagueResults(observations);
     liveEngine2Legacy=matches;
+    // Empty websocket redraws can arrive between /live and /structured.
+    // Only the combined result can confirm that there are no cards.
+    document.getElementById('initialLeagueSpace')?.remove();
     renderLeagueLiveTicker(liveEngine2Overlay(matches));
     if (pendingChanged && currentView === 'rounds') renderRoundsView();
     renderLinkedFixtureSummary(true);
