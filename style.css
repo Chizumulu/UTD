@@ -20287,6 +20287,12 @@ body:has(.share-toast.show) .coffee-fab-wrap.show,
   font-weight: 700; font-size: var(--fs-lg);
 }
 .cup-mymatch .cup-mymatch-list { margin-top: 0; }
+/* 구단 경기결과의 선발 명단은 버튼 아래 한 줄 전체를 사용합니다. */
+#teamResultsRmdList .rmd-cup-card .rmd-tv > .is-official-lineup {
+  grid-column: 1 / -1;
+  order: 6;
+  min-width: 0;
+}
 .team-results-filters, .club-comp-filter { display: flex; flex-wrap: wrap; gap: 6px; }
 .team-results-filters .round-mode-chip, .club-comp-filter .round-mode-chip { min-width: 52px; }
 .club-comp-filter { margin-bottom: 10px; }
