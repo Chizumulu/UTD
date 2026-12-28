@@ -1335,13 +1335,13 @@
   }
   // 올해 리그(leagueData)에 없는 컵대회 참가팀의 로고. 리그 팀은 leagueData의 logoSrc를 그대로 씁니다.
   const CUP_EXTRA_LOGO_SRC = {
-    'Chimbiya Stars': './logos/fa-chimbiya.webp',
-    'Toleza Farm FC': './logos/fa-toleza.webp',
-    'Liberty FC': './logos/fa-liberty.webp',
-    'Dedza Soccer Saints FC': './logos/fa-dedza.webp',
-    'Salima Sparrows FC': './logos/fa-salima.webp',
-    'FC Thondwe': './logos/fa-thondwe.webp',
-    'Rutrand FC': './logos/fa-rutrand.webp',
+    'Chimbiya Stars': './fa-chimbiya.webp',
+    'Toleza Farm FC': './fa-toleza.webp',
+    'Liberty FC': './fa-liberty.webp',
+    'Dedza Soccer Saints FC': './fa-dedza.webp',
+    'Salima Sparrows FC': './fa-salima.webp',
+    'FC Thondwe': './fa-thondwe.webp',
+    'Rutrand FC': './fa-rutrand.webp',
     'Chilobwe United FC': './칠롭웨.webp',
     'Embangweni United FC': './엠방웨니.png',
     'Changalume Barracks FC': './창갈루메.webp',
