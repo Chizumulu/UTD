@@ -2582,7 +2582,7 @@ try{
  }
 
  // Desktop home. Observe the public data without creating favorites, predictions or calendar entries.
- for(const [width,height,lang,theme] of [[1120,760,'ko','dark'],[1366,768,'en','light'],[1440,900,'ko','light']]){
+ for(const [width,height,lang,theme] of [[1100,900,'en','light'],[1120,760,'ko','dark'],[1200,800,'ko','light'],[1366,768,'en','light'],[1440,900,'ko','light']]){
   await run('PC home cards '+width+' '+lang+' '+theme,async()=>{
    const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce',colorScheme:theme,timezoneId:'Asia/Seoul'});
    await blockAnalytics(ctx);
@@ -2593,11 +2593,19 @@ try{
     await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
     await filled(p,'#mainMiniTableBody');await dismiss(p);
     await visible(p,'#desktopHomeCups .utd-cup-meta');
+    await visible(p,'#coffeeFabWrap.show');
     await p.evaluate(()=>document.fonts.ready);
     const geometry=await p.evaluate(()=>{
      const select=s=>[...document.querySelectorAll(s)];
      const cards=select('#desktopHomeCups .nmc-pc-item');
+     const support=document.getElementById('coffeeFabWrap').getBoundingClientRect();
      return {
+      supportGap:Math.floor(support.left-Math.max(...cards.map(n=>n.getBoundingClientRect().right))),
+      timeFits:cards.every(card=>{
+       const date=card.querySelector('.utd-cup-meta-text');
+       const bottom=card.querySelector('.utd-cup-details').getBoundingClientRect().top;
+       return date.scrollWidth<=date.clientWidth+1 && card.querySelector('.utd-cup-meta').getBoundingClientRect().bottom<=bottom+1;
+      }),
       fits:cards.map(c=>c.scrollHeight<=c.clientHeight+2 && c.scrollWidth<=c.clientWidth+2),
       boxes:cards.map(c=>[c.clientWidth,c.clientHeight,c.scrollHeight]),
       width:document.documentElement.scrollWidth,
@@ -2606,6 +2614,7 @@ try{
      };
     });
     assert.ok(geometry.fits.length&&geometry.fits.every(Boolean),JSON.stringify(geometry));
+    assert.ok(geometry.supportGap>=7&&geometry.timeFits,'support clearance or kickoff clipped '+JSON.stringify(geometry));
     assert.ok(geometry.width<=width+1,JSON.stringify(geometry));
     assert.ok(geometry.captions.every(s=>!/[0-9]{2}[./-][0-9]{2}/.test(s)));
     if(theme==='dark')assert.ok(geometry.badges.every(c=>c==='rgb(172, 209, 255)'),JSON.stringify(geometry.badges));

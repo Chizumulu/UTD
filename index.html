@@ -2047,7 +2047,12 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  :root[data-theme=dark] .utd-desktop-cups [data-cup=mmbelwaCup].nmc-pc-item{--cup-highlight:#75e3cc;--cup-tint:#193d3c}
  .utd-desktop-cups .nmc-pc-item:hover{box-shadow:inset 0 0 0 1px var(--cup-highlight)}
  .utd-desktop-cups .nmc-pc-item .nmc-pc-stage{color:var(--cup-highlight)}
- .utd-desktop-cups .nmc-pc-item .nmc-pc-next{border:0;justify-content:flex-start;gap:4px}
+ .utd-desktop-cups{container:cup-pair / inline-size}
+ .utd-desktop-cups .nmc-pc-item .nmc-pc-next{display:flex;border:0;justify-content:flex-start;gap:4px}
+ .utd-desktop-cups .nmc-pc-next .nmc-sep{display:none}
+ .utd-desktop-cups .nmc-pc-next .nmc-dday:not(.match-status){display:inline-block;white-space:nowrap;padding:2px 6px;font-size:11px;font-weight:750;line-height:1.2;color:#795000;background:#fff1d6;border-radius:15px}
+ :root[data-theme=dark] .utd-desktop-cups .nmc-pc-next .nmc-dday:not(.match-status){color:#ffda8b;background:#443527}
+ .utd-desktop-cups .utd-cup-meta-row:first-child .utd-cup-meta-text{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
  .utd-desktop-cups .nmc-pc-next :is(.nmc-opp,.nmc-main){color:var(--color-text-darkest);font-weight:750;letter-spacing:-.025em}
  .utd-desktop-cups .utd-cup-details{text-align:left;color:var(--cup-highlight)}
  .utd-desktop-cups .utd-cup-meta{align-content:start;gap:5px;font-size:13px}
@@ -2067,9 +2072,31 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  body.utd-wide-home #rankView>.home-matches-row .home-match-strip{gap:2px}
  body.utd-wide-home #rankView .home-match-badges :is(.home-match-ha,.home-match-comp){font-size:11px;padding-inline:3px}
  body.utd-wide-home #rankView .home-match-badges{gap:2px}
+}
+@media(min-width:1100px) and (max-width:1199px){
+ body.utd-wide-home #mainMiniTable :is(th,td){padding-inline:2px}
+ body.utd-wide-home #mainMiniTable td.team{font-size:13px;white-space:normal}
+}
+/* Use the remaining space after the fixed control and side gutters, not a device guess. */
+@container cup-pair (max-width:415px){
  .utd-desktop-cups .nmc-pc-item{padding-inline:8px;column-gap:5px}
  .utd-desktop-cups .nmc-pc-item .nmc-pc-head b{font-size:14px}
  .utd-desktop-cups .nmc-pc-item .nmc-pc-stage,.utd-desktop-cups .utd-cup-meta{font-size:12px}
+ .utd-desktop-cups .nmc-pc-item .nmc-pc-next{margin-top:3px;padding-top:3px}
+ .utd-desktop-cups .nmc-pc-next :is(.nmc-opp,.nmc-main){font-size:15px}
+ .utd-desktop-cups .utd-cup-meta{gap:3px}
+}
+@container cup-pair (max-width:350px){
+ .utd-desktop-cups .nmc-pc-item{padding:7px 6px;grid-template-columns:30px minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr);gap:2px 4px}
+ .utd-desktop-cups .nmc-pc-item .nmc-pc-head .nmc-logo{width:30px;height:30px}
+ .utd-desktop-cups .nmc-pc-item .nmc-pc-head b{font-size:13px;letter-spacing:-.03em}
+ .utd-desktop-cups .nmc-pc-item .nmc-pc-stage{letter-spacing:-.035em}
+ .utd-desktop-cups .nmc-pc-item .nmc-pc-next{line-height:1.2;gap:3px}
+ .utd-desktop-cups .nmc-pc-next :is(.nmc-opp,.nmc-main){font-size:14px}
+ .utd-desktop-cups .nmc-pc-next .nmc-dday:not(.match-status){padding-inline:4px}
+ .utd-desktop-cups .utd-cup-meta-row svg{display:none}
+ .utd-desktop-cups .utd-cup-meta-row{gap:3px;letter-spacing:-.025em}
+ .utd-desktop-cups .utd-cup-meta{padding-block:0}
 }
 @media(min-width:881px){
  #utdFanHome{
@@ -4747,7 +4774,12 @@ document.addEventListener('DOMContentLoaded',function(){
  if(rankBody)new MutationObserver(requestSize).observe(rankBody,{childList:true});
  function size(){
   resizeFrame=0;if(!active())return;fitHeadline();
-  const top=lower.getBoundingClientRect().top+window.scrollY;
+  const bounds=lower.getBoundingClientRect(),top=bounds.top+window.scrollY;
+  // Keep the full cup buttons clear of the fixed support control, including
+  // its caption. Existing outer gutters already provide this room on wide screens.
+  const support=$('coffeeFabWrap')?.getBoundingClientRect();
+  const clearance=(support?.width ? Math.max(0,Math.ceil(bounds.right-support.left+8)) : 0)+'px';
+  if(cards.style.paddingRight!==clearance)cards.style.paddingRight=clearance;
   // Viewport budget; retain usable content if the live/expanded hero needs
   // additional room or the window is unusually short. Never lock page scrolling.
   const min=innerHeight<=800?294:340;
@@ -4777,7 +4809,7 @@ document.addEventListener('DOMContentLoaded',function(){
  new MutationObserver(sync).observe(rank,{attributes:true,attributeFilter:['style']});
  new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
  const resize=new ResizeObserver(requestSize);
- for(const e of [$('nmHero'),$('leagueLiveTicker'),$('pendingLeagueResults'),rank.querySelector(':scope > .home-matches-row'),promo,news,mini,rankTable])if(e)resize.observe(e);
+ for(const e of [$('nmHero'),$('leagueLiveTicker'),$('pendingLeagueResults'),rank.querySelector(':scope > .home-matches-row'),promo,news,mini,rankTable,$('coffeeFabWrap')])if(e)resize.observe(e);
  mq.addEventListener?.('change',sync);reduced.addEventListener?.('change',schedule);
  window.addEventListener('resize',requestSize);window.addEventListener('focus',sync);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else sync();});
