@@ -28,7 +28,7 @@ function startTicker(times) {
       const res=await fetch(check.url,{signal:controller.signal});
       const data=res.ok?await res.json():null;
       if(!Array.isArray(data?.matches))check.failed=true;
-      else if(!data.matches.length)check.empty=true;
+      // An empty live response can still be enriched by the structured feed.
       return {res,data};
     }catch(error){
       check.failed=true;
@@ -36,8 +36,7 @@ function startTicker(times) {
     }finally{
       clearTimeout(timer);
       const space=document.getElementById('initialLeagueSpace');
-      if(check.empty)space?.remove();
-      else if(check.failed)space?.querySelector('.llt-scroller')?.remove();
+      if(check.failed)space?.querySelector('.llt-scroller')?.remove();
     }
   })();
   window.__utdInitialLeague=check;
@@ -47,7 +46,7 @@ function startTicker(times) {
 // including wraps, font metrics and compact rows. Skip out-of-window result polling.
 function reserveTicker() {
   const check=window.__utdInitialLeague;
-  if(!check||check.empty||location.hash)return;
+  if(!check||location.hash)return;
   const count=check.failed?0:check.count;
   const space=document.createElement('div');
   space.className='league-live-ticker';

@@ -214,8 +214,25 @@ async function checkTicker(base,side,profile,now,rows,empty=false){
    assert.equal(await p.locator('#leagueLiveTicker').isVisible(),false);
    await p.screenshot({path:join(out,'ticker-'+name+'-pending.png'),animations:'disabled'});
   }
-  release();
-  await p.waitForFunction(()=>document.getElementById('leagueLiveRefreshStatus')?.textContent);
+  // A supplemental request follows the initial GET even if it reported no games.
+  // A redraw between the two must not collapse the reserved rows.
+  if(empty){
+   const supplemental= p.waitForRequest(r=>new URL(r.url()).pathname==='/v1/structured',{timeout:8000});
+   let finish;
+   const hold=new Promise(resolve=>finish=resolve);
+   await p.route('https://api.chizumulu.net/v1/structured**',async route=>{
+    await hold;
+    await route.fulfill({headers:{'access-control-allow-origin':'*'},json:{items:[]}});
+   });
+   release();
+   try{
+    await supplemental;
+    await p.evaluate(()=>renderLeagueLiveTicker([]));
+    assert.equal(await rankTop(),start,'empty interim redraw collapsed the ticker');
+    assert.equal(await pending.count(),1);
+   }finally{finish();}
+  }else release();
+  await p.waitForFunction(()=>!document.getElementById('initialLeagueSpace')&&document.getElementById('leagueLiveRefreshStatus')?.textContent);
   assert.equal(requests,1,'duplicate live check');
   assert.equal(await pending.count(),0);
   assert.equal(await p.locator('#leagueLiveTicker .llt-card').count(),empty?0:rows.length);
