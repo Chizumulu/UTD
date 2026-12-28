@@ -413,7 +413,10 @@ try {
       if(result.starters.length){
         assert.equal(new Set(result.starters).size,11);
         assert.ok(!result.reduced.includes(result.removed));
-        if(!result.official)assert.match(result.html,/최근 경기 가중 예측/);
+        if(!result.official){
+          assert.match(result.html,/예상 라인업/);
+          assert.ok(result.html.includes('최근 '+result.dates.length+'경기 기준'),'must show the actual number of recent matches used');
+        }
       }
       for(const width of [390,1440]){
         await page.setViewportSize({width,height:900});

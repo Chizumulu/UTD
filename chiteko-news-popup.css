@@ -113,6 +113,21 @@
  .ctn-header-actions:has(.ctn-dismiss-options),.ctn-dismiss-options{gap:4px}
  .ctn-dialog .ctn-header-actions:has(.ctn-dismiss-options) button{font-size:12px;min-height:36px;padding:7px 6px}
 }
+/* One quiet action group and a distinct close target on phones. */
+@media(max-width:700px){
+ .ctn-dialog .ctn-header:has(.ctn-dismiss-options){gap:6px;padding:12px 14px;flex-wrap:wrap}
+ .ctn-dialog .ctn-header:has(.ctn-dismiss-options) .ctn-intro{display:none}
+ .ctn-dialog .ctn-header:has(.ctn-dismiss-options) .ctn-brand-title{font-size:20px;margin:2px 0;white-space:nowrap}
+ .ctn-dialog .ctn-header-actions:has(.ctn-dismiss-options){gap:5px}
+ .ctn-dialog .ctn-dismiss-options{background:var(--ctn-soft);border-radius:12px;gap:0}
+ .ctn-dialog .ctn-header-actions:has(.ctn-dismiss-options) button{min-height:42px;padding:0 9px;font-size:0;background:none}
+ .ctn-dialog .ctn-header-actions .ctn-snooze::after{content:attr(data-compact);font-size:12px;font-weight:600}
+ .ctn-dialog .ctn-snooze+.ctn-snooze{position:relative}
+ .ctn-dialog .ctn-snooze+.ctn-snooze::before{content:"";position:absolute;left:0;top:34%;bottom:34%;border-left:1px solid var(--ctn-line)}
+ .ctn-dialog .ctn-header-actions:has(.ctn-dismiss-options) .ctn-close{width:42px;padding:0;color:var(--ctn-text)}
+ .ctn-dialog .ctn-header-actions:has(.ctn-dismiss-options) .ctn-close::after{content:"×";font:500 25px/1 sans-serif}
+ .ctn-dialog .ctn-header-actions:has(.ctn-dismiss-options) button:active{background:var(--ctn-line)}
+}
 .ctn-search-more[hidden]{display:none}
 .ctn-grid>.ctn-matchday{grid-column:1/-1}
 

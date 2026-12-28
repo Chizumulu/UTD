@@ -87,6 +87,9 @@
   // ===== 인라인 SVG 아이콘 (이모지 대체) =====
   // 24px viewBox, 선 스타일, currentColor — 사이드바 아이콘과 같은 규격입니다. 크기/색은 CSS(.ic)와 부모 글자 크기·색을 따라갑니다.
   const SVG_ICONS = {
+    goal: '<path d="M2.5 18V6.5a1 1 0 0 1 1-1h17a1 1 0 0 1 1 1V18M6 9h12v3M6 9v6h4M10 9v6M6 12h8"/><circle cx="16.5" cy="16.5" r="3.3"/>',
+    pin: '<path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.4"/>',
+    paper: '<path d="M3 4h14v14a2 2 0 0 0 4 0V8h-4M3 4v14a2 2 0 0 0 2 2h14M7 8h6M7 12h6M7 16h3"/>',
     ball: '<circle cx="12" cy="12" r="9"/><path d="M12 7.8l3.8 2.8-1.45 4.5h-4.7L8.2 10.6z"/><path d="M12 3.2v4.6M15.8 10.6l4.4-1.4M14.35 15.1l2.7 3.7M9.65 15.1l-2.7 3.7M8.2 10.6L3.8 9.2"/>',
     flame: '<path d="M12 3c.6 3.4 5 5.6 5 10.2A5 5 0 0 1 7 13.2c0-1.9.9-3.1 2-4 .2 1.3.9 2.1 1.9 2.4C10.6 8.6 10.9 5.6 12 3z"/>',
     shield: '<path d="M12 3l7 3v5.5c0 4.4-2.9 7.7-7 9.5-4.1-1.8-7-5.1-7-9.5V6z"/>',
@@ -443,6 +446,64 @@
     if (searchTrigger) input.focus({ preventScroll: true });
   }
 
+  const moreFeatureIcons = {
+    fixtures:'calendar', calendar:'calendar', archive:'calendar', standings:'trophy', leagueInfo:'trophy',
+    faCup:'trophy', mmbelwaCup:'trophy', cup:'trophy', predict:'trend-up', analysis:'trend-up', stats:'trend-up',
+    teamCompare:'swap', players:'user', scorers:'goal', assists:'ball', 'attack-defense':'shield', scenarios:'target',
+    venues:'pin', travel:'plane', report:'paper', news:'paper', squad:'shield'
+  };
+  function moreFeatureIcon(key) {
+    return svgIcon(moreFeatureIcons[key] || 'ball');
+  }
+
+  // Use the same identifiers as the match centre. A moved fixture has one destination.
+  function moreFixtureEntries() {
+    const entries = new Map();
+    const today = kstDateKey(Date.now());
+    function add(m, path, comp, round, icon) {
+      if (!path || entries.has(path) || m.cancelled || m.canceled) return;
+      const {homeEn, awayEn, kickoffDate: date, kickoffTime: time} = m;
+      if (!homeEn || !awayEn) return;
+      const home = m.homeKo || homeEn, away = m.awayKo || awayEn;
+      const ms = date && time ? kickoffUTCMillis(date, time) : null;
+      const day = ms != null && isKorean ? kstDateKey(ms) : date;
+      const clock = ms != null && isKorean
+        ? new Date(ms + KST_OFFSET_MS).toISOString().slice(11,16) + ' KST'
+        : time ? time + ' CAT' : '';
+      const score = Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore);
+      const done = score || !!m.winnerSide;
+      const state = m.postponed && !done ? (isKorean ? '연기' : 'Postponed')
+        : !day ? (isKorean ? '날짜 미정' : 'Date TBD')
+        : [day, !done && clock].filter(Boolean).join(' ');
+      const versus = score ? ' ' + m.homeScore + '–' + m.awayScore + ' ' : ' vs ';
+      const title = (a,b) => a.replace(/\s+FC$/i,'') + versus + b.replace(/\s+FC$/i,'');
+      const names = [title(home,away), title(homeEn,awayEn), home, away, homeEn, awayEn,
+        comp, round, day, day?.slice(5), date, time];
+      const group = !m.postponed && day === today ? 0 : !m.postponed && !done && day > today ? 1 : done ? 2 : 3;
+      entries.set(path, {
+        key:'fixture:'+path, names:names.filter(Boolean), icon,
+        detail:[comp,round,state].filter(Boolean).join(' · '),
+        group, sortDate: (group === 2 ? -1 : 1) * (ms ?? (Date.parse(day) || 0)),
+        open: () => window.UTDOpenContentLink('#/'+path)
+      });
+    }
+    for (const cup of getCups()) for (const round of cup.rounds || []) {
+      for (const m of round.matches || []) {
+        if (!m || !chitekoConfirmedCupSide(m.home) || !chitekoConfirmedCupSide(m.away)) continue;
+        add({...m, homeEn:m.home, awayEn:m.away, kickoffDate:m.date,
+          kickoffTime:mmbelwaDisplayKickoff(cup.id,m), winnerSide:cupWinnerSide(m)},
+          cupMatchCenterPath(cup,round,m), nmcCupName(cup), isKorean ? round.labelKo : round.labelEn, 'cup');
+      }
+    }
+    for (const rk of allRoundKeysIncludingScheduled()) for (const m of buildRoundMatches(rk)) {
+      if (m.isBye || m.movedToWeek || !m.fixtureId) continue;
+      const week = rk.replace(/^round/,'');
+      add(m, leagueFixturePath(m.homeEn,m.awayEn,m.fixtureId), isKorean ? '리그' : 'League',
+        isKorean ? week+'주차' : 'Week '+week, 'fixtures');
+    }
+    return [...entries.values()].sort((a,b) => a.group-b.group || a.sortDate-b.sortDate);
+  }
+
   function renderMoreSearch() {
     const input = document.getElementById('moreSearchInput');
     const results = document.getElementById('moreSearchResults');
@@ -517,13 +578,15 @@
       scorerNamesByKey.get(key)?.push(alias);
     }
     entries.push(...moreSearchFeatures(club));
+    if (query || moreSearchRecent.some(key => key.startsWith('fixture:'))) entries.push(...moreFixtureEntries());
 
     let matches = query ? entries.flatMap(entry => {
+      const offset = entry.key.startsWith('fixture:') ? 4 : 0;
       const names = entry.names.map(normalizeRoundSearch);
-      if (names.includes(query)) return [{ entry, rank: 0 }];
-      if (names.some(name => name.startsWith(query))) return [{ entry, rank: 1 }];
-      if (names.some(name => name.includes(query))) return [{ entry, rank: 2 }];
-      return terms.every(term => names.some(name => name.includes(term))) ? [{ entry, rank: 3 }] : [];
+      if (names.includes(query)) return [{ entry, rank: offset }];
+      if (names.some(name => name.startsWith(query))) return [{ entry, rank: offset + 1 }];
+      if (names.some(name => name.includes(query))) return [{ entry, rank: offset + 2 }];
+      return terms.every(term => names.some(name => name.includes(term))) ? [{ entry, rank: offset + 3 }] : [];
     }).sort((a, b) => a.rank - b.rank).map(({ entry }) => entry)
       : moreSearchRecent.map(key => entries.find(entry => entry.key === key)).filter(Boolean);
     if (!query) {
@@ -535,7 +598,7 @@
     }
     const displayName = entry => entry.names[isKorean ? 0 : 1] || entry.names.find(Boolean);
     const initialQuery = input.value.normalize('NFC').replace(/\s+/g, '');
-    const candidates = !query ? [] : matches.length ? matches : entries.filter(entry => entry.names.some(name =>
+    const candidates = !query || matches.length ? [] : entries.filter(entry => !entry.key.startsWith('fixture:') && entry.names.some(name =>
       matchesSearchInitials(name, initialQuery) || matchesSearchTypo(normalizeRoundSearch(name), query)));
     const suggestions = [...new Set(candidates.map(displayName))]
       .filter(name => name && normalizeRoundSearch(name) !== query).slice(0, 5);
@@ -550,7 +613,7 @@
     status.textContent = matches.length
       ? (isKorean ? `검색 결과 ${matches.length}개` : `Results: ${matches.length}`)
       : suggestions.length ? (isKorean ? '추천 검색어를 선택해 보세요.' : 'Try a suggested search.')
-      : (isKorean ? '일치하는 팀, 선수 또는 기능이 없습니다.' : 'No matching teams, players or features.');
+      : (isKorean ? '검색 결과가 없어요.' : 'No matching teams, players or features.');
     results.hidden = !matches.length;
     matches.forEach(entry => {
       const button = document.createElement('button');
@@ -559,7 +622,11 @@
       const avatar = document.createElement('span');
       avatar.className = 'more-search-avatar';
       avatar.setAttribute('aria-hidden', 'true');
-      if (entry.image) {
+      if (entry.icon || entry.key.startsWith('feature:')) {
+        const key = entry.icon || entry.key.slice(8);
+        avatar.dataset.icon = key;
+        avatar.innerHTML = moreFeatureIcon(key);
+      } else if (entry.image) {
         const img = document.createElement('img');
         img.src = entry.image;
         img.alt = '';
@@ -626,7 +693,7 @@
     return features.map(([id, names, view, openSection]) => ({
       key: 'feature:' + id,
       names,
-      detail: isKorean ? '기능 바로가기' : 'Feature shortcut',
+      detail: isKorean ? '바로가기' : 'Feature shortcut',
       open: () => {
         showView(view);
         window.scrollTo(0, 0);
@@ -5085,7 +5152,7 @@
     // 모바일은 짧은 이름(첫 단어), PC·태블릿(>600px)은 정식 이름을 CSS로 골라 보여줍니다.
     const nmNameHtml = (full) => `<span class="nm-short">${String(full).split(' ')[0]}</span><span class="nm-full">${full}</span>`;
     const nmEscAttr = (h) => h.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const kickoffTxt = formatKickoff(nmx);
+    const kickoffTxt = formatKickoff(nmx).replace(/(\d{2}:\d{2}) (KST|CAT)\b/g, '$1\u00a0$2');
     const nextMatchHomeEn = nmx.homeAway === 'H' ? t.nameEn : nmx.oppEn;
     const nextMatchVenue = isCupNext
       ? { nameKo: nmx.venueKo, nameEn: nmx.venueEn }
@@ -5173,13 +5240,13 @@
         ${weatherHtml}
         <div class="nms-impact" id="nmsImpact" hidden></div>
         <span class="nms-action-group">
-          <button class="nms-action-btn" onclick="downloadNextMatchICS()" aria-label="Add to calendar" title="${isKorean ? '캘린더에 추가' : 'Add to calendar'}">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 9H21M7 3V5M17 3V5M6.2 5H17.8C19 5 20 6 20 7.2V18.8C20 20 19 21 17.8 21H6.2C5 21 4 20 4 18.8V7.2C4 6 5 5 6.2 5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <button class="nms-action-btn" onclick="downloadNextMatchICS()" aria-label="${isKorean ? '이 경기만 캘린더에 추가' : 'Add to calendar'}" title="${isKorean ? '이 경기만 캘린더에 추가' : 'Add to calendar'}">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 9H21M7 3V5M17 3V5M6.2 5H17.8C19 5 20 6 20 7.2V18.8C20 20 19 21 17.8 21H6.2C5 21 4 20 4 18.8V7.2C4 6 5 5 6.2 5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 12v6m-3-3h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           </button>
           <button type="button" class="nms-action-btn" onclick="openLeagueCalendarSubscription()" aria-haspopup="dialog" aria-label="${isKorean ? '리그 일정 캘린더' : 'League fixtures calendar'}" title="${isKorean ? '리그 일정 캘린더' : 'League fixtures calendar'}">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 9H21M7 3V5M17 3V5M6.2 5H17.8C19 5 20 6 20 7.2V18.8C20 20 19 21 17.8 21H6.2C5 21 4 20 4 18.8V7.2C4 6 5 5 6.2 5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 13H16M8 17H13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           </button>
-          <button class="nms-action-btn" onclick="shareNextMatch()" aria-label="Share" title="${isKorean ? '공유하기' : 'Share'}">
+          <button class="nms-action-btn" onclick="shareNextMatch()" aria-label="${isKorean ? '경기 공유' : 'Share'}" title="${isKorean ? '공유하기' : 'Share'}">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.6 13.5L15.4 17.5M15.4 6.5L8.6 10.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="18" cy="5" r="2.4" stroke="currentColor" stroke-width="1.6"/><circle cx="6" cy="12" r="2.4" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="19" r="2.4" stroke="currentColor" stroke-width="1.6"/></svg>
           </button>
         </span>
@@ -6012,6 +6079,7 @@
     const input = document.getElementById('calendarSubscriptionUrl');
     const status = document.getElementById('calendarSubscriptionMessage');
     input.value = '';
+    dialog.querySelector('details').open = !matchMedia('(max-width:880px)').matches;
     status.textContent = '';
     try {
       const url = new URL('/calendar/chizumulu.ics', window.UTD_PUSH_API_URL);
@@ -6039,6 +6107,7 @@
       await navigator.clipboard.writeText(input.value);
       status.textContent = isKorean ? '구독 주소를 복사했어요.' : 'Subscription URL copied.';
     } catch (error) {
+      input.closest('details').open = true;
       input.focus();
       input.select();
       status.textContent = isKorean ? '선택한 주소를 직접 복사해 주세요.' : 'Copy the selected URL.';
@@ -6894,7 +6963,7 @@
           const ratio = model.scen.W / model.base;
           if (ratio >= 1.5) {
             const opponent = fx ? tName(fx.oppEn, fx.oppKo) : '';
-            if (opponent) note = isKorean ? `리그 ${opponent}전 승리 시 우승 확률 ${ratio.toFixed(1)}배` : `League win vs ${opponent} · ${ratio.toFixed(1)}× title chance`;
+            if (opponent) note = isKorean ? `${opponent}전에서 이기면 우승 확률 ${leagueProbabilityText(model.scen.W,true)}` : `League win vs ${opponent} · ${ratio.toFixed(1)}× title chance`;
           }
         }
         if (!note && typeof mn.title.wins === 'number' && mn.title.wins > 0) {
@@ -7149,7 +7218,7 @@
   }
 
   // ===== 메인: 다음 경기 미리보기 카드 =====
-  // 예상 라인업(직전 경기 선발 기준) · 키 플레이어(우리 팀 + 상대 경계 대상) ·
+  // 예상 라인업(직전 경기 선발 기준) · 키 플레이어(우리 팀 + 상대 팀 주목할 선수) ·
   // 앞으로 5경기 체감 난이도(FDR) 막대를 한 카드로 묶어 메인 화면에 요약합니다.
   // 새로 입력할 데이터는 없고, matchLineups / squadPlayerStats / topScorersData /
   // computeKeyPlayerImpactCandidates() / computeFixtureDifficulty()에서 자동으로 계산됩니다.
@@ -7322,14 +7391,14 @@
     }
 
     const note = isKorean
-      ? `리그·컵 최근 선발 기록 ${recent.length}경기 기준. 숫자는 선발 횟수이며 확인된 부상은 반영, 징계는 미반영입니다.`
+      ? `선수 이름 아래 숫자는 최근 리그·컵 ${recent.length}경기에서 선발로 뛴 횟수예요. 부상이 확인된 선수는 제외했어요. 징계 여부는 반영하지 않았어요.`
       : `Based on ${recent.length} recorded league/cup XIs. Numbers show starts; confirmed injuries are included, suspensions are not.`;
     const updatedAt = official && (official.updatedAt || official.updatedAtLabel)
       ? String(official.updatedAtLabel || official.updatedAt)
       : '';
     const officialSub = official
       ? (updatedAt ? `${last.formation || ''} · ${updatedAt}` : (last.formation || (isKorean ? '공식 발표' : 'Official')))
-      : `${last.formation || ''} · ${predicted.fallback ? (isKorean ? '최근 실제 선발 참고' : 'Last recorded XI') : (isKorean ? '최근 경기 가중 예측' : 'Recent-match weighted XI')}`;
+      : `${last.formation || ''} · ${predicted.fallback ? (isKorean ? '직전 선발 명단 기준' : 'Last recorded XI') : (isKorean ? '최근 '+recent.length+'경기 기준' : 'Recent-match weighted XI')}`;
     return `
       <div class="nmp-sec${official ? ' is-official-lineup' : ''}">
         <div class="nmp-sec-title">
@@ -7339,7 +7408,7 @@
         </div>
         ${body}
         ${official ? announcedBenchHtml(official) : ''}
-        <div class="nmp-note">${showCnt ? note + ' ' + (isKorean ? '최근 기준: ' : 'Latest basis: ') + escapeHtml((isKorean ? predicted.anchor.labelKo : predicted.anchor.labelEn) + ' · ' + predicted.anchor.date) : ''}</div>
+        <div class="nmp-note">${showCnt ? note + ' ' + (isKorean ? '마지막 경기 · ' : 'Latest basis: ') + escapeHtml((isKorean ? predicted.anchor.labelKo : predicted.anchor.labelEn) + ' · ' + predicted.anchor.date) : ''}</div>
       </div>`;
   }
 
@@ -7388,8 +7457,8 @@
         mine.push(nmpPlayerCardHtml({
           cls: 'lineup-squad-link', attrs: `data-player-number="${imp.number}"`, photoSrc: imp.photoSrc,
           name: isKorean ? imp.nameKo : (imp.nameEn || imp.nameKo),
-          tag: isKorean ? '출전 영향력 1위' : 'Most impactful',
-          sub: isKorean ? `선발 ${w} · 결장 ${wo} 승점/경기` : `Starts ${w} · Absent ${wo} pts/gm`,
+          tag: isKorean ? '경기당 승점 차이' : 'Most impactful',
+          sub: isKorean ? `선발 시 ${w}점 · 결장 시 ${wo}점` : `Starts ${w} · Absent ${wo} pts/gm`,
           value: `+${imp.impactScore.toFixed(1)}`
         }));
       }
@@ -7405,10 +7474,9 @@
         name: isKorean ? p.nameKo : p.nameEn, tag: isKorean ? '경계 대상' : 'Watch out',
         value: `${p.goals}<small>${isKorean ? '골' : ' G'}</small>`
       }));
-      const emptyTxt = isKorean ? '상대 득점 기록이 아직 없어요' : 'No scoring record for this opponent yet';
-      oppHtml = `
-        <div class="nmp-kp-group-title">${isKorean ? '상대 경계 대상' : 'Opponent to watch'}</div>
-        <div class="nmp-kp-list">${cards.join('') || `<div class="nmp-empty">${emptyTxt}</div>`}</div>`;
+      if (cards.length) oppHtml = `
+        <div class="nmp-kp-group-title">${isKorean ? '상대 팀 주목할 선수' : 'Opponent to watch'}</div>
+        <div class="nmp-kp-list">${cards.join('')}</div>`;
     }
 
     if (!mine.length && !oppHtml) return '';
@@ -7449,12 +7517,12 @@
       ? `앞으로 ${fx.length}경기 평균 ${avg.toFixed(1)} · ${fdrTierLabel(avgTier)}`
       : `Next ${fx.length}: avg ${avg.toFixed(1)} · ${fdrTierLabel(avgTier)}`;
     const note = isKorean
-      ? '상대 순위·최근 폼·홈/원정으로 계산한 체감 난이도예요 (1 쉬움 ~ 5 어려움).'
+      ? '상대 순위와 최근 성적, 홈·원정을 반영했어요. 5에 가까울수록 어려워요. 평균은 반올림 전 점수로 계산해요.'
       : 'Perceived difficulty from opponent rank, form and venue (1 easy – 5 hard).';
     return `
       <div class="nmp-sec">
         <div class="nmp-sec-title">
-          <span>${isKorean ? '남은 일정 난이도' : 'Upcoming Difficulty'}</span>
+          <span>${isKorean ? '남은 리그 일정' : 'Upcoming Difficulty'}</span>
           <span class="nmp-sec-sub nmp-fdr-avg is-${avgTier}">${summary}</span>
         </div>
         <div class="nmp-fdr">${rowsHtml}</div>
@@ -7799,7 +7867,7 @@
       <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${nmcMobileCupNameHtml(cup)}</span></div>
       <div class="nmc-body">
         <p class="nmc-stage" title="${esc(info.stage)}">${esc(info.stage.replace(/^(?:예선|Qual\.) · /, '').replace(/^Round (\d+)$/i, 'R$1'))}</p>
-        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}">${esc(info.drawPending && cupState === 'date-pending' ? (ko ? '진출 확정' : 'Through') : nmcFixtureLabel(cup, cupState, info.opp && !info.pendingOpp && !info.drawPending))}</span>
+        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}${info.drawPending && cupState === 'date-pending' ? ' is-through' : ''}">${esc(info.drawPending && cupState === 'date-pending' ? (ko ? '진출 확정' : 'Through') : nmcFixtureLabel(cup, cupState, info.opp && !info.pendingOpp && !info.drawPending))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}
         <div class="nmc-next nmc-next-fixture"><b>${nextInner}</b></div>
       </div>
@@ -7987,7 +8055,7 @@
       <div class="nmc-head" title="${esc(ko ? cup.nameKo : cup.nameEn)}">${logoHtml}<span class="nmc-tag">${nmcMobileCupNameHtml(cup)}</span></div>
       <div class="nmc-body">
         <p class="nmc-stage">${stageHtml}</p>
-        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}">${esc(undatedNext?.m.drawPending && cupState === 'date-pending' ? (ko ? '진출 확정' : 'Through') : nmcFixtureLabel(cup, cupState, opponent && !pendingOpponentHtml && !undatedNext?.m.drawPending))}</span>
+        <span class="nmc-state nmc-state-mobile nmc-state-${esc(cupState)}${undatedNext?.m.drawPending && cupState === 'date-pending' ? ' is-through' : ''}">${esc(undatedNext?.m.drawPending && cupState === 'date-pending' ? (ko ? '진출 확정' : 'Through') : nmcFixtureLabel(cup, cupState, opponent && !pendingOpponentHtml && !undatedNext?.m.drawPending))}</span>
         ${matchStatusBadge(cupState, 'nmc-state nmc-state-desktop', ko)}${stageSubLine ? `<p class="nmc-stage-sub">${esc(stageSubLine)}</p>` : ''}
         <div class="nmc-next${opponent ? ' nmc-next-fixture' : ''}"><b>${pendingOpponentHtml || (opponent ? `<span class="nmc-vs">vs</span> ${opponentHtml}` : esc(nextMain))}</b>${nextSub ? `<small>${esc(nextSub)}</small>` : ''}</div>
       </div>
