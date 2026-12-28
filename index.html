@@ -36,8 +36,8 @@
   window.ASSET_VERSIONS = {
     style: '096',
     data: '035',
-    app: '114',
-    chitekoNews: '077',
+    app: '116',
+    chitekoNews: '078',
     report: '004',
     archive: '200',
     predictWorker: '220',
@@ -1873,6 +1873,102 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
 #leagueInfoView :is(button,a):focus-visible{outline:2px solid var(--color-brand-text,var(--color-navy));outline-offset:2px}
 @media(max-width:480px){#leagueInfoView .li-hero{padding:16px;gap:12px}#leagueInfoView .li-hero img{height:60px;width:60px}#leagueInfoView .li-hero p{font-size:12px}#leagueInfoView .li-card{padding:13px}#leagueInfoView .li-stat-grid{gap:5px}#leagueInfoView .li-tabs button{padding:10px 9px}#leagueInfoView .li-club-grid{grid-template-columns:minmax(0,1fr)}#leagueInfoView .li-tier{gap:8px;padding:10px}#leagueInfoView .li-sponsor{padding:11px;gap:8px}#leagueInfoView .li-sponsor h3{font-size:15px}#leagueInfoView .li-cup-grid,#leagueInfoView .li-rule-grid{gap:6px}#leagueInfoView .li-cup-grid>div,#leagueInfoView .li-rule-grid>div{padding:10px}}
 </style>
+<style id="utdMobileHomeTools">
+/* Scope the approved phone treatments to the header, tools and More sheet. */
+#calendarSubscriptionDialog .cal-mobile-intro,#calendarSubscriptionDialog details>summary{display:none}
+@media(max-width:880px){
+ #utdEditorialHeader .ue-language{font-size:0}
+ #utdEditorialHeader .ue-language::before{
+  content:"";width:20px;height:20px;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75'%3E%3Ccircle cx='12' cy='12' r='9.4'/%3E%3Cellipse cx='12' cy='12' rx='4.2' ry='9.4'/%3E%3Cpath d='M2.6 12h18.8'/%3E%3C/svg%3E") center/contain no-repeat
+ }
+ #utdEditorialHeader .ue-count:not([hidden]){
+  position:relative;transform:translateY(-6px);border-radius:10px;line-height:1.15;
+  color:white;background:#1765d6;box-shadow:0 0 0 3px #1765d6,0 0 0 5px var(--ux-surface);pointer-events:none
+ }
+ #moreSheetModal.pe-ready .pe-tabs button{min-height:38px}
+ #moreSheetModal.pe-ready .pe-tabs [aria-selected=true]{color:var(--ux-blue);border-color:var(--ux-blue)}
+ #moreSheetModal.pe-ready .pe-scroll{scrollbar-width:thin}
+ #moreSheetModal.pe-ready .pe-section-title{font-size:14px;color:var(--ux-ink);letter-spacing:-.025em}
+ #moreSheetModal.pe-ready .more-search-avatar[data-icon],
+ #moreSheetModal.pe-ready .more-sheet-list .more-sheet-ico{
+  --accent:var(--ux-blue);box-sizing:border-box;display:inline-grid;place-items:center;
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,var(--ux-surface));border:0;border-radius:11px
+ }
+ #moreSheetModal.pe-ready .more-sheet-list .more-sheet-ico{width:34px;height:34px;padding:7px}
+ #moreSheetModal.pe-ready .more-sheet-list .more-sheet-item{font-size:12px;font-weight:600;color:var(--ux-ink);gap:6px;letter-spacing:-.02em;word-break:keep-all}
+ #moreSheetModal.pe-ready .more-sheet-list .more-sheet-item.is-active{color:var(--ux-blue)}
+ #moreSheetModal.pe-ready:not(.pe-query) #moreSearchResults .more-sheet-item{
+  gap:6px;min-height:78px;border-radius:15px;padding:9px 4px;color:var(--ux-ink);
+  background:var(--ux-soft);font-size:12px;font-weight:650;letter-spacing:-.02em
+ }
+ #moreSheetModal.pe-ready:not(.pe-query) .more-search-avatar[data-icon]{width:32px;height:32px;flex-basis:32px}
+ #moreSheetModal.pe-ready .more-search-avatar .ic{width:21px;height:21px}
+ #moreSheetModal.pe-ready :is([data-view="scorers"] .more-sheet-ico,[data-icon="scorers"],[data-icon="cup"],[data-icon="faCup"],[data-icon="mmbelwaCup"],[data-coffee-link] .more-sheet-ico){--accent:#ba6607}
+ #moreSheetModal.pe-ready :is([data-view="venues"] .more-sheet-ico,[data-icon="venues"],[data-view="squad"] .more-sheet-ico,[data-icon="squad"],[data-icon="players"],[data-icon="fixtures"]){--accent:#008373}
+ #moreSheetModal.pe-ready :is([data-view="report"] .more-sheet-ico,[data-view="teamCompare"] .more-sheet-ico,[data-icon="teamCompare"],[data-icon="news"],[data-icon="report"]){--accent:#7950cb}
+ :root[data-theme=dark] #moreSheetModal.pe-ready :is(.more-search-avatar[data-icon],.more-sheet-list .more-sheet-ico){color:color-mix(in srgb,var(--accent) 55%,white)}
+ #moreSheetModal.pe-ready :is(.more-sheet-item,.pe-tabs button):active{background:var(--ux-tint)}
+ #moreSheetModal.pe-ready .more-search-field{border-radius:14px}
+ #moreSheetModal.pe-ready .more-search-field input::-webkit-search-cancel-button{appearance:none}
+ #moreSheetModal.pe-ready .more-sheet-settings .side-controls button.theme-toggle-btn{min-height:44px}
+
+ #calendarSubscriptionDialog[open]{
+  position:fixed;inset:auto 0 0;margin:0 auto;box-sizing:border-box;width:100%;max-width:560px;
+  max-height:92vh;max-height:92dvh;padding:28px 20px max(20px,env(safe-area-inset-bottom));
+  overflow-y:auto;overscroll-behavior:contain;border:none;border-radius:24px 24px 0 0;
+  background:var(--ux-surface);color:var(--ux-ink);text-align:start;word-break:keep-all;overflow-wrap:anywhere
+ }
+ #calendarSubscriptionDialog[open]::before{content:"";position:absolute;top:9px;left:calc(50% - 18px);width:36px;height:4px;border-radius:8px;background:var(--ux-rule)}
+ #calendarSubscriptionDialog h2{padding-right:40px;font-size:21px;line-height:1.4;margin-bottom:8px;letter-spacing:-.04em}
+ #calendarSubscriptionDialog p{font-size:14px;color:var(--ux-muted);line-height:1.55}
+ #calendarSubscriptionDialog .cal-mobile-intro{display:block}
+ #calendarSubscriptionDialog details{margin-top:14px}
+ #calendarSubscriptionDialog details>summary{
+  display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;
+  list-style:none;font-size:14px;font-weight:600;color:var(--ux-blue)
+ }
+ #calendarSubscriptionDialog summary::-webkit-details-marker{display:none}
+ #calendarSubscriptionDialog summary::after{content:"";width:7px;height:7px;margin-inline:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+ #calendarSubscriptionDialog details[open] summary::after{transform:rotate(225deg)}
+ #calendarSubscriptionDialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--ux-muted)}
+ #calendarSubscriptionDialog input{font:inherit;font-size:16px;border:0;background:var(--ux-soft);color:var(--ux-ink);border-radius:12px;padding:12px}
+ #calendarSubscriptionDialog #calendarSubscriptionMessage:not(:empty){margin-top:10px;color:var(--ux-blue);font-weight:600}
+ #calendarSubscriptionDialog .match-alert-confirm-actions{display:grid;grid-template-columns:1fr 1fr;margin-top:12px;gap:8px}
+ #calendarSubscriptionDialog .match-alert-confirm-actions button{
+  border:none;border-radius:14px;background:var(--ux-soft);color:var(--ux-ink);font-size:14px;
+  font-weight:650;min-height:48px;line-height:1.4;cursor:pointer;padding:10px 6px
+ }
+ #calendarSubscriptionDialog .match-alert-confirm-actions>button:first-child{grid-column:1/-1;min-height:54px;font-size:16px;color:white;background:#1765d6}
+ #calendarSubscriptionDialog .match-alert-confirm-actions button:disabled{opacity:.48;cursor:default}
+ #calendarSubscriptionDialog .match-alert-confirm-actions form{position:absolute;right:10px;top:19px;margin:0}
+ #calendarSubscriptionDialog .match-alert-confirm-actions form button{width:46px;min-height:46px;font-size:0;color:var(--ux-muted);background:transparent}
+ #calendarSubscriptionDialog .match-alert-confirm-actions form button:after{content:"×";font-size:25px;font-weight:400}
+}
+@media(max-width:720px){
+ #nextMatchStrip:has(> .nmh-top){--nmh-mobile-row:44px;--tool-width:clamp(40px,11.5vw,44px)}
+ #nextMatchStrip:has(> .nmh-top) > .nmh-bottom .nms-action-group{gap:0;padding-inline:0}
+ #nextMatchStrip:has(> .nmh-top) > .nmh-bottom .nms-action-btn{
+  width:var(--tool-width);height:44px;flex:0 0 var(--tool-width);display:grid;place-items:center
+ }
+ #nextMatchStrip:has(> .nmh-top) > .nmh-bottom .nms-action-btn::after{inset:0}
+ #nextMatchStrip:has(> .nmh-top) > .nmh-bottom .nms-action-btn svg{width:18px;height:18px}
+ #nextMatchStrip:has(> .nmh-top) > .nmp-card.nmp-merged .nmp-toggle{width:calc(100% - 3 * var(--tool-width) - 4px)}
+ #nextMatchStrip .nmh-center .nmh-meta{font-variant-numeric:tabular-nums;text-wrap:balance}
+ #nmCupPanel.nmc:not(.nmc-live-feed)> .nmc-sec .nmc-state-mobile{
+  --cup-tone:var(--ux-muted);color:var(--cup-tone);font-weight:700;line-height:1.5;
+  background:color-mix(in srgb,var(--cup-tone) 11%,var(--ux-surface));border-radius:7px
+ }
+ #nmCupPanel.nmc:not(.nmc-live-feed)> .nmc-sec .nmc-state-upcoming{--cup-tone:var(--ux-blue)}
+ #nmCupPanel.nmc:not(.nmc-live-feed)> .nmc-sec .nmc-state-mobile.is-through{--cup-tone:#087866}
+ #nmCupPanel.nmc:not(.nmc-live-feed)> .nmc-sec .nmc-state-postponed{--cup-tone:#ae5807}
+ #nmCupPanel.nmc:not(.nmc-live-feed)> .nmc-sec .nmc-state-live{--cup-tone:#c02e46}
+ :root[data-theme=dark] #nmCupPanel.nmc .nmc-sec .nmc-state-mobile.is-through{--cup-tone:#6ce0bd}
+ :root[data-theme=dark] #nmCupPanel.nmc .nmc-sec .nmc-state-postponed{--cup-tone:#ffbf73}
+ :root[data-theme=dark] #nmCupPanel.nmc .nmc-sec .nmc-state-live{--cup-tone:#ff97a8}
+ #nmCupPanel.nmc:not(.nmc-live-feed)> .nmc-sec .nmc-btn{background:var(--ux-soft);color:var(--ux-muted);border-radius:50%}
+}
+</style>
 </head>
 <body>
 <script>
@@ -1931,9 +2027,13 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
 
 <dialog class="match-alert-confirm" id="calendarSubscriptionDialog" aria-labelledby="calendarSubscriptionTitle" aria-describedby="calendarSubscriptionDescription">
   <h2 class="lbl" id="calendarSubscriptionTitle" data-ko="리그 일정 캘린더" data-en="League fixtures calendar">리그 일정 캘린더</h2>
+  <p class="lbl cal-mobile-intro" data-ko="구독하면 경기 시간이 바뀔 때 캘린더에도 반영돼요." data-en="Subscribe to get fixture changes in your calendar.">구독하면 경기 시간이 바뀔 때 캘린더에도 반영돼요.</p>
+  <details open>
+    <summary class="lbl" data-ko="구독 주소와 Google 캘린더 사용법" data-en="Subscription link and Google Calendar help">구독 주소와 Google 캘린더 사용법</summary>
   <p class="lbl" id="calendarSubscriptionDescription" data-ko="한 번 구독하면 캘린더 앱이 일정 변경을 가져와요. Google Calendar는 PC에서 ‘다른 캘린더 → URL로 추가’를 선택하세요." data-en="Subscribe once and your calendar app can fetch updated fixtures. In Google Calendar on a computer, choose Other calendars → From URL.">한 번 구독하면 캘린더 앱이 일정 변경을 가져와요. Google Calendar는 PC에서 ‘다른 캘린더 → URL로 추가’를 선택하세요.</p>
   <label class="lbl" for="calendarSubscriptionUrl" data-ko="구독 주소" data-en="Subscription URL">구독 주소</label>
   <input type="url" id="calendarSubscriptionUrl" readonly dir="ltr" style="width:100%;box-sizing:border-box;">
+  </details>
   <p id="calendarSubscriptionMessage" role="status"></p>
   <div class="match-alert-confirm-actions" style="flex-wrap:wrap;">
     <button type="button" class="lbl" onclick="openLeagueCalendarApp()" data-ko="캘린더 앱으로 구독" data-en="Subscribe in calendar">캘린더 앱으로 구독</button>
@@ -3669,31 +3769,31 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
       <div class="more-sheet-list">
         <button type="button" class="more-sheet-item" data-view="predict" data-btn="viewPredictBtn" onclick="openViewFromMore('predict')">
-          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M9 18V5l10-2v13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18.5" r="2.3" stroke="currentColor" stroke-width="1.7"/><circle cx="16.5" cy="16.5" r="2.3" stroke="currentColor" stroke-width="1.7"/></svg>
+          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
           <span class="lbl" data-ko="리그 예측" data-en="Match Projections">리그 예측</span>
         </button>
         <button type="button" class="more-sheet-item" data-view="scorers" data-btn="viewScorersBtn" onclick="openViewFromMore('scorers')">
-          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18V6.5a1 1 0 0 1 1-1h17a1 1 0 0 1 1 1V18M6 9h12v3M6 9v6h4M10 9v6M6 12h8"/><circle cx="16.5" cy="16.5" r="3.3"/></svg>
           <span class="lbl" data-ko="득점 순위" data-en="Top Scorers">득점 순위</span>
         </button>
         <button type="button" class="more-sheet-item" data-view="teamCompare" data-btn="viewTeamCompareBtn" onclick="openViewFromMore('teamCompare')">
-          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M8 4v16M16 4v16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M4.5 8L8 4.5L11.5 8M12.5 16L16 19.5L19.5 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13"/><path d="M14 5l3 3-3 3"/><path d="M20 16H7"/><path d="M10 13l-3 3 3 3"/></svg>
           <span class="lbl" data-ko="팀 비교" data-en="Team Compare">팀 비교</span>
         </button>
         <button type="button" class="more-sheet-item" data-view="leagueInfo" data-btn="viewLeagueInfoBtn" onclick="openViewFromMore('leagueInfo')">
-          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8 7h8M8 11h8M8 15h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v4.5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4.5v1.2A3 3 0 0 0 7.5 10.2M17 6h2.5v1.2a3 3 0 0 1-3 3M12 13.5V17M8.5 20h7M10 17h4"/></svg>
           <span class="lbl" data-ko="리그 정보" data-en="League Info">리그 정보</span>
         </button>
         <button type="button" class="more-sheet-item" data-view="squad" data-btn="viewSquadBtn" onclick="openViewFromMore('squad')">
-          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20c1.3-4 4-6 7.5-6s6.2 2 7.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.4-2.9 7.7-7 9.5-4.1-1.8-7-5.1-7-9.5V6z"/></svg>
           <span class="lbl" data-ko="구단 정보" data-en="Club Info">구단 정보</span>
         </button>
         <button type="button" class="more-sheet-item" data-view="venues" data-btn="viewVenuesBtn" onclick="openViewFromMore('venues')">
-          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 21s-6.5-5.6-8.6-9.4C1.6 8.2 3.4 4.7 6.9 4.7c2 0 3.4 1.1 5.1 3 1.7-1.9 3.1-3 5.1-3 3.5 0 5.3 3.5 3.5 6.9C18.5 15.4 12 21 12 21z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.4"/></svg>
           <span class="lbl" data-ko="구단 위치" data-en="Club Venues">구단 위치</span>
         </button>
         <button type="button" class="more-sheet-item" data-view="report" data-btn="viewReportBtn" onclick="openViewFromMore('report')">
-          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4 5h16M4 12h10M4 19h13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <svg class="more-sheet-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14v14a2 2 0 0 0 4 0V8h-4M3 4v14a2 2 0 0 0 2 2h14M7 8h6M7 12h6M7 16h3"/></svg>
           <span class="lbl" data-ko="주차별 리포트" data-en="Weekly Report">주차별 리포트</span>
         </button>
         <a class="more-sheet-item" href="https://gall.dcinside.com/mgallery/board/lists/?id=chizumuluunitedfc" target="_blank" rel="noopener noreferrer">
@@ -4225,7 +4325,7 @@ document.addEventListener('DOMContentLoaded',function(){
  window.addEventListener('pagehide',flush);setInterval(()=>{if(!document.hidden&&active){flush();since=Date.now();}},60000);observeView();
  const originalFeatures=moreSearchFeatures;
  moreSearchFeatures=function(club){const rows=originalFeatures(club);
-  const add=(id,ko,en,open)=>rows.push({key:'feature:'+id,names:[ko,en],detail:label('기능 바로가기','Feature shortcut'),open});
+  const add=(id,ko,en,open)=>rows.push({key:'feature:'+id,names:[ko,en],detail:label('바로가기','Shortcut','Njira yachidule'),open});
   add('faCup','FA컵','FA Cup',()=>nmcOpenCup('faCup2627'));
   add('mmbelwaCup','음벨와컵','M’mbelwa Cup',()=>nmcOpenCup('mmbelwaCup'));
   add('cup','컵대회','Cup competitions',()=>nmcOpenCup('faCup2627'));

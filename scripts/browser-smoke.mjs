@@ -1626,6 +1626,56 @@ try{
    await layout(p,true);
   }finally{await ctx.close();}
  });
+ // Verify the approved mobile controls using independent sessions, including Pages.
+ for(const [width,lang,theme] of [[320,'ko','dark'],[390,'ko','light'],[430,'en','dark']]){
+  await run('Mobile home tools '+width+' '+lang+' '+theme,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:800},isMobile:true,hasTouch:true,timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce',colorScheme:theme});
+   try{
+    await blockAnalytics(ctx);
+    const p=await ctx.newPage();
+    await p.addInitScript(theme=>localStorage.setItem('nrfa-theme',theme),theme);
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await filled(p,'#mainMiniTableBody');await dismiss(p);
+    await p.evaluate(()=>document.fonts.ready);
+    const tools=p.locator('#nextMatchStrip .nmh-bottom .nms-action-group');
+    if(await tools.isVisible()){
+     const dims=await tools.locator('button').evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return [r.left,r.right,r.width,r.height]}));
+     assert.equal(dims.length,3);
+     assert.ok(dims.every(([x,right,w,h],i)=>w>=39&&h>=43&&(!i||x>=dims[i-1][1]-.5)),JSON.stringify(dims));
+    }
+    await p.screenshot({path:join(out,'tools-home-'+width+'.png'),animations:'disabled'});
+    const trigger='#nextMatchStrip button[onclick="openLeagueCalendarSubscription()"]';
+    if(await p.locator(trigger).isVisible())await clickPastNewsNotice(p,trigger);
+    else await p.evaluate(()=>openLeagueCalendarSubscription());
+    const dialog=p.locator('#calendarSubscriptionDialog[open]');
+    await dialog.waitFor({state:'visible'});
+    assert.ok(await dialog.evaluate(e=>Math.abs(e.getBoundingClientRect().bottom-innerHeight)<2&&e.scrollWidth<=e.clientWidth+1));
+    assert.equal(await dialog.locator('details').evaluate(e=>e.open),false);
+    await dialog.locator('summary').click();
+    assert.ok(await dialog.locator('input[readonly]').isVisible());
+    assert.equal(await dialog.locator('button').count(),4);
+    await dialog.screenshot({path:join(out,'tools-calendar-'+width+'.png'),animations:'disabled'});
+    await dialog.locator('form button').click();
+    await clickPastNewsNotice(p,'#mTabbar button[data-view="more"]');
+    await visible(p,'#moreSheetModal.pe-ready');
+    const list=p.locator('#moreSearchResults');
+    await list.locator('button').first().waitFor({state:'visible'});
+    assert.equal(await list.locator('.more-search-avatar:not(:has(img,svg))').count(),0);
+    await p.locator('#moreSheetModal .more-sheet-content').screenshot({path:join(out,'tools-more-'+width+'.png'),animations:'disabled'});
+    const field=p.locator('#moreSearchInput');
+    await field.fill(lang==='ko'?'치주물루':'Chizumulu');
+    assert.equal(await p.locator('#moreSearchHints button').count(),0);
+    await field.fill(lang==='ko'?'카롱가':'Karonga');
+    const match=list.locator('button').filter({hasText:lang==='ko'?'치주물루':'Chizumulu'}).filter({hasText:lang==='ko'?'카롱가':'Karonga'});
+    assert.equal(await match.count(),1);
+    assert.ok(await list.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+    await match.click();
+    await p.waitForFunction(()=>location.hash.includes('/cup/faCup2627/match/north-r2-4'));
+    assert.equal(await p.locator('#moreSheetModal').isVisible(),false);
+   }finally{await ctx.close();}
+  });
+ }
+
  // A fresh context owns these temporary follows on both the PR build and Pages.
  for(const [width,lang,theme] of [[320,'en','dark'],[390,'ko','light'],[820,'ny','dark'],[1280,'ko','light']]){
   await run('Home favorite card '+width+' '+lang+' '+theme,async()=>{
