@@ -20107,6 +20107,8 @@ body:has(.share-toast.show) .coffee-fab-wrap.show,
 .cup-fa-field .cup-br-note { margin: 4px 0 0; }
 .cup-fa-clubs { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); gap: 6px; margin-top: 10px; }
 .cup-fa-clubs .cup-br-team { height: auto; min-height: 40px; padding-block: 5px; border: 0; border-radius: var(--radius-md); background: rgba(var(--color-tint-rgb), .05); }
+.cup-fa-clubs .cup-fa-label { flex: 1; min-width: 0; }
+.cup-fa-clubs .cup-fa-meta { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; font-weight: 500; line-height: 1.35; color: var(--color-text-muted); }
 .cup-fa-clubs .cup-br-team .cup-br-name { display: block; white-space: normal; overflow: visible; line-height: 1.3; }
 @media (max-width: 700px) {
   .cup-fa-stages { grid-template-columns: repeat(4,minmax(0,1fr)); }

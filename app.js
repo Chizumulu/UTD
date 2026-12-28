@@ -1790,7 +1790,7 @@
     const winner = cupWinnerSide(m);
     return winner ? (isKorean ? (winner === side ? '승' : '패') : (winner === side ? 'W' : 'L')) : null;
   }
-  function cupBracketTeamHtml(tiers, nameEn, nameKo, score, isWin, rankHtml = '') {
+  function cupBracketTeamHtml(tiers, nameEn, nameKo, score, isWin, rankHtml = '', base = null) {
     const ko = isKorean;
     if (!nameEn || nameEn === 'TBD') return '<div class="cup-br-team is-tbd"><span class="cup-br-name">' + (ko ? (nameKo || '미정') : 'TBD') + '</span></div>';
     if (nameEn.includes(' / ')) {
@@ -1803,6 +1803,13 @@
     const mine = isMyTeamName(nameEn, nameKo) ? ' is-mine' : '';
     const tier = tiers.get(nameEn);
     const badge = tier ? `<span class="cup-br-tier${tier.district ? ' is-district' : ''}" title="${cupEsc(tier.title || tier.label)}">${cupEsc(tier.label)}</span>` : '';
+    if (base) {
+      const place = cupEsc(ko ? base.ko : base.en);
+      const note = base.venueOnly ? (ko ? ' (홈구장)' : ' (venue)') : '';
+      return '<div class="cup-br-team' + mine + '">' + logo +
+        '<span class="cup-fa-label"><span class="cup-br-name">' + name + '</span>' +
+        '<span class="cup-fa-meta">' + badge + '<span>' + place + note + '</span></span></span></div>';
+    }
     return '<div class="cup-br-team' + (isWin ? ' is-win' : '') + mine + '">' + logo +
       (rankHtml ? '<span class="cup-mmbelwa-br-label"><span class="cup-br-name" title="' + name + '">' + name + '</span>' + rankHtml + '</span>' : '<span class="cup-br-name" title="' + name + '">' + name + '</span>') + badge +
       (score != null ? '<span class="cup-br-score">' + cupEsc(score) + '</span>' : '') + '</div>';
@@ -1995,6 +2002,17 @@
   }
   // A list of entrants is not a draw. Only completed northern ties and
   // verified qualifiers from the other regions can fill regional places.
+  function faClubBase(c, name) {
+    const regional = c.qualifierBases?.[name];
+    if (regional) return { ko: regional[0], en: regional[1], venueOnly: !!regional[2] };
+    if (typeof topFlightVenueData === 'undefined') return null;
+    const club = topFlightVenueData.clubs.find(t => t.nameEn === name);
+    const place = topFlightVenueData.locations[club?.baseLocationId];
+    if (!place) return null;
+    const area = place.district || place.locality;
+    return { ko: place.region.ko + ' · ' + area.ko,
+      en: place.region.en.replace(/ Region$/, '') + ' · ' + area.en + (place.district ? ' District' : ' City') };
+  }
   function faNationalField(c, tiers) {
     if (c.id !== 'faCup2627') return null;
     const first = c.bracket[0], total = 2 * first.count;
@@ -2002,7 +2020,7 @@
     const teams = new Map();
     const add = t => {
       if (chitekoConfirmedCupSide(t.en) && !teams.has(t.en)) {
-        teams.set(t.en, { ...t, seed: seeds.get(t.en), mine: isMyTeamName(t.en, t.ko) });
+        teams.set(t.en, { ...t, base: faClubBase(c, t.en), seed: seeds.get(t.en), mine: isMyTeamName(t.en, t.ko) });
       }
     };
     for (const team of first.entrants) add({ ...team, tier: 1 });
@@ -2056,7 +2074,7 @@
   function faBeforeDrawHtml(c, field, tiers, ko) {
     const stages = c.bracket.map(r => '<div class="cup-br-head"><b>' + cupEsc(ko ? r.labelKo : r.labelEn) +
       '</b><small>' + cupEsc(ko ? r.dateKo : r.dateEn) + '</small></div>').join('');
-    const list = field.clubs.map(t => cupBracketTeamHtml(tiers, t.en, t.ko, null, false)).join('');
+    const list = field.clubs.map(t => cupBracketTeamHtml(tiers, t.en, t.ko, null, false, '', t.base)).join('');
     return '<section class="cup-bracket cup-fa-field"><div class="cup-fa-stages">' + stages + '</div>' +
       faDrawOddsHtml(field, ko) + '<h3 class="cup-round-title">' + faFieldStatus(field, ko) + '</h3>' +
       '<p class="cup-br-note">' + (ko ? '추첨 대기 중이에요. 아래는 소속 리그별 진출팀 명단이에요.' : 'Draw pending. Qualified clubs are grouped by tier.') +
@@ -2299,7 +2317,8 @@
     const nationalTeamsHtml = field ? '<div class="cup-fa-teams"><h3 class="cup-round-title">' + faFieldStatus(field, ko) + '</h3>' +
       [...new Set(field.clubs.map(t => t.district ? 'district' : t.tier))].map(tier => {
         const list = field.clubs.filter(t => tier === 'district' ? t.district : !t.district && t.tier === tier).map(t => ({
-          ...t, rank: undefined, subKo: t.seed ? '시드 ' + t.seed : t.subKo, subEn: t.seed ? 'Seed ' + t.seed : t.subEn
+          ...t, rank: undefined, subKo: [t.seed && '시드 ' + t.seed, t.base?.ko || t.subKo, t.base?.venueOnly && '홈구장 기준'].filter(Boolean).join(' · '),
+          subEn: [t.seed && 'Seed ' + t.seed, t.base?.en || t.subEn, t.base?.venueOnly && 'Home venue'].filter(Boolean).join(' · ')
         }));
         const titleKo = { 1: '1부 · 슈퍼 리그 오브 말라위', 2: '2부 · 내셔널 디비전 리그', 3: '3부 · 지역 리그 원', 4: '4부 · 지역 리그 투', district: '지구 리그' };
         const titleEn = { 1: 'Tier 1 · Super League of Malawi', 2: 'Tier 2 · National Division League', 3: 'Tier 3 · Regional League One', 4: 'Tier 4 · Regional League Two', district: 'District league' };
