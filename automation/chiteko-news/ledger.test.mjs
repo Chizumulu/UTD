@@ -198,3 +198,27 @@ test('Karonga matchday column publishes once with five tables in both languages'
  assert.equal(getArchive(replay).filter(a=>a.id===id).length,1);
  assert.ok(getArchive(replay).some(a=>a.id==='analysis:league:fa-cup-karonga-rumphi-2026-12-23'));
 });
+
+test('Phiri post-match column keeps the two cup stages distinct and publishes once',()=>{
+ const id='analysis:league:phiri-fa-cup-2026-12-28',now='2026-12-28T13:23:00.000Z';
+ const before=apply(baseline(),input(),'2026-12-28T13:22:59.000Z');
+ assert.ok(!before.articles.some(e=>e.id===id));
+ const state=apply(before,input(),now);
+ const article=getFeed(state,{now}).find(a=>a.id===id);
+ assert.equal(article.competition,'faCup2627');
+ assert.match(article.ko.paragraphs.join(' '),/음벨와컵 지역예선 2라운드/);
+ assert.match(article.en.paragraphs.join(' '),/Regional qualifying round two in the M’mbelwa Cup/);
+ for(const lang of ['ko','en']){
+  const p=article[lang].paragraphs;
+  assert.ok(p.length<=40);
+  const tables=p.filter(x=>x.startsWith('[table] '));
+  assert.equal(tables.length,9);
+  for(const table of tables){
+   const rows=table.split('\n').slice(1).map(r=>r.split('|'));
+   for(const row of rows)assert.equal(row.length,rows[0].length);
+  }
+ }
+ const replay=reconcile(state,state.snapshot,options('2026-12-28T13:33:00.000Z'));
+ assert.equal(getArchive(replay).filter(a=>a.id===id).length,1);
+ assert.ok(getArchive(replay).some(a=>a.id==='analysis:league:karonga-matchday-2026-12-28'));
+});

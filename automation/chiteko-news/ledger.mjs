@@ -10,6 +10,7 @@ import {isRoundup,scheduleRoundups} from './schedule-roundup.mjs';
 import {isWeeklyReport,weeklyReports} from './weekly-report.mjs';
 import {isMonthlyReport,monthlyReports} from './monthly-report.mjs';
 import {analysisCandidates,renderAnalysis,nextClubFixture,revisedFormTeams,leagueCorrectionChangesRank} from './analysis.mjs';
+import {phiriColumnId,phiriColumn} from './phiri-column.mjs';
 import {karongaMatchdayId,karongaMatchdayColumn} from './karonga-matchday.mjs';
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const clone=v=>JSON.parse(JSON.stringify(v));
@@ -377,6 +378,11 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
     paragraphs:['치바비 리얼 스타즈 FC는 2026년 12월 23일 보타닉 그라운드에서 열린 음벨와컵 예선 플레이오프 2라운드에서 모얄레 리저브 FC를 2-1로 꺾었다.']},
    en:{...article.en,paragraphs:['Chibavi Real Stars FC beat Moyale Reserve FC 2-1 at Botanic Ground on 23 December 2026 in the M’mbelwa Cup play-off round two.']}};
   chibaviResult.updatedAt=acceptedAt;
+ }
+ if(acceptedAt>='2026-12-28T13:23:00.000Z'&&!findEntry(s,phiriColumnId)){
+  const article=phiriColumn();
+  article.evidenceHash=fingerprint(article.evidence);
+  putRaw(s,null,article,acceptedAt,'column');
  }
  // The 28 December matchday column has its own archive entry alongside the earlier preview.
  if(acceptedAt>='2026-12-27T15:28:00.000Z'&&!findEntry(s,karongaMatchdayId)){
