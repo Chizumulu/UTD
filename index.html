@@ -1974,9 +1974,11 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  #calendarSubscriptionDialog .match-alert-confirm-actions form button:after{content:"×";font-size:25px;font-weight:400}
 }
 @media(max-width:720px){
- #nextMatchStrip:has(> .nmh-top){--nmh-mobile-row:44px;--tool-width:clamp(40px,11.5vw,44px)}
+ #nextMatchStrip:has(> .nmh-top){--nmh-mobile-row:32px;--tool-width:clamp(40px,11.5vw,44px)}
  #nextMatchStrip:has(> .nmh-top) > .nmh-bottom .nms-action-group{gap:0;padding-inline:0}
  #nextMatchStrip:has(> .nmh-top) > .nmh-bottom .nms-action-btn{
+  /* Keep the 44px touch targets centered in the compact 32px toolbar. */
+  margin-block:calc((var(--nmh-mobile-row) - 44px) / 2);
   width:var(--tool-width);height:44px;flex:0 0 var(--tool-width);display:grid;place-items:center
  }
  #nextMatchStrip:has(> .nmh-top) > .nmh-bottom .nms-action-btn::after{inset:0}
