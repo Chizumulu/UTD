@@ -1983,12 +1983,37 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  :root[data-theme=dark] body:is([data-view="rank"],.utd-wide-home) #appSidebar{
   --nav-accent:#99c4ff;--nav-soft:#233c60;
  }
- body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn{
-  background:transparent;font-weight:600;border-radius:12px;letter-spacing:-.018em;
+ /* PC home only. Keep existing icons for other views and preserve the
+    original vertical footprint for wrapped labels and short desktops. */
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap{
+  --pc-menu-paper:#fff;--pc-menu-ink:#19283e;--pc-menu-tile:#f5f7fb;
+  --pc-menu-blue:#337af0;--pc-menu-green:#12a894;--pc-menu-gold:#e79d1e;--pc-menu-purple:#8268e9;
+  --pc-menu-hover:#e8f2ff;--pc-menu-selected:#dfedff;--pc-menu-active-ink:#154c9f;
+  column-gap:5px;
  }
- body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn .side-nav-icon{color:var(--nav-accent)}
- body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn:is(.active,:hover,:focus-visible){
-  background:var(--nav-soft);color:var(--nav-accent);font-weight:750;box-shadow:none;
+ :root[data-theme=dark] body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap{
+  --pc-menu-paper:#1c2534;--pc-menu-ink:#f3f6fd;--pc-menu-tile:#263245;
+  --pc-menu-blue:#85b8ff;--pc-menu-green:#5fd9c3;--pc-menu-gold:#ffc761;--pc-menu-purple:#b8a0ff;
+  --pc-menu-hover:#293e5b;--pc-menu-selected:#244674;--pc-menu-active-ink:#9bc7ff;
+ }
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn{
+  background:var(--pc-menu-tile);color:var(--pc-menu-ink);font-weight:600;border-radius:12px;
+  letter-spacing:-.018em;padding-block:2.5px;
+ }
+ :where(html[data-lang=ko]:not([lang=ny])) body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn{
+  font-size:13px;font-weight:650;line-height:16px;letter-spacing:-.035em;padding-block:1px;
+ }
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn .side-nav-icon{width:22px;height:22px}
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>:is(#viewRankBtn,#viewLeagueInfoBtn) .side-nav-icon{width:18px;height:18px}
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap .nav-standard{display:none}
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap .nav-home-art{display:inline}
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>:is(#viewSquadBtn,#viewReportBtn)::before{content:none}
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap #viewReportBtn .ctn-nav-new{top:8px;right:11px;background:#fc5959}
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn:not(.active):is(:hover,:focus-visible){
+  color:var(--pc-menu-ink);background:var(--pc-menu-hover);box-shadow:none;
+ }
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn.active{
+  background:var(--pc-menu-selected);color:var(--pc-menu-active-ink);font-weight:800;box-shadow:none;
  }
  body[data-view="rank"]:not(.season-archive) #appSidebar :is(.side-season-row,.side-cup-btn){border-radius:11px}
  body[data-view="rank"]:not(.season-archive) #appSidebar .utd-pc-inbox-count{
@@ -2335,54 +2360,90 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <span class="lbl" data-en="Club Info" data-ko="구단정보">구단정보</span>
     </button>
     <button class="view-toggle-btn active" id="viewRankBtn" data-en="Main" data-ko="메인" onclick="showView('rank')">
-      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><path d="M4 11L12 4L20 11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9.5V19C6 19.552 6.448 20 7 20H17C17.552 20 18 19.552 18 19V9.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none">
+        <g class="nav-standard"><path d="M4 11L12 4L20 11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9.5V19C6 19.552 6.448 20 7 20H17C17.552 20 18 19.552 18 19V9.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g class="nav-home-art" display="none" color="var(--pc-menu-blue)" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M2 11.8a2 2 0 0 1 .7-1.5l8-6.9a2 2 0 0 1 2.6 0l8 6.9a2 2 0 0 1 .7 1.5v7.1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><path fill="var(--pc-menu-paper)" d="M9.6 21v-6a2.4 2.4 0 0 1 4.8 0v6z"/></g>
+      </svg>
       <span class="lbl" data-en="Main" data-ko="메인">메인</span>
     </button>
     <button class="view-toggle-btn" id="viewLeagueRankBtn" data-en="League Ranking" data-ko="리그 순위" onclick="showView('leagueRank')">
-      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><path d="M4 20V10M11 20V4M18 20v-7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none">
+        <g class="nav-standard"><path d="M4 20V10M11 20V4M18 20v-7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></g>
+        <g class="nav-home-art" display="none" color="var(--pc-menu-blue)" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="10" width="6" height="11" rx="1.9" fill="currentColor" opacity=".54"/><rect x="9" y="3" width="6" height="18" rx="1.9" fill="currentColor"/><rect x="17" y="14" width="6" height="7" rx="1.9" fill="currentColor" opacity=".36"/></g>
+      </svg>
       <span class="lbl" data-en="League Ranking" data-ko="리그 순위">리그 순위</span>
     </button>
     <button class="view-toggle-btn" id="viewRoundsBtn" data-en="League Schedule" data-ko="리그 일정" onclick="showView('rounds')">
-      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M3 9h18M8 2v5M16 2v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none">
+        <g class="nav-standard"><rect x="3" y="4" width="18" height="17" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M3 9h18M8 2v5M16 2v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g>
+        <g class="nav-home-art" display="none" color="var(--pc-menu-blue)" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="18" rx="4" fill="currentColor" opacity=".19"/><path fill="currentColor" d="M2 9V8a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v1z"/><path d="M7 2v4m10-4v4" stroke="currentColor" stroke-width="2.3"/><path d="m8 15 2.6 2.5L16 12" stroke="currentColor" stroke-width="2.2"/></g>
+      </svg>
       <span class="lbl" data-en="League Schedule" data-ko="리그 일정">리그 일정</span>
     </button>
     <button class="view-toggle-btn" id="viewStatsBtn" data-en="League Records" data-ko="리그 기록" onclick="showView('stats')">
-      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><path d="M12 3l2.6 5.8 6.4.6-4.8 4.3 1.4 6.3L12 16.9 6.4 20l1.4-6.3L3 9.4l6.4-.6L12 3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none">
+        <g class="nav-standard"><path d="M12 3l2.6 5.8 6.4.6-4.8 4.3 1.4 6.3L12 16.9 6.4 20l1.4-6.3L3 9.4l6.4-.6L12 3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></g>
+        <g class="nav-home-art" display="none" color="var(--pc-menu-gold)" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5H2.5Q2 13 9 13m8-8h4.5Q22 13 15 13M12 14v5" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M5.6 2h12.8v7.8a6.4 6.4 0 0 1-12.8 0zM9 18.5h6a2 2 0 0 1 2 2V22H7v-1.5a2 2 0 0 1 2-2"/><path d="m12 5 1 2 2.2.3-1.6 1.6.4 2.1-2-1-2 1 .4-2.1-1.6-1.6L11 7z" fill="#fff6cd"/></g>
+      </svg>
       <span class="lbl" data-en="League Records" data-ko="리그 기록">리그 기록</span>
     </button>
     <button class="view-toggle-btn" id="viewPredictBtn" data-en="Match Projections" data-ko="리그 예측" onclick="showView('predict')">
-      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><path d="M9 18V5l10-2v13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18.5" r="2.3" stroke="currentColor" stroke-width="1.7"/><circle cx="16.5" cy="16.5" r="2.3" stroke="currentColor" stroke-width="1.7"/></svg>
+      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none">
+        <g class="nav-standard"><path d="M9 18V5l10-2v13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18.5" r="2.3" stroke="currentColor" stroke-width="1.7"/><circle cx="16.5" cy="16.5" r="2.3" stroke="currentColor" stroke-width="1.7"/></g>
+        <g class="nav-home-art" display="none" color="var(--pc-menu-purple)" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2" fill="currentColor" opacity=".16"/><path d="m5 16 5-5 3.5 2.5L19 8M14.5 8H19v4.5" stroke="currentColor" stroke-width="2.35"/></g>
+      </svg>
       <span class="lbl view-toggle-label-full" data-en="Match Projections" data-ko="리그 예측">리그 예측</span>
       <span class="lbl view-toggle-label-short" data-en="Predict" data-ko="리그 예측">리그 예측</span>
     </button>
     <button class="view-toggle-btn" id="viewScorersBtn" data-en="Top Scorers" data-ko="득점 순위" onclick="showView('scorers')">
-      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none">
+        <g class="nav-standard"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g>
+        <g class="nav-home-art" display="none" color="var(--pc-menu-green)" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.9"/><path d="m12 7.5 4.4 3.3-1.7 5.1H9.3l-1.7-5.1zM9 2.6l3 2.1 3-2.1M2 11l3-2.6-.4-3.1m17.4 5.8-3-2.7.4-3.1M5 19l.7-3.5 3.3 5.8M19 19l-.7-3.5-3.3 5.8" fill="currentColor"/><path stroke="currentColor" stroke-width="1.4" d="M12 4v4m-7 .4 3 2.4m11-2.4-3 2.4M7.3 19l2.2-3.3m7.2 3.3-2.2-3.3"/></g>
+      </svg>
       <span class="lbl" data-en="Top Scorers" data-ko="득점 순위">득점 순위</span>
     </button>
     <button class="view-toggle-btn" id="viewTeamCompareBtn" data-en="Team Compare" data-ko="팀 비교" onclick="showView('teamCompare')">
-      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><path d="M8 4v16M16 4v16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M4.5 8L8 4.5L11.5 8M12.5 16L16 19.5L19.5 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none">
+        <g class="nav-standard"><path d="M8 4v16M16 4v16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M4.5 8L8 4.5L11.5 8M12.5 16L16 19.5L19.5 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g class="nav-home-art" display="none" color="var(--pc-menu-purple)" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" opacity=".21" d="M1 4h9v16H1zM14 4h9v16h-9z"/><path d="M3 16h4V9h3L5 4 0 9h3zm18-8h-4v7h-3l5 5 5-5h-3z" fill="currentColor"/></g>
+      </svg>
       <span class="lbl" data-en="Team Compare" data-ko="팀 비교">팀 비교</span>
     </button>
     <button type="button" class="view-toggle-btn" id="viewLeagueInfoBtn" data-en="League Info" data-ko="리그 정보" onclick="showView('leagueInfo')">
-      <svg class="side-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8 7h8M8 11h8M8 15h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <svg class="side-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none">
+        <g class="nav-standard"><rect x="4" y="3" width="16" height="18" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8 7h8M8 11h8M8 15h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g>
+        <g class="nav-home-art" display="none" color="var(--pc-menu-blue)" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".18"/><circle cx="12" cy="7.5" r="1.5" fill="currentColor"/><path d="M11 12h1v5m-1.5 0h3" stroke="currentColor" stroke-width="2.3"/></g>
+      </svg>
       <span class="lbl" data-ko="리그 정보" data-en="League Info">리그 정보</span>
     </button>
     <button class="view-toggle-btn" id="viewSquadBtn" data-en="Club Info" data-ko="구단 정보" onclick="showView('squad')">
-      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20c1.3-4 4-6 7.5-6s6.2 2 7.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none">
+        <g class="nav-standard"><circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20c1.3-4 4-6 7.5-6s6.2 2 7.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g>
+        <g class="nav-home-art" display="none" color="var(--pc-menu-blue)" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4Q8 4 12 1.5 16 4 21.5 4v6Q21.5 18 12 23 2.5 18 2.5 10z" fill="currentColor"/><path d="m12 6 1.7 3.3 3.6.6-2.6 2.5.6 3.6-3.3-1.7L8.7 16l.6-3.6-2.6-2.5 3.6-.6z" fill="var(--pc-menu-paper)"/></g>
+      </svg>
       <span class="lbl" data-en="Club Info" data-ko="구단 정보">구단 정보</span>
     </button>
     <button class="view-toggle-btn" id="viewVenuesBtn" data-en="Club Venues" data-ko="구단 위치" onclick="showView('venues')">
-      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><path d="M12 21s-6.5-5.6-8.6-9.4C1.6 8.2 3.4 4.7 6.9 4.7c2 0 3.4 1.1 5.1 3 1.7-1.9 3.1-3 5.1-3 3.5 0 5.3 3.5 3.5 6.9C18.5 15.4 12 21 12 21z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none">
+        <g class="nav-standard"><path d="M12 21s-6.5-5.6-8.6-9.4C1.6 8.2 3.4 4.7 6.9 4.7c2 0 3.4 1.1 5.1 3 1.7-1.9 3.1-3 5.1-3 3.5 0 5.3 3.5 3.5 6.9C18.5 15.4 12 21 12 21z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></g>
+        <g class="nav-home-art" display="none" color="var(--pc-menu-green)" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="21" rx="8.5" ry="2" fill="currentColor" opacity=".23"/><path fill="currentColor" fill-rule="evenodd" d="M12 21C9 18 4 13 4 9a8 8 0 0 1 16 0c0 4-5 9-8 12m0-15a3 3 0 1 0 .01 6A3 3 0 0 0 12 6"/></g>
+      </svg>
       <span class="lbl" data-en="Club Venues" data-ko="구단 위치">구단 위치</span>
     </button>
     <button class="view-toggle-btn" id="viewReportBtn" data-en="Weekly Report" data-ko="주차별 리포트" onclick="openReportOrChitekoNews()">
-      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none"><path d="M4 5h16M4 12h10M4 19h13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none">
+        <g class="nav-standard"><path d="M4 5h16M4 12h10M4 19h13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>
+        <g class="nav-home-art" display="none" color="var(--pc-menu-blue)" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h17v15a3 3 0 0 0 3 3H5a3 3 0 0 1-3-3z" fill="currentColor" opacity=".26"/><rect x="5" y="6" width="11" height="5" rx="1" fill="currentColor"/><path stroke="currentColor" stroke-width="1.9" d="M6 14h9m-9 3h6m9-9v10c0 1.4-.6 2-2 2H6"/></g>
+      </svg>
       <span class="lbl view-toggle-label-full" data-en="Weekly Report" data-ko="주차별 리포트">주차별 리포트</span>
       <span class="lbl view-toggle-label-short" data-en="Report" data-ko="리포트">리포트</span>
     </button>
     <span class="view-toggle-sep"></span>
     <a class="view-toggle-btn view-toggle-community" href="https://gall.dcinside.com/mgallery/board/lists/?id=chizumuluunitedfc" target="_blank" rel="noopener noreferrer">
-      <svg class="view-toggle-community-icon side-nav-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 14L20 4M20 4H14M20 4V10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 13V18C18 19.105 17.105 20 16 20H6C4.895 20 4 19.105 4 18V8C4 6.895 4.895 6 6 6H11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="view-toggle-community-icon side-nav-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <g class="nav-standard"><path d="M10 14L20 4M20 4H14M20 4V10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 13V18C18 19.105 17.105 20 16 20H6C4.895 20 4 19.105 4 18V8C4 6.895 4.895 6 6 6H11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g class="nav-home-art" display="none" color="var(--pc-menu-purple)" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9h7a4 4 0 0 1 4 4v3a4 4 0 0 1-3 4v3l-5-3h-3a4 4 0 0 1-4-4v-3a4 4 0 0 1 4-4z" fill="currentColor" opacity=".35"/><path d="M5 2h8a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H9l-5 3v-3a4 4 0 0 1-3-4V6a4 4 0 0 1 4-4" fill="currentColor"/><path d="M5.5 8h.1m3.4 0h.1m3.4 0h.1" stroke="var(--pc-menu-paper)" stroke-width="2.25"/></g>
+      </svg>
       <span class="lbl" data-en="Community" data-ko="커뮤니티">커뮤니티</span>
     </a>
   </nav>

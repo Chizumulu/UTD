@@ -1637,6 +1637,7 @@ try{
     await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
     await filled(p,'#mainMiniTableBody');await dismiss(p);
     await p.evaluate(()=>document.fonts.ready);
+    assert.equal(await p.locator('#viewToggleWrap .nav-home-art:visible').count(),0,'desktop icons on mobile');
     const tools=p.locator('#nextMatchStrip .nmh-bottom .nms-action-group');
     if(await tools.isVisible()){
      const dims=await tools.locator('button').evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return [r.left,r.right,r.width,r.height]}));
@@ -2414,7 +2415,10 @@ try{
     await clickPastNewsNotice(p,'#appSidebar .utd-editorial-pc-inbox');await visible(p,'#utdEditorialInbox[open]');
     await p.locator('#utdEditorialInbox .ue-dialog-top button').click();
     await clickPastNewsNotice(p,'#appSidebar #viewLeagueRankBtn');await p.waitForFunction(()=>document.body.dataset.view==='leagueRank');
+    await visible(p,'#viewLeagueRankBtn .nav-standard');
+    assert.equal(await sidebar.locator('.nav-home-art:visible').count(),0,'home cards outside desktop home');
     await clickPastNewsNotice(p,'#appSidebar #viewRankBtn');await p.waitForFunction(()=>document.body.dataset.view==='rank');
+    await visible(p,'#viewLeagueRankBtn .nav-home-art');
     await clickPastNewsNotice(p,'#appSidebar .side-season-prev');await p.waitForFunction(()=>document.body.classList.contains('season-archive'));
     await clickPastNewsNotice(p,'#appSidebar .side-season-back');await p.waitForFunction(()=>!document.body.classList.contains('season-archive'));
     const finalHeader=await sidebar.evaluate(e=>{const h=e.querySelector('.side-crest-row').getBoundingClientRect(),s=e.getBoundingClientRect();return h.top>=s.top-1&&h.bottom<=s.bottom+1});
@@ -2595,6 +2599,22 @@ try{
     await visible(p,'#desktopHomeCups .utd-cup-meta');
     await visible(p,'#coffeeFabWrap.show');
     await p.evaluate(()=>document.fonts.ready);
+    const menu=await p.locator('#viewToggleWrap').evaluate(nav=>[...nav.querySelectorAll(':scope > .view-toggle-btn')]
+     .filter(b=>b.clientHeight).map(b=>{
+      const icon=b.querySelector('.side-nav-icon'),label=[...b.querySelectorAll('.lbl')].find(n=>n.getClientRects().length);
+      const art=icon.querySelector('.nav-home-art'),standard=icon.querySelector('.nav-standard');
+      const box=b.getBoundingClientRect(),style=getComputedStyle(b),r=label.getBoundingClientRect();
+      return {id:b.id||'community',bg:style.backgroundColor,radius:style.borderRadius,
+       color:getComputedStyle(art).color,size:icon.getBoundingClientRect().width,
+       visible:getComputedStyle(art).display!=='none'&&getComputedStyle(standard).display==='none',
+       fits:r.left>=box.left-1&&r.right<=box.right+1&&r.bottom<=box.bottom+1&&r.top>=box.top-1};
+     }));
+    assert.equal(menu.length,12);
+    assert.ok(menu.every(row=>row.visible&&row.fits&&row.radius==='12px'),JSON.stringify(menu));
+    assert.equal(new Set(menu.map(row=>row.color)).size,4,'four icon colors on the desktop home');
+    assert.ok(menu.every(row=>row.size===(['viewRankBtn','viewLeagueInfoBtn'].includes(row.id)?18:22)));
+    assert.equal(menu.find(row=>row.id==='viewRankBtn').bg,theme==='dark'?'rgb(36, 70, 116)':'rgb(223, 237, 255)');
+    assert.ok(menu.filter(row=>row.id!=='viewRankBtn').every(row=>row.bg===(theme==='dark'?'rgb(38, 50, 69)':'rgb(245, 247, 251)')),JSON.stringify(menu));
     const geometry=await p.evaluate(()=>{
      const select=s=>[...document.querySelectorAll(s)];
      const cards=select('#desktopHomeCups .nmc-pc-item');
