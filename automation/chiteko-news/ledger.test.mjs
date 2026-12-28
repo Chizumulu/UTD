@@ -222,3 +222,18 @@ test('Phiri post-match column keeps the two cup stages distinct and publishes on
  assert.equal(getArchive(replay).filter(a=>a.id===id).length,1);
  assert.ok(getArchive(replay).some(a=>a.id==='analysis:league:karonga-matchday-2026-12-28'));
 });
+
+test('player feature 01 is bilingual, separate from the cup report and idempotent',()=>{
+ const id='analysis:league:player-01-steve-phiri-2026-12-29', now='2026-12-28T23:30:00.000Z';
+ const before=apply(baseline(),input(),'2026-12-28T23:29:59.000Z');
+ assert.ok(!before.articles.some(e=>e.id===id));
+ const state=apply(before,input(),now);
+ const article=getFeed(state,{now}).find(a=>a.id===id);
+ for(const lang of ['ko','en']){
+  assert.match(article[lang].title,/129/);
+  assert.equal(article[lang].paragraphs.filter(p=>p.startsWith('[table] ')).length,3);
+ }
+ const archive=getArchive(reconcile(state,state.snapshot,options('2026-12-29T00:00:00.000Z')));
+ assert.equal(archive.filter(a=>a.id===id).length,1);
+ assert.ok(archive.some(a=>a.id==='analysis:league:phiri-fa-cup-2026-12-28'));
+});
