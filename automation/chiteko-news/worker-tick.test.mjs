@@ -11,7 +11,7 @@ const run=(minutes,event='schedule',conclusion='success')=>({id:1,head_branch:'m
  created_at:new Date(now-minutes*60000).toISOString(),updated_at:new Date(now-minutes*60000).toISOString()});
 
 test('GitHub refuses a scan on unavailable data, a busy run, a recent tick or a failure streak',async()=>{
- for(const [rows,reason] of [[[],'unverified'],[[{}],'unverified'],[[run(5)],'recent'],[[run(10,'repository_dispatch')],'recent'],
+ for(const [rows,reason] of [[[],'unverified'],[[{}],'unverified'],[[run(5)],'recent'],[[run(8,'repository_dispatch')],'recent'],
   [[{...run(35,'workflow_run'),status:'queued'}],'busy'],[[run(20,'repository_dispatch','skipped')],'paused'],
   [[20,40,60].map(m=>run(m,'repository_dispatch','failure')),'backoff']]){
   let calls=0;
@@ -22,9 +22,9 @@ test('GitHub refuses a scan on unavailable data, a busy run, a recent tick or a 
  assert.equal(await requestNewsRecovery({...env,GITHUB_REPOSITORY:'other/repo'}),'disabled');
 });
 
-test('the Worker only signals alternating slots and never retries a lost dispatch',async()=>{
- assert.equal(await requestNewsRecovery(env,{now,fetcher:async()=>assert.fail('off slot')}),'off-slot');
- for(const lost of [true,false]){
+test('the Worker signals both ten-minute slots and never retries a lost dispatch',async()=>{
+ assert.equal(await requestNewsRecovery(env,{now:now+60000,fetcher:async()=>assert.fail('off slot')}),'off-slot');
+ for(const slot of [now,now+10*60000])for(const lost of [true,false]){
   const requests=[];
   const result=await requestNewsRecovery(env,{now:slot,fetcher:async(url,options)=>{
    requests.push([url,options]);
@@ -78,6 +78,26 @@ test('monitor requires a completed Worker cycle, not just a green dispatch',asyn
    if(url.endsWith('schedule'))return Response.json({workflow_runs:[run(60)]});
    if(url.endsWith('repository_dispatch'))return Response.json({workflow_runs:[run(age,'repository_dispatch')]});
    return Response.json({jobs:[{name:'publish',conclusion:'success',steps:[{name:'Confirm Worker publication cycle completed',conclusion}]}]});
+  }});
+  assert.equal(actual.status,status);
+ }
+});
+
+test('next ten-minute slot can recover but a burst of failures still backs off',async()=>{
+ for(const [rows,expected] of [[[run(10,'repository_dispatch')],'due'],[[run(4,'schedule','failure')],'due'],
+  [[4,14,24].map(age=>run(age,'repository_dispatch','failure')),'backoff']]){
+  assert.equal(await checkNewsRecovery({token:'test',runId:97,now,fetcher:async()=>Response.json({workflow_runs:rows})}),expected);
+ }
+});
+
+test('a skipped duplicate retains verified recent evidence without masking failures or stale runs',async()=>{
+ for(const [latest,age,status] of [['success',18,'recent'],['success',30,'delayed'],['failure',18,'delayed']]){
+  const actual=await inspectPublicationSchedule({now,workerEnabled:true,externalEnabled:false,fetcher:async url=>{
+   if(url.endsWith('schedule'))return Response.json({workflow_runs:[run(90)]});
+   if(url.endsWith('repository_dispatch'))return Response.json({workflow_runs:[
+    {...run(6,'repository_dispatch',latest),id:2},run(age,'repository_dispatch')]});
+   return Response.json({jobs:[{name:'publish',conclusion:'success',steps:[{name:'Confirm Worker publication cycle completed',
+    conclusion:url.endsWith('/2/jobs')?'skipped':'success'}]}]});
   }});
   assert.equal(actual.status,status);
  }
