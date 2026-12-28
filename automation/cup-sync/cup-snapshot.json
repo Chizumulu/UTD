@@ -1201,7 +1201,13 @@
           "venueKo": "룸피 스타디움",
           "venueType": "neutral",
           "homeScore": 1,
-          "awayScore": 0
+          "awayScore": 0,
+          "chizumuluScorers": [
+            {
+              "name": "Steven Phiri",
+              "count": 1
+            }
+          ]
         }
       ]
     }
