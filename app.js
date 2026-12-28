@@ -1534,7 +1534,7 @@
     return ` style="--rk-home:${iAmHome ? mine : opp};--rk-away:${iAmHome ? opp : mine}"`;
   }
 
-  function cupMatchCardHtml({ r, m }, competition, cup, { friendly = false, teamResults = false } = {}) {
+  function cupMatchCardHtml({ r, m, teamResults = false }, competition, cup, friendly = false) {
     const ko = isKorean;
     const pad2 = function (n) { return String(n).padStart(2, '0'); };
     const noFc = function (s) { return String(s == null ? '' : s).replace(/\s*FC\s*$/i, '').trim(); };
@@ -15526,7 +15526,7 @@
         if (!match.m.home || !match.m.away) return;
         const date = match.m.date || '';
         put(`cup:${cup.id}:${index}`, (date || '0000-00-00') + ' 99', null,
-          { cupCard: cupMatchCardHtml(match, isKorean ? cup.nameKo : cup.nameEn, cup, { teamResults: true }) });
+          { cupCard: cupMatchCardHtml({ ...match, teamResults: true }, isKorean ? cup.nameKo : cup.nameEn, cup) });
       }));
     }
 
@@ -15535,7 +15535,7 @@
         const r = { labelKo: '친선경기', labelEn: 'Friendly' };
         const venueLabel = m.venueType === 'away' ? (isKorean ? '원정' : 'Away') : m.venueType === 'home' ? (isKorean ? '홈' : 'Home') : m.venueType === 'neutral' ? (isKorean ? '중립' : 'Neutral') : (isKorean ? '친선경기' : 'Friendly');
         put(`friendly:${m.id}`, (m.date || '0000-00-00') + ' 99 ' + (m.time || ''), null,
-          { cupCard: cupMatchCardHtml({ r, m }, venueLabel, null, { friendly: true, teamResults: true }) });
+          { cupCard: cupMatchCardHtml({ r, m, teamResults: true }, venueLabel, null, true) });
       }
     }
     const sorted = Array.from(groups.values()).sort((a, b) => a.sortKey < b.sortKey ? 1 : (a.sortKey > b.sortKey ? -1 : 0));
