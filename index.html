@@ -71,7 +71,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
 <script src="./utd-analytics.js?v=3"></script>
 <script src="./utd-records.js?v=3" defer></script>
-<script src="./utd-fan.js?v=4" defer></script>
+<script src="./utd-fan.js?v=5" defer></script>
 <style id="utdReadability">
 /* Readability for the weekly report, club stats, scenarios, match and coach. */
 :root{
@@ -1024,8 +1024,6 @@ body .ux-cup-forecast .mc-ai-prob-label b{display:block;font-size:17px;color:var
 .uf-follow-host{display:flex;justify-content:flex-end;min-width:0;margin:6px 0 10px}
 .uf-follow-host:empty,body.season-archive .uf-follow-host{display:none}
 .uf-favorites>.uf-body,.uf-predictions>.uf-body{max-height:min(360px,45vh);overflow-y:auto;overscroll-behavior:contain}
-button.uf-open{background:none;border:0;text-align:start;padding:6px 0;min-height:36px;font:inherit;font-weight:650;cursor:pointer}
-.uf-favorites a.uf-link{font-weight:500;font-size:13px;color:var(--color-text-muted)}
 .uf-pick,.uf-verdict{max-width:100%;margin:0;box-sizing:border-box;overflow-wrap:anywhere}
 .uf-pick[open]{width:100%}
 .uf-pick summary{padding:8px 12px;text-align:center;font-size:13px;line-height:1.45;color:var(--color-brand-text);font-weight:650;cursor:pointer}
@@ -1057,6 +1055,77 @@ button.uf-btn{display:inline-flex;align-items:center;justify-content:center;gap:
 button.uf-btn.uf-star{width:36px;padding:0;font-size:20px;line-height:1}
 button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srgb,var(--color-brand-text,#355f47) 10%,var(--color-surface,#fff));border-color:currentColor}
 .uf-link:focus-visible,button.uf-btn:focus-visible,#utdFanHome summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+/* Home favorites. Keep the disclosure, profile and match as separate targets. */
+#utdFanHome .uf-favorites{position:relative;container:uf-favs / inline-size;color:var(--ux-ink)}
+#utdFanHome .uf-favorites>summary{
+ display:flex;position:relative;align-items:center;gap:7px;list-style:none;
+ padding:13px 44px 13px 16px;font-size:15px;line-height:1.45;letter-spacing:-.02em
+}
+#utdFanHome .uf-favorites[open]>summary{padding-inline-end:112px}
+.uf-favorites>summary::-webkit-details-marker{display:none}
+.uf-favorites>summary::after,.uf-favorites .uf-open::after{
+ content:"";flex:none;width:7px;height:7px;border:solid var(--ux-muted);border-width:0 1.6px 1.6px 0
+}
+.uf-favorites>summary::after{position:absolute;right:20px;top:50%;transform:translateY(-70%) rotate(45deg)}
+.uf-favorites[open]>summary::after{transform:translateY(-25%) rotate(225deg)}
+.uf-favorites .uf-count{
+ background:var(--ux-tint);color:var(--ux-blue);min-width:21px;padding:0 6px;box-sizing:border-box;
+ text-align:center;font-size:12px;line-height:21px;letter-spacing:0;border-radius:8px;font-weight:750
+}
+.uf-favorites .uf-edit{
+ position:absolute;top:3px;right:40px;min-width:44px;min-height:42px;border:0;
+ padding:0 8px;background:transparent;color:var(--ux-muted);font:inherit;font-weight:600;font-size:13px;cursor:pointer
+}
+.uf-favorites.is-editing .uf-edit,.uf-favorites .uf-edit:hover{color:var(--ux-blue)}
+.uf-favorites>.uf-body{gap:12px;padding:2px 16px 14px;grid-template-columns:minmax(0,1fr)}
+.uf-favorites .uf-line{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.uf-favorites .uf-line+.uf-line{border-color:var(--ux-rule);padding-top:12px}
+.uf-favorites .uf-open{
+ display:flex;align-items:center;gap:11px;min-width:0;min-height:44px;border:0;background:none;
+ text-align:start;font:inherit;color:inherit;cursor:pointer;padding:0;white-space:normal
+}
+.uf-favorites .uf-open::after{transform:rotate(-45deg);margin-inline:3px 5px;opacity:.68}
+.uf-favorites .uf-avatar{
+ display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:50%;
+ background:var(--ux-soft);color:var(--ux-muted);font-size:21px;overflow:hidden
+}
+.uf-favorites .uf-avatar img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 25%}
+.uf-favorites .uf-crest img{object-fit:contain;object-position:center}
+.uf-favorites .uf-copy{gap:5px;flex:1;grid-template-columns:minmax(0,1fr)}
+.uf-favorites .uf-name{font-size:15px;font-weight:700;line-height:1.35;letter-spacing:-.02em;word-break:keep-all}
+.uf-favorites .uf-stats{display:flex;flex-wrap:wrap;gap:5px}
+.uf-favorites .uf-stat{
+ font-size:12px;font-weight:600;line-height:1.45;letter-spacing:-.01em;padding:2px 7px;
+ border-radius:6px;word-break:keep-all;background:var(--ux-soft);color:var(--ux-muted)
+}
+.uf-favorites .uf-stat:first-child{background:var(--ux-tint);color:var(--ux-blue)}
+.uf-favorites a.uf-fixture{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;
+ padding:10px 12px;border-radius:12px;min-height:42px;box-sizing:border-box;
+ color:var(--ux-ink);background:var(--ux-soft);font-size:13px;line-height:1.4;font-weight:600;letter-spacing:-.015em
+}
+.uf-favorites .uf-opponent,.uf-favorites .uf-game-meta{display:flex;align-items:center;gap:6px;word-break:keep-all;max-width:100%}
+.uf-favorites .uf-game-icon{display:flex;flex:none;color:var(--ux-blue);font-size:16px}
+.uf-favorites .uf-game-meta{color:var(--ux-muted);font-weight:550;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.uf-favorites .uf-game-meta strong{color:var(--ux-ink);white-space:nowrap}
+.uf-favorites .uf-kickoff{white-space:nowrap}
+.uf-favorites .uf-open:hover,.uf-favorites a.uf-fixture:hover{text-decoration:none;color:var(--ux-blue)}
+.uf-favorites :is(.uf-edit,.uf-open,.uf-fixture,.uf-remove):focus-visible{outline:2px solid var(--ux-blue);outline-offset:-2px;border-radius:10px}
+.uf-favorites button.uf-remove{display:none}
+.uf-favorites.is-editing .uf-line{grid-template-columns:minmax(0,1fr) auto}
+.uf-favorites.is-editing .uf-fixture,.uf-favorites.is-editing .uf-open::after{display:none}
+.uf-favorites.is-editing button.uf-remove{
+ display:inline-flex;min-height:40px;padding:6px 11px;border:0;border-radius:11px;
+ background:rgba(var(--color-red-rgb),.08);color:var(--color-red-text)
+}
+@container uf-favs (min-width:620px){
+ .uf-favorites:not(.is-editing) .uf-line:has(.uf-fixture){grid-template-columns:minmax(0,1fr) minmax(300px,44%);gap:24px}
+}
+@container uf-favs (max-width:345px){
+ .uf-favorites>.uf-body{padding-inline:12px}
+ .uf-favorites a.uf-fixture{padding-inline:9px;font-size:12px;column-gap:6px}
+ .uf-favorites .uf-avatar{width:38px;height:38px}
+}
 </style>
 
 <!-- Microsoft Clarity -->

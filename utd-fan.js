@@ -311,6 +311,8 @@
    if(!ids.has(id))return;
    const last=recentFor(team.nameEn),next=nextFor(team.nameEn);
    out.set(id,{id,type:'club',name:text(team.nameKo,team.nameEn),team:team.nameEn,
+    image:team.logoSrc,
+    badges:[text('리그 '+(i+1)+'위','League #'+(i+1),'Ligi #'+(i+1)),text('승점 '+team.pts,team.pts+' pts','Mapointi '+team.pts)],
     ko:team.nameKo+' · 리그 '+(i+1)+'위 · 승점 '+team.pts,
     en:team.nameEn+' · #'+(i+1)+' · '+team.pts+' pts',
     next:next?.path,last:last?.path});
@@ -321,7 +323,9 @@
    const league=squadPlayerStats[pid],cup=squadPlayerStatsCup[pid];
    const apps=(league?.appearances||0)+(cup?.appearances||0),goals=(league?.goals||0)+(cup?.goals||0);
    const ko=p.nameKo||p.nameEn;
-   out.set(id,{id,type:'player',pid,name:text(ko,p.nameEn),
+   const badges=p.number==null?[]:[text('공식전 '+apps+'경기',apps+' apps','Masewera '+apps),text(goals+'골',goals+(goals===1?' goal':' goals'),'Zigoli '+goals)];
+   if(p.isInjured)badges.push(text('부상','Injured','Wavulala'));
+   out.set(id,{id,type:'player',pid,name:text(ko,p.nameEn),image:p.photoSrc,badges,
     ko:ko+(p.number==null?'':' · 공식전 '+apps+'경기 '+goals+'골')+(p.isInjured?' · 부상':''),
     en:p.nameEn+(p.number==null?'':' · '+apps+' apps · '+goals+' goals')+(p.isInjured?' · Injured':'')});
   }
@@ -329,6 +333,8 @@
   for(const p of topScorersData){
    const id=scorerKey(p);if(!ids.has(id)||out.has(id))continue;
    out.set(id,{id,type:'player',scorer:p.key,name:text(p.nameKo,p.nameEn),
+    image:p.photoSrc,
+    badges:[text(p.teamKo||p.teamEn,p.teamEn),text('리그 '+p.goals+'골',p.goals+(p.goals===1?' league goal':' league goals'),'Zigoli za ligi '+p.goals)],
     ko:p.nameKo+' · '+p.teamKo+' · 리그 '+p.goals+'골',en:p.nameEn+' · '+p.teamEn+' · '+p.goals+' league goals'});
   }
   return out;
@@ -395,25 +401,97 @@
    if($(id))observer.observe($(id),{childList:true,subtree:id!=='playerProfileView'});
   }
  }
+ function favoriteProfile(item){
+  const open=button('',()=>openFollowing(item.id));
+  open.className='uf-open uf-link';
+  const avatar=node('span','uf-avatar'+(item.team?' uf-crest':''));
+  avatar.setAttribute('aria-hidden','true');
+  const fallback=()=>{avatar.innerHTML=svgIcon(item.team?'shield':'user');};
+  if(item.image){
+   const img=node('img','');img.alt='';img.loading='lazy';
+   img.addEventListener('error',fallback,{once:true});
+   avatar.append(img);img.src=item.image;
+  }else fallback();
+  const copy=node('span','uf-copy');
+  copy.append(node('span','uf-name',item.name));
+  if(item.badges.length){
+   const stats=node('span','uf-stats');
+   for(const label of item.badges)stats.append(node('span','uf-stat',label));
+   copy.append(stats);
+  }
+  open.append(avatar,copy);
+  return open;
+ }
+
+ function favoriteFixture(item,game){
+  const home=game.homeEn===item.team;
+  const opponent=names(game)[home?1:0];
+  const fixture=link(game.path);
+  fixture.classList.add('uf-fixture');
+  const full=when(game);
+  fixture.setAttribute('aria-label',line(game)+' · '+full);
+  const against=node('span','uf-opponent',text(opponent+'전','vs '+opponent,'vs '+opponent));
+  const icon=node('span','uf-game-icon');
+  icon.innerHTML=svgIcon(finished(game)?'ball':'calendar');
+  against.prepend(icon);
+  const meta=node('span','uf-game-meta');
+  if(finished(game)){
+   if(scored(game)){
+    const score=home?[game.homeScore,game.awayScore]:[game.awayScore,game.homeScore];
+    meta.append(node('strong','',score.join(' : ')));
+   }
+   // Keep shootout scores in the same order as the followed club's score.
+   const pens=game.pso?.split?.(':');
+   const status=pens?.length===2&&!home?full.replace(game.pso,pens.reverse().join(':')):full;
+   meta.append(node('span','',status));
+  }else{
+   const short=full.replace(/^\d{4}-(\d\d)-(\d\d)/,'$1.$2');
+   meta.append(node('span','uf-kickoff',short));
+   fixture.title=full;
+  }
+  fixture.append(against,meta);
+  return fixture;
+ }
+
  function favoriteList(){
   const ids=following();if(!ids.size)return null;
-  const current=records();
+  const current=records(),prev=$('utdFanHome')?.querySelector('.uf-favorites');
   const list=node('details','uf-favorites');
-  list.open=!!$('utdFanHome')?.querySelector('.uf-favorites')?.open;
-  list.append(node('summary','',text('관심 선수·구단','Favorite players & teams','Osewera ndi matimu')+' · '+ids.size));
+  list.open=!!prev?.open;
+  const summary=node('summary','');
+  summary.append(node('span','uf-fav-title',text('관심 선수·구단','Favorite players & teams','Osewera ndi matimu')),node('span','uf-count',ids.size));
+  const edit=button('',()=>setEditing(!list.classList.contains('is-editing')));
+  edit.className='uf-edit';
+  function setEditing(on){
+   list.classList.toggle('is-editing',on);
+   edit.textContent=on?text('완료','Done','Zatheka'):text('편집','Edit','Sinthani');
+  }
+  setEditing(list.open&&prev.classList.contains('is-editing'));
+  list.addEventListener('toggle',()=>{if(!list.open)setEditing(false);});
+  list.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&list.classList.contains('is-editing')){
+    setEditing(false);edit.focus();
+   }
+  });
   const body=node('div','uf-body');
   for(const id of ids){
-   const item=current.get(id),row=node('div','uf-line'),copy=node('div','uf-copy');
+   const item=current.get(id),row=node('div','uf-line');
    if(item){
-    const b=button(text(item.ko,item.en)+' ›',()=>openFollowing(id));b.className='uf-open uf-link';copy.append(b);
+    row.append(favoriteProfile(item));
     const game=matches.get(item.next)||matches.get(item.last);
-    if(game)copy.append(link(game.path,line(game)+' · '+when(game)));
-   }else copy.append(node('span','uf-desc',text('현재 기록 없음','Record unavailable')));
-   const remove=button('×',()=>toggleFollow(id,item?.type||(id.startsWith('club:')?'club':'player')));
-   remove.setAttribute('aria-label',text('관심 해제 ','Remove favorite ')+(item?.name||''));
-   row.append(copy,remove);body.append(row);
+    if(game)row.append(favoriteFixture(item,game));
+   }else row.append(node('span','uf-desc',text('현재 기록 없음','Record unavailable','Palibe mbiri')));
+   const remove=button(text('해제','Remove','Chotsani'),()=>{
+    const index=Array.from(body.children).indexOf(row);
+    toggleFollow(id,item?.type||(id.startsWith('club:')?'club':'player'));
+    const remaining=$('utdFanHome').querySelectorAll('.uf-favorites .uf-remove');
+    (remaining[index]||remaining[index-1]||$('utdFanHome').querySelector('summary'))?.focus({preventScroll:true});
+   });
+   remove.classList.add('uf-remove');
+   remove.setAttribute('aria-label',text('관심 해제 ','Remove favorite ','Chotsani ')+(item?.name||id));
+   row.append(remove);body.append(row);
   }
-  list.append(body);return list;
+  list.append(summary,edit,body);return list;
  }
 
  // The forecast is frozen with the fan's pick. Never use a model recomputed after the result.

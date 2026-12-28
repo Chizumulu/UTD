@@ -1626,6 +1626,38 @@ try{
    await layout(p,true);
   }finally{await ctx.close();}
  });
+ // A fresh context owns these temporary follows on both the PR build and Pages.
+ for(const [width,lang,theme] of [[320,'en','dark'],[390,'ko','light'],[820,'ny','dark'],[1280,'ko','light']]){
+  await run('Home favorite card '+width+' '+lang+' '+theme,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:860},serviceWorkers:'block',reducedMotion:'reduce',colorScheme:theme});
+   try{
+    await blockAnalytics(ctx);
+    const p=await ctx.newPage();
+    await p.goto(new URL('?lang='+lang+'#/club/chizumulu-united-fc',base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await visible(p,'#utdFanTeam button');await dismiss(p);
+    await clickPastNewsNotice(p,'#utdFanTeam button');
+    await p.evaluate(()=>showView('rank'));
+    await visible(p,'.uf-favorites summary');
+    await clickPastNewsNotice(p,'.uf-favorites summary');
+    const card=p.locator('.uf-favorites');
+    await visible(p,'.uf-favorites .uf-name');
+    await p.evaluate(()=>document.fonts.ready);
+    assert.equal(await card.locator('.uf-stat').count(),2);
+    assert.equal(await card.locator('.uf-remove').isVisible(),false);
+    const metrics=await card.evaluate(el=>{
+     const rect=s=>el.querySelector(s).getBoundingClientRect();
+     const clipped=[el,...el.querySelectorAll('.uf-body,.uf-line,.uf-name,.uf-stats,.uf-fixture,.uf-game-meta')].filter(n=>n.scrollWidth>n.clientWidth+2).map(n=>n.className);
+     const kickoff=el.querySelector('.uf-kickoff');
+     return {clipped,editClear:rect('.uf-count').right<=rect('.uf-edit').left,
+      height:Math.round(el.getBoundingClientRect().height),singleTime:!kickoff||kickoff.offsetHeight<=parseFloat(getComputedStyle(kickoff).lineHeight)+1};
+    });
+    assert.deepEqual(metrics.clipped,[]);assert.ok(metrics.editClear&&metrics.singleTime,JSON.stringify(metrics));
+    await card.screenshot({path:join(out,'favorite-card-'+width+'.png'),animations:'disabled'});
+    await clickPastNewsNotice(p,'.uf-favorites .uf-open');
+    await visible(p,'#squadView.cu-overview #utdFanTeam button[aria-pressed="true"]');
+   }finally{await ctx.close();}
+  });
+ }
  if(base.hostname==='127.0.0.1')for(const width of [390,1280])await run('Favorites and local score prediction '+width,async()=>{
   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<800,hasTouch:width<800,serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
   await blockAnalytics(ctx);
@@ -1672,8 +1704,29 @@ try{
    }
    await p.evaluate(()=>showView('rank'));await visible(p,'.uf-favorites summary');await clickPastNewsNotice(p,'.uf-favorites summary');
    assert.equal(await p.locator('.uf-favorites .uf-line').count(),2);
+   const favorites=p.locator('.uf-favorites');
+   assert.equal(await favorites.locator('.uf-count').innerText(),'2');
+   assert.equal(await favorites.locator('.uf-open .uf-avatar').count(),2);
+   const clubRow=favorites.locator('.uf-line').first();
+   assert.match(await clubRow.locator('.uf-name').innerText(),/치주물루/);
+   assert.match(await clubRow.locator('.uf-stats').innerText(),/승점/);
+   const game=clubRow.locator('a.uf-fixture');
+   assert.match(await game.getAttribute('href'),/^#\/(cup\/|match\/)/);
+   assert.doesNotMatch(await game.innerText(),/치주물루/);
+   assert.equal(await favorites.locator('.uf-remove:visible').count(),0);
+   await favorites.scrollIntoViewIfNeeded();
+   assert.ok(await favorites.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    await p.screenshot({path:join(out,'fan-home-'+width+'.png'),animations:'disabled'});
-   await p.locator('.uf-favorites .uf-line button.uf-btn').first().click();
+   await clickPastNewsNotice(p,'.uf-favorites .uf-edit');
+   assert.equal(await favorites.locator('.uf-remove:visible').count(),2);
+   await p.keyboard.press('Escape');
+   assert.equal(await favorites.locator('.uf-remove:visible').count(),0);
+   await clickPastNewsNotice(p,'.uf-favorites .uf-edit');
+   await actPastNewsNotice(p,()=>clubRow.locator('button.uf-btn').click({timeout:5000}));
+   assert.equal(await favorites.locator('.uf-count').innerText(),'1');
+   assert.equal(await favorites.locator('.uf-remove:visible').count(),1);
+   await clickPastNewsNotice(p,'.uf-favorites .uf-edit');
+   assert.equal(await favorites.locator('.uf-remove:visible').count(),0);
    assert.equal(await p.locator('.uf-favorites .uf-line').count(),1);
    assert.equal((await analyticsEvents(p,'utd_follow')).length,2);
    assert.equal((await analyticsEvents(p,'utd_unfollow')).length,1);
