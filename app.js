@@ -10640,13 +10640,19 @@
   }
 
   async function readLeagueLiveMatches(signal) {
-    const res = await fetch(CHIZUMULU_API_BASE + '/v1/live', { signal });
+    const url = CHIZUMULU_API_BASE + '/v1/live';
+    const first = typeof window !== 'undefined' && window.__utdInitialLeague;
+    if (first) delete window.__utdInitialLeague;
+    const packet = first && first.url === url && Date.now() - first.started < 10000
+      ? await first.result : null;
+    if (packet?.error) throw packet.error;
+    const res = packet ? packet.res : await fetch(url, { signal });
     if (!res.ok) {
       const err = new Error('Chizumulu API /v1/live 요청 실패: ' + res.status);
       err.status = res.status;
       throw err;
     }
-    const data = await res.json();
+    const data = packet ? packet.data : await res.json();
     if (!Array.isArray(data?.matches)) throw new Error('Live response has no matches array');
     const matches = data.matches;
     const now = Date.now();

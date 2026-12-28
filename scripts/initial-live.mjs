@@ -12,13 +12,42 @@ export function tickerSchedule(data,club) {
   });
 }
 
-// Runs in the parser before the ranking table. Reuse responsive card sizing
-// including wraps, font metrics and compact rows. Skip late result polling.
-function reserveTicker(times) {
-  if(location.hash)return;
+// Start the same public GET while CSS and JS are in flight. Pass the parsed
+// body to the normal poller once, including HTTP failures for its backoff.
+function startTicker(times) {
+  if(location.hash||!window.fetch||!window.AbortController)return;
   const now=Date.now();
   const count=times.filter(t=>t<=now&&now<t+120*60000).length;
   if(!count)return;
+  const check={count,started:now,url:'https://api.chizumulu.net/v1/live'};
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),10000);
+  check.result=(async()=>{
+    try{
+      const res=await fetch(check.url,{signal:controller.signal});
+      const data=res.ok?await res.json():null;
+      if(!Array.isArray(data?.matches))check.failed=true;
+      else if(!data.matches.length)check.empty=true;
+      return {res,data};
+    }catch(error){
+      check.failed=true;
+      return {error};
+    }finally{
+      clearTimeout(timer);
+      const space=document.getElementById('initialLeagueSpace');
+      if(check.empty)space?.remove();
+      else if(check.failed)space?.querySelector('.llt-scroller')?.remove();
+    }
+  })();
+  window.__utdInitialLeague=check;
+}
+
+// Runs in the parser before the ranking table. Reuse responsive card sizing
+// including wraps, font metrics and compact rows. Skip late result polling.
+function reserveTicker() {
+  const check=window.__utdInitialLeague;
+  if(!check||check.empty||location.hash)return;
+  const count=check.failed?0:check.count;
   const space=document.createElement('div');
   space.className='league-live-ticker';
   space.id='initialLeagueSpace';
@@ -30,7 +59,8 @@ function reserveTicker(times) {
     '<div class="llt-teams">'+team+'<div class="llt-score">—</div>'+team+'</div>'+
     '<div class="llt-goals llt-goals-none">&nbsp;</div></div>';
   space.innerHTML='<div class="llt-head" style="opacity:.15"><span class="llt-title">——————</span></div>'+
-    '<div class="llt-scroller" style="opacity:.15">'+row.repeat(count)+'</div><p class="nmh-live-src">&nbsp;</p>';
+    (count?'<div class="llt-scroller" style="opacity:.15">'+row.repeat(count)+'</div>':'')+
+    '<p class="nmh-live-src">&nbsp;</p>';
   document.currentScript.before(space);
   // Never leave an empty block if the application bundle fails to load.
   const clear=()=>space.remove();
@@ -43,6 +73,9 @@ export function reserveInitialTicker(html,data,club) {
   if(html.split(marker).length!==2)throw Error('Expected a unique home ticker');
   const times=tickerSchedule(data,club).map(m=>m.kickoff);
   if(!times.length)return html;
-  const init='<script>('+reserveTicker.toString()+')('+JSON.stringify(times)+');</script>';
-  return html.replace(marker,()=>init+marker);
+  const encoding='<meta charset="UTF-8">';
+  if(html.split(encoding).length!==2)throw Error('Expected a unique charset declaration');
+  const init='<script>('+startTicker.toString()+')('+JSON.stringify(times)+');</script>';
+  const space='<script>('+reserveTicker.toString()+')();</script>';
+  return html.replace(encoding,()=>encoding+init).replace(marker,()=>space+marker);
 }

@@ -128,10 +128,11 @@ async function entryTrace(base,side,width,height){
    }).observe({type:'layout-shift',buffered:true});
   });
   const origin=new URL(base).origin;
-  let allowApp,allowLang;
+  let allowApp,allowLang,liveRequests=0;
   const appGate=new Promise(r=>allowApp=r),langGate=new Promise(r=>allowLang=r);
   await ctx.route('**/*',async r=>{
    const u=new URL(r.request().url());
+   if(u.hostname==='api.chizumulu.net'&&u.pathname==='/v1/live')liveRequests++;
    if(u.origin!==origin)return r.abort();
    if(u.pathname.endsWith('/app.js'))await appGate;
    if(u.pathname.endsWith('/lang-ny.js'))await langGate;
@@ -158,6 +159,8 @@ async function entryTrace(base,side,width,height){
   await p.goto(base,{waitUntil:'commit'});
   await p.waitForSelector('#rankView');
   await p.evaluate(()=>document.fonts.ready);
+  const earlyFailure=await p.locator('#initialLeagueSpace').count()>0;
+  if(earlyFailure)assert.equal(liveRequests,1,'live request should precede blocked app');
   await frame('shell');allowApp();
   await p.waitForFunction(()=>document.getElementById('nextMatchStrip')?.getAttribute('aria-busy')!=='true');
   await frame('hero');allowLang();
@@ -165,6 +168,11 @@ async function entryTrace(base,side,width,height){
   await p.evaluate(()=>document.fonts.ready);
   await p.waitForTimeout(800);
   await frame('settled');
+  if(earlyFailure){
+   assert.equal(liveRequests,1,'first live request repeated on network failure');
+   assert.equal(await p.locator('#initialLeagueSpace').count(),0);
+   assert.ok(Math.abs(stages[2]['#rankView'][1]-stages[0]['#rankView'][1])<32,'known offline state shifted standings');
+  }
   await p.screenshot({path:join(out,'first-visit-'+side+'-'+width+'.png'),animations:'disabled'});
   if(side==='after'&&width>=1200){
    const [shell,hero,settled]=stages;
@@ -183,12 +191,12 @@ async function entryTrace(base,side,width,height){
 async function checkTicker(base,side,profile,now,rows,empty=false){
  const [name,width,height]=profile;
  const {ctx,p,url,faults}=await safe(base,profile);
- let release,requested=false;
+ let release,requests=0;
  const gate=new Promise(r=>release=r);
  try{
   await p.clock.setFixedTime(new Date(now));
   await p.route('https://api.chizumulu.net/v1/live',async r=>{
-   requested=true;
+   requests++;
    await gate;
    await r.fulfill({headers:{'access-control-allow-origin':'*'},json:{matches:empty?[]:rows.map(m=>({
     homeTeam:{name:m.home},awayTeam:{name:m.away},score:{home:0,away:0},minute:10
@@ -198,7 +206,7 @@ async function checkTicker(base,side,profile,now,rows,empty=false){
   await ready(p,profile);
   const rankTop=()=>p.locator('#rankView').evaluate(n=>Math.round(n.getBoundingClientRect().top));
   const start=await rankTop();
-  assert.equal(requested,true,'expected live check');
+  assert.equal(requests,1,'expected one live check');
   const pending=p.locator('#initialLeagueSpace');
   if(side==='after'){
    assert.equal(await pending.locator('.llt-card').count(),rows.length,name+' pending rows');
@@ -208,6 +216,7 @@ async function checkTicker(base,side,profile,now,rows,empty=false){
   }
   release();
   await p.waitForFunction(()=>document.getElementById('leagueLiveRefreshStatus')?.textContent);
+  assert.equal(requests,1,'duplicate live check');
   assert.equal(await pending.count(),0);
   assert.equal(await p.locator('#leagueLiveTicker .llt-card').count(),empty?0:rows.length);
   assert.equal(await p.locator('#leagueLiveTicker').isVisible(),!empty);
