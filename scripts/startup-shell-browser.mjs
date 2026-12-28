@@ -80,7 +80,104 @@ async function preApp(p,profile){
   return {state:document.readyState,appReady:typeof window.openChitekoNews==='function',mobile:visible(h),old:visible(side.querySelector(':scope > .side-crest-row')),oldSeason:visible(side.querySelector('#sideSeasonRow')),pc:visible(pc),mobileInert:h.inert,pcInert:pc.inert,week:h.querySelector('.ue-week strong').textContent,brand:h.querySelector('.ue-brand-name').textContent,news:h.querySelector('.ue-news span').textContent,wide:visible(document.getElementById('desktopHomeEditorial')),width,lang};
  },{width:profile[1],lang:profile[3]});
 }
+async function comparePreview(a,b,profile){
+ const name=profile[0],toggle='#nextMatchPreviewCard .nmp-toggle';
+ const count=async p=>p.locator('#nmpBody .nmp-grid').count();
+ const available=await a.p.locator(toggle).count();
+ assert.equal(await b.p.locator(toggle).count(),available);
+ if(!available)return;
+ if(profile[1]<=720)assert.equal(await count(b.p),0,'collapsed mobile body should not create hidden player controls');
+ const show=async(p,side)=>{
+  await p.locator(toggle).press('Enter');
+  await p.waitForSelector('#nmpBody .nmp-grid',{state:'visible'});
+  await p.evaluate(async()=>{
+   await Promise.all([...document.querySelectorAll('#nmpBody img')].map(img=>img.decode().catch(()=>{})));
+   await document.fonts.ready;
+  });
+  await p.waitForTimeout(150);
+  await p.screenshot({path:join(out,name+'-expanded-'+side+'.png'),animations:'disabled'});
+  return p.evaluate(()=>[...document.querySelectorAll('#nmpBody, #nmpBody .nmp-grid, #nmpBody .nmp-sec, #nmpBody button, #nmpBody img')].map(e=>{
+   const s=getComputedStyle(e),r=e.getBoundingClientRect();
+   return [e.tagName,e.innerText?.trim(),e.getAttribute('src'),s.display,s.font,s.color,s.backgroundColor,s.padding,s.borderRadius,Math.round(r.width),Math.round(r.height)];
+  }));
+ };
+ const expected=await show(a.p,'before');
+ assert.deepEqual(await show(b.p,'after'),expected,'opened preview changed');
+ for(const p of [a.p,b.p]){
+  await p.locator(toggle).press('Space');
+  assert.equal(await p.locator(toggle).getAttribute('aria-expanded'),'false');
+  await p.locator(toggle).press('Enter');
+  assert.equal(await count(p),1,'reopening must retain one body');
+  await p.locator(toggle).press('Space');
+  await p.evaluate(()=>window.scrollTo(0,0));
+ }
+}
+// Record first-visit shifts separately from the snoozed, settled shell checks.
+// Keep both JS gates deterministic so even a fast local server paints each phase.
+async function entryTrace(base,side,width,height){
+ const ctx=await browser.newContext({viewport:{width,height},isMobile:width<=880,hasTouch:width<=880,locale:'ko-KR',timezoneId:'Asia/Seoul',serviceWorkers:'block'});
+ try{
+  const p=await ctx.newPage();
+  await p.clock.setFixedTime(new Date('2026-12-28T13:30:00Z'));
+  await p.addInitScript(()=>{
+   window.entryShifts=[];
+   new PerformanceObserver(list=>{
+    for(const e of list.getEntries())if(!e.hadRecentInput)window.entryShifts.push([Math.round(e.startTime),+e.value.toFixed(4),e.sources.map(s=>[s.node?.id||s.node?.className?.toString().slice(0,32),s.previousRect.y,s.currentRect.y,s.previousRect.x,s.currentRect.x])]);
+   }).observe({type:'layout-shift',buffered:true});
+  });
+  const origin=new URL(base).origin;
+  let allowApp,allowLang;
+  const appGate=new Promise(r=>allowApp=r),langGate=new Promise(r=>allowLang=r);
+  await ctx.route('**/*',async r=>{
+   const u=new URL(r.request().url());
+   if(u.origin!==origin)return r.abort();
+   if(u.pathname.endsWith('/app.js'))await appGate;
+   if(u.pathname.endsWith('/lang-ny.js'))await langGate;
+   return r.continue();
+  });
+  const cdp=await ctx.newCDPSession(p);
+  await cdp.send('Performance.enable');
+  const metrics=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.filter(m=>/^(LayoutCount|RecalcStyleCount|LayoutDuration|RecalcStyleDuration|ScriptDuration|TaskDuration|Nodes)$/.test(m.name)).map(m=>[m.name,Math.round(m.value*(m.name.endsWith('Duration')?1000:1))]));
+  const stages=[];
+  const frame=async phase=>{
+   await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+   const data=await p.evaluate(()=>{
+    const boxes={};
+    for(const sel of ['.app-shell','#mainContent','#nmHero','#nextMatchStrip','#nmCupPanel','#nextMatchPreviewCard','#leagueLiveTicker','#pendingLeagueResults','#rankView','.home-matches-row','#homeRecentStrip','#homeUpcomingStrip','#rankView>.content-row','#mainMiniTable','.my-team','#desktopHomeCups']){
+     const el=document.querySelector(sel);if(!el)continue;
+     const b=el.getBoundingClientRect();
+     if(b.width)boxes[sel]=[b.x,b.y,b.width,b.height].map(Math.round);
+    }
+    return {time:Math.round(performance.now()),boxes,shifts:window.entryShifts.splice(0),body:document.body.className,hero:document.querySelector('#nextMatchStrip').className};
+   });
+   stages.push(data.boxes);
+   console.log('ENTRY',side,width,phase,JSON.stringify({...data,metrics:await metrics()}));
+  };
+  await p.goto(base,{waitUntil:'commit'});
+  await p.waitForSelector('#rankView');
+  await p.evaluate(()=>document.fonts.ready);
+  await frame('shell');allowApp();
+  await p.waitForFunction(()=>document.getElementById('nextMatchStrip')?.getAttribute('aria-busy')!=='true');
+  await frame('hero');allowLang();
+  await p.waitForLoadState('load');
+  await p.evaluate(()=>document.fonts.ready);
+  await p.waitForTimeout(800);
+  await frame('settled');
+  await p.screenshot({path:join(out,'first-visit-'+side+'-'+width+'.png'),animations:'disabled'});
+  if(side==='after'&&width>=1200){
+   const [shell,hero,settled]=stages;
+   for(const boxes of [shell,hero]){
+    const card=boxes['#nextMatchStrip'],main=boxes['#mainContent'];
+    assert.equal(card[0],main[0],'desktop match card shifted sideways');
+    assert.equal(card[2],main[2],'desktop match card lost its column width');
+   }
+   assert.ok(Math.abs(shell['#rankView'][1]-hero['#rankView'][1])<=4,'desktop standings moved when the match card loaded');
+   assert.ok(Math.abs(shell['.home-matches-row'][3]-settled['.home-matches-row'][3])<=2,'results skeleton has different tracks');
+  }
+ }finally{await ctx.close();}
+}
 try{
+ for(const [width,height] of [[1350,940],[1365,768],[390,844]])for(const [base,side] of [[baseline,'before'],[changed,'after']])await entryTrace(base,side,width,height);
  for(const profile of profiles){
   const [name,width,,lang]=profile;
   const a=await safe(baseline,profile),b=await safe(changed,profile);
@@ -123,6 +220,7 @@ try{
    const after=await snapshot(b.p,profile);
    await b.p.screenshot({path:join(out,name+'-settled.png'),animations:'disabled'});
    assert.deepEqual(after,before,'settled design changed');
+   await comparePreview(a,b,profile);
    // A warm reload also starts with the single current shell and reaches the correct view.
    await b.p.reload({waitUntil:'domcontentloaded',timeout:45000});
    await ready(b.p,profile);

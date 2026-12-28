@@ -7316,7 +7316,28 @@
       '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3L28 7V15Q28 24 16 29Q4 24 4 15V7Z"/><path d="M10 12h12m-12 5h12m-9 5h6"/></svg></span>';
   }
 
+  // Below 721px the entire results/fixtures row is display:none. Let the visible
+  // standings paint first. Flush on a width change before the row becomes visible.
+  let initialHomeCards = true;
+  let pendingHomeCards = null;
   function renderHomeMatchCards() {
+    const narrow = window.matchMedia('(max-width: 720px)');
+    if (initialHomeCards) {
+      initialHomeCards = false;
+      if (narrow.matches && !location.hash && narrow.addEventListener) {
+        const flush = () => {
+          narrow.removeEventListener('change', flush);
+          if (pendingHomeCards !== flush) return;
+          renderHomeMatchCards();
+          attachImageFallback();
+        };
+        pendingHomeCards = flush;
+        narrow.addEventListener('change', flush, { once: true });
+        requestAnimationFrame(() => setTimeout(flush, 0));
+        return;
+      }
+    }
+    pendingHomeCards = null;
     const recentEl = document.getElementById('homeRecentStrip');
     const upcomingEl = document.getElementById('homeUpcomingStrip');
     if (!recentEl && !upcomingEl) return;
@@ -7377,7 +7398,7 @@
         el.addEventListener('click', open);
         el.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
       });
-      animateEntranceIn(recentEl, '.home-match-item');
+      if (!narrow.matches) animateEntranceIn(recentEl, '.home-match-item');
     }
 
     if (upcomingEl) {
@@ -7419,7 +7440,7 @@
             <span class="home-match-date">${weekTxt}</span>
           </div>`;
       }).join('') || `<div class="home-match-empty lbl" data-en="Second-half league fixtures are not out yet. They will show up here once announced." data-ko="후반기 리그 일정이 아직 없어요. 발표되면 여기에 보여드릴게요.">${isKorean ? '후반기 리그 일정이 아직 없어요. 발표되면 여기에 보여드릴게요.' : 'Second-half league fixtures are not out yet. They will show up here once announced.'}</div>`;
-      animateEntranceIn(upcomingEl, '.home-match-item');
+      if (!narrow.matches) animateEntranceIn(upcomingEl, '.home-match-item');
     }
   }
 
@@ -7756,11 +7777,27 @@
   function nmpToggleText(open) {
     return open ? (isKorean ? '접기' : 'Hide') : (isKorean ? '자세히 보기' : 'Details');
   }
+  // Keep the grid and accessible toggle mounted. A replacement preview gets
+  // its own body, so an old fixture or language can never populate a new card.
+  const pendingPreviewBodies = new WeakMap();
+  const previewPhone = window.matchMedia('(max-width: 720px)');
+  function populateMatchPreview(el) {
+    const inner = el?.querySelector('.nmp-body-inner');
+    if (!inner || !pendingPreviewBodies.has(inner)) return;
+    inner.innerHTML = pendingPreviewBodies.get(inner);
+    pendingPreviewBodies.delete(inner);
+    attachImageFallback();
+  }
+  // Wider screens use the full preview for intrinsic column sizing.
+  previewPhone.addEventListener?.('change', () => {
+    if (!previewPhone.matches) populateMatchPreview(document.getElementById('nextMatchPreviewCard'));
+  });
   function toggleNextMatchPreview() {
     const el = document.getElementById('nextMatchPreviewCard');
     if (!el) return;
     nmpOpenState = !nmpIsOpen();
     try { localStorage.setItem('nmp-open', nmpOpenState ? '1' : '0'); } catch (e) {}
+    if (nmpOpenState) populateMatchPreview(el);
     el.classList.toggle('is-open', nmpOpenState);
     const tg = el.querySelector('.nmp-toggle');
     if (tg) tg.setAttribute('aria-expanded', String(nmpOpenState));
@@ -8331,7 +8368,10 @@
     try { renderPromoRaceStrip(); } catch (e) {}
   }
   function renderNextMatchPreviewCard() {
-    try { renderNextMatchPreviewCardInner(); } finally { nmpPlaceCard(); }
+    try { renderNextMatchPreviewCardInner(); } finally {
+      nmpPlaceCard();
+      document.getElementById('nmHero')?.removeAttribute('data-home-pending');
+    }
   }
 
   function renderNextMatchPreviewCardInner() {
@@ -8394,19 +8434,21 @@
 
       const right = key + fdr;
       const open = nmpIsOpen();
+      const deferDetails = !open && previewPhone.matches && !!previewPhone.addEventListener;
+      const details = `
+          ${sixNoteHtml}
+          <div class="nmp-grid${lineup && right ? '' : ' is-single'}">
+            ${lineup ? `<div class="nmp-col nmp-col-left">${lineup}</div>` : ''}
+            ${right ? `<div class="nmp-col nmp-col-right">${right}</div>` : ''}
+          </div>`;
       el.classList.toggle('is-open', open);
       el.innerHTML = `
         <div class="nmp-toggle" role="button" tabindex="0" aria-expanded="${open}" aria-controls="nmpBody">
           ${headHtml}
           <span class="nmp-toggle-hint"><span class="nmp-toggle-txt">${nmpToggleText(open)}</span><svg class="nmp-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </div>
-        <div class="nmp-body" id="nmpBody"><div class="nmp-body-inner">
-          ${sixNoteHtml}
-          <div class="nmp-grid${lineup && right ? '' : ' is-single'}">
-            ${lineup ? `<div class="nmp-col nmp-col-left">${lineup}</div>` : ''}
-            ${right ? `<div class="nmp-col nmp-col-right">${right}</div>` : ''}
-          </div>
-        </div></div>`;
+        <div class="nmp-body" id="nmpBody"><div class="nmp-body-inner">${deferDetails ? '' : details}</div></div>`;
+      if (deferDetails) pendingPreviewBodies.set(el.querySelector('.nmp-body-inner'), details);
     } catch (e) {
       console.warn('renderNextMatchPreviewCard failed', e);
       el.innerHTML = '';

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "branch": "perf/1-h-5-10-integrated",
-  "baseline": "0ffafd04b3e22461c7968a1322e065aa273acc46",
+  "branch": "codex/home-entry-layout-1228",
+  "baseline": "3249e1d471ec7f8cf4e8c60c795cf575e1db4df7",
   "candidate": "head",
-  "runs": 5
+  "runs": 3
 }
