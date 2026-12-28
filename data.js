@@ -7421,6 +7421,25 @@ const cupTournaments = [
     // north-r2 fixtures below. A hometown entry alone never qualifies a club.
     // FAM results: https://www.facebook.com/FaMalawi/posts/pfbid035Ahf8NehPQftZiKmNjtrDnWVozQtXB3sxsPT1Z1dFLtLWyLE5ECvzXRkwH4HPMfSl
     // Southern results: https://www.facebook.com/photo.php?fbid=1640844724737141
+    // Administrative regions differ from the four FA qualifying zones.
+    // The final flag denotes a verified home ground only.
+    qualifierBases: {
+      'Embangweni United FC': ['북부주 · 음짐바현', 'Northern · Mzimba District'],
+      'Mzuzu City Hammers FC': ['북부주 · 음주주시', 'Northern · Mzuzu City'],
+      'Songwe Border United FC': ['북부주 · 카롱가현', 'Northern · Karonga District'],
+      'Chizumulu United FC': ['북부주 · 리코마현', 'Northern · Likoma District'],
+      'Extreme FC': ['중부주 · 음친지현', 'Central · Mchinji District'],
+      'Chimbiya Stars': ['중부주 · 데드자현', 'Central · Dedza District'],
+      'Salima Sparrows FC': ['중부주 · 살리마현', 'Central · Salima District'],
+      'Dedza Soccer Saints FC': ['중부주 · 데드자현', 'Central · Dedza District'],
+      'FC Thondwe': ['남부주 · 좀바현', 'Southern · Zomba District'],
+      'Rutrand FC': ['남부주 · 발라카현', 'Southern · Balaka District', true],
+      'FOMO FC': ['남부주 · 물란제현', 'Southern · Mulanje District'],
+      'Chilobwe United FC': ['남부주 · 블랜타이어시', 'Southern · Blantyre City'],
+      'Liberty FC': ['남부주 · 블랜타이어시', 'Southern · Blantyre City', true],
+      'Ntaja United FC': ['남부주 · 마칭가현', 'Southern · Machinga District'],
+      'Toleza Farm FC': ['남부주 · 발라카현', 'Southern · Balaka District']
+    },
     northLocations: {
       'Embangweni United FC': ['음짐바현 엠방웨니', 'Embangweni, Mzimba'],
       'Mzuzu City Hammers FC': ['음주주시', 'Mzuzu'],
