@@ -7639,9 +7639,6 @@
   .ti-award-card-row {
     display: flex;
     gap: 10px;
-    flex-wrap: wrap;
-  }
-  .ti-award-card-row-scroll {
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -7651,13 +7648,13 @@
     margin-top: -12px;
     padding-bottom: 4px;
   }
-  .ti-award-card-row-scroll::-webkit-scrollbar {
+  .ti-award-card-row::-webkit-scrollbar {
     height: 5px;
   }
-  .ti-award-card-row-scroll::-webkit-scrollbar-track {
+  .ti-award-card-row::-webkit-scrollbar-track {
     background: transparent;
   }
-  .ti-award-card-row-scroll::-webkit-scrollbar-thumb {
+  .ti-award-card-row::-webkit-scrollbar-thumb {
     background: rgba(var(--color-navy-rgb),0.35);
     border-radius: var(--radius-pill);
   }
