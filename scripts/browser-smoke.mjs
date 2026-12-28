@@ -431,6 +431,17 @@ try{
      await navigate(page,view,mobile);
      await filled(page,selector);
      await analyticsScreen(page,({leagueRank:'league',squad:'club'})[view]||view);
+     if(view==='rounds'){
+      const active=page.locator('#roundTabBar .round-tab-btn.active .lbl');
+      const header=await page.locator('#weekLabel').textContent();
+      assert.equal(await active.textContent(),header,'schedule opens on the header week');
+      const other=page.locator('#roundTabBar .round-tab-btn:not(.active)').first();
+      const otherLabel=await other.textContent();
+      await actPastNewsNotice(page,()=>other.click({timeout:5000}));
+      assert.equal(await active.textContent(),otherLabel,'manual week selection');
+      await clickPastNewsNotice(page,'#roundCurrentBtn');
+      assert.equal(await active.textContent(),header,'Current week returns to the header week');
+     }
      if(view==='squad')await visible(page,'#utdFanTeam [data-uf-follow]');
      if(view==='report'){
       await visible(page,'#reportView .report-grid');
