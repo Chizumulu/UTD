@@ -5432,7 +5432,7 @@
     const latest = rows[0];
     const text = latest ? latest.text : (isKorean ? '아직 경기 소식이 없어요' : 'No match updates yet');
     const headline = `<span class="nms-feed-tag${live ? ' is-live' : ''}">${label}</span>
-      <span class="nms-mobile-feed-latest" aria-live="polite" aria-atomic="true">${latest?.t ? `<span class="nms-feed-minute">${escapeHtml(latest.t)}</span>` : ''}${escapeHtml(text || '')}</span>`;
+      <span class="nms-mobile-feed-latest${latest ? '' : ' nmc-feed-empty'}" aria-live="polite" aria-atomic="true">${latest?.t ? `<span class="nms-feed-minute">${escapeHtml(latest.t)}</span>` : ''}${escapeHtml(text || '')}</span>`;
     const html = latest
       ? `<details><summary class="nms-feed-line">${headline}<span class="nms-feed-all">${isKorean ? '전체' : 'All'} ${rows.length}</span></summary>
           <div class="nmc-feed-list">${rows.map(rowHtml).join('')}</div></details>`
