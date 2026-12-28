@@ -24,15 +24,19 @@ export async function inspectPublicationSchedule({
   try{
    const rows=(await read(runs+'repository_dispatch'))?.workflow_runs;
    if(!Array.isArray(rows))throw Error('Missing Worker runs');
-   const latest=rows.filter(r=>r.event==='repository_dispatch'&&r.head_branch==='main'&&
+   const completed=rows.filter(r=>r.event==='repository_dispatch'&&r.head_branch==='main'&&
      r.status==='completed'&&Number.isSafeInteger(r.id)&&r.id>0&&Date.parse(r.updated_at)<=now)
-    .sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at))[0];
-   if(latest?.conclusion==='success'&&now-Date.parse(latest.updated_at)<recentMs){
+    .sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at));
+   // A no-op dispatch must not erase a verified scan within the same window.
+   // Never fall back past a failed run.
+   for(const latest of completed.slice(0,3)){
+    if(latest.conclusion!=='success'||now-Date.parse(latest.updated_at)>=recentMs)break;
     const jobs=(await read('runs/'+latest.id+'/jobs'))?.jobs;
-    if(jobs?.some(job=>job.name==='publish'&&job.conclusion==='success'&&
-      job.steps?.some(step=>step.name==='Confirm Worker publication cycle completed'&&step.conclusion==='success'))){
-     return {...primary,primary:before,status:'recent',worker:'recent',lastVerifiedWorkerCompletion:latest.updated_at};
-    }
+    const marker=jobs?.find(job=>job.name==='publish'&&job.conclusion==='success')
+      ?.steps?.find(step=>step.name==='Confirm Worker publication cycle completed');
+    if(marker?.conclusion==='skipped')continue;
+    if(marker?.conclusion!=='success')break;
+    return {...primary,primary:before,status:'recent',worker:'recent',lastVerifiedWorkerCompletion:latest.updated_at};
    }
    primary={...primary,worker:'no-recent-completion'};
   }catch{primary={...primary,worker:'unavailable'};}

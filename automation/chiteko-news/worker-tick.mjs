@@ -22,7 +22,8 @@ export async function checkNewsRecovery({token,runId,fetcher=fetch,now=Date.now(
   const ticks=runs.filter(r=>['schedule','repository_dispatch'].includes(r.event))
    .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
   const age=r=>now-Date.parse(r.created_at);
-  if(ticks.some(r=>age(r)<(r.event==='schedule'?12:16)*minute))return 'recent';
+  // Failed attempts do not establish freshness. Keep the outage breaker below.
+  if(ticks.some(r=>r.conclusion==='success'&&age(r)<9*minute))return 'recent';
   if(ticks[0]?.conclusion==='skipped'&&age(ticks[0])<60*minute)return 'paused';
   if(ticks.length>=3&&ticks.slice(0,3).every(r=>r.conclusion!=='success'&&age(r)<90*minute))return 'backoff';
   return 'due';
@@ -32,9 +33,9 @@ export async function checkNewsRecovery({token,runId,fetcher=fetch,now=Date.now(
 export async function requestNewsRecovery(env,{fetcher=fetch,now=Date.now()}={}){
  if(env.CHITEKO_WORKER_RECOVERY_ENABLED==='false'||!env.GITHUB_TOKEN||
     String(env.GITHUB_REPOSITORY).toLowerCase()!==repo.toLowerCase())return 'disabled';
- // The shared Worker runs every ten minutes. Use alternating scheduled
- // slots, including during a slow primary schedule, to bound signal volume.
- if(!Number.isFinite(now)||Math.floor(now/(10*minute))%2!==1)return 'off-slot';
+ // One signal per ten-minute cron slot. GitHub checks for concurrent work,
+ // then the ledger suppresses duplicate scans across trigger types.
+ if(!Number.isFinite(now)||new Date(now).getUTCMinutes()%10!==0)return 'off-slot';
  if(busy)return 'busy';
  busy=true;
  try{

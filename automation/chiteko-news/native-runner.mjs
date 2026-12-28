@@ -3,7 +3,7 @@ import {fingerprint} from './engine.mjs';
 import {fitsFreeLimit,nextFreeLimitAt,generateDraft,editorialModels as models,providerFamily,reserveUnits} from './hybrid-providers.mjs';
 import {appendRevision,benchmarkCases,commitEditorialState,comparisonChoices,pruneEditorialState,
   reservedEditorialCall,stateOf} from './hybrid-runner.mjs';
-import {articleUnits,repeatedUnits,auditPrompt,applyNativeEdits,compareNativeCopies,NATIVE_POLICY,NATIVE_VERSION,localNativeIssues,nativeDraftPrompt,
+import {articleUnits,repeatedUnits,auditPrompt,compactGroqAudit,applyNativeEdits,compareNativeCopies,NATIVE_POLICY,NATIVE_VERSION,localNativeIssues,nativeDraftPrompt,
   nativePlan,nativeQuality,repairPrompt,verifyNativeAudit} from './native-copy.mjs';
 import {measureCopy} from './hybrid-copy.mjs';
 
@@ -398,7 +398,16 @@ async function execute({old,store,config,plan,scope,id,clock,generate,report,max
         const headroom=Math.floor(config[provider].limits.tpm*0.8)-reserveUnits(config[provider],prompt,0).input;
         output=Math.max(floor,Math.min(output,headroom));
       }
-      const units=reserveUnits(config[provider],prompt,output);
+      let units=reserveUnits(config[provider],prompt,output);
+      if(publication&&provider==='groq'&&['audit','reaudit'].includes(phase)&&
+         !fitsFreeLimit(config[provider],state.usage,units,now)){
+        const compact=compactGroqAudit(prompt);
+        const smaller=reserveUnits(config[provider],compact,output);
+        if(smaller.tokens<units.tokens){
+          prompt=compact;
+          units=smaller;
+        }
+      }
       if(!fitsFreeLimit(config[provider],[],units,now)){
         report({event:'chiteko-route-skipped',id,provider,phase,reason:'request-exceeds-free-budget',reserved:units});
         continue;
@@ -659,8 +668,8 @@ export async function improveNativeArticles({old,next,store,config,clock=Date.no
   const prioritizeCompletions=existing.length>=3;
   // A stalled existing job consumes only its own bounded attempt. If no existing
   // work can be served, the scan can still reach an eligible writer.
-  const competingClubResult=existing.some(row=>priority(row)===2)||
-    writing.some(row=>priority(row)===2);
+  const competingClubResult=existing.some(row=>priority(row)===2&&newsPriority(row.entry,now)>0)||
+    writing.some(row=>priority(row)===2&&newsPriority(row.entry,now)>0);
   const isVideo=row=>row.entry.article.type==='video-update';
   const ready=publicationOrder([...publication,...deterministic],existing,writing,now,preparedSet)
     .filter(row=>!competingClubResult||!isVideo(row)||['accepted','deterministic','reaudit'].includes(row.task.phase));
