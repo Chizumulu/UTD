@@ -1640,6 +1640,14 @@
       : '<b class="rmd-time-none">–</b>';
     const venueTxt = m.postponed ? (ko ? '새 일정 미정' : 'New date TBD') : venue ? cupEsc(venue) : (!m.date ? (ko ? '날짜·시간·장소 발표 대기' : 'Date, time and venue to be announced') : '');
 
+    const lineupHtml = !friendly && isMine && !finished
+      ? cupAnnouncedLineupHtml(m, cup?.id || getSelectedCup()?.id) : '';
+    const lineupCard = teamResults && lineupHtml
+      ? `<details class="is-official-lineup">
+          <summary class="lbl" style="cursor:pointer;padding:10px 0;font-weight:600" data-ko="선발 라인업 보기" data-en="View starting XI">${ko ? '선발 라인업 보기' : 'View starting XI'}</summary>
+          ${lineupHtml}
+        </details>`
+      : lineupHtml;
     const kit = teamResults ? clubCupRowAttrs(m, iAmHome, cupVenue) : '';
     const rowClass = 'rmd-row' + (finished ? '' : ' is-scheduled') + (teamResults ? ' rmd-tv' : '') + (kit ? ' rmd-kit-finished' : '');
     const flag = win => teamResults && m.forfeit && (homeWin || awayWin)
@@ -1655,7 +1663,7 @@
       '<div class="rmd-team rmd-away' + (awayWin ? ' is-winner' : '') + '">' + logoOf(m.away, !iAmHome, awayName) + '<div class="rmd-team-text"><div class="rmd-team-name"><span>' + cupEsc(awayName) + '</span>' +
         (haKnown && !physicalHome ? '<span class="rmd-home-chip">' + (ko ? '홈' : 'HOME') + '</span>' : '') + '</div>' + flag(awayWin) + '</div></div>' +
       (btns ? '<div class="rmd-end">' + btns + '</div>' : '') +
-      (!friendly && isMine && !finished ? cupAnnouncedLineupHtml(m, cup?.id || getSelectedCup()?.id) : '') +
+      lineupCard +
       (hasSc ? '<div class="rmd-sc rmd-sc-home">' + homeSc + '</div><div class="rmd-sc rmd-sc-away">' + awaySc + '</div>' : '') +
       '</div></div></section>';
   }
