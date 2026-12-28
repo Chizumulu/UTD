@@ -1929,7 +1929,15 @@ const scheduledRounds = {
     ,
       "homeScore": 2
     },
-    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.raiply-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2026-12-28", kickoffTime: "14:30", movedFromWeek: 29, changed: true }
+    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.raiply-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2026-12-28", kickoffTime: "14:30", movedFromWeek: 29, changed: true ,
+      "scorersAway": "없음"
+    ,
+      "scorersHome": "JOLLEN KANYINJI, MUSSA YOLLAM (2골)"
+    ,
+      "awayScore": 0
+    ,
+      "homeScore": 3
+    }
   ],
   // ── 정규 22주차 (엑셀 "Week 22") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
   round23: [
@@ -4510,7 +4518,9 @@ const playerDirectory = {
       "SHELIF MAULANA": {"nameKo":"셸리프 마울라나","nameEn":"Shelif Maulana"}
     ,
       "DANIEL SIBALE": {"nameKo":"다니엘 시발레","nameEn":"Daniel Sibale"}
-    };
+    ,
+  "MUSSA YOLLAM": {"nameKo":"무사 욜람","nameEn":"Mussa Yollam","nameKoSource":"dictionary-components"}
+};
 
 function toTitleCase(upperName) {
   return upperName
