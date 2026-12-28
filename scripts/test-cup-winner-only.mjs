@@ -67,7 +67,7 @@ for(const schedule of [fa.scheduleKo,fa.scheduleEn]){
 }
 assert.deepEqual(Array.from(quarters,m=>[m.venueEn,m.venueKo]),[0,0,1,1].map(i=>i?['Rumphi Stadium','룸피 스타디움']:['Mzuzu Stadium','음주주 스타디움']));
 assert.equal(quarters[3].venueType,'neutral');
-assert.deepEqual(Array.from(quarters,m=>m.time),['15:00','15:00','15:00','12:30']);
+assert.deepEqual(Array.from(quarters,m=>m.time),['15:00','15:00','15:00','12:00']);
 assert.ok(quarters.every(m=>!m.postponed));
 assert.deepEqual([quarters[0],quarters[2]].map(m=>[m.homeScore,m.awayScore,winner(m)]),[[4,0,'home'],[4,1,'home']]);
 for(const match of [quarters[1],quarters[3]]){
@@ -80,7 +80,7 @@ for(const match of [quarters[1],quarters[3]]){
 const snapshotFixture=JSON.parse(readFileSync('automation/cup-sync/cup-snapshot.json','utf8')).rounds.flatMap(r=>r.matches).find(m=>m.id==='north-r2-4');
 assert.equal(snapshotFixture.date,quarters[3].date);
 assert.equal(snapshotFixture.time,quarters[3].time);
-assert.equal(new Date(quarters[3].date+'T'+quarters[3].time+':00+02:00').toISOString(),'2026-12-28T10:30:00.000Z');
+assert.equal(new Date(quarters[3].date+'T'+quarters[3].time+':00+02:00').toISOString(),'2026-12-28T10:00:00.000Z');
 const withResult=structuredClone(fa);
 Object.assign(withResult.rounds.find(r=>r.labelEn==='First Round – Regional').matches[3],{homeScore:1,awayScore:0});
 assert.equal(resolve(withResult).rounds.find(r=>r.labelEn==='Second Round – Regional').matches[3].home,'Chizumulu United FC');
