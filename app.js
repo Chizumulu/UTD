@@ -644,6 +644,7 @@
       const name = document.createElement('span');
       name.textContent = displayName(entry);
       const detail = document.createElement('small');
+      if (entry.key.startsWith('feature:')) detail.className = 'search-shortcut-caption';
       detail.textContent = entry.detail;
       text.append(name, detail);
       button.append(avatar, text);
@@ -7110,6 +7111,14 @@
     return full ? full.split(' ')[0] : full;
   }
 
+  // Keep unknown teams distinct from real crests and preserve the mobile placeholder.
+  function homeCrestFallback(team) {
+    const slot = blankCrestSlot(team, 'team-logo home-match-crest crest-fallback');
+    if (!slot) return '';
+    return '<span class="team-logo home-match-crest crest-fallback home-crest-empty" aria-hidden="true">' +
+      '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3L28 7V15Q28 24 16 29Q4 24 4 15V7Z"/><path d="M10 12h12m-12 5h12m-9 5h6"/></svg></span>';
+  }
+
   function renderHomeMatchCards() {
     const recentEl = document.getElementById('homeRecentStrip');
     const upcomingEl = document.getElementById('homeUpcomingStrip');
@@ -7140,7 +7149,7 @@
           : '';
         return `
           <div class="home-match-item${openAttrs}">
-            ${m.oppLogo ? `<img class="team-logo home-match-crest" src="${m.oppLogo}" alt="${escapeHtml(m.oppEn)}" title="${escapeHtml(oppName)}">` : blankCrestSlot(m.oppEn, 'team-logo home-match-crest crest-fallback') || `<span class="team-logo home-match-crest crest-fallback" aria-hidden="true">${escapeHtml(String(oppName || '?').charAt(0))}</span>`}
+            ${m.oppLogo ? `<img class="team-logo home-match-crest" src="${m.oppLogo}" alt="${escapeHtml(m.oppEn)}" title="${escapeHtml(oppName)}">` : homeCrestFallback(m.oppEn) || `<span class="team-logo home-match-crest crest-fallback" aria-hidden="true">${escapeHtml(String(oppName || '?').charAt(0))}</span>`}
             <span class="home-match-name" title="${escapeHtml(oppName)}">${escapeHtml(oppName)}</span>
             <span class="home-match-score">${scoreText}</span>
             <span class="home-match-result ${resultClass}">${resultLabel}</span>
@@ -7207,7 +7216,7 @@
         }
         return `
           <div class="home-match-item${openAttrs}">
-            ${m.oppLogo ? `<img class="team-logo home-match-crest" src="${m.oppLogo}" alt="${m.oppEn}" title="${oppName}">` : blankCrestSlot(m.oppEn, 'team-logo home-match-crest crest-fallback') || `<span class="team-logo home-match-crest crest-fallback" title="${oppName}">${String(m.oppEn || '?').trim().charAt(0).toUpperCase()}</span>`}
+            ${m.oppLogo ? `<img class="team-logo home-match-crest" src="${m.oppLogo}" alt="${m.oppEn}" title="${oppName}">` : homeCrestFallback(m.oppEn) || `<span class="team-logo home-match-crest crest-fallback" title="${oppName}">${String(m.oppEn || '?').trim().charAt(0).toUpperCase()}</span>`}
             <span class="home-match-name" title="${oppName}">${oppName}</span>
             <span class="home-match-badges">${haBadgeHtml}<span class="home-match-comp ${compClass}">${compLabel}</span></span>
             <span class="home-match-date">${weekTxt}</span>
@@ -7438,16 +7447,25 @@
 
     const mine = [];
     const g = best('goals');
-    if (g) mine.push(nmpPlayerCardHtml({
-      cls: 'lineup-squad-link', attrs: `data-player-number="${g.p.number}"`, photoSrc: g.p.photoSrc,
-      name: pn(g.p), tag: isKorean ? '팀 득점 1위' : 'Top scorer',
-      value: `${g.s.goals}<small>${isKorean ? '골' : ' G'}</small>`
-    }));
     const as = best('assists');
+    const both = g && as && g.p.number === as.p.number;
+    const scoringTag = isKorean ? '리그 · 팀 득점 1위' : 'League · Top scorer';
+    const assistsTag = isKorean ? '리그 · 팀 도움 1위' : 'League · Top assists';
+    const goalText = g && g.s.goals + '<small>' + (isKorean ? '골' : ' G') + '</small>';
+    const assistText = as && as.s.assists + '<small>' + (isKorean ? '도움' : ' A') + '</small>';
+    if (both) mine.push(nmpPlayerCardHtml({
+      cls: 'lineup-squad-link nmp-combined', attrs: 'data-player-number="' + g.p.number + '"', photoSrc: g.p.photoSrc,
+      name: pn(g.p), tag: isKorean ? '리그 · 팀 득점·도움 1위' : 'League · Goals & assists leader',
+      value: goalText + ' · ' + assistText
+    }));
+    const leaderClass = 'lineup-squad-link' + (both ? ' nmp-separate' : '');
+    if (g) mine.push(nmpPlayerCardHtml({
+      cls: leaderClass, attrs: 'data-player-number="' + g.p.number + '"', photoSrc: g.p.photoSrc,
+      name: pn(g.p), tag: scoringTag, value: goalText
+    }));
     if (as) mine.push(nmpPlayerCardHtml({
-      cls: 'lineup-squad-link', attrs: `data-player-number="${as.p.number}"`, photoSrc: as.p.photoSrc,
-      name: pn(as.p), tag: isKorean ? '팀 도움 1위' : 'Top assists',
-      value: `${as.s.assists}<small>${isKorean ? '도움' : ' A'}</small>`
+      cls: leaderClass, attrs: 'data-player-number="' + as.p.number + '"', photoSrc: as.p.photoSrc,
+      name: pn(as.p), tag: assistsTag, value: assistText
     }));
     try {
       const imp = (typeof computeKeyPlayerImpactCandidates === 'function') ? computeKeyPlayerImpactCandidates()[0] : null;

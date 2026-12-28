@@ -101,18 +101,25 @@
  function clubRecap(){
   const club='Chizumulu United FC',last=recentFor(club),next=nextFor(club);
   if(!last)return null;
-  const recap=node('details','uf-recap'),summary=node('summary','',text('30초 결산','Match recap','Chidule')+'　'+line(last));
+  const recap=node('details','uf-recap'),summary=node('summary','');
+  const [home,away]=names(last);
+  const score=node('span','uf-score');
+  score.append(node('span','',home),node('strong','',scored(last)?last.homeScore+' : '+last.awayScore:'vs'),node('span','',away));
+  summary.append(node('span','uf-recap-title',text('30초 결산','Match recap','Chidule')),score);
   let restored=$('utdFanHome')?.querySelector('.uf-recap')?.open;
   if(restored)recap.open=true;
   recap.append(summary);
   recap.addEventListener('toggle',()=>{if(recap.open&&recap.isConnected&&!restored)trackUtdAction('utd_recap_open',last.kind);restored=false;});
   const body=node('div','uf-body');
-  body.append(link(last.path,last.kickoffDate+' · '+when(last)+' ›'));
+  const game=link(last.path,'');
+  game.append(node('span','',last.kickoffDate+' · '+when(last)),node('strong','',text('경기 기록 보기 ›','Match details ›','Onani masewera ›')));
+  body.append(game);
   if(scored(last)&&!last.forfeit){
    const myGoals=last.homeEn===club?last.homeScore:last.awayScore;
    const scorers=last.homeEn===club?last.scorersHome:last.scorersAway;
    const cupNames=last.chizumuluScorers?.filter(x=>x.name&&x.count>0).map(x=>x.name+(x.count>1?' ×'+x.count:'')).join(', ');
-   const goals=node('div','uf-desc',text('치유 득점　','Chizumulu goals　'));
+   const goals=node('div','uf-recap-goals');
+   goals.append(node('span','',text('치유 득점','Chizumulu goals')));
    if(myGoals&&scorers&&scorers!=='없음'){
     const tmp=document.createElement('template');tmp.innerHTML=renderScorerNamesHtml(scorers,isKorean);
     goals.append(tmp.content.textContent);
@@ -122,10 +129,19 @@
   const table=getRankedTeams('all'),idx=table.findIndex(t=>t.nameEn===club);
   if(idx!==-1){
    const pts=table[idx].pts,gap=idx>0?table[idx-1].pts-pts:null;
-   body.append(node('div','uf-desc',text('현재 리그 '+(idx+1)+'위 · 승점 '+pts+(gap==null?'':' · '+idx+'위와 '+gap+'점 차'),
-    'League #'+(idx+1)+' · '+pts+' pts'+(gap==null?'':' · '+gap+' pts behind #'+idx))));
+   const rank=link('league','');
+   rank.append(node('span','',text('리그 순위','League table')),
+    node('strong','',text((idx+1)+'위 · 승점 '+pts,'#'+(idx+1)+' · '+pts+' pts')));
+   if(gap!=null)rank.append(node('small','',gap===0?text(idx+'위와 승점 동률','Level with #'+idx):
+     text(idx+'위와 '+gap+'점 차',gap+' pts behind #'+idx)));
+   body.append(rank);
   }
-  if(next)body.append(link(next.path,text('다음 경기　','Next　','Yotsatira　')+line(next)+' · '+when(next)+' ›','utd_next_fixture_open'));
+  if(next){
+   const upcoming=link(next.path,'','utd_next_fixture_open');
+   upcoming.classList.add('uf-recap-next');
+   upcoming.append(node('span','',text('다음 경기','Next','Yotsatira')),node('strong','',line(next)),node('small','',when(next)+' ›'));
+   body.append(upcoming);
+  }
   recap.append(body);return recap;
  }
 
@@ -266,7 +282,7 @@
   const home=$('utdFanHome'),identity=$('matchCenterIdentity');
   // The desktop standings and cup panel share the first viewport. Keep its height budget.
   const lower=document.querySelector('#rankView > .content-row');
-  const wide=matchMedia('(min-width:1200px)');
+  const wide=matchMedia('(min-width:1100px)');
   function placeHome(){
    if(!home||!lower)return;
    if(wide.matches)lower.after(home);else lower.before(home);

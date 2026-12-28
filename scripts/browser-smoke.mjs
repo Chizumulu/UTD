@@ -2562,7 +2562,10 @@ try{
      assert.equal(newsLayout.count,Math.max(0,Math.min(newsLayout.height>=120?5:newsLayout.height>=96?4:3,Math.floor(newsLayout.height/20))));
      assert.ok(newsLayout.scrollWidth<=newsLayout.width+1,'news must not scroll horizontally');
      assert.equal(await p.locator('#desktopHomeNewsItems a[href="'+first+'"]').count(),0);
+     const listLinks=()=>p.locator('#desktopHomeNewsItems a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')));
+     const stable=await listLinks();
      await p.waitForFunction(first=>document.querySelector('#desktopHomeHeadline').getAttribute('href')!==first,first,{timeout:10000});
+     assert.deepEqual(await listLinks(),stable,'headline rotation moved list targets');
      const headlineStyle=await p.locator('#desktopHomeHeadlineText').evaluate(e=>({whiteSpace:getComputedStyle(e).whiteSpace,fontSize:parseFloat(getComputedStyle(e).fontSize),height:e.clientHeight,lineHeight:parseFloat(getComputedStyle(e).lineHeight)}));
      assert.equal(headlineStyle.whiteSpace,'nowrap');
      assert.ok(headlineStyle.fontSize>=12&&headlineStyle.fontSize<=15&&headlineStyle.height<=headlineStyle.lineHeight+2,'headline must stay one line');
@@ -2573,6 +2576,61 @@ try{
      await p.waitForTimeout(6500);
      assert.equal(await p.locator('#desktopHomeHeadline').getAttribute('href'),second,'focused headline changed');
     }
+    assert.deepEqual(faults,[]);
+   }finally{await ctx.close();}
+  });
+ }
+
+ // Desktop home. Observe the public data without creating favorites, predictions or calendar entries.
+ for(const [width,height,lang,theme] of [[1120,760,'ko','dark'],[1366,768,'en','light'],[1440,900,'ko','light']]){
+  await run('PC home cards '+width+' '+lang+' '+theme,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce',colorScheme:theme,timezoneId:'Asia/Seoul'});
+   await blockAnalytics(ctx);
+   const p=await ctx.newPage(),faults=[];
+   p.on('pageerror',e=>faults.push(e.message));
+   try{
+    await p.addInitScript(theme=>localStorage.setItem('nrfa-theme',theme),theme);
+    await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await filled(p,'#mainMiniTableBody');await dismiss(p);
+    await visible(p,'#desktopHomeCups .utd-cup-meta');
+    await p.evaluate(()=>document.fonts.ready);
+    const geometry=await p.evaluate(()=>{
+     const select=s=>[...document.querySelectorAll(s)];
+     const cards=select('#desktopHomeCups .nmc-pc-item');
+     return {
+      fits:cards.map(c=>c.scrollHeight<=c.clientHeight+2 && c.scrollWidth<=c.clientWidth+2),
+      boxes:cards.map(c=>[c.clientWidth,c.clientHeight,c.scrollHeight]),
+      width:document.documentElement.scrollWidth,
+      captions:select('#rankView .home-match-date').map(e=>e.innerText),
+      badges:select('#homeUpcomingStrip .home-match-ha.away').map(e=>getComputedStyle(e).color)
+     };
+    });
+    assert.ok(geometry.fits.length&&geometry.fits.every(Boolean),JSON.stringify(geometry));
+    assert.ok(geometry.width<=width+1,JSON.stringify(geometry));
+    assert.ok(geometry.captions.every(s=>!/[0-9]{2}[./-][0-9]{2}/.test(s)));
+    if(theme==='dark')assert.ok(geometry.badges.every(c=>c==='rgb(172, 209, 255)'),JSON.stringify(geometry.badges));
+    await p.screenshot({path:join(out,'pc-home-'+width+'-'+theme+'.png'),animations:'disabled'});
+    await clickPastNewsNotice(p,'#appSidebar .side-week-search');
+    const modal=p.locator('#moreSheetModal');
+    await visible(p,'#moreSearchInput');
+    assert.equal(await modal.locator('.search-shortcut-caption:visible').count(),0);
+    await modal.locator('#moreSearchInput').fill(lang==='ko'?'카타파':'Katapa');
+    await visible(p,'#moreSearchResults button');
+    assert.ok((await modal.locator('.more-sheet-content').boundingBox()).height<490,'short results should fit content');
+    await p.keyboard.press('Escape');
+    await clickPastNewsNotice(p,'#utdFanHome .uf-recap > summary');
+    await visible(p,'#utdFanHome .uf-score strong');
+    await clickPastNewsNotice(p,'#utdFanHome .ur-home > summary');
+    await visible(p,'#utdFanHome .ur-story .ur-icon');
+    for(const part of ['.ur-more','.ur-week','.ur-preview']){
+     const selector='#utdFanHome '+part+' > summary';
+     if(await p.locator(selector).count())await clickPastNewsNotice(p,selector);
+    }
+    const report=p.locator('#utdFanHome .ur-home');
+    assert.ok(await report.evaluate(e=>[...e.querySelectorAll('progress')].every(n=>n.value>0&&n.value<n.max)));
+    assert.ok(await report.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+    assert.ok(await report.locator('.ur-week-part').count()>=1);
+    await report.screenshot({path:join(out,'pc-records-'+width+'.png'),animations:'disabled'});
     assert.deepEqual(faults,[]);
    }finally{await ctx.close();}
   });
@@ -2713,7 +2771,7 @@ try{
      for(const m of metadata){
       if(m.compact){
        assert.equal(m.fields,1);
-       assert.equal(m.date,lang==='ko'?'일정과 구장 발표 대기':'Date and venue to follow');
+       assert.equal(m.date,lang==='ko'?'경기 일정과 장소는 아직 미정이에요':'Date and venue to follow');
        assert.equal(m.pills,0);
        assert.ok(m.fits,'clipped combined date and venue');
        continue;
