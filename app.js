@@ -5351,7 +5351,7 @@
 
   // 실황 중 위 카드의 경기 진행 소식(문자중계)을 오른쪽 컵대회 카드 자리에서 보여줍니다.
   // 라이브 창이 사라지면(= 위 카드가 평소 D-DAY 모드로 돌아가면) 컵대회 카드를 원래대로 복원합니다.
-  function nmsLiveFeedRows(m, includeGoals = false) {
+  function nmsLiveFeedRows(m, includeGoals = false, mobile = false) {
     const fmtMin = (txt) => {
       if (!txt) return '';
       const mm = String(txt).match(/(\d+)\s*(?:\+\s*(\d+))?/);
@@ -5372,12 +5372,24 @@
       for (const goal of m.goals) {
         events.push({ type: 'goal', minuteText: goal.minuteText, players: [goal.scorer].filter(Boolean) });
       }
-      events.sort((a, b) => parseMinuteForSort(b.minuteText, -1) - parseMinuteForSort(a.minuteText, -1));
+      // Period markers on the scoreboard often have no minute. Keep their
+      // ordering between halves without inventing a displayed minute.
+      const order = ev => {
+        if (mobile) {
+          if (ev.type === 'half_time') return 45.8;
+          if (ev.type === 'second_half_kickoff' || ev.type === 'second_half') return 45.9;
+          if (ev.type === 'full_time') return Infinity;
+        }
+        return parseMinuteForSort(ev.minuteText, -1);
+      };
+      events.sort((a, b) => order(b) - order(a));
     } else events.reverse();
     const postedEvents = new Set(com.filter(c => c.minuteText)
       .map(c => leagueEventMeta(c).en + '|' + leagueTimedGoalMinuteKey(c.minuteText)));
     const recorded = events.flatMap(ev => {
-      const meta = leagueEventMeta(ev);
+      const meta = mobile && (ev.type === 'second_half_kickoff' || ev.type === 'second_half')
+        ? { icon: svgIcon('play'), ko: '후반 시작', en: 'Second half begins' }
+        : leagueEventMeta(ev);
       const minute = leagueTimedGoalMinuteKey(ev.minuteText);
       if (minute && postedEvents.has(meta.en + '|' + minute)) return [];
       const who = (ev.players || []).join(isKorean ? ' ↔ ' : ' / ');
@@ -5423,7 +5435,7 @@
   function nmsSyncMobileFeed(el, m) {
     let feed = el.querySelector('.nms-mobile-feed');
     if (!m || nmsLiveIsPc()) { if (feed) feed.remove(); return; }
-    const rows = nmsLiveFeedRows(m, true);
+    const rows = nmsLiveFeedRows(m, true, true);
     if(m.cupId&&!rows.length){if(feed)feed.remove();return;}
     const rowHtml = r => `<div class="nmc-feed-row"><span class="nmc-feed-time">${escapeHtml(r.t || '')}</span><span class="nmc-feed-text"><span class="nmc-feed-icon" aria-hidden="true">${r.icon}</span>${escapeHtml(r.text || '')}</span></div>`;
     const ended = m.ended || m.status === 'full_time';
