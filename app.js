@@ -5426,11 +5426,17 @@
     const rows = nmsLiveFeedRows(m, true);
     if(m.cupId&&!rows.length){if(feed)feed.remove();return;}
     const rowHtml = r => `<div class="nmc-feed-row"><span class="nmc-feed-time">${escapeHtml(r.t || '')}</span><span class="nmc-feed-text"><span class="nmc-feed-icon" aria-hidden="true">${r.icon}</span>${escapeHtml(r.text || '')}</span></div>`;
-    const empty = `<div class="nmc-feed-empty">${isKorean ? '아직 경기 소식이 없어요' : 'No match updates yet'}</div>`;
     const ended = m.ended || m.status === 'full_time';
-    const title = ended ? (isKorean ? '경기 기록' : 'Match events') : (isKorean ? '실시간 문자중계' : 'Live commentary');
-    const toggle = rows.length ? `<details><summary>${isKorean ? '전체 문자중계' : 'All match events'} (${rows.length})</summary><div class="nmc-feed-list">${rows.map(rowHtml).join('')}</div></details>` : '';
-    const html = `<div class="nmc-feed-head">${!ended && !m.stale && !leagueLiveRefreshFailed ? '<i class="nmh-live-dot" aria-hidden="true"></i>' : ''}${title}</div><div class="nms-mobile-feed-latest" aria-live="polite">${rows.length ? rowHtml(rows[0]) : empty}</div>${toggle}`;
+    const live = !ended && !m.stale && !leagueLiveRefreshFailed;
+    const label = ended ? (isKorean ? '기록' : 'Recap') : (isKorean ? '중계' : live ? 'Live' : 'Updates');
+    const latest = rows[0];
+    const text = latest ? latest.text : (isKorean ? '아직 경기 소식이 없어요' : 'No match updates yet');
+    const headline = `<span class="nms-feed-tag${live ? ' is-live' : ''}">${label}</span>
+      <span class="nms-mobile-feed-latest${latest ? '' : ' nmc-feed-empty'}" aria-live="polite" aria-atomic="true">${latest?.t ? `<span class="nms-feed-minute">${escapeHtml(latest.t)}</span>` : ''}${escapeHtml(text || '')}</span>`;
+    const html = latest
+      ? `<details><summary class="nms-feed-line">${headline}<span class="nms-feed-all">${isKorean ? '전체' : 'All'} ${rows.length}</span></summary>
+          <div class="nmc-feed-list">${rows.map(rowHtml).join('')}</div></details>`
+      : `<div class="nms-feed-line">${headline}</div>`;
     if (!feed) { feed = document.createElement('section'); feed.className = 'nms-mobile-feed'; el.appendChild(feed); }
     if (feed._html === html) return;
     const old = feed.querySelector('details');

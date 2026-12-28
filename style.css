@@ -19494,23 +19494,46 @@ body.season-archive .nmc { display: none !important; }
 
 @media (max-width: 1199.98px) {
   .nms-mobile-feed {
-    padding: 10px 12px 12px; text-align: start;
-    border-top: 1px solid var(--color-border-light);
-    background: var(--color-bg-table-alt);
+    --feed-blue: #1764cf;
+    contain: inline-size;
+    flex: none; align-self: stretch; min-width: 0; text-align: start;
+    margin-inline: calc(-1 * var(--nmh-preview-inset, 0px));
+    background: var(--color-surface); color: var(--color-text-darkest);
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
   }
-  .nms-mobile-feed-latest { margin-top: 7px; }
-  .nms-mobile-feed details { margin-top: 5px; }
-  .nms-mobile-feed summary {
-    cursor: pointer; width: fit-content; max-width: 100%;
-    padding: 6px 2px; color: var(--color-text-dark);
-    font-size: var(--fs-xs); font-weight: 700;
+  :root[data-theme="dark"] .nms-mobile-feed { --feed-blue: #89bdff; }
+  .nms-mobile-feed .nms-feed-line {
+    display: flex; align-items: center; gap: 9px; box-sizing: border-box;
+    min-height: 44px; padding: 6px 13px; list-style: none;
+    font-size: 14px; font-weight: 700; line-height: 1.4;
   }
-  .nms-mobile-feed .nmc-feed-list { max-height: 14rem; overflow-y: auto; }
+  .nms-mobile-feed summary { cursor: pointer; }
+  .nms-mobile-feed summary::-webkit-details-marker { display: none; }
+  .nms-mobile-feed summary:focus-visible { outline: 2px solid var(--feed-blue); outline-offset: -3px; }
+  .nms-mobile-feed summary:active { background: var(--color-bg-table-alt); }
+  .nms-feed-tag, .nms-feed-all {
+    display: inline-flex; align-items: center; flex: none; white-space: nowrap;
+    font-size: 12px; font-weight: 600; color: var(--color-text-dark);
+  }
+  .nms-feed-tag { border-radius: 6px; padding: 3px 6px; background: var(--color-bg-table-alt); }
+  .nms-feed-tag.is-live { color: var(--feed-blue); background: color-mix(in srgb,var(--feed-blue) 10%,transparent); }
+  .nms-mobile-feed-latest {
+    flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .nms-feed-minute { color: var(--feed-blue); margin-inline-end: 6px; font-variant-numeric: tabular-nums; }
+  .nms-feed-all::after {
+    content: ""; width: 6px; height: 6px; margin: -3px 2px 0 7px;
+    border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  }
+  .nms-mobile-feed details[open] .nms-feed-all::after { transform: rotate(225deg); margin-top: 3px; }
+  .nms-mobile-feed .nmc-feed-list { max-height: 14rem; overflow-y: auto; padding-inline: 13px; }
   .nms-mobile-feed .nmc-feed-row {
-    grid-template-columns: minmax(3.7em, auto) minmax(0, 1fr);
-    padding: 7px 8px; border-inline-start: 2px solid var(--color-border-light);
+    grid-template-columns: auto minmax(0, 1fr); padding-block: 9px;
+    border-top: 1px solid var(--color-border-light); font-size: 13px;
   }
-  .nms-mobile-feed-latest .nmc-feed-row { background: var(--color-surface); border-radius: 6px; }
+  .nms-mobile-feed .nmc-feed-time { color: var(--feed-blue); }
+  .nms-mobile-feed .nmc-feed-time:empty { display: none; }
+  .nms-mobile-feed .nmc-feed-time:empty + .nmc-feed-text { grid-column: 1 / -1; }
 }
 
 /* ===== PC(≥1200px): 실황 중 컵대회 카드 자리에 경기 진행 소식(문자중계) 표시 ===== */
