@@ -4797,7 +4797,7 @@ document.addEventListener('DOMContentLoaded',function(){
   const cups=getDisplayCups();
   for(const card of cards.children){
    const cup=cups.find(c=>c.id===card.dataset.cup);
-   if(cup)renderCupMeta(card,cupMeta(cup));
+   if(cup&&!card.hasAttribute('data-fa-qualified'))renderCupMeta(card,cupMeta(cup));
   }
   if(typeof nmcSyncCupLiveStates==='function')nmcSyncCupLiveStates(cards);
  }
