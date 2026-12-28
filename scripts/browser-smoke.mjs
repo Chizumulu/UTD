@@ -2765,6 +2765,18 @@ try{
     await dismiss(p);
     await visible(p,mobile?'#nmCupPanel.nmc-dual:not(.nmc-live-feed)':'#desktopHomeCups .nmc-pc-item[data-cup="mmbelwaCup"]');
     await p.waitForFunction(()=>{const panel=document.querySelector('#nmCupPanel');return panel?.classList.contains('nmc-dual')&&!panel.classList.contains('nmc-live-feed')&&panel.querySelectorAll(':scope > .nmc-sec').length===2;},{},{timeout:10000});
+    // Match the fixed Dec 20 clock in this isolated browser context. Published
+    // results otherwise remove Karonga from the upcoming-opponent layout test.
+    if(mobile){
+     await p.evaluate(()=>{
+      const fa=cupTournaments.find(c=>c.id==='faCup2627');
+      const game=fa.rounds.flatMap(r=>r.matches||[]).find(m=>m.id==='north-r2-4');
+      if(game.away!=='Karonga Pirates FC'||game.date<='2026-12-20')throw Error('Unexpected Karonga fixture');
+      for(const key of ['homeScore','awayScore','winnerSide','winnerSource','chizumuluScorers'])delete game[key];
+      renderCupHeroPanel();
+     });
+     await p.waitForFunction(()=>/카롱가|Karonga/.test(document.querySelector('#nmCupPanel .nmc-sec[data-cup="faCup2627"] .nmc-opp')?.textContent||''),null,{timeout:10000});
+    }
     await p.evaluate(async()=>{await document.fonts.ready;});
     const cupLabels=await p.evaluate(()=>[...document.querySelectorAll('#nmCupPanel > .nmc-sec')].map(el=>({
      name:el.querySelector('.nmc-tag').textContent,
