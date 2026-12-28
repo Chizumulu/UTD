@@ -309,7 +309,12 @@ try{
     t.className,t.getAttribute('style'),t.querySelector('img')?.getAttribute('src'),t.querySelector('.nms-opp-rank')?.textContent,
     t.querySelector('.nm-full')?.textContent
    ]));
-   if(await b.p.evaluate(()=>performance.getEntriesByName('utd-match-preview').length)){
+   const previewed=await b.p.evaluate(()=>{
+    if(!performance.getEntriesByName('utd-match-preview').length)return false;
+    window.__previewTeams=[...document.querySelectorAll('#nextMatchStrip > .nmh-top > .nmh-team')];
+    return true;
+   });
+   if(previewed){
     assert.equal(await b.p.locator('#nextMatchStrip').getAttribute('aria-busy'),'true');
     assert.equal(await b.p.locator('#nextMatchStrip .nms-action-btn').count(),0);
     assert.deepEqual(await teamInfo(b.p),await teamInfo(a.p),'early team or rank differs from the reference');
@@ -329,6 +334,10 @@ try{
     pcButtons:document.querySelectorAll('.utd-editorial-pc-inbox').length
    }));
    assert.deepEqual(hydrated,{header:true,pc:true,enabled:true,headers:1,pcButtons:1},'replaced or duplicated shell');
+   if(previewed){
+    assert.deepEqual(await b.p.evaluate(()=>window.__previewTeams.map(t=>t.isConnected)),[true,true],'matching team panels should stay mounted');
+    assert.deepEqual(await b.p.locator('#nextMatchStrip .nms-action-btn').evaluateAll(btns=>btns.map(b=>typeof b.onclick)),['function','function','function']);
+   }
    const after=await snapshot(b.p,profile);
    await b.p.screenshot({path:join(out,name+'-settled.png'),animations:'disabled'});
    assert.deepEqual(after,before,'settled design changed');

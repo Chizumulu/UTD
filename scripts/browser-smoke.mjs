@@ -254,7 +254,9 @@ try{
    });
    if(base.hostname==='127.0.0.1') await run(label+' official result and live timeline regression',async()=>{
     const result=await page.evaluate(()=>{
-     const fixture=Object.values(scheduledRounds).flat().find(m=>m.fixtureId==='utd-2026.chizumulu-united-fc.lube-masters-fc');
+     // A finalized round moves from scheduledRounds to roundsData. Mutate the real row, not a display copy.
+     const fixture=[...Object.values(roundsData),...Object.values(scheduledRounds)].flat()
+      .find(m=>!m.movedToWeek&&m.fixtureId==='utd-2026.chizumulu-united-fc.lube-masters-fc');
      if(!fixture)throw Error('Expected a fixture for the official result transition');
      const kickoffMs=kickoffUTCMillis(fixture.kickoffDate,fixture.kickoffTime);
      const previous={now:Date.now,ctx:nmsStripLiveCtx,cache:leagueLiveRenderedCache,pc:nmsLiveIsPc};
@@ -2151,7 +2153,8 @@ try{
      await p.evaluate(theme=>applyTheme(theme),theme);
      for(const item of cases){
       await p.evaluate(key=>{
-       const f=scheduledRounds.round20.find(x=>x.fixtureId===key);
+       const f=[...(roundsData.round20||[]),...(scheduledRounds.round20||[])]
+        .find(x=>!x.movedToWeek&&x.fixtureId===key);
        if(!f)throw Error('Missing saved fixture '+key);
        openLinkedFixture({...f,roundKey:'round20'},true);
       },item.key);
