@@ -41,3 +41,59 @@ test('earlier rescheduled fixtures do not roll the header back; retain internal 
   assert.equal(week(completed, scheduled, date(20)), 17);
   assert.equal(week({}, {round1: [match('2026-12-26')]}, date(20)), 0);
 });
+
+function scheduleAt(today, roundsData, scheduledRounds) {
+  const functions = ['allRoundKeysIncludingScheduled', 'defaultDisplayRoundKey', 'selectScheduleWeek',
+    'syncScheduleWeek', 'goToCurrentSchedule'].map(name => {
+    const from = source.indexOf('  function ' + name + '(');
+    const to = source.indexOf('\n  }', from);
+    assert.ok(from >= 0 && to > from, name);
+    return source.slice(from, to + 4);
+  });
+  const state = {
+    roundsData, scheduledRounds, computeCurrentSeasonWeek: week, getLocalToday: () => today,
+    currentView: 'rounds', archiveMode: false, roundViewMode: 'week', currentRoundHalf: null,
+    currentRoundKey: null, followSeasonWeek: true, roundStatusFilter: 'result', renders: 0,
+    clearRoundSearch() {}, renderRoundsView() { state.renders++; },
+  };
+  runInNewContext(functions.join('\n'), state);
+  return state;
+}
+
+test('league schedule and Current week use the header date even without a score', () => {
+  const scheduled = {
+    round21: [match('2026-12-20', {homeScore: 2, awayScore: 1}), match('2026-12-05', {postponed: true})],
+    round22: [match('2026-12-28'), match('2026-12-30')],
+    round23: [match('2026-12-19', {postponed: true})],
+  };
+  const s = scheduleAt(date(28), {}, scheduled);
+  assert.equal(s.defaultDisplayRoundKey(), 'round22'); // regular week 21 after the makeup week
+  s.selectScheduleWeek('round15', 1);
+  s.goToCurrentSchedule();
+  assert.equal(s.currentRoundKey, 'round22');
+  assert.equal(s.currentRoundHalf, null);
+  assert.equal(s.followSeasonWeek, true);
+  assert.equal(s.roundStatusFilter, 'all');
+});
+
+test('a completed week does not advance the schedule before the next kickoff date', () => {
+  const fixtures = {round17: [match('2026-12-28')]};
+  const s = scheduleAt(date(27, 23, 59), {round16: [match('2026-12-20')]}, fixtures);
+  s.selectScheduleWeek();
+  assert.equal(s.currentRoundKey, 'round16');
+  s.currentRoundHalf = 1;
+  s.syncScheduleWeek(week(s.roundsData, fixtures, date(28)));
+  assert.equal(s.currentRoundKey, 'round17');
+  assert.equal(s.currentRoundHalf, null);
+  s.syncScheduleWeek(17);
+  assert.equal(s.renders, 1);
+  s.selectScheduleWeek('round16');
+  s.syncScheduleWeek(17);
+  assert.equal(s.currentRoundKey, 'round16');
+  assert.equal(s.renders, 1);
+});
+
+test('preseason opens the first available week and an empty calendar stays empty', () => {
+  assert.equal(scheduleAt(date(1), {}, {round1: [match('2026-12-28')]}).defaultDisplayRoundKey(), 'round1');
+  assert.equal(scheduleAt(date(1), {}, {}).defaultDisplayRoundKey(), null);
+});

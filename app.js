@@ -14584,6 +14584,7 @@
 
   // ===== 라운드별 경기결과 렌더링 (Round Results View) =====
   let currentRoundKey = null;
+  let followSeasonWeek = true; // 직접 선택한 주차·반기와 공유 링크는 자정에도 유지합니다.
 
   function matchStatusBadge(status, classes, ko = isKorean) {
     const state = status === 'pending' ? 'result-pending' : status === 'result' ? 'finished' : status;
@@ -14688,9 +14689,8 @@
 
   function selectRoundHalf(half) {
     if (half === currentRoundHalf) return;
-    currentRoundHalf = half;
     const keys = allRoundKeysIncludingScheduled().filter(k => roundHalfOfKey(k) === half);
-    if (keys.length) currentRoundKey = pickRoundKeyForHalf(half, keys);
+    selectScheduleWeek(keys.length ? pickRoundKeyForHalf(half, keys) : currentRoundKey, half);
     renderRoundsView();
   }
 
@@ -14813,31 +14813,25 @@
     return scheduled.some(m => !m.byeKo && !m.byeEn && typeof m.homeScore === 'number' && typeof m.awayScore === 'number');
   }
 
-  // "라운드별 결과"에서 기본으로 보여줄 라운드: 결과가 하나라도 들어온 라운드 중 가장 최신 것.
-  // (라운드가 통째로 끝나지 않았어도, 그 주차 경기 중 하나라도 스코어가 있으면 그 주차를 기본으로 보여줍니다.)
-  function latestRoundWithResult() {
-    const keys = allRoundKeysIncludingScheduled();
-    for (let i = keys.length - 1; i >= 0; i--) {
-      if (roundHasAnyResult(keys[i])) return keys[i];
-    }
-    return keys[0] || null;
+  // 상단과 같은 로컬 날짜와 내부 순번을 사용합니다. 연기경기주차 보정은 표시에만 적용합니다.
+  function defaultDisplayRoundKey(week = computeCurrentSeasonWeek(roundsData, scheduledRounds, getLocalToday())) {
+    return week ? 'round' + week : allRoundKeysIncludingScheduled()[0] || null;
   }
 
-  // 화면을 열었을 때 기본으로 보여줄 라운드.
-  // 가장 최근에 결과가 들어온 라운드가 이미 통째로 끝나(roundsData로 옮겨져) 있고
-  // 그다음 주차가 존재하면, 이제는 그 다음 주차를 기본으로 보여줍니다.
-  // (예: 7주차가 완전히 끝나면 8주차가 아직 시작 전이어도 바로 뜹니다.)
-  // 다음 주차가 아직 없거나, 최신 라운드가 아직 부분적으로만 끝난 경우엔 그대로 그 라운드를 보여줍니다.
-  function defaultDisplayRoundKey() {
-    const keys = allRoundKeysIncludingScheduled();
-    const latest = latestRoundWithResult();
-    if (!latest) return keys[0] || null;
-    if (roundsData[latest]) {
-      const idx = keys.indexOf(latest);
-      const next = keys[idx + 1];
-      if (next) return next;
-    }
-    return latest;
+  function selectScheduleWeek(key = null, half = null) {
+    followSeasonWeek = !key && half === null;
+    currentRoundKey = key || defaultDisplayRoundKey();
+    currentRoundHalf = half;
+  }
+
+  // 자정과 백그라운드 복귀 시 자동 선택만 갱신하고, 월별 보기와 검색 조건은 유지합니다.
+  function syncScheduleWeek(week) {
+    if (!followSeasonWeek || !currentRoundKey) return;
+    const next = defaultDisplayRoundKey(week);
+    if (next === currentRoundKey) return;
+    currentRoundKey = next;
+    currentRoundHalf = null;
+    if (currentView === 'rounds' && !archiveMode && roundViewMode === 'week') renderRoundsView();
   }
 
   // roundsData(완전히 끝나 옮겨진 라운드) + scheduledRounds에 남아있어도 이미
@@ -14996,10 +14990,7 @@
   // "N주차로 연기" 배지를 눌렀을 때 해당 주차의 라운드 화면으로 이동합니다.
   function goToRoundWeek(weekNum) {
     const key = 'round' + weekNum;
-    if (roundsData[key] || (scheduledRounds && scheduledRounds[key])) {
-      currentRoundKey = key;
-    }
-    currentRoundHalf = null;
+    selectScheduleWeek(roundsData[key] || scheduledRounds?.[key] ? key : null);
     roundViewMode = 'week'; // 특정 주차로 이동하므로 주차별 보기로 전환
     roundStatusFilter = 'all';
     clearRoundSearch(false);
@@ -15164,8 +15155,7 @@
     if (roundViewMode === 'month') {
       selectScheduleMonth(currentScheduleMonth());
     } else {
-      currentRoundKey = defaultDisplayRoundKey();
-      currentRoundHalf = null;
+      selectScheduleWeek();
       renderRoundsView();
     }
   }
@@ -15776,7 +15766,7 @@
     const roundKeys = allRoundKeysIncludingScheduled();
 
     if (!currentRoundKey || !(roundsData[currentRoundKey] || (scheduledRounds && scheduledRounds[currentRoundKey]))) {
-      currentRoundKey = defaultDisplayRoundKey();
+      selectScheduleWeek(null, currentRoundHalf);
     }
 
     // 반기 결정: 명시적으로 고른 반기가 없으면 현재 라운드가 속한 반기로 맞춥니다.
@@ -15856,7 +15846,7 @@
       const isActive = key === currentRoundKey;
       btn.className = 'round-tab-btn' + (isActive ? ' active' : '');
       btn.innerHTML = `<span class="lbl" data-en="${wkEn(weekNum, 'Week', ' ')}" data-ko="${wkKo(weekNum)}">${isKorean ? wkKo(weekNum) : wkEn(weekNum, 'Week', ' ')}</span>`;
-      btn.onclick = () => { currentRoundKey = key; renderRoundsView(); };
+      btn.onclick = () => { selectScheduleWeek(key); renderRoundsView(); };
       if (isActive) activeBtn = btn;
       tabBar.appendChild(btn);
     });
@@ -26576,6 +26566,7 @@
   function updateSeasonInfo() {
     const today = getLocalToday();
     const week = computeCurrentSeasonWeek(roundsData, scheduledRounds, today);
+    syncScheduleWeek(week);
 
     const weekEl = document.getElementById('weekLabel');
     const weekBadgeNumEl = document.getElementById('weekBadgeNum');
@@ -28543,16 +28534,16 @@
             roundViewMode = 'month';
             roundMonthKey = /^(?:\d{4}-(?:0[1-9]|1[0-2])|before|tbd)$/.test(parts[2] || '') ? parts[2] : null;
           } else {
-            currentRoundKey = roundsData[key] || scheduledRounds[key] ? key : defaultDisplayRoundKey();
             const half = params.get('half');
-            currentRoundHalf = half === '1' || half === '2' ? Number(half) : null;
+            selectScheduleWeek(roundsData[key] || scheduledRounds[key] ? key : null,
+              half === '1' || half === '2' ? Number(half) : null);
             roundViewMode = 'week';
           }
           showView('rounds');
         } else if (head === 'match') {
           const match = findLinkedFixture(parts.slice(1));
           if (match) {
-            currentRoundKey = match.roundKey;
+            selectScheduleWeek(match.roundKey);
             openLinkedFixture(match);
             setMatchCenterTab(new URLSearchParams(query).get('tab') || 'details');
           } else {
@@ -28738,7 +28729,7 @@
       const i = keys.indexOf(currentRoundKey);
       const next = keys[i + delta];
       if (i < 0 || !next) return;
-      currentRoundKey = next;
+      selectScheduleWeek(next);
       renderRoundsView();
       const bar = document.getElementById('roundTabBar');
       if (bar) bar.scrollIntoView({ block: 'nearest' });
