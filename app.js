@@ -5533,12 +5533,6 @@
       if (box.innerHTML !== html) box.innerHTML = html;
     });
 
-    // 모바일 득점자는 중앙에서 좌우 화살표로 구분합니다.
-    if (!nmsLiveIsPc()) {
-      const left = nmsLiveGoalsHtml(goals.filter(g => (swapped ? !g.isHome : !!g.isHome)));
-      const right = nmsLiveGoalsHtml(goals.filter(g => !(swapped ? !g.isHome : !!g.isHome)));
-      if (left || right) center.insertAdjacentHTML('beforeend', `<div class="nms-mobile-goals"><div class="is-home">${left}</div><div class="is-away">${right}</div></div>`);
-    }
     nmsSyncMobileFeed(el, m);
 
     if(m.cupId)return; // Cup scores must never affect league rank previews.
