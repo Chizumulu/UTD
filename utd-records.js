@@ -342,12 +342,12 @@
   for(const {m,rank,team:t,diff} of latest){
    const detail=tr(rank+'위 '+team(t)+' · '+t.pts+'점','#'+rank+' '+team(t)+' · '+t.pts+' pts');
    const delta=diff+3;
-   const outcome=tr(team(t)+' 승리 → 승점 '+(t.pts+3)+'점 · '+(delta===0?'치유와 승점이 같아져요':delta>0?'치유보다 '+delta+'점 앞서요':'치유보다 '+(-delta)+'점 낮아요'),
+   const outcome=tr(team(t)+' 승리 → 승점 '+(t.pts+3)+'점 · '+(delta===0?'치유와 승점이 같아져요':delta>0?'치유보다 '+delta+'점 앞서요':'치유보다 '+(-delta)+'점 뒤져요'),
     'A win puts '+team(t)+' on '+(t.pts+3)+' pts · '+(delta===0?'level':delta>0?delta+' ahead':-delta+' behind'));
    const item=row(host,short(dateOf(m))+' · '+detail,fixtureText(m),m.path);
    item.append(html('span','ur-note',outcome));
   }
-  if(latest.length)host.append(html('p','ur-note',tr('상위 5팀과 치유에 승점 3점 이내로 붙은 팀의 다음 경기예요. 치유의 현재 승점과 비교했어요.',
+  if(latest.length)host.append(html('p','ur-note',tr('리그 5위 안에 들거나 치유와 승점 차가 3점 이내인 팀의 경기예요. 이기면 치유의 현재 승점과 얼마나 차이 나는지 보여줘요.',
    'Next games of the top five or teams within three points of Chizumulu. Other matches and goal difference are excluded.')));
  }
  function distance(n){

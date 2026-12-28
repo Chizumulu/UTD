@@ -1986,17 +1986,18 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn{
   background:transparent;font-weight:600;border-radius:12px;letter-spacing:-.018em;
  }
- body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn .side-nav-icon{color:var(--nav-accent);width:20px;height:20px}
+ body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn .side-nav-icon{color:var(--nav-accent)}
  body:is([data-view="rank"],.utd-wide-home):not(.season-archive) #appSidebar #viewToggleWrap>.view-toggle-btn:is(.active,:hover,:focus-visible){
   background:var(--nav-soft);color:var(--nav-accent);font-weight:750;box-shadow:none;
  }
  body[data-view="rank"]:not(.season-archive) #appSidebar :is(.side-season-row,.side-cup-btn){border-radius:11px}
  body[data-view="rank"]:not(.season-archive) #appSidebar .utd-pc-inbox-count{
-  color:var(--nav-accent);background:var(--nav-soft);padding:2px 8px;border-radius:20px;font-weight:700;
+  color:var(--nav-accent);background:var(--nav-soft);padding-inline:7px;box-shadow:0 0 0 2px var(--nav-soft);border-radius:20px;font-weight:700;
  }
- body[data-view="rank"]:not(.season-archive) #appSidebar>.side-controls button.theme-toggle-btn{font-size:12px;line-height:1.25;word-break:keep-all;letter-spacing:-.03em}
- body[data-view="rank"] #appSidebar .side-visitor-count{display:inline-flex;overflow:hidden;border-radius:20px;filter:grayscale(.75);opacity:.87}
- body[data-view="rank"] #appSidebar .side-visitor-count:hover{filter:none;opacity:1}
+ body[data-view="rank"]:not(.season-archive) #appSidebar>.side-controls button.theme-toggle-btn{color:var(--ds-ink);letter-spacing:-.02em}
+ html[data-lang=ko]:not([lang=ny]) body[data-view="rank"]:not(.season-archive) #appSidebar>.side-controls button.theme-toggle-btn{font-size:12px;word-break:keep-all;padding-block:2px}
+ body[data-view="rank"] #appSidebar .side-visitor-count img{border-radius:20px;filter:grayscale(.75);opacity:.87}
+ body[data-view="rank"] #appSidebar .side-visitor-count:hover img{filter:none;opacity:1}
  /* Search grows downwards to keep the field stationary between queries. */
  #moreSheetModal.is-search-only.pe-ready{align-items:flex-start;padding-block-start:clamp(16px,calc((100dvh - 530px) / 2),22vh)}
  #moreSheetModal.is-search-only.pe-ready .more-sheet-content{height:auto;max-height:min(530px,calc(100dvh - 32px));border-radius:20px}
