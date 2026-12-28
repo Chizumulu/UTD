@@ -69,7 +69,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   gtag('config', 'G-N6GC687TZD');
 </script>
 
-<script src="./utd-analytics.js?v=3"></script>
+<script src="./utd-analytics.js?v=3" defer></script>
 <script src="./utd-records.js?v=4" defer></script>
 <script src="./utd-fan.js?v=7" defer></script>
 <style id="utdReadability">
@@ -1202,7 +1202,7 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
 <script src="https://cdn.jsdelivr.net/npm/animejs@4/lib/anime.iife.min.js"></script>
 
 <!-- Self-hosted Web Push: 경기 상태 알림 -->
-<script src="./push-config.js?v=2"></script>
+<script src="./push-config.js?v=2" defer></script>
 <script src="./push-client.js?v=7" defer></script>
 <script src="./match-alert-onboarding.js?v=3" defer></script>
 <script>
@@ -1667,6 +1667,8 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
 @media(min-width:1100px){
  body.utd-wide-home{padding-top:max(5px,env(safe-area-inset-top))}
  body.utd-wide-home #nmHero{grid-template-columns:minmax(0,1fr);margin-top:0}
+ /* Reserve the normal column until the full preview sets its intrinsic width. */
+ body.utd-wide-home #nmHero[data-home-pending]{width:100%}
  /* Desktop home: one 26px toolbar. The preview toggle is absolutely
     positioned over this reserved row, while its expandable content stays
     in normal flow. Remove the inherited 8px flex row gap so the preview
@@ -2180,7 +2182,7 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
 <script>
   // Select the existing PC home layout before any home cards can be painted.
   // Its CSS is desktop-only; runtime navigation still owns later mode changes.
-  if (!location.hash || /^#\/?$/.test(location.hash)) document.body.classList.add('utd-wide-home');
+  if (matchMedia('(min-width:1100px)').matches && (!location.hash || /^#\/?$/.test(location.hash))) document.body.classList.add('utd-wide-home');
 </script>
 <a class="skip-link lbl" href="#mainContent" data-ko="본문으로 바로가기" data-en="Skip to main content">본문으로 바로가기</a>
 <dialog class="match-alert-confirm" id="enableMatchAlertsDialog" aria-labelledby="enableMatchAlertsTitle" aria-describedby="enableMatchAlertsDescription">
@@ -2522,13 +2524,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </script>
 
 <div class="container" id="mainContent" role="main" tabindex="-1">
-<div class="nm-hero" id="nmHero">
+<div class="nm-hero" id="nmHero" data-home-pending>
 <div class="nm-hero-main">
-<div class="next-match-strip" id="nextMatchStrip" aria-busy="true">
+<div class="next-match-strip nms-merged" id="nextMatchStrip" aria-busy="true">
   <div class="nmh-eyebrow"><span class="skeleton-bar skeleton-bar-eyebrow"></span></div>
   <div class="nmh-top">
     <div class="nmh-team">
-      <span class="skeleton-bar skeleton-crest"></span>
+      <span class="skeleton-bar skeleton-crest nmh-crest"></span>
       <span class="skeleton-bar skeleton-bar-team-name"></span>
     </div>
     <div class="nmh-center">
@@ -2536,7 +2538,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <div class="nmh-meta"><span class="skeleton-bar skeleton-bar-meta"></span></div>
     </div>
     <div class="nmh-team">
-      <span class="skeleton-bar skeleton-crest"></span>
+      <span class="skeleton-bar skeleton-crest nmh-crest"></span>
       <span class="skeleton-bar skeleton-bar-team-name"></span>
     </div>
   </div>
@@ -4546,11 +4548,12 @@ document.addEventListener('DOMContentLoaded',function () {
  refreshData();render();
  for(const node of [header,pc]){node.removeAttribute('inert');node.removeAttribute('aria-busy');}
  let syncQueued=false;
+ // A single view transition can update the badge, navigation and body together.
  const observer=new MutationObserver(()=>{if(syncQueued)return;syncQueued=true;queueMicrotask(()=>{syncQueued=false;refreshData();render();});});
  for(const el of [$('weekBadgeNum'),$('sideLiveBadge'),$('viewReportBtn')])if(el)observer.observe(el,{childList:true,subtree:true,attributes:true,characterData:true});
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang','data-theme']});
- new MutationObserver(()=>{refreshData();render();}).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
- const predictionHost=$('predictMySummary');if(predictionHost)new MutationObserver(()=>{refreshData();render();}).observe(predictionHost,{childList:true,subtree:true});
+ observer.observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
+ const predictionHost=$('predictMySummary');if(predictionHost)observer.observe(predictionHost,{childList:true,subtree:true});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshData();render();}});
  window.addEventListener('focus',()=>{refreshData();render();});
  setInterval(()=>{if(!document.hidden){refreshData();render();}},60000);
@@ -4629,7 +4632,9 @@ document.addEventListener('DOMContentLoaded',function(){
  mobile.addEventListener?.('change',()=>{if(modal.style.display!=='none'){if(mobile.matches)lock();else unlock();renderMoreSearch();}});
  new MutationObserver(()=>{if(modal.style.display==='none')unlock();}).observe(modal,{attributes:true,attributeFilter:['style']});
  new MutationObserver(()=>{if(modal.style.display!=='none')renderMoreSearch();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
- modal.classList.add('pe-ready');renderMoreSearch();
+ // openMoreSheet builds current results synchronously before showing the dialog.
+ modal.classList.add('pe-ready');
+ if(modal.style.display!=='none')renderMoreSearch();
 },{once:true});
 </script>
 <script id="utdDesktopWideMatchCenter">
@@ -4711,7 +4716,9 @@ document.addEventListener('DOMContentLoaded',function(){
  }
  function syncNews(){
   if(!active())return;
-  title.textContent=ko()?'치테코 뉴스':'Chiteko News';more.textContent=ko()?'전체 보기 ›':'All news ›';
+  const heading=ko()?'치테코 뉴스':'Chiteko News',all=ko()?'전체 보기 ›':'All news ›';
+  if(title.textContent!==heading)title.textContent=heading;
+  if(more.textContent!==all)more.textContent=all;
   const feed=typeof readChitekoFeed==='function'?readChitekoFeed():null,now=Date.now();
   rows=feed&&!feed.preview?[...feed.articles,...feed.archive].filter(a=>a.id&&Number.isFinite(Date.parse(a.firstPublishedAt))&&Date.parse(a.firstPublishedAt)<=now&&textFor(a)).sort((a,b)=>Date.parse(b.firstPublishedAt)-Date.parse(a.firstPublishedAt)).filter((a,i,all)=>all.findIndex(x=>x.id===a.id)===i):[];
   const key=JSON.stringify([ko(),feed?.revision,rows.map(a=>[a.id,a.firstPublishedAt,textFor(a),a.club,a.type])]);
@@ -4854,7 +4861,10 @@ document.addEventListener('DOMContentLoaded',function(){
   const entering=firstSync||!was;firstSync=false;
   if(on!==was){rankManual=false;document.body.classList.toggle('utd-wide-home',on);}
   if(!on){clearCups();stop();mini.removeAttribute('tabindex');mini.removeAttribute('role');mini.removeAttribute('aria-label');return;}
-  mini.tabIndex=0;mini.setAttribute('role','region');mini.setAttribute('aria-label',ko()?'리그 순위표 스크롤 영역':'Scrollable league standings');
+  if(mini.tabIndex!==0)mini.tabIndex=0;
+  if(mini.getAttribute('role')!=='region')mini.setAttribute('role','region');
+  const label=ko()?'리그 순위표 스크롤 영역':'Scrollable league standings';
+  if(mini.getAttribute('aria-label')!==label)mini.setAttribute('aria-label',label);
   if(entering&&typeof renderCupHeroPanel==='function'&&!panel.querySelector('.nmc-pcwrap'))renderCupHeroPanel();
   copyCups();syncNews();requestSize();
  }
