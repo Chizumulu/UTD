@@ -8472,6 +8472,108 @@ const announcedMatchLineups = {
     ],
     "postId": "18203264635388852",
     "approvedAt": "2026-12-20T11:39:02.228Z"
+  },
+  "faCup2627:north-r2-4": {
+    "competition": "faCup2627",
+    "fixtureId": "north-r2-4",
+    "round": null,
+    "date": "2026-12-28",
+    "home": "Chizumulu United FC",
+    "away": "Karonga Pirates FC",
+    "formation": "4-2-3-1",
+    "starters": [
+      {
+        "number": 21,
+        "nameKo": "디자이어 에노시",
+        "pos": "ST"
+      },
+      {
+        "number": 11,
+        "nameKo": "해리 바튼",
+        "pos": "LW"
+      },
+      {
+        "number": 10,
+        "nameKo": "찰스 데야",
+        "pos": "CAM"
+      },
+      {
+        "number": 6,
+        "nameKo": "벤자민 니렌다",
+        "pos": "RW"
+      },
+      {
+        "number": 98,
+        "nameKo": "스티브 피리",
+        "pos": "LCM"
+      },
+      {
+        "number": 7,
+        "nameKo": "디킨스 니렌다",
+        "pos": "RCM"
+      },
+      {
+        "number": 25,
+        "nameKo": "모버트 카타파",
+        "pos": "LB"
+      },
+      {
+        "number": 13,
+        "nameKo": "조셉 반다",
+        "pos": "LCB"
+      },
+      {
+        "number": 4,
+        "nameKo": "켈빈 반다",
+        "pos": "RCB"
+      },
+      {
+        "number": 15,
+        "nameKo": "만토 카망가",
+        "pos": "RB"
+      },
+      {
+        "number": 90,
+        "nameKo": "마야미코 치우시와",
+        "pos": "GK"
+      }
+    ],
+    "bench": [
+      {
+        "number": 5,
+        "nameKo": "라반 롱웨"
+      },
+      {
+        "number": 8,
+        "nameKo": "엑스퍼트 카망가"
+      },
+      {
+        "number": 9,
+        "nameKo": "제임스 헤르메스"
+      },
+      {
+        "number": 20,
+        "nameKo": "프란시스 피리"
+      },
+      {
+        "number": 22,
+        "nameKo": "티모시 카타파"
+      },
+      {
+        "number": 66,
+        "nameKo": "조던 칠와"
+      },
+      {
+        "number": 88,
+        "nameKo": "티나시 카삼발라"
+      },
+      {
+        "number": 99,
+        "nameKo": "패트릭 지야"
+      }
+    ],
+    "postId": "17919471702482420",
+    "approvedAt": "2026-12-28T09:32:23.416Z"
   }
 };
 // END AUTOMATED ANNOUNCED LINEUPS
