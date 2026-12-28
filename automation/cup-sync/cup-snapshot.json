@@ -1199,7 +1199,9 @@
           "time": "12:00",
           "venueEn": "Rumphi Stadium",
           "venueKo": "룸피 스타디움",
-          "venueType": "neutral"
+          "venueType": "neutral",
+          "homeScore": 1,
+          "awayScore": 0
         }
       ]
     }
