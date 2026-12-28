@@ -10867,6 +10867,10 @@
   function renderLeagueLiveTicker(matches) {
     const wrap = document.getElementById('leagueLiveTicker');
     const scroller = document.getElementById('leagueLiveTickerScroller');
+    // Keep the layout across empty cache redraws until a live row or a completed first check.
+    if (currentView !== 'rank' || matches?.length || leagueLiveLastCheckedAt || leagueLiveRefreshFailed) {
+      document.getElementById('initialLeagueSpace')?.remove();
+    }
     if (!wrap || !scroller) return;
 
     // 캐시로 다시 그리는 경로(showView)에서도 킥오프 시각 창을 벗어난 경기는 보이지 않도록

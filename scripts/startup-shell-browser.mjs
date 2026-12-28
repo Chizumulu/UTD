@@ -1,6 +1,8 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {mkdirSync,writeFileSync} from 'node:fs';
+import {readSeoData} from './seo-pages.mjs';
+import {tickerSchedule} from './initial-live.mjs';
+import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 const [baseline,changed,out='startup-shell-results']=process.argv.slice(2);
 if(!baseline||!changed)throw Error('Usage: startup-shell-browser.mjs <baseline-url> <changed-url> [output]');
@@ -176,7 +178,70 @@ async function entryTrace(base,side,width,height){
   }
  }finally{await ctx.close();}
 }
+// Feed both independent builds the same delayed, scoreless league response.
+// Use current fixtures so the regression remains valid after a result sync.
+async function checkTicker(base,side,profile,now,rows,empty=false){
+ const [name,width,height]=profile;
+ const {ctx,p,url,faults}=await safe(base,profile);
+ let release,requested=false;
+ const gate=new Promise(r=>release=r);
+ try{
+  await p.clock.setFixedTime(new Date(now));
+  await p.route('https://api.chizumulu.net/v1/live',async r=>{
+   requested=true;
+   await gate;
+   await r.fulfill({headers:{'access-control-allow-origin':'*'},json:{matches:empty?[]:rows.map(m=>({
+    homeTeam:{name:m.home},awayTeam:{name:m.away},score:{home:0,away:0},minute:10
+   }))}});
+  });
+  await p.goto(url,{waitUntil:'domcontentloaded'});
+  await ready(p,profile);
+  const rankTop=()=>p.locator('#rankView').evaluate(n=>Math.round(n.getBoundingClientRect().top));
+  const start=await rankTop();
+  assert.equal(requested,true,'expected live check');
+  const pending=p.locator('#initialLeagueSpace');
+  if(side==='after'){
+   assert.equal(await pending.locator('.llt-card').count(),rows.length,name+' pending rows');
+   assert.equal(await pending.getAttribute('aria-hidden'),'true');
+   assert.equal(await p.locator('#leagueLiveTicker').isVisible(),false);
+   await p.screenshot({path:join(out,'ticker-'+name+'-pending.png'),animations:'disabled'});
+  }
+  release();
+  await p.waitForFunction(()=>document.getElementById('leagueLiveRefreshStatus')?.textContent);
+  assert.equal(await pending.count(),0);
+  assert.equal(await p.locator('#leagueLiveTicker .llt-card').count(),empty?0:rows.length);
+  assert.equal(await p.locator('#leagueLiveTicker').isVisible(),!empty);
+  assert.deepEqual(faults,[]);
+  if(empty)return;
+  await p.evaluate(()=>document.fonts.ready);
+  const end=await rankTop();
+  const settled=await p.locator('#leagueLiveTicker').evaluate(n=>{
+   const b=n.getBoundingClientRect(),s=getComputedStyle(n);
+   return [n.innerText,b.x,b.y,b.width,b.height,s.backgroundColor,s.fontFamily,s.borderRadius];
+  });
+  await p.screenshot({path:join(out,'ticker-'+name+'-'+side+'.png'),animations:'disabled'});
+  console.log('LIVE-ENTRY',name,side,rows.length,start,end,'shift',end-start);
+  return {delta:Math.abs(end-start),settled};
+ }finally{release();await ctx.close();}
+}
+async function checkMatchday(){
+ const data=readSeoData(readFileSync(new URL('../data.js',import.meta.url),'utf8'));
+ const schedule=tickerSchedule(data,'Chizumulu United FC');
+ if(!schedule.length){console.log('No unplayed league fixtures for matchday replay');return;}
+ const windows=schedule.map(({kickoff})=>kickoff+600000).map(now=>({
+  now,rows:schedule.filter(m=>m.kickoff<=now&&now<m.kickoff+7200000)
+ }));
+ const {now,rows}=windows.find(w=>w.rows.length===3)||windows.sort((a,b)=>b.rows.length-a.rows.length)[0];
+ for(const profile of [profiles[0],profiles[5]]){
+  const before=await checkTicker(baseline,'before',profile,now,rows);
+  const after=await checkTicker(changed,'after',profile,now,rows);
+  assert.deepEqual(after.settled,before.settled,'live ticker design changed');
+  assert.ok(after.delta<before.delta/2,profile[0]+' late live rows displaced the standings');
+ }
+ await checkTicker(changed,'after',profiles[0],now,rows,true);
+}
 try{
+ await checkMatchday();
  for(const [width,height] of [[1350,940],[1365,768],[390,844]])for(const [base,side] of [[baseline,'before'],[changed,'after']])await entryTrace(base,side,width,height);
  for(const profile of profiles){
   const [name,width,,lang]=profile;
