@@ -820,6 +820,7 @@ try{
    await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
    await visible(p,'#cupViewContent [data-cup-panel="bracket"].is-on');
    await filled(p,'#cupViewContent [data-cup-panel="bracket"]');
+   await p.locator('#cupViewContent .cup-fa-history > summary').click();
    const table=p.locator('#cupViewContent .cup-view-toggle [data-v="table"]');
    if(await table.count()){await table.click();await visible(p,'#cupViewContent [data-rview="table"]');}
    const prize=p.locator('#cupTabsWrap [data-cup-tab="prize"]');
@@ -2253,10 +2254,36 @@ try{
      await clickPastNewsNotice(p,'#cupTabsWrap [data-cup-tab="bracket"]');
      const cupRoot=p.locator('#cupViewContent');
      const guide=cupRoot.locator('details.cup-seeds');
-     const main=cupRoot.locator('.cup-rqb-fold details:not(.cup-seeds)').first();
+     const main=cupRoot.locator('details.cup-fa-main'),history=cupRoot.locator('details.cup-fa-history');
      const isOpen=el=>el.evaluate(n=>n.open);
      assert.equal(await isOpen(guide),width>=881,'FA seed guide default');
-     assert.equal(await isOpen(main),false,'main draw starts closed');
+     assert.equal(await isOpen(main),true,'FA main draw starts open');
+     assert.equal(await isOpen(history),false,'FA qualifying history starts closed');
+     const entrants=main.locator('.cup-fa-clubs .cup-br-name');
+     const qualified=cupRoot.locator('[data-cup-panel="teams"] .cup-fa-teams .cup-rq-team');
+     const undrawn=await main.locator('.cup-fa-field').count();
+     if(undrawn){
+      const names=await entrants.allTextContents();
+      assert.ok(names.length>=27&&names.length<=32);
+      assert.equal(new Set(names).size,names.length);
+      assert.equal(await main.locator('.cup-br-match').count(),0,'entrants are not assigned to ties before the draw');
+      assert.equal(await main.locator('.cup-br-head').count(),5);
+      assert.equal(await main.locator('.cup-br-team.is-mine').count(),1);
+      const odds=await main.locator('.cup-fa-odds dd').allTextContents();
+      if(names.length===27)assert.deepEqual(odds,['56.52%','20.29%','8.70%','14.49%']);
+      assert.ok(Math.abs(odds.reduce((sum,s)=>sum+parseFloat(s),0)-100)<0.04);
+      assert.ok(await main.evaluate(el=>[el,...el.querySelectorAll('.cup-br-name,.cup-fa-odds dd,.cup-br-head')].every(n=>n.scrollWidth<=n.clientWidth+2)),'main draw overflow');
+      await main.screenshot({path:join(out,'fa-main-'+width+'-'+lang+'-'+theme+'.png'),animations:'disabled'});
+      await clickPastNewsNotice(p,'#cupTabsWrap [data-cup-tab="teams"]');
+      await qualified.first().waitFor({state:'visible'});
+      const teamNames=await qualified.locator('.cup-rq-tname').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent));
+      assert.deepEqual(teamNames,names);
+      assert.doesNotMatch(await cupRoot.locator('[data-cup-panel="teams"]').innerText(),/Karonga Pirates|카롱가 파이리츠|Namitete Zitha|나미테테 지타/);
+      await clickPastNewsNotice(p,'#cupTabsWrap [data-cup-tab="bracket"]');
+     }else{
+      assert.equal(await main.locator('.cup-fa-odds').count(),0);
+      assert.equal(await main.locator('.cup-br-col').count(),5);
+     }
      assert.match(await guide.locator('summary').innerText(),lang==='ko'?/32강 시드와 추첨 방식/:/Round of 32 seeds and draw/);
      const toggleGuide=()=>clickPastNewsNotice(p,'#cupViewContent .cup-seeds > summary');
      if(width<881)await toggleGuide();
@@ -2265,14 +2292,22 @@ try{
      assert.deepEqual(await seedItems.locator('small').allTextContents(),[31,30,29,29,22,21,21,20].map(n=>lang==='ko'?'승점 '+n:n+' pts'));
      assert.match(await seedItems.first().innerText(),lang==='ko'?/블루 이글스/:/Blue Eagles/);
      assert.match(await seedItems.last().innerText(),lang==='ko'?/미툰두/:/LUANAR Mitundu/);
-     assert.match(await guide.innerText(),/2025 FDH[\s\S]*56\.52%[\s\S]*43\.48%/);
+     if(undrawn)assert.match(await guide.innerText(),/2025 FDH[\s\S]*56\.52%[\s\S]*43\.48%/);
+     else assert.match(await guide.innerText(),/2025 FDH/);
      assert.equal(await guide.locator('img').count(),8);
      await guide.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
      assert.ok(await guide.evaluate(el=>[el,...el.querySelectorAll('summary,li,.cup-rq-tname,p')].every(n=>n.scrollWidth<=n.clientWidth+2)),'seed guide overflow');
      await guide.screenshot({path:join(out,'fa-seeds-'+width+'-'+lang+'-'+theme+'.png'),animations:'disabled'});
      await toggleGuide();
      assert.equal(await isOpen(guide),false);
-     assert.equal(await isOpen(main),false,'independent disclosures');
+     assert.equal(await isOpen(main),true,'independent disclosures');
+     await clickPastNewsNotice(p,'#cupViewContent .cup-fa-main > summary');
+     assert.equal(await isOpen(main),false,'can collapse FA main bracket');
+     await clickPastNewsNotice(p,'#cupViewContent .cup-fa-main > summary');
+     assert.equal(await isOpen(main),true);
+     assert.equal(await isOpen(history),false);
+     await clickPastNewsNotice(p,'#cupViewContent .cup-fa-history > summary');
+     assert.equal(await isOpen(history),true);
      if(width>=881)await toggleGuide();
      for(const view of ['bracket','table']){
       await clickPastNewsNotice(p,'#cupViewContent .cup-view-toggle [data-v="'+view+'"]');
@@ -2947,6 +2982,7 @@ try{
     await p.locator(root+' .cup-chip[onclick*="'+id+'"].is-on').waitFor({state:'visible'});
     await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
     await visible(p,panel+'.is-on');
+    if(id==='faCup2627')await p.locator(root+' .cup-fa-history > summary').click();
     const table=p.locator(root+' .cup-view-toggle [data-v="table"]');
     if(await table.count()){await table.click();await visible(p,root+' [data-rview="table"]');}
     await filled(p,panel);

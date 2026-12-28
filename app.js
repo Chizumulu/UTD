@@ -1079,7 +1079,7 @@
     if (fold) fold.open = event.matches;
   });
 
-  function faSeedGuideHtml(c, ko, open) {
+  function faSeedGuideHtml(c, ko, open, field) {
     if (c.id !== 'faCup2627' || !c.firstHalfSeeds?.length) return '';
     const teams = new Map(c.bracket[0].entrants.map(t => [t.en, t]));
     const list = c.firstHalfSeeds.map((seed, i) => {
@@ -1101,9 +1101,9 @@
       '<p>' + (ko
         ? '시드 8팀은 서로 만나지 않았어요. 먼저 비시드 24팀(1부 9~16위와 지역 예선 통과 16팀) 중에서 시드팀의 상대를 한 팀씩 뽑고, 남은 16팀끼리 8경기를 편성했어요.'
         : 'Each seed drew one of the 24 unseeded teams (the bottom eight in the top flight and 16 regional qualifiers). The remaining 16 teams were paired in eight matches.') + '</p>' +
-      '<p class="cup-seeds-odds">' + (ko
-        ? '치유가 32강에 올라 같은 방식으로 무작위 추첨한다면, 상대가 1부 팀일 확률은 56.52%, 하부리그 팀일 확률은 43.48%예요.'
-        : 'If Chizumulu qualify and the same random draw is used, they have a 56.52% chance of facing a top-flight club and a 43.48% chance of facing a lower-league club.') + '</p>' +
+      (field?.mine && !field.drawn ? '<p class="cup-seeds-odds">' + (ko
+        ? '같은 방식으로 무작위 추첨하면 치유가 1부 팀을 만날 확률은 56.52%, 하부리그 팀을 만날 확률은 43.48%예요.'
+        : 'Under the same random draw, Chizumulu have a 56.52% chance of facing a top-flight club and a 43.48% chance of facing a lower-league club.') + '</p>' : '') +
       '<p class="cup-br-note">' + (ko
         ? '이번 대회의 세부 추첨 방식과 홈·중립구장 배정 기준은 아직 확인되지 않았어요.'
         : 'The exact draw procedure and venue rules for this edition are unconfirmed.') + '</p>' +
@@ -1143,7 +1143,7 @@
       const title = isKorean ? titleKo : titleEn;
       for (const team of teams || []) {
         if (team.en && (!tiers.has(team.en) || (tiers.get(team.en).district && !district))) {
-          tiers.set(team.en, { label, title, district });
+          tiers.set(team.en, { label, title, district, tier: Number(tier) || null });
         }
       }
     };
@@ -1156,6 +1156,9 @@
           add(group.teams, tier, group.labelKo, group.labelEn);
         }
       }
+    }
+    for (const t of c.confirmedQualifiers || []) {
+      if (t.tier) add([t], t.tier, t.tier + '부', 'Tier ' + t.tier);
     }
     return tiers;
   }
@@ -1331,6 +1334,7 @@
   }
   // 올해 리그(leagueData)에 없는 컵대회 참가팀의 로고. 리그 팀은 leagueData의 logoSrc를 그대로 씁니다.
   const CUP_EXTRA_LOGO_SRC = {
+    'Chilobwe United FC': './칠롭웨.webp',
     'Embangweni United FC': './엠방웨니.png',
     'Changalume Barracks FC': './창갈루메.webp',
     'Bangwe All Stars FC': './방궤.png',
@@ -1972,7 +1976,76 @@
       p.hidden = p.getAttribute('data-rview') !== cupRegionalView;
     });
   }
-  function cupBracketHtml(c, tiers) {
+  // A list of entrants is not a draw. Only completed northern ties and
+  // verified qualifiers from the other regions can fill regional places.
+  function faNationalField(c, tiers) {
+    if (c.id !== 'faCup2627') return null;
+    const first = c.bracket[0], total = 2 * first.count;
+    const seeds = new Map(c.firstHalfSeeds.map((s, i) => [s.team, i + 1]));
+    const teams = new Map();
+    const add = t => {
+      if (chitekoConfirmedCupSide(t.en) && !teams.has(t.en)) {
+        teams.set(t.en, { ...t, seed: seeds.get(t.en), mine: isMyTeamName(t.en, t.ko) });
+      }
+    };
+    for (const team of first.entrants) add({ ...team, tier: 1 });
+    const finals = c.rounds.find(r => r.labelKo === '지역 2라운드');
+    for (const m of finals?.matches || []) {
+      if (!/^north-r2-[1-4]$/.test(m?.id)) continue;
+      const en = cupRegionalQualifierName(m, false);
+      if (!en) continue;
+      const place = c.northLocations?.[en];
+      add({ en, ko: cupRegionalQualifierName(m, true), tier: tiers.get(en)?.tier,
+        subKo: place ? '북부 · ' + place[0] : '북부', subEn: place ? 'North · ' + place[1] : 'North' });
+    }
+    for (const t of c.confirmedQualifiers || []) add(t);
+    const clubs = [...teams.values()].sort((a, b) => (a.tier || 99) - (b.tier || 99) || (a.seed || 99) - (b.seed || 99));
+    const drawn = c.rounds.some(r => (r.labelKo === first.labelKo || r.labelEn === first.labelEn) &&
+      r.matches?.some(m => chitekoConfirmedCupSide(m?.home) && chitekoConfirmedCupSide(m?.away)));
+    const pending = total - clubs.length;
+    const mine = clubs.find(t => t.mine);
+    return { clubs, total, pending, drawn, mine, seeds: seeds.size };
+  }
+  function faFieldStatus(field, ko) {
+    const { clubs, pending, total } = field;
+    return (ko ? total + '강 진출 ' + clubs.length + '팀 확정' : clubs.length + ' of ' + total + ' teams confirmed') +
+      (pending ? (ko ? ' · 미확정 ' + pending + '자리' : ' · ' + pending + ' places pending') : '');
+  }
+  function faDrawOddsHtml(field, ko) {
+    const { clubs, pending, total, seeds, mine, drawn } = field;
+    if (drawn || !mine || mine.seed || pending < 0 || seeds !== 8 || total !== 32) return '';
+    const pool = total - seeds;
+    // Per opponent: a seed draws us with probability 1/pool. Otherwise we
+    // survive the seed draw and meet one of the other unseeded clubs uniformly.
+    const unseeded = (pool - seeds) / pool / (pool - 1);
+    const groups = new Map();
+    const add = (tier, probability) => groups.set(tier, (groups.get(tier) || 0) + probability);
+    for (const club of clubs) {
+      if (!club.mine) add(club.tier, club.seed ? 1 / pool : unseeded);
+    }
+    if (pending) add('pending', pending * unseeded);
+    const stats = [...groups].map(([tier, chance]) => {
+      const label = tier === 'pending' ? (ko ? '미확정 ' + pending + '자리' : pending + ' pending') :
+        tier ? (ko ? tier + '부' : 'Tier ' + tier) : (ko ? '소속 미확인' : 'Tier unknown');
+      return '<div><dt>' + label + '</dt><dd>' + (chance * 100).toFixed(2) + '%</dd></div>';
+    }).join('');
+    return '<section class="cup-fa-odds"><h4>' + (ko ? '치유의 32강 상대 확률' : 'Chizumulu’s round of 32 opponent') +
+      '</h4><dl>' + stats + '</dl><p class="cup-br-note">' +
+      (ko ? '2025 FDH 뱅크컵과 같은 추첨 방식을 가정한 추정치예요.' : 'Estimates assume the 2025 FDH Bank Cup draw procedure.') +
+      (pending ? (ko ? ' 남은 자리는 리그별 확률에 포함하지 않았어요.' : ' Pending places are separate from the tier totals.') : '') +
+      '</p></section>';
+  }
+  function faBeforeDrawHtml(c, field, tiers, ko) {
+    const stages = c.bracket.map(r => '<div class="cup-br-head"><b>' + cupEsc(ko ? r.labelKo : r.labelEn) +
+      '</b><small>' + cupEsc(ko ? r.dateKo : r.dateEn) + '</small></div>').join('');
+    const list = field.clubs.map(t => cupBracketTeamHtml(tiers, t.en, t.ko, null, false)).join('');
+    return '<section class="cup-bracket cup-fa-field"><div class="cup-fa-stages">' + stages + '</div>' +
+      faDrawOddsHtml(field, ko) + '<h3 class="cup-round-title">' + faFieldStatus(field, ko) + '</h3>' +
+      '<p class="cup-br-note">' + (ko ? '추첨 대기 중이에요. 아래는 소속 리그별 진출팀 명단이에요.' : 'Draw pending. Qualified clubs are grouped by tier.') +
+      '</p><div class="cup-fa-clubs">' + list + '</div></section>';
+  }
+  function cupBracketHtml(c, tiers, field) {
+    if (field && !field.drawn) return faBeforeDrawHtml(c, field, tiers, isKorean);
     const mmbelwa = c.id === 'mmbelwaCup';
     // Display-only main draw skeleton: no invented fixtures, teams or dates.
     const defs = mmbelwa && !c.bracket?.length ? [
@@ -1994,9 +2067,8 @@
       let cells = '';
       for (let i = 0; i < def.count; i++) {
         const m = ms[i], w = winnerSide(m);
-        const ent = !m && def.entrants && def.entrants[i];
         cells += '<div class="cup-br-cell"><div class="cup-br-match' + (def.count === 1 ? ' is-final' : '') + '">' +
-          (ent ? row(ent.en, ent.ko, null, false) : row(m && m.home, m && m.homeKo, cupBracketScore(m, 'home'), w === 'h')) +
+          row(m && m.home, m && m.homeKo, cupBracketScore(m, 'home'), w === 'h') +
           row(m && m.away, m && m.awayKo, cupBracketScore(m, 'away'), w === 'a') + '</div></div>';
       }
       cols += '<div class="cup-br-col' + (di === defs.length - 1 ? ' is-last' : '') + '"><div class="cup-br-head"><b>' + cupEsc(ko ? def.labelKo : def.labelEn) +
@@ -2005,7 +2077,7 @@
     return '<section class="cup-bracket"><h3 class="cup-round-title">' + (ko ? '대진표' : 'Bracket') + '</h3>' +
       '<div class="cup-br-hint" aria-hidden="true"><span>' + (ko ? '옆으로 밀어서 다음 라운드 보기' : 'Swipe sideways to see more rounds') + '</span><i>›</i></div>' +
       '<div class="cup-br-scroll"><div class="cup-br-grid">' + cols + '</div></div>' +
-      '<p class="cup-br-note">' + (mmbelwa ? (ko ? '3·4부 리그 지역 라운드 9팀 + 별도 지역별 예선 7팀이 본선 16강에 진출해요. 치티파·카롱가·음주주·룸피·음짐바·은카타베이·리코마에서 각 1팀씩 진출하며, 미확정 대진과 일정은 미정으로 표시해요.' : 'Nine teams from the tier 3/4 regional rounds and seven district qualifiers enter the Round of 16. One team each from Chitipa, Karonga, Mzuzu, Rumphi, Mzimba, Nkhata Bay and Likoma qualifies. Unconfirmed pairings and dates remain TBD.') : (ko ? '1부 16개 팀은 32강 자동 진출 · 표시된 위치는 임시 배치이며, 대진은 추첨(지역 플레이오프 11/20, 전국 12/29) 후 확정돼요.' : 'The 16 top-flight teams enter the Round of 32 automatically. Their positions are provisional; the bracket is set after the draws (regional play-offs 20 Nov, national 29 Dec).')) + '</p></section>';
+      '<p class="cup-br-note">' + (mmbelwa ? (ko ? '3·4부 리그 지역 라운드 9팀 + 별도 지역별 예선 7팀이 본선 16강에 진출해요. 치티파·카롱가·음주주·룸피·음짐바·은카타베이·리코마에서 각 1팀씩 진출하며, 미확정 대진과 일정은 미정으로 표시해요.' : 'Nine teams from the tier 3/4 regional rounds and seven district qualifiers enter the Round of 16. One team each from Chitipa, Karonga, Mzuzu, Rumphi, Mzimba, Nkhata Bay and Likoma qualifies. Unconfirmed pairings and dates remain TBD.') : (ko ? '발표된 본선 대진만 표시해요. 아직 정해지지 않은 자리는 미정으로 남겨요.' : 'Only announced pairings are shown. Unconfirmed places remain TBD.')) + '</p></section>';
   }
   // Cup record: use registered results only, never projected or live scores.
   function cupClubRecord(cup) {
@@ -2082,6 +2154,8 @@
       });
       html += '</div>';
     }
+    const bracketTiers = cupBracketTeamTiers(c);
+    const field = faNationalField(c, bracketTiers);
     const details = ko ? c.detailsKo : c.detailsEn;
     const statusHtml = '<span class="cup-status' + (c.status === 'live' ? ' is-live' : '') + '">' + (ko ? st[0] : st[1]) + '</span>';
     const introHtml = Array.isArray(details) && details.length
@@ -2099,7 +2173,9 @@
       (c.logoSrc2 ? '<img class="cup-hero-logo cup-hero-logo2" src="' + cupEsc(c.logoSrc2) + '" alt="' + cupEsc(ko ? c.nameKo : c.nameEn) + '">' : '') +
       '<div><div class="cup-hero-eyebrow">' + (c.eyebrowEn ? cupEsc(c.eyebrowEn) : cupEsc((ko ? c.organizerKo : c.organizerEn) || c.organizerEn || 'NRFA') + ' CUP') + '</div>' +
       '<h2 class="cup-hero-title">' + cupEsc(ko ? c.nameKo : c.nameEn) + '</h2>' +
-      '<p class="cup-hero-desc">' + cupEsc(ko ? c.descKo : c.descEn) + '</p>' +
+      '<p class="cup-hero-desc">' + cupEsc(field && !field.drawn && field.mine
+        ? (ko ? '치주물루 본선 진출 · ' : 'Chizumulu qualified · ') + faFieldStatus(field, ko)
+        : ko ? c.descKo : c.descEn) + '</p>' +
       introHtml + '</div></div>';
 
     const infoRows = ko ? c.infoKo : c.infoEn, schedRows = ko ? c.scheduleKo : c.scheduleEn;
@@ -2191,10 +2267,10 @@
       ...formatRows.slice(1),
       [ko ? '확인 대기' : 'Pending confirmation', ko ? '9팀의 세부 선발 방식, 각 지역 진출팀, 본선 대진 및 일정은 추가 확인 후 반영합니다.' : 'The detailed selection process for the nine league qualifiers, district qualifiers, main draw and dates will be updated once confirmed.']
     ]) : '';
-    // 1부 리그(32강 자동 진출) 팀 목록: 대진표 뼈대의 첫 라운드 entrants 를 그대로 보여줍니다.
+    // FA컵은 본선 진출이 확인된 팀만 소속 리그별로 보여줍니다.
     const teamListSection = function (titleKo, titleEn, list, tagKo, tagEn, badgeKo, badgeEn, asOf, lgKo, lgEn) {
       if (!Array.isArray(list) || !list.length) return '';
-      // 순위(rank)가 있으면 순위순으로 보여줍니다. (원본 배열 순서는 대진표 임시 배치라 건드리지 않아요)
+      // 순위가 있으면 원본 배열을 변경하지 않고 정렬합니다.
       if (list.some(function (e) { return e && Number.isInteger(e.rank); })) {
         list = list.slice().sort(function (x, y) { return (Number.isInteger(x.rank) ? x.rank : 999) - (Number.isInteger(y.rank) ? y.rank : 999); });
       }
@@ -2203,19 +2279,25 @@
         '<div class="cup-rq-stats"><span class="cup-rq-stat"><b>' + list.length + '</b>' + (ko ? '팀 참가' : ' teams') + '</span>' +
         (badgeKo ? '<span class="cup-rq-stat is-hl">' + cupEsc(ko ? badgeKo : badgeEn) + '</span>' : '') + '</div></div>' +
         '<div class="cup-rq-grid">' + list.map(function (e) {
-          const t = leagueData.find(function (x) { return x.nameEn === e.en; });
+          const sub = ko ? e.subKo : e.subEn;
           const lg = e.logo || cupLogoSrc(e.en);
           return '<div class="cup-rq-team' + (Number.isInteger(e.rank) ? ' has-rank' : '') + '">' + cupRankBadge(e.rank, ko, lgKo, lgEn) + (lg ? '<img src="' + cupEsc(lg) + '" alt="">' : blankCrestSlot(e.en, 'cup-rq-ph') || '<span class="cup-rq-ph" aria-hidden="true"></span>') +
-            '<span class="cup-rq-tname">' + cupEsc(ko ? (e.ko || e.en) : e.en) + '</span></div>';
+            '<span class="cup-rq-tname">' + cupEsc(ko ? (e.ko || e.en) : e.en) + (sub ? '<small>' + cupEsc(sub) + '</small>' : '') + '</span></div>';
         }).join('') + '</div>' +
         (asOf ? '<p class="cup-rq-note">' + (ko ? '순위는 ' + cupEsc(lgKo || '리그') + ' 기준이에요 (' + cupEsc(asOf.replace(/-/g, '.')) + ' 현재).' : 'Ranks are from the ' + cupEsc(lgEn || 'league') + ' (as of ' + cupEsc(asOf) + ').') + '</p>' : '') + '</section>';
     };
-    // 1부: 대진표 뼈대 첫 라운드의 entrants / 2부: c.divisionTwo
-    const firstRound = Array.isArray(c.bracket) && c.bracket[0];
-    const topFlightHtml = teamListSection('1부 리그 · 슈퍼 리그 오브 말라위', 'Top flight · Super League of Malawi', firstRound && firstRound.entrants, '', '', '32강 자동 진출', 'Auto Round of 32', firstRound && firstRound.entrantsAsOf, '슈퍼 리그 오브 말라위 순위표', 'Super League of Malawi table') +
-      teamListSection('2부 리그 · 내셔널 디비전', 'Second tier · National Division', cupDivisionTwoTeams(c), '', '', '', '', c.divisionTwoAsOf, 'NBS Bank 내셔널 디비전 리그 26/27 순위표', 'NBS Bank National Division League 26/27 table');
+    const nationalTeamsHtml = field ? '<div class="cup-fa-teams"><h3 class="cup-round-title">' + faFieldStatus(field, ko) + '</h3>' +
+      [...new Set(field.clubs.map(t => t.tier))].map(tier => {
+        const list = field.clubs.filter(t => t.tier === tier).map(t => ({
+          ...t, rank: undefined, subKo: t.seed ? '시드 ' + t.seed : t.subKo, subEn: t.seed ? 'Seed ' + t.seed : t.subEn
+        }));
+        const titleKo = { 1: '1부 · 슈퍼 리그 오브 말라위', 2: '2부 · 내셔널 디비전 리그', 3: '3부 · 지역 리그 원' };
+        const titleEn = { 1: 'Tier 1 · Super League of Malawi', 2: 'Tier 2 · National Division League', 3: 'Tier 3 · Regional League One' };
+        return teamListSection(titleKo[tier] || (tier ? tier + '부' : '소속 미확인'), titleEn[tier] || (tier ? 'Tier ' + tier : 'Tier unknown'),
+          list, '', '', tier === 1 ? '32강 자동 진출' : '지역 예선 통과', tier === 1 ? 'Auto Round of 32' : 'Regional qualifiers');
+      }).join('') + '</div>' : '';
     // 지역 플레이오프(예선) 권역별 참가 팀: 토스 스타일 큰 카드 → 그룹(2부·3부·4부·지역) → 큰 팀 타일
-    const regionalHtml = (Array.isArray(c.regionalQualifiers) ? c.regionalQualifiers : []).map(function (rg) {
+    const regionalHtml = !field && (Array.isArray(c.regionalQualifiers) ? c.regionalQualifiers : []).map(function (rg) {
       const total = (rg.groups || []).reduce(function (n, g) { return n + (g.teams || []).length; }, 0);
       const head = '<div class="cup-rq-head"><div class="cup-rq-title">' + cupEsc(ko ? (rg.titleKo || rg.nameKo + ' 예선') : (rg.titleEn || rg.nameEn + ' qualifiers')) + '</div>' +
         '<div class="cup-rq-stats"><span class="cup-rq-stat"><b>' + total + '</b>' + (c.id === 'mmbelwaCup' ? (ko ? '팀 명단' : ' listed teams') : (ko ? '팀 참가' : ' teams')) + '</span>' +
@@ -2254,15 +2336,15 @@
       return '<section class="cup-info cup-rq">' + head + body + '</section>';
     }).join('');
     const isMmbelwaDraw = c.id === 'mmbelwaCup';
-    const bracketTiers = cupBracketTeamTiers(c);
-    const bracketHtml = cupBracketHtml(c, bracketTiers);
+    const bracketHtml = cupBracketHtml(c, bracketTiers, field);
     const roundsList = (c.rounds || []).filter(function (r) {
+      if (field && c.bracket.some(def => r?.labelKo === def.labelKo || r?.labelEn === def.labelEn)) return false;
       return r && r.matches && r.matches.length && (!isMmbelwaDraw || !/^(?:Round of 16|Quarter[- ]?finals?|Semi[- ]?finals?|Final)$/i.test(r.labelEn || '') && !/^(?:본선\s*)?(?:16강|8강|4강|준결승|결승)$/.test(r.labelKo || ''));
     });
     const panels = [
       { id: 'about', ko: '소개', en: 'About', html: heroHtml + cupMyMatchesHtml(c) + mmbelwaFormatHtml + kvBlock(ko ? '대회 안내' : 'About', rowsAbout) },
       { id: 'schedule', ko: '일정', en: 'Schedule', html: scheduleBlock(ko ? '일정' : 'Schedule', schedRows) },
-      { id: 'teams', ko: '참가팀', en: 'Teams', html: kvBlock('', rowsTeams) + topFlightHtml + regionalHtml },
+      { id: 'teams', ko: '참가팀', en: 'Teams', html: nationalTeamsHtml || kvBlock('', rowsTeams) + regionalHtml },
       { id: 'prize', ko: '상금', en: 'Prize', html: kvBlock('', rowsPrize) },
       { id: 'bracket', ko: '대진표', en: 'Bracket', html: '__BRACKET__' }
     ].filter(function (t) { return t.html; });
@@ -2301,15 +2383,21 @@
           ? '지역 플레이오프' + (regionalDates ? '(' + cupEsc(regionalDates) + ')' : '') + '는 단판 토너먼트예요. 아래 대진은 FAM 추첨 결과를 따르며, 각 경기의 날짜와 장소는 카드에서 확인할 수 있어요.'
           : 'The regional play-offs are single-elimination matches.' + (regionalDates ? ' Matches run ' + cupEsc(regionalDates) + '.' : '') + ' The bracket follows the FAM draw. Each match card shows the date and venue.') + '</p></section>';
     }).join('');
-    // 본선 대진표(32강~결승)는 접어 두고(기본 닫힘), 그 아래에 지역 플레이오프 대진을 둡니다.
+    // 본선 대진표(32강~결승)는 FA컵에서 기본으로 펼치고, 예선은 따로 접습니다.
+    const mainOpen = field && (root.querySelector('.cup-fa-main')?.open ?? true);
+    const historyOpen = field && root.querySelector('.cup-fa-history')?.open;
     const mainBracketFold = bracketHtml
-      ? '<div class="cup-folds cup-rqb-fold"><details class="cup-fold"><summary><span class="cup-fold-title">' + (ko ? '본선 대진표' : 'Main bracket') + '</span>' +
+      ? '<div class="cup-folds cup-rqb-fold"><details class="cup-fold' + (field ? ' cup-fa-main' : '') + '"' + (mainOpen ? ' open' : '') + '><summary><span class="cup-fold-title">' + (ko ? '본선 대진표' : 'Main bracket') + '</span>' +
         '<span class="cup-fold-meta">' + (isMmbelwaDraw ? (ko ? '16강 ~ 결승' : 'Round of 16 – Final') : (ko ? '32강 ~ 결승' : 'Round of 32 – Final')) + '</span>' +
         '<span class="cup-fold-toggle"><span class="is-closed">' + (ko ? '펼쳐보기' : 'Show') + '</span><span class="is-open">' + (ko ? '접기' : 'Hide') + '</span></span></summary>' +
         '<div class="cup-fold-body">' + bracketHtml + '</div></details></div>'
       : '';
-    const seedGuide = faSeedGuideHtml(c, ko, root.querySelector('.cup-seeds')?.open ?? faSeedDesktop?.matches);
-    let bracketPanel = mainBracketFold + seedGuide + regionalBracketHtml;
+    const seedGuide = faSeedGuideHtml(c, ko, root.querySelector('.cup-seeds')?.open ?? faSeedDesktop?.matches, field);
+    const historyStart = field ? '<div class="cup-folds cup-rqb-fold"><details class="cup-fold cup-fa-history"' + (historyOpen ? ' open' : '') + '>' +
+      '<summary><span class="cup-fold-title">' + (ko ? '북부 지역 예선 기록' : 'Northern qualifying results') + '</span>' +
+      '<span class="cup-fold-toggle"><span class="is-closed">' + (ko ? '펼쳐보기' : 'Show') + '</span><span class="is-open">' + (ko ? '접기' : 'Hide') + '</span></span></summary>' +
+      '<div class="cup-fold-body">' : '';
+    let bracketPanel = mainBracketFold + seedGuide + historyStart + regionalBracketHtml;
 
     const rounds = roundsList;
     const mmbelwaRanks = isMmbelwaDraw ? mmbelwaRankIndex(c) : null;
@@ -2391,6 +2479,7 @@
     } else {
       bracketPanel += rhtml;
     }
+    if (field) bracketPanel += '</div></details></div>';
     html += '<div class="cup-panels">' + panels.map(function (t) {
       return '<div class="cup-panel' + (t.id === cupTab ? ' is-on' : '') + '" data-cup-panel="' + t.id + '"' + (t.id === cupTab ? '' : ' hidden') + '>' +
         (t.id === 'bracket' ? bracketPanel : t.html) + '</div>';
