@@ -195,7 +195,7 @@
    if(m&&(!finished(m)||prefs.saved.includes(path)))slot.append(saveButton(m,true));
   }
  }
- const mobileFavorites=matchMedia('(max-width:880px)');
+ let mobileFavorites;
  function renderHome(){
   const home=$('utdFanHome');if(!home)return;
   if(document.body.classList.contains('season-archive')){home.hidden=true;return;}
@@ -285,6 +285,7 @@
   function refresh(){
    prefs=read();syncButtons();renderHome();renderMatch();renderFollowControls();
   }
+  mobileFavorites=matchMedia('(max-width:880px)');
   mobileFavorites.addEventListener('change',renderHome);
   $('utdFanMore')?.addEventListener('click',e=>{
    if(e.target.closest('.uf-open,.uf-fixture')&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)closeMoreSheet(false);
