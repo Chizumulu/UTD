@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import {selectNewLineups,discoverLineups,PREFIX} from './discover.mjs';
-import {matchFixture,validateCandidates,planLineup} from './plan-lineup.mjs';
+import {matchFixture,validateCandidates,planLineup,prepareLineup} from './plan-lineup.mjs';
 import {applyApprovedLineup} from './apply-lineup.mjs';
 
 const source=await readFile(new URL('../../data.js',import.meta.url),'utf8');
@@ -49,6 +49,40 @@ test('FA Cup match requires unique dated fixture',()=>{
  const matches=c.rounds.flatMap(r=>r.matches);
  c.rounds.push({matches:matches.map(m=>({...m}))});
  assert.throws(()=>matchFixture({...data,cupTournaments:[c]},p));
+});
+// Official 28 Dec caption uses 파이렛츠 while the fixture uses 파이리츠.
+const pirates={id:'north-r2-4',home:club,homeKo:'치주물루 유나이티드 FC',away:'Karonga Pirates FC',awayKo:'카롱가 파이리츠 FC',date:'2026-12-28'};
+const cupData=(...matches)=>({cupTournaments:[{id:'faCup2627',rounds:[{matches}]}]});
+const karonga={...post,timestamp:'2026-12-28T09:00:00Z',caption:'#STARTING_XI\n🏆 2026-27 말라위 대통령배 FA컵 지역 2R\n🗓️ 12월 28일 (월) 19:00\n🆚️ 카롱가 파이렛츠 FC\n🏟️ 룸피 스타디움'};
+test('FA Cup caption alias resolves the full registered club in either direction before OCR',()=>{
+ const away={...pirates,home:pirates.away,homeKo:pirates.awayKo,away:club,awayKo:pirates.homeKo};
+ for(const match of [pirates,away])for(const name of ['카롱가 파이렛츠 FC','카롱가 파이렛츠','카롱가 파이리츠 FC','Karonga Pirates FC']){
+  const hit=matchFixture(cupData(match),{...karonga,caption:karonga.caption.replace('카롱가 파이렛츠 FC',name)});
+  assert.equal(hit.fixtureId,pirates.id);
+  assert.equal(hit.opponentKo,pirates.awayKo);
+  assert.equal(hit.competition,'faCup2627');
+ }
+ const sample=source+'\n;cupTournaments.splice(0,cupTournaments.length,...'+JSON.stringify(cupData(pirates).cupTournaments)+');';
+ const prepared=prepareLineup(sample,karonga);
+ assert.equal(prepared.fixture.fixtureId,pirates.id);
+ assert.throws(()=>prepared.resolve({status:'review_required'}),/manual review/);
+ const proposal=prepared.resolve(ocr);
+ assert.equal(proposal.needsReview,true);
+ assert.equal(proposal.away,pirates.away);
+ assert.throws(()=>applyApprovedLineup(sample,proposal),/Approved lineup required/);
+});
+test('FA Cup alias does not weaken club, schedule, competition or uniqueness checks',()=>{
+ const united={...pirates,away:'Karonga United FC',awayKo:'카롱가 유나이티드 FC'};
+ for(const name of ['카롱가','카롱가 유나이티드 FC','카롱가 파이렛츠 B','카롱가 파이렛츠 FC U23']){
+  assert.throws(()=>matchFixture(cupData(pirates),{...karonga,caption:karonga.caption.replace('카롱가 파이렛츠 FC',name)}),/found 0/);
+ }
+ for(const patch of [united,{date:'2026-12-29'},{postponed:true},{canceled:true},{status:'cancelled'},{home:'Other FC'}]){
+  assert.throws(()=>matchFixture(cupData({...pirates,...patch}),karonga),/found 0/);
+ }
+ assert.throws(()=>matchFixture(cupData(pirates,{...pirates,id:'duplicate'}),karonga),/found 2/);
+ assert.throws(()=>matchFixture(cupData(pirates),{...karonga,caption:karonga.caption+' NRFA League One'}),/Ambiguous competition/);
+ const other={cupTournaments:[{...cupData(pirates).cupTournaments[0],id:'mmbelwaCup'}]};
+ assert.throws(()=>matchFixture(other,{...karonga,caption:karonga.caption.replace('대통령배 FA컵','음벨와컵')}),/found 0/);
 });
 test('OCR candidate requires 11 starters, corroboration and unique numbers',()=>{
  assert.equal(validateCandidates(ocr,data.squadData).starters.length,11);
