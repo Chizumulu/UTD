@@ -38,9 +38,32 @@ function roundKey(v){
  if(/^(?:playoff(?:round)?2|playoffsecond(?:round)?|secondplayoff(?:round)?)$/.test(s))return 'p2';
  return s;
 }
+// FA scoreboard can omit the opponent ID. Resolve only against the registered
+// club fixture, never from commentary or by inferring a date from kickoff.
+function resolveFaOpponent(m,fixtures){
+ const home=m.homeTeam.id===club;
+ const opponent=home?'awayTeam':'homeTeam';
+ if(m.competition.code!==COMPETITIONS.faCup2627||m[opponent].id!==null||
+    (!home&&m.awayTeam.id!==club))return m;
+ const key=name=>String(name||'').normalize('NFKC').toLowerCase().trim()
+  .replace(/\s+fc$/,'').replace(/\s+/g,' ');
+ const opponentName=key(m[opponent].name);
+ if(!opponentName)return m;
+ const candidates=fixtures.filter(f=>{
+  if(f?.competitionCode!==m.competition.code||f.date!==m.date)return false;
+  const same=f.homeTeamId===club;
+  return (same||f.awayTeamId===club)&&
+   key(same?f.homeName:f.awayName)===key(home?m.homeTeam.name:m.awayTeam.name)&&
+   key(same?f.awayName:f.homeName)===opponentName;
+ });
+ if(candidates.length!==1)return m;
+ const f=candidates[0],id=f.homeTeamId===club?f.awayTeamId:f.homeTeamId;
+ return {...m,[opponent]:{...m[opponent],id}};
+}
 export function projectRegisteredMatch(m,fixtures,{now=Date.now()}={}){
- if(!knownMatch(m)||m.quality!=='ok'||!codes.has(m.competition.code)||!day(m.date)||
- !teamId(m.homeTeam.id)||!teamId(m.awayTeam.id)||m.homeTeam.id===m.awayTeam.id||!pair(m.score))return null;
+ if(!knownMatch(m)||m.quality!=='ok'||!codes.has(m.competition.code)||!day(m.date))return null;
+ m=resolveFaOpponent(m,fixtures);
+ if(!teamId(m.homeTeam.id)||!teamId(m.awayTeam.id)||m.homeTeam.id===m.awayTeam.id||!pair(m.score))return null;
  const code=m.competition.code;
  if(code!==COMPETITIONS.league&&![m.homeTeam.id,m.awayTeam.id].includes(club))return null;
  const matches=fixtures.filter(f=>f&&typeof f.id==='string'&&f.competitionCode===code&&f.date===m.date&&
@@ -246,7 +269,9 @@ export function createRealtimeTransport({fetcher=globalThis.fetch,Socket=globalT
 // Same fixture in the scheduled and result collections is one identity.
 // A result/forfeit/ambiguity must always prevent an unverified live overlay.
 // Canonical 52-team registry, captured read-only from /v1/teams on 2026-12-06.
-const reviewedTeams=Object.freeze({"chibavi_real_stars":"Chibavi Real Stars FC","jenda_united":"Jenda United FC","chizumulu_united":"Chizumulu United FC","chintheche_united":"Chintheche United FC","chilumba_barracks":"Chilumba Barracks FC","mafu_stars":"Mafu Stars FC","mmbelwa_warriors":"M'mbelwa Warriors FC","chipolopolo_boys":"Chipolopolo Boys FC","ekwendeni":"Ekwendeni FC","lube_masters":"Lube Masters FC","chihame_all_stars":"Chihame All Stars FC","raiply":"Raiply FC","euthini_veterans":"Euthini Veterans FC","vision_s_academy":"Vision S Academy","luviri":"Luviri FC","chipelembi":"Chipelembi FC","airsport":"AirSport FC","blue_spot":"Blue Spot","bwabwa_united":"Bwabwa Utd","chamaliwa":"Chamaliwa FC","chipohlambo_united":"Chipohlambo Utd","euthini_arrows":"Euthini Arrows","kapotolora":"Kapotolora FC","likoma_united":"Likoma United","masamba_asiyana":"Masamba Asiyana","mphompha_united":"Mphompha Utd","mzimba_united":"Mzimba Utd","mzwawa":"Mzwawa FC","nad":"NAD FC","solola":"Solola FC","sonda_united":"Sonda Utd","thumbi_united":"Thumbi Utd","chikombo_united":"Chikombo United","holera":"Holera FC","geisha":"Geisha","chandamale":"Chandamale FC","mzuzu_tough_rangers":"Mzuzu T Rangers","moyale_reserve":"Moyale Reserve","tough_rangers":"Tough Rangers","madede":"Madede FC","chitokoto":"Chitokoto FC","kamsolo":"Kamsolo FC","malidade":"Malidade FC","danger_boys":"Danger Boys","kazomba_hk":"Kazomba HK","nthalire_united":"Nthalire Utd","khosolo":"Khosolo FC","mhuju":"Mhuju FC","chikaya":"Chikaya FC","esigohleni":"Esigohleni FC","luwerezi_pirates":"Luwerezi Pirates","wovwe_vision":"Wovwe Vision"});
+const reviewedTeams=Object.freeze({
+ "karonga_pirates":"Karonga Pirates FC",
+ "chibavi_real_stars":"Chibavi Real Stars FC","jenda_united":"Jenda United FC","chizumulu_united":"Chizumulu United FC","chintheche_united":"Chintheche United FC","chilumba_barracks":"Chilumba Barracks FC","mafu_stars":"Mafu Stars FC","mmbelwa_warriors":"M'mbelwa Warriors FC","chipolopolo_boys":"Chipolopolo Boys FC","ekwendeni":"Ekwendeni FC","lube_masters":"Lube Masters FC","chihame_all_stars":"Chihame All Stars FC","raiply":"Raiply FC","euthini_veterans":"Euthini Veterans FC","vision_s_academy":"Vision S Academy","luviri":"Luviri FC","chipelembi":"Chipelembi FC","airsport":"AirSport FC","blue_spot":"Blue Spot","bwabwa_united":"Bwabwa Utd","chamaliwa":"Chamaliwa FC","chipohlambo_united":"Chipohlambo Utd","euthini_arrows":"Euthini Arrows","kapotolora":"Kapotolora FC","likoma_united":"Likoma United","masamba_asiyana":"Masamba Asiyana","mphompha_united":"Mphompha Utd","mzimba_united":"Mzimba Utd","mzwawa":"Mzwawa FC","nad":"NAD FC","solola":"Solola FC","sonda_united":"Sonda Utd","thumbi_united":"Thumbi Utd","chikombo_united":"Chikombo United","holera":"Holera FC","geisha":"Geisha","chandamale":"Chandamale FC","mzuzu_tough_rangers":"Mzuzu T Rangers","moyale_reserve":"Moyale Reserve","tough_rangers":"Tough Rangers","madede":"Madede FC","chitokoto":"Chitokoto FC","kamsolo":"Kamsolo FC","malidade":"Malidade FC","danger_boys":"Danger Boys","kazomba_hk":"Kazomba HK","nthalire_united":"Nthalire Utd","khosolo":"Khosolo FC","mhuju":"Mhuju FC","chikaya":"Chikaya FC","esigohleni":"Esigohleni FC","luwerezi_pirates":"Luwerezi Pirates","wovwe_vision":"Wovwe Vision"});
 const exactTeamKey=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/['’]/g,'').trim().replace(/\bfc$/,'').replace(/\butd\b/g,'united').replace(/[^a-z0-9]/g,'');
 export function registeredFixtures({scheduled={},results={},cups=[],teamNames={},kickoff}){
  const ids=new Map(Object.entries(teamNames).map(([id,name])=>[name,id])),out=new Map(),blocked=new Set();
