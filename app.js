@@ -1158,7 +1158,8 @@
       }
     }
     for (const t of c.confirmedQualifiers || []) {
-      if (t.tier) add([t], t.tier, t.tier + '부', 'Tier ' + t.tier);
+      if (t.district) add([t], null, '지구 리그', 'District league');
+      else if (t.tier) add([t], t.tier, t.tier + '부', 'Tier ' + t.tier);
     }
     return tiers;
   }
@@ -1334,6 +1335,13 @@
   }
   // 올해 리그(leagueData)에 없는 컵대회 참가팀의 로고. 리그 팀은 leagueData의 logoSrc를 그대로 씁니다.
   const CUP_EXTRA_LOGO_SRC = {
+    'Chimbiya Stars': './logos/fa-chimbiya.webp',
+    'Toleza Farm FC': './logos/fa-toleza.webp',
+    'Liberty FC': './logos/fa-liberty.webp',
+    'Dedza Soccer Saints FC': './logos/fa-dedza.webp',
+    'Salima Sparrows FC': './logos/fa-salima.webp',
+    'FC Thondwe': './logos/fa-thondwe.webp',
+    'Rutrand FC': './logos/fa-rutrand.webp',
     'Chilobwe United FC': './칠롭웨.webp',
     'Embangweni United FC': './엠방웨니.png',
     'Changalume Barracks FC': './창갈루메.webp',
@@ -2018,7 +2026,7 @@
   function faFieldStatus(field, ko) {
     const { clubs, pending, total } = field;
     return (ko ? total + '강 진출 ' + clubs.length + '팀 확정' : clubs.length + ' of ' + total + ' teams confirmed') +
-      (pending ? (ko ? ' · 미확정 ' + pending + '자리' : ' · ' + pending + ' places pending') : '');
+      (pending ? (ko ? ' · 미확정 ' + pending + '자리' : ' · ' + pending + (pending === 1 ? ' place pending' : ' places pending')) : '');
   }
   function faDrawOddsHtml(field, ko) {
     const { clubs, pending, total, seeds, mine, drawn } = field;
@@ -2030,11 +2038,12 @@
     const groups = new Map();
     const add = (tier, probability) => groups.set(tier, (groups.get(tier) || 0) + probability);
     for (const club of clubs) {
-      if (!club.mine) add(club.tier, club.seed ? 1 / pool : unseeded);
+      if (!club.mine) add(club.district ? 'district' : club.tier, club.seed ? 1 / pool : unseeded);
     }
     if (pending) add('pending', pending * unseeded);
     const stats = [...groups].map(([tier, chance]) => {
       const label = tier === 'pending' ? (ko ? '미확정 ' + pending + '자리' : pending + ' pending') :
+        tier === 'district' ? (ko ? '지구 리그' : 'District league') :
         tier ? (ko ? tier + '부' : 'Tier ' + tier) : (ko ? '소속 미확인' : 'Tier unknown');
       return '<div><dt>' + label + '</dt><dd>' + (chance * 100).toFixed(2) + '%</dd></div>';
     }).join('');
@@ -2288,12 +2297,12 @@
         (asOf ? '<p class="cup-rq-note">' + (ko ? '순위는 ' + cupEsc(lgKo || '리그') + ' 기준이에요 (' + cupEsc(asOf.replace(/-/g, '.')) + ' 현재).' : 'Ranks are from the ' + cupEsc(lgEn || 'league') + ' (as of ' + cupEsc(asOf) + ').') + '</p>' : '') + '</section>';
     };
     const nationalTeamsHtml = field ? '<div class="cup-fa-teams"><h3 class="cup-round-title">' + faFieldStatus(field, ko) + '</h3>' +
-      [...new Set(field.clubs.map(t => t.tier))].map(tier => {
-        const list = field.clubs.filter(t => t.tier === tier).map(t => ({
+      [...new Set(field.clubs.map(t => t.district ? 'district' : t.tier))].map(tier => {
+        const list = field.clubs.filter(t => tier === 'district' ? t.district : !t.district && t.tier === tier).map(t => ({
           ...t, rank: undefined, subKo: t.seed ? '시드 ' + t.seed : t.subKo, subEn: t.seed ? 'Seed ' + t.seed : t.subEn
         }));
-        const titleKo = { 1: '1부 · 슈퍼 리그 오브 말라위', 2: '2부 · 내셔널 디비전 리그', 3: '3부 · 지역 리그 원' };
-        const titleEn = { 1: 'Tier 1 · Super League of Malawi', 2: 'Tier 2 · National Division League', 3: 'Tier 3 · Regional League One' };
+        const titleKo = { 1: '1부 · 슈퍼 리그 오브 말라위', 2: '2부 · 내셔널 디비전 리그', 3: '3부 · 지역 리그 원', 4: '4부 · 지역 리그 투', district: '지구 리그' };
+        const titleEn = { 1: 'Tier 1 · Super League of Malawi', 2: 'Tier 2 · National Division League', 3: 'Tier 3 · Regional League One', 4: 'Tier 4 · Regional League Two', district: 'District league' };
         return teamListSection(titleKo[tier] || (tier ? tier + '부' : '소속 미확인'), titleEn[tier] || (tier ? 'Tier ' + tier : 'Tier unknown'),
           list, '', '', tier === 1 ? '32강 자동 진출' : '지역 예선 통과', tier === 1 ? 'Auto Round of 32' : 'Regional qualifiers');
       }).join('') + '</div>' : '';
