@@ -20095,6 +20095,28 @@ body:has(.share-toast.show) .coffee-fab-wrap.show,
 .cup-rqb-fold .cup-fold-title { flex: 1 1 auto; }
 
 /* FA Cup draw guide only. The list follows the first-half standings in reading order. */
+/* FA Cup, before the national draw. No connectors between unpaired clubs. */
+.cup-fa-field, .cup-fa-teams { overflow-wrap: anywhere; word-break: keep-all; }
+.cup-fa-field { margin: 0 4px; }
+.cup-fa-stages { display: grid; grid-template-columns: 1.55fr repeat(4,minmax(0,1fr)); gap: 4px; }
+.cup-fa-stages .cup-br-head { height: auto; min-height: 52px; padding: 4px; border-radius: var(--radius-md); background: rgba(var(--color-tint-rgb), .05); }
+.cup-fa-stages .cup-br-head:first-child, .cup-fa-clubs .cup-br-team.is-mine { color: var(--color-brand-text); background: rgba(var(--color-tint-rgb), .12); }
+.cup-fa-odds { margin: 16px 0 20px; }
+.cup-fa-odds h4, .cup-fa-teams h3.cup-round-title, .cup-fa-field > h3.cup-round-title { font-size: var(--fs-md); font-weight: 800; color: var(--color-text-darkest); margin: 0 0 8px; }
+.cup-fa-odds dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(120px, 100%),1fr)); gap: 6px; margin: 0; }
+.cup-fa-odds dl > div { padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-surface); }
+.cup-fa-odds dt { font-size: var(--fs-xs); font-weight: 600; color: var(--color-text-secondary); }
+.cup-fa-odds dd { font-size: var(--fs-lg); color: var(--color-brand-text); font-weight: 800; font-variant-numeric: tabular-nums; margin: 3px 0 0; }
+.cup-fa-field .cup-br-note { margin: 4px 0 0; }
+.cup-fa-clubs { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); gap: 6px; margin-top: 10px; }
+.cup-fa-clubs .cup-br-team { height: auto; min-height: 40px; padding-block: 5px; border: 0; border-radius: var(--radius-md); background: rgba(var(--color-tint-rgb), .05); }
+.cup-fa-clubs .cup-br-team .cup-br-name { display: block; white-space: normal; overflow: visible; line-height: 1.3; }
+@media (max-width: 700px) {
+  .cup-fa-stages { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .cup-fa-stages .cup-br-head { font-size: var(--fs-sm); }
+  .cup-fa-stages .cup-br-head:first-child { grid-column: 1 / -1; flex-direction: row; align-items: center; min-height: 36px; gap: 8px; }
+  .cup-fa-odds dl { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 .cup-seeds .cup-fold-body { display: grid; gap: 12px; padding-inline: 16px; color: var(--color-text-dark); font-size: var(--fs-sm); line-height: 1.55; overflow-wrap: anywhere; }
 .cup-seeds p, .cup-seeds h4, .cup-seeds ol { margin: 0; }
 .cup-seeds h4 { font-size: var(--fs-md); color: var(--color-text-darkest); }

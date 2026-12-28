@@ -7392,6 +7392,25 @@ function getCups() {
 const cupTournaments = [
   {
     id: 'faCup2627',
+    // Regional results through 28 Dec 2026. Northern names come from the completed
+    // north-r2 fixtures below. A hometown entry alone never qualifies a club.
+    // FAM results: https://www.facebook.com/FaMalawi/posts/pfbid035Ahf8NehPQftZiKmNjtrDnWVozQtXB3sxsPT1Z1dFLtLWyLE5ECvzXRkwH4HPMfSl
+    // Southern results: https://www.facebook.com/photo.php?fbid=1640844724737141
+    northLocations: {
+      'Embangweni United FC': ['음짐바현 엠방웨니', 'Embangweni, Mzimba'],
+      'Mzuzu City Hammers FC': ['음주주시', 'Mzuzu'],
+      'Songwe Border United FC': ['카롱가현 송궤', 'Songwe, Karonga'],
+      'Chizumulu United FC': ['리코마현 치주물루섬', 'Chizumulu Island, Likoma']
+    },
+    confirmedQualifiers: [
+      { en: 'Extreme FC', ko: '익스트림 FC', tier: 2, subKo: '중부 · 음친지현 왈리란지', subEn: 'Central · Waliranji, Mchinji' },
+      { en: 'Chimbiya Stars', ko: '침비야 스타즈', tier: 3, subKo: '중부 · 데드자현 침비야', subEn: 'Central · Chimbiya, Dedza' },
+      { en: 'FOMO FC', ko: '포모 FC', tier: 2, subKo: '남부 · 물란제', subEn: 'South · Mulanje' },
+      { en: 'Chilobwe United FC', ko: '칠롭웨 유나이티드 FC', tier: 2, subKo: '남부 · 블랜타이어 칠롭웨', subEn: 'South · Chilobwe, Blantyre' },
+      { en: 'Liberty FC', ko: '리버티 FC', tier: 3, subKo: '남부 · 홈경기 장소 블랜타이어', subEn: 'South · Home venue in Blantyre' },
+      { en: 'Ntaja United FC', ko: '은타자 유나이티드 FC', tier: 2, subKo: '동부 · 마칭가현 은타자', subEn: 'East · Ntaja, Machinga' },
+      { en: 'Toleza Farm FC', ko: '톨레자 팜 FC', tier: 3, subKo: '동부 · 발라카현 톨레자', subEn: 'East · Toleza, Balaka' }
+    ],
     // Fixed 15-match standings in seed order. entrants.rank is a later league snapshot.
     // https://www.maraviexpress.com/mighty-wanderers-most-crowd-pullers-in-fdh-bank-premiership-2026-first-round/
     firstHalfSeeds: [
@@ -7552,8 +7571,8 @@ const cupTournaments = [
     // 대진표(브라켓) 뼈대: count = 해당 라운드 경기 수. rounds 에 같은 라벨(labelKo/labelEn)로 경기를 넣으면 팀/점수가 자동으로 채워집니다.
     bracket: [
       { labelKo: '32강', labelEn: 'Round of 32', count: 16, dateKo: '1/10–11 · 1/24–25', dateEn: '10–11 · 24–25 Jan',
-      // 1부(슈퍼 리그 오브 말라위) 자동 진출 16팀. 전국 추첨(12/29) 전이라 대진 위치는 임시 배치이며, rounds 에 경기가 들어오면 그 경기가 우선합니다.
-      entrantsAsOf: '2026-11-26', // entrants 의 rank = 슈퍼 리그 순위 (이 날짜 기준, 경기가 진행되면 rank 숫자만 고치세요). 배열 순서는 대진표 임시 배치라 그대로 두세요
+      // 1부(슈퍼 리그 오브 말라위) 자동 진출 16팀. 명단 순서는 대진 위치와 무관하며, 대진에는 rounds의 실제 경기만 사용합니다.
+      entrantsAsOf: '2026-11-26', // entrants 의 rank = 슈퍼 리그 순위 (이 날짜 기준, 경기가 진행되면 rank 숫자만 고치세요). 시드 기준은 firstHalfSeeds를 따릅니다.
       entrants: [
         { en: 'Nyasa Big Bullets FC', ko: '니아사 빅 불렛츠 FC', rank: 1 },
         { en: 'Mighty Wanderers FC', ko: '마이티 원더러스 FC', rank: 2 },
@@ -7577,7 +7596,7 @@ const cupTournaments = [
       { labelKo: '4강', labelEn: 'Semi-finals', count: 2, dateKo: '3/6–7', dateEn: '6–7 Mar' },
       { labelKo: '결승', labelEn: 'Final', count: 1, dateKo: '3/20', dateEn: '20 Mar' }
     ],
-    // 2부(내셔널 디비전 리그) 참가 12팀 — 참가팀 탭에 표시됩니다. rank = 리그 순위 (divisionTwoAsOf 날짜 기준, 경기가 진행되면 이 숫자만 고치세요)
+    // 2부(내셔널 디비전 리그) 참가 12팀 — 예선 등급 및 본선 진출팀 대조용. rank = 리그 순위 (divisionTwoAsOf 날짜 기준, 경기가 진행되면 이 숫자만 고치세요)
     divisionTwoAsOf: '2026-11-26',
     divisionTwo: [
       { en: 'Songwe Border United FC', ko: '송궤 보더 유나이티드 FC', rank: 1 },
@@ -7593,7 +7612,7 @@ const cupTournaments = [
       { en: 'Bangwe All Stars FC', ko: '방궤 올 스타스 FC', rank: 11 },
       { en: 'Changalume Barracks FC', ko: '창갈루메 배럭스 FC', rank: 12 }
     ],
-    // 지역 플레이오프(예선) 권역별 참가 팀 — 참가팀 탭에 표시됩니다. advance = 본선(32강) 진출 팀 수
+    // 지역 플레이오프(예선) 권역별 참가 팀 — 예선 기록 및 승자 연결용. advance = 본선(32강) 진출 팀 수
     regionalQualifiers: [
       { id: 'north', nameKo: '북부 지역', nameEn: 'Northern Region', advance: 4, groups: [
         { labelKo: '2부 · 내셔널 디비전 리그', labelEn: 'National Division League', teams: [
