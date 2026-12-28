@@ -645,7 +645,14 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   const fallback=newsText('div','ctn-crests');for(const c of crests){const e=img(c.src,c.name,'ctn-crest');e.addEventListener('error',()=>e.remove(),{once:true});fallback.append(e);}
   if(!crests.length)fallback.append(newsText('span','ctn-symbol',a.competition==='video'?'▶':a.competition==='league'?'⚽':'🏆'));
   wrap.append(fallback);
-  if(video&&allowThumbnails)attachVideoThumbnail(wrap,fallback,video,large);
+  if(a.id==='analysis:league:player-01-steve-phiri-2026-12-29'){
+   const portrait=img('./no98.png',lang==='ko'?'98번 스티브 피리':'No. 98 Steve Phiri','ctn-thumb');
+   portrait.style.objectFit='contain';
+   portrait.addEventListener('load',()=>{fallback.hidden=true;portrait.classList.add('ctn-thumb-ready');},{once:true});
+   portrait.addEventListener('error',()=>{portrait.remove();fallback.hidden=false;},{once:true});
+   wrap.append(portrait);
+  }
+  else if(video&&allowThumbnails)attachVideoThumbnail(wrap,fallback,video,large);
   else if(allowThumbnails&&instagramImages(a).length){
    const photo=newsText('img','ctn-thumb ctn-instagram-thumb');photo.alt='';photo.loading='lazy';photo.decoding='async';
    photo.addEventListener('load',()=>{fallback.hidden=true;photo.classList.add('ctn-thumb-ready');},{once:true});
