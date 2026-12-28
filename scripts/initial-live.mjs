@@ -17,7 +17,8 @@ export function tickerSchedule(data,club) {
 function startTicker(times) {
   if(location.hash||!window.fetch||!window.AbortController)return;
   const now=Date.now();
-  const count=times.filter(t=>t<=now&&now<t+120*60000).length;
+  // Match the four-hour league window, including delayed kickoffs.
+  const count=times.filter(t=>t<=now&&now<=t+4*3600000).length;
   if(!count)return;
   const check={count,started:now,url:'https://api.chizumulu.net/v1/live'};
   const controller=new AbortController();
@@ -43,7 +44,7 @@ function startTicker(times) {
 }
 
 // Runs in the parser before the ranking table. Reuse responsive card sizing
-// including wraps, font metrics and compact rows. Skip late result polling.
+// including wraps, font metrics and compact rows. Skip out-of-window result polling.
 function reserveTicker() {
   const check=window.__utdInitialLeague;
   if(!check||check.empty||location.hash)return;

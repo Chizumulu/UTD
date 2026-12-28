@@ -237,8 +237,8 @@ async function checkMatchday(){
  const data=readSeoData(readFileSync(new URL('../data.js',import.meta.url),'utf8'));
  const schedule=tickerSchedule(data,'Chizumulu United FC');
  if(!schedule.length){console.log('No unplayed league fixtures for matchday replay');return;}
- const windows=schedule.map(({kickoff})=>kickoff+600000).map(now=>({
-  now,rows:schedule.filter(m=>m.kickoff<=now&&now<m.kickoff+7200000)
+ const windows=schedule.map(({kickoff})=>kickoff+135*60000).map(now=>({
+  now,rows:schedule.filter(m=>m.kickoff<=now&&now<=m.kickoff+4*3600000)
  }));
  const {now,rows}=windows.find(w=>w.rows.length===3)||windows.sort((a,b)=>b.rows.length-a.rows.length)[0];
  for(const profile of [profiles[0],profiles[5]]){

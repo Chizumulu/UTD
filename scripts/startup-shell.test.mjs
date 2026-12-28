@@ -261,7 +261,9 @@ test('live reservation requires an unplayed league fixture on home and expires w
  assert.equal(visit(-1),0);
  assert.equal(visit(0),1);
  assert.equal(visit(60000,'#/rounds/21'),0);
- assert.equal(visit(7200000),0);
+ assert.equal(visit(2*3600000+60000),1);
+ assert.equal(visit(4*3600000),1);
+ assert.equal(visit(4*3600000+1),0);
  data.roundsData.round1=[{...match,homeScore:1,awayScore:0}];
  assert.equal(reserveInitialTicker(marker,data,'Club'),marker);
 });

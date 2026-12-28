@@ -33,6 +33,10 @@ try{
   for(let y=0;y<a.height;y++)for(let x=0;x<a.width;x++){const i=(y*a.width+x)*4;if(a.data[i]!==b.data[i]||a.data[i+1]!==b.data[i+1]||a.data[i+2]!==b.data[i+2]||a.data[i+3]!==b.data[i+3]){minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y)}}
   const bounds=maxX<0?null:{minX,minY,maxX,maxY};
   writeFileSync(join(out,key+'-diff.png'),PNG.sync.write(diff));
+  if(pixels)console.log('Pixel regions: '+JSON.stringify({key,bounds,
+    moved:Object.keys(geometry[0]).filter(s=>JSON.stringify(geometry[0][s])!==JSON.stringify(geometry[1][s])),
+    tickerTextChanged:ticker[0].text!==ticker[1].text,
+    tickerLayoutChanged:JSON.stringify(ticker[0].children)!==JSON.stringify(ticker[1].children)}));
   rows.push({key,pixels,total:a.width*a.height,ratio:pixels/(a.width*a.height),bounds,geometry,ticker});
   writeFileSync(join(out,'summary.json'),JSON.stringify(rows,null,2));
  }
