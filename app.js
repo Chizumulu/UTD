@@ -5373,6 +5373,7 @@
   }
 
   function nmsCheckCrests(el, kit, opponent, side) {
+    if (!kit) return;
     const palette = TEAM_COLORS[opponent];
     const alternate = palette && (kit.opp === palette.main ? palette.sub : palette.main);
     const paint = (team, hex) => {
@@ -5531,10 +5532,11 @@
     // 홈이면 우리 팀이 왼쪽, 원정이면 우리 팀이 오른쪽에 오도록 팀 블록의 순서를 바꿉니다.
     // Only this card adapts the away colour. Keep the opponent's primary colour on their home ground.
     const luviri = nmx.oppEn === 'Luviri FC';
-    const opp = luviri ? '#FDE8E8' : (nmx.homeAway === 'A'
+    const hasPalette = typeof getMatchKitColors === 'function' && typeof TEAM_COLORS !== 'undefined' && typeof MY_TEAM_KIT !== 'undefined';
+    const opp = !hasPalette ? null : luviri ? '#FDE8E8' : (nmx.homeAway === 'A'
       ? TEAM_COLORS[nmx.oppEn]?.main
       : getMatchKitColors(nmx.oppEn, 'H')?.opp) || '#FFFFFF';
-    const kit = { mine: nmsTeamKit(nmx.homeAway, opp), opp };
+    const kit = opp ? { mine: nmsTeamKit(nmx.homeAway, opp), opp } : null;
     const kitAttr = (hex) => {
       const colors = nmsKitContrast(hex);
       return colors ? ` style="--tc:${colors.background};--nmh-kit-fg:${colors.foreground}"` : '';
