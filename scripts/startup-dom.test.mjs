@@ -75,3 +75,32 @@ test('B5 language attributes skip only identical values and retain theme synchro
   assert.equal(writes,2);assert.equal(themes,2);
 });
 test('transforms fail closed on unexpected source',()=>assert.throws(()=>optimizeStartupDom('invalid')));
+
+
+test('head-to-head fixture collection is skipped only for distinct finite ranking keys',()=>{
+  const data=readFileSync('data.js','utf8');
+  const rank=data.match(/^function rankByTiebreakers\(rows, matches, acc\) \{[\s\S]*?^\}/m)[0];
+  const i=original.indexOf('function getRankedTeams('),j=original.indexOf('\n  }',i);
+  const baseline=original.slice(i,j+4);
+  const candidate=functionSource('getRankedTeams');
+  const team=(nameEn,won,drawn,goalsFor,goalsAgainst)=>({nameEn,won,drawn,goalsFor,goalsAgainst});
+  const fixtures=[{homeEn:'Z',awayEn:'A',homeScore:1,awayScore:0}];
+  function evaluate(fn,rows,filter){
+    let calls=0;
+    const ctx={leagueData:rows,currentRankFilter:'all',computeFormStandings:()=>rows,
+      computeLocationStandings:()=>rows,getLeagueMatchesForTiebreak:()=>{calls++;return fixtures}};
+    const result=runInNewContext(rank+'\n'+fn+'\ngetRankedTeams('+JSON.stringify(filter)+')',ctx);
+    return {rows:JSON.stringify(result),calls};
+  }
+  const distinct=[team('Z',2,0,5,1),team('A',2,0,4,0),team('B',1,3,6,4)];
+  const tied=[team('A',2,0,5,1),team('Z',2,0,5,1),team('B',1,3,6,4)];
+  const uncertain=[team('A',1,0,NaN,0),team('Z',2,0,5,1)];
+  for(const filter of ['all','home','away','form']){
+    for(const [rows,expected] of [[distinct,0],[tied,1],[uncertain,1],[[],0]]){
+      const before=evaluate(baseline,rows,filter),after=evaluate(candidate,rows,filter);
+      assert.equal(after.rows,before.rows,filter);
+      assert.equal(after.calls,expected,filter);
+    }
+  }
+  assert.equal(JSON.parse(evaluate(candidate,tied,'all').rows)[0].nameEn,'Z');
+});
