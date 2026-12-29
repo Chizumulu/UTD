@@ -1972,14 +1972,15 @@ const scheduledRounds = {
     { byeKo: "루베 마스터즈 FC", byeEn: "Lube Masters FC" }
   ],
   // ── 정규 24주차 (엑셀 "Week 24") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
+  // 기존 1/2~3 일정은 NRFA 21주차 공지와 중복. 24주차 대진은 날짜 재공지 대기.
   round25: [
-    { fixtureId: "utd-2026.euthini-veterans-fc.raiply-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2027-01-02", kickoffTime: "14:30" },
-    { fixtureId: "utd-2026.jenda-united-fc.mafu-stars-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2027-01-02", kickoffTime: "14:30" },
-    { fixtureId: "utd-2026.luviri-fc.chizumulu-united-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2027-01-03", kickoffTime: "14:30" },
-    { fixtureId: "utd-2026.chipolopolo-boys-fc.chihame-all-stars-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2027-01-03", kickoffTime: "14:30" },
-    { fixtureId: "utd-2026.ekwendeni-fc.lube-masters-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2027-01-03", kickoffTime: "14:30" },
-    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.chintheche-united-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2027-01-03", kickoffTime: "14:30" },
-    { fixtureId: "utd-2026.chilumba-barracks-fc.vision-s-academy", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2027-01-03", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.euthini-veterans-fc.raiply-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.jenda-united-fc.mafu-stars-fc", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.luviri-fc.chizumulu-united-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chipolopolo-boys-fc.chihame-all-stars-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.ekwendeni-fc.lube-masters-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.chintheche-united-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.chilumba-barracks-fc.vision-s-academy", homeKo: "칠룸바 배럭스 FC", homeEn: "Chilumba Barracks FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffTime: "14:30" },
     { byeKo: "치바비 리얼 스타즈 FC", byeEn: "Chibavi Real Stars FC" }
   ],
   // ── 정규 25주차 (엑셀 "Week 25") — 킥오프는 치주물루 홈 15:00, 그 외 14:30 임시값(일정표에 시간 없음) ──
