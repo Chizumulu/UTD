@@ -3456,7 +3456,7 @@ try{
    await p.evaluate(k=>openMatchDetail(k,roundKeyPos(k)),key);
    await visible(p,'#matchDetailBody .match-detail-load-status');
    await visible(p,'#matchDetailBody button');
-   await p.locator('#matchDetailBody button').first().click();
+   await actPastNewsNotice(p,()=>p.locator('#matchDetailBody button').first().click({timeout:5000}));
    await visible(p,'#matchDetailBody .match-detail-layout');
    await visible(p,'#matchDetailBody .mcenter');
    assert.equal(requests,2);
