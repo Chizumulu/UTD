@@ -291,7 +291,7 @@ for(const ko of [true,false]){
   appSlice('  function cupBracketScore(', '  function cupBracketTeamHtml(')+
   '\n({field:c=>faNationalField(c,cupBracketTeamTiers(c)),path:f=>faPathHtml(f,isKorean),draw:faDrawMatches,compare:f=>faLeagueComparison(f,isKorean),venue:cupMyVenueType,bracket:cupBracketHtml})',
   {isKorean:ko, cupWinnerSide:winner, isMyTeamName:n=>n===mine, cupEsc:String,
-   cupBracketTeamHtml:(_t,n)=>n||'TBD',cupDivisionTwoTeams:c=>c.divisionTwo});
+   cupLogoSrc:n=>n+'.png',cupBracketTeamHtml:(_t,n)=>n||'TBD',cupDivisionTwoTeams:c=>c.divisionTwo});
  const f=api.field(fa);
  assert.equal(f.clubs.length+f.pending,32);
  assert.equal(f.clubs.filter(t=>t.seed).length,8);
@@ -306,6 +306,16 @@ for(const ko of [true,false]){
   assert.ok(Math.abs(f.odds.perSeed*8+f.odds.perOther*23-1)<1e-10);
  }
  const mock=matches=>faNational({...fa,rounds:[...fa.rounds.filter(r=>!fa.bracket.some(b=>b.labelKo===r.labelKo)),{labelKo:'32강',matches}]});
+ const empty=mock([]);
+ const before=JSON.stringify(empty);
+ const markup=api.bracket(empty,new Map(),api.field(empty));
+ const grid=markup.split('<div class="fa-preview-grid">')[1].split('</section>')[0];
+ assert.equal((grid.match(/fa-preview-tie/g)||[]).length,24);
+ assert.equal((grid.match(/fa-preview-pot/g)||[]).length,24);
+ assert.equal((grid.match(/fa-preview-winner/g)||[]).length,16);
+ assert.equal([...grid.matchAll(/<img src="([^"]+)\.png"/g)].map(m=>m[1]).join('|'),fa.nationalSeeds.map(s=>s.team).join('|'));
+ assert.doesNotMatch(grid,/fa-match-no|is-mine|Chizumulu|치주물루/);
+ assert.equal(JSON.stringify(empty),before,'illustrations must not modify fixtures');
  for(let n=1;n<=16;n++){
   const data=mock([{matchNo:17-n,home:'Blue Eagles',away:'Silver FC'},{matchNo:n,home:mine,away:'Ntaja United'}]);
   const preview=api.field(data);
@@ -316,7 +326,9 @@ for(const ko of [true,false]){
   assert.equal(api.venue(true,match,true),'home');
   assert.equal(api.venue(true,other,false),'unknown');
   assert.ok(api.path(preview).includes(ko?(n>8?'진출 시 홈':'진출 시 원정'):(n>8?'If through · Home':'If through · Away')));
-  assert.ok(api.bracket(data,new Map(),preview).includes('fa-redraw'));
+  const liveBracket=api.bracket(data,new Map(),preview);
+  assert.ok(liveBracket.includes('fa-redraw'));
+  assert.doesNotMatch(liveBracket,/fa-preview/);
   Object.assign(match,{homeScore:1,awayScore:1,pso:'5:4'});
   Object.assign(other,{homeScore:2,awayScore:0,status:'live'});
   const r=api.draw(data).last16[Math.min(n,17-n)-1];

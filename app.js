@@ -2323,6 +2323,35 @@
       (out ? '' : row(tr('8강','QF'),qf)) + '</dl></section>';
   }
 
+  // The two columns illustrate the draw format only. Never populate rounds or assign match numbers here.
+  function faDrawPreviewHtml(c, field, ko) {
+    const tr = (kr, en) => ko ? kr : en;
+    const seeds = field.clubs.filter(t => t.seed).sort((a, b) => a.seed - b.seed);
+    const seedRow = t => {
+      const name = ko ? t.ko : c.nationalSeeds[t.seed - 1].en || t.en;
+      const logo = cupLogoSrc(t.en);
+      return '<div class="cup-br-team fa-preview-seed">' +
+        (logo ? '<img src="' + cupEsc(logo) + '" alt="" width="22" height="22">' : '') +
+        '<span class="cup-br-name">' + cupEsc(name) + '</span></div>';
+    };
+    const slot = (type, label) => '<div class="cup-br-team fa-preview-' + type + '"><span class="cup-br-name">' + label + '</span></div>';
+    const pot = slot('pot', tr('포트 2', 'Pot 2'));
+    const winner = slot('winner', tr('32강 승자', 'R32 winner'));
+    const tie = (top, bottom) => '<div class="cup-br-cell"><div class="cup-br-match fa-preview-tie">' + top + bottom + '</div></div>';
+    const col = (last, title, cells) => '<div class="cup-br-col' + (last ? ' is-last' : '') +
+      '"><h5>' + title + '</h5><div class="cup-br-cells">' + cells + '</div></div>';
+    const half = group => '<div class="cup-br-grid">' +
+      col(false, tr('32강', 'Round of 32'), group.map(t => tie(seedRow(t), pot) + tie(pot, pot)).join('')) +
+      col(true, tr('16강', 'Round of 16'), tie(winner, winner).repeat(group.length)) + '</div>';
+    const split = seeds.length / 2;
+    return '<section class="fa-preview"><h4>' + tr('추첨 전 미리보기', 'Draw preview') + '</h4>' +
+      '<p class="cup-br-note">' + tr('포트 1의 8팀을 시드 순으로 임시 배치했어요. 경기 번호와 상대, 홈팀은 추첨으로 정해져요.',
+        'The eight Pot 1 clubs are shown in seed order. The draw will decide match numbers, opponents and hosts.') + '</p>' +
+      '<div class="fa-preview-grid">' + half(seeds.slice(0, split)) + half(seeds.slice(split)) + '</div>' +
+      '<p class="cup-br-note">' + tr('8강과 4강 대진은 16강이 끝난 뒤 별도로 추첨해요.',
+        'A separate draw after the round of 16 will decide the quarter-finals and semi-finals.') + '</p></section>';
+  }
+
   function faBeforeDrawHtml(c, field, tiers, ko) {
     const stages = c.bracket.map(r => '<div class="cup-br-head"><b>' + cupEsc(ko ? r.labelKo : r.labelEn) +
       '</b><small>' + cupEsc(ko ? r.dateKo : r.dateEn) + '</small></div>').join('');
@@ -2330,7 +2359,8 @@
     const eastern = field.candidates.length ? '<p class="cup-br-note fa-east-note">' +
       (ko ? '동부 1자리 · ' : 'Eastern place · ') + field.candidates.map(t => cupEsc(ko ? t.ko : t.en)).join(' / ') + '</p>' : '';
     return '<section class="cup-bracket cup-fa-field"><div class="cup-fa-stages">' + stages + '</div>' +
-      faDrawOddsHtml(field, ko) + '<h3 class="cup-round-title">' + faFieldStatus(field, ko) + '</h3>' +
+      faDrawOddsHtml(field, ko) + faDrawPreviewHtml(c, field, ko) +
+      '<h3 class="cup-round-title">' + faFieldStatus(field, ko) + '</h3>' +
       '<p class="cup-br-note">' + (ko ? '추첨 대기 중이에요. 아래는 소속 리그별 진출팀 명단이에요.' : 'Draw pending. Qualified clubs are grouped by tier.') +
       '</p>' + eastern + '<div class="cup-fa-clubs">' + list + '</div></section>';
   }

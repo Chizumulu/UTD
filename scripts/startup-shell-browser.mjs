@@ -80,6 +80,39 @@ async function checkFaCards(profile){
   assert.ok(await path.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   assert.equal(await p.locator('.cup-seeds .fa-pairs span').count(),8);
   await p.screenshot({path:join(out,name+'-fa-path.png')});
+  if(await p.locator('.cup-fa-field').count()){
+   const preview=p.locator('.cup-fa-field .fa-preview');
+   await preview.waitFor({state:'visible'});
+   const seeds=preview.locator('.fa-preview-seed');
+   assert.equal(await seeds.count(),8);
+   assert.equal(new Set(await seeds.allTextContents()).size,8);
+   assert.equal(await preview.locator('.fa-preview-pot').count(),24);
+   const images=seeds.locator('img');
+   assert.equal(await images.count(),8);
+   await images.evaluateAll(nodes=>Promise.all(nodes.map(im=>im.decode())));
+   assert.deepEqual(await preview.evaluate(root=>{
+    const problems=[];
+    for(const el of [root,...root.querySelectorAll('.cup-br-grid,.cup-br-match,.cup-br-team,.cup-br-name')]){
+     if(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1)problems.push(el.className+' overflow');
+    }
+    for(const half of root.querySelectorAll('.cup-br-grid')){
+     const first=half.querySelectorAll('.cup-br-col:not(.is-last) .cup-br-cell');
+     const next=half.querySelectorAll('.is-last .cup-br-cell');
+     if(first.length!==8||next.length!==4){problems.push('round size');continue;}
+     const mid=el=>{const b=el.getBoundingClientRect();return b.top+b.height/2;};
+     next.forEach((el,i)=>{
+      const a=first[i*2],b=first[i*2+1];
+      if(a.querySelectorAll('.fa-preview-seed').length!==1||b.querySelectorAll('.fa-preview-pot').length!==2)problems.push('seed placement');
+      if(Math.abs((mid(a)+mid(b))/2-mid(el))>2)problems.push('misaligned pair '+i);
+      if([getComputedStyle(a,'::after').borderTopWidth,getComputedStyle(b,'::after').borderBottomWidth,
+       getComputedStyle(el,'::before').borderTopWidth].some(w=>!parseFloat(w)))problems.push('connector '+i);
+     });
+    }
+    return problems;
+   }),[],name+' FA preview');
+   await preview.screenshot({path:join(out,name+'-fa-preview.png'),animations:'disabled'});
+   console.log('FA preview PASS',name);
+  }
   assert.deepEqual(faults,[]);
   console.log('FA cards PASS',name,columns,await p.locator('.fa-club').count());
  }finally{await ctx.close();}
