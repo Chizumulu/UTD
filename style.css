@@ -24122,3 +24122,14 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   html:is([data-lang="en"],[data-lang="ny"]) #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-state-postponed::before { font-size: 10px; }
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-btn { min-width: 21px; padding-inline: 3px; }
 }
+
+/* FA Cup Teams: let a single comparison use the full row on narrow grids. */
+.cup-fa-teams .cup-rq-grid > details > summary { list-style: none; }
+.cup-fa-teams .cup-rq-grid > details > summary::-webkit-details-marker { display:none; }
+.cup-fa-teams .cup-rq-grid > details > summary > span:last-child::after { content:' ⌄'; }
+.cup-fa-teams .cup-rq-grid > details[open] > summary > span:last-child::after { content:' ⌃'; }
+.cup-fa-teams .cup-rq-grid > details :is(td,th) { padding: 7px 4px; text-align:center; font-size:13px; }
+.cup-fa-teams .cup-rq-grid > details td { white-space:nowrap; }
+@media (max-width: 760px) {
+  .cup-fa-teams .cup-rq-grid > details[open] { grid-column: 1 / -1; }
+}

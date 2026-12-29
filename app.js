@@ -2046,6 +2046,120 @@
     return (ko ? total + '강 진출 ' + clubs.length + '팀 확정' : clubs.length + ' of ' + total + ' teams confirmed') +
       (pending ? (ko ? ' · 미확정 ' + pending + '자리' : ' · ' + pending + (pending === 1 ? ' place pending' : ' places pending')) : '');
   }
+  // FA Cup Teams only. League snapshot: rank, W/D/L, GF/GA, form, date, source.
+  function faLeagueComparison(field, ko) {
+    const records = {
+      'Nyasa Big Bullets FC': [1,15,8,1,35,12,"WDWWD","12.28","EveryLeague"],
+      'Silver Strikers FC': [2,13,8,3,36,17,"WDWWD","12.28","EveryLeague"],
+      'Mighty Wanderers FC': [3,12,7,5,38,18,"LDLWL","12.28","EveryLeague"],
+      'Blue Eagles FC': [4,13,3,8,35,27,"LLWDW","12.28","EveryLeague"],
+      'Ekhaya FC': [5,9,9,6,25,19,"DWWWD","12.28","EveryLeague"],
+      'Mitundu Baptist FC': [6,7,11,6,21,22,"WDDLD","12.28","EveryLeague"],
+      'Chitipa United FC': [7,8,7,9,15,24,"WDDLD","12.28","EveryLeague"],
+      'Masters FC': [8,8,6,10,27,29,"LLDLW","12.28","EveryLeague"],
+      'CIVO United FC': [9,8,6,10,16,19,"DDLWW","12.28","EveryLeague"],
+      'Red Lions FC': [10,7,8,9,19,21,"WWDLL","12.28","EveryLeague"],
+      'Moyale Barracks FC': [11,6,9,9,25,30,"LDDLL","12.28","EveryLeague"],
+      'MAFCO FC': [12,7,6,11,22,30,"WDWDW","12.28","EveryLeague"],
+      'Creck SC': [13,6,7,11,20,25,"LWDWD","12.28","EveryLeague"],
+      'Dedza Dynamos FC': [14,5,9,10,18,30,"LLLDW","12.28","EveryLeague"],
+      'Kamuzu Barracks FC': [15,5,6,13,21,32,"DWLLL","12.28","EveryLeague"],
+      'Karonga United FC': [16,4,8,12,20,38,"DLLDL","12.28","EveryLeague"],
+      'Songwe Border United FC': [1,12,2,4,29,16,"DLWWL","12.28","EveryLeague"],
+      'Extreme FC': [2,10,4,4,26,18,"DLWDW","12.28","EveryLeague"],
+      'Mzuzu City Hammers FC': [3,9,6,3,24,14,"DDWDW","12.28","EveryLeague"],
+      'FOMO FC': [4,8,7,3,22,12,"WWDWW","12.28","EveryLeague"],
+      'Chilobwe United FC': [5,7,4,7,25,20,"LWLLW","12.28","EveryLeague"],
+      'Embangweni United FC': [6,7,4,6,20,22,"WLDLD","12.28","EveryLeague"],
+      'Ntaja United FC': [7,6,6,6,18,19,"WDWDL","12.28","EveryLeague"],
+      'Liberty FC': [3,16,3,5,49,21,"WWWWW","12.28","EveryLeague"],
+      'FC Thondwe': [6,11,6,7,37,30,"LLWLW","12.28","EveryLeague"],
+      'Chizumulu United FC': [3,10,4,5,31,10,"DLWWL","12.28","EveryLeague"],
+      'Chimbiya Stars': [1,10,5,0,26,7,null,"11.03","Wa Mpira"],
+      'Rutrand FC': [1,14,2,3,38,20,null,"11.23","Malawi24 + Malawi Voice *"],
+      'Toleza Farm FC': [8,7,4,8,22,24,"LWDWL","12.29","Chanco Radio"],
+      'Salima Sparrows FC': [1,9,0,2,null,null,null,"10.26","Wa Mpira"],
+      'Ntaja Rangers': [3,10,4,6,32,20,"WWDWD","12.29","Chanco Radio"],
+      'Mpulula Stars': [2,10,5,1,30,15,"WWWLD","12.29","Chanco Radio *"]
+    };
+    const tr = (kr, en) => ko ? kr : en;
+    const pct = p => (100 * p).toFixed(1) + '%';
+    const stats = team => {
+      const [rank,w,d,l,gf,ga,form,date,source] = records[team.en] || [];
+      const n = w + d + l;
+      const goals = Number.isFinite(gf) && Number.isFinite(ga);
+      const gd = goals ? gf - ga : null;
+      // Shrink league performance towards the tier average by eight matches.
+      const strength = n ? ((3*w+d)/n - 1.35 + (goals ? gd/n : 0)) * n/(n+8) / 2 : 0;
+      return { rank,w,d,l,gf,ga,form,date,source,n,goals,gd,strength };
+    };
+    const mine = stats(field.mine);
+    const candidates = field.pending === 1 ? [
+      { en:'Ntaja Rangers', ko:'은타자 레인저스', tier:3 },
+      { en:'Mpulula Stars', ko:'음풀루라 스타즈', tier:4 }
+    ] : [];
+    // Independent Poisson goals. Split a drawn match equally in the shootout.
+    function odds(team) {
+      const opp = stats(team);
+      const diff = mine.strength - opp.strength + 0.55 * ((team.tier || 4) - 3);
+      const share = 1/(1+Math.exp(-diff));
+      const a = 2.4 * share, b = 2.4 - a;
+      let win = 0, draw = 0, below = 0;
+      let x = Math.exp(-a), y = Math.exp(-b);
+      for (let i = 0; i < 24; i++) {
+        win += x * below;
+        draw += x * y;
+        below += y;
+        x *= a/(i+1);
+        y *= b/(i+1);
+      }
+      return { win, draw, advance:win+draw/2 };
+    }
+    const name = t => cupEsc(ko ? t.ko || t.en : t.en);
+    function details(t, card) {
+      const r = stats(t), p = odds(t);
+      const form = r.form ? [...r.form].map(v => ko ? ({W:'승',D:'무',L:'패'})[v] : v).join(' ') : '—';
+      const rates = s => [
+        s.n ? pct(s.w/s.n) : '—',
+        s.goals ? (s.gf/s.n).toFixed(2) : '—',
+        s.goals ? (s.ga/s.n).toFixed(2) : '—'
+      ];
+      const self = rates(mine), other = rates(r);
+      const summary = r.n ? tr(r.rank+'위 · '+(3*r.w+r.d)+'점', '#'+r.rank+' · '+(3*r.w+r.d)+' pts') : tr('기록 미확인','No record');
+      const record = r.n ? tr(r.n+'경기 · '+r.w+'승 '+r.d+'무 '+r.l+'패',r.n+' played · W/D/L '+[r.w,r.d,r.l].join('/')) : '';
+      const goals = r.goals ? tr('득점 '+r.gf+' · 실점 '+r.ga+' · 득실 ','GF '+r.gf+' · GA '+r.ga+' · GD ')+(r.gd>0?'+':'')+r.gd : tr('득실 미확인','Goals unavailable');
+      const labels = ko ? ['승률','경기당 득점','경기당 실점'] : ['Win rate','Goals / game','Against / game'];
+      return '<details style="min-width:0;align-self:start"><summary style="cursor:pointer;list-style-position:inside;font-size:13px">'+
+        card+'<span style="display:block;padding:6px 4px">'+summary+' · <b>'+ (t.mine ? tr('치유 기록', 'Our record') : tr('치유 승 ','CU win ')+pct(p.win))+'</b></span></summary>'+
+        '<div style="padding:6px;font-size:13px;line-height:1.8;font-variant-numeric:tabular-nums">'+record+'<br>'+goals+
+        '<br>'+tr('최근 5경기 ','Last five ')+form+
+        '<table style="width:100%;font-size:inherit;text-align:right"><thead><tr><th>'+tr('리그','League')+'</th><th>'+tr('치유','CU')+'</th>'+(t.mine?'':'<th>'+tr('상대','Rival')+'</th>')+'</tr></thead><tbody>'+
+        labels.map((label,i)=>'<tr><th>'+label+'</th><td>'+self[i]+'</td>'+(t.mine?'':'<td>'+other[i]+'</td>')+'</tr>').join('')+'</tbody></table>'+
+        (t.mine?'':'<b>'+tr('90분 승 / 무 / 패','90 min W/D/L')+'</b><br>'+[p.win,p.draw,1-p.win-p.draw].map(pct).join(' / ')+
+        '<br><b>'+tr('치유 16강 진출 ','CU to R16 ')+pct(p.advance)+'</b>')+
+        (!r.goals?'<br>'+tr('자료 부족 · 낮은 신뢰도','Limited data · low confidence'):'')+
+        '<br><small>'+(r.date ? '2026.'+r.date+' · '+r.source : tr('12.29 확인 · 미집계','Dec 29 · unavailable'))+'</small></div></details>';
+    }
+    const unseeded = 16/24/23;
+    const base = field.clubs.reduce((sum,t)=>t.mine ? sum : sum+odds(t).advance*(t.seed ? 1/24 : unseeded),0);
+    const scenarios = candidates.map(t=>base+unseeded*odds(t).advance);
+    const overall = scenarios.length ? (scenarios[0]+scenarios[1])/2 : base;
+    const show = !field.drawn && field.seeds===8 && field.total===32 && [0,1].includes(field.pending);
+    const header = '<section class="cup-info cup-rq">'+
+      (show ? '<h3 class="cup-round-title">'+tr('치유 16강 진출 예상','CU to the last 16')+' · '+pct(overall)+'</h3>' : '')+
+      '<p>'+tr('팀을 눌러 리그 기록과 치유 전력을 비교하세요. 승리는 90분 기준, 진출은 승부차기 포함이에요.','Select a club to compare league records. Wins cover 90 minutes, advancement includes penalties.')+'</p>'+
+      '<details><summary style="cursor:pointer">'+tr('예측 가정과 기록 기준','Model and data notes')+'</summary><p>'+
+      tr('참고용 추정치로 실제 결과로 검증되지 않았어요. 중립 경기에서 총 2.4골, 승부차기 50%를 가정해요. 경기당 승점에서 1.35를 뺀 값과 경기당 득실차의 평균에 경기 수/(경기 수+8)을 곱해요. 디비전마다 0.55를 보정한 전력 차를 로지스틱 함수로 득점 비중으로 바꾸고 포아송 분포로 계산해요. 지구 리그는 4부로 가정하고 누락된 전력 요소는 0으로 둬요.',
+      'Illustrative, unvalidated neutral model. Average points per game minus 1.35 and goal difference per game, scaled by games/(games+8). Add 0.55 per tier to the rating gap, apply logistic shares of 2.4 Poisson goals. Shootouts 50/50. District treated as tier 4, missing components zero.')+
+      (show ? tr(' 전년도 방식 가정 시 시드별 1/24, 비시드별 16/24/23로 가중해요.',' Assumed draw weights per seed 1/24, per non-seed 16/24/23.') : '')+
+      '</p><p>'+tr('리그별 집계일이 달라요. Chanco는 조회일 기준, *는 매체 간 기록 차이, —는 미확인이에요. 최근 5경기는 출처 표기 순서예요.','Dates vary. Chanco uses retrieval date. * disputed data, — unavailable. Form in source order.')+'</p></details></section>';
+    const pending = !field.drawn && candidates.length ? '<section class="cup-info cup-rq"><h3 class="cup-round-title">'+tr('마지막 한 자리 · 후보별 시나리오','Final slot · scenarios')+'</h3><p>'+
+      tr('두 팀에 각각 50%를 적용했어요. 후보별 전체 진출 예상은 ','Equal weighting. Overall CU advancement if each qualifies ') +
+      candidates.map((t,i)=>name(t)+' '+pct(scenarios[i])).join(' · ')+'</p><div class="cup-rq-grid">'+
+      candidates.map(t=>details(t,'<b>'+name(t)+' · '+tr(t.tier+'부','Tier '+t.tier)+'</b>')).join('')+'</div></section>' : '';
+    return { header, pending, details };
+  }
+
   function faDrawOddsHtml(field, ko) {
     const { clubs, pending, total, seeds, mine, drawn } = field;
     if (drawn || !mine || mine.seed || pending < 0 || seeds !== 8 || total !== 32) return '';
@@ -2296,6 +2410,7 @@
       [ko ? '확인 대기' : 'Pending confirmation', ko ? '9팀의 세부 선발 방식, 각 지역 진출팀, 본선 대진 및 일정은 추가 확인 후 반영합니다.' : 'The detailed selection process for the nine league qualifiers, district qualifiers, main draw and dates will be updated once confirmed.']
     ]) : '';
     // FA컵은 본선 진출이 확인된 팀만 소속 리그별로 보여줍니다.
+    const comparison = field?.mine ? faLeagueComparison(field, ko) : null;
     const teamListSection = function (titleKo, titleEn, list, tagKo, tagEn, badgeKo, badgeEn, asOf, lgKo, lgEn) {
       if (!Array.isArray(list) || !list.length) return '';
       // 순위가 있으면 원본 배열을 변경하지 않고 정렬합니다.
@@ -2309,12 +2424,13 @@
         '<div class="cup-rq-grid">' + list.map(function (e) {
           const sub = ko ? e.subKo : e.subEn;
           const lg = e.logo || cupLogoSrc(e.en);
-          return '<div class="cup-rq-team' + (Number.isInteger(e.rank) ? ' has-rank' : '') + '">' + cupRankBadge(e.rank, ko, lgKo, lgEn) + (lg ? '<img src="' + cupEsc(lg) + '" alt="">' : blankCrestSlot(e.en, 'cup-rq-ph') || '<span class="cup-rq-ph" aria-hidden="true"></span>') +
+          const card = '<div class="cup-rq-team' + (Number.isInteger(e.rank) ? ' has-rank' : '') + '">' + cupRankBadge(e.rank, ko, lgKo, lgEn) + (lg ? '<img src="' + cupEsc(lg) + '" alt="">' : blankCrestSlot(e.en, 'cup-rq-ph') || '<span class="cup-rq-ph" aria-hidden="true"></span>') +
             '<span class="cup-rq-tname">' + cupEsc(ko ? (e.ko || e.en) : e.en) + (sub ? '<small>' + cupEsc(sub) + '</small>' : '') + '</span></div>';
+          return comparison ? comparison.details(e, card) : card;
         }).join('') + '</div>' +
         (asOf ? '<p class="cup-rq-note">' + (ko ? '순위는 ' + cupEsc(lgKo || '리그') + ' 기준이에요 (' + cupEsc(asOf.replace(/-/g, '.')) + ' 현재).' : 'Ranks are from the ' + cupEsc(lgEn || 'league') + ' (as of ' + cupEsc(asOf) + ').') + '</p>' : '') + '</section>';
     };
-    const nationalTeamsHtml = field ? '<div class="cup-fa-teams"><h3 class="cup-round-title">' + faFieldStatus(field, ko) + '</h3>' +
+    const nationalTeamsHtml = field ? '<div class="cup-fa-teams"><h3 class="cup-round-title">' + faFieldStatus(field, ko) + '</h3>' + (comparison?.header || '') +
       [...new Set(field.clubs.map(t => t.district ? 'district' : t.tier))].map(tier => {
         const list = field.clubs.filter(t => tier === 'district' ? t.district : !t.district && t.tier === tier).map(t => ({
           ...t, rank: undefined, subKo: [t.seed && '시드 ' + t.seed, t.base?.ko || t.subKo, t.base?.venueOnly && '홈구장 기준'].filter(Boolean).join(' · '),
@@ -2324,7 +2440,7 @@
         const titleEn = { 1: 'Tier 1 · Super League of Malawi', 2: 'Tier 2 · National Division League', 3: 'Tier 3 · Regional League One', 4: 'Tier 4 · Regional League Two', district: 'District league' };
         return teamListSection(titleKo[tier] || (tier ? tier + '부' : '소속 미확인'), titleEn[tier] || (tier ? 'Tier ' + tier : 'Tier unknown'),
           list, '', '', tier === 1 ? '32강 자동 진출' : '지역 예선 통과', tier === 1 ? 'Auto Round of 32' : 'Regional qualifiers');
-      }).join('') + '</div>' : '';
+      }).join('') + (comparison?.pending || '') + '</div>' : '';
     // 지역 플레이오프(예선) 권역별 참가 팀: 토스 스타일 큰 카드 → 그룹(2부·3부·4부·지역) → 큰 팀 타일
     const regionalHtml = !field && (Array.isArray(c.regionalQualifiers) ? c.regionalQualifiers : []).map(function (rg) {
       const total = (rg.groups || []).reduce(function (n, g) { return n + (g.teams || []).length; }, 0);
