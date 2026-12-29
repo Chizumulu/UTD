@@ -2013,12 +2013,24 @@
     return { ko: place.region.ko + ' · ' + area.ko,
       en: place.region.en.replace(/ Region$/, '') + ' · ' + area.en + (place.district ? ' District' : ' City') };
   }
-  // Use the FA Cup qualifying zone, never the administrative region or venue.
   function faAssociation(team, ko) {
-    if (team.tier === 1) return '';
-    const zone = team.subKo?.split(' · ')[0];
+    // National divisions show geographic coverage, lower tiers retain the qualifying FA.
+    const national = team.tier === 1 || team.tier === 2;
+    let zone = team.subKo?.split(' · ')[0];
+    if (national) {
+      if (!team.base || team.base.venueOnly) return '';
+      const [region, place] = team.base.en.split(' · ');
+      // Both Southern and Eastern FAs cover parts of the administrative Southern Region.
+      if (region === 'Northern') zone = '북부';
+      else if (region === 'Central') zone = '중부';
+      else if (region === 'Southern' && /^(Zomba|Machinga|Mangochi|Balaka) (City|District)$/.test(place)) zone = '동부';
+      else if (region === 'Southern' && /^(Blantyre|Mulanje) (City|District)$/.test(place)) zone = '남부';
+      else return '';
+    }
     const labels = { 북부: 'Northern FA', 중부: 'Central FA', 남부: 'Southern FA', 동부: 'Eastern FA' };
-    return Object.hasOwn(labels, zone) ? (ko ? zone + '협회' : labels[zone]) : '';
+    if (!Object.hasOwn(labels, zone)) return '';
+    const label = ko ? zone + '협회' : labels[zone];
+    return national ? label + (ko ? ' 권역' : ' area') : label;
   }
   function faNationalField(c, tiers) {
     if (c.id !== 'faCup2627') return null;
