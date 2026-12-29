@@ -2013,6 +2013,13 @@
     return { ko: place.region.ko + ' · ' + area.ko,
       en: place.region.en.replace(/ Region$/, '') + ' · ' + area.en + (place.district ? ' District' : ' City') };
   }
+  // Use the FA Cup qualifying zone, never the administrative region or venue.
+  function faAssociation(team, ko) {
+    if (team.tier === 1) return '';
+    const zone = team.subKo?.split(' · ')[0];
+    const labels = { 북부: 'Northern FA', 중부: 'Central FA', 남부: 'Southern FA', 동부: 'Eastern FA' };
+    return Object.hasOwn(labels, zone) ? (ko ? zone + '협회' : labels[zone]) : '';
+  }
   function faNationalField(c, tiers) {
     if (c.id !== 'faCup2627') return null;
     const first = c.bracket[0], total = 2 * first.count;
@@ -2095,8 +2102,8 @@
     };
     const mine = stats(field.mine);
     const candidates = field.pending === 1 ? [
-      { en:'Ntaja Rangers', ko:'은타자 레인저스', tier:3 },
-      { en:'Mpulula Stars', ko:'음풀루라 스타즈', tier:4 }
+      { en:'Ntaja Rangers', ko:'은타자 레인저스', tier:3, subKo:'동부' },
+      { en:'Mpulula Stars', ko:'음풀루라 스타즈', tier:4, subKo:'동부' }
     ] : [];
     // Independent Poisson goals. Split a drawn match equally in the shootout.
     function odds(team) {
@@ -2160,7 +2167,7 @@
     const pending = !field.drawn && candidates.length ? '<section class="cup-info cup-rq"><h3 class="cup-round-title">'+tr('마지막 한 자리 · 후보별 시나리오','Final slot · scenarios')+'</h3><p>'+
       tr('두 팀에 각각 50%를 적용했어요. 후보별 전체 진출 예상은 ','Equal weighting. Overall CU advancement if each qualifies ') +
       candidates.map((t,i)=>name(t)+' '+pct(scenarios[i])).join(' · ')+'</p><div class="cup-rq-grid">'+
-      candidates.map(t=>details(t,'<b>'+name(t)+' · '+tr(t.tier+'부','Tier '+t.tier)+'</b>')).join('')+'</div></section>' : '';
+      candidates.map(t=>details(t,'<span class="cup-rq-tname"><b>'+name(t)+' · '+tr(t.tier+'부','Tier '+t.tier)+'</b><small>'+faAssociation(t, ko)+'</small></span>')).join('')+'</div></section>' : '';
     return { header, pending, details };
   }
 
@@ -2438,8 +2445,8 @@
     const nationalTeamsHtml = field ? '<div class="cup-fa-teams"><h3 class="cup-round-title">' + faFieldStatus(field, ko) + '</h3>' + (comparison?.header || '') +
       [...new Set(field.clubs.map(t => t.district ? 'district' : t.tier))].map(tier => {
         const list = field.clubs.filter(t => tier === 'district' ? t.district : !t.district && t.tier === tier).map(t => ({
-          ...t, rank: undefined, subKo: [t.seed && '시드 ' + t.seed, t.base?.ko || t.subKo, t.base?.venueOnly && '홈구장 기준'].filter(Boolean).join(' · '),
-          subEn: [t.seed && 'Seed ' + t.seed, t.base?.en || t.subEn, t.base?.venueOnly && 'Home venue'].filter(Boolean).join(' · ')
+          ...t, rank: undefined, subKo: [t.seed && '시드 ' + t.seed, t.base?.ko || t.subKo, t.base?.venueOnly && '홈구장 기준', faAssociation(t, true)].filter(Boolean).join(' · '),
+          subEn: [t.seed && 'Seed ' + t.seed, t.base?.en || t.subEn, t.base?.venueOnly && 'Home venue', faAssociation(t, false)].filter(Boolean).join(' · ')
         }));
         const titleKo = { 1: '1부 · 슈퍼 리그 오브 말라위', 2: '2부 · 내셔널 디비전 리그', 3: '3부 · 지역 리그 원', 4: '4부 · 지역 리그 투', district: '지구 리그' };
         const titleEn = { 1: 'Tier 1 · Super League of Malawi', 2: 'Tier 2 · National Division League', 3: 'Tier 3 · Regional League One', 4: 'Tier 4 · Regional League Two', district: 'District league' };
