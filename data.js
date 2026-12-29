@@ -1936,7 +1936,15 @@ const scheduledRounds = {
     ,
       "homeScore": 3
     },
-    { fixtureId: "utd-2026.mafu-stars-fc.lube-masters-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-29", kickoffTime: "14:30" },
+    { fixtureId: "utd-2026.mafu-stars-fc.lube-masters-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-29", kickoffTime: "14:30" ,
+      "scorersAway": "없음"
+    ,
+      "scorersHome": "BENJAMIN KALINGA, HERBAT CHIRAMBO (2골), NORMAN NDLOVU (2골)"
+    ,
+      "awayScore": 0
+    ,
+      "homeScore": 5
+    },
     { fixtureId: "utd-2026.chihame-all-stars-fc.ekwendeni-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-12-30", kickoffTime: "14:30" }
   ],
   // NRFA Week 21 공지. 1/3·1/5는 요일에 따라 2027년 적용. 시간은 기존 임시값.
