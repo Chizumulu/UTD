@@ -2269,7 +2269,14 @@ try{
       const names=await entrants.allTextContents();
       assert.ok(names.length>=27&&names.length<=32);
       assert.equal(new Set(names).size,names.length);
-      assert.equal(await main.locator('.cup-br-match').count(),0,'entrants are not assigned to ties before the draw');
+      assert.equal(await main.locator('.cup-br-match:not(.fa-preview-tie),.fa-match-no').count(),0,'no official ties before the draw');
+      const preview=main.locator('.fa-preview');
+      assert.equal(await preview.locator('.cup-br-col:not(.is-last) .fa-preview-tie').count(),16);
+      assert.equal(await preview.locator('.is-last .fa-preview-tie').count(),8);
+      assert.equal(await preview.locator('.fa-preview-seed').count(),8);
+      assert.equal(await preview.locator('.fa-preview-pot').count(),24);
+      assert.equal(await preview.locator('.fa-preview-winner').count(),16);
+      assert.equal(await preview.locator('.is-mine,.cup-br-score').count(),0);
       assert.equal(await main.locator('.cup-br-head').count(),5);
       assert.equal(await main.locator('.cup-br-team.is-mine').count(),1);
       const odds=await main.locator('.cup-fa-odds dd').allTextContents();
@@ -2284,7 +2291,7 @@ try{
       assert.doesNotMatch(await cupRoot.locator('[data-cup-panel="teams"]').innerText(),/Karonga Pirates|카롱가 파이리츠|Namitete Zitha|나미테테 지타/);
       await clickPastNewsNotice(p,'#cupTabsWrap [data-cup-tab="bracket"]');
      }else{
-      assert.equal(await main.locator('.cup-fa-odds').count(),0);
+      assert.equal(await main.locator('.cup-fa-odds,.fa-preview').count(),0);
       assert.equal(await main.locator('.cup-br-col').count(),5);
      }
      assert.match(await guide.locator('summary').innerText(),lang==='ko'?/32강 시드와 추첨 방식/:/Round of 32 seeds and draw/);

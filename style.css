@@ -24211,3 +24211,28 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   .fa-filter button { font-size:13px; }
   .fa-path { padding:14px; }
 }
+
+/* Provisional FA draw. Each half keeps the two rounds and their connectors together. */
+.fa-preview { margin-bottom: 22px; }
+.fa-preview h4 { margin: 0; font-size: var(--fs-md); color: var(--color-text-darkest); font-weight: 800; }
+.fa-preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 16px 24px; margin: 10px 0; }
+.fa-preview .cup-br-grid { min-width: 0; padding: 6px 12px 12px; background: var(--color-surface); border-radius: var(--radius-lg); }
+.fa-preview .cup-br-col { min-width: 0; width: auto; flex: 3 1 0; }
+.fa-preview .cup-br-col.is-last { flex: 2 1 0; }
+.fa-preview .is-last .cup-br-cell { padding-right: 0; }
+.fa-preview h5 { margin: 0; display: grid; place-items: center; min-height: 34px; font-size: var(--fs-sm); color: var(--color-text-darkest); }
+.fa-preview .cup-br-cell { min-height: 84px; padding-block: 5px; }
+.fa-preview .cup-br-team { box-sizing: border-box; height: auto; min-height: 36px; padding: 4px 9px; gap: 6px; }
+.fa-preview .cup-br-name { white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
+.fa-preview-seed { color: var(--color-brand-text); background: rgba(var(--color-tint-rgb), .09); }
+.fa-preview .fa-preview-pot, .fa-preview .fa-preview-winner { color: var(--color-text-secondary); font-size: 13px; font-weight: 600; }
+.fa-preview-pot::before { content: ''; box-sizing: border-box; flex: 0 0 18px; height: 18px; margin-inline: 2px; border-radius: 50%; border: 1px dashed currentColor; opacity: .55; }
+.fa-preview-winner { text-align: center; }
+@media (max-width: 500px) {
+  .fa-preview .cup-br-grid { padding-inline: 4px; }
+  .fa-preview .cup-br-col { flex-grow: 5; }
+  .fa-preview .cup-br-col.is-last { flex-grow: 3; }
+  .fa-preview .cup-br-team { font-size: 12px; padding-inline: 5px; gap: 4px; }
+  .fa-preview .cup-br-cell { min-height: 94px; }
+  .fa-preview .fa-preview-seed { min-height: 46px; }
+}
