@@ -2293,7 +2293,7 @@ try{
      const seedItems=guide.locator('li');
      assert.equal(await seedItems.count(),8);
      assert.deepEqual(await seedItems.locator('small').allTextContents(),[31,30,29,29,22,21,21,20].map(n=>lang==='ko'?'승점 '+n:n+' pts'));
-     assert.match(await seedItems.first().innerText(),lang==='ko'?/블루 이글스/:/Blue Eagles/);
+     assert.match(await seedItems.first().innerText(),lang==='ko'?/블루 이글즈/:/Blue Eagles/);
      assert.match(await seedItems.last().innerText(),lang==='ko'?/미툰두/:/LUANAR Mitundu/);
      if(undrawn)assert.match(await guide.innerText(),/2025 FDH[\s\S]*56\.52%[\s\S]*43\.48%/);
      else assert.match(await guide.innerText(),/2025 FDH/);

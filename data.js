@@ -2814,11 +2814,11 @@ const topFlightVenueData = {
       },
       "district": {
         "en": "Dedza",
-        "ko": "데드자현"
+        "ko": "데자현"
       },
       "locality": {
         "en": "Dedza",
-        "ko": "데드자"
+        "ko": "데자"
       },
       "localityType": "town_or_locality"
     },
@@ -2993,7 +2993,7 @@ const topFlightVenueData = {
     },
     "dedza": {
       "nameEn": "Dedza Stadium",
-      "nameKo": "데드자 스타디움",
+      "nameKo": "데자 스타디움",
       "locationId": "dedza",
       "sources": [
         "https://sulommw.com/club/goshen-city-dedza-dynamos/"
@@ -3061,7 +3061,7 @@ const topFlightVenueData = {
   "clubs": [
     {
       "nameEn": "Nyasa Big Bullets FC",
-      "nameKo": "니아사 빅 불렛츠 FC",
+      "nameKo": "냐샤 빅 불리츠 FC",
       "aliases": [
         "FCB Nyasa Big Bullets"
       ],
@@ -3144,11 +3144,11 @@ const topFlightVenueData = {
         "https://nyasabigbullets.com/fixtures/silver-strikers-next-as-bullets-head-back-to-the-capital",
         "https://sulommw.com/2026-fixtures/"
       ],
-      "notesKo": "12/20 빅 불렛츠전 일시적으로 빙구 국립 스타디움 사용."
+      "notesKo": "12/20 빅 불리츠전 일시적으로 빙구 국립 스타디움 사용."
     },
     {
       "nameEn": "Blue Eagles FC",
-      "nameKo": "블루 이글스 FC",
+      "nameKo": "블루 이글즈 FC",
       "aliases": [],
       "baseLocationId": "lilongwe",
       "homeVenues": [
@@ -3208,7 +3208,7 @@ const topFlightVenueData = {
         "https://sulommw.com/club/luanar-mitundu/",
         "https://sulommw.com/match-officials-for-matchweek-22/"
       ],
-      "notesKo": "구단 기반 릴롱궤 Area 24. 10~11월 데드자, 12/5 결과 페이지 오브리 딤바(사전 공지는 데드자)로 해당 경기 실제 장소 미확정."
+      "notesKo": "구단 기반 릴롱궤 Area 24. 10~11월 데자, 12/5 결과 페이지 오브리 딤바(사전 공지는 데자)로 해당 경기 실제 장소 미확정."
     },
     {
       "nameEn": "Chitipa United FC",
@@ -3233,7 +3233,7 @@ const topFlightVenueData = {
     },
     {
       "nameEn": "Ekhaya FC",
-      "nameKo": "에크하야 FC",
+      "nameKo": "에카야 FC",
       "aliases": [],
       "baseLocationId": "blantyre",
       "homeVenues": [
@@ -3271,7 +3271,7 @@ const topFlightVenueData = {
     },
     {
       "nameEn": "Red Lions FC",
-      "nameKo": "레드 라이언스 FC",
+      "nameKo": "레드 라이언즈 FC",
       "aliases": [],
       "baseLocationId": "zomba",
       "homeVenues": [
@@ -3306,7 +3306,7 @@ const topFlightVenueData = {
     },
     {
       "nameEn": "Dedza Dynamos FC",
-      "nameKo": "데드자 다이너모스 FC",
+      "nameKo": "데자 다이너모스 FC",
       "aliases": [
         "Goshen City Dedza Dynamos"
       ],
@@ -3416,7 +3416,7 @@ const topFlightVenueData = {
         "https://times.mw/sulom-dances-to-venue-shortage-tune/",
         "https://sulommw.com/match-officials-week-24-2/"
       ],
-      "notesKo": "챔피언 구장 파손 후 변경. 12/19 공식 공지 데드자. 경기별 확인 필요."
+      "notesKo": "챔피언 구장 파손 후 변경. 12/19 공식 공지 데자. 경기별 확인 필요."
     }
   ]
 };
@@ -7434,9 +7434,9 @@ const cupTournaments = [
       'Songwe Border United FC': ['북부주 · 카롱가현', 'Northern · Karonga District'],
       'Chizumulu United FC': ['북부주 · 리코마현', 'Northern · Likoma District'],
       'Extreme FC': ['중부주 · 음친지현', 'Central · Mchinji District'],
-      'Chimbiya Stars': ['중부주 · 데드자현', 'Central · Dedza District'],
+      'Chimbiya Stars': ['중부주 · 데자현', 'Central · Dedza District'],
       'Salima Sparrows FC': ['중부주 · 살리마현', 'Central · Salima District'],
-      'Dedza Soccer Saints FC': ['중부주 · 데드자현', 'Central · Dedza District'],
+      'Dedza Soccer Saints FC': ['중부주 · 데자현', 'Central · Dedza District'],
       'FC Thondwe': ['남부주 · 좀바현', 'Southern · Zomba District'],
       'Rutrand FC': ['남부주 · 발라카현', 'Southern · Balaka District', true],
       'FOMO FC': ['남부주 · 물란제현', 'Southern · Mulanje District'],
@@ -7448,16 +7448,16 @@ const cupTournaments = [
     northLocations: {
       'Embangweni United FC': ['음짐바현 엠방웨니', 'Embangweni, Mzimba'],
       'Mzuzu City Hammers FC': ['음주주시', 'Mzuzu'],
-      'Songwe Border United FC': ['카롱가현 송궤', 'Songwe, Karonga'],
+      'Songwe Border United FC': ['카롱가현 송웨', 'Songwe, Karonga'],
       'Chizumulu United FC': ['리코마현 치주물루섬', 'Chizumulu Island, Likoma']
     },
     // 28 Dec: club reports and ERFA. Salima win confirmed by site owner.
     // FAM fixture artwork (FB photo IDs) East 1635509898603957, Central 1635510155270598, South 1635510468603900.
     confirmedQualifiers: [
       { en: 'Extreme FC', ko: '익스트림 FC', tier: 2, subKo: '중부 · 음친지현 왈리란지', subEn: 'Central · Waliranji, Mchinji' },
-      { en: 'Chimbiya Stars', ko: '침비야 스타즈', tier: 3, subKo: '중부 · 데드자현 침비야', subEn: 'Central · Chimbiya, Dedza' },
-      { en: 'Salima Sparrows FC', ko: '살리마 스패로우스 FC', tier: 4, subKo: '중부 · 살리마', subEn: 'Central · Salima' },
-      { en: 'Dedza Soccer Saints FC', ko: '데드자 사커 세인츠 FC', district: true, subKo: '중부 · 데드자', subEn: 'Central · Dedza' },
+      { en: 'Chimbiya Stars', ko: '침비야 스타즈', tier: 3, subKo: '중부 · 데자현 침비야', subEn: 'Central · Chimbiya, Dedza' },
+      { en: 'Salima Sparrows FC', ko: '살리마 스패로우즈 FC', tier: 4, subKo: '중부 · 살리마', subEn: 'Central · Salima' },
+      { en: 'Dedza Soccer Saints FC', ko: '데자 사커 세인츠 FC', district: true, subKo: '중부 · 데자', subEn: 'Central · Dedza' },
       { en: 'FC Thondwe', ko: '톤드웨 FC', tier: 3, subKo: '남부 · 톤드웨', subEn: 'South · Thondwe' },
       { en: 'Rutrand FC', ko: '루트랜드 FC', tier: 3, subKo: '동부 · 홈경기 장소 울롱궤', subEn: 'East · Home venue in Ulongwe' },
       { en: 'FOMO FC', ko: '포모 FC', tier: 2, subKo: '남부 · 물란제', subEn: 'South · Mulanje' },
@@ -7629,18 +7629,18 @@ const cupTournaments = [
       // 1부(슈퍼 리그 오브 말라위) 자동 진출 16팀. 명단 순서는 대진 위치와 무관하며, 대진에는 rounds의 실제 경기만 사용합니다.
       entrantsAsOf: '2026-11-26', // entrants 의 rank = 슈퍼 리그 순위 (이 날짜 기준, 경기가 진행되면 rank 숫자만 고치세요). 시드 기준은 firstHalfSeeds를 따릅니다.
       entrants: [
-        { en: 'Nyasa Big Bullets FC', ko: '니아사 빅 불렛츠 FC', rank: 1 },
+        { en: 'Nyasa Big Bullets FC', ko: '냐샤 빅 불리츠 FC', rank: 1 },
         { en: 'Mighty Wanderers FC', ko: '마이티 원더러스 FC', rank: 2 },
         { en: 'Silver Strikers FC', ko: '실버 스트라이커스 FC', rank: 3 },
-        { en: 'Blue Eagles FC', ko: '블루 이글스 FC', rank: 4 },
+        { en: 'Blue Eagles FC', ko: '블루 이글즈 FC', rank: 4 },
         { en: 'Moyale Barracks FC', ko: '모얄레 배럭스 FC', rank: 10 },
         { en: 'Mitundu Baptist FC', ko: '미툰두 뱁티스트 FC', rank: 5 },
         { en: 'Chitipa United FC', ko: '치티파 유나이티드 FC', rank: 6 },
-        { en: 'Ekhaya FC', ko: '에크하야 FC', rank: 7 },
+        { en: 'Ekhaya FC', ko: '에카야 FC', rank: 7 },
         { en: 'Masters FC', ko: '마스터스 FC', rank: 8 },
-        { en: 'Red Lions FC', ko: '레드 라이언스 FC', rank: 9 },
+        { en: 'Red Lions FC', ko: '레드 라이언즈 FC', rank: 9 },
         { en: 'CIVO United FC', ko: '시보 유나이티드 FC', rank: 11 },
-        { en: 'Dedza Dynamos FC', ko: '데드자 다이너모스 FC', rank: 12 },
+        { en: 'Dedza Dynamos FC', ko: '데자 다이너모스 FC', rank: 12 },
         { en: 'Karonga United FC', ko: '카롱가 유나이티드 FC', rank: 14 },
         { en: 'Kamuzu Barracks FC', ko: '카무주 배럭스 FC', rank: 15 },
         { en: 'Creck SC', ko: '크렉 SC', rank: 16 },
@@ -7654,7 +7654,7 @@ const cupTournaments = [
     // 2부(내셔널 디비전 리그) 참가 12팀 — 예선 등급 및 본선 진출팀 대조용. rank = 리그 순위 (divisionTwoAsOf 날짜 기준, 경기가 진행되면 이 숫자만 고치세요)
     divisionTwoAsOf: '2026-11-26',
     divisionTwo: [
-      { en: 'Songwe Border United FC', ko: '송궤 보더 유나이티드 FC', rank: 1 },
+      { en: 'Songwe Border United FC', ko: '송웨 보더 유나이티드 FC', rank: 1 },
       { en: 'Extreme FC', ko: '익스트림 FC', rank: 2 },
       { en: 'Mzuzu City Hammers FC', ko: '음주주 시티 해머스 FC', rank: 3 },
       { en: 'FOMO FC', ko: '포모 FC', rank: 4 },
@@ -7673,7 +7673,7 @@ const cupTournaments = [
         { labelKo: '2부 · 내셔널 디비전 리그', labelEn: 'National Division League', teams: [
           { en: 'Embangweni United FC', ko: '엠방웨니 유나이티드 FC' },
           { en: 'Mzuzu City Hammers FC', ko: '음주주 시티 해머스 FC' },
-          { en: 'Songwe Border United FC', ko: '송궤 보더 유나이티드 FC' }
+          { en: 'Songwe Border United FC', ko: '송웨 보더 유나이티드 FC' }
         ] },
         { labelKo: '3부 · 지역 1부 리그 (리그 원)', labelEn: 'Regional League One', rankAsOf: '2026-10-31', teams: [
           { en: 'Chibavi Real Stars FC', ko: '치바비 리얼 스타즈 FC', rank: 1 },
@@ -7714,7 +7714,7 @@ const cupTournaments = [
       { labelKo: '지역 1라운드', labelEn: 'First Round – Regional', matches: [
         { id: 'north-r1-1', home: 'Mzwawa FC', homeKo: '음즈와와 FC', away: 'Embangweni United FC', awayKo: '엠방웨니 유나이티드 FC', date: '2026-12-12', time: '15:00', venueEn: 'Rumphi Ground', venueKo: '룸피 그라운드', homeScore: 0, awayScore: 2, winnerSide: 'away', winnerSource: 'User-confirmed result (2026-12-13)' },
         { id: 'north-r1-2', home: 'Bwabwa FC', homeKo: '브와브와 FC', away: 'Mzuzu City Hammers FC', awayKo: '음주주 시티 해머스 FC', date: '2026-12-19', time: '15:00', venueEn: 'Mzuzu Ground', venueKo: '음주주 그라운드', homeScore: 1, awayScore: 6 },
-        { id: 'north-r1-3', home: 'Songwe Border United FC', homeKo: '송궤 보더 유나이티드 FC', away: 'Raiply FC', awayKo: '라이플리 FC', date: '2026-12-20', time: '15:00', venueEn: 'Rumphi Ground', venueKo: '룸피 그라운드', homeScore: 3, awayScore: 1 },
+        { id: 'north-r1-3', home: 'Songwe Border United FC', homeKo: '송웨 보더 유나이티드 FC', away: 'Raiply FC', awayKo: '라이플리 FC', date: '2026-12-20', time: '15:00', venueEn: 'Rumphi Ground', venueKo: '룸피 그라운드', homeScore: 3, awayScore: 1 },
         { id: 'north-r1-4', home: 'Chizumulu United FC', homeKo: '치주물루 유나이티드 FC', away: 'Chilumba Barracks FC', awayKo: '칠룸바 배럭스 FC', date: '2026-12-13', time: '15:00', venueEn: 'Masamba Asiyana Ground', venueKo: '마삼바 아시야나 그라운드', venueType: 'neutral', homeScore: 3, awayScore: 0, forfeit: true, chizumuluScorers: [], winnerSide: "home", winnerSource: "Club Facebook walkover announcement (2026-12-13; standard 3-0 awarded score)" },
         { id: 'north-r1-5', home: 'Chipelembe FC', homeKo: '치펠렘베 FC', away: 'Karonga Pirates FC', awayKo: '카롱가 파이리츠 FC', awayWinnerOf: 'north-playoff-2-karonga', date: '2026-12-12', time: '15:00', venueEn: 'Thumbi Ground', venueKo: '툼비 그라운드', winnerSide: 'away', winnerSource: 'NRFA Round 1 full-time result (2026-12-12; source 757)', homeScore: 0, awayScore: 3 },
         { id: 'north-r1-6', home: 'Chibavi Real Stars FC', homeKo: '치바비 리얼 스타즈 FC', away: 'Santos FC', awayKo: '산투스 FC', awayWinnerOf: 'north-playoff-2-santos', date: '2026-12-19', time: '15:00', venueEn: 'Rumphi Ground', venueKo: '룸피 그라운드', homeScore: 1, awayScore: 1, pso: "4:3" },
@@ -7724,7 +7724,7 @@ const cupTournaments = [
       { labelKo: '지역 2라운드', labelEn: 'Second Round – Regional', matches: [
         { id: 'north-r2-1', home: 'Mzwawa FC / Embangweni United FC winner', homeKo: '음즈와와 FC / 엠방웨니 유나이티드 FC 승자', away: 'Chikaya Rangers FC / Blue Spot FC winner', awayKo: '치카야 레인저스 FC / 블루 스팟 FC 승자', homeWinnerOf: 'north-r1-1', awayWinnerOf: 'north-r1-8', date: '2026-12-26', time: '15:00', venueEn: 'Mzuzu Stadium', venueKo: '음주주 스타디움', homeScore: 4, awayScore: 0 },
         { id: 'north-r2-2', home: 'Bwabwa FC / Mzuzu City Hammers FC winner', homeKo: '브와브와 FC / 음주주 시티 해머스 FC 승자', away: 'Jenda United FC', awayKo: '젠다 유나이티드 FC', homeWinnerOf: 'north-r1-2', awayWinnerOf: 'north-r1-7', date: '2026-12-27', time: '15:00', venueEn: 'Mzuzu Stadium', venueKo: '음주주 스타디움', homeScore: 3, awayScore: 0 },
-        { id: 'north-r2-3', home: 'Songwe Border United FC / Raiply FC winner', homeKo: '송궤 보더 유나이티드 FC / 라이플리 FC 승자', away: 'Chibavi Real Stars FC / Santos FC winner', awayKo: '치바비 리얼 스타즈 FC / 산투스 FC 승자', homeWinnerOf: 'north-r1-3', awayWinnerOf: 'north-r1-6', date: '2026-12-26', time: '15:00', venueEn: 'Rumphi Stadium', venueKo: '룸피 스타디움', homeScore: 4, awayScore: 1 },
+        { id: 'north-r2-3', home: 'Songwe Border United FC / Raiply FC winner', homeKo: '송웨 보더 유나이티드 FC / 라이플리 FC 승자', away: 'Chibavi Real Stars FC / Santos FC winner', awayKo: '치바비 리얼 스타즈 FC / 산투스 FC 승자', homeWinnerOf: 'north-r1-3', awayWinnerOf: 'north-r1-6', date: '2026-12-26', time: '15:00', venueEn: 'Rumphi Stadium', venueKo: '룸피 스타디움', homeScore: 4, awayScore: 1 },
         { id: 'north-r2-4', home: 'Chizumulu United FC', homeKo: '치주물루 유나이티드 FC', away: 'Karonga Pirates FC', awayKo: '카롱가 파이리츠 FC', homeWinnerOf: 'north-r1-4', awayWinnerOf: 'north-r1-5', date: '2026-12-28', time: '12:00', venueEn: 'Rumphi Stadium', venueKo: '룸피 스타디움', venueType: 'neutral', homeScore: 1, awayScore: 0 , chizumuluScorers: [{"name":"Steven Phiri","count":1,"minutes":[78]}] }
       ] }
     ]
