@@ -36,6 +36,35 @@ const safe=async(base,profile)=>{
  },theme);
  return {ctx,p,faults,url:new URL('?lang='+lang,base).href};
 };
+async function checkFaCards(profile){
+ const [name,width]=profile;
+ const {ctx,p,url,faults}=await safe(changed,profile);
+ try {
+  await p.goto(url+'#/cup',{waitUntil:'domcontentloaded',timeout:45000});
+  await p.locator('[data-cup-tab="teams"]').click({timeout:15000});
+  const grid=p.locator('.cup-fa-teams .cup-rq-grid').first();
+  const first=grid.locator('.fa-club').first();
+  await first.waitFor({state:'visible'});
+  await p.evaluate(()=>document.fonts.ready);
+  const columns=await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  assert.equal(columns,width<=760?1:width<1200?2:3);
+  assert.ok(await first.locator('summary .fa-record').isVisible());
+  assert.ok(await first.locator('summary .fa-chance').isVisible());
+  const checkWidth=async()=>assert.deepEqual(await p.locator('.cup-fa-teams').evaluate(root=>
+   [...root.querySelectorAll('.fa-club,.fa-identity,.fa-line,.fa-comparison,table')].filter(el=>
+    el.clientWidth && el.scrollWidth>el.clientWidth+1).map(el=>el.innerText.slice(0,80))),[],name+' FA cup overflow');
+  await checkWidth();
+  await p.screenshot({path:join(out,name+'-fa-teams.png')});
+  const summary=first.locator('summary');
+  await summary.click();
+  await first.locator('table').waitFor({state:'visible',timeout:5000});
+  await checkWidth();
+  await summary.press('Enter');
+  assert.equal(await first.locator('table').isVisible(),false);
+  assert.deepEqual(faults,[]);
+  console.log('FA cards PASS',name,columns,await p.locator('.fa-club').count());
+ }finally{await ctx.close();}
+}
 async function ready(p,profile){
  await p.waitForLoadState('domcontentloaded',{timeout:45000});
  await p.waitForFunction(()=>document.getElementById('mainMiniTableBody')?.querySelector('tr:not(.skeleton-row)')&&document.querySelector('.utd-editorial-header .ue-brand-name')?.textContent&&document.getElementById('weekBadgeNum')?.textContent!=='—',null,{timeout:45000});
@@ -426,6 +455,7 @@ try{
    }
    assert.deepEqual(a.faults,[],'baseline runtime faults');
    assert.deepEqual(b.faults,[],'changed runtime faults');
+   await checkFaCards(profile);
    records.push({name,result:'pass',initial,hydrated,baseline:before,settled:after});
   }catch(e){records.push({name,result:'fail',error:String(e.stack||e)});console.error(name,e);}
   finally{release();await a.ctx.close();await b.ctx.close();writeFileSync(join(out,'results.json'),JSON.stringify(records,null,2));}

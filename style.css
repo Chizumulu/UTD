@@ -24123,13 +24123,62 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   #nmCupPanel.nmc:not(.nmc-live-feed) > .nmc-sec .nmc-btn { min-width: 21px; padding-inline: 3px; }
 }
 
-/* FA Cup Teams: let a single comparison use the full row on narrow grids. */
-.cup-fa-teams .cup-rq-grid > details > summary { list-style: none; }
-.cup-fa-teams .cup-rq-grid > details > summary::-webkit-details-marker { display:none; }
-.cup-fa-teams .cup-rq-grid > details > summary > span:last-child::after { content:' ⌄'; }
-.cup-fa-teams .cup-rq-grid > details[open] > summary > span:last-child::after { content:' ⌃'; }
-.cup-fa-teams .cup-rq-grid > details :is(td,th) { padding: 7px 4px; text-align:center; font-size:13px; }
-.cup-fa-teams .cup-rq-grid > details td { white-space:nowrap; }
-@media (max-width: 760px) {
-  .cup-fa-teams .cup-rq-grid > details[open] { grid-column: 1 / -1; }
+/* FA Cup entrants only. Keep the comparison inside its own grid cell. */
+.cup-fa-teams {
+  --fa-blue: #155cca;
+  --fa-tint: rgba(42,113,238,.09);
+  --fa-line: rgba(var(--color-tint-rgb),.12);
+  color: var(--color-text-darkest);
+  font-variant-numeric: tabular-nums;
 }
+:root[data-theme="dark"] .cup-fa-teams { --fa-blue: #89bcff; --fa-tint: rgba(85,151,255,.16); }
+.cup-fa-teams .cup-rq { padding: 0; margin: 22px 0 0; }
+.cup-fa-teams .cup-rq-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:0 0 10px; }
+.cup-fa-teams .cup-rq-title { font-size:17px; }
+.cup-fa-teams .cup-rq-stats { margin:0; gap:5px; }
+.cup-fa-teams .cup-rq-stat { padding:4px 8px; font-size:12px; }
+.cup-fa-teams .cup-rq-stat b { font-size:inherit; }
+.cup-fa-teams .cup-rq-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; }
+@media (min-width:1200px) {
+  .cup-fa-teams .cup-rq-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:760px) {
+  .cup-fa-teams .cup-rq-grid { grid-template-columns:minmax(0,1fr); gap:10px; }
+}
+.cup-fa-teams .fa-forecast, .cup-fa-teams .fa-club {
+  background:var(--color-surface); border:1px solid var(--fa-line); border-radius:16px;
+  min-width:0; font-size:13px; line-height:1.5;
+}
+.cup-fa-teams .fa-forecast { padding:14px 16px; background:var(--fa-tint); border-color:transparent; }
+.fa-forecast h3, .fa-line, .fa-identity {
+  display:flex; align-items:center; justify-content:space-between; gap:4px 10px; flex-wrap:wrap;
+}
+.fa-forecast h3 { margin:0; font-size:16px; font-weight:750; }
+.fa-forecast strong { color:var(--fa-blue); font-size:26px; line-height:1.2; letter-spacing:-.04em; }
+.fa-forecast p { margin:5px 0; color:var(--color-text-dark); }
+.fa-forecast summary { font-weight:650; color:var(--fa-blue); cursor:pointer; }
+.cup-fa-teams .fa-club > summary {
+  display:block; padding:14px 16px; border-radius:inherit; list-style:none; cursor:pointer;
+  scroll-margin-top:85px;
+}
+.fa-club > summary::-webkit-details-marker { display:none; }
+.fa-club > summary:focus-visible, .fa-forecast summary:focus-visible { outline:2px solid var(--fa-blue); outline-offset:2px; }
+.fa-club[open] { border-color:var(--fa-blue); }
+.fa-identity { flex-wrap:nowrap; margin-bottom:10px; font-size:15px; }
+.fa-identity .cup-rq-team { flex-direction:row; gap:10px; text-align:left; padding:0; background:transparent; }
+.fa-identity .cup-rq-team.has-rank .cup-rq-rank { position:static; }
+.fa-identity .cup-rq-tname { align-items:flex-start; font-size:15px; }
+.fa-identity .cup-rq-tname small { font-weight:500; }
+.fa-chevron {
+  width:8px; height:8px; flex:none; margin:0 4px 4px 0;
+  border:solid var(--color-text-muted); border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+.fa-club[open] .fa-chevron { transform:rotate(225deg); margin-bottom:-4px; }
+.fa-line { font-weight:650; }
+.fa-chance { color:var(--fa-blue); padding:3px 9px; border-radius:8px; background:var(--fa-tint); font-weight:750; }
+.fa-record { margin-top:4px; font-weight:500; color:var(--color-text-dark); }
+.fa-comparison { margin:0 16px; padding:12px 0; border-top:1px solid var(--fa-line); line-height:1.8; }
+.fa-comparison table { margin:9px 0; table-layout:fixed; background:var(--fa-tint); border-radius:10px; }
+.fa-comparison :is(td,th) { padding:6px 3px; text-align:center; font-size:13px; }
+.fa-comparison b { color:var(--fa-blue); }
+.fa-comparison small { color:var(--color-text-muted); font-size:12px; }

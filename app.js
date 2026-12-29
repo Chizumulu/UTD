@@ -2129,9 +2129,13 @@
       const record = r.n ? tr(r.n+'경기 · '+r.w+'승 '+r.d+'무 '+r.l+'패',r.n+' played · W/D/L '+[r.w,r.d,r.l].join('/')) : '';
       const goals = r.goals ? tr('득점 '+r.gf+' · 실점 '+r.ga+' · 득실 ','GF '+r.gf+' · GA '+r.ga+' · GD ')+(r.gd>0?'+':'')+r.gd : tr('득실 미확인','Goals unavailable');
       const labels = ko ? ['승률','경기당 득점','경기당 실점'] : ['Win rate','Goals / game','Against / game'];
-      return '<details style="min-width:0;align-self:start"><summary style="cursor:pointer;list-style-position:inside;font-size:13px">'+
-        card+'<span style="display:block;padding:6px 4px">'+summary+' · <b>'+ (t.mine ? tr('치유 기록', 'Our record') : tr('치유 승 ','CU win ')+pct(p.win))+'</b></span></summary>'+
-        '<div style="padding:6px;font-size:13px;line-height:1.8;font-variant-numeric:tabular-nums">'+record+'<br>'+goals+
+      const diff = r.goals ? tr('득실 ', 'GD ')+(r.gd>0?'+':'')+r.gd : tr('득실 미확인','GD —');
+      return '<details class="fa-club"><summary>'+
+        '<span class="fa-identity">'+card+'<span class="fa-chevron" aria-hidden="true"></span></span>'+
+        '<span class="fa-line"><span>'+summary+'</span><b class="fa-chance">'+
+          (t.mine ? tr('치유 기록', 'Our record') : tr('치유 승 ','CU win ')+pct(p.win))+'</b></span>'+
+        (r.n ? '<span class="fa-line fa-record"><span>'+record+'</span><span>'+diff+'</span></span>' : '')+
+        '</summary><div class="fa-comparison">'+goals+
         '<br>'+tr('최근 5경기 ','Last five ')+form+
         '<table style="width:100%;font-size:inherit;text-align:right"><thead><tr><th>'+tr('리그','League')+'</th><th>'+tr('치유','CU')+'</th>'+(t.mine?'':'<th>'+tr('상대','Rival')+'</th>')+'</tr></thead><tbody>'+
         labels.map((label,i)=>'<tr><th>'+label+'</th><td>'+self[i]+'</td>'+(t.mine?'':'<td>'+other[i]+'</td>')+'</tr>').join('')+'</tbody></table>'+
@@ -2145,10 +2149,10 @@
     const scenarios = candidates.map(t=>base+unseeded*odds(t).advance);
     const overall = scenarios.length ? (scenarios[0]+scenarios[1])/2 : base;
     const show = !field.drawn && field.seeds===8 && field.total===32 && [0,1].includes(field.pending);
-    const header = '<section class="cup-info cup-rq">'+
-      (show ? '<h3 class="cup-round-title">'+tr('치유 16강 진출 예상','CU to the last 16')+' · '+pct(overall)+'</h3>' : '')+
-      '<p>'+tr('팀을 눌러 리그 기록과 치유 전력을 비교하세요. 승리는 90분 기준, 진출은 승부차기 포함이에요.','Select a club to compare league records. Wins cover 90 minutes, advancement includes penalties.')+'</p>'+
-      '<details><summary style="cursor:pointer">'+tr('예측 가정과 기록 기준','Model and data notes')+'</summary><p>'+
+    const header = '<section class="fa-forecast">'+
+      (show ? '<h3>'+tr('치유 16강 진출 예상','CU to the last 16')+'<strong>'+pct(overall)+'</strong></h3>' : '')+
+      '<p>'+tr('승리는 90분 기준, 진출은 승부차기 포함이에요.','Wins cover 90 minutes. Advancement includes penalties.')+'</p>'+
+      '<details><summary>'+tr('예측 가정과 기록 기준','Model and data notes')+'</summary><p>'+
       tr('참고용 추정치로 실제 결과로 검증되지 않았어요. 중립 경기에서 총 2.4골, 승부차기 50%를 가정해요. 경기당 승점에서 1.35를 뺀 값과 경기당 득실차의 평균에 경기 수/(경기 수+8)을 곱해요. 디비전마다 0.55를 보정한 전력 차를 로지스틱 함수로 득점 비중으로 바꾸고 포아송 분포로 계산해요. 지구 리그는 4부로 가정하고 누락된 전력 요소는 0으로 둬요.',
       'Illustrative, unvalidated neutral model. Average points per game minus 1.35 and goal difference per game, scaled by games/(games+8). Add 0.55 per tier to the rating gap, apply logistic shares of 2.4 Poisson goals. Shootouts 50/50. District treated as tier 4, missing components zero.')+
       (show ? tr(' 전년도 방식 가정 시 시드별 1/24, 비시드별 16/24/23로 가중해요.',' Assumed draw weights per seed 1/24, per non-seed 16/24/23.') : '')+
@@ -2424,8 +2428,9 @@
         '<div class="cup-rq-grid">' + list.map(function (e) {
           const sub = ko ? e.subKo : e.subEn;
           const lg = e.logo || cupLogoSrc(e.en);
-          const card = '<div class="cup-rq-team' + (Number.isInteger(e.rank) ? ' has-rank' : '') + '">' + cupRankBadge(e.rank, ko, lgKo, lgEn) + (lg ? '<img src="' + cupEsc(lg) + '" alt="">' : blankCrestSlot(e.en, 'cup-rq-ph') || '<span class="cup-rq-ph" aria-hidden="true"></span>') +
-            '<span class="cup-rq-tname">' + cupEsc(ko ? (e.ko || e.en) : e.en) + (sub ? '<small>' + cupEsc(sub) + '</small>' : '') + '</span></div>';
+          const tag = comparison ? 'span' : 'div';
+          const card = '<' + tag + ' class="cup-rq-team' + (Number.isInteger(e.rank) ? ' has-rank' : '') + '">' + cupRankBadge(e.rank, ko, lgKo, lgEn) + (lg ? '<img src="' + cupEsc(lg) + '" alt="">' : blankCrestSlot(e.en, 'cup-rq-ph') || '<span class="cup-rq-ph" aria-hidden="true"></span>') +
+            '<span class="cup-rq-tname">' + cupEsc(ko ? (e.ko || e.en) : e.en) + (sub ? '<small>' + cupEsc(sub) + '</small>' : '') + '</span></' + tag + '>';
           return comparison ? comparison.details(e, card) : card;
         }).join('') + '</div>' +
         (asOf ? '<p class="cup-rq-note">' + (ko ? '순위는 ' + cupEsc(lgKo || '리그') + ' 기준이에요 (' + cupEsc(asOf.replace(/-/g, '.')) + ' 현재).' : 'Ranks are from the ' + cupEsc(lgEn || 'league') + ' (as of ' + cupEsc(asOf) + ').') + '</p>' : '') + '</section>';
