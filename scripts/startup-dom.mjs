@@ -69,6 +69,23 @@ export function avoidUnchangedDomWrites(app) {
   });
 }
 
+// The official collector walks the season twice and sorts completed fixtures.
+// rankByTiebreakers reads that list only for teams tied on all three base keys.
+// Never cache results or skip the collector for non-numeric/uncertain rows.
+export function skipUnneededTiebreakFixtures(app) {
+  return inFunction(app,'getRankedTeams',s=>replaceOnce(s,
+    'return rankByTiebreakers(processedData, getLeagueMatchesForTiebreak(), {',
+    `const rankKeys = new Set();
+    const needsHeadToHead = processedData.some(team => {
+      if (![team.pts, team.gd, team.goalsFor].every(Number.isFinite)) return true;
+      const key = JSON.stringify([team.pts, team.gd, team.goalsFor]);
+      if (rankKeys.has(key)) return true;
+      rankKeys.add(key);
+      return false;
+    });
+    return rankByTiebreakers(processedData, needsHeadToHead ? getLeagueMatchesForTiebreak() : [], {`));
+}
+
 export function optimizeStartupDom(app) {
-  return avoidUnchangedDomWrites(reduceImageFallbackScan(reuseLocalRanking(avoidEarlyPreviewMove(reuseEarlyCupMarkup(app)))));
+  return skipUnneededTiebreakFixtures(avoidUnchangedDomWrites(reduceImageFallbackScan(reuseLocalRanking(avoidEarlyPreviewMove(reuseEarlyCupMarkup(app))))));
 }
