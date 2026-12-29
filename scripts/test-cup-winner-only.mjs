@@ -274,3 +274,64 @@ console.log('Cup display-only localization, time defaults, confirmed values and 
  }
  assert.ok(app.includes("if (scope === 'total') ctx.extraSections = { scoring: renderClubTrackerCard('total') };"));
  console.log('Total 10-10 club tracker: combined goals/assists, former player keys, both locales, league pace retained');
+
+// National draw · FAM 29 Dec. Exercise every official match number in both locales.
+const faNational = vm.runInContext('resolveFaNationalDraw',ctx);
+assert.deepEqual(structuredClone(fa.nationalSeeds), snapshot.nationalSeeds);
+assert.deepEqual(structuredClone(fa.easternPlayoff), snapshot.easternPlayoff);
+assert.deepEqual(fa.nationalSeeds.map(s=>s.team).join('|'),
+ 'Nyasa Big Bullets FC|Silver Strikers FC|Mighty Wanderers FC|Blue Eagles FC|Ekhaya FC|Mitundu Baptist FC|Chitipa United FC|Masters FC');
+for(const ko of [true,false]){
+ const api=vm.runInNewContext(
+  appSlice('  function cupMyVenueType(', '  function upcomingHaInfo(')+
+  appSlice('  function chitekoConfirmedCupSide(', '  function classifyChitekoCupMatches(')+
+  appSlice('  function cupRegionalQualifierName(', '  function cupKstLabel(')+
+  appSlice('  function cupBracketTeamTiers(', '  function setCupTab(')+
+  appSlice('  function faClubBase(', '  function cupClubRecord(')+
+  appSlice('  function cupBracketScore(', '  function cupBracketTeamHtml(')+
+  '\n({field:c=>faNationalField(c,cupBracketTeamTiers(c)),path:f=>faPathHtml(f,isKorean),draw:faDrawMatches,compare:f=>faLeagueComparison(f,isKorean),venue:cupMyVenueType,bracket:cupBracketHtml})',
+  {isKorean:ko, cupWinnerSide:winner, isMyTeamName:n=>n===mine, cupEsc:String,
+   cupBracketTeamHtml:(_t,n)=>n||'TBD',cupDivisionTwoTeams:c=>c.divisionTwo});
+ const f=api.field(fa);
+ assert.equal(f.clubs.length+f.pending,32);
+ assert.equal(f.clubs.filter(t=>t.seed).length,8);
+ assert.equal(f.mine.seed,undefined);
+ if (!f.drawn && f.pending===1) {
+  assert.equal(f.odds.first,'56.52%');
+  assert.equal(f.odds.seed,'33.33%');
+  assert.equal(f.odds.other,'23.19%');
+  assert.equal(f.candidates.map(t=>t.tier).join(','),'3,3');
+  assert.match(api.compare(f).pending,ko?/나미캉고 미션/:/Namikango Mission/);
+  assert.match(api.path(f),ko?/포트 2/:/Pot 2/);
+  assert.ok(Math.abs(f.odds.perSeed*8+f.odds.perOther*23-1)<1e-10);
+ }
+ const mock=matches=>faNational({...fa,rounds:[...fa.rounds.filter(r=>!fa.bracket.some(b=>b.labelKo===r.labelKo)),{labelKo:'32강',matches}]});
+ for(let n=1;n<=16;n++){
+  const data=mock([{matchNo:17-n,home:'Blue Eagles',away:'Silver FC'},{matchNo:n,home:mine,away:'Ntaja United'}]);
+  const preview=api.field(data);
+  assert.equal(preview.odds,null);
+  const match=preview.draw.first[n-1], other=preview.draw.first[16-n];
+  assert.equal(match.faHostKnown,true);
+  assert.equal(other.faHostKnown,false);
+  assert.equal(api.venue(true,match,true),'home');
+  assert.equal(api.venue(true,other,false),'unknown');
+  assert.ok(api.path(preview).includes(ko?(n>8?'진출 시 홈':'진출 시 원정'):(n>8?'If through · Home':'If through · Away')));
+  assert.ok(api.bracket(data,new Map(),preview).includes('fa-redraw'));
+  Object.assign(match,{homeScore:1,awayScore:1,pso:'5:4'});
+  Object.assign(other,{homeScore:2,awayScore:0,status:'live'});
+  const r=api.draw(data).last16[Math.min(n,17-n)-1];
+  assert.equal(r[n>8?'home':'away'],mine);
+  assert.match(r[n>8?'away':'home'],/Winner of match/);
+  assert.equal(data.rounds.some(r=>r.labelKo==='16강'),false);
+ }
+ const seed=mock([{matchNo:8,home:'FCB Nyasa Big Bullets',away:mine,haConfirmed:true}]).rounds.at(-1).matches[0];
+ assert.equal(api.venue(true,seed,false),'away');
+ assert.equal(api.venue(true,{...seed,venueType:'neutral'},false),'neutral');
+ const partial=mock([{matchNo:7,home:mine,away:'Ntaja Rangers / Namikango Mission winner'}]);
+ assert.equal(api.field(partial).drawn,true);
+ assert.ok(api.path(api.field(partial)).includes(ko?'나미캉고 미션':'Namikango Mission'));
+ const resolved=faNational({...partial,confirmedQualifiers:partial.confirmedQualifiers.concat(fa.easternPlayoff[1])});
+ assert.equal(resolved.rounds.at(-1).matches[0].away,'Namikango Mission');
+ assert.equal(api.field(resolved).candidates.length,0);
+}
+console.log('FA national draw, hosts, advancement, placeholder and news separation passed');

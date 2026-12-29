@@ -61,6 +61,25 @@ async function checkFaCards(profile){
   await checkWidth();
   await summary.press('Enter');
   assert.equal(await first.locator('table').isVisible(),false);
+  const panel=p.locator('.cup-fa-teams');
+  const countPot=async n=>{
+    await panel.locator('[data-fa-filter="'+n+'"]').click();
+    const visible=panel.locator('.cup-rq:not(.fa-east) .fa-club:visible');
+    const slots=await panel.locator('.fa-east:visible').count();
+    if(n) assert.equal(await panel.locator('.fa-club[data-fa-pot="'+(3-n)+'"]:visible').count(),0);
+    assert.equal(await visible.count()+slots,n===1?8:n===2?24:32);
+    assert.equal(await panel.locator('.fa-pot-badge:visible').count(),n===1?0:1);
+    await checkWidth();
+  };
+  await countPot(1);
+  await countPot(2);
+  await countPot(0);
+  await p.locator('[data-cup-tab="bracket"]').click();
+  const path=p.locator('.fa-path');
+  await path.waitFor({state:'visible'});
+  assert.ok(await path.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.equal(await p.locator('.cup-seeds .fa-pairs span').count(),8);
+  await p.screenshot({path:join(out,name+'-fa-path.png')});
   assert.deepEqual(faults,[]);
   console.log('FA cards PASS',name,columns,await p.locator('.fa-club').count());
  }finally{await ctx.close();}

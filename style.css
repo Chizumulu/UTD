@@ -24182,3 +24182,32 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
 .fa-comparison :is(td,th) { padding:6px 3px; text-align:center; font-size:13px; }
 .fa-comparison b { color:var(--fa-blue); }
 .fa-comparison small { color:var(--color-text-muted); font-size:12px; }
+
+/* Presidential FA Cup · national draw */
+.cup-fa-teams [hidden] { display:none !important; }
+.fa-filter { display:flex; gap:4px; padding:4px; margin:14px 0; background:rgba(var(--color-tint-rgb),.07); border-radius:14px; }
+.fa-filter button { flex:1; border:0; background:none; color:var(--color-text-secondary); border-radius:11px; font:inherit; font-size:14px; font-weight:700; padding:10px 2px; min-height:42px; cursor:pointer; }
+.fa-filter button[aria-pressed="true"] { color:var(--fa-blue); background:var(--color-surface); box-shadow:0 1px 4px rgba(0,0,0,.08); }
+.fa-filter button:focus-visible, .fa-ruling summary:focus-visible { outline:2px solid var(--fa-blue); }
+.fa-pot-badge { display:inline-block; padding:3px 7px; margin-top:3px; font-size:12px; font-weight:700; color:var(--fa-blue); background:var(--fa-tint); border-radius:7px; }
+.fa-east > b { font-size:15px; color:var(--color-text-darkest); }
+.fa-ruling { font-size:14px; line-height:1.6; margin:8px 0 12px; }
+.fa-ruling summary, .fa-ruling a { color:var(--fa-blue); font-weight:650; cursor:pointer; }
+.fa-path { margin:0 0 14px; padding:16px; border-radius:16px; background:rgba(var(--color-tint-rgb),.07); color:var(--color-text-darkest); overflow-wrap:anywhere; word-break:keep-all; }
+.fa-path h3 { font-size:17px; margin:0 0 12px; font-weight:800; }
+.fa-path dl { margin:0; display:grid; gap:9px; }
+.fa-path dl div { display:flex; align-items:baseline; gap:12px; font-size:14px; line-height:1.45; }
+.fa-path dt { flex:0 0 38px; color:var(--color-brand-text); font-weight:750; }
+.fa-path dd { margin:0; font-weight:550; }
+.fa-pairs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+.fa-pairs span { text-align:center; padding:7px 0; border-radius:8px; font-weight:700; background:rgba(var(--color-tint-rgb),.06); }
+.fa-match-no { display:flex; justify-content:space-between; gap:4px; font-size:12px; padding:6px 9px; color:var(--color-brand-text); background:rgba(var(--color-tint-rgb),.06); }
+.cup-fa-main .cup-br-team.is-tbd { height:auto; min-height:36px; }
+.cup-fa-main .cup-br-team.is-tbd .cup-br-name { white-space:normal; overflow-wrap:anywhere; }
+.cup-fa-main .cup-br-team.is-mine { color:var(--color-brand-text); background:rgba(var(--color-tint-rgb),.12); }
+.cup-fa-main .fa-redraw .cup-br-cell::after, .cup-fa-main .fa-redraw + .cup-br-col .cup-br-cell::before { display:none; }
+@media(max-width:500px) {
+  .fa-pairs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .fa-filter button { font-size:13px; }
+  .fa-path { padding:14px; }
+}
