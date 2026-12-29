@@ -31,7 +31,7 @@ export function renderEarlyHero(app){
  "    const hero = document.getElementById('nextMatchStrip');\n    const reuseEarlyHero = !!(earlyHero && !location.hash && earlyHero.lang === isKorean && hero === earlyHero.node && hero.firstElementChild === earlyHero.first && !hero.hasAttribute('aria-busy'));\n    earlyHero = null;\n    renderNextMatchStrip(reuseEarlyHero);\n    renderMainMiniTable();\n    renderHomeMatchCards();");
  const start='    el.innerHTML = `\n      <div class="nmh-eyebrow"><span class="lbl"';
  replace(start,start.replace('el.innerHTML = ','('+completeMatchStrip.toString()+')(el, '));
- const end='</div>`;\n\n    if (kit && !luviri) nmsCheckCrests(el, kit, nmx.oppEn);';
+ const end='</div>`;\n\n    if (!luviri) nmsCheckCrests(el, kit, nmx.oppEn, nmx.homeAway);';
  replace(end,end.replace(';',');'));
  // At EOF all app-level const/let dependencies have been initialized.
  return app+"\n// Early home hero: deep links retain the original startup path.\nif (document.readyState === 'loading' && !location.hash) {\n  const hero = document.getElementById('nextMatchStrip');\n  if (hero) {\n    try {\n      nmpDetachCard();\n      try { renderNextMatchStripInner(); } finally { nmpPlaceCard(); }\n      if (NMC_NARROW_MQ && NMC_NARROW_MQ.matches) {\n        renderCupHeroPanel();\n        nmcPlaceLiveBar();\n        renderPromoRaceStrip();\n      }\n      if (hero.firstElementChild && !hero.hasAttribute('aria-busy')) {\n        earlyHero = {node:hero, first:hero.firstElementChild, lang:isKorean};\n        if (typeof performance.mark === 'function') performance.mark('utd-hero-ready');\n      }\n    } catch (error) { console.warn('Early hero fallback:', error); }\n  }\n}\n";

@@ -28,12 +28,12 @@ export function initialMatch(data,app,parsed) {
     if (!match) throw Error('Initial match renderer changed: '+re);
     return match[0];
   };
-  const helpers=['getRankedTeams','isMyTeamName','getMyRankedTeam','nmsKitContrast','nmsRankTypographyHtml']
+  const helpers=['getRankedTeams','isMyTeamName','getMyRankedTeam','nmsKitContrast','nmsTeamKit','nmsRankTypographyHtml']
     .map(name=>extract(new RegExp('^  function '+name+'\\([\\s\\S]*?^  }$','m'))).join('\n');
   const crests=extract(/^const utdResponsiveCrestManifest = [\s\S]*?^}$/m);
   const ranks=extract(/^    const ranked = getRankedTeams\('all'\);\n    const oppIdx = ranked\.findIndex\(rt => rt.nameEn === nmx\.oppEn\);[\s\S]*?^    const myRankTxt = .*;$/m);
   const names=extract(/^    const oppNameFull = isKorean \? nmx\.oppKo[\s\S]*?^    const nmEscAttr = .*;$/m);
-  const teams=extract(/^    const kit = \(typeof getMatchKitColors === 'function'\)\n      \? \(getMatchKitColors\(nmx\.oppEn,[\s\S]*?^    const rightTeamHtml = .*;$/m);
+  const teams=extract(/^    const luviri = nmx\.oppEn === 'Luviri FC';[\s\S]*?^    const rightTeamHtml = .*;$/m);
   const days=extract(/^  const WEEKDAY_KO = .*;$/m);
   const code=[
     data,helpers,crests,days,

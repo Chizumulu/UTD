@@ -5332,7 +5332,7 @@
         panel = rgb.map(v => Math.floor(v * (1 - step / 100)));
       }
     }
-    return { background: '#' + panel.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(), foreground, darkText, corrected: panel !== rgb };
+    return { background: '#' + panel.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(), foreground, darkText, luminance: lum(panel), corrected: panel !== rgb };
   }
 
   // Home card only. Compare rendered panel colours with opaque crest pixels.
@@ -5352,7 +5352,7 @@
     if (score >= 0.5) return current;
     for (const hex of [alternate, '#FFFFFF', '#111827']) {
       const panel = nmsKitContrast(hex);
-      if (!panel || kitColorDistance(panel.background, nmsKitContrast(other).background) < KIT_SIMILAR_DISTANCE) continue;
+      if (!panel || (other && kitColorDistance(panel.background, nmsKitContrast(other).background) < KIT_SIMILAR_DISTANCE)) continue;
       const next = coverage(hex);
       if (next > score) { best = hex; score = next; }
       if (score >= 0.5) break;
@@ -5360,15 +5360,32 @@
     return best;
   }
 
-  function nmsCheckCrests(el, kit, opponent) {
+  // Compare the final text-adjusted panels, including changes after the opponent crest loads.
+  function nmsTeamKit(side, opponentColor) {
+    const { home: blue, away: white } = MY_TEAM_KIT;
+    if (side !== 'A') return blue;
+    const other = nmsKitContrast(opponentColor).luminance;
+    const contrast = hex => {
+      const value = nmsKitContrast(hex).luminance;
+      return (Math.max(value, other) + 0.05) / (Math.min(value, other) + 0.05);
+    };
+    return contrast(white) >= contrast(blue) ? white : blue;
+  }
+
+  function nmsCheckCrests(el, kit, opponent, side) {
+    if (!kit) return;
     const palette = TEAM_COLORS[opponent];
-    const panels = { ...kit };
-    el.querySelectorAll('.nmh-team.nmh-kit img.nmh-crest').forEach(img => {
+    const alternate = palette && (kit.opp === palette.main ? palette.sub : palette.main);
+    const paint = (team, hex) => {
+      if (!team) return;
+      const panel = nmsKitContrast(hex);
+      team.style.setProperty('--tc', panel.background);
+      team.style.setProperty('--nmh-kit-fg', panel.foreground);
+      team.classList.toggle('nmh-kit-light', panel.darkText);
+      team.classList.toggle('nmh-kit-white', panel.background === '#FFFFFF');
+    };
+    el.querySelectorAll('.nmh-team.nmh-kit img.opp-logo').forEach(img => {
       const team = img.closest('.nmh-team');
-      const mine = team.classList.contains('nmh-team-mine');
-      const side = mine ? 'mine' : 'opp';
-      const colors = mine ? { main: MY_TEAM_KIT.home, sub: MY_TEAM_KIT.away } : palette;
-      const alternate = colors && (kit[side] === colors.main ? colors.sub : colors.main);
       const check = () => {
         if (!el.contains(img) || !img.naturalWidth) return;
         const canvas = document.createElement('canvas');
@@ -5380,14 +5397,10 @@
           ctx.drawImage(img, 0, 0, 32, 32);
           pixels = ctx.getImageData(0, 0, 32, 32).data;
         } catch { return; } // Keep the original kit for unreadable images.
-        const hex = nmsCrestPanel(pixels, kit[side], alternate, panels[mine ? 'opp' : 'mine']);
-        if (hex === kit[side]) return;
-        panels[side] = hex;
-        const panel = nmsKitContrast(hex);
-        team.style.setProperty('--tc', panel.background);
-        team.style.setProperty('--nmh-kit-fg', panel.foreground);
-        team.classList.toggle('nmh-kit-light', panel.darkText);
-        team.classList.toggle('nmh-kit-white', panel.background === '#FFFFFF');
+        const hex = nmsCrestPanel(pixels, kit.opp, alternate, side === 'A' ? null : kit.mine);
+        if (hex === kit.opp) return;
+        paint(team, hex);
+        if (side === 'A') paint(el.querySelector('.nmh-team-mine'), nmsTeamKit(side, hex));
       };
       if (img.complete) check();
       else img.addEventListener('load', check, { once: true });
@@ -5517,15 +5530,13 @@
     el.classList.toggle('nms-matchday', daysLeft === 0);
 
     // 홈이면 우리 팀이 왼쪽, 원정이면 우리 팀이 오른쪽에 오도록 팀 블록의 순서를 바꿉니다.
-    // 팀 색상: 치주물루는 홈=파랑/원정=흰색, 상대는 로고 대표색(우리와 비슷하면 보조색). 컵 상대의 색 정보가 없으면 흰색으로 표시합니다.
-    // 컵은 중립 구장에서도 치주물루 홈 유니폼색을 사용합니다. 팀 순서와 장소 구분은 변경하지 않습니다.
-    const kit = (typeof getMatchKitColors === 'function')
-      ? (getMatchKitColors(nmx.oppEn, isCupNext ? 'H' : nmx.homeAway) ||
-        (isCupNext ? { mine: MY_TEAM_KIT.home, opp: '#FFFFFF' } : null))
-      : null;
-    // Approved Luviri pairing, independent of home/away order.
+    // Only this card adapts the away colour. Keep the opponent's primary colour on their home ground.
     const luviri = nmx.oppEn === 'Luviri FC';
-    if (kit && luviri) Object.assign(kit, { opp: '#FDE8E8', mine: '#073B91' });
+    const hasPalette = typeof getMatchKitColors === 'function' && typeof TEAM_COLORS !== 'undefined' && typeof MY_TEAM_KIT !== 'undefined';
+    const opp = !hasPalette ? null : luviri ? '#FDE8E8' : (nmx.homeAway === 'A'
+      ? TEAM_COLORS[nmx.oppEn]?.main
+      : getMatchKitColors(nmx.oppEn, 'H')?.opp) || '#FFFFFF';
+    const kit = opp ? { mine: nmsTeamKit(nmx.homeAway, opp), opp } : null;
     const kitAttr = (hex) => {
       const colors = nmsKitContrast(hex);
       return colors ? ` style="--tc:${colors.background};--nmh-kit-fg:${colors.foreground}"` : '';
@@ -5586,7 +5597,7 @@
         </span>
       </div>`;
 
-    if (kit && !luviri) nmsCheckCrests(el, kit, nmx.oppEn);
+    if (!luviri) nmsCheckCrests(el, kit, nmx.oppEn, nmx.homeAway);
     const liveBar = document.getElementById('nextMatchLiveBar');
     if (liveBar) {
       const kickoffMs = kickoffUTCMillis(nmx.kickoffDate, nmx.kickoffTime);
