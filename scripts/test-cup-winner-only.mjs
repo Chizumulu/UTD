@@ -61,9 +61,17 @@ assert.deepEqual(Array.from(quarters,m=>[m.home,m.away]),[
  ['Songwe Border United FC','Chibavi Real Stars FC'],
  ['Chizumulu United FC','Karonga Pirates FC']
 ]);
-for(const schedule of [fa.scheduleKo,fa.scheduleEn]){
+const snapshot=JSON.parse(readFileSync('automation/cup-sync/cup-snapshot.json','utf8'));
+for(const [key,date,label] of [
+ ['scheduleKo','12/30 17:30 KST','32강 대진 추첨'],
+ ['scheduleEn','30 Dec 17:30 KST','Round of 32 draw']
+]){
+ const schedule=fa[key];
  assert.equal(schedule[2][2].end,quarters[3].date);
- assert.equal(schedule[3][2].end,'2026-12-29');
+ assert.equal(schedule[3][0],date);
+ assert.equal(schedule[3][1],label);
+ assert.equal(schedule[3][2].end,'2026-12-30');
+ assert.deepEqual(snapshot[key][3],structuredClone(schedule[3]));
 }
 assert.deepEqual(Array.from(quarters,m=>[m.venueEn,m.venueKo]),[0,0,1,1].map(i=>i?['Rumphi Stadium','룸피 스타디움']:['Mzuzu Stadium','음주주 스타디움']));
 assert.equal(quarters[3].venueType,'neutral');
@@ -77,7 +85,7 @@ for(const match of [quarters[1],quarters[3]]){
   assert.ok(winner(match),'A posted regional result must resolve a winner');
  }
 }
-const snapshotFixture=JSON.parse(readFileSync('automation/cup-sync/cup-snapshot.json','utf8')).rounds.flatMap(r=>r.matches).find(m=>m.id==='north-r2-4');
+const snapshotFixture=snapshot.rounds.flatMap(r=>r.matches).find(m=>m.id==='north-r2-4');
 assert.equal(snapshotFixture.date,quarters[3].date);
 assert.equal(snapshotFixture.time,quarters[3].time);
 assert.equal(new Date(quarters[3].date+'T'+quarters[3].time+':00+02:00').toISOString(),'2026-12-28T10:00:00.000Z');
