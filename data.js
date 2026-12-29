@@ -7414,9 +7414,51 @@ function resolveCupPlayoffWinners(cup) {
   return { ...cup, rounds };
 }
 
+// Attach national draw metadata to real fixtures only. Never publish projected
+// round-of-16 games into the fixture, news, live or notification feeds.
+function resolveFaNationalDraw(cup) {
+  if (cup.id !== 'faCup2627' || !cup.nationalSeeds) return cup;
+  const stage = r => cup.bracket.findIndex(b => b.labelEn === r.labelEn || b.labelKo === r.labelKo);
+  if (!cup.rounds.some(r => stage(r) !== -1)) return cup;
+  const eastern = cup.confirmedQualifiers.find(t => cup.easternPlayoff.some(x => x.en === t.en));
+  const seeds = new Set(cup.nationalSeeds.map(s => s.team));
+  const clubs = [...cup.bracket[0].entrants, ...cup.confirmedQualifiers, ...cup.easternPlayoff];
+  const normal = name => String(name || '').replace(/\s+FC$/i, '').toLowerCase();
+  const names = new Map(clubs.map(t => [normal(t.en), t]));
+  for (const seed of cup.nationalSeeds) names.set(normal(seed.en || seed.team), { en:seed.team, ko:seed.ko || names.get(normal(seed.team))?.ko });
+  for (const [alias, key] of Object.entries(cup.drawAliases)) names.set(normal(alias), names.get(normal(key)));
+  const rounds = cup.rounds.map(r => {
+    const index = stage(r);
+    if (index < 0) return r;
+    const matches = r.matches.map((raw, i) => {
+      if (!raw) return raw;
+      const m = { ...raw, faStage: index, matchNo: Number(raw.matchNo ?? raw.matchNumber ?? (i + 1)) };
+      for (const side of ['home','away']) {
+        const name = raw[side];
+        const pending = name?.includes('/') && cup.easternPlayoff.every(t => name.includes(t.en));
+        const club = pending ? eastern : names.get(normal(name));
+        if (club) {
+          m[side] = club.en;
+          m[side+'Ko'] = club.ko || raw[side+'Ko'] || club.en;
+        } else if (pending) {
+          m[side] = cup.easternPlayoff.map(t => t.en).join(' / ') + ' winner';
+          m[side+'Ko'] = cup.easternPlayoff.map(t => t.ko).join(' / ') + ' 승자';
+        }
+      }
+      // Only non-seeded pairings get a host by draw order. For a separate
+      // draw the stored home side must be confirmed. Venue is independent.
+      const separate = index === 0 && (seeds.has(m.home) || seeds.has(m.away));
+      m.faHostKnown = index === 1 || (index === 0 && !separate) || m.haConfirmed === true;
+      return m;
+    });
+    return { ...r, matches };
+  });
+  return { ...cup, rounds };
+}
+
 function getCups() {
   return (typeof cupTournaments !== 'undefined' && Array.isArray(cupTournaments))
-    ? cupTournaments.filter(Boolean).map(resolveCupPlayoffWinners) : [];
+    ? cupTournaments.filter(Boolean).map(resolveCupPlayoffWinners).map(resolveFaNationalDraw) : [];
 }
 
 const cupTournaments = [
@@ -7466,20 +7508,29 @@ const cupTournaments = [
       { en: 'Ntaja United FC', ko: '은타자 유나이티드 FC', tier: 2, subKo: '동부 · 마칭가현 은타자', subEn: 'East · Ntaja, Machinga' },
       { en: 'Toleza Farm FC', ko: '톨레자 팜 FC', tier: 3, subKo: '동부 · 발라카현 톨레자', subEn: 'East · Toleza, Balaka' }
     ],
-    // Fixed 15-match standings in seed order. entrants.rank is a later league snapshot.
-    // https://www.maraviexpress.com/mighty-wanderers-most-crowd-pullers-in-fdh-bank-premiership-2026-first-round/
-    firstHalfSeeds: [
-      { team: 'Blue Eagles FC', points: 31 },
-      { team: 'Nyasa Big Bullets FC', points: 30 },
-      { team: 'Mighty Wanderers FC', points: 29 },
-      { team: 'Silver Strikers FC', points: 29 },
-      { team: 'Masters FC', points: 22 },
-      { team: 'Moyale Barracks FC', points: 21 },
-      { team: 'Chitipa United FC', points: 21 },
-      { team: 'Mitundu Baptist FC', ko: '루아나르 미툰두', en: 'LUANAR Mitundu', points: 20 }
+    // FAM national draw, 29 Dec 2026. Keep existing club keys for crests, results and forecasts.
+    // https://fam.mw/presidential-fa-cup-national-draw-set-for-wednesday/
+    nationalSeeds: [
+      { team: 'Nyasa Big Bullets FC', en: 'FCB Nyasa Big Bullets' },
+      { team: 'Silver Strikers FC', en: 'Silver Strikers' },
+      { team: 'Mighty Wanderers FC', en: 'Mighty Wanderers' },
+      { team: 'Blue Eagles FC', en: 'Blue Eagles' },
+      { team: 'Ekhaya FC' },
+      { team: 'Mitundu Baptist FC', ko: '루아나르 미툰두', en: 'LUANAR Mitundu' },
+      { team: 'Chitipa United FC', en: 'Chitipa United' },
+      { team: 'Masters FC', ko: '마스터스 유나이티드', en: 'Masters United' }
+    ],
+    drawAliases: {
+      'Civil Service United': 'CIVO United FC', 'Goshen City Dedza Dynamos': 'Dedza Dynamos FC',
+      'Moyale FC': 'Moyale Barracks FC', 'Soccer Saints': 'Dedza Soccer Saints FC', 'Rutland FC': 'Rutrand FC'
+    },
+    // One Pot 2 entry. On confirmation add only the winner to confirmedQualifiers.
+    easternPlayoff: [
+      { en: 'Ntaja Rangers', ko: '은타자 레인저스', tier: 3, subKo: '동부' },
+      { en: 'Namikango Mission', ko: '나미캉고 미션', tier: 3, subKo: '동부' }
     ],
     year: 2026,
-    updatedAt: '2026-12-08', // 마지막으로 내용을 고친 날(YYYY-MM-DD). 이 날부터 7일이 안 지났으면 컵 탭에 반짝이는 NEW 뱃지가 떠요. 컵을 업데이트할 때 이 날짜만 새로 고치세요.
+    updatedAt: '2026-12-30', // 마지막으로 내용을 고친 날(YYYY-MM-DD). 이 날부터 7일이 안 지났으면 컵 탭에 반짝이는 NEW 뱃지가 떠요. 컵을 업데이트할 때 이 날짜만 새로 고치세요.
     nameKo: '26/27 대통령배 FA컵',
     nameEn: '26/27 Presidential FA Cup',
     organizerKo: 'FAM', organizerEn: 'FAM',
@@ -7495,12 +7546,12 @@ const cupTournaments = [
     detailsKo: [
       ['대회 취지', '말라위 대통령과 말라위축구협회(FAM)가 주최하고 스포츠부와 FAM이 주관하는 첫 대회예요. 지역 구단에 전국 무대에서 뛸 기회를 주고 유망주를 발굴하기 위해 시작했어요.'],
       ['지역 플레이오프', '2~4부 구단과 지역 대회 우승팀이 단판으로 진출권을 다퉈요. 치주물루가 속한 북부를 비롯해 중부·남부·동부에서 4팀씩 총 16팀이 본선에 올라요.'],
-      ['32강 추첨과 본선', '1부 16팀 중 리그 전반기 종료 시점 상위 8팀만 32강 추첨에서 시드를 받아요. 본선도 단판 승부예요. 32강부터 다섯 경기를 연달아 이기면 우승해요.']
+      ['32강 추첨과 본선', '12월 27일 1부 상위 8팀이 시드를 받아요. 32강 경기 번호에 따라 16강 대진과 홈팀이 정해지고, 8강과 4강은 16강 종료 후 별도로 추첨해요.']
     ],
     detailsEn: [
       ['Why the cup began', 'The President of Malawi and the Football Association of Malawi (FAM) host this inaugural cup. The Ministry of Sports and FAM organise it to give local clubs a national stage and help young players get noticed.'],
       ['Regional play-offs', 'Clubs from tiers 2–4 and district champions play knockout ties. The North, Centre, South and East each send four clubs to the national draw, for 16 places in all. Chizumulu compete in the North.'],
-      ['National draw and knockout rounds', 'All 16 Premiership clubs enter the round of 32. Only the top eight at the halfway point of the league season are seeded. Five straight knockout wins from the round of 32 secure the cup.']
+      ['National draw and knockout rounds', 'The top eight on 27 December are seeded. Round of 32 match numbers determine the last 16 pairings and hosts. A new draw follows the round of 16 for the quarter-finals and semi-finals.']
     ],
     // 값 형식: 문자열 | 문자열 배열(줄바꿈) | { tag, name, sub, meta, badge } 목록(등급·단계 표시) | { note } 작은 주석 | { teams: [영문팀명…] } 로고 칩
     infoKo: [
@@ -7519,7 +7570,7 @@ const cupTournaments = [
         { tag: '본선', name: '32강부터 결승까지 토너먼트' },
         { tag: '예선 통과', name: '북부·중부·남부·동부 4개 권역에서 각 4팀, 총 16팀이 본선 진출' },
         { tag: '직행', name: '1부 16팀은 지역 예선 없이 32강에 진출해요.' },
-        { tag: '시드', name: '1부 전반기 15경기를 마친 시점의 1~8위가 시드를 받아요.', sub: '대진표 탭에서 8팀 명단과 추첨 예시를 볼 수 있어요.' }
+        { tag: '시드', name: '2026년 12월 27일 1부 1~8위가 포트 1에 들어가요.', sub: '나머지 1부 8팀과 지역 예선 통과 16팀은 포트 2에 들어가요.' }
       ]],
       ['본선 상금', [
         { tag: '우승', name: '우승팀', meta: 'K150M', hl: true },
@@ -7565,7 +7616,7 @@ const cupTournaments = [
         { tag: 'Knockout', name: 'Round of 32 to the final' },
         { tag: 'Qualifiers', name: '4 teams from each of the Northern, Central, Southern and Eastern regions (16 in total) reach the national round' },
         { tag: 'Direct', name: 'All 16 Premiership clubs enter the round of 32 automatically.' },
-        { tag: 'Seeded', name: 'The top eight after 15 Premiership matches receive seeds.', sub: 'See the Bracket tab for the eight clubs and a draw example.' }
+        { tag: 'Seeded', name: 'The top eight Premiership clubs on 27 December 2026 enter Pot 1.', sub: 'Pot 2 contains the remaining eight Premiership clubs and 16 regional qualifiers.' }
       ]],
       ['Prize money', [
         { tag: 'Winner', name: 'Champions', meta: 'K150M', hl: true },
@@ -7627,7 +7678,7 @@ const cupTournaments = [
     bracket: [
       { labelKo: '32강', labelEn: 'Round of 32', count: 16, dateKo: '1/10–11 · 1/24–25', dateEn: '10–11 · 24–25 Jan',
       // 1부(슈퍼 리그 오브 말라위) 자동 진출 16팀. 명단 순서는 대진 위치와 무관하며, 대진에는 rounds의 실제 경기만 사용합니다.
-      entrantsAsOf: '2026-11-26', // entrants 의 rank = 슈퍼 리그 순위 (이 날짜 기준, 경기가 진행되면 rank 숫자만 고치세요). 시드 기준은 firstHalfSeeds를 따릅니다.
+      entrantsAsOf: '2026-11-26', // entrants 의 rank = 슈퍼 리그 순위 (이 날짜 기준, 경기가 진행되면 rank 숫자만 고치세요). 시드 기준은 nationalSeeds를 따릅니다.
       entrants: [
         { en: 'Nyasa Big Bullets FC', ko: '냐샤 빅 불리츠 FC', rank: 1 },
         { en: 'Mighty Wanderers FC', ko: '마이티 원더러스 FC', rank: 2 },
@@ -7700,7 +7751,9 @@ const cupTournaments = [
         ] }
       ] }
     ],
-    // 북부 지역 대진: 2026-12-08 제공 FAM 일정표 기준 지역 1R 및 8강(지역 2R). 8강 구장은 TBA.
+    // National rounds use the bracket labels. Store matchNo (1–16) and draw order,
+    // or home first with haConfirmed:true after a separate home draw. No seeded host by default.
+    // A pending eastern entry uses 'Ntaja Rangers / Namikango Mission winner'.
     // awayWinnerOf는 원정 칸에 들어갈 이전 경기의 id입니다. 홈·원정 순서는 포스터의 좌우를 따르며 실제 홈·원정 확인은 별도로 표시합니다.
     rounds: [
       { labelKo: '플레이오프 1라운드', labelEn: 'Play-off 1', matches: [

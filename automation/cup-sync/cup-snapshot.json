@@ -161,44 +161,64 @@
       "subEn": "East · Toleza, Balaka"
     }
   ],
-  "firstHalfSeeds": [
-    {
-      "team": "Blue Eagles FC",
-      "points": 31
-    },
+  "nationalSeeds": [
     {
       "team": "Nyasa Big Bullets FC",
-      "points": 30
-    },
-    {
-      "team": "Mighty Wanderers FC",
-      "points": 29
+      "en": "FCB Nyasa Big Bullets"
     },
     {
       "team": "Silver Strikers FC",
-      "points": 29
+      "en": "Silver Strikers"
     },
     {
-      "team": "Masters FC",
-      "points": 22
+      "team": "Mighty Wanderers FC",
+      "en": "Mighty Wanderers"
     },
     {
-      "team": "Moyale Barracks FC",
-      "points": 21
+      "team": "Blue Eagles FC",
+      "en": "Blue Eagles"
     },
     {
-      "team": "Chitipa United FC",
-      "points": 21
+      "team": "Ekhaya FC"
     },
     {
       "team": "Mitundu Baptist FC",
       "ko": "루아나르 미툰두",
-      "en": "LUANAR Mitundu",
-      "points": 20
+      "en": "LUANAR Mitundu"
+    },
+    {
+      "team": "Chitipa United FC",
+      "en": "Chitipa United"
+    },
+    {
+      "team": "Masters FC",
+      "ko": "마스터스 유나이티드",
+      "en": "Masters United"
+    }
+  ],
+  "drawAliases": {
+    "Civil Service United": "CIVO United FC",
+    "Goshen City Dedza Dynamos": "Dedza Dynamos FC",
+    "Moyale FC": "Moyale Barracks FC",
+    "Soccer Saints": "Dedza Soccer Saints FC",
+    "Rutland FC": "Rutrand FC"
+  },
+  "easternPlayoff": [
+    {
+      "en": "Ntaja Rangers",
+      "ko": "은타자 레인저스",
+      "tier": 3,
+      "subKo": "동부"
+    },
+    {
+      "en": "Namikango Mission",
+      "ko": "나미캉고 미션",
+      "tier": 3,
+      "subKo": "동부"
     }
   ],
   "year": 2026,
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-30",
   "nameKo": "26/27 대통령배 FA컵",
   "nameEn": "26/27 Presidential FA Cup",
   "organizerKo": "FAM",
@@ -224,7 +244,7 @@
     ],
     [
       "32강 추첨과 본선",
-      "1부 16팀 중 리그 전반기 종료 시점 상위 8팀만 32강 추첨에서 시드를 받아요. 본선도 단판 승부예요. 32강부터 다섯 경기를 연달아 이기면 우승해요."
+      "12월 27일 1부 상위 8팀이 시드를 받아요. 32강 경기 번호에 따라 16강 대진과 홈팀이 정해지고, 8강과 4강은 16강 종료 후 별도로 추첨해요."
     ]
   ],
   "detailsEn": [
@@ -238,7 +258,7 @@
     ],
     [
       "National draw and knockout rounds",
-      "All 16 Premiership clubs enter the round of 32. Only the top eight at the halfway point of the league season are seeded. Five straight knockout wins from the round of 32 secure the cup."
+      "The top eight on 27 December are seeded. Round of 32 match numbers determine the last 16 pairings and hosts. A new draw follows the round of 16 for the quarter-finals and semi-finals."
     ]
   ],
   "infoKo": [
@@ -311,8 +331,8 @@
         },
         {
           "tag": "시드",
-          "name": "1부 전반기 15경기를 마친 시점의 1~8위가 시드를 받아요.",
-          "sub": "대진표 탭에서 8팀 명단과 추첨 예시를 볼 수 있어요."
+          "name": "2026년 12월 27일 1부 1~8위가 포트 1에 들어가요.",
+          "sub": "나머지 1부 8팀과 지역 예선 통과 16팀은 포트 2에 들어가요."
         }
       ]
     ],
@@ -495,8 +515,8 @@
         },
         {
           "tag": "Seeded",
-          "name": "The top eight after 15 Premiership matches receive seeds.",
-          "sub": "See the Bracket tab for the eight clubs and a draw example."
+          "name": "The top eight Premiership clubs on 27 December 2026 enter Pot 1.",
+          "sub": "Pot 2 contains the remaining eight Premiership clubs and 16 regional qualifiers."
         }
       ]
     ],

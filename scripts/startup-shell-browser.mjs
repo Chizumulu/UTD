@@ -61,6 +61,25 @@ async function checkFaCards(profile){
   await checkWidth();
   await summary.press('Enter');
   assert.equal(await first.locator('table').isVisible(),false);
+  const panel=p.locator('.cup-fa-teams');
+  const countPot=async n=>{
+    await panel.locator('[data-fa-filter="'+n+'"]').click();
+    const visible=panel.locator('.cup-rq:not(.fa-east) .fa-club:visible');
+    const slots=await panel.locator('.fa-east:visible').count();
+    if(n) assert.equal(await panel.locator('.fa-club[data-fa-pot="'+(3-n)+'"]:visible').count(),0);
+    assert.equal(await visible.count()+slots,n===1?8:n===2?24:32);
+    assert.equal(await panel.locator('.fa-pot-badge:visible').count(),n===1?0:1);
+    await checkWidth();
+  };
+  await countPot(1);
+  await countPot(2);
+  await countPot(0);
+  await p.locator('[data-cup-tab="bracket"]').click();
+  const path=p.locator('.fa-path');
+  await path.waitFor({state:'visible'});
+  assert.ok(await path.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.equal(await p.locator('.cup-seeds .fa-pairs span').count(),8);
+  await p.screenshot({path:join(out,name+'-fa-path.png')});
   assert.deepEqual(faults,[]);
   console.log('FA cards PASS',name,columns,await p.locator('.fa-club').count());
  }finally{await ctx.close();}
@@ -376,7 +395,26 @@ try{
      standings:leagueData, matches:collectPlayedMatches(), cups:getCups(),
      forecast:runMonteCarloSimulation(50,null,1229)
     }));
-    assert.deepEqual(await matchData(b.p),await matchData(a.p),'shipped match data changed');
+    const expected=await matchData(a.p);
+    const fa=expected.cups.find(c=>c.id==='faCup2627');
+    // FAM moved the cut-off from halfway to 27 December. Only the first
+    // comparison across that schema change uses the reviewed draw metadata.
+    // Keep all matches, entrants, schedules, league and forecast assertions.
+    if(fa?.firstHalfSeeds && !fa.nationalSeeds){
+     const draw=JSON.parse(readFileSync(new URL('../automation/cup-sync/cup-snapshot.json',import.meta.url),'utf8'));
+     assert.equal(draw.updatedAt,'2026-12-30');
+     assert.equal(draw.nationalSeeds.length,8);
+     assert.deepEqual(draw.easternPlayoff.map(t=>t.en),['Ntaja Rangers','Namikango Mission']);
+     delete fa.firstHalfSeeds;
+     for(const key of ['nationalSeeds','drawAliases','easternPlayoff','updatedAt'])fa[key]=draw[key];
+     for(const lang of ['Ko','En']){
+      fa['details'+lang][2][1]=draw['details'+lang][2][1];
+      const rule=draw['info'+lang][3][1][4];
+      assert.equal(rule.tag,lang==='Ko'?'시드':'Seeded');
+      fa['info'+lang][3][1][4]=rule;
+     }
+    }
+    assert.deepEqual(await matchData(b.p),expected,'shipped match data changed');
    }
    await comparePreview(a,b,profile);
    // A warm reload also starts with the single current shell and reaches the correct view.

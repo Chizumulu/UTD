@@ -46,7 +46,6 @@
     if (taps >= NEED_TAPS) { taps = 0; go(); }
   });
 })();
-
 // ===== 말라위 접속자에게 치체와어 버전 안내 팝업 =====
 // 판별: 외부 요청 없이 브라우저 정보만 사용 (개인정보 수집 없음)
 //   1) 기기 시간대가 Africa/Blantyre (말라위 전용 시간대)
@@ -78,9 +77,7 @@
     } catch (e) { return false; }
   }
   function remember() { try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {} }
-
   if (hasLangParam() || recentlyDismissed() || !isMalawi()) return;
-
   function show() {
     if (document.getElementById('nyPromptOverlay')) return;
     var css = document.createElement('style');
@@ -95,7 +92,6 @@
       '#nyPromptNo{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25)!important}' +
       '@keyframes nyFade{from{opacity:0}to{opacity:1}}';
     document.head.appendChild(css);
-
     var ov = document.createElement('div');
     ov.id = 'nyPromptOverlay';
     ov.setAttribute('role', 'dialog');
@@ -110,7 +106,6 @@
         '<button type="button" id="nyPromptNo">Ayi, zikomo / No, thanks</button>' +
       '</div>';
     document.body.appendChild(ov);
-
     function close() {
       remember();
       document.removeEventListener('keydown', onKey);
@@ -129,20 +124,16 @@
     });
     try { document.getElementById('nyPromptGo').focus(); } catch (e) {}
   }
-
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(show, 600); });
   else setTimeout(show, 600);
 })();
-
 (function () {
   // [A] 엔진 + [B] 기본 사전
   var q = '';
   try { q = (new URLSearchParams(location.search).get('lang') || '').toLowerCase(); } catch (e) {}
   if (q !== 'ny' && q !== 'chichewa') return;
-
   document.documentElement.setAttribute('lang', 'ny');
   window.IS_CHICHEWA = true;
-
   // 언어 버튼: 치체와어 화면에서는 "View in English" 로 보이고, 누르면 영문 버전(?lang=en)으로 이동합니다.
   // (영문 화면에서는 app.js 기본 동작대로 "한국어로 보기" 버튼이 그대로 나옵니다.)
   (function () {
@@ -160,7 +151,6 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchLabel);
     else watchLabel();
-
     // app.js의 toggleLang()(한/영 토글)이 실행되지 않도록 캡처 단계에서 가로채 영문 주소로 이동합니다.
     document.addEventListener('click', function (e) {
       var t = e.target;
@@ -174,7 +164,6 @@
       } catch (err) {}
     }, true);
   })();
-
   var DICT = {
     "Overview": "Chidule",
     "Club location": "Malo a timu",
@@ -195,7 +184,6 @@
     "Regional play-offs": "Masewera a zigawo",
     "Clubs from tiers 2–4 and district champions play knockout ties. The North, Centre, South and East each send four clubs to the national draw, for 16 places in all. Chizumulu compete in the North.": "Matimu a migawo 2 mpaka 4 ndi akatswiri a m’maboma amasewera moti wogonja amatuluka. Matimu anayi amachokera m’chigawo chilichonse, motero onse amakhala 16. Chizumulu ili ku Kumpoto. Zigawo zina ndi Pakati, Kumwera ndi Kum’mawa.",
     "National draw and knockout rounds": "Maere ndi masewera a dziko lonse",
-    "All 16 Premiership clubs enter the round of 32. Only the top eight at the halfway point of the league season are seeded. Five straight knockout wins from the round of 32 secure the cup.": "Matimu onse 16 a mu Premiership amalowa mu gawo la matimu 32. Matimu 8 okha amene ali pamwamba kumapeto kwa gawo loyamba la ligi amapatsidwa mwayi wapadera pa maere. Timu ikapambana masewera asanu motsatizana kuyambira mu gawo la matimu 32 imatenga chikho.",
     "The Northern Region Football Association (NRFA) created the cup to give young players in northern Malawi a chance to show their skills. The opening matches took place on 5–8 December 2026.": "Bungwe la mpira wa miyendo ku Kumpoto (NRFA) linayambitsa chikhochi kuti achinyamata a ku Kumpoto asonyeze luso lawo. Masewera oyamba anachitika pa 5 mpaka 8 Disembala 2026.",
     "Chizumulu’s route": "Njira ya Chizumulu",
     "Chizumulu compete in the regional rounds for clubs in tiers 3 and 4. The play-offs and two regional rounds decide nine places in the last 16.": "Chizumulu imasewera ndi matimu a migawo 3 ndi 4. Masewera osefera ndi magawo awiri a m’chigawo amasankha matimu 9 omwe alowe mu gawo la matimu 16.",
@@ -208,20 +196,34 @@
     "Direct": "Kulowa mwachindunji",
     "Seeded": "Matimu osankhidwa",
     "All 16 Premiership clubs enter the round of 32 automatically.": "Matimu onse 16 a mu Premiership amalowa mwachindunji mu gawo la matimu 32.",
-    "The top eight after 15 Premiership matches receive seeds.": "Matimu 8 apamwamba pambuyo pa masewera 15 a Premiership amasankhidwa pa maere.",
-    "See the Bracket tab for the eight clubs and a draw example.": "Onani matimu 8 ndi chitsanzo cha maere pa Bracket.",
     "Qualified for the Round of 32": "Yafika mu gawo la 32",
     "Awaiting draw": "Kudikira maere",
     "Through": "Yapita",
     "Round of 32 seeds and draw": "Matimu osankhidwa ndi maere a gawo la 32",
     "Show": "Onetsani",
-    "All 16 Premiership clubs enter the round of 32. The top eight after 15 matches receive seeds.": "Matimu onse 16 a Premiership amalowa mu gawo la matimu 32. Matimu 8 apamwamba pambuyo pa masewera 15 amasankhidwa pa maere.",
-    "Draw example · 2025 FDH Bank Cup": "Chitsanzo cha maere · FDH Bank Cup ya 2025",
-    "Each seed drew one of the 24 unseeded teams (the bottom eight in the top flight and 16 regional qualifiers). The remaining 16 teams were paired in eight matches.": "Timu iliyonse yosankhidwa inakumana ndi timu imodzi mwa matimu 24 (8 omaliza mu ligi yayikulu ndi 16 ochokera ku zigawo). Matimu 16 otsala anagawidwa m'masewera 8.",
-    "Under the same random draw, Chizumulu have a 56.52% chance of facing a top-flight club and a 43.48% chance of facing a lower-league club.": "Ngati maere achitika chimodzimodzi, Chizumulu ili ndi mwayi wa 56.52% wokumana ndi timu ya mu ligi yayikulu ndi 43.48% wokumana ndi timu ya mu ligi yotsika.",
+    "The top eight on 27 December are seeded. Round of 32 match numbers determine the last 16 pairings and hosts. A new draw follows the round of 16 for the quarter-finals and semi-finals.": "Matimu 8 apamwamba pa 27 Disembala amasankhidwa. Manambala a masewera a matimu 32 amasonyeza amene adzakumane ndi osewerera kunyumba mu gawo la 16. Maere a matimu 8 ndi 4 adzachitika pambuyo pa gawo la 16.",
+    "The top eight Premiership clubs on 27 December 2026 enter Pot 1.": "Matimu 8 apamwamba a Premiership pa 27 Disembala 2026 ali m’mbale yoyamba.",
+    "Pot 2 contains the remaining eight Premiership clubs and 16 regional qualifiers.": "M’mbale yachiwiri muli matimu ena 8 a Premiership ndi matimu 16 ochokera ku zigawo.",
+    "Chizumulu United’s cup path": "Njira ya Chizumulu United mu chikho",
+    "Awaiting draw · Pot 2": "Kudikira maere · Mbale 2",
+    "Opponent and host after the draw": "Mdani ndi osewerera kunyumba adziwika pa maere",
+    "New draw after the last 16": "Maere ena pambuyo pa gawo la 16",
+    "Pot 1 · Premiership top eight on 27 December": "Mbale 1 · Matimu 8 apamwamba pa 27 Disembala",
+    "Pot 2 · Eight Premiership clubs and 16 regional qualifiers": "Mbale 2 · Matimu 8 a Premiership ndi 16 a zigawo",
+    "Each seed draws one team from Pot 2. A separate draw decides the hosts. The other 16 teams pair up in draw order, first out at home. Venues are announced separately.": "Timu iliyonse yosankhidwa ikumana ndi timu imodzi ya m’mbale 2. Maere ena adzasankha osewerera kunyumba. Pa matimu 16 otsala timu yoyamba kutuluka pa awiri aliwonse izisewera kunyumba. Mabwalo adzalengezedwa padera.",
+    "Last 16 hosts and pairings": "Masewera a matimu 16 ndi osewerera kunyumba",
+    "Winners of matches 9–16 host the last 16. Paired match numbers add up to 17. A separate draw for the quarter-finals and semi-finals follows the last 16.": "Opambana masewera 9 mpaka 16 adzasewera kunyumba. Manambala a masewera awiriwa akaphatikizidwa ndi 17. Maere a matimu 8 ndi 4 adzachitika pambuyo pa gawo la 16.",
+    "FAM draw announcement · 29 December": "Chilengezo cha FAM · 29 Disembala",
+    "Last Eastern place · Pot 2": "Malo omaliza ku Kum’mawa · Mbale 2",
+    "Why the qualifier changed": "Chifukwa chosinthira timu",
+    "On 23 December the Eastern FA advanced Namikango Mission to regional round two after Mpulula Stars fielded a player registered to another club.": "Pa 23 Disembala bungwe la ku Kum’mawa linalola Namikango Mission kupita ku gawo lachiwiri chifukwa Mpulula Stars inaseweretsa wosewera wolembetsedwa ku timu ina.",
+    "Pot 1 (8)": "Mbale 1 (8)",
+    "Pot 2 (24)": "Mbale 2 (24)",
+    "Pot 2": "Mbale 2",
+    "New draw pending": "Kudikira maere ena",
+    "Host draw pending": "Kudikira maere",
+    "Home first": "Kunyumba pamwamba",
     "Chizumulu’s round of 32 opponent": "Mdani wa Chizumulu mu gawo la 32",
-    "Estimates assume the 2025 FDH Bank Cup draw procedure.": "Tayerekezera pogwiritsa ntchito maere a FDH Bank Cup ya 2025.",
-    "Estimates assume the 2025 FDH Bank Cup draw procedure. Pending places are separate from the tier totals.": "Tayerekezera pogwiritsa ntchito maere a FDH Bank Cup ya 2025. Malo osatsimikizika sanaphatikizidwe m’magawo a ligi.",
     "Draw pending. Qualified clubs are grouped by tier.": "Maere sanachitikebe. Matimu omwe apita patsogolo agawidwa malinga ndi ligi.",
     "Only announced pairings are shown. Unconfirmed places remain TBD.": "Tikungoonetsa masewera omwe alengezedwa. Malo ena sanatsimikizidwebe.",
     "Northern qualifying results": "Zotsatira za masewera osankha matimu a kumpoto",
@@ -231,10 +233,7 @@
     "Tier unknown": "Gawo losadziwika",
     "Regional qualifiers": "Opambana m’zigawo",
     "South · Home venue in Blantyre": "Kumwera · Bwalo la kunyumba ku Blantyre",
-    "The exact draw procedure and venue rules for this edition are unconfirmed.": "Njira yochitira maere ndi malamulo osankha mabwalo a chaka chino sizinatsimikizidwebe.",
     "FAM competition format": "Ndondomeko ya FAM",
-    "Halfway table": "Masanjidwe a m'gawo loyamba",
-    "2025 draw procedure": "Maere a 2025",
     "National cup competition": "Mpikisano wa chikho cha dziko",
     "Northern regional cup competition": "Mpikisano wa chikho cha kumpoto",
     "Malawi Football Pyramid": "Magawo a ligi za Malawi",
@@ -336,23 +335,18 @@
     'Mon': 'Lolemba', 'Tue': 'Lachiwiri', 'Wed': 'Lachitatu', 'Thu': 'Lachinayi', 'Fri': 'Lachisanu', 'Sat': 'Loweruka', 'Sun': 'Lamulungu',
     'Jan': 'Jan', 'Feb': 'Feb', 'Mar': 'Mar', 'Apr': 'Epu', 'May': 'Mei', 'Jun': 'Jun', 'Jul': 'Jul', 'Aug': 'Ago', 'Sep': 'Sep', 'Oct': 'Okt', 'Nov': 'Nov', 'Dec': 'Dis'
   };
-
   // 숫자가 들어가는 문구용 패턴 (필요한 만큼 추가)
   window.NY_DICT = DICT;
   window.NY_PATTERNS = null; // 아래 PATTERNS 와 같은 배열 (lang-ny-ext3.js 가 패턴을 추가) // lang-ny-ext.js 등 확장 사전이 여기에 합쳐집니다.
-
   var PATTERNS = [
     [/^(\d+) official \((\d+) scored, (\d+) result only\) · (\d+) friendlies · (\d+) common opponents$/, 'Masewera ovomerezeka $1 (zigoli zodziwika $2, zotsatira zokha $3) · ochezeka $4 · otsutsana nawo ofanana $5'],
     [/^Round (\d+)$/i, 'Gawo $1'], [/^Week (\d+)$/i, 'Sabata $1'], [/^Matchweek (\d+)$/i, 'Sabata la Masewera $1'],
     [/^(\d+) wins?$/i, 'Zopambana $1'], [/^(\d+) draws?$/i, 'Zofanana $1'], [/^(\d+) loss(?:es)?$/i, 'Zolephera $1'],
     [/^(\d+) pts?$/i, 'Mapointi $1'], [/^(\d+) goals?$/i, 'Zigoli $1'], [/^(\d+)(?:st|nd|rd|th)$/i, 'Wa $1']
   ];
-
   window.NY_PATTERNS = PATTERNS;
-
   var ATTRS = ['title', 'placeholder', 'aria-label', 'alt'];
   var written = new WeakMap();
-
   // 따옴표(’)·공백 차이가 있어도 찾을 수 있도록 정규화한 사전을 start()에서 만듭니다.
   var NORM = null;
   function norm(x) { return x.replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim(); }
@@ -369,24 +363,20 @@
     if (out === null || out === core) return null;
     return s.replace(core, out);
   }
-
   // 패턴 치환 함수 안에서 조각 문구(팀 이름 주변 단어 등)를 번역할 때 씁니다.
   window.NY_T = function (x) { var r = tr(String(x)); return r === null ? x : r; };
-
   function doText(node) {
     var v = node.nodeValue;
     if (written.get(node) === v) return;
     var t = tr(v);
     if (t !== null) { node.nodeValue = t; written.set(node, t); }
   }
-
   function doAttrs(el) {
     for (var i = 0; i < ATTRS.length; i++) {
       var v = el.getAttribute && el.getAttribute(ATTRS[i]);
       if (v) { var t = tr(v); if (t !== null) el.setAttribute(ATTRS[i], t); }
     }
   }
-
   function walk(root) {
     if (root.nodeType === 3) { doText(root); return; }
     if (root.nodeType !== 1) return;
@@ -400,7 +390,6 @@
       else if (n.tagName !== 'SCRIPT' && n.tagName !== 'STYLE') doAttrs(n);
     }
   }
-
   function start() {
     NORM = {};
     for (var k in DICT) if (DICT.hasOwnProperty(k)) NORM[norm(k)] = DICT[k];
@@ -414,7 +403,6 @@
       }
     }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   }
-
   // ============================================================
   // [C] 사전 1 — index.html 안내문·섹션 설명문
   // ============================================================
@@ -542,7 +530,6 @@
     };
     for (var k in D) if (Object.prototype.hasOwnProperty.call(D, k)) window.NY_DICT[k] = D[k];
   })();
-
   // ============================================================
   // [D] 사전 2 — app.js 고정 문구·지표 설명문
   // ============================================================
@@ -689,7 +676,6 @@
     };
     for (var k in D) if (Object.prototype.hasOwnProperty.call(D, k)) window.NY_DICT[k] = D[k];
   })();
-
   // ============================================================
   // [E] 패턴 규칙 — 숫자·팀 이름이 섞인 조립 문장
   // ============================================================
@@ -784,7 +770,6 @@
     ];
     for (var i = 0; i < P.length; i++) window.NY_PATTERNS.push(P[i]);
   })();
-
   // ============================================================
   // [F] 리포트 본문·예측 코멘트 — 문장 은행(pickSentence 등)에서 조립되는 긴 문장
   // ============================================================
@@ -879,7 +864,6 @@
     R("^(.+?) also arrives in good form, with (.+?) wins in its last (.+?) games\\.$", "$1 afikanso ali mu kachitidwe kabwino, atapambana $2 mu masewera ake $3 aposachedwa.");
     R("^(.+?) arrives in good form too, with (.+?) wins in its last (.+?) games — a potential upset factor\\.$", "$1 afikanso ali mu kachitidwe kabwino, atapambana $2 mu masewera ake $3 aposachedwa — chinthu chomwe chingabweretse zodabwitsa.");
   })();
-
   // ============================================================
   // 시작: 모든 사전이 등록된 뒤 실행 (반드시 파일 맨 끝)
   // ============================================================
