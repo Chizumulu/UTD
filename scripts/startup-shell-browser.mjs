@@ -242,6 +242,46 @@ async function entryTrace(base,side,width,height){
   }
  }finally{await ctx.close();}
 }
+// Exercise the built app in this isolated browser context. Only a recorded
+// score may send the full-time ticker below the desktop dashboard.
+async function checkFinishedTicker(p,profile,now,rows){
+ const [name,width]=profile;
+ const [first,...others]=[...rows].sort((a,b)=>a.kickoff-b.kickoff);
+ const positions=await p.evaluate(({first,others,now})=>{
+  const row=m=>({homeTeam:{name:m.home},awayTeam:{name:m.away},score:{home:0,away:0},
+   ended:true,status:'full_time',lastSeenAt:new Date(now).toISOString()});
+  const record=m=>Object.assign(getLatestStartedLeagueFixture(m.home,m.away),{homeScore:0,awayScore:0});
+  const position=()=>{
+   const box=id=>document.getElementById(id).getBoundingClientRect();
+   const ticker=box('leagueLiveTicker'),rank=box('rankView');
+   return !ticker.height?'hidden':ticker.bottom<=rank.top+1?'above':ticker.top>=rank.bottom-1?'below':'overlap';
+  };
+  const match=row(first);
+  renderLeagueLiveTicker([match]);
+  const ended=position();
+  syncPendingLeagueResults([pendingLeagueObservation(match)]);
+  renderLeagueLiveTicker([match]);
+  const pending=position();
+  const separate=!document.getElementById('pendingLeagueResults').hidden;
+  others.forEach(record);
+  renderLeagueLiveTicker([match,...others.map(row)]);
+  const mixed=position();
+  const cached=leagueLiveRenderedCache;
+  const originalNow=Date.now;
+  let late;
+  try{
+   Date.now=()=>first.kickoff+4*3600000+1;
+   renderLeagueLiveTicker([match]);
+   const summary=document.getElementById('pendingLeagueResults').getBoundingClientRect();
+   late=position()==='hidden'&&summary.height>0&&summary.bottom<=document.getElementById('rankView').getBoundingClientRect().top+1;
+  }finally{Date.now=originalNow;}
+  record(first);
+  syncPendingLeagueResults([]);
+  renderLeagueLiveTicker(cached);
+  return {ended,pending,separate,mixed,late,recorded:position()};
+ },{first,others,now});
+ assert.deepEqual(positions,{ended:'above',pending:'above',separate:false,mixed:'above',late:true,recorded:width>=1100?'below':'above'},name+' full-time ticker order');
+}
 // Feed both independent builds the same delayed, scoreless league response.
 // Use current fixtures so the regression remains valid after a result sync.
 async function checkTicker(base,side,profile,now,rows,empty=false){
@@ -303,6 +343,7 @@ async function checkTicker(base,side,profile,now,rows,empty=false){
   });
   await p.screenshot({path:join(out,'ticker-'+name+'-'+side+'.png'),animations:'disabled'});
   console.log('LIVE-ENTRY',name,side,rows.length,start,end,'shift',end-start);
+  if(side==='after')await checkFinishedTicker(p,profile,now,rows);
   return {delta:Math.abs(end-start),settled};
  }finally{release();await ctx.close();}
 }

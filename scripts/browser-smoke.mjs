@@ -2551,8 +2551,8 @@ try{
      const sc=document.querySelector('#mainMiniRankWrap .mini-rank-card');
      const rank=rect('#mainMiniRankWrap'),ticker=document.querySelector('#leagueLiveTicker');
      const extraPanels=['#leagueLiveTicker','#pendingLeagueResults','#nextMatchLiveBar'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.height>0&&r.bottom<=rank.top?r.height+(parseFloat(c.marginTop)||0)+(parseFloat(c.marginBottom)||0):0;}).reduce((a,b)=>a+b,0);
-     const finishedOnly=!!ticker.querySelector('.llt-card.is-ended')&&!ticker.querySelector('.llt-card:not(.is-ended)');
-     return {rank,cups:rect('#desktopHomeCups'),news:rect('.utd-desktop-news'),header:rect('#mainMiniTable thead th'),promo:rect('#promoRaceStrip'),footer:rect('.mini-rank-more-wrap'),scroll:sc.scrollTop,scrollHeight:sc.scrollHeight,client:sc.clientHeight,pageY:window.scrollY,extraPanels,finishedOnly,ticker:rect('#leagueLiveTicker')};
+     const recordedOnly=!!ticker.querySelector('.llt-card.is-ended.is-recorded')&&!ticker.querySelector('.llt-card:not(.is-ended.is-recorded)');
+     return {rank,cups:rect('#desktopHomeCups'),news:rect('.utd-desktop-news'),header:rect('#mainMiniTable thead th'),promo:rect('#promoRaceStrip'),footer:rect('.mini-rank-more-wrap'),scroll:sc.scrollTop,scrollHeight:sc.scrollHeight,client:sc.clientHeight,pageY:window.scrollY,extraPanels,recordedOnly,ticker:rect('#leagueLiveTicker')};
     });
     // Inspect actual sticky-header viewport geometry, including both bounds.
     // The temporary marker changes below are isolated to this browser page;
@@ -2645,7 +2645,10 @@ try{
     assert.ok(home.newsCount<=5&&home.newsFits,'news rows clipped '+JSON.stringify(home));
     assert.ok(Math.abs(before.rank.bottom-before.cups.bottom)<=2,JSON.stringify(before));
     // Normal viewport should show both cups; allow explicitly short or expanded hero.
-    if(before.finishedOnly&&before.ticker.height>0)assert.ok(before.ticker.top>=before.cups.bottom-1,'finished ticker displaces dashboard '+JSON.stringify(before));
+    if(before.ticker.height>0){
+     if(before.recordedOnly)assert.ok(before.ticker.top>=before.cups.bottom-1,'recorded ticker displaces dashboard '+JSON.stringify(before));
+     else assert.ok(before.ticker.bottom<=before.rank.top+1,'unrecorded ticker below standings '+JSON.stringify(before));
+    }
     assert.ok(before.cups.bottom<=height+2+before.extraPanels,JSON.stringify(before));
     if(before.scrollHeight>before.client+2){
      await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate(e=>{e.dispatchEvent(new WheelEvent('wheel',{deltaY:100}));e.scrollTop=e.scrollHeight;window.dispatchEvent(new Event('resize'));});
