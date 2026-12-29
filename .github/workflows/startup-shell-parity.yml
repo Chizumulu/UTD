@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'scripts/startup-dom.mjs'
+      - 'scripts/minify-pages-assets.mjs'
       - 'scripts/startup-shell.test.mjs'
       - 'scripts/startup-shell-browser.mjs'
       - '.github/workflows/startup-shell-parity.yml'
