@@ -1,6 +1,6 @@
 import {fingerprint,fixtureKickoff} from './engine.mjs';
 import {HYBRID_VERSION,draftPrompt,measureCopy,planArticle,verifyDraft} from './hybrid-copy.mjs';
-import {NATIVE_VERSION,nativePlan} from './native-copy.mjs';
+import {NATIVE_VERSION,nativePlan,localNativeIssues} from './native-copy.mjs';
 import {renderArticle} from './article.mjs';
 import {cloudflareNeurons,fitsFreeLimit,generateDraft,editorialModels,models,providerFamily,reserveUnits} from './hybrid-providers.mjs';
 
@@ -79,7 +79,13 @@ export function maintainHybridRevisions(ledger,at,{rollback=false}={}) {
     }
     const build=entry.hybrid.edition===NATIVE_VERSION?nativePlan:planArticle;
     const plan=build(entry,ledger.snapshot,{historical:entry.publishedAt!==at});
-    if (rollback || (plan?.key!==entry.hybrid.key && plan?.previousPolicyKey!==entry.hybrid.key)) restore(entry,at);
+    // Only the active native overlay is reverted, not the verified source
+    // record, English copy, article ID or exposure dates. The deterministic
+    // baseline is already kept for this purpose; leave unrelated articles alone.
+    const previewRegression=entry.hybrid.edition===NATIVE_VERSION&&plan&&
+      localNativeIssues(entry.article.ko,plan).some(issue=>issue.reason==='result-preview-headline')&&
+      !localNativeIssues(entry.hybrid.baseline,plan).some(issue=>issue.reason==='result-preview-headline');
+    if (rollback || previewRegression || (plan?.key!==entry.hybrid.key && plan?.previousPolicyKey!==entry.hybrid.key)) restore(entry,at);
   }
 }
 

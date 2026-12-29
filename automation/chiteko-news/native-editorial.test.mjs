@@ -1383,3 +1383,36 @@ test('a title or a sole paragraph sentence must be rewritten instead of deleted'
  for(const id of ['title','p0s0'])assert.deepEqual(textRule(id),{type:'string'});
  assert.ok(textRule('subtitle').anyOf.some(option=>option.type==='null'));
 });
+
+test('published result headline cannot regress into a pre-match revenge preview',()=>{
+  const id='league:utd-2026.m-mbelwa-warriors-fc.raiply-fc';
+  const actualSnap=snapshot(source,{observedAt:'2026-12-29T22:01:17.994Z'});
+  const fact=actualSnap.facts.find(f=>f.id===id);
+  assert.deepEqual(fact.result.score,[3,0]);
+  const article=renderArticle({id,type:'result',fact,level:'high',points:92}).article;
+  const entry={id,sourceFactId:id,status:'active',article,sourceFact:fact,publishedAt:at,
+    updatedAt:at,visibleSince:at,history:[],phases:['result']};
+  const brief=nativePlan(entry,actualSnap);
+  const baseline=structuredClone(article.ko),english=structuredClone(article.en);
+  const bad={title:'음벨와 워리어스, 라이플리 상대로 리벤지 나선다',
+    subtitle:'음벨와 워리어스 FC와 라이플리 FC의 NRFA 리그 원 경기 결과',paragraphs:[
+    '음벨와 워리어스 FC와 라이플리 FC가 2026년 12월 28일에 NRFA 리그 원 경기를 치렀다. 이 경기에서 음벨와 워리어스 FC가 라이플리 FC를 상대로 3대 0 승리를 거두며 리그 승점 3점을 획득했다.',
+    '양 팀은 앞서 2026년 10월 4일 같은 대회 13라운드에서 맞붙었다. 당시 경기는 음벨와 워리어스 기준 0대 2 스코어로 라이플리 FC가 승리했다.']};
+  assert.deepEqual(localNativeIssues(bad,brief).find(i=>i.id==='title'),{id:'title',reason:'result-preview-headline'});
+  const review={units:articleUnits(bad).map(u=>({id:u.id,status:'supported',refs:brief.facts.map(f=>f.id)})),missing:[]};
+  assert.ok(verifyNativeAudit(bad,brief,review).issues.some(i=>i.id==='title'&&i.reason==='result-preview-headline'));
+  assert.ok(!localNativeIssues({...bad,title:'음벨와 워리어스, 라이플리 3-0 완승으로 설욕'},brief).some(i=>i.id==='title'));
+  assert.ok(!localNativeIssues({...bad,title:'음벨와 워리어스, 라이플리 3-0 승리… 다음 상대 설욕에 나선다'},brief).some(i=>i.id==='title'));
+  assert.ok(!localNativeIssues(bad,{...brief,type:'schedule'}).some(i=>i.reason==='result-preview-headline'));
+  entry.hybrid={edition:NATIVE_VERSION,key:brief.key,output:fingerprint(bad),baseline};
+  entry.article.ko=bad;
+  const acceptedAt='2026-12-30T00:00:00.000Z';
+  maintainHybridRevisions({articles:[entry],snapshot:actualSnap},acceptedAt);
+  assert.deepEqual(entry.article.ko,baseline);
+  assert.deepEqual(entry.article.en,english);
+  assert.equal(entry.publishedAt,at);
+  assert.equal(entry.visibleSince,at);
+  assert.equal(entry.updatedAt,acceptedAt);
+  assert.equal(entry.hybrid,undefined);
+  assert.deepEqual(entry.history.at(-1).article.ko,bad);
+});

@@ -285,6 +285,7 @@ const repairAdvice={
   'model-points-as-score-margin':'Use conditional additional league points, never a goal margin.',
   'under-length':'Keep this unit’s verified claims and add distinct context from unused evidence to this paragraph.',
   'over-length':'Compress this unit without deleting a required fact or removing a paragraph.',
+  'result-preview-headline':'The primary match has already finished. Write a result headline with the registered score or outcome, not a future revenge preview.',
   'repeated-copy':'Replace the duplicated unit with distinct, relevant evidence or omit a redundant sentence.'
 };
 export function repairPrompt(copy,plan,issues,{minimumAdded=0,structured=false,retry}={}){
@@ -486,6 +487,14 @@ export function localNativeIssues(copy,plan){
   const rows=fixtureRows(plan.facts),primary=rows.find(row=>row.evidence===plan.facts.find(f=>f.kind==='fixture')?.id);
   const transfer=plan.facts.find(f=>f.kind==='registered-transfer')?.data;
   return articleUnits(copy).flatMap(unit=>{
+    // A verified result cannot be presented as a preview of the same match.
+    // Limit this guard to explicit preview wording in result titles; a finished
+    // score or outcome in the headline can coexist with a future-match outlook.
+    if(unit.id==='title'&&plan.type==='result'&&primary&&
+      ['played','shootout','forfeit','winner-only'].includes(matchStatus(primary))&&
+      /(?:리벤지|설욕|복수)(?:를|에)?\s*(?:나선다|노린다|도전한다)\s*[.!?…]*$/u.test(unit.text)&&
+      !/(?:\d{1,2}\s*[-–대:]\s*\d{1,2}|완승|승리|패배|무승부|몰수승|몰수패|승부차기)/u.test(unit.text))
+      return [{id:'title',reason:'result-preview-headline'}];
     if(/사용자\s*(?:확인\s*(?:정보|에\s*따르면)|제공\s*정보)|(?:근거|증거)\s*(?:ID|에\s*제시되지)|(?:기사|문장|모형\s*추정치).{0,28}(?:명시해야|작성해야|서술해야)|(?:JSON|프롬프트|시스템\s*지시)/iu.test(unit.text))
       return [{id:unit.id,reason:'editorial-instruction-leak'}];
     if(transfer){
