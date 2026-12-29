@@ -53,7 +53,8 @@ const versionFiles = {
 };
 const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
   .split('\0')
-  .filter(file => file === '.nojekyll' || file.startsWith('fonts/') || /^[^./][^/]*$/.test(file));
+  .filter(file => file === '.nojekyll' || file.startsWith('fonts/') ||
+    /^news-media\/year-2026\/(?:0[1-9]|[1-3][0-9]|40)\.webp$/.test(file) || /^[^./][^/]*$/.test(file));
 const publishedFiles = new Set(files);
 
 // Copy source assets first, then optimize only the deployment artifact.

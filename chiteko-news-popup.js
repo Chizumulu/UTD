@@ -636,6 +636,121 @@ function columnBlock(text){
  return box;
 }
 
+const yearReviewId='analysis:league:year-review-2026-12-30';
+const yearCards=[
+ ["0–6으로 진 날엔 몰랐다", "The year in review"],
+ ["1월 4일 스티브 피리가 넣은 첫 골", "Steve Phiri’s goal at Chihame"],
+ ["엠방웨니전 0–6 패배와 12위", "A 6–0 defeat at Embangweni"],
+ ["75분과 76분, TK의 두 골과 6연승", "TK scores twice in two minutes"],
+ ["3월 1일 올해 첫 리그 원정승", "The first away win of 2026"],
+ ["한가람의 사흘에서 코치진의 25일로", "Three days with Han Ga-ram and a 25-day trip"],
+ ["포항 원정석에서 휴대폰으로 메모한 맥팔른 감독", "Mcfallen takes notes at Pohang"],
+ ["얌피위 학교를 찾은 로버트 코치", "Robert visits Dyamphwi School"],
+ ["선수 계약서와 미디어 담당자의 등장", "Contracts and a new media officer"],
+ ["윙어 한 자리와 스쿠카의 잔류", "The decision on the wing"],
+ ["개막전 세 골에 모두 관여한 디킨스", "Dickies has a hand in all three opening goals"],
+ ["새 시즌 첫 네 차례 원정 무득점", "Four away games without a goal"],
+ ["마야미코의 말라위 U-23 발탁", "Mayamiko’s Malawi U-23 call-up"],
+ ["음벨와 원정에서 주장 완장을 찬 TK", "TK captains United at M’mbelwa"],
+ ["50분 TK 동점골과 64분 디킨스 역전골", "The equaliser on 50 and winner on 64"],
+ ["골키퍼 티나시와 센터백 조셉이 올린 도움", "Assists by Tinashe and Joseph"],
+ ["페널티킥을 막아 첫 원정승을 지킨 티나시", "Tinashe saves a penalty"],
+ ["임마누엘의 방출과 포춘의 테스트 탈락", "Emmanuel’s release and Fortune’s trial"],
+ ["칠롭웨에서 임대로 합류한 제임스와 켈빈", "Two loans from Chilobwe"],
+ ["제임스의 치바비전 데뷔골", "James scores on debut"],
+ ["켈빈 반다와 조셉 반다의 중앙 수비", "Kelvin and Joseph in central defence"],
+ ["네 골을 도운 모버트 카타파", "Four assists for Movert Katapa"],
+ ["루비리전 TK 해트트릭", "TK’s hat-trick against Luviri"],
+ ["리그 16경기 모두 선발로 나선 조셉", "Joseph starts all 16 matches played"],
+ ["팀이 넣은 40골 중 TK의 15골", "TK scores 15 of the 40 goals on the pitch"],
+ ["연간 리그 17승 4무 9패", "17 wins, four draws, nine defeats"],
+ ["홈 15승과 원정 2승", "15 home wins and two away"],
+ ["열리지 못했던 홈 다섯 경기", "Five home walkovers"],
+ ["최근 리그 5경기 7골 중 직접 넣은 한 골", "One goal on the pitch in five fixtures"],
+ ["음벨와 5세의 후원과 북부 컵대회 신설", "The launch of the M’mbelwa Cup"],
+ ["디자이어 에노시의 친테체전 2골 1도움", "Two goals and an assist for Desire"],
+ ["대통령 FA컵의 10억 콰차 예산", "The K1 billion FA Cup budget"],
+ ["예선 83팀이 다툰 본선 열여섯 자리", "83 sides compete for 16 national places"],
+ ["투톱에서 원톱으로 바뀐 두 경기 선발진", "A front two and a lone striker"],
+ ["피리의 78분 결승골과 32강 진출", "Phiri sends United through in the 78th minute"],
+ ["북부 예선을 통과한 네 팀", "The four northern qualifiers"],
+ ["승점 34, 리그 3위 치유", "Third with 34 points"],
+ ["원정에서 득점한 네 선수와 남은 네 원정", "Four away scorers, four trips left"],
+ ["남은 아홉 경기와 승격 조건", "Nine games left in the promotion race"],
+ ["새해에는 세 골을 모두 볼 수 있기를", "A wish for the new year"]
+];
+function yearCard(number,lang){
+ const n=String(number).padStart(2,'0'),ko=lang==='ko';
+ const link=newsText('a','ctn-year-card');
+ link.href='./news-media/year-2026/'+n+'.webp';
+ link.target='_blank';link.rel='noopener noreferrer';
+ link.style.cssText='display:block;width:100%;min-width:0';
+ const image=newsText('img','ctn-instagram-gallery-img');
+ image.width=1920;image.height=1080;image.style.height='auto';
+ image.alt=(ko?'카드뉴스 ':'Card ')+n+'/40 · '+yearCards[number-1][ko?0:1];
+ link.title=ko?'원본 크기로 보기':'Open full-size card';
+ image.decoding='async';image.loading=number===1?'eager':'lazy';
+ image.addEventListener('error',()=>{link.textContent=image.alt+' ↗';},{once:true});
+ image.src=link.href;link.append(image);
+ return link;
+}
+// Keep each section next to the corresponding run of cards in the printed edition.
+function appendYearReview(d,copy,lang){
+ const ko=lang==='ko';
+ const counts=[2,2,3,2,3,4,4,7,1,4,3,4];
+ let card=1,section=0;
+ const hint=newsText('p','ctn-subtitle',ko?'카드뉴스 40장 · 이미지를 누르면 원본 크기로 볼 수 있어요.':'40 cards in Korean · Open any image for the full-size edition.');
+ d.append(hint,yearCard(card,lang));
+ for(const block of copy.paragraphs){
+  if(block.startsWith('[heading] ')){
+   d.append(newsText('h3','ctn-column-heading',block.slice(10)));continue;
+  }
+  const parts=block.split('\n\n'),count=counts[section++]??0;
+  for(const [i,text] of parts.entries()){
+   const para=newsText('p','ctn-paragraph');
+   appendArticleParagraph(para,text,null);d.append(para);
+   // Space illustrations between paragraphs, retaining the original reading order.
+   const slots=Math.floor((i+1)*count/parts.length)-Math.floor(i*count/parts.length);
+   for(let j=0;j<slots;j++)d.append(yearCard(++card,lang));
+  }
+ }
+ const sources=newsText('details','ux-fold');
+ sources.append(newsText('summary','',ko?'경기 기록과 참고 자료':'Records and sources'));
+ for(const [name,src] of [
+  ["말라위축구협회 · FA컵 본선 진출팀 명단", "https://fam.mw/presidential-fa-cup-national-draw-set-for-wednesday/"],
+  ["말라위축구협회 · FA컵 북부 예선 결과", "https://fam.mw/ndl-clubs-dominate-northern-region-fa-cup-qualifiers/"],
+  ["FCB 냐샤 빅불렛츠 · 말라위 U-23 소집 명단", "https://nyasabigbullets.com/internationals/bullets-trio-earn-malawi-u23-call-ups"],
+  ["고양인 · 구단 첫 U-23 발탁 소식", "https://www.goyangin.net/news/articleView.html?idxno=8365"],
+  ["AfricaBrief · 엠방웨니 우승과 승격", "https://africabrief.substack.com/p/embangweni-united-crowned-mmbelwa"],
+  ["EveryLeague · 북부 리그원 순위", "https://everyleague.co/nrfa/index.html"],
+  ["치유 기록실 · 2025/26 시즌 경기 기록", "https://github.com/Chizumulu/UTD/blob/main/archive-2526.js"],
+  ["치유 기록실 · 2026/27 시즌 경기와 선발 명단", "https://github.com/Chizumulu/UTD/blob/main/data.js"],
+  ["구단주 영상 · 홈 경기 수입 (14분 36초)", "https://www.youtube.com/watch?v=z7V-XmzNyp8&t=876s"],
+  ["구단주 영상 · 투톱과 중원의 연결 (32분 07초)", "https://www.youtube.com/watch?v=z7V-XmzNyp8&t=1927s"],
+  ["구단주 영상 · 섬의 팬들 (41분 09초)", "https://www.youtube.com/watch?v=z7V-XmzNyp8&t=2469s"],
+  ["FC안양 · 치주물루 유나이티드와 업무협약", "https://fc-anyang.com/news/newsDetail.asp?menu=TNews&seq=1049"],
+  ["산경일보 · 4월과 5월의 FC안양 연수 일정", "https://www.sankyungilbo.com/news/articleView.html?idxno=514025"],
+  ["구단주 영상 · 치유 코치진 세 사람의 한국 연수", "https://www.youtube.com/watch?v=6XnzA-TzszA"],
+  ["치주물루 TV · 연수 영상 영문 자막", "https://tv.chizumulu.net/videos/6XnzA-TzszA/"],
+  ["굿네이버스 · 로버트 코치와 얌피위 학교 축구팀", "https://www.goodneighbors.kr/story/storycast/3285/view.gn"],
+  ["월간치유 7월호 · 한국 연수 뒷이야기", "https://www.youtube.com/watch?v=vjNbBheS6Po&t=144s"],
+  ["월간치유 8월호 · 계약서와 미디어 업무", "https://www.youtube.com/watch?v=rVfQPRvyikU&t=132s"],
+  ["월간치유 8월호 · 두 윙어의 거취", "https://www.youtube.com/watch?v=rVfQPRvyikU&t=965s"],
+  ["구단주 영상 · 음벨와전 동점골부터 페널티킥 선방까지", "https://www.youtube.com/watch?v=NjG16iYc0Go&t=990s"],
+  ["구단주 영상 · 원정 첫 승 뒤의 회상", "https://www.youtube.com/watch?v=NjG16iYc0Go&t=1711s"],
+  ["월간치유 9월호 · 칠롭웨 임대 협의와 선수 두 명의 이별", "https://www.youtube.com/watch?v=bj4XqTYA-ho&t=832s"],
+  ["구단주 영상 · 치바비전 명단 확인과 제임스의 골", "https://www.youtube.com/watch?v=dO1XK79_DFM&t=543s"],
+  ["Nyasa Times · 음벨와 5세와 북부 컵대회 후원", "https://www.nyasatimes.com/mmbelwa-v-unveils-k50-million-football-sponsorship-for-new-northern-region-cup/"],
+  ["Malawi24 · 북부의 새 컵대회 발표 현장", "https://malawi24.com/2026/09/09/mmbelwa-launches-malawi-northern-region-football-trophy-in-lilongwe/"],
+  ["말라위축구협회 · 대통령 FA컵 출범과 예산", "https://fam.mw/fam-unveils-k1-billion-presidential-fa-cup/"],
+  ["말라위축구협회 · 2026/27 FA컵 참가 기준과 예선 방식", "https://fam.mw/2026-2027-fa-cup-information-pack/"]
+ ]){
+  const row=newsText('p','ctn-paragraph'),a=newsText('a','ctn-inline-link',name+' ↗');
+  a.href=src;a.target='_blank';a.rel='noopener noreferrer';row.append(a);sources.append(row);
+ }
+ d.append(sources);
+}
+
 export function createChitekoStoryRenderer({language:lang,preview=false,crestByTeam={},clubCrest='./dd.svg',allowThumbnails=true,shortNames=new Map()}){
  const label=a=>a.competition==='video'?(lang==='ko'?'영상':'Video'):NEWS_LABELS[lang][a.competition];
  function visual(a,large=false,video=chitekoVideoMedia(a)){
@@ -786,7 +901,11 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
   appendCoachMentions(subtitle,postponed?deck.replace(/\d{4}-\d{2}-\d{2}$/,date=>(lang==='ko'?'기존 일정 ':'Originally ')+date):deck);
   if(a.type==='schedule-roundup'&&/^\d+경기 일정$/.test(deck)&&a[lang].title.includes(deck))subtitle.hidden=true;
   const video=chitekoVideoMedia(a);
-  d.append(tags(a),title,subtitle,meta(a),detailVisual(a,video));
+  d.append(tags(a),title,subtitle,meta(a));
+  if(a.id===yearReviewId&&a.type==='column'){
+   appendYearReview(d,a[lang],lang);return d;
+  }
+  d.append(detailVisual(a,video));
   if(href&&coachInTitle)d.append(newsContentLink('a','ctn-inline-link ctn-article-match-link',lang==='ko'?'경기센터 →':'Match center →',href));
   const lines=articleLines(a,lang);
   let target=d;

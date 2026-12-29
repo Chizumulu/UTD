@@ -267,3 +267,25 @@ test('owner-approved Korean club names remain localized in archived copy without
  assert.equal(r.ko.paragraphs.at(-1),'송웨, 데자, 에카야, 냐샤 빅 불리츠, 냐샤 빅 불리츠, 살리마 스패로우즈, 레드 라이언즈, 블루 이글즈.');
  assert.deepEqual(r.en,e.article.en);assert.deepEqual(reconcile(fixed,fixed.snapshot,options(D)),fixed);
 });
+
+test('year-end edition keeps both full columns in the feed and publishes once',()=>{
+ const id='analysis:league:year-review-2026-12-30',now='2026-12-29T15:00:00.000Z';
+ const before=apply(baseline(),input(),'2026-12-29T14:59:59.000Z');
+ assert.equal(readArticle(before,id),null);
+ const state=apply(before,input(),now);
+ const item=getFeed(state,{now}).find(x=>x.id===id);
+ assert.equal(item.type,'column');
+ assert.equal(item.eventDate,'2026-12-30');
+ for(const lang of ['ko','en']){
+  const paragraphs=item[lang].paragraphs;
+  assert.ok(paragraphs.length<=40&&paragraphs.every(t=>t.length<=8192));
+  assert.equal(paragraphs.filter(t=>t.startsWith('[heading] ')).length,11);
+  assert.doesNotMatch(paragraphs.join(' '),/Index\.html|Narration|\.srt|내레이션|편집용/);
+ }
+ assert.match(item.ko.paragraphs.join(' '),/그 아래 세 골을 넣은 선수 이름/);
+ assert.match(item.en.paragraphs.join(' '),/a name beside every goal/);
+ const next=reconcile(state,state.snapshot,options('2026-12-29T15:02:00.000Z'));
+ assert.equal(getArchive(next).filter(x=>x.id===id).length,1);
+ assert.equal(readArticle(next,id).publishedAt,now);
+ assert.ok(readArticle(next,'analysis:league:player-01-steve-phiri-2026-12-29'));
+});

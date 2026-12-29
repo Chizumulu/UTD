@@ -293,6 +293,29 @@ try{
   if(embedded)assert.equal(await page.locator('#chitekoReportTab').getAttribute('aria-selected'),'true');
  }
 
+ // Direct entry must include the complete edition in source and built Pages assets.
+ for(const [width,theme,language] of [[360,'dark','ko'],[768,'light','ko'],[1440,'light','en']]){
+  const {yearReview}=await import('../automation/chiteko-news/year-review-2026.mjs');
+  const story={...projection.articles[0],...yearReview(),status:'active'};
+  const s=await appPage({width,theme,language,feed:{...appPreview,articles:[story],archive:[story]},
+   hash:'#/news/article/'+encodeURIComponent(story.id)});
+  const cards=s.hub.locator('.ctn-detail .ctn-year-card img');
+  await cards.first().waitFor();
+  assert.equal(await cards.count(),40);
+  assert.equal(await s.hub.locator('.ctn-detail .ctn-column-heading').count(),11);
+  assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),story[language].title);
+  assert.equal(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  const urls=await cards.evaluateAll(async images=>Promise.all(images.map(async img=>{
+   const link=img.closest('a');
+   if(link.href!==img.src||!img.alt||img.clientWidth>img.closest('.ctn-detail').clientWidth+1)throw Error('Invalid year review card');
+   const probe=new Image();probe.src=link.href;await probe.decode();
+   if(probe.naturalWidth!==1920||probe.naturalHeight!==1080)throw Error('Card dimensions changed');
+   return new URL(link.href).pathname.split('/').pop();
+  })));
+  assert.deepEqual(urls,Array.from({length:40},(_,i)=>String(i+1).padStart(2,'0')+'.webp'));
+  await finish(s,'year-end feature with 40 cards at '+width+'px ('+language+')');
+ }
+
  // The optional standings figure must fit real article detail at narrow widths.
  for(const [width,theme,language,caption] of [
   [320,'dark','ko','치주물루 순위표 변화'],[1440,'light','en','Chizumulu in the league table']
