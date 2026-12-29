@@ -7,6 +7,30 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {compactShippedStyles,cssSignature,minifyJs,minifyCss,minifyPagesAssets,JS_FILES,CSS_FILES} from './minify-pages-assets.mjs';
 
+test('compact Pages data preserves results, standings, lazy stats and seeded forecasts', async () => {
+  const {deferOptionalStats, splitOptionalData} = await import('./deferred-stats.mjs');
+  const {stampPredictionData} = await import('./prediction-cache-coherence.mjs');
+  const {createHash} = await import('node:crypto');
+  const {gzipSync} = await import('node:zlib');
+  const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+  const prepared = deferOptionalStats(read('data.js'), read('app.js'));
+  const {data} = splitOptionalData(prepared.data);
+  const compact = await minifyJs(data);
+  const shipped = stampPredictionData(compact);
+  assert.ok(gzipSync(shipped.data).length < gzipSync(data).length);
+  const revision = createHash('sha256').update(compact).digest('hex');
+  const compare = script => vm.runInNewContext(script + `
+    JSON.stringify({
+      leagueData, scheduledRounds, roundsData, cups: getCups(),
+      matches: collectPlayedMatches(), issues: validateSiteData(),
+      goals: getDeferred_multiGoalGamesData(), assists: getDeferred_assistsByPositionData(),
+      fixtures: generateRemainingFixtures(collectPlayedMatches()),
+      forecast: runMonteCarloSimulation(50, null, 1229)
+    })`, {}, {timeout: 10000});
+  assert.equal(vm.runInNewContext(shipped.data + '\nUTD_DATA_CACHE_REVISION'), revision);
+  assert.equal(compare(shipped.data), compare(data));
+});
+
 test('classic-script globals and behavior survive minification',async()=>{
  const source='// comment\nconst leagueName = "NRFA";\nfunction showView(name) { return leagueName + ":" + name; }\nwindow.openMatch = showView;';
  const result=await minifyJs(source);

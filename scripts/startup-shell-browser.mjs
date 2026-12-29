@@ -341,6 +341,14 @@ try{
    const after=await snapshot(b.p,profile);
    await b.p.screenshot({path:join(out,name+'-settled.png'),animations:'disabled'});
    assert.deepEqual(after,before,'settled design changed');
+   if(name==='mobile-ko'){
+    // Compare the actual classic scripts in the two independent Pages builds.
+    const matchData=page=>page.evaluate(()=>({
+     standings:leagueData, matches:collectPlayedMatches(), cups:getCups(),
+     forecast:runMonteCarloSimulation(50,null,1229)
+    }));
+    assert.deepEqual(await matchData(b.p),await matchData(a.p),'shipped match data changed');
+   }
    await comparePreview(a,b,profile);
    // A warm reload also starts with the single current shell and reaches the correct view.
    await b.p.reload({waitUntil:'domcontentloaded',timeout:45000});
