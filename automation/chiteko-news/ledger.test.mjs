@@ -237,3 +237,33 @@ test('player feature 01 is bilingual, separate from the cup report and idempoten
  assert.equal(archive.filter(a=>a.id===id).length,1);
  assert.ok(archive.some(a=>a.id==='analysis:league:phiri-fa-cup-2026-12-28'));
 });
+
+test('approved Songwe spelling-only source revision retains result and recovers exact legacy hold',()=>{
+ const old={id:'north-r1-3',home:'Songwe Border United FC',homeKo:'송궤 보더 유나이티드 FC',away:'Raiply FC',awayKo:'라이플리 FC',date:'2026-11-29',time:'15:00'};
+ const inp=m=>input(null,{cups:cup(m)});
+ const done={...old,homeScore:3,awayScore:1};
+ const prev=apply(baseline(inp(old)),inp(done),B);
+ const id='faCup2627:pair-977dd7f29ba1d14ea3f27c38';
+ // Simulate the pre-#548 durable entry as it was originally published.
+ const entry=prev.articles.find(x=>x.id===id);entry.article.ko=JSON.parse(JSON.stringify(entry.article.ko).replaceAll('송웨','송궤'));
+ const original=readArticle(prev,id);assert.equal(original.status,'active');assert.match(original.ko.title,/송궤/);
+ const renamed={...done,homeKo:'송웨 보더 유나이티드 FC'};
+ const fixed=apply(prev,inp(renamed),C);
+ const actual=readArticle(fixed,id);assert.equal(actual.status,'active');assert.equal(actual.publishedAt,original.publishedAt);assert.equal(actual.visibleSince,original.visibleSince);assert.deepEqual(actual.en,original.en);assert.match(actual.ko.title,/송웨/);assert.doesNotMatch(JSON.stringify(actual.ko),/송궤/);
+ // Model the exact legacy hold produced on the first renamed observation.
+ const held=structuredClone(prev);const e=held.articles.find(x=>x.id===id);e.history.push({at:C,action:'held',reason:'unclassified-source-change',article:structuredClone(e.article),sourceFact:structuredClone(e.sourceFact)});e.status='held';e.reason='unclassified-source-change';e.updatedAt=C;held.updatedAt=C;held.snapshot=ss(inp(renamed),C,prev.snapshot);held.revision++;held.review.push({id,reason:'unclassified-source-change'});
+ const restored=apply(held,inp(renamed),D);assert.equal(readArticle(restored,id).status,'active');assert.equal(readArticle(restored,id).visibleSince,original.visibleSince);assert.deepEqual(readArticle(restored,id).en,original.en);assert.deepEqual(readArticle(restored,id).ko,actual.ko);assert.equal(restored.review.some(x=>x.id===id&&x.reason==='unclassified-source-change'),false);
+ // A different unreviewed fact must not be reclassified as a spelling-only repair.
+ const changed=structuredClone(held);changed.articles.find(x=>x.id===id).sourceFact.venue='unverified other venue';
+ const stillHeld=apply(changed,inp(renamed),D);assert.equal(readArticle(stillHeld,id).status,'held');
+});
+
+
+test('owner-approved Korean club names remain localized in archived copy without new publication',()=>{
+ const prev=active(),e=prev.articles.find(x=>x.id===mid);e.status='archived';e.reason='superseded-snapshot';
+ e.article.ko.paragraphs.push('송궤, 데드자, 에크하야, 니아사 빅 불렛츠, 냐사 빅 불리츠, 살리마 스패로우스, 레드 라이언스, 블루 이글스.');
+ const fixed=reconcile(prev,prev.snapshot,options(C));const r=readArticle(fixed,mid);
+ assert.equal(r.status,'archived');assert.equal(r.publishedAt,B);assert.equal(r.visibleSince,B);
+ assert.equal(r.ko.paragraphs.at(-1),'송웨, 데자, 에카야, 냐샤 빅 불리츠, 냐샤 빅 불리츠, 살리마 스패로우즈, 레드 라이언즈, 블루 이글즈.');
+ assert.deepEqual(r.en,e.article.en);assert.deepEqual(reconcile(fixed,fixed.snapshot,options(D)),fixed);
+});
