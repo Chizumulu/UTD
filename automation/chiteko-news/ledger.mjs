@@ -1,3 +1,4 @@
+import {yearReviewId,yearReview} from './year-review-2026.mjs';
 import {playerOneId,playerOne} from './player-01.mjs';
 // 3-E: deterministic preview ledger. This module never publishes to Pages or a Worker.
 import {fingerprint,diff,youtubeId,fixtureKickoff,importance,correctionAffectsCompetition} from './engine.mjs';
@@ -401,6 +402,12 @@ export function reconcile(state,next,{acceptedAt,teams=[],sourceComplete=false,a
     paragraphs:['치바비 리얼 스타즈 FC는 2026년 12월 23일 보타닉 그라운드에서 열린 음벨와컵 예선 플레이오프 2라운드에서 모얄레 리저브 FC를 2-1로 꺾었다.']},
    en:{...article.en,paragraphs:['Chibavi Real Stars FC beat Moyale Reserve FC 2-1 at Botanic Ground on 23 December 2026 in the M’mbelwa Cup play-off round two.']}};
   chibaviResult.updatedAt=acceptedAt;
+ }
+ // 30 December in Korea. Keep the original date and publish only once.
+ if(acceptedAt>='2026-12-29T15:00:00.000Z'&&!findEntry(s,yearReviewId)){
+  const article=yearReview();
+  article.evidenceHash=fingerprint(article.evidence);
+  putRaw(s,null,article,acceptedAt,'column');
  }
  if(acceptedAt>='2026-12-28T23:30:00.000Z'&&!findEntry(s,playerOneId)){
   const article=playerOne();

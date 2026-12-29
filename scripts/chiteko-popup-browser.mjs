@@ -293,6 +293,39 @@ try{
   if(embedded)assert.equal(await page.locator('#chitekoReportTab').getAttribute('aria-selected'),'true');
  }
 
+ // Direct entry must include the complete edition in source and built Pages assets.
+ for(const [width,theme,language] of [[360,'dark','ko'],[768,'light','ko'],[1440,'light','en']]){
+  const {yearReview}=await import('../automation/chiteko-news/year-review-2026.mjs');
+  const story={...projection.articles[0],...yearReview(),status:'active'};
+  const s=await appPage({width,theme,language,feed:{...appPreview,articles:[story],archive:[story]},
+   hash:'#/news/article/'+encodeURIComponent(story.id)});
+  const cards=s.hub.locator('.ctn-detail .ctn-year-card img');
+  await cards.first().waitFor();
+  assert.equal(await cards.count(),40);
+  assert.equal(await s.hub.locator('.ctn-detail .ctn-column-heading').count(),11);
+  assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),story[language].title);
+  assert.equal(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  // Scroll the real lazy-loaded images into view one by one. A second set of
+  // detached Image objects would exercise a different request and decode path.
+  for(let i=0;i<40;i++){
+   const card=cards.nth(i);
+   const name=String(i+1).padStart(2,'0')+'.webp';
+   await card.scrollIntoViewIfNeeded();
+   const state=await card.evaluate(async img=>{
+    const link=img.closest('a');
+    const path=new URL(link.href).pathname;
+    if(link.href!==img.src||!img.alt||img.clientWidth>img.closest('.ctn-detail').clientWidth+1)
+     throw Error('Invalid year review card '+path);
+    try{await img.decode();}
+    catch(error){throw Error('Failed to decode '+path+' (currentSrc '+img.currentSrc+', connected '+img.isConnected+'): '+error);}
+    return [path.split('/').pop(),img.naturalWidth,img.naturalHeight];
+   });
+   assert.deepEqual(state,[name,1920,1080]);
+  }
+  assert.equal(await cards.count(),40);
+  await finish(s,'year-end feature with 40 cards at '+width+'px ('+language+')');
+ }
+
  // The optional standings figure must fit real article detail at narrow widths.
  for(const [width,theme,language,caption] of [
   [320,'dark','ko','치주물루 순위표 변화'],[1440,'light','en','Chizumulu in the league table']
