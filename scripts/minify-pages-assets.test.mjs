@@ -55,7 +55,8 @@ test('deployment-only minification preserves data and does not increase gzip byt
   for(const file of [...JS_FILES,...CSS_FILES,'data.js'])writeFileSync(join(dir,file),readFileSync(file));
   const before=readFileSync(join(dir,'data.js'));
   const results=await minifyPagesAssets(dir,{compactStyles:true});
-  assert.equal(results.length,3);
+  assert.equal(results.length,JS_FILES.length+CSS_FILES.length);
+  assert.ok(results.find(r=>r.file==='lang-ny.js')?.applied,'language asset must shrink');
   assert.ok(results.some(r=>r.applied),'expected at least one smaller asset');
   for(const r of results){assert.ok(r.after<=r.before);assert.ok(r.gzipAfter<=r.gzipBefore);}
   for(const file of JS_FILES)new vm.Script(readFileSync(join(dir,file),'utf8'));
@@ -91,4 +92,24 @@ test('all rules and declarations in the actual main sheet survive the deployment
   };
   assert.equal(withoutComments(result),withoutComments(formatted));
   assert.ok(Buffer.byteLength(result)<Buffer.byteLength(formatted));
+});
+
+
+test('Chichewa dictionary, rule ordering and non-Chichewa boot behavior survive minification',async()=>{
+ const source=readFileSync('lang-ny.js','utf8'), minified=await minifyJs(source);
+ function boot(code,lang){
+  const listeners=[], attributes=[];
+  const context={
+   window:{}, location:{search:'?lang='+lang}, URLSearchParams,
+   document:{readyState:'loading',querySelectorAll:()=>[],
+    addEventListener:(name,fn,capture)=>listeners.push([name,!!capture]),
+    documentElement:{setAttribute:(k,v)=>attributes.push([k,v])}}
+  };
+  vm.runInNewContext(code,context);
+  const w=context.window;
+  return JSON.stringify({listeners,attributes,active:w.IS_CHICHEWA,
+   dict:w.NY_DICT,patterns:w.NY_PATTERNS?.map(([re,replacement])=>[re.source,re.flags,typeof replacement]),
+   translations:w.NY_T&&['Week 21','2 wins','3 pts','Round 22','  2 goals  '].map(w.NY_T)});
+ }
+ for(const lang of ['ko','en','ny','chichewa'])assert.equal(boot(minified,lang),boot(source,lang),lang);
 });

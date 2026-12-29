@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
 
 // Keep data.js byte-identical for publication receipts. Leave analytics,
 // service workers, push and optional feature scripts outside this first pass.
-export const JS_FILES = ['app.js', 'a11y.js'];
+export const JS_FILES = ['app.js', 'a11y.js', 'lang-ny.js'];
 export const CSS_FILES = ['style.css'];
 
 export async function minifyJs(source) {

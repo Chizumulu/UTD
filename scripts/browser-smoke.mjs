@@ -1354,7 +1354,7 @@ try{
     await input.fill('Chizumulu');await sheet.screenshot({path:join(out,'pe-search-'+width+'-'+lang+'.png'),animations:'disabled'});
     await p.evaluate(()=>closeMoreSheet());await p.locator('#moreSheetModal').waitFor({state:'hidden'});assert.ok(Math.abs(await p.evaluate(()=>window.scrollY)-before)<=2,'background position lost');
     assert.equal(await p.locator('#moreSheetSettings #themeBtn').count(),1,'compact settings left More');
-    await p.locator('.ue-search').click();await sheet.waitFor({state:'visible'});
+    await clickPastNewsNotice(p,'.ue-search');await sheet.waitFor({state:'visible'});
     assert.equal(await settings.isVisible(),false,'settings leaked into header search');
     assert.equal(await input.evaluate(e=>document.activeElement===e),true);
     if(width===390 && (lang==='ko'||lang==='en')){
