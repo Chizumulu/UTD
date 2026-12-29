@@ -4,7 +4,7 @@ import { stampPredictionData, protectPredictionCache, protectPredictionWorker } 
 import { optimizeStartupDom } from './startup-dom.mjs';
 import { deferOptionalStats, splitOptionalData, assertNoOptionalDataReference } from './deferred-stats.mjs';
 import { applyResponsiveCrests, applyStaticCrests } from './crest-templates.mjs';
-import { minifyPagesAssets } from './minify-pages-assets.mjs';
+import { JS_FILES, minifyJs, minifyPagesAssets } from './minify-pages-assets.mjs';
 import { splitCupView } from './cup-view-split.mjs';
 import { splitPredictionView } from './prediction-view-split.mjs';
 import { splitClubExtras } from './club-extras-split.mjs';
@@ -118,7 +118,10 @@ function reserveInitialPanelRows(html) {
 }
 const deferredStats = deferOptionalStats(readFileSync(join(output,'data.js'),'utf8'), readFileSync(appPath,'utf8'));
 const optionalData = splitOptionalData(deferredStats.data);
-writeFileSync(join(output,'data.js'),stampPredictionData(optionalData.data).data);
+// Compact only the shipped classic script. Stamp the final bytes so the
+// page and prediction worker agree on the exact payload they execute.
+const compactData = await minifyJs(optionalData.data);
+writeFileSync(join(output,'data.js'),stampPredictionData(compactData).data);
 const predictWorkerPath = join(output,'predict-worker.js');
 writeFileSync(predictWorkerPath,protectPredictionWorker(readFileSync(predictWorkerPath,'utf8')));
 const responsiveApp = applyResponsiveCrests(protectPredictionCache(deferredStats.app), manifest);
@@ -190,7 +193,7 @@ writeFileSync(newsPopupPath,readFileSync(newsPopupPath,'utf8').replace("'./chite
 const popupVersion=createHash('sha256').update(readFileSync(join(output,'chiteko-news-popup.js'))).digest('hex').slice(0,16);
 writeFileSync(newsHubPath,readFileSync(newsHubPath,'utf8').replace("'./chiteko-news-popup.js'","'./chiteko-news-popup.js?v="+popupVersion+"'"));
 await minifyPagesAssets(output, { compactStyles: true });
-for (const file of ['app.js','a11y.js',splitExport.file,splitCompare.file,...splitTeamMatch.assets.map(asset=>asset.file),splitPlayers.file,splitDetails.file,splitVenues.file,splitArchive.file,splitExtras.file,splitPrediction.file,splitCup.file]) execFileSync(process.execPath,['--check',join(output,file)],{stdio:'inherit'});
+for (const file of ['data.js',...JS_FILES,splitExport.file,splitCompare.file,...splitTeamMatch.assets.map(asset=>asset.file),splitPlayers.file,splitDetails.file,splitVenues.file,splitArchive.file,splitExtras.file,splitPrediction.file,splitCup.file]) execFileSync(process.execPath,['--check',join(output,file)],{stdio:'inherit'});
 
 function assetVersion(file) {
   if (!publishedFiles.has(file)) throw new Error(`Asset is missing from the Pages artifact: ${file}`);
