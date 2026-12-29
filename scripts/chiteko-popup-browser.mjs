@@ -305,14 +305,24 @@ try{
   assert.equal(await s.hub.locator('.ctn-detail .ctn-column-heading').count(),11);
   assert.equal(await s.hub.locator('.ctn-detail-title').innerText(),story[language].title);
   assert.equal(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-  const urls=await cards.evaluateAll(async images=>Promise.all(images.map(async img=>{
-   const link=img.closest('a');
-   if(link.href!==img.src||!img.alt||img.clientWidth>img.closest('.ctn-detail').clientWidth+1)throw Error('Invalid year review card');
-   const probe=new Image();probe.src=link.href;await probe.decode();
-   if(probe.naturalWidth!==1920||probe.naturalHeight!==1080)throw Error('Card dimensions changed');
-   return new URL(link.href).pathname.split('/').pop();
-  })));
-  assert.deepEqual(urls,Array.from({length:40},(_,i)=>String(i+1).padStart(2,'0')+'.webp'));
+  // Scroll the real lazy-loaded images into view one by one. A second set of
+  // detached Image objects would exercise a different request and decode path.
+  for(let i=0;i<40;i++){
+   const card=cards.nth(i);
+   const name=String(i+1).padStart(2,'0')+'.webp';
+   await card.scrollIntoViewIfNeeded();
+   const state=await card.evaluate(async img=>{
+    const link=img.closest('a');
+    const path=new URL(link.href).pathname;
+    if(link.href!==img.src||!img.alt||img.clientWidth>img.closest('.ctn-detail').clientWidth+1)
+     throw Error('Invalid year review card '+path);
+    try{await img.decode();}
+    catch(error){throw Error('Failed to decode '+path+' (currentSrc '+img.currentSrc+', connected '+img.isConnected+'): '+error);}
+    return [path.split('/').pop(),img.naturalWidth,img.naturalHeight];
+   });
+   assert.deepEqual(state,[name,1920,1080]);
+  }
+  assert.equal(await cards.count(),40);
   await finish(s,'year-end feature with 40 cards at '+width+'px ('+language+')');
  }
 
