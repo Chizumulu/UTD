@@ -1114,7 +1114,7 @@
 
   // data.js 에 divisionTwo 가 없을 때 쓰는 FA컵 2부 12팀 기본값 (data.js 의 divisionTwo 가 있으면 그쪽이 우선)
   const CUP_FA_DIV2_FALLBACK = [
-    { en: 'Songwe Border United FC', ko: '송궤 보더 유나이티드 FC' }, { en: 'Mzuzu City Hammers FC', ko: '음주주 시티 해머스 FC' },
+    { en: 'Songwe Border United FC', ko: '송웨 보더 유나이티드 FC' }, { en: 'Mzuzu City Hammers FC', ko: '음주주 시티 해머스 FC' },
     { en: 'Extreme FC', ko: '익스트림 FC' }, { en: 'FOMO FC', ko: '포모 FC' },
     { en: 'Embangweni United FC', ko: '엠방궤니 유나이티드 FC' }, { en: 'Ntaja United FC', ko: '은타자 유나이티드 FC' },
     { en: 'Chilobwe United FC', ko: '칠롭웨 유나이티드 FC', logo: '칠롭웨.webp' }, { en: 'Namitete Zitha FC', ko: '나미테테 지타 FC' },

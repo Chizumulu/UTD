@@ -162,7 +162,7 @@ for(const isKorean of [true,false]){
  const actual=slots(fa);
  assert.equal(actual.length,4);
  assert.equal(actual[0],isKorean?'엠방웨니 유나이티드 FC':'Embangweni United FC');
- assert.equal(actual[2],isKorean?'송궤 보더 유나이티드 FC':'Songwe Border United FC');
+ assert.equal(actual[2],isKorean?'송웨 보더 유나이티드 FC':'Songwe Border United FC');
  for(const i of [1,3]) assert.equal(actual[i],winner(quarters[i])?team(i,winner(quarters[i])):tbd);
  const play=(matches)=>slots({...fa,rounds:[{labelKo:'지역 2라운드',matches}]});
  const fixtures=Array.from(quarters,({id,home,homeKo,away,awayKo})=>({id,home,homeKo,away,awayKo}));

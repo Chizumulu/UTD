@@ -1374,7 +1374,7 @@ try{
   const s=await appPage({notice:true,width:1440,clockDate:'2026-12-21'});
   const {page}=s,dialog=page.locator('.ctn-dialog');
   await dialog.waitFor();
-  const row=dialog.locator('.ctn-score-row').filter({hasText:'송궤 보더 유나이티드 FC'});
+  const row=dialog.locator('.ctn-score-row').filter({hasText:'송웨 보더 유나이티드 FC'});
   await row.waitFor();
   const crest=row.locator('img.ctn-matchday-crest').first();
   await crest.waitFor();

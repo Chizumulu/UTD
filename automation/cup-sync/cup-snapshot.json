@@ -22,7 +22,7 @@
       "Central · Mchinji District"
     ],
     "Chimbiya Stars": [
-      "중부주 · 데드자현",
+      "중부주 · 데자현",
       "Central · Dedza District"
     ],
     "Salima Sparrows FC": [
@@ -30,7 +30,7 @@
       "Central · Salima District"
     ],
     "Dedza Soccer Saints FC": [
-      "중부주 · 데드자현",
+      "중부주 · 데자현",
       "Central · Dedza District"
     ],
     "FC Thondwe": [
@@ -74,7 +74,7 @@
       "Mzuzu"
     ],
     "Songwe Border United FC": [
-      "카롱가현 송궤",
+      "카롱가현 송웨",
       "Songwe, Karonga"
     ],
     "Chizumulu United FC": [
@@ -94,21 +94,21 @@
       "en": "Chimbiya Stars",
       "ko": "침비야 스타즈",
       "tier": 3,
-      "subKo": "중부 · 데드자현 침비야",
+      "subKo": "중부 · 데자현 침비야",
       "subEn": "Central · Chimbiya, Dedza"
     },
     {
       "en": "Salima Sparrows FC",
-      "ko": "살리마 스패로우스 FC",
+      "ko": "살리마 스패로우즈 FC",
       "tier": 4,
       "subKo": "중부 · 살리마",
       "subEn": "Central · Salima"
     },
     {
       "en": "Dedza Soccer Saints FC",
-      "ko": "데드자 사커 세인츠 FC",
+      "ko": "데자 사커 세인츠 FC",
       "district": true,
-      "subKo": "중부 · 데드자",
+      "subKo": "중부 · 데자",
       "subEn": "Central · Dedza"
     },
     {
@@ -771,7 +771,7 @@
       "entrants": [
         {
           "en": "Nyasa Big Bullets FC",
-          "ko": "니아사 빅 불렛츠 FC",
+          "ko": "냐샤 빅 불리츠 FC",
           "rank": 1
         },
         {
@@ -786,7 +786,7 @@
         },
         {
           "en": "Blue Eagles FC",
-          "ko": "블루 이글스 FC",
+          "ko": "블루 이글즈 FC",
           "rank": 4
         },
         {
@@ -806,7 +806,7 @@
         },
         {
           "en": "Ekhaya FC",
-          "ko": "에크하야 FC",
+          "ko": "에카야 FC",
           "rank": 7
         },
         {
@@ -816,7 +816,7 @@
         },
         {
           "en": "Red Lions FC",
-          "ko": "레드 라이언스 FC",
+          "ko": "레드 라이언즈 FC",
           "rank": 9
         },
         {
@@ -826,7 +826,7 @@
         },
         {
           "en": "Dedza Dynamos FC",
-          "ko": "데드자 다이너모스 FC",
+          "ko": "데자 다이너모스 FC",
           "rank": 12
         },
         {
@@ -884,7 +884,7 @@
   "divisionTwo": [
     {
       "en": "Songwe Border United FC",
-      "ko": "송궤 보더 유나이티드 FC",
+      "ko": "송웨 보더 유나이티드 FC",
       "rank": 1
     },
     {
@@ -965,7 +965,7 @@
             },
             {
               "en": "Songwe Border United FC",
-              "ko": "송궤 보더 유나이티드 FC"
+              "ko": "송웨 보더 유나이티드 FC"
             }
           ]
         },
@@ -1208,7 +1208,7 @@
         {
           "id": "north-r1-3",
           "home": "Songwe Border United FC",
-          "homeKo": "송궤 보더 유나이티드 FC",
+          "homeKo": "송웨 보더 유나이티드 FC",
           "away": "Raiply FC",
           "awayKo": "라이플리 FC",
           "date": "2026-12-20",
@@ -1336,7 +1336,7 @@
         {
           "id": "north-r2-3",
           "home": "Songwe Border United FC",
-          "homeKo": "송궤 보더 유나이티드 FC / 라이플리 FC 승자",
+          "homeKo": "송웨 보더 유나이티드 FC / 라이플리 FC 승자",
           "away": "Chibavi Real Stars FC",
           "awayKo": "치바비 리얼 스타즈 FC / 산투스 FC 승자",
           "homeWinnerOf": "north-r1-3",
