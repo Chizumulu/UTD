@@ -395,7 +395,26 @@ try{
      standings:leagueData, matches:collectPlayedMatches(), cups:getCups(),
      forecast:runMonteCarloSimulation(50,null,1229)
     }));
-    assert.deepEqual(await matchData(b.p),await matchData(a.p),'shipped match data changed');
+    const expected=await matchData(a.p);
+    const fa=expected.cups.find(c=>c.id==='faCup2627');
+    // FAM moved the cut-off from halfway to 27 December. Only the first
+    // comparison across that schema change uses the reviewed draw metadata.
+    // Keep all matches, entrants, schedules, league and forecast assertions.
+    if(fa?.firstHalfSeeds && !fa.nationalSeeds){
+     const draw=JSON.parse(readFileSync(new URL('../automation/cup-sync/cup-snapshot.json',import.meta.url),'utf8'));
+     assert.equal(draw.updatedAt,'2026-12-30');
+     assert.equal(draw.nationalSeeds.length,8);
+     assert.deepEqual(draw.easternPlayoff.map(t=>t.en),['Ntaja Rangers','Namikango Mission']);
+     delete fa.firstHalfSeeds;
+     for(const key of ['nationalSeeds','drawAliases','easternPlayoff','updatedAt'])fa[key]=draw[key];
+     for(const lang of ['Ko','En']){
+      fa['details'+lang][2][1]=draw['details'+lang][2][1];
+      const rule=draw['info'+lang][3][1][4];
+      assert.equal(rule.tag,lang==='Ko'?'시드':'Seeded');
+      fa['info'+lang][3][1][4]=rule;
+     }
+    }
+    assert.deepEqual(await matchData(b.p),expected,'shipped match data changed');
    }
    await comparePreview(a,b,profile);
    // A warm reload also starts with the single current shell and reaches the correct view.
