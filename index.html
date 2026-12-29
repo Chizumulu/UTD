@@ -36,7 +36,7 @@
   window.ASSET_VERSIONS = {
     style: '101',
     data: '039',
-    app: '128',
+    app: '129',
     chitekoNews: '079',
     report: '004',
     archive: '200',
@@ -1704,9 +1704,6 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  body.utd-wide-home #rankView>.home-matches-row:has(#homeRecentStrip .home-match-date:not(:last-child)) .home-match-date:last-child{grid-row:5}
  body.utd-wide-home #nmHero.nm-hero-live{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}
  body.utd-wide-home #nmHero #nmCupPanel:not(.nmc-live-feed){display:none!important}
- /* Full time alone does not mean the result is in the table. Keep the
-    group above the standings until every visible fixture has a recorded score. */
- body.utd-wide-home #leagueLiveTicker:has(.llt-card.is-recorded):not(:has(.llt-card:not(.is-recorded))){order:1}
  body.utd-wide-home #rankView>.home-matches-row{width:100%;margin:8px 0;gap:12px}
  body.utd-wide-home #rankView>.content-row{display:grid;grid-template-columns:minmax(0,52fr) minmax(0,48fr);gap:12px;align-items:stretch;min-height:0;height:var(--utd-home-lower-height,440px)}
  body.utd-wide-home #mainMiniRankWrap{min-width:0;min-height:0;display:flex;flex-direction:column}

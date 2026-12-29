@@ -11141,10 +11141,8 @@
       const score = forward
         ? { home: official.homeScore, away: official.awayScore }
         : { home: official.awayScore, away: official.homeScore };
-      return { ...match, score, status: 'full_time', ended: true, stale: false, pendingTableResult: false, recordedTableResult: true };
+      return { ...match, score, status: 'full_time', ended: true, stale: false, pendingTableResult: false };
     }
-    // Recheck cached and realtime cards against the fixture on every redraw.
-    if (match.recordedTableResult) match = { ...match, recordedTableResult: false };
     const pending = pendingLeagueResultForLive(match);
     if (pending) {
       const {home, away} = pending.score;
@@ -11284,8 +11282,7 @@
       const cardClass = 'llt-card'
         + (home.isOurTeam || away.isOurTeam ? ' is-our-team' : '')
         + (m.stale ? ' is-stale' : '')
-        + (m.ended ? ' is-ended' : '')
-        + (m.recordedTableResult ? ' is-recorded' : '');
+        + (m.ended ? ' is-ended' : '');
       // stale(m.stale === true): /v1/live에는 더 이상 안 나오지만(45분 이상 조용함),
       // /v1/structured 최근 게시물 기준으로는 아직 경기 종료(full_time) 소식이 없는 경기.
       // 실시간이 아니라 "마지막으로 확인된 소식"이라는 걸 배지로 알려줍니다.

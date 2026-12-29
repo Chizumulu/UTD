@@ -275,10 +275,10 @@ async function entryTrace(base,side,width,height){
   }
  }finally{await ctx.close();}
 }
-// Exercise the built app in this isolated browser context. Only a recorded
-// score may send the full-time ticker below the desktop dashboard.
+// Keep the ticker above the dashboard for the entire four-hour window,
+// including recorded finals. Only unrecorded results need a later summary.
 async function checkFinishedTicker(p,profile,now,rows){
- const [name,width]=profile;
+ const [name]=profile;
  const [first,...others]=[...rows].sort((a,b)=>a.kickoff-b.kickoff);
  const positions=await p.evaluate(({first,others,now})=>{
   const row=m=>({homeTeam:{name:m.home},awayTeam:{name:m.away},score:{home:0,away:0},
@@ -311,9 +311,20 @@ async function checkFinishedTicker(p,profile,now,rows){
   record(first);
   syncPendingLeagueResults([]);
   renderLeagueLiveTicker(cached);
-  return {ended,pending,separate,mixed,late,recorded:position()};
+  const recorded=position();
+  let atLimit,expired;
+  try{
+   const limit=first.kickoff+4*3600000;
+   Date.now=()=>limit;
+   renderLeagueLiveTicker([match]);
+   atLimit=position();
+   Date.now=()=>limit+1;
+   renderLeagueLiveTicker([match]);
+   expired=position()==='hidden'&&document.getElementById('pendingLeagueResults').hidden;
+  }finally{Date.now=originalNow;}
+  return {ended,pending,separate,mixed,late,recorded,atLimit,expired};
  },{first,others,now});
- assert.deepEqual(positions,{ended:'above',pending:'above',separate:false,mixed:'above',late:true,recorded:width>=1100?'below':'above'},name+' full-time ticker order');
+ assert.deepEqual(positions,{ended:'above',pending:'above',separate:false,mixed:'above',late:true,recorded:'above',atLimit:'above',expired:true},name+' full-time ticker order');
 }
 // Feed both independent builds the same delayed, scoreless league response.
 // Use current fixtures so the regression remains valid after a result sync.
