@@ -293,6 +293,22 @@ try{
   if(embedded)assert.equal(await page.locator('#chitekoReportTab').getAttribute('aria-selected'),'true');
  }
 
+ // The next result can already have archived the edition. Only the main lead
+ // should bring it back for the rest of its first week.
+ {
+  const {yearReview}=await import('../automation/chiteko-news/year-review-2026.mjs');
+  const review={...projection.articles[0],...yearReview(),status:'archived',firstPublishedAt:'2026-12-29T19:50:30.000Z'};
+  const newer={...projection.articles.find(a=>a.club),status:'active',firstPublishedAt:'2027-01-05T09:00:00.000Z'};
+  const feed={...appPreview,preview:false,articles:[newer],archive:[newer,review]};
+  for(const [clockDate,width,lead] of [['2027-01-05',360,review],['2027-01-06',1440,newer]]){
+   const s=await appPage({width,feed,hash:'#/news',clockDate});
+   const link=s.hub.locator('.ctn-editorial-lead .ctn-read');
+   assert.equal(await link.getAttribute('href'),'#/news/article/'+encodeURIComponent(lead.id));
+   assert.equal(await s.hub.locator('.ctn-editorial-story .ctn-read').count(),lead===review?2:1);
+   await finish(s,'year-review-lead-'+clockDate);
+  }
+ }
+
  // Direct entry must include the complete edition in source and built Pages assets.
  for(const [width,theme,language] of [[360,'dark','ko'],[768,'light','ko'],[1440,'light','en']]){
   const {yearReview}=await import('../automation/chiteko-news/year-review-2026.mjs');
