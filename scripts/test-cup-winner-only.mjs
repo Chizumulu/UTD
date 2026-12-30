@@ -191,12 +191,12 @@ for(const isKorean of [true,false]){
  assert.ok(html.includes(isKorean?'룸피 스타디움':'Rumphi Stadium'));
  assert.ok(html.includes(isKorean?'음주주 스타디움':'Mzuzu Stadium'));
  const unknownVenue=structuredClone(fa);
- const pending=unknownVenue.rounds.at(-1).matches.at(-1);
+ const pending=unknownVenue.rounds.find(r=>r.labelEn==='Second Round – Regional').matches.at(-1);
  delete pending.venueKo;
  delete pending.venueEn;
  assert.ok(bracket.render(unknownVenue,new Map()).includes(isKorean?'장소 미정':'Venue TBD'));
  const postponed=structuredClone(fa);
- postponed.rounds.at(-1).matches.at(-1).postponed=true;
+ postponed.rounds.find(r=>r.labelEn==='Second Round – Regional').matches.at(-1).postponed=true;
  assert.ok(bracket.render(postponed,new Map()).includes(isKorean?'연기':'Postponed'));
  const compact=(h,a)=>bracket.penalty({homeScore:0,awayScore:0,pso:h+':'+a},isKorean);
  assert.ok(html.includes(compact(5,3)),'Missing Karonga penalty result');
@@ -204,7 +204,7 @@ for(const isKorean of [true,false]){
  assert.ok(html.includes(compact(5,6)),'Missing Jenda penalty result');
  // New verified shootouts should not break a hard-coded count, but must render once each.
  const expected=new Map();
- for(const {matches} of fa.rounds)for(const m of matches){
+ for(const {matches} of fa.rounds.filter(r=>!fa.bracket.some(b=>b.labelEn===r.labelEn)))for(const m of matches){
   if(m.forfeit||m.postponed||m.cancelled||m.canceled||!Number.isSafeInteger(m.homeScore)||
     m.homeScore<0||m.homeScore!==m.awayScore)continue;
   const score=typeof m.pso==='string'&&m.pso.match(/^(\d+)\s*:\s*(\d+)$/);
@@ -296,17 +296,34 @@ for(const ko of [true,false]){
  assert.equal(f.clubs.length+f.pending,32);
  assert.equal(f.clubs.filter(t=>t.seed).length,8);
  assert.equal(f.mine.seed,undefined);
- if (!f.drawn && f.pending===1) {
-  assert.equal(f.odds.first,'56.52%');
-  assert.equal(f.odds.seed,'33.33%');
-  assert.equal(f.odds.other,'23.19%');
-  assert.equal(f.candidates.map(t=>t.tier).join(','),'3,3');
-  assert.match(api.compare(f).pending,ko?/나미캉고 미션/:/Namikango Mission/);
-  assert.match(api.path(f),ko?/포트 2/:/Pot 2/);
-  assert.ok(Math.abs(f.odds.perSeed*8+f.odds.perOther*23-1)<1e-10);
- }
+ // Actual national draw. Validate hosts and feeders independently of kickoff dates and results.
+ const ties=f.draw.first;
+ assert.equal(f.drawn,true);
+ assert.equal(f.odds,null);
+ assert.equal(ties.length,16);
+ assert.ok(ties.every((m,i)=>m?.matchNo===i+1 && m.faHostKnown && m.home && m.away));
+ assert.equal(new Set(ties.flatMap(m=>[m.home,m.away])).size,32);
+ assert.deepEqual([ties[9].home,ties[9].away],[mine,'Dedza Dynamos FC']);
+ assert.deepEqual([ties[6].home,ties[6].away],['Nyasa Big Bullets FC','Mzuzu City Hammers FC']);
+ assert.deepEqual(structuredClone(f.draw.last16[6].feeders),{home:10,away:7});
+ if(f.pending===1)assert.equal(ties[5].home,'Ntaja Rangers / Namikango Mission winner');
+ assert.equal(ties[5].away,'Chitipa United FC');
+ const published=api.bracket(fa,new Map(),f);
+ assert.equal((published.match(/class="fa-match-no"/g)||[]).length,24);
+ assert.doesNotMatch(published,/fa-preview|cup-fa-odds/);
+ assert.match(api.path(f),ko?/10번 경기 · 데자 다이너모스 FC · 홈/:/Match 10 · Dedza Dynamos FC · Home/);
  const mock=matches=>faNational({...fa,rounds:[...fa.rounds.filter(r=>!fa.bracket.some(b=>b.labelKo===r.labelKo)),{labelKo:'32강',matches}]});
  const empty=mock([]);
+ const undrawn=api.field(empty);
+ if (undrawn.pending===1) {
+  assert.equal(undrawn.odds.first,'56.52%');
+  assert.equal(undrawn.odds.seed,'33.33%');
+  assert.equal(undrawn.odds.other,'23.19%');
+  assert.equal(undrawn.candidates.map(t=>t.tier).join(','),'3,3');
+  assert.match(api.compare(undrawn).pending,ko?/나미캉고 미션/:/Namikango Mission/);
+  assert.match(api.path(undrawn),ko?/포트 2/:/Pot 2/);
+  assert.ok(Math.abs(undrawn.odds.perSeed*8+undrawn.odds.perOther*23-1)<1e-10);
+ }
  const before=JSON.stringify(empty);
  const markup=api.bracket(empty,new Map(),api.field(empty));
  const grid=markup.split('<div class="fa-preview-grid">')[1].split('</section>')[0];
