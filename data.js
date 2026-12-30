@@ -7549,7 +7549,7 @@ const cupTournaments = [
       { en: 'Namikango Mission', ko: '나미캉고 미션', tier: 3, subKo: '동부' }
     ],
     year: 2026,
-    updatedAt: '2026-12-30', // 마지막으로 내용을 고친 날(YYYY-MM-DD). 이 날부터 7일이 안 지났으면 컵 탭에 반짝이는 NEW 뱃지가 떠요. 컵을 업데이트할 때 이 날짜만 새로 고치세요.
+    updatedAt: '2026-12-31', // 마지막으로 내용을 고친 날(YYYY-MM-DD). 이 날부터 7일이 안 지났으면 컵 탭에 반짝이는 NEW 뱃지가 떠요. 컵을 업데이트할 때 이 날짜만 새로 고치세요.
     nameKo: '26/27 대통령배 FA컵',
     nameEn: '26/27 Presidential FA Cup',
     organizerKo: 'FAM', organizerEn: 'FAM',
@@ -7560,8 +7560,8 @@ const cupTournaments = [
     notchNameKo: 'FA컵', notchNameEn: 'FA Cup',
     status: 'live',
     // 지역 플레이오프(예선)는 리그가 아니라 토너먼트(한 경기 패배 = 탈락)라 순위/승무패 표시는 쓰지 않습니다.
-    descKo: '지역 플레이오프를 통과하면 본선 32강에 올라요. 1부 16팀은 32강부터 합류해요.',
-    descEn: 'Regional play-off winners reach the round of 32, where the 16 top-flight clubs join the knockout rounds.',
+    descKo: '치주물루 유나이티드는 32강 10번 경기에서 데자 다이너모스 FC를 홈팀 자격으로 상대해요.',
+    descEn: 'Chizumulu United will host Dedza Dynamos FC in match 10 of the round of 32.',
     detailsKo: [
       ['대회 취지', '말라위 대통령과 말라위축구협회(FAM)가 주최하고 스포츠부와 FAM이 주관하는 첫 대회예요. 지역 구단에 전국 무대에서 뛸 기회를 주고 유망주를 발굴하기 위해 시작했어요.'],
       ['지역 플레이오프', '2~4부 구단과 지역 대회 우승팀이 단판으로 진출권을 다퉈요. 치주물루가 속한 북부를 비롯해 중부·남부·동부에서 4팀씩 총 16팀이 본선에 올라요.'],
@@ -7671,7 +7671,7 @@ const cupTournaments = [
       ['11/20', '지역 플레이오프 추첨 · 대회 요강 발표', { end: '2026-11-20', tag: '추첨' }],
       ['11/28 – 12/28', '지역 플레이오프', { end: '2026-12-28' }],
       ['12/30 17:30 KST', '32강 대진 추첨', { end: '2026-12-30', tag: '추첨' }],
-      ['1/10–11, 1/24–25', '32강', { end: '2027-01-25' }],
+      ['일정 미정', '32강', { end: '2027-01-25' }],
       ['2/12–13', '16강', { end: '2027-02-13' }],
       ['2/27–28', '8강', { end: '2027-02-28' }],
       ['3/6–7', '4강', { end: '2027-03-07' }],
@@ -7682,7 +7682,7 @@ const cupTournaments = [
       ['20 Nov', 'Regional play-offs draw & competition package', { end: '2026-11-20', tag: 'Draw' }],
       ['28 Nov – 28 Dec', 'Regional play-offs', { end: '2026-12-28' }],
       ['30 Dec 17:30 KST', 'Round of 32 draw', { end: '2026-12-30', tag: 'Draw' }],
-      ['10–11 Jan, 24–25 Jan', 'Round of 32', { end: '2027-01-25' }],
+      ['Dates TBD', 'Round of 32', { end: '2027-01-25' }],
       ['12–13 Feb', 'Round of 16', { end: '2027-02-13' }],
       ['27–28 Feb', 'Quarter-finals', { end: '2027-02-28' }],
       ['6–7 Mar', 'Semi-finals', { end: '2027-03-07' }],
@@ -7695,7 +7695,7 @@ const cupTournaments = [
     ],
     // 대진표(브라켓) 뼈대: count = 해당 라운드 경기 수. rounds 에 같은 라벨(labelKo/labelEn)로 경기를 넣으면 팀/점수가 자동으로 채워집니다.
     bracket: [
-      { labelKo: '32강', labelEn: 'Round of 32', count: 16, dateKo: '1/10–11 · 1/24–25', dateEn: '10–11 · 24–25 Jan',
+      { labelKo: '32강', labelEn: 'Round of 32', count: 16, dateKo: '일정 미정', dateEn: 'Dates TBD',
       // 1부(슈퍼 리그 오브 말라위) 자동 진출 16팀. 명단 순서는 대진 위치와 무관하며, 대진에는 rounds의 실제 경기만 사용합니다.
       entrantsAsOf: '2026-11-26', // entrants 의 rank = 슈퍼 리그 순위 (이 날짜 기준, 경기가 진행되면 rank 숫자만 고치세요). 시드 기준은 nationalSeeds를 따릅니다.
       entrants: [
@@ -7798,6 +7798,27 @@ const cupTournaments = [
         { id: 'north-r2-2', home: 'Bwabwa FC / Mzuzu City Hammers FC winner', homeKo: '브와브와 FC / 음주주 시티 해머스 FC 승자', away: 'Jenda United FC', awayKo: '젠다 유나이티드 FC', homeWinnerOf: 'north-r1-2', awayWinnerOf: 'north-r1-7', date: '2026-12-27', time: '15:00', venueEn: 'Mzuzu Stadium', venueKo: '음주주 스타디움', homeScore: 3, awayScore: 0 },
         { id: 'north-r2-3', home: 'Songwe Border United FC / Raiply FC winner', homeKo: '송웨 보더 유나이티드 FC / 라이플리 FC 승자', away: 'Chibavi Real Stars FC / Santos FC winner', awayKo: '치바비 리얼 스타즈 FC / 산투스 FC 승자', homeWinnerOf: 'north-r1-3', awayWinnerOf: 'north-r1-6', date: '2026-12-26', time: '15:00', venueEn: 'Rumphi Stadium', venueKo: '룸피 스타디움', homeScore: 4, awayScore: 1 },
         { id: 'north-r2-4', home: 'Chizumulu United FC', homeKo: '치주물루 유나이티드 FC', away: 'Karonga Pirates FC', awayKo: '카롱가 파이리츠 FC', homeWinnerOf: 'north-r1-4', awayWinnerOf: 'north-r1-5', date: '2026-12-28', time: '12:00', venueEn: 'Rumphi Stadium', venueKo: '룸피 스타디움', venueType: 'neutral', homeScore: 1, awayScore: 0 , chizumuluScorers: [{"name":"Steven Phiri","count":1,"minutes":[78]}] }
+      ] },
+      // FAM national draw, 30 Dec 2026. Home teams are confirmed, dates and venues are pending.
+      // https://fam.mw/capital-city-derby-headlines-presidential-fa-cup-draw/
+      // https://www.facebook.com/FaMalawi/videos/4253417508286063/
+      { labelKo: '32강', labelEn: 'Round of 32', matches: [
+        { id: 'fa-r32-1', matchNo: 1, home: 'Mitundu Baptist FC', homeKo: '루아나르 미툰두', away: 'Ntaja United FC', awayKo: '은타자 유나이티드 FC', haConfirmed: true },
+        { id: 'fa-r32-2', matchNo: 2, home: 'CIVO United FC', homeKo: '시보 유나이티드 FC', away: 'Silver Strikers FC', awayKo: '실버 스트라이커스 FC', haConfirmed: true },
+        { id: 'fa-r32-3', matchNo: 3, home: 'Ekhaya FC', homeKo: '에카야 FC', away: 'FOMO FC', awayKo: '포모 FC', haConfirmed: true },
+        { id: 'fa-r32-4', matchNo: 4, home: 'FC Thondwe', homeKo: '톤드웨 FC', away: 'Mighty Wanderers FC', awayKo: '마이티 원더러스 FC', haConfirmed: true },
+        { id: 'fa-r32-5', matchNo: 5, home: 'Blue Eagles FC', homeKo: '블루 이글즈 FC', away: 'Rutrand FC', awayKo: '루트랜드 FC', haConfirmed: true },
+        { id: 'fa-r32-6', matchNo: 6, home: 'Ntaja Rangers / Namikango Mission winner', homeKo: '은타자 레인저스 / 나미캉고 미션 승자', away: 'Chitipa United FC', awayKo: '치티파 유나이티드 FC', haConfirmed: true },
+        { id: 'fa-r32-7', matchNo: 7, home: 'Nyasa Big Bullets FC', homeKo: '냐샤 빅 불리츠 FC', away: 'Mzuzu City Hammers FC', awayKo: '음주주 시티 해머스 FC', haConfirmed: true },
+        { id: 'fa-r32-8', matchNo: 8, home: 'Embangweni United FC', homeKo: '엠방웨니 유나이티드 FC', away: 'Masters FC', awayKo: '마스터스 유나이티드', haConfirmed: true },
+        { id: 'fa-r32-9', matchNo: 9, home: 'Kamuzu Barracks FC', homeKo: '카무주 배럭스 FC', away: 'Liberty FC', awayKo: '리버티 FC', haConfirmed: true },
+        { id: 'fa-r32-10', matchNo: 10, home: 'Chizumulu United FC', homeKo: '치주물루 유나이티드 FC', away: 'Dedza Dynamos FC', awayKo: '데자 다이너모스 FC', haConfirmed: true },
+        { id: 'fa-r32-11', matchNo: 11, home: 'Extreme FC', homeKo: '익스트림 FC', away: 'MAFCO FC', awayKo: '마프코 FC', haConfirmed: true },
+        { id: 'fa-r32-12', matchNo: 12, home: 'Toleza Farm FC', homeKo: '톨레자 팜 FC', away: 'Karonga United FC', awayKo: '카롱가 유나이티드 FC', haConfirmed: true },
+        { id: 'fa-r32-13', matchNo: 13, home: 'Songwe Border United FC', homeKo: '송웨 보더 유나이티드 FC', away: 'Dedza Soccer Saints FC', awayKo: '데자 사커 세인츠 FC', haConfirmed: true },
+        { id: 'fa-r32-14', matchNo: 14, home: 'Chilobwe United FC', homeKo: '칠롭웨 유나이티드 FC', away: 'Salima Sparrows FC', awayKo: '살리마 스패로우즈 FC', haConfirmed: true },
+        { id: 'fa-r32-15', matchNo: 15, home: 'Creck SC', homeKo: '크렉 SC', away: 'Moyale Barracks FC', awayKo: '모얄레 배럭스 FC', haConfirmed: true },
+        { id: 'fa-r32-16', matchNo: 16, home: 'Red Lions FC', homeKo: '레드 라이언즈 FC', away: 'Chimbiya Stars', awayKo: '침비야 스타즈', haConfirmed: true }
       ] }
     ]
   },
