@@ -1909,44 +1909,7 @@ const scheduledRounds = {
   // ── 정규 19주차 (엑셀 "Week 19") — 킥오프 15:00은 임시 일괄값(일정표에 시간 없음) ──
   
   // 20주차는 12월 30일까지 진행. 완료 경기와 잔여 일정을 함께 관리합니다.
-  round21: [
-    { fixtureId: "utd-2026.raiply-fc.mafu-stars-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2026-12-05", kickoffTime: "14:30", postponed: true, movedToWeek: 22, changed: true },
-    { fixtureId: "utd-2026.lube-masters-fc.chihame-all-stars-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2026-12-05", kickoffTime: "14:30", postponed: true, movedToWeek: 22, changed: true },
-    { fixtureId: "utd-2026.jenda-united-fc.vision-s-academy", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2026-12-06", kickoffTime: "14:30", postponed: true, movedToWeek: 22, changed: true },
-    { fixtureId: "utd-2026.luviri-fc.chilumba-barracks-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-12-20", kickoffTime: "14:30", postponed: true, movedToWeek: 22, changed: true },
-    { fixtureId: "utd-2026.euthini-veterans-fc.chintheche-united-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2026-12-19", kickoffTime: "14:30", homeScore: 3, awayScore: 0, forfeit: true, scorersHome: "없음", scorersAway: "없음" },
-    { fixtureId: "utd-2026.ekwendeni-fc.chizumulu-united-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-12-20", kickoffTime: "15:30", homeScore: 2, awayScore: 1, opponentGoalMinutes: ["0", "13"], scorersHome: "WATIPA NYIRENDA (2골)", scorersAway: "DESIRE ENOSI" },
-    { fixtureId: "utd-2026.chipolopolo-boys-fc.chibavi-real-stars-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2026-12-06", kickoffTime: "14:30", postponed: true },
-    { fixtureId: "utd-2026.vision-s-academy.chipolopolo-boys-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2026-12-28", kickoffTime: "14:30", homeScore: 2, awayScore: 1, scorersHome: "KUMBUKANI MSISKA, NATHAN MSISKA", scorersAway: "BENJAMIN NTHANGA" },
-    { fixtureId: "utd-2026.chintheche-united-fc.luviri-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-12-28", kickoffTime: "14:30", movedFromWeek: 24, changed: true ,
-      "scorersAway": "없음"
-    ,
-      "scorersHome": "SHELLIF MAULANA (2골)"
-    ,
-      "awayScore": 0
-    ,
-      "homeScore": 2
-    },
-    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.raiply-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2026-12-28", kickoffTime: "14:30", movedFromWeek: 29, changed: true ,
-      "scorersAway": "없음"
-    ,
-      "scorersHome": "JOLLEN KANYINJI, MUSSA YOLLAM (2골)"
-    ,
-      "awayScore": 0
-    ,
-      "homeScore": 3
-    },
-    { fixtureId: "utd-2026.mafu-stars-fc.lube-masters-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-29", kickoffTime: "14:30" ,
-      "scorersAway": "없음"
-    ,
-      "scorersHome": "BENJAMIN KALINGA, HERBAT CHIRAMBO (2골), NORMAN NDLOVU (2골)"
-    ,
-      "awayScore": 0
-    ,
-      "homeScore": 5
-    },
-    { fixtureId: "utd-2026.chihame-all-stars-fc.ekwendeni-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-12-30", kickoffTime: "14:30" }
-  ],
+  
   // NRFA Week 21 공지. 1/3·1/5는 요일에 따라 2027년 적용. 시간은 기존 임시값.
   round22: [
     { fixtureId: "utd-2026.ekwendeni-fc.mafu-stars-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2027-01-02", kickoffTime: "14:30", movedFromWeek: 23, changed: true },
@@ -2395,6 +2358,53 @@ const roundsData = {
     { fixtureId: "utd-2026.chizumulu-united-fc.lube-masters-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-01", kickoffTime: "15:00", homeScore: 3, awayScore: 0, forfeit: true, scorersHome: "없음", scorersAway: "없음" }
   ],
 
+
+  round21: [
+    { fixtureId: "utd-2026.raiply-fc.mafu-stars-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2026-12-05", kickoffTime: "14:30", postponed: true, movedToWeek: 22, changed: true },
+    { fixtureId: "utd-2026.lube-masters-fc.chihame-all-stars-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2026-12-05", kickoffTime: "14:30", postponed: true, movedToWeek: 22, changed: true },
+    { fixtureId: "utd-2026.jenda-united-fc.vision-s-academy", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2026-12-06", kickoffTime: "14:30", postponed: true, movedToWeek: 22, changed: true },
+    { fixtureId: "utd-2026.luviri-fc.chilumba-barracks-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2026-12-20", kickoffTime: "14:30", postponed: true, movedToWeek: 22, changed: true },
+    { fixtureId: "utd-2026.euthini-veterans-fc.chintheche-united-fc", homeKo: "에우티니 베테랑스 FC", homeEn: "Euthini Veterans FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2026-12-19", kickoffTime: "14:30", homeScore: 3, awayScore: 0, forfeit: true, scorersHome: "없음", scorersAway: "없음" },
+    { fixtureId: "utd-2026.ekwendeni-fc.chizumulu-united-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "치주물루 유나이티드 FC", awayEn: "Chizumulu United FC", kickoffDate: "2026-12-20", kickoffTime: "15:30", homeScore: 2, awayScore: 1, opponentGoalMinutes: ["0", "13"], scorersHome: "WATIPA NYIRENDA (2골)", scorersAway: "DESIRE ENOSI" },
+    { fixtureId: "utd-2026.chipolopolo-boys-fc.chibavi-real-stars-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2026-12-06", kickoffTime: "14:30", postponed: true },
+    { fixtureId: "utd-2026.vision-s-academy.chipolopolo-boys-fc", homeKo: "비전 S 아카데미", homeEn: "Vision S Academy", awayKo: "치폴로폴로 보이즈 FC", awayEn: "Chipolopolo Boys FC", kickoffDate: "2026-12-28", kickoffTime: "14:30", homeScore: 2, awayScore: 1, scorersHome: "KUMBUKANI MSISKA, NATHAN MSISKA", scorersAway: "BENJAMIN NTHANGA" },
+    { fixtureId: "utd-2026.chintheche-united-fc.luviri-fc", homeKo: "친테체 유나이티드 FC", homeEn: "Chintheche United FC", awayKo: "루비리 FC", awayEn: "Luviri FC", kickoffDate: "2026-12-28", kickoffTime: "14:30", movedFromWeek: 24, changed: true ,
+      "scorersAway": "없음"
+    ,
+      "scorersHome": "SHELLIF MAULANA (2골)"
+    ,
+      "awayScore": 0
+    ,
+      "homeScore": 2
+    },
+    { fixtureId: "utd-2026.m-mbelwa-warriors-fc.raiply-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "라이플리 FC", awayEn: "Raiply FC", kickoffDate: "2026-12-28", kickoffTime: "14:30", movedFromWeek: 29, changed: true ,
+      "scorersAway": "없음"
+    ,
+      "scorersHome": "JOLLEN KANYINJI, MUSSA YOLLAM (2골)"
+    ,
+      "awayScore": 0
+    ,
+      "homeScore": 3
+    },
+    { fixtureId: "utd-2026.mafu-stars-fc.lube-masters-fc", homeKo: "마푸 스타즈 FC", homeEn: "Mafu Stars FC", awayKo: "루베 마스터즈 FC", awayEn: "Lube Masters FC", kickoffDate: "2026-12-29", kickoffTime: "14:30" ,
+      "scorersAway": "없음"
+    ,
+      "scorersHome": "BENJAMIN KALINGA, HERBAT CHIRAMBO (2골), NORMAN NDLOVU (2골)"
+    ,
+      "awayScore": 0
+    ,
+      "homeScore": 5
+    },
+    { fixtureId: "utd-2026.chihame-all-stars-fc.ekwendeni-fc", homeKo: "치하메 올스타즈 FC", homeEn: "Chihame All Stars FC", awayKo: "에크웬데니 FC", awayEn: "Ekwendeni FC", kickoffDate: "2026-12-30", kickoffTime: "14:30" ,
+      "scorersAway": "ALBERT KAUNDA, WATIPA NYIRENDA"
+    ,
+      "scorersHome": "SAMANI NYIRENDA (2골)"
+    ,
+      "awayScore": 2
+    ,
+      "homeScore": 2
+    }
+  ],
 };
 
 // ============================================================
