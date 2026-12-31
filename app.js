@@ -2314,6 +2314,71 @@
       (ko ? '말라위축구협회 추첨 기사 읽기' : 'Read the FAM draw report') + '</a></p></div></details></div>';
   }
 
+  function faRound32Html(c, field, ko) {
+    if (c.id !== 'faCup2627' || !field?.drawn) return '';
+    const ny = !ko && /^(ny|chichewa)$/i.test(new URLSearchParams(location.search).get('lang'));
+    const tr = (k,e,n) => ko ? k : ny ? n : e;
+    const {first,last16} = field.draw;
+    const official = getCups().find(entry => entry.id === c.id)?.rounds.flatMap(r => r.matches || []) || [];
+    const name = (m,s) => field.label(m[s], m[s+'Ko'], ko);
+    const confirmed = m => m && chitekoConfirmedCupSide(m.home) && chitekoConfirmedCupSide(m.away);
+    const mine = m => m && field.mine && [m.home,m.away].includes(field.mine.en);
+    const focus = last16.find(t => Object.values(t.feeders).some(n => mine(first[n-1])));
+    const number = n => tr(`${n}번 경기`,`Match ${n}`,`Masewera ${n}`);
+    function game(n) {
+      const m = first[n-1];
+      if (!m) return `<div class="r32-game">${number(n)} · ${tr('추첨 대기','Draw pending','Tikudikira maere')}</div>`;
+      const round = c.rounds.find(r => r.matches?.includes(m));
+      const link = confirmed(m) && round && cupMatchCenterPath(c,round,m);
+      const raw = official.find(row => row?.id === m.id) || m;
+      const cancelled = m.cancelled || m.canceled;
+      const winner = cupRegionalQualifierName(m,false);
+      const tag = cancelled ? tr('취소','Cancelled','Yathetsedwa') :
+        m.postponed ? tr('연기','Postponed','Yaima kaye') :
+        m.forfeit ? tr('몰수','Forfeit','Agonjetsedwa') :
+        winner ? tr('종료','FT','Yatha') : !confirmed(m) ? tr('예선 결과 대기','Qualifier pending','Tikudikira opambana') : '';
+      const venue = (ko && m.venueKo) || m.venueEn;
+      const when = [tag, !cancelled && !m.postponed && raw.date, raw.date && !cancelled && !m.postponed && (ko ? cupKstLabel(raw,true) : raw.time && raw.time+' CAT'), !cancelled && !m.postponed && venue].filter(Boolean);
+      function side(s) {
+        const src = cupLogoSrc(m[s]);
+        const crest = src ? `<img loading="lazy" decoding="async" src="${cupEsc(src)}" alt="" width="24" height="24">` : '<i aria-hidden="true"></i>';
+        const score = cancelled || m.postponed ? null : cupBracketScore(m,s);
+        return `<span class="r32-side${winner === m[s] ? ' r32-won' : ''}">${crest}<span>${cupEsc(name(m,s))}</span><b>${cupEsc(score)}</b></span>`;
+      }
+      const more = mine(m) && m.id === 'fa-r32-10' ? tr('데자 전력 분석','Dedza scouting report','Kusanthula Dedza') : tr('경기 상세','Match details','Za masewerawa');
+      return `<${link ? `a href="#/${link}"` : 'div'} class="r32-game" data-r32-game="${n}">
+        <span class="r32-meta"><b>${number(n)}</b>${cupEsc(when.join(' · ') || tr('일정 미정','Date TBD','Tsiku silinadziwike'))}</span>
+        ${side('home')}${side('away')}${!cancelled && !m.postponed ? cupPenaltyScoreHtml(m,ko) : ''}
+        ${link ? `<span class="r32-more">${more} <span aria-hidden="true">›</span></span>` : ''}
+      </${link?'a':'div'}>`;
+    }
+    const notesNy = {
+      2:'Civil Service United ndi Silver Strikers zikumananso ku Lilongwe.',
+      6:'Opambana pa Ntaja Rangers ndi Namikango Mission adzalandira Chitipa United.',
+      7:'Mu 2024 Hammers inachotsa Bullets ku Kamuzu Stadium.',
+      13:'Songwe inali patsogolo mu National Division League pa tsiku la maere. Ikumana ndi Soccer Saints.',
+      15:'Opambana pa Creck ndi Moyale adzalandira opambana pa masewera a ku Lilongwe.'
+    };
+    function pair(t) {
+      const {home,away} = t.feeders;
+      const next = s => chitekoConfirmedCupSide(t[s]) ? name(t,s) :
+        tr(`${t.feeders[s]}번 승자`,`Winner #${t.feeders[s]}`,`Opambana #${t.feeders[s]}`);
+      const notes = (c.drawNotes || []).filter(note => [home,away].includes(note.matchNo) &&
+        note.matchNo !== 10 && !(note.matchNo === 6 && confirmed(first[5])));
+      const watch = notes.map(note => `<p>${cupEsc(tr(note.textKo,note.textEn,notesNy[note.matchNo] || note.textEn))}</p>`).join('');
+      const line = `${tr('16강','R16','16')} · ${number(t.matchNo)}`;
+      const path = t === focus && !cupRegionalQualifierName(first[home-1],false) && mine(first[home-1])
+        ? `<p class="r32-path">${tr(`치주물루가 데자를 꺾으면 ${away}번 경기 승자를 홈에서 맞아요.`,`If Chizumulu beat Dedza, they host the winners of match ${away}.`,`Chizumulu ikapambana ndi Dedza, idzalandira opambana pa masewera ${away}.`)}</p>` : '';
+      return `<section class="r32-pair${t === focus ? ' r32-focus' : ''}" data-r16="${t.matchNo}">
+        <h4>${line}</h4><strong>${cupEsc(next('home'))} <span>vs</span> ${cupEsc(next('away'))}</strong>
+        ${path}<div class="r32-games">${game(home)}${game(away)}</div>${watch}</section>`;
+    }
+    return `<div class="r32-hub"><h3>${tr('FA컵 32강 특집','FA Cup · Round of 32','FA Cup · Magulu 32')}</h3>
+      <p>${tr('두 경기의 승자가 16강에서 만나요. 먼저 표시된 경기의 승자가 홈팀이고, 8강 대진은 다시 추첨해요.','Each pair of winners meets in the last 16. The first winner hosts. The quarter-finals have a new draw.','Opambana awiriwa adzakumana mu 16. Wopambana pa masewera oyamba adzakhala kunyumba. Adzachitanso maere mu 8.')}</p>
+      ${focus ? pair(focus) : ''}<div class="r32-rest">${last16.filter(t=>t!==focus).map(pair).join('')}</div>
+      <a class="r32-more" href="https://fam.mw/capital-city-derby-headlines-presidential-fa-cup-draw/" target="_blank" rel="noopener noreferrer">${tr('말라위축구협회 추첨 기사 · 12월 30일','FAM draw report · 30 Dec','Nkhani ya maere a FAM · 30 Dec')} ↗</a></div>`;
+  }
+
   function faPathHtml(field, ko) {
     if (!field?.mine) return '';
     const tr = (kr,en) => ko ? kr : en;
@@ -2709,6 +2774,7 @@
       { id: 'about', ko: '소개', en: 'About', html: heroHtml +
         faDrawNotesHtml(c, field, ko, kvValue, root.querySelector('.fa-draw-notes')?.open) +
         cupMyMatchesHtml(c, field) + mmbelwaFormatHtml + kvBlock(ko ? '대회 안내' : 'About', rowsAbout) },
+      { id: 'r32', ko: '32강 특집', en: /^(ny|chichewa)$/i.test(new URLSearchParams(location.search).get('lang')) ? 'Magulu 32' : 'R32 special', html: faRound32Html(c, field, ko) },
       { id: 'schedule', ko: '일정', en: 'Schedule', html: scheduleBlock(ko ? '일정' : 'Schedule', schedRows) },
       { id: 'teams', ko: '참가팀', en: 'Teams', html: nationalTeamsHtml || kvBlock('', rowsTeams) + regionalHtml },
       { id: 'prize', ko: '상금', en: 'Prize', html: kvBlock('', rowsPrize) },
@@ -2855,6 +2921,15 @@
     const lastPot = root.querySelector('.fa-filter [aria-pressed="true"]')?.dataset.faFilter;
     root.innerHTML = html;
     if (field) setupFaFilter(root, lastPot);
+    root.querySelector('.r32-hub')?.addEventListener('click', event => {
+      const link = event.target.closest('a[data-r32-game]');
+      if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const m = field.draw.first[Number(link.dataset.r32Game)-1];
+      const round = c.rounds.find(r => r.matches?.includes(m));
+      if (!round) return;
+      event.preventDefault();
+      openCupLinkedFixture(c,round,m);
+    });
     setupMmbelwaTopScroll(root);
     applyCupKrw();
     setupCupSticky();
@@ -25316,6 +25391,50 @@
     }
   }
 
+  function dedzaScoutCard(ko) {
+    const ny = !ko && /^(ny|chichewa)$/i.test(new URLSearchParams(location.search).get('lang'));
+    const tr = (k,e,n) => ko ? k : ny ? n : e;
+    const card = document.createElement('section');
+    card.className = 'dedza-scout';
+    card.innerHTML = `<div class="dd-top"><h3>${tr('데자 다이너모스 전력 분석','Dedza Dynamos scouting report','Kusanthula Dedza Dynamos')}</h3>
+      <a href="#/cup/faCup2627/r32">${tr('32강 특집','R32 special','Magulu 32')} ›</a></div>
+      <p class="dd-note">${tr('2025년부터 2026년 12월 31일까지 · 데자 기준','2025 to 31 Dec 2026 · Dedza’s results','2025 mpaka 31 Dec 2026 · Zotsatira za Dedza')}</p>
+      <div class="dd-stats">
+        <div>${tr('공식전 60경기','60 competitive games','Masewera 60 ovomerezeka')}<b>${tr('16승 18무 26패','16W 18D 26L','16W 18D 26L')}</b>${tr('50득점 · 68실점','50 scored · 68 conceded','Zigoli 50 · Alowetsedwa 68')}</div>
+        <div>${tr('2026 리그 원정 11경기','11 away league games in 2026','Masewera 11 akunjaku mu 2026')}<b>${tr('1승 5무 5패','1W 5D 5L','1W 5D 5L')}</b>${tr('5득점 · 17실점 · 8경기 무득점','5 scored · 17 conceded · 8 blanks','Zigoli 5 · Alowetsedwa 17 · 8 opanda goli')}</div>
+      </div>
+      <h4>${tr('치유가 노릴 건 전반 리드','Why half-time matters','Kufunika kwa theka loyamba')}</h4>
+      <p>${tr('데자는 리그에서 전반을 뒤진 18경기에서 1무 17패였어요. 반대로 전반을 앞선 11경기는 8승 3무로 한 번도 지지 않았어요.','Dedza drew once and lost 17 times when behind at half-time in the league. When ahead, they won eight and drew three.','Dedza ikatsalira pa theka loyamba mu ligi, inafanana kamodzi ndi kugonja 17. Ikatsogola, inapambana 8 ndi kufanana 3.')}</p>
+      <h4>${tr('치와야의 침투와 음소워야의 헤더','Chiwaya’s runs and Msowoya’s headers','Kuthamanga kwa Chiwaya ndi mitu ya Msowoya')}</h4>
+      <p>${tr('올해 리그 원정 5골 중 4골을 치와야가 넣었어요. 음소워야는 최근 리그 5경기에서 3골을 기록했어요. 코너킥에선 두 선수의 마크를 미리 나눠 두는 게 좋아 보여요.','Chiwaya scored four of five away league goals in 2026. Msowoya scored three in the last five league games. Chizumulu could assign separate markers at corners.','Chiwaya anagoletsa 4 mwa zigoli 5 zakunja mu ligi mu 2026. Msowoya anagoletsa 3 pa masewera 5 apitawa. Pa kona, aliyense akhale ndi womulondera.')}</p>
+      <details><summary>${tr('전술 분석과 대회별 성적','Tactics and competition records','Njira ndi zotsatira za mipikisano')}</summary><div data-dd-analysis></div></details>
+      <details><summary>${tr('리그·컵·친선 72경기 보기','Browse all 72 matches','Onani masewera onse 72')}</summary><div data-dd-results></div></details>`;
+    let loading = false, ready = false;
+    const load = async () => {
+      if (loading || ready) return;
+      loading = true;
+      const sections = card.querySelectorAll('details > div');
+      sections.forEach(el => { el.textContent = tr('기록을 불러오는 중…','Loading records…','Tikutsitsa…'); });
+      try {
+        const url = './dedza-report-20261231.js';
+        const report = await import(card.dataset.retry ? url + '?retry=' + Date.now() : url);
+        report.renderDedzaReport(card, tr, ko, escapeHtml);
+        ready = true;
+      } catch (error) {
+        card.dataset.retry = '1';
+        sections.forEach(el => {
+          el.innerHTML = `<button type="button">${tr('기록 다시 불러오기','Retry loading records','Yesaninso')}</button>`;
+          el.firstChild.onclick = load;
+        });
+        console.warn('Dedza report unavailable', error);
+      } finally {
+        loading = false;
+      }
+    };
+    card.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { if (d.open) load(); }));
+    return card;
+  }
+
   function renderLinkedFixtureSummary(liveRefresh = false) {
     const match = activeLinkedFixture;
     if (!match) return;
@@ -25407,6 +25526,10 @@
         console.warn('Friendly full match detail rendering failed', error);
       }
     }
+    const dedzaTie = cup && match.cupId === 'faCup2627' && match.cupFixture?.id === 'fa-r32-10' &&
+      match.homeEn === 'Chizumulu United FC' && match.awayEn === 'Dedza Dynamos FC';
+    // Preserve the expanded rows and current filters across live score refreshes.
+    const scout = dedzaTie && ((liveRefresh && body.querySelector('.dedza-scout')) || dedzaScoutCard(isKorean));
     body.innerHTML = `
       ${cupLineup}
       ${announcedLineupHtml}
@@ -25425,6 +25548,10 @@
       ${friendlyLineup ? '<section id="friendlyMatchDetail" hidden></section>' : ''}
     `;
     if (currentView === 'match') renderMatchCenterIdentity();
+    if (scout) {
+      const info = body.querySelector('.linked-fixture-info');
+      info.insertBefore(scout, info.querySelector('.fixture-info-actions,.fixture-info-teams'));
+    }
     body.querySelector('[data-fixture-action="friendly-detail"]')?.addEventListener('click', event => {
       const panel = body.querySelector('#friendlyMatchDetail');
       if (!panel) return;
@@ -29088,6 +29215,7 @@
       }
       const head = VIEW_PATH[currentView];
       if (head === undefined || head === '') return '';
+      if (head === 'cup' && cupTab === 'r32' && getSelectedCup()?.id === 'faCup2627') return 'cup/faCup2627/r32';
       if (head === 'rounds') return scheduleViewHash();
       if (head === 'stats') {
         const path = 'stats/' + statsTab;
@@ -29286,7 +29414,11 @@
               showCupView();
               showToast(isKorean ? '해당 컵 경기를 찾을 수 없어요.' : 'Cup fixture unavailable.');
             }
-          } else showCupView();
+          } else {
+            if (cup?.id === 'faCup2627' && parts.length === 3 && parts[2] === 'r32') cupTab = 'r32';
+            else if (cupTab === 'r32') cupTab = 'about';
+            showCupView();
+          }
         } else {
           showView(PATH_VIEW[head] || 'rank');
         }

@@ -24236,3 +24236,74 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   .fa-preview .cup-br-cell { min-height: 94px; }
   .fa-preview .fa-preview-seed { min-height: 46px; }
 }
+
+/* Presidential FA Cup · 32강 특집 */
+@media (max-width:880px) {
+  #cupViewContent .cup-tabs-wrap:has([data-cup-tab="r32"]) .cup-tab-btn { flex:1 0 auto; min-width:max-content; white-space:nowrap; }
+}
+#cupViewContent .r32-hub { display:grid; gap:12px; padding:4px 0 12px; color:var(--color-text-darkest); word-break:keep-all; overflow-wrap:anywhere; }
+#cupViewContent .r32-hub h3 { margin:0; font-size:20px; font-weight:800; }
+#cupViewContent .r32-hub p { margin:0; font-size:14px; line-height:1.6; color:var(--color-text-secondary); }
+#cupViewContent .r32-hub > p { margin-top:-6px; }
+#cupViewContent .r32-rest, #cupViewContent .r32-games { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+#cupViewContent .r32-pair { display:grid; align-content:start; gap:10px; padding:16px; border-radius:16px; background:var(--color-surface); border:1px solid var(--color-border-chip); min-width:0; }
+#cupViewContent .r32-pair.r32-focus { background:rgba(var(--color-tint-rgb),.07); border-color:rgba(var(--color-tint-rgb),.2); }
+#cupViewContent .r32-pair h4 { margin:0; font-size:13px; color:var(--color-brand-text); font-weight:750; }
+#cupViewContent .r32-pair > strong { font-size:17px; margin-top:-5px; }
+#cupViewContent .r32-pair > strong span { color:var(--color-text-muted); font-size:14px; }
+#cupViewContent .r32-pair .r32-path { color:var(--color-brand-text); font-weight:650; }
+#cupViewContent .r32-game { display:grid; gap:7px; padding:12px; border-radius:12px; text-decoration:none; font-size:14px; color:inherit; background:var(--color-surface); min-width:0; border:1px solid var(--color-border-light); }
+#cupViewContent a.r32-game:is(:hover,:focus-visible) { border-color:var(--color-brand-text); }
+#cupViewContent .r32-meta { display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; color:var(--color-text-secondary); font-size:12px; }
+#cupViewContent .r32-side { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:8px; font-weight:650; line-height:1.4; }
+#cupViewContent .r32-side img { width:24px; height:24px; object-fit:contain; }
+#cupViewContent .r32-side i { width:9px; height:9px; justify-self:center; border-radius:50%; background:var(--color-border-chip); }
+#cupViewContent .r32-side.r32-won { color:var(--color-green-text); }
+#cupViewContent .r32-more { justify-self:end; font-size:13px; font-weight:700; color:var(--color-brand-text); }
+@media (min-width:760px) {
+  #cupViewContent .r32-rest, #cupViewContent .r32-focus .r32-games { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:480px) {
+  #cupViewContent .r32-pair { padding:13px; }
+  #cupViewContent .r32-game { padding:11px; }
+}
+
+/* Match centre · Dedza scouting report */
+.dedza-scout { grid-column:1/-1; min-width:0; padding:16px; border:1px solid var(--color-border-chip); border-radius:var(--radius-lg); background:var(--color-surface); color:var(--color-text-darkest); font-size:14px; line-height:1.55; word-break:keep-all; overflow-wrap:anywhere; }
+.dedza-scout .dd-top { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+.dedza-scout h3 { margin:0; font-weight:800; font-size:17px; }
+.dedza-scout h4 { margin:14px 0 0; font-size:15px; font-weight:750; }
+.dedza-scout p { margin:5px 0 0; color:var(--color-text-secondary); }
+.dedza-scout .dd-note { font-size:12px; }
+.dedza-scout .dd-top a, .dedza-scout .dd-links a { text-decoration:none; color:var(--color-brand-text); font-size:13px; font-weight:700; }
+.dedza-scout .dd-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px; }
+.dedza-scout .dd-stats > div { padding:12px; background:rgba(var(--color-tint-rgb),.07); color:var(--color-text-secondary); border-radius:12px; font-size:13px; }
+.dedza-scout .dd-stats b { display:block; font-size:18px; letter-spacing:-.4px; margin:3px 0; color:var(--color-brand-text); }
+.dedza-scout details { border-top:1px solid var(--color-border-light); margin-top:12px; }
+.dedza-scout details + details { margin-top:0; }
+.dedza-scout summary { cursor:pointer; color:var(--color-brand-text); padding:13px 0; font-weight:750; }
+.dedza-scout details:last-child:not([open]) summary { padding-bottom:0; }
+.dedza-scout details > div { padding-bottom:12px; }
+.dedza-scout details h4:first-child { margin-top:0; }
+.dedza-scout table { margin:14px 0 8px; width:100%; min-width:0; table-layout:fixed; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+.dedza-scout table :is(th,td) { padding:6px 0; text-align:center; border:0; border-bottom:1px solid var(--color-border-light); white-space:normal; color:inherit; background:transparent; position:static; }
+.dedza-scout table th:first-child { width:30%; text-align:start; }
+.dedza-scout table thead { color:var(--color-brand-text); }
+.dedza-scout .dd-links { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:12px; }
+.dedza-scout .dd-choices { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:8px; }
+.dedza-scout :is(select,button) { padding:8px; min-width:0; font:inherit; color:inherit; background:var(--color-surface); border:1px solid var(--color-border-chip); border-radius:10px; cursor:pointer; }
+.dedza-scout .dd-line { font-size:14px; font-weight:750; margin-top:12px; }
+.dedza-scout .dd-list { margin:10px 0; max-height:min(56vh,480px); overflow-y:auto; }
+.dedza-scout .dd-list > div { display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; padding:10px 2px; border-top:1px solid var(--color-border-light); font-size:14px; font-weight:650; }
+.dedza-scout .dd-list a, .dedza-scout .dd-list small { display:block; color:var(--color-text-secondary); font-size:12px; font-weight:500; }
+.dedza-scout .dd-list b { font-variant-numeric:tabular-nums; }
+@media (max-width:480px) {
+  .dedza-scout { padding:13px; }
+  .dedza-scout .dd-stats > div { padding:10px; font-size:12px; }
+  .dedza-scout .dd-stats b { font-size:15px; }
+  .dedza-scout .dd-list > div { grid-template-columns:minmax(0,1fr) auto; gap:2px; }
+  .dedza-scout .dd-list a { grid-column:1/-1; }
+}
+@media (max-width:360px) {
+  .dedza-scout .dd-stats { grid-template-columns:minmax(0,1fr); }
+}
