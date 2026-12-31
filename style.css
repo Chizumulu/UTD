@@ -23471,11 +23471,18 @@ button.match-status:focus-visible {
 #playerProfileView .dpp-form-item.is-loss b{background:var(--color-red)}
 #playerProfileView .dpp-form-item small{font-size:var(--fs-xs);color:var(--color-text-muted)}
 
-/* Mobile Player Profile 1.0 — desktop geometry and source assets remain unchanged. */
+/* Reserve the favorite action beside Share while the player controls load. */
 #playerProfileView .dpp-share{display:none}
+#playerProfileView .dpp-crumb #utdFanPlayer{display:flex;flex:0 0 44px;margin:0 0 0 auto}
+#playerProfileView .dpp-crumb #utdFanPlayer button{width:44px;height:44px;padding:0}
+#utdFanPlayer .ic{width:22px;height:22px}
+#utdFanPlayer button[aria-pressed=true] .ic{fill:#ffcd44;stroke:#ac6700}
+:root[data-theme="dark"] #utdFanPlayer button[aria-pressed=true] .ic{stroke:#ffda74}
 @media(max-width:1023px){
  #playerProfileView .dpp-grid{grid-template-columns:minmax(0,1fr)}
- #playerProfileView .dpp-share{display:inline-flex;align-items:center;justify-content:center;margin-left:auto;flex:none}
+ #playerProfileView .dpp-share{display:inline-flex;align-items:center;justify-content:center;flex:none}
+ #playerProfileView .dpp-crumb>.dpp-profile-title{flex:1;text-align:center;font-weight:700;color:var(--color-text-darkest);white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+ #playerProfileView .dpp-club-path{display:none}
  #playerProfileView .dpp-crumb{gap:8px;margin-bottom:9px}
  #playerProfileView .dpp-crumb>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  #playerProfileView .dpp-crumb button{padding:7px 10px;font-size:13px}
