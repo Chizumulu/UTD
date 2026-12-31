@@ -1606,6 +1606,7 @@ try{
    await box.locator('.ur-local').screenshot({path:join(out,'chiteko-local-'+width+'.png'),animations:'disabled'});
    await actPastNewsNotice(p,()=>box.locator('.ur-moments .ur-sources a[href^="#/player/"]').first().click({timeout:5000}));
    await visible(p,'#playerProfileView .ur-form > summary');
+   assert.equal(await p.locator('#playerProfileView .dpp-season-card + .ur-form + .dpp-tabs').count(),1,'Season stats must precede player form and profile tabs');
    await clickPastNewsNotice(p,'.ur-form > summary');
    assert.equal(await p.locator('.ur-form .ur-totals b').count(),4);
    assert.equal(await p.locator('.ur-form a.ur-row').count(),5);
