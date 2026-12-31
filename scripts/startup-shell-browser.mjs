@@ -36,6 +36,40 @@ const safe=async(base,profile)=>{
  },theme);
  return {ctx,p,faults,url:new URL('?lang='+lang,base).href};
 };
+async function checkPromotionStrip(profile,before,page){
+ const strip=page.locator('#promoRaceStrip');
+ const ref=before.locator('#promoRaceStrip');
+ if(await ref.isHidden()&&await strip.isHidden())return; // Off-season
+ await page.locator('#promoRaceStrip[aria-busy="false"]').waitFor({state:'visible',timeout:45000});
+ const height=await ref.evaluate(el=>el.offsetHeight);
+ const rows=await strip.evaluate(el=>{
+  const link=el.querySelector('a.prs-viewport');
+  const count=el.querySelectorAll('.prs-dot').length;
+  const touch=clientX=>new Touch({identifier:1,target:link,clientX,clientY:22});
+  return Array.from({length:count},()=>{
+   const slide=link.querySelector('.prs-slide.is-active');
+   const content=slide.querySelector('.prs-slide-in');
+   const box=el.getBoundingClientRect(),title=el.querySelector('.prs-title').getBoundingClientRect();
+   const controls=el.querySelector('.prs-ctrl').getBoundingClientRect();
+   const visible=[...content.querySelectorAll('span,i,b,em')].map(n=>n.getBoundingClientRect()).filter(r=>r.width);
+   const overflow=visible.some(r=>r.top<box.top-1||r.bottom>box.bottom+1||r.left<title.right-1||r.right>(controls.width?controls.left:box.right)+1);
+   const row={key:slide.dataset.key,height:box.height,overflow,href:link.getAttribute('href'),text:content.innerText};
+   link.dispatchEvent(new TouchEvent('touchstart',{touches:[touch(108)],bubbles:true}));
+   link.dispatchEvent(new TouchEvent('touchend',{changedTouches:[touch(35)],bubbles:true}));
+   const click=new MouseEvent('click',{detail:1,bubbles:true,cancelable:true});
+   if(link.dispatchEvent(click))throw Error('Swipe followed a detail link');
+   return row;
+  });
+ });
+ console.log('Promotion strip',profile[0],JSON.stringify(rows));
+ assert.ok(rows.length>0 && rows.length<=6);
+ assert.equal(new Set(rows.map(r=>r.key)).size,rows.length);
+ for(const row of rows){
+  assert.ok(!row.overflow && Math.abs(row.height-height)<=1,profile[0]+JSON.stringify(row));
+  assert.match(row.href,/^#\/predict\/(?:outlook|trend|race)$/);
+  if(row.key==='winout'||row.key==='line')assert.equal(row.href,'#/predict/race');
+ }
+}
 async function checkFaCards(profile){
  const [name,width]=profile;
  const {ctx,p,url,faults}=await safe(changed,profile);
@@ -474,6 +508,7 @@ try{
    const after=await snapshot(b.p,profile);
    await b.p.screenshot({path:join(out,name+'-settled.png'),animations:'disabled'});
    assert.deepEqual(after,before,'settled design changed');
+   await checkPromotionStrip(profile,a.p,b.p);
    if(name==='mobile-ko'){
     // Compare the actual classic scripts in the two independent Pages builds.
     const matchData=page=>page.evaluate(()=>({
