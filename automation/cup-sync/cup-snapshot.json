@@ -203,6 +203,128 @@
     "Soccer Saints": "Dedza Soccer Saints FC",
     "Rutland FC": "Rutrand FC"
   },
+  "drawNames": {
+    "Mitundu Baptist FC": {
+      "ko": "루아나르 미툰두 뱁티스트",
+      "en": "LUANAR Mitundu Baptist"
+    },
+    "Ntaja United FC": {
+      "en": "Ntaja United"
+    },
+    "CIVO United FC": {
+      "ko": "시빌 서비스 유나이티드",
+      "en": "Civil Service United"
+    },
+    "Silver Strikers FC": {
+      "en": "Silver Strikers"
+    },
+    "Mighty Wanderers FC": {
+      "en": "Mighty Wanderers"
+    },
+    "Blue Eagles FC": {
+      "en": "Blue Eagles"
+    },
+    "Rutrand FC": {
+      "en": "Rutland FC"
+    },
+    "Chitipa United FC": {
+      "en": "Chitipa United"
+    },
+    "Nyasa Big Bullets FC": {
+      "ko": "FCB 냐샤 빅 불리츠",
+      "en": "FCB Nyasa Big Bullets"
+    },
+    "Mzuzu City Hammers FC": {
+      "en": "Mzuzu City Hammers"
+    },
+    "Embangweni United FC": {
+      "en": "Embangweni United"
+    },
+    "Masters FC": {
+      "ko": "마스터스 유나이티드",
+      "en": "Masters United"
+    },
+    "Kamuzu Barracks FC": {
+      "en": "Kamuzu Barracks"
+    },
+    "Chizumulu United FC": {
+      "en": "Chizumulu United"
+    },
+    "Dedza Dynamos FC": {
+      "ko": "고셴 시티 데자 다이너모스",
+      "en": "Goshen City Dedza Dynamos"
+    },
+    "Karonga United FC": {
+      "en": "Karonga United"
+    },
+    "Songwe Border United FC": {
+      "en": "Songwe Border United"
+    },
+    "Dedza Soccer Saints FC": {
+      "ko": "사커 세인츠",
+      "en": "Soccer Saints"
+    },
+    "Chilobwe United FC": {
+      "en": "Chilobwe United"
+    },
+    "Salima Sparrows FC": {
+      "en": "Salima Sparrows"
+    },
+    "Creck SC": {
+      "ko": "크렉 스포팅 클럽",
+      "en": "Creck Sporting Club"
+    },
+    "Moyale Barracks FC": {
+      "en": "Moyale Barracks"
+    },
+    "Red Lions FC": {
+      "en": "Red Lions"
+    }
+  },
+  "drawNotes": [
+    {
+      "matchNo": 10,
+      "titleKo": "치주물루가 이기면 16강도 홈",
+      "textKo": "10번 경기에서 데자를 꺾으면 7번 경기의 승자를 홈팀 자격으로 맞아요. 32강 날짜와 경기장은 추후 발표돼요.",
+      "titleEn": "A second home tie for Chizumulu if they win",
+      "textEn": "Beat Dedza in match 10 and Chizumulu will host the winners of match 7. Dates and venues for the round of 32 are still to be announced."
+    },
+    {
+      "matchNo": 7,
+      "titleKo": "빅 불리츠와 해머스의 재대결",
+      "textKo": "지난 시즌 카스텔 챌린지컵 우승팀 FCB 냐샤 빅 불리츠가 2부 음주주 시티 해머스를 맞아요. 2024년 카무주 스타디움에서는 해머스가 빅 불리츠를 탈락시켰어요.",
+      "titleEn": "Bullets face Hammers again",
+      "textEn": "FCB Nyasa Big Bullets, last season’s Castel Challenge Cup winners, host second-tier Mzuzu City Hammers. Hammers knocked Bullets out at Kamuzu Stadium in 2024."
+    },
+    {
+      "matchNo": 2,
+      "titleKo": "릴롱궤 수도 더비",
+      "textKo": "시빌 서비스 유나이티드가 같은 도시의 라이벌 실버 스트라이커스를 맞아요. 두 팀 중 한 팀만 16강에 올라요.",
+      "titleEn": "The capital derby",
+      "textEn": "Civil Service United host city rivals Silver Strikers. Only one of the two Lilongwe clubs can reach the last 16."
+    },
+    {
+      "matchNo": 15,
+      "titleKo": "1부 맞대결 두 경기의 승자가 16강에서 만나요",
+      "textKo": "릴롱궤에서 크렉 스포팅 클럽이 모얄레 배럭스를 상대해요. 이 경기 승자가 16강에서 수도 더비 승자를 홈으로 불러들여요.",
+      "titleEn": "The two all-Premiership ties feed the same last-16 match",
+      "textEn": "Creck Sporting Club host Moyale Barracks in Lilongwe. The winners will host the winners of the capital derby in the last 16."
+    },
+    {
+      "matchNo": 13,
+      "titleKo": "2부 선두 송웨, 사커 세인츠와 맞대결",
+      "textKo": "추첨 당시 내셔널 디비전 리그 선두인 송웨 보더 유나이티드가 중부의 사커 세인츠를 맞아요. 같은 리그에서 우승을 다투는 익스트림은 11번 경기에서 1부 마프코를 홈에서 상대해요.",
+      "titleEn": "Second-tier leaders Songwe host Soccer Saints",
+      "textEn": "Songwe Border United led the National Division League at the draw. They host Soccer Saints from the Central Region. Fellow title contenders Extreme host top-flight MAFCO in match 11."
+    },
+    {
+      "matchNo": 6,
+      "titleKo": "치티파의 상대는 동부 예선 승자",
+      "textKo": "나미캉고 미션과 은타자 레인저스 중 승리한 팀이 홈팀으로 치티파 유나이티드를 상대해요.",
+      "titleEn": "Chitipa await the eastern qualifier",
+      "textEn": "The winners of Namikango Mission against Ntaja Rangers will host Chitipa United."
+    }
+  ],
   "easternPlayoff": [
     {
       "en": "Ntaja Rangers",
@@ -231,8 +353,8 @@
   "notchNameKo": "FA컵",
   "notchNameEn": "FA Cup",
   "status": "live",
-  "descKo": "치주물루 유나이티드는 32강 10번 경기에서 데자 다이너모스 FC를 홈팀 자격으로 상대해요.",
-  "descEn": "Chizumulu United will host Dedza Dynamos FC in match 10 of the round of 32.",
+  "descKo": "치주물루는 32강 10번 경기에서 홈팀으로 1부 고셴 시티 데자 다이너모스를 상대해요.",
+  "descEn": "Chizumulu United host top-flight Goshen City Dedza Dynamos in match 10 of the round of 32.",
   "detailsKo": [
     [
       "대회 취지",

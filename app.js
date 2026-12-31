@@ -1089,7 +1089,8 @@
     const teams = new Map(c.bracket[0].entrants.map(t => [t.en, t]));
     const list = c.nationalSeeds.map((seed, i) => {
       const team = teams.get(seed.team);
-      const name = (ko ? seed.ko || team?.ko : seed.en || team?.en) || seed.team;
+      const name = field?.drawn ? field.label(seed.team, seed.ko || team?.ko, ko)
+        : (ko ? seed.ko || team?.ko : seed.en || team?.en) || seed.team;
       const logo = cupLogoSrc(seed.team);
       return '<li class="cup-rq-team">' + cupRankBadge(i + 1, ko, '12월 27일 1부', 'Premiership · 27 Dec') +
         (logo ? '<img src="' + cupEsc(logo) + '" alt="" width="36" height="36">' : '') +
@@ -1427,13 +1428,17 @@
   // 카드 모양은 리그 일정/구단정보 경기결과의 "날짜 카드 + 경기 행"(rmd-day / rmd-row)을 그대로 씁니다.
   //  - 날짜(date)·시간(time)이 없으면 "일정 미정", 점수가 들어오면 "스코어 · 종료"로 바뀌고 헤더 오른쪽에 승/무/패 리본이 붙어요.
   //  - 버튼은 내용이 있을 때만 생겨요: 득점(scorersHome/scorersAway) · 하이라이트(highlight: 'URL').
-  function cupMyMatchesHtml(c) {
+  function cupMyMatchesHtml(c, field) {
     const ko = isKorean;
     const mine = [];
     (Array.isArray(c.rounds) ? c.rounds : []).forEach(function (r) {
       ((r && r.matches) || []).forEach(function (m) {
         if (!m || !m.home || !m.away) return;
-        if (isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo)) mine.push({ r: r, m: m });
+        if (!isMyTeamName(m.home, m.homeKo) && !isMyTeamName(m.away, m.awayKo)) return;
+        const teamLabels = field && m.faStage != null ? {
+          home: field.label(m.home, m.homeKo, ko), away: field.label(m.away, m.awayKo, ko)
+        } : null;
+        mine.push({ r, m, teamLabels });
       });
     });
     const title = '<h3 class="cup-round-title cup-mymatch-title">' + (ko ? '치주물루 경기 일정' : 'Chizumulu fixtures') + '</h3>';
@@ -1551,7 +1556,7 @@
     return ` style="--rk-home:${iAmHome ? mine : opp};--rk-away:${iAmHome ? opp : mine}"`;
   }
 
-  function cupMatchCardHtml({ r, m, teamResults = false }, competition, cup, friendly = false) {
+  function cupMatchCardHtml({ r, m, teamResults = false, teamLabels }, competition, cup, friendly = false) {
     const ko = isKorean;
     const pad2 = function (n) { return String(n).padStart(2, '0'); };
     const noFc = function (s) { return String(s == null ? '' : s).replace(/\s*FC\s*$/i, '').trim(); };
@@ -1579,7 +1584,8 @@
     const played = Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore);
     const winner = cupWinnerSide(m), finished = played || !!winner;
     const roundLbl = ko ? (r.labelKo || r.labelEn) : (r.labelEn || r.labelKo);
-    const homeName = noFc(ko ? (m.homeKo || m.home) : m.home), awayName = noFc(ko ? (m.awayKo || m.away) : m.away);
+    const homeName = noFc(teamLabels?.home || (ko ? (m.homeKo || m.home) : m.home));
+    const awayName = noFc(teamLabels?.away || (ko ? (m.awayKo || m.away) : m.away));
     const homeWin = winner === 'home', awayWin = winner === 'away';
     // 포스터에서 가져온 팀 순서는 홈·원정이 확정되기 전까지 사용하지 않습니다.
     const cupId = cup?.id || getSelectedCup()?.id;
@@ -1697,11 +1703,11 @@
       }
     }
     for (const round of planned) steps.set(roundKey(round), { round });
-    for (const { r, m } of matches) {
+    for (const { r, m, teamLabels } of matches) {
       const home = isMyTeamName(m.home, m.homeKo);
       const name = home ? m.away : m.home;
       const team = leagueData.find(t => t.nameEn === name);
-      const opponent = ko ? (home ? m.awayKo : m.homeKo) || team?.nameKo || name : name;
+      const opponent = teamLabels?.[home ? 'away' : 'home'] || (ko ? (home ? m.awayKo : m.homeKo) || team?.nameKo || name : name);
       const played = Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore);
       const [homePens, awayPens] = /^\d+\s*:\s*\d+$/.test(m.pso || '') ? m.pso.split(':').map(Number) : [0, 0];
       const winner = cupWinnerSide(m);
@@ -1795,14 +1801,14 @@
     const winner = cupWinnerSide(m);
     return winner ? (isKorean ? (winner === side ? '승' : '패') : (winner === side ? 'W' : 'L')) : null;
   }
-  function cupBracketTeamHtml(tiers, nameEn, nameKo, score, isWin, rankHtml = '', base = null) {
+  function cupBracketTeamHtml(tiers, nameEn, nameKo, score, isWin, rankHtml = '', base = null, displayName = '') {
     const ko = isKorean;
     if (!nameEn || nameEn === 'TBD') return '<div class="cup-br-team is-tbd"><span class="cup-br-name">' + (ko ? (nameKo || '미정') : 'TBD') + '</span></div>';
     if (nameEn.includes(' / ')) {
       return '<div class="cup-br-team is-tbd" title="' + cupEsc(ko ? (nameKo || nameEn) : nameEn) + '"><i class="cup-br-dot"></i><span class="cup-br-name">' + (ko ? '앞 경기 승자' : 'Winner TBD') + '</span></div>';
     }
     const team = leagueData.find(t => t.nameEn === nameEn);
-    const name = cupEsc(ko ? (nameKo || team?.nameKo || nameEn) : nameEn);
+    const name = cupEsc(displayName || (ko ? (nameKo || team?.nameKo || nameEn) : nameEn));
     const lsrc = cupLogoSrc(nameEn);
     const logo = lsrc ? '<img src="' + cupEsc(lsrc) + '" alt="">' : blankCrestSlot(nameEn, 'cup-br-dot') || '<i class="cup-br-dot"></i>';
     const mine = isMyTeamName(nameEn, nameKo) ? ' is-mine' : '';
@@ -2067,7 +2073,12 @@
     const pending = total - clubs.length;
     const candidates = pending === 1 && !c.easternPlayoff.some(t => teams.has(t.en)) ? c.easternPlayoff : [];
     const mine = clubs.find(t => t.mine);
-    const field = { clubs, total, pending, drawn, draw, candidates, mine, seeds: seeds.size };
+    // Only change the national draw label. Lookups continue to use the original team key.
+    const label = (en, fallbackKo, ko) => {
+      const entry = drawn && c.drawNames?.[en];
+      return ko ? entry?.ko || fallbackKo || en : entry?.en || en;
+    };
+    const field = { clubs, total, pending, drawn, draw, candidates, mine, seeds: seeds.size, label };
     field.odds = faDrawOdds(field);
     return field;
   }
@@ -2143,7 +2154,7 @@
       }
       return { win, draw, advance:win+draw/2 };
     }
-    const name = t => cupEsc(ko ? t.ko || t.en : t.en);
+    const name = t => cupEsc(field.label(t.en, t.ko, ko));
     function details(t, card) {
       const r = stats(t), p = odds(t);
       const form = r.form ? [...r.form].map(v => ko ? ({W:'승',D:'무',L:'패'})[v] : v).join(' ') : '—';
@@ -2287,6 +2298,21 @@
       '</p></section>';
   }
 
+  function faDrawNotesHtml(c, field, ko, kvValue, open) {
+    if (!field?.drawn || !c.drawNotes?.length) return '';
+    const rows = c.drawNotes.map(note => ({
+      tag: ko ? note.matchNo + '번' : '#' + note.matchNo,
+      name: ko ? note.titleKo : note.titleEn, sub: ko ? note.textKo : note.textEn,
+      hl: field.draw.first[note.matchNo - 1]?.home === field.mine?.en
+    }));
+    return '<div class="cup-folds cup-rqb-fold"><details class="cup-fold fa-draw-notes"' + (open ? ' open' : '') + '>' +
+      '<summary><span class="cup-fold-title">' + (ko ? '32강 관전 포인트' : 'Round of 32 highlights') +
+      '</span><span class="cup-fold-meta">' + (ko ? 'FAM · 12월 30일' : 'FAM · 30 Dec') + '</span></summary>' +
+      '<div class="cup-fold-body">' + kvValue(rows) +
+      '<p class="cup-br-note"><a href="https://fam.mw/capital-city-derby-headlines-presidential-fa-cup-draw/" target="_blank" rel="noopener noreferrer">' +
+      (ko ? '말라위축구협회 추첨 기사 읽기' : 'Read the FAM draw report') + '</a></p></div></details></div>';
+  }
+
   function faPathHtml(field, ko) {
     if (!field?.mine) return '';
     const tr = (kr,en) => ko ? kr : en;
@@ -2294,7 +2320,7 @@
     const mine = m => m && (m.home === field.mine.en || m.away === field.mine.en);
     const n = first.findIndex(mine) + 1;
     const tie = first[n-1];
-    const name = (m,side) => (ko && m[side+'Ko']) || m[side];
+    const name = (m,side) => field.label(m[side], m[side+'Ko'], ko);
     const side = m => m.home === field.mine.en ? 'away' : 'home';
     const row = (label, detail) => '<div><dt>' + label + '</dt><dd>' + cupEsc(detail) + '</dd></div>';
     const home = tr('홈','Home'), away = tr('원정','Away');
@@ -2380,7 +2406,8 @@
       return (c.rounds || []).find(function (r) { return r && (r.labelKo === def.labelKo || r.labelEn === def.labelEn); });
     };
     const winnerSide = m => ({home: 'h', away: 'a'})[cupWinnerSide(m)] || '';
-    const row = (nameEn, nameKo, score, isWin) => cupBracketTeamHtml(tiers, nameEn, nameKo, score, isWin);
+    const row = (nameEn, nameKo, score, isWin) =>
+      cupBracketTeamHtml(tiers, nameEn, nameKo, score, isWin, '', null, field?.label(nameEn, nameKo, ko));
     let cols = '';
     defs.forEach(function (def, di) {
       const r = found(def);
@@ -2611,7 +2638,7 @@
           const lg = e.logo || cupLogoSrc(e.en);
           const tag = comparison ? 'span' : 'div';
           const card = '<' + tag + ' class="cup-rq-team' + (Number.isInteger(e.rank) ? ' has-rank' : '') + '">' + cupRankBadge(e.rank, ko, lgKo, lgEn) + (lg ? '<img src="' + cupEsc(lg) + '" alt="">' : blankCrestSlot(e.en, 'cup-rq-ph') || '<span class="cup-rq-ph" aria-hidden="true"></span>') +
-            '<span class="cup-rq-tname">' + cupEsc(ko ? (e.ko || e.en) : e.en) + (e.mine ? '<strong class="fa-pot-badge">' + (ko ? '포트 2' : 'Pot 2') + '</strong>' : '') + (sub ? '<small>' + cupEsc(sub) + '</small>' : '') + '</span></' + tag + '>';
+            '<span class="cup-rq-tname">' + cupEsc(field ? field.label(e.en, e.ko, ko) : ko ? (e.ko || e.en) : e.en) + (e.mine ? '<strong class="fa-pot-badge">' + (ko ? '포트 2' : 'Pot 2') + '</strong>' : '') + (sub ? '<small>' + cupEsc(sub) + '</small>' : '') + '</span></' + tag + '>';
           return comparison ? comparison.details(e, card) : card;
         }).join('') + '</div>' +
         (asOf ? '<p class="cup-rq-note">' + (ko ? '순위는 ' + cupEsc(lgKo || '리그') + ' 기준이에요 (' + cupEsc(asOf.replace(/-/g, '.')) + ' 현재).' : 'Ranks are from the ' + cupEsc(lgEn || 'league') + ' (as of ' + cupEsc(asOf) + ').') + '</p>' : '') + '</section>';
@@ -2625,8 +2652,8 @@
           ...t, rank: undefined, subKo: [t.seed ? '포트 1 · 시드 ' + t.seed : !t.mine && '포트 2', t.base?.ko || t.subKo, t.base?.venueOnly && '홈구장 기준', faAssociation(t, true)].filter(Boolean).join(' · '),
           subEn: [t.seed ? 'Pot 1 · Seed ' + t.seed : !t.mine && 'Pot 2', t.base?.en || t.subEn, t.base?.venueOnly && 'Home venue', faAssociation(t, false)].filter(Boolean).join(' · ')
         }));
-        const titleKo = { 1: '1부 · 슈퍼 리그 오브 말라위', 2: '2부 · 내셔널 디비전 리그', 3: '3부 · 지역 리그 원', 4: '4부 · 지역 리그 투', district: '지구 리그' };
-        const titleEn = { 1: 'Tier 1 · Super League of Malawi', 2: 'Tier 2 · National Division League', 3: 'Tier 3 · Regional League One', 4: 'Tier 4 · Regional League Two', district: 'District league' };
+        const titleKo = { 1: '1부 · FDH 뱅크 프리미어십', 2: '2부 · NBS 뱅크 내셔널 디비전 리그', 3: '3부 · 지역 리그 원', 4: '4부 · 지역 리그 투', district: '지구 리그' };
+        const titleEn = { 1: 'Tier 1 · FDH Bank Premiership', 2: 'Tier 2 · NBS Bank National Division League', 3: 'Tier 3 · Regional League One', 4: 'Tier 4 · Regional League Two', district: 'District league' };
         return teamListSection(titleKo[tier] || (tier ? tier + '부' : '소속 미확인'), titleEn[tier] || (tier ? 'Tier ' + tier : 'Tier unknown'),
           list, '', '', tier === 1 ? '32강 자동 진출' : '지역 예선 통과', tier === 1 ? 'Auto Round of 32' : 'Regional qualifiers');
       }).join('') + (comparison?.pending || '') + '</div>' : '';
@@ -2676,7 +2703,9 @@
       return r && r.matches && r.matches.length && (!isMmbelwaDraw || !/^(?:Round of 16|Quarter[- ]?finals?|Semi[- ]?finals?|Final)$/i.test(r.labelEn || '') && !/^(?:본선\s*)?(?:16강|8강|4강|준결승|결승)$/.test(r.labelKo || ''));
     });
     const panels = [
-      { id: 'about', ko: '소개', en: 'About', html: heroHtml + cupMyMatchesHtml(c) + mmbelwaFormatHtml + kvBlock(ko ? '대회 안내' : 'About', rowsAbout) },
+      { id: 'about', ko: '소개', en: 'About', html: heroHtml +
+        faDrawNotesHtml(c, field, ko, kvValue, root.querySelector('.fa-draw-notes')?.open) +
+        cupMyMatchesHtml(c, field) + mmbelwaFormatHtml + kvBlock(ko ? '대회 안내' : 'About', rowsAbout) },
       { id: 'schedule', ko: '일정', en: 'Schedule', html: scheduleBlock(ko ? '일정' : 'Schedule', schedRows) },
       { id: 'teams', ko: '참가팀', en: 'Teams', html: nationalTeamsHtml || kvBlock('', rowsTeams) + regionalHtml },
       { id: 'prize', ko: '상금', en: 'Prize', html: kvBlock('', rowsPrize) },

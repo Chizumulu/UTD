@@ -289,9 +289,9 @@ for(const ko of [true,false]){
   appSlice('  function cupBracketTeamTiers(', '  function setCupTab(')+
   appSlice('  function faClubBase(', '  function cupClubRecord(')+
   appSlice('  function cupBracketScore(', '  function cupBracketTeamHtml(')+
-  '\n({field:c=>faNationalField(c,cupBracketTeamTiers(c)),path:f=>faPathHtml(f,isKorean),draw:faDrawMatches,compare:f=>faLeagueComparison(f,isKorean),venue:cupMyVenueType,bracket:cupBracketHtml})',
+  '\n({field:c=>faNationalField(c,cupBracketTeamTiers(c)),path:f=>faPathHtml(f,isKorean),draw:faDrawMatches,compare:f=>faLeagueComparison(f,isKorean),venue:cupMyVenueType,bracket:cupBracketHtml,notes:(c,f)=>faDrawNotesHtml(c,f,isKorean,JSON.stringify)})',
   {isKorean:ko, cupWinnerSide:winner, isMyTeamName:n=>n===mine, cupEsc:String,
-   cupLogoSrc:n=>n+'.png',cupBracketTeamHtml:(_t,n)=>n||'TBD',cupDivisionTwoTeams:c=>c.divisionTwo});
+   cupLogoSrc:n=>n+'.png',cupBracketTeamHtml:(_t,n,_k,_s,_w,_r,_b,label)=>label||n||'TBD',cupDivisionTwoTeams:c=>c.divisionTwo});
  const f=api.field(fa);
  assert.equal(f.clubs.length+f.pending,32);
  assert.equal(f.clubs.filter(t=>t.seed).length,8);
@@ -311,10 +311,28 @@ for(const ko of [true,false]){
  const published=api.bracket(fa,new Map(),f);
  assert.equal((published.match(/class="fa-match-no"/g)||[]).length,24);
  assert.doesNotMatch(published,/fa-preview|cup-fa-odds/);
- assert.match(api.path(f),ko?/10번 경기 · 데자 다이너모스 FC · 홈/:/Match 10 · Dedza Dynamos FC · Home/);
+ assert.match(api.path(f),ko?/10번 경기 · 고셴 시티 데자 다이너모스 · 홈/:/Match 10 · Goshen City Dedza Dynamos · Home/);
+ assert.match(api.path(f),ko?/FCB 냐샤 빅 불리츠/:/FCB Nyasa Big Bullets/);
+ assert.deepEqual(structuredClone(f.draw.last16[1].feeders),{home:15,away:2});
+ const top = new Set(f.clubs.filter(t=>t.tier===1).map(t=>t.en));
+ assert.equal(ties.filter(m=>top.has(m.home)&&top.has(m.away)).map(m=>m.matchNo).join(','),'2,15');
+ for(const [id,entry] of Object.entries(fa.drawNames)){
+   const side = ties.find(m=>m.home===id||m.away===id);
+   assert.ok(side,id);
+   const label = ko ? entry.ko || side[side.home===id?'homeKo':'awayKo'] : entry.en;
+   assert.ok(published.includes(label),label);
+ }
+ const notes=api.notes(fa,f);
+ assert.match(notes,ko?/16강도 홈/:/second home tie/);
+ assert.match(notes,ko?/수도 더비/:/capital derby/);
+ assert.match(notes,ko?/2부 선두 송웨/:/Second-tier leaders Songwe/);
+ assert.match(notes,/2024/);
+ assert.ok(notes.includes('https://fam.mw/'));
+ assert.equal(api.notes(fa,null),'');
  const mock=matches=>faNational({...fa,rounds:[...fa.rounds.filter(r=>!fa.bracket.some(b=>b.labelKo===r.labelKo)),{labelKo:'32강',matches}]});
  const empty=mock([]);
  const undrawn=api.field(empty);
+ assert.equal(api.notes(empty,undrawn),'');
  if (undrawn.pending===1) {
   assert.equal(undrawn.odds.first,'56.52%');
   assert.equal(undrawn.odds.seed,'33.33%');
