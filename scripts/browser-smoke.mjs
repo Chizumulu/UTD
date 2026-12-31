@@ -1396,10 +1396,21 @@ try{
   try{
    await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});await filled(p,'#mainMiniTableBody');await dismiss(p);
    await p.evaluate(()=>showView('leagueRank'));await p.waitForFunction(()=>JSON.parse(localStorage.getItem('utd:personal-experience:v1')||'{}')['feature:standings']?.count>0);
-   await p.evaluate(()=>openMoreSheet());await visible(p,'#moreSheetModal');await p.locator('.pe-tabs [role=tab]').nth(1).click();assert.match(await p.locator('#moreSearchResults').innerText(),/리그 순위|League Standings/);await p.evaluate(()=>closeMoreSheet());
+   // Reproduce the late-news-notice race on the local Pages artifact.
+   if(base.hostname==='127.0.0.1'){
+    if(!await p.locator('dialog.ctn-dialog[open]').isVisible()){
+     await p.evaluate(async()=>{
+      const {createChitekoNewsPopup}=await import('./chiteko-news-popup.js');
+      const popup=createChitekoNewsPopup({onSnooze:()=>{},preview:true});
+      if(!await popup.open())throw Error('Could not open the late news notice fixture');
+     });
+    }
+    await visible(p,'dialog.ctn-dialog[open]');
+   }
+   await p.evaluate(()=>openMoreSheet());await visible(p,'#moreSheetModal');await actPastNewsNotice(p,()=>p.locator('.pe-tabs [role=tab]').nth(1).click({timeout:5000}));assert.match(await p.locator('#moreSearchResults').innerText(),/리그 순위|League Standings/);await p.evaluate(()=>closeMoreSheet());
    await p.evaluate(()=>{const t=leagueData.find(t=>isMyTeamName(t.nameEn,t.nameKo));t.won+=1;window.dispatchEvent(new Event('focus'));});
    await p.waitForFunction(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')||'{}').pending?.['standings:our-club']?.read===false);
-   await p.locator('.ue-inbox').click();await visible(p,'#utdEditorialInbox[open]');assert.match(await p.locator('#utdEditorialInbox .ue-dialog-list').innerText(),/순위·승점|Standings/);await p.locator('.ue-read-all').click();
+   await clickPastNewsNotice(p,'.ue-inbox');await visible(p,'#utdEditorialInbox[open]');assert.match(await p.locator('#utdEditorialInbox .ue-dialog-list').innerText(),/순위·승점|Standings/);await clickPastNewsNotice(p,'.ue-read-all');
    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending['standings:our-club'].read),true);
   }finally{await ctx.close();}
