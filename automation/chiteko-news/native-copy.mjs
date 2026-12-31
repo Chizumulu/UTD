@@ -285,6 +285,8 @@ const repairAdvice={
   'model-points-as-score-margin':'Use conditional additional league points, never a goal margin.',
   'under-length':'Keep this unit’s verified claims and add distinct context from unused evidence to this paragraph.',
   'over-length':'Compress this unit without deleting a required fact or removing a paragraph.',
+  'unsupported-fa-edition':'The round of 32 is not the tournament edition number. Remove unregistered edition numbers; retain the verified round.',
+  'unconfirmed-fixture-schedule':'Only the pairing is confirmed. State that date, time and venue have not been registered; do not claim scheduling is finalized.',
   'result-preview-headline':'The primary match has already finished. Write a result headline with the registered score or outcome, not a future revenge preview.',
   'repeated-copy':'Replace the duplicated unit with distinct, relevant evidence or omit a redundant sentence.'
 };
@@ -495,6 +497,15 @@ export function localNativeIssues(copy,plan){
       /(?:리벤지|설욕|복수)(?:를|에)?\s*(?:나선다|노린다|도전한다)\s*[.!?…]*$/u.test(unit.text)&&
       !/(?:\d{1,2}\s*[-–대:]\s*\d{1,2}|완승|승리|패배|무승부|몰수승|몰수패|승부차기)/u.test(unit.text))
       return [{id:'title',reason:'result-preview-headline'}];
+    // A draw number / round size is not an edition number, and a draw-only
+    // fixture does not establish a finalized match schedule.
+    if(plan.type==='fixture'&&primary&&matchStatus(primary)==='scheduled'&&
+      plan.facts.some(f=>f.kind==='story'&&f.data.competition==='대통령배 FA컵')){
+      if(/제\s*\d+\s*회\s*대통령배\s*FA컵/iu.test(unit.text))
+        return [{id:unit.id,reason:'unsupported-fa-edition'}];
+      if(!primary.date&&/(?:정해진\s*대회\s*일정에\s*따라\s*진행|일정(?:으로)?\s*편성이\s*(?:완벽하게\s*)?완료)/u.test(unit.text))
+        return [{id:unit.id,reason:'unconfirmed-fixture-schedule'}];
+    }
     if(/사용자\s*(?:확인\s*(?:정보|에\s*따르면)|제공\s*정보)|(?:근거|증거)\s*(?:ID|에\s*제시되지)|(?:기사|문장|모형\s*추정치).{0,28}(?:명시해야|작성해야|서술해야)|(?:JSON|프롬프트|시스템\s*지시)/iu.test(unit.text))
       return [{id:unit.id,reason:'editorial-instruction-leak'}];
     if(transfer){
