@@ -1416,3 +1416,50 @@ test('published result headline cannot regress into a pre-match revenge preview'
   assert.equal(entry.hybrid,undefined);
   assert.deepEqual(entry.history.at(-1).article.ko,bad);
 });
+
+test('draw-only FA Cup fixture rejects unsupported edition and finalized schedule claims, restoring its verified baseline',()=>{
+ const actualSnap=snapshot(source,{observedAt:'2026-12-31T00:32:41.000Z'});
+ const cases=[
+  [11,'unconfirmed-fixture-schedule','대통령배 FA컵 32강전에서 익스트림 FC와 마프코 FC가 맞붙어 치열한 승부를 펼칠 예정이다. 이번 경기는 정해진 대회 일정에 따라 진행되는 32강 대진으로 축구 팬들의 큰 관심을 모으고 있다.'],
+  [12,'unconfirmed-fixture-schedule','대통령배 FA컵 32강에서 톨레자 팜 FC와 카롱가 유나이티드 FC가 맞붙는다. 이번 경기는 두 팀의 맞대결 일정으로 편성이 완벽하게 완료되어 본격적인 대회 토너먼트 진출을 향한 중요한 일전을 앞두고 철저한 준비 과정이 진행되고 있다.'],
+  [13,'unsupported-fa-edition','제32회 대통령배 FA컵 32강에서 송웨 보더 유나이티드 FC가 데자 사커 세인츠 FC를 상대로 경기를 가진다. 이 경기는 두 팀이 맞붙는 대진으로, 현재 일시와 장소는 공개되지 않았다.']
+ ];
+ const entries=[];
+ const originals=new Map();
+ for(const [number,reason,body] of cases){
+   const id='faCup2627:fa-r32-'+number;
+   const fact=actualSnap.facts.find(f=>f.id===id);
+   assert.ok(fact);
+   assert.equal(fact.date,null);
+   const article=renderArticle({id,type:'fixture',fact,level:'low',points:30}).article;
+   const entry={id,sourceFactId:id,status:'archived',article,sourceFact:fact,publishedAt:at,
+      updatedAt:at,visibleSince:at,history:[],phases:['fixture']};
+   const brief=nativePlan(entry,actualSnap);
+   const baseline=structuredClone(article.ko),english=structuredClone(article.en);
+   const bad={...baseline,paragraphs:[body]};
+   assert.ok(localNativeIssues(bad,brief).some(i=>i.reason===reason));
+   const review={units:articleUnits(bad).map(u=>({id:u.id,status:'supported',refs:brief.facts.map(f=>f.id)})),missing:[]};
+   assert.ok(verifyNativeAudit(bad,brief,review).issues.some(i=>i.reason===reason));
+   const control={...baseline,paragraphs:['대통령배 FA컵 32강 대진이 확정됐다. 현재 일시와 장소는 공개되지 않았다.']};
+   assert.ok(!localNativeIssues(control,brief).some(i=>['unsupported-fa-edition','unconfirmed-fixture-schedule'].includes(i.reason)));
+   const dated={...brief,facts:brief.facts.map(f=>f.kind==='fixture'?{...f,data:{...f.data,date:'2027-01-15'}}:f)};
+   assert.ok(!localNativeIssues(bad,dated).some(i=>i.reason==='unconfirmed-fixture-schedule'));
+   entry.hybrid={edition:NATIVE_VERSION,key:brief.key,output:fingerprint(bad),baseline};
+   entry.article.ko=bad;
+   originals.set(id,{baseline,english,bad});
+   entries.push(entry);
+ }
+ const acceptedAt='2026-12-31T01:00:00.000Z';
+ maintainHybridRevisions({articles:entries,snapshot:actualSnap},acceptedAt);
+ for(const entry of entries){
+   const {baseline,english,bad}=originals.get(entry.id);
+   assert.deepEqual(entry.article.ko,baseline);
+   assert.deepEqual(entry.article.en,english);
+   assert.equal(entry.publishedAt,at);
+   assert.equal(entry.visibleSince,at);
+   assert.equal(entry.status,'archived');
+   assert.equal(entry.updatedAt,acceptedAt);
+   assert.equal(entry.hybrid,undefined);
+   assert.deepEqual(entry.history.at(-1).article.ko,bad);
+ }
+});

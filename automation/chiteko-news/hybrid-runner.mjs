@@ -82,10 +82,11 @@ export function maintainHybridRevisions(ledger,at,{rollback=false}={}) {
     // Only the active native overlay is reverted, not the verified source
     // record, English copy, article ID or exposure dates. The deterministic
     // baseline is already kept for this purpose; leave unrelated articles alone.
-    const previewRegression=entry.hybrid.edition===NATIVE_VERSION&&plan&&
-      localNativeIssues(entry.article.ko,plan).some(issue=>issue.reason==='result-preview-headline')&&
-      !localNativeIssues(entry.hybrid.baseline,plan).some(issue=>issue.reason==='result-preview-headline');
-    if (rollback || previewRegression || (plan?.key!==entry.hybrid.key && plan?.previousPolicyKey!==entry.hybrid.key)) restore(entry,at);
+    const regressionReasons=new Set(['result-preview-headline','unsupported-fa-edition','unconfirmed-fixture-schedule']);
+    const nativeRegression=entry.hybrid.edition===NATIVE_VERSION&&plan&&
+      localNativeIssues(entry.article.ko,plan).some(issue=>regressionReasons.has(issue.reason))&&
+      !localNativeIssues(entry.hybrid.baseline,plan).some(issue=>regressionReasons.has(issue.reason));
+    if (rollback || nativeRegression || (plan?.key!==entry.hybrid.key && plan?.previousPolicyKey!==entry.hybrid.key)) restore(entry,at);
   }
 }
 
