@@ -766,6 +766,41 @@ function appendYearReview(d,copy,lang){
  d.append(sources);
 }
 
+function appendFaR32Sources(detail,lang){
+ const ko=lang==='ko';
+ const cup=newsText('a','ctn-watch',ko?'32강 대진과 홈·중립 계산기 →':'Round of 32 draw and venue calculator →');
+ cup.href='#/cup/faCup2627/r32';
+ cup.addEventListener('click',()=>cup.closest('dialog')?.close());
+ const sources=newsText('details','ux-fold');
+ sources.append(newsText('summary','',ko?'기록과 취재 근거':'Records and sources'));
+ sources.append(newsText('p','ctn-paragraph',ko
+  ? '2025년과 2026년 경기별 전반·최종 점수, 데자 72경기 기록, 치유 사이트 경기 기록과 예측 모형을 이용했다. 선발 배치와 압박 방법은 필자의 제안이다.'
+  : 'The analysis draws on 2025 and 2026 half-time and final scores, 72 Dedza matches and United’s records and projections. The line-up and pressing plan are the author’s suggestions.'));
+ for(const [name,en,src] of [
+  ["말라위축구협회 추첨 방식", "FAM draw procedure", "https://fam.mw/presidential-fa-cup-national-draw-set-for-wednesday/"],
+  ["32강 추첨 결과와 경기장 발표 계획", "FAM draw and venue announcement", "https://fam.mw/capital-city-derby-headlines-presidential-fa-cup-draw/"],
+  ["빅 불리츠 구단 발표", "FCB Nyasa Big Bullets on the draw", "https://nyasabigbullets.com/first-team/bullets-draw-mzuzu-city-hammers-in-presidential-fam-cup"],
+  ["협회 4월 승인 목록", "FAM stadium approvals in April", "https://fam.mw/fam-approves-14-stadiums-for-2026-27-elite-season/"],
+  ["6월 임시 폐쇄 공지", "FAM temporary closures in June", "https://fam.mw/fam-announces-temporary-closure-of-three-stadia/"],
+  ["디시 12월 30일 댓글", "DC Inside comment on 30 December", "https://gall.dcinside.com/mgallery/board/view/?id=chizumuluunitedfc&no=12903&page=1#focus_cmt"],
+  ["다음 날 후속 글", "Follow-up post on 31 December", "https://gall.dcinside.com/mgallery/board/view/?id=chizumuluunitedfc&no=12961&page=1"],
+  ["데자현 자료", "Dedza District Council", "https://wesnetwork.org/wp-content/uploads/2022/10/Dedza-DSIP-Final_20220412.pdf#page=13"],
+  ["더 네이션 승격 보도", "The Nation on promotion", "https://mwnation.com/dedza-promoted-to-super-league/"],
+  ["말라위 슈퍼리그 구단 기록", "Super League club profile", "https://sulommw.com/club/goshen-city-dedza-dynamos/"],
+  ["공식 순위", "Official standings", "https://sulommw.com/table/fdh-2026-27/"],
+  ["경기별 득점", "Scorers by match", "https://everyleague.co/sl/clubs/SL_GSD.html"],
+  ["와 음피라 카롱가전 보도", "Wa Mpira on the Karonga United game", "https://wampiramw.com/kananji-gets-first-win-on-birthday-as-dedza-hammer-karonga/"],
+  ["카스텔컵 4강", "Castel semi-final", "https://fam.mw/dedza-dynamos-edge-blue-eagles-on-penalties-to-reach-castel-challenge-cup-final/"],
+  ["결승", "Castel final", "https://fam.mw/kajoke-brace-fires-bullets-to-castel-challenge-cup-glory/"],
+  ["2025년 전반 점수", "2025 half-time scores", "https://sportmeridian.com/en/football/match/1365450/"],
+  ["2026년 전반 점수", "2026 half-time scores", "https://sportmeridian.com/en/football/match/1538762/"],
+ ]){
+  const row=newsText('p','ctn-paragraph'),link=newsText('a','ctn-inline-link',(ko?name:en)+' ↗');
+  link.href=src;link.target='_blank';link.rel='noopener noreferrer';row.append(link);sources.append(row);
+ }
+ detail.append(cup,sources);
+}
+
 export function createChitekoStoryRenderer({language:lang,preview=false,crestByTeam={},clubCrest='./dd.svg',allowThumbnails=true,shortNames=new Map()}){
  const label=a=>a.competition==='video'?(lang==='ko'?'영상':'Video'):NEWS_LABELS[lang][a.competition];
  function visual(a,large=false,video=chitekoVideoMedia(a)){
@@ -961,6 +996,7 @@ export function createChitekoStoryRenderer({language:lang,preview=false,crestByT
    const link=newsText('a','ctn-watch ctn-video-external',lang==='ko'?'유튜브에서 보기 ↗':'Watch on YouTube ↗');
    link.href=video.watchUrl;link.target='_blank';link.rel='noopener noreferrer';d.append(link);
   }
+  if(a.type==='column'&&a.id==='analysis:league:fa-cup-r32-dedza-2026-12-31')appendFaR32Sources(d,lang);
   const gallery=instagramGallery(a,lang);if(gallery)d.append(gallery);
   const instagram=instagramSourcePanel(a,lang);if(instagram)d.append(instagram);
   if(a.type==='weekly-report'&&a.links?.some(l=>l.kind==='report'&&l.url==='#/report')){
