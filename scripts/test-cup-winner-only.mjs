@@ -305,7 +305,11 @@ for(const ko of [true,false]){
  assert.equal(new Set(ties.flatMap(m=>[m.home,m.away])).size,32);
  assert.deepEqual([ties[9].home,ties[9].away],[mine,'Dedza Dynamos FC']);
  assert.deepEqual([ties[6].home,ties[6].away],['Nyasa Big Bullets FC','Mzuzu City Hammers FC']);
- assert.deepEqual(structuredClone(f.draw.last16[6].feeders),{home:10,away:7});
+ // FAM fixture sheet. Verify number, connector order and home advantage for every match.
+ const pairs=[[9,8],[10,7],[11,6],[12,5],[13,4],[14,3],[15,2],[16,1]];
+ assert.deepEqual(structuredClone(f.draw.last16.map(m=>[m.matchNo,m.feeders.home,m.feeders.away,m.faHostKnown])),
+  pairs.map(([h,a],i)=>[i+1,h,a,true]));
+ assert.deepEqual(structuredClone(f.draw.last16[1].feeders),{home:10,away:7});
  if(f.pending===1)assert.equal(ties[5].home,'Ntaja Rangers / Namikango Mission winner');
  assert.equal(ties[5].away,'Chitipa United FC');
  const published=api.bracket(fa,new Map(),f);
@@ -313,7 +317,21 @@ for(const ko of [true,false]){
  assert.doesNotMatch(published,/fa-preview|cup-fa-odds/);
  assert.match(api.path(f),ko?/10번 경기 · 고셴 시티 데자 다이너모스 · 홈/:/Match 10 · Goshen City Dedza Dynamos · Home/);
  assert.match(api.path(f),ko?/FCB 냐샤 빅 불리츠/:/FCB Nyasa Big Bullets/);
- assert.deepEqual(structuredClone(f.draw.last16[1].feeders),{home:15,away:2});
+ assert.deepEqual(structuredClone(f.draw.last16[6].feeders),{home:15,away:2});
+ assert.match(api.path(f),ko?/2번 경기 · 진출 시 홈/:/Match 2 · If through · Home/);
+ const headings=[...published.matchAll(/class="fa-match-no"><b>([^<]+)<\/b>/g)].map(m=>m[1]);
+ assert.deepEqual(headings,[...pairs.flat(),1,2,3,4,5,6,7,8].map(n=>ko?n+'번 경기':'Match '+n));
+ // Sparse, out-of-order published fixtures must override only their own numbered slot.
+ const updated=api.draw({...fa,rounds:[...fa.rounds,{labelKo:'16강',labelEn:'Round of 16',matches:[
+  {matchNo:7,home:ties[14].home,away:ties[1].away},
+  {matchNo:2,home:mine,away:ties[6].away}
+ ]}]});
+ assert.equal(updated.last16[1].home,mine);
+ assert.equal(updated.last16[1].away,ties[6].away);
+ assert.equal(updated.last16[6].home,ties[14].home);
+ assert.equal(updated.last16[6].away,ties[1].away);
+ assert.equal(updated.last16[0].home,'Winner of match 9');
+ assert.equal(updated.last16[7].away,'Winner of match 1');
  const top = new Set(f.clubs.filter(t=>t.tier===1).map(t=>t.en));
  assert.equal(ties.filter(m=>top.has(m.home)&&top.has(m.away)).map(m=>m.matchNo).join(','),'2,15');
  for(const [id,entry] of Object.entries(fa.drawNames)){
@@ -324,6 +342,8 @@ for(const ko of [true,false]){
  }
  const notes=api.notes(fa,f);
  assert.match(notes,ko?/16강도 홈/:/second home tie/);
+ assert.match(notes,ko?/16강 2번 경기/:/match 2 of the round of 16/);
+ assert.match(notes,ko?/16강 7번 경기/:/match 7 of the round of 16/);
  assert.match(notes,ko?/수도 더비/:/capital derby/);
  assert.match(notes,ko?/2부 선두 송웨/:/Second-tier leaders Songwe/);
  assert.match(notes,/2024/);
@@ -366,7 +386,7 @@ for(const ko of [true,false]){
   assert.doesNotMatch(liveBracket,/fa-preview/);
   Object.assign(match,{homeScore:1,awayScore:1,pso:'5:4'});
   Object.assign(other,{homeScore:2,awayScore:0,status:'live'});
-  const r=api.draw(data).last16[Math.min(n,17-n)-1];
+  const r=api.draw(data).last16[pairs.findIndex(pair=>pair.includes(n))];
   assert.equal(r[n>8?'home':'away'],mine);
   assert.match(r[n>8?'away':'home'],/Winner of match/);
   assert.equal(data.rounds.some(r=>r.labelKo==='16강'),false);

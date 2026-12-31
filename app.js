@@ -1113,7 +1113,7 @@
       tr('32강 9~16번 경기 승자가 홈팀이에요. 두 경기 번호의 합이 17이 되도록 연결해요. 16강이 끝나면 8강과 4강을 별도로 추첨해요.',
         'Winners of matches 9–16 host the last 16. Paired match numbers add up to 17. A separate draw for the quarter-finals and semi-finals follows the last 16.') +
       '</p><div class="fa-pairs" aria-label="' + tr('홈 경기 번호 대 원정 경기 번호','Home match number vs away match number') + '">' +
-      faPairs().map(([home, away]) => '<span>' + home + ' vs ' + away + '</span>').join('') +
+      faPairs().map(([home, away], i) => '<span>#' + (i + 1) + ' · ' + home + ' vs ' + away + '</span>').join('') +
       '</div><p><a href="https://fam.mw/presidential-fa-cup-national-draw-set-for-wednesday/" target="_blank" rel="noopener noreferrer">' +
       tr('말라위축구협회 공식 추첨 공지 · 12월 29일','FAM draw announcement · 29 December') + '</a></p></div></details></div>';
   }
@@ -2232,7 +2232,8 @@
   }
 
   function faPairs() {
-    return Array.from({ length: 8 }, (_, i) => [16 - i, 1 + i]);
+    // FAM Round of 16 matches 1–8, each in home/away order by Round of 32 match number.
+    return Array.from({ length: 8 }, (_, i) => [9 + i, 8 - i]);
   }
 
   // Keep official match numbers even when fixtures arrive out of order.
@@ -2251,7 +2252,7 @@
     };
     const first = stage(0), actual = stage(1);
     const last16 = faPairs().map(([home, away], i) => {
-      const tie = { ...(actual[i] || {}), faHostKnown:true, feeders:{home, away} };
+      const tie = { ...(actual[i] || {}), matchNo:i + 1, faHostKnown:true, feeders:{home, away} };
       for (const side of ['home','away']) {
         const source = first[tie.feeders[side] - 1];
         const winner = cupRegionalQualifierName(source,false);
@@ -2332,15 +2333,18 @@
        venue || tr('경기장 미정','Venue TBD')].join(' · ');
     const winner = cupRegionalQualifierName(tie,false);
     let next = tr('32강 추첨 후 상대와 홈·원정 표시','Opponent and host after the draw');
-    const paired = first[16-n], nextTie = last16.find(x => x.feeders.home === n || x.feeders.away === n);
+    const nextTie = last16.find(x => x.feeders.home === n || x.feeders.away === n);
     const out = winner && winner !== field.mine.en;
     if (out) next = tr('32강 탈락','Eliminated in the round of 32');
     else if (tie) {
-      const rivalSide = n >= 9 ? 'away' : 'home';
+      const hosts = nextTie.feeders.home === n;
+      const rivalSide = hosts ? 'away' : 'home';
+      const otherNo = nextTie.feeders[rivalSide], paired = first[otherNo - 1];
       const opponent = chitekoConfirmedCupSide(nextTie[rivalSide]) ? name(nextTie,rivalSide) :
         paired?.home && paired?.away ? [name(paired,'home'),name(paired,'away')].join(' / ') + tr(' 승자',' winner') :
-        tr((17-n)+'번 경기 승자','Winner of match '+(17-n));
-      next = (winner ? '' : tr('진출 시 ','If through · ')) + (n >= 9 ? home : away) + ' · ' + opponent;
+        tr(otherNo+'번 경기 승자','Winner of match '+otherNo);
+      next = tr(nextTie.matchNo+'번 경기','Match '+nextTie.matchNo) + ' · ' +
+        (winner ? '' : tr('진출 시 ','If through · ')) + (hosts ? home : away) + ' · ' + opponent;
     }
     const lastWinner = cupRegionalQualifierName(nextTie,false);
     const qf = lastWinner && lastWinner !== field.mine.en ? tr('16강 탈락','Eliminated in the last 16') : tr('16강 종료 후 별도 추첨','New draw after the last 16');
@@ -2412,7 +2416,7 @@
     defs.forEach(function (def, di) {
       const r = found(def);
       const ms = field && di === 0 ? field.draw.first : field && di === 1 ? field.draw.last16 : r?.matches || [];
-      // Neighbouring slots share a connector, so display 16/1, 15/2 ... 9/8.
+      // Keep each pair of first-round slots next to its official last-16 match.
       const order = field && di === 0 ? faPairs().flat() : Array.from({length:def.count}, (_,i)=>i+1);
       let cells = '';
       for (const n of order) {
@@ -2425,8 +2429,7 @@
         };
         let heading = '';
         if (field && di < 2) {
-          const label = di === 0 ? (ko ? n+'번 경기' : 'Match '+n) :
-            (ko ? (17-n)+'번 vs '+n+'번' : 'M'+(17-n)+' vs M'+n);
+          const label = ko ? n+'번 경기' : 'Match '+n;
           const host = !m ? '' : m.faHostKnown ? (ko ? '위쪽 홈' : 'Home first') : (ko ? '홈팀 추첨 대기' : 'Host draw pending');
           heading = '<div class="fa-match-no"><b>'+label+'</b><span>'+host+'</span></div>';
         }

@@ -7573,9 +7573,9 @@ const cupTournaments = [
       {
         "matchNo": 10,
         "titleKo": "치주물루가 이기면 16강도 홈",
-        "textKo": "10번 경기에서 데자를 꺾으면 7번 경기의 승자를 홈팀 자격으로 맞아요. 32강 날짜와 경기장은 추후 발표돼요.",
+        "textKo": "32강 10번 경기에서 데자를 꺾으면 16강 2번 경기에서 32강 7번 경기 승자를 홈으로 불러들여요. 32강 날짜와 경기장은 추후 발표돼요.",
         "titleEn": "A second home tie for Chizumulu if they win",
-        "textEn": "Beat Dedza in match 10 and Chizumulu will host the winners of match 7. Dates and venues for the round of 32 are still to be announced."
+        "textEn": "If Chizumulu beat Dedza in match 10, they will host the winners of match 7 in match 2 of the round of 16. Dates and venues for the round of 32 are still to be announced."
       },
       {
         "matchNo": 7,
@@ -7594,9 +7594,9 @@ const cupTournaments = [
       {
         "matchNo": 15,
         "titleKo": "1부 맞대결 두 경기의 승자가 16강에서 만나요",
-        "textKo": "릴롱궤에서 크렉 스포팅 클럽이 모얄레 배럭스를 상대해요. 이 경기 승자가 16강에서 수도 더비 승자를 홈으로 불러들여요.",
+        "textKo": "릴롱궤에서 크렉 스포팅 클럽이 모얄레 배럭스를 상대해요. 이 경기 승자는 16강 7번 경기에서 수도 더비 승자를 홈에서 상대해요.",
         "titleEn": "The two all-Premiership ties feed the same last-16 match",
-        "textEn": "Creck Sporting Club host Moyale Barracks in Lilongwe. The winners will host the winners of the capital derby in the last 16."
+        "textEn": "Creck Sporting Club host Moyale Barracks in Lilongwe. The winners will host the capital derby winners in match 7 of the round of 16."
       },
       {
         "matchNo": 13,
