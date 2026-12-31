@@ -246,3 +246,32 @@ assert.ok(projection.h2hReduced);
 assert.deepEqual([...projection.labels],['0.0%','0.1% 미만','0.1% 미만','0.1% 미만','0.1%','1.4%']);
 assert.equal(projection.english,'<0.1%');
 assert.equal(projection.iterations,10000);
+
+// Recreate the pre-match draw even after the result is recorded.
+const dedzaTie = {cupId:'faCup2627',id:'fa-r32-10',faHostKnown:true,haConfirmed:true,
+  homeEn:'Chizumulu United FC',awayEn:'Dedza Dynamos FC'};
+const scenarios = changes => ctx.predictDedzaVenueScenarios({...dedzaTie,...changes});
+const [atHome,neutral] = scenarios({venueType:'home'});
+assert.equal(atHome.side,'home');
+assert.equal(neutral.side,'neutral');
+for (const [forecast,expected,advance,score] of [
+  [atHome,[35.39798,28.59119,36.01083],49.69357,'1-1'],
+  [neutral,[14.17959,22.26542,63.55499],25.31230,'0-1']
+]) {
+  forecast.regulation.forEach((value,i)=>assert.ok(Math.abs(value-expected[i])<0.0001));
+  assert.ok(Math.abs(forecast.advance[0]-advance)<0.0001);
+  assert.equal(forecast.advance[0],forecast.regulation[0]+forecast.regulation[1]/2);
+  assert.equal(forecast.advance[0]+forecast.advance[1],100);
+  assert.equal(forecast.scores.length,3);
+  assert.equal(forecast.scores[0].h+'-'+forecast.scores[0].a,score);
+}
+assert.equal(scenarios().length,2);
+assert.equal(scenarios({venueEn:'TBC'}).length,2);
+for (const known of [{venueKo:'치테코 커뮤니티 그라운드'},{venueEn:'Chiteko Community Ground'},{venueType:'neutral'}]) {
+  const selected = scenarios(known);
+  assert.equal(selected.length,1);
+  assert.deepEqual(selected[0],known.venueType ? neutral : atHome);
+}
+for (const change of [{id:'north-r2-4'},{cupId:'mmbelwaCup'},{awayEn:'Karonga Pirates FC'},{homeEn:'Raiply FC'}]) {
+  assert.equal(scenarios(change),null);
+}

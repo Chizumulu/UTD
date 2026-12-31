@@ -25837,6 +25837,42 @@
       </div>`;
   }
 
+  function dedzaForecastHtml(scenarios, bar, colors) {
+    const ny = !isKorean && /^(ny|chichewa)$/i.test(new URLSearchParams(location.search).get('lang'));
+    const tr = (ko,en,chewa) => isKorean ? ko : ny ? chewa : en;
+    const title = tr('정규시간 승무패 예측','Regulation forecast','Zotsatira za mphindi 90');
+    const names = isKorean ? ['치주물루','데자'] : ['Chizumulu','Dedza'];
+    const labels = [names[0],tr('무승부','Draw','Kufanana'),names[1]];
+    const venue = side => side === 'home' ? tr('치테코 홈','Home at Chiteko','Kunyumba ku Chiteko') : tr('중립구장','Neutral ground','Bwalo lapakati');
+    const panels = scenarios.map(s => `
+      <section class="dedza-venue-case" data-cup-prediction-side="${s.side}" aria-label="${venue(s.side)}">
+        <div class="dedza-venue-title"><strong>${venue(s.side)}</strong>
+          <span>${tr('예상 득점','Expected goals','Zigoli zoyembekezeka')} ${s.homeGoals.toFixed(2)} – ${s.awayGoals.toFixed(2)}</span>
+        </div>
+        ${bar(s.regulation,labels,[colors[0],'#82868c',colors[1]])}
+        <div class="ux-advance"><strong>${tr('16강 진출 확률','Chance of reaching the last 16','Mwayi wofika mu 16 omaliza')}</strong>
+          ${bar(s.advance,names,colors)}
+        </div>
+      </section>`).join('');
+    const scores = scenarios.map(s => `<div><b>${venue(s.side)}</b> · ${s.scores.map(x => `<span>${x.h}–${x.a} (${x.pct.toFixed(1)}%)</span>`).join(' · ')}</div>`).join('');
+    return `<div class="cup-match-prediction ux-cup-forecast dedza-venue-forecast" role="group" aria-label="${title}">
+      <div class="cup-prediction-head"><strong>${title}</strong>
+        ${scenarios.length > 1 ? `<span>${tr('경기장에 따른 두 가지 예상','Two possible venues','Mabwalo awiri otheka')}</span>` : ''}
+      </div>
+      <div class="dedza-venue-grid">${panels}</div>
+      <div class="ux-confidence">${tr('신뢰도 · 낮음','Confidence · Low','Chidaliro · Chochepa')}</div>
+      <span class="ux-caption">${tr('비기면 두 팀의 승부차기 승률을 각각 50%로 봐요.','Each team has a 50% chance in a shootout after a draw.','Akafanana, timu iliyonse ili ndi mwayi wa 50% wopambana pa mapenati.')}</span>
+      <details class="ux-fold"><summary>${tr('예측에 사용한 기록','Forecast details','Zomwe tagwiritsa ntchito')}</summary>
+        <div class="ux-caption dedza-venue-basis">
+          <div>${tr('2026.12.31 기준 · 1부 192경기와 북부 리그원 128경기, 두 등급 간 컵 경기 13경기를 바탕으로 계산했어요.','31 Dec 2026 · 192 top-flight games, 128 Northern League One games and 13 cross-tier cup ties.','31 Dec 2026 · Masewero 192 a ligi yayikulu, 128 a Northern League One ndi 13 a makapu pakati pa magulu a milingo yosiyana.')}</div>
+          <div>${tr('몰수 경기를 빼면 치주물루는 리그 홈 6경기에서 18득점 1실점, 데자는 원정 11경기에서 5득점 17실점이에요.','Excluding forfeits, Chizumulu scored 18 and conceded 1 in 6 home league games. Dedza scored 5 and conceded 17 in 11 away.','Posawerengera masewero osaseweredwa, Chizumulu inagoletsa 18 ndi kulowetsedwa 1 pa masewero 6 a kunyumba. Dedza inagoletsa 5 ndi kulowetsedwa 17 pa masewero 11 a kunja.')}</div>
+          <b>${tr('가장 가능성 높은 스코어 3개 · 치주물루–데자','Three likeliest scores · Chizumulu–Dedza','Zotsatira zitatu zoyembekezeka · Chizumulu–Dedza')}</b>
+          ${scores}
+        </div>
+      </details>
+    </div>`;
+  }
+
   function cupPredictionTeamsConfirmed(home,away) {
     const valid = name => typeof name === 'string' && name.trim() && !/\s\/\s|\bwinner\b|\bTBD\b|\bTBA\b/i.test(name);
     return valid(home) && valid(away) && home !== away && (isMyTeamName(home) || isMyTeamName(away));
@@ -25851,10 +25887,11 @@
     // Do not present a pre-match forecast after kickoff, including result-pending games.
     const starts = kickoffUTCMillis(date,time || '00:00');
     if (date && (!starts || Date.now() >= starts)) return '';
-    const pred = predictCupMatchWithFriendlyEvidence(homeEn,awayEn,true,date);
+    const scenarios = predictDedzaVenueScenarios(fixture);
+    const pred = scenarios ? null : predictCupMatchWithFriendlyEvidence(homeEn,awayEn,true,date);
     const title = isKorean ? '정규시간 승무패 예측' : 'Regulation forecast';
     const head = `<div class="cup-prediction-head"><strong>${title}</strong></div>`;
-    if (!pred) return `<div class="cup-match-prediction" role="group" aria-label="${title}">${head}<div class="cup-prediction-label">${isKorean ? '데이터 부족 · 예측 보류' : 'Insufficient data · forecast withheld'}</div></div>`;
+    if (!scenarios && !pred) return `<div class="cup-match-prediction" role="group" aria-label="${title}">${head}<div class="cup-prediction-label">${isKorean ? '데이터 부족 · 예측 보류' : 'Insufficient data · forecast withheld'}</div></div>`;
     const mineHome = isMyTeamName(homeEn,homeKo);
     const names = [isKorean ? homeKo || homeEn : homeEn,isKorean ? awayKo || awayEn : awayEn].map(escapeHtml);
     const colors = [homeEn,awayEn].map((name,i)=>TEAM_COLORS[name]?.main || ((i===0)===mineHome?'#164f91':'#687780'));
@@ -25871,6 +25908,7 @@
       return `<div class="mc-ai-probbar" aria-hidden="true">${pct.map((v,i)=>`<div class="mc-ai-prob-seg" style="flex:${v};background:${shades[i]}"></div>`).join('')}</div>
         <div class="mc-ai-prob-labels" style="display:grid;grid-template-columns:repeat(${pct.length},minmax(0,1fr));gap:4px;text-align:center">${pct.map((v,i)=>`<span class="mc-ai-prob-label"><b>${v.toFixed(1)}%</b> ${labels[i]}</span>`).join('')}</div>`;
     };
+    if (scenarios) return dedzaForecastHtml(scenarios, bar, colors);
     const confidence = {high:['높음','High'],medium:['보통','Medium'],low:['낮음','Low'],insufficient:['데이터 부족','Insufficient data']}[pred.confidence];
     const basis = isKorean
       ? `공식 ${pred.officialSample}경기 (스코어 확인 ${pred.scoredSample}, 승패만 ${pred.outcomeOnlySample}) · 친선 ${pred.friendlySample} · 공통 상대 ${pred.commonSample}`

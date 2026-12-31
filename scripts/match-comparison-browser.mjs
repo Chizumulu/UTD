@@ -386,6 +386,45 @@ try {
     await panel.screenshot({path:'compare-results/karonga-'+width+'.png'});
     await page.close();
   }
+  // The R32 draw named Chizumulu as hosts but left the physical ground open.
+  // Replay that state even if the schedule or score is subsequently published.
+  for (const [width,language,theme] of [[320,'ko','light'],[390,'en','dark'],[768,'ny','light'],[1440,'ko','dark']]) {
+    const page=await browser.newPage({viewport:{width,height:920},timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'});
+    await watchNotices(page);
+    await page.clock.setFixedTime(new Date('2026-12-31T08:00:00Z'));
+    await page.route('https://api.open-meteo.com/**',route=>route.abort());
+    await page.goto(afterUrl+'?lang='+language,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof openCupLinkedFixture==='function');
+    await dismiss(page);
+    await page.evaluate(theme=>{
+      applyTheme(theme);
+      const raw=cupTournaments.find(c=>c.id==='faCup2627');
+      const matches=raw.rounds.find(r=>r.matches?.some(m=>m.id==='fa-r32-10')).matches;
+      const i=matches.findIndex(m=>m.id==='fa-r32-10');
+      const {id,matchNo,home,homeKo,away,awayKo}=matches[i];
+      matches[i]={id,matchNo,home,homeKo,away,awayKo,haConfirmed:true};
+      const cup=getCups().find(c=>c.id===raw.id);
+      const round=cup.rounds.find(r=>r.matches?.some(m=>m.id===id));
+      openCupLinkedFixture(cup,round,round.matches.find(m=>m.id===id));
+    },theme);
+    await dismiss(page);
+    for(const tab of ['details','compare']) {
+      if(tab==='compare') await page.locator('#matchCenterCompareTab').click();
+      const panel=page.locator((tab==='details'?'#matchDetailBody':'#matchCompareBody')+' .dedza-venue-forecast');
+      await panel.waitFor({state:'visible'});
+      await page.evaluate(()=>document.fonts.ready);
+      assert.deepEqual(await panel.locator('.mc-ai-prob-label b').allTextContents(),
+        ['35.4%','28.6%','36.0%','49.7%','50.3%','14.2%','22.3%','63.5%','25.3%','74.7%']);
+      const boxes=await panel.locator('.dedza-venue-case').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+      if(width===1440) assert.ok(boxes[0].right<=boxes[1].left && boxes[0].top===boxes[1].top);
+      if(width<500) assert.ok(boxes[0].bottom<=boxes[1].top);
+      await panel.locator('summary').click();
+      assert.ok(await panel.locator('.dedza-venue-basis').isVisible());
+      assert.ok(await panel.evaluate(n=>[n,...n.querySelectorAll('.dedza-venue-case,.mc-ai-prob-label,.dedza-venue-basis')].every(el=>el.scrollWidth<=el.clientWidth+1)), 'Dedza forecast overflow '+width+' '+tab);
+      await panel.screenshot({path:'compare-results/dedza-'+tab+'-'+width+'.png',animations:'disabled'});
+    }
+    await page.close();
+  }
   // Current next fixture and historical lineups, independent of a specific date.
   {
     const page=await browser.newPage({viewport:{width:390,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'});
