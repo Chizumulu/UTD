@@ -15114,6 +15114,8 @@ summary.ti-bye-flow-toggle,
   overflow: hidden;
 }
 .promo-race-strip[hidden] { display: none; }
+.promo-race-strip:has(a.prs-viewport[href]) { cursor: pointer; }
+.promo-race-strip .prs-ctrl { cursor: default; }
 /* 확률 슬라이드 양옆 폭을 같게 두면 제목·버튼 길이와 관계없이 표 중앙에 옵니다. */
 .promo-race-strip:has(.prs-slide[data-key="odds"].is-active) {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -18699,6 +18701,9 @@ button.mc-h2h-row:active,
 
 .prs-ticker { flex: 1 1 auto; min-width: 0; position: relative; height: 38px; }
 .prs-viewport { position: absolute; inset: 0; }
+a.prs-viewport { display: block; color: inherit; text-decoration: none; }
+a.prs-viewport[href] { cursor: pointer; }
+a.prs-viewport:focus-visible { outline: 2px solid var(--color-teal); outline-offset: -2px; }
 
 /* 슬라이드: 평소엔 아래(+10px)에 숨어 있다가, 활성화되면 올라오고, 빠질 때는 위(-10px)로 사라집니다. */
 .prs-slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 14px;
@@ -18807,7 +18812,8 @@ button.mc-h2h-row:active,
   .prs-sc { padding: 2px 5px; gap: 3px; }
   .prs-scs { gap: 3px; }
   .prs-slide[data-key="form"] .prs-k { display: none; }
-  .prs-sc .prs-delta, .prs-sub, .prs-opt, .prs-k-long, .prs-k-short { display: none; }
+  .prs-sc .prs-delta, .prs-sub, .prs-opt, .prs-k-long { display: none; }
+  .prs-slide[data-key="scen"] .prs-k-short { display: inline; }
   .prs-sep { margin: 0 8px; }
   .prs-form { gap: 2px; }
   .prs-form .nmp-form-dot { width: 16px; height: 16px; font-size: var(--fs-2xs); }
@@ -18815,6 +18821,42 @@ button.mc-h2h-row:active,
   .prs-sub-strong, .prs-wdl { font-size: var(--fs-sm); }
   .prs-note-tag { display: none; }
   .prs-note { white-space: normal; line-height: 1.25; text-align: center; font-size: var(--fs-xs); }
+}
+
+/* 순위표의 실제 남은 폭에 맞춥니다. 가운데 정렬하는 확률 슬라이드의 자동 너비는 그대로 둡니다. */
+/* 치체와어의 긴 대회명은 PC 홈과 같은 순위 배지로 줄이고 승점 단위는 유지합니다. */
+@media (min-width: 721px) and (max-width: 1099px) {
+  html[lang="ny"] .promo-race-strip .prs-title-txt { display: none; }
+  html[lang="ny"] .promo-race-strip .prs-title { padding-inline: 10px 6px; gap: 4px; }
+}
+.prs-slide[data-key="line"] { container: prs-line / inline-size; }
+@container prs-line (max-width: 370px) {
+  html[lang="ny"] .prs-item-in { flex-direction: column; align-items: center; gap: 0; line-height: 1.05; }
+}
+.prs-slide[data-key="scen"] { container: prs-scen / inline-size; }
+@container prs-scen (max-width: 660px) {
+  .prs-slide-in .prs-k-long { display: none; }
+  .prs-slide-in .prs-k-short { display: inline; }
+}
+@container prs-scen (max-width: 600px) {
+  .prs-sc .prs-delta { display: none; }
+}
+@container prs-scen (max-width: 390px) {
+  /* 라벨과 승·무·패 묶음이 한 줄에 들어가지 않을 때만 두 줄로 표시합니다. */
+  #promoRaceStrip .prs-slide[data-key="scen"] .prs-slide-in {
+    flex-wrap: wrap; justify-content: center; gap: 0 4px; line-height: 1.1;
+  }
+  #promoRaceStrip .prs-slide[data-key="scen"] .prs-scs { gap: 3px; }
+  #promoRaceStrip .prs-slide[data-key="scen"] .prs-sc { gap: 2px; padding: 1px 4px; }
+}
+@container prs-scen (max-width: 260px) {
+  #promoRaceStrip .prs-slide[data-key="scen"] .prs-sc { padding-inline: 2px; }
+}
+@media (max-width: 374px) {
+  .promo-race-strip .prs-title { padding-inline: 4px 2px; gap: 2px; }
+  .promo-race-strip .prs-rank { padding-inline: 3px; }
+  .prs-slide[data-key="odds"] .prs-slide-in { gap: 3px; }
+  .prs-slide[data-key="winout"] .prs-k { white-space: normal; line-height: 1.15; text-align: center; }
 }
 @media (max-width: 720px) { .next-match-strip.nms-merged { margin-bottom: 0; } }
 

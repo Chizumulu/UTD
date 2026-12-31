@@ -12,7 +12,8 @@ export async function splitPredictionView(app){
  const whatif2=take('  function wiResultHtml(','  function wiTitleScenarioState(');
  const rest=take('  function renderWhatIfQuick() {','  // ===================================================================\n\n\n  // ===== 리포트 문장 생성');
  // Fail the build if a shared helper migrates into the lazy IIFE.
- for (const helper of ['seasonRaceLimits','probabilityDeltaText','wiDeltaChip']) unique('  function '+helper+'(');
+ unique('  const winOutByForecast');
+ for (const helper of ['promotionWinOut','seasonRaceLimits','probabilityDeltaText','wiDeltaChip']) unique('  function '+helper+'(');
  const code=await minifyJs('(function(){\n'+render+summary+whatif1+whatif2+rest+'\nwindow.__utdPredictionView={render:renderPredictions,draw:drawPredictionTable,quick:renderWhatIfQuick,track:renderAiTrackRecord};\n})();');
  const file='prediction-view.js',url=file+'?v='+createHash('sha256').update(code).digest('hex').slice(0,16);
  replace("  let predictTab = 'outlook';",`  function loadPredictionView(){

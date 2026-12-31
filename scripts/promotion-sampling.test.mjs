@@ -68,18 +68,69 @@ test('winning out uses separate simulated seasons and forces every remaining hom
   close(team.avgFinalPts,points+3*remaining);
 });
 
-test('the displayed win-out estimate replaces the sparse natural sample only in the results card', async () => {
+function winOutSource() {
   const app=readFileSync('app.js','utf8');
-  const src=app.slice(app.indexOf('  const winOutByForecast'),app.indexOf('  // ===== 만약에 시뮬레이터'));
+  const block=(start,end)=>{
+    const a=app.indexOf(start), b=app.indexOf(end);
+    assert.ok(a>=0 && b>a, 'missing or misplaced '+start);
+    return app.slice(a,b);
+  };
+  return {
+    shared:block('  const winOutByForecast','  function seasonRaceLimits('),
+    panel:block('  function renderPromoOdds(','  // ===== 만약에 시뮬레이터')
+  };
+}
+
+test('home can finish a shared win-out calculation without loading the prediction panel', async () => {
+  const {shared}=winOutSource();
+  const me='Chizumulu United FC';
+  const forecast={myRemainingGames:2};
+  let calls=0;
+  const box=vm.createContext({
+    LEAGUE_SIMULATION_ITERATIONS:30000,
+    leagueWinOutPicks:()=>({one:'H',two:'A'}),
+    requestPredictWorker:async ({iterations})=>{
+      calls++;
+      return {iterations,whatIfFixedCount:2,results:[{nameEn:me,promotePct:73.8}]};
+    }
+  });
+  vm.runInContext(shared,box);
+  const state=box.promotionWinOut(forecast,me);
+  assert.equal(typeof state.promise?.then,'function');
+  assert.equal(box.promotionWinOut(forecast,me),state);
+  await state.promise;
+  assert.equal(state.row.pct,73.8);
+  assert.equal(state.row.n,30000);
+  assert.equal(box.promotionWinOut(forecast,me),state);
+  assert.equal(calls,1);
+  box.requestPredictWorker=async () => {
+    calls++;
+    return {iterations:30000,whatIfFixedCount:1,results:[{nameEn:me,promotePct:100}]};
+  };
+  const updated=box.promotionWinOut({...forecast},me);
+  assert.notEqual(updated,state);
+  await updated.promise;
+  assert.equal(calls,2);
+  assert.equal(updated.failed,true);
+  assert.equal(updated.row,undefined);
+  assert.equal(state.row.pct,73.8);
+});
+
+test('the displayed win-out estimate replaces the sparse natural sample only in the results card', async () => {
+  const {shared,panel}=winOutSource();
   const host={};
   let calls=0;
+  let renders=0;
   const me='Chizumulu United FC';
   const forecast={
     results:[{nameEn:me,promotePct:2}],myRemainingGames:2,iterations:30000,
     myRecordCurve:[{w:2,d:0,l:0,n:1,promoted:1},{w:1,d:0,l:1,n:29999,promoted:599}]
   };
   const box=vm.createContext({
-    predictionCache:forecast,document:{getElementById:()=>host},
+    predictionCache:forecast,document:{getElementById:id=>{
+      if (id==='promoOddsBody') renders++;
+      return host;
+    }},
     getMyRankedTeam:()=>({team:{pts:34}}),isKorean:true, LEAGUE_SIMULATION_ITERATIONS:30000,
     seasonProbabilityLabel:p=>p.toFixed(1)+'%',leagueWinOutPicks:()=>({one:'H',two:'A'}),
     requestPredictWorker:async ({iterations,overrides})=>{
@@ -89,9 +140,15 @@ test('the displayed win-out estimate replaces the sparse natural sample only in 
       return {iterations,whatIfFixedCount:2,results:[{nameEn:me,promotePct:73.8}]};
     }
   });
-  vm.runInContext(src,box);
+  vm.runInContext(shared,box);
+  const ticker=box.promotionWinOut(forecast,me);
+  vm.runInContext(panel,box);
   box.renderPromoOdds(); box.renderPromoOdds();
+  assert.equal(renders,2);
+  await ticker.promise;
   await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(renders,3,'only one refresh after the shared calculation');
+  assert.equal(box.promotionWinOut(forecast,me),ticker);
   assert.equal(calls,1);
   assert.match(host.innerHTML,/73\.8%/);
   assert.match(host.innerHTML,/40점/);
