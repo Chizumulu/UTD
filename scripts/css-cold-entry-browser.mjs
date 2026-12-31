@@ -119,6 +119,28 @@ async function checkCupColumns(page,profile){
   await list.screenshot({path:join(out,profile+'-'+id+'-fixtures.png'),animations:'disabled'});
  }
 }
+// Closing either table must not shrink the venue tabs or the two travel cards.
+async function checkTravelWidth(page){
+ await page.locator('#venueModeTravel .ti-club-card').waitFor({state:'visible'});
+ await page.evaluate(()=>document.fonts.ready);
+ const widths=await page.locator('#venuesView').evaluate(view=>{
+  const main=view.parentElement;
+  const panels=[view,view.querySelector('.venue-mode-wrap'),...view.querySelectorAll('#travelImpactWrap > .ti-card')];
+  const folds=[view.querySelector('.ti-more'),view.querySelector('.ux-all-trips')];
+  if(panels.length!==4||folds.some(f=>!f))throw Error('Missing travel cards or details');
+  const original=folds.map(f=>f.open);
+  try{
+   return [[false,false],[true,false],[true,true],[false,true],[false,false]].map(state=>{
+    folds.forEach((f,i)=>{f.open=state[i]});
+    const widths=[main,...panels].map(el=>el.getBoundingClientRect().width);
+    if(!widths[0]||widths.some(w=>Math.abs(w-widths[0])>1)||view.scrollWidth>view.clientWidth+1)
+     throw Error('Travel width mismatch '+JSON.stringify({state,widths}));
+    return widths[1];
+   });
+  }finally{folds.forEach((f,i)=>{f.open=original[i]})}
+ });
+ console.log('Desktop travel widths '+JSON.stringify(widths));
+}
 // Exercise the shipped lazy-loaded view, with the same figures as the worker.
 async function checkRankDetails(page,profile,root){
  // A first-visit notice can retain keyboard focus even when rows are present.
@@ -227,6 +249,7 @@ try{
     result.revisit=await compare(page,root);
     await page.screenshot({path:join(out,p.name+'-teamcompare-revisit.png')});
    }
+   if(name==='venue-travel'&&p.name==='desktop')await checkTravelWidth(page);
    if(name==='cup'&&p.name==='desktop'&&!slow)await checkCupColumns(page,p.name);
    if(name==='prediction')result.revisit=await checkRankDetails(page,p.name,root);
    const record={label,...result,requests,errors};
