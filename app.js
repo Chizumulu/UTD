@@ -2377,6 +2377,7 @@
     return `<div class="r32-hub"><h3>${tr('FA컵 32강 특집','FA Cup · Round of 32','FA Cup · Magulu 32')}</h3>
       <p>${tr('두 경기의 승자가 16강에서 만나요. 먼저 표시된 경기의 승자가 홈팀이고, 8강 대진은 다시 추첨해요.','Each pair of winners meets in the last 16. The first winner hosts. The quarter-finals have a new draw.','Opambana awiriwa adzakumana mu 16. Wopambana pa masewera oyamba adzakhala kunyumba. Adzachitanso maere mu 8.')}</p>
       ${focus ? pair(focus) : ''}
+      <a hidden class="r32-more" data-r32-column>${tr('치테코 칼럼 · 홈은 치유인데, 배는 누가 탈까? →','Chiteko column · We are at home. Who takes the boat? →','Nkhani ya Chiteko · Tili kunyumba. Adzakwera bwato ndani? →')}</a>
       <section class="r32-title" aria-label="${tr('우승 확률 계산기','Title calculator','Mwayi wopambana chikho')}"></section>
       <div class="r32-rest">${last16.filter(t=>t!==focus).map(pair).join('')}</div>
       <a class="r32-more" href="https://fam.mw/capital-city-derby-headlines-presidential-fa-cup-draw/" target="_blank" rel="noopener noreferrer">${tr('말라위축구협회 추첨 기사 · 12월 30일','FAM draw report · 30 Dec','Nkhani ya maere a FAM · 30 Dec')} ↗</a></div>`;
@@ -2928,6 +2929,7 @@
     // failures are confined to this card and leave all fixture links usable.
     const special = root.querySelector('[data-cup-panel="r32"]');
     if (special) {
+      syncFaR32Column(readChitekoFeed());
       const card = special.querySelector('.r32-title');
       special.loadTitleOdds = () => {
         if (card.hasChildNodes()) return;
@@ -28620,9 +28622,22 @@
     }
     if(latest)chitekoNewTimer=setTimeout(()=>void syncChitekoNewBadge(readChitekoFeed()),Math.max(0,latest-Date.now()));
   }
+  // The news publisher runs after Pages. Expose the link only when the
+  // article is readable, including on a cold visit or after it is archived.
+  function syncFaR32Column(feed) {
+    const link = document.querySelector('#cupViewContent [data-r32-column]');
+    if (!link) return;
+    const id = 'analysis:league:fa-cup-r32-dedza-2026-12-31';
+    const available = a => a.id === id && a.type === 'column' && a.competition === 'faCup2627' &&
+      (a.status === 'active' || a.status === 'archived');
+    link.hidden = !(feed?.archive.some(available) || feed?.articles.some(available));
+    if (link.hidden) link.removeAttribute('href');
+    else link.setAttribute('href','#/news/article/'+encodeURIComponent(id));
+  }
   function syncChitekoNavigation() {
     const button = document.getElementById('viewReportBtn');
     const feed=readChitekoFeed();
+    syncFaR32Column(feed);
     void syncChitekoNewBadge(feed);
     const news = !!feed || publicChitekoEnabled();
     const labels = news ? ['치테코 뉴스', 'Chiteko News'] : ['주차별 리포트', 'Weekly Report'];

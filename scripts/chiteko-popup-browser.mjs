@@ -342,6 +342,48 @@ try{
   await finish(s,'year-end feature with 40 cards at '+width+'px ('+language+')');
  }
 
+ // The news publisher can run after the cup page goes live. An absent
+ // edition has no dead link. Once published it survives archival and revisits.
+ {
+  const {faR32Column}=await import('../automation/chiteko-news/fa-r32-column.mjs');
+  const cup='#/cup/faCup2627/r32',selector='#cupViewContent [data-r32-column]';
+  const missing=await appPage({hash:cup,feed:appPreview,width:390});
+  await missing.page.locator('#cupViewContent .r32-title [data-title-value]').waitFor();
+  assert.equal(await missing.page.locator(selector).isVisible(),false);
+  assert.equal(await missing.page.locator(selector).getAttribute('href'),null);
+  await finish(missing,'no R32 link before publication');
+  for(const [width,theme,language,status] of [[320,'light','ko','active'],[390,'dark','ko','archived'],[768,'dark','ny','active'],[1440,'light','en','archived']]){
+   const story={...projection.articles[0],...faR32Column(),status};
+   const path='#/news/article/'+encodeURIComponent(story.id);
+   const feed={...appPreview,articles:status==='active'?[story]:[],archive:[story]};
+   const s=await appPage({width,theme,language,clockDate:'2026-12-31',feed,hash:cup});
+   const link=s.page.locator(selector);
+   await link.waitFor();
+   assert.equal(await link.getAttribute('href'),path);
+   assert.ok(await link.evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1));
+   await s.page.locator('#cupViewContent .r32-title [data-title-value]').waitFor();
+   await s.page.locator('#cupViewContent .r32-focus').screenshot({path:out+'/column-path-'+width+'.png'});
+   await link.click();
+   const detail=s.hub.locator('.ctn-detail');
+   await detail.locator('.ctn-detail-title').waitFor();
+   assert.equal(new URL(s.page.url()).hash,path);
+   assert.equal(await detail.getAttribute('data-article-id'),story.id);
+   assert.equal(await detail.locator('.ctn-detail-title').innerText(),story[language==='ko'?'ko':'en'].title);
+   assert.equal(await detail.locator('.ctn-column-heading').count(),7);
+   assert.equal(await detail.locator('.ctn-chart-grid').count(),2);
+   assert.match(await detail.locator('.ctn-chart-grid').last().innerText(),/25\.31%[\s\S]*49\.69%/);
+   assert.equal(await detail.locator('.ctn-chart-note').count(),1);
+   assert.equal(await detail.locator('details a[target="_blank"]').count(),17);
+   assert.ok(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   await s.page.screenshot({path:out+'/column-article-'+width+'.png'});
+   await detail.locator('a[href="#/cup/faCup2627/r32"]').click();
+   await link.waitFor();
+   assert.equal(new URL(s.page.url()).hash,cup);
+   assert.equal(await s.page.locator('#cupViewContent .r32-game').count(),16);
+   await finish(s,'R32 feature and return at '+width+'px in '+language);
+  }
+ }
+
  // The optional standings figure must fit real article detail at narrow widths.
  for(const [width,theme,language,caption] of [
   [320,'dark','ko','치주물루 순위표 변화'],[1440,'light','en','Chizumulu in the league table']

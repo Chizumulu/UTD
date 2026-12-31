@@ -289,3 +289,36 @@ test('year-end edition keeps both full columns in the feed and publishes once',(
  assert.equal(readArticle(next,id).publishedAt,now);
  assert.ok(readArticle(next,'analysis:league:player-01-steve-phiri-2026-12-29'));
 });
+
+test('FA Cup R32 feature is published once with both tables, venue caveat and original date',()=>{
+ const id='analysis:league:fa-cup-r32-dedza-2026-12-31';
+ const now='2026-12-31T04:50:00.000Z';
+ const before=apply(baseline(),input(),'2026-12-31T04:49:59.000Z');
+ assert.equal(readArticle(before,id),null);
+ const state=apply(before,input(),now);
+ const article=getFeed(state,{now}).find(a=>a.id===id);
+ assert.equal(article.type,'column');
+ assert.equal(article.competition,'faCup2627');
+ assert.deepEqual(article.teams,[CLUB,'Dedza Dynamos FC']);
+ assert.equal(article.eventDate,'2026-12-31');
+ assert.match(article.ko.title,/홈은 치유인데, 배는 누가 탈까/);
+ assert.match(article.ko.paragraphs.join(' '),/경기장은 미정/);
+ assert.match(article.en.paragraphs.join(' '),/venue is undecided/);
+ for(const lang of ['ko','en']){
+  const blocks=article[lang].paragraphs;
+  assert.equal(blocks.length,38);
+  assert.equal(blocks.filter(p=>p.startsWith('[heading] ')).length,7);
+  const tables=blocks.filter(p=>p.startsWith('[table] '));
+  assert.equal(tables.length,2);
+  assert.match(tables[0],/18–30/);
+  assert.match(tables[1],/25\.31%[\s\S]+49\.69%/);
+  for(const table of tables){
+   const rows=table.split('\n').slice(1).map(row=>row.split('|'));
+   assert.ok(rows.every(row=>row.length===rows[0].length));
+  }
+ }
+ const replay=reconcile(state,state.snapshot,options('2026-12-31T05:10:00.000Z'));
+ assert.equal(getArchive(replay,{category:'faCup2627'}).filter(a=>a.id===id).length,1);
+ assert.equal(readArticle(replay,id).publishedAt,now);
+ assert.ok(readArticle(replay,'analysis:league:year-review-2026-12-30'));
+});
