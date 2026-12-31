@@ -70,6 +70,58 @@ async function checkPromotionStrip(profile,before,page){
   if(row.key==='winout'||row.key==='line')assert.equal(row.href,'#/predict/race');
  }
 }
+async function checkRankScope(profile){
+ const [name]=profile;
+ const {ctx,p,url,faults}=await safe(changed,profile);
+ try{
+  await p.goto(url+'#/league',{waitUntil:'domcontentloaded'});
+  const note=p.locator('#rankFormNote'),table=p.locator('#leagueTableBody');
+  const rows=()=>table.evaluate(body=>Array.from(body.rows,tr=>({
+   team:tr.dataset.teamKey,form:[...tr.querySelectorAll('.form-badge')].map(b=>b.className).join(' '),
+   stats:[...tr.cells].slice(4,13).map(c=>c.textContent.trim())
+  })));
+  const filter=id=>p.locator('#leagueRankView [data-filter="'+id+'"]');
+  const scope=id=>note.locator('[data-form-scope="'+id+'"]');
+  await filter('form').waitFor();
+  assert.equal(await note.isVisible(),false);
+  await filter('form').click();
+  assert.equal(await scope('league').getAttribute('aria-pressed'),'true');
+  const league=await rows();
+  await scope('official').click();
+  await p.waitForURL('**#/league/form/official');
+  assert.equal(await scope('official').getAttribute('aria-pressed'),'true');
+  assert.equal(await note.locator('[data-form-label="official"]').isVisible(),true);
+  assert.equal(await note.locator('[data-form-label="league"]').isVisible(),false);
+  assert.ok(await note.evaluate(el=>[...el.querySelectorAll('button')].every(b=>{
+   const rect=b.getBoundingClientRect();
+   return rect.left>=-1&&rect.right<=innerWidth+1&&b.scrollWidth<=b.clientWidth+1;
+  })),name+' clipped competition controls');
+  const official=await rows();
+  const reference=await p.evaluate(()=>leagueData.map(t=>{
+   const recent=computeOfficialFormGuide(t.nameEn,t.nameKo).recentForm;
+   const count=r=>recent.filter(m=>m.result===r).length;
+   const n=recent.filter(m=>m.competition==='league').length;
+   const sum=key=>recent.reduce((a,m)=>a+m[key],0);
+   const gf=sum('myGoals'),ga=sum('oppGoals');
+   return {team:t.nameEn,form:recent.map(m=>'form-badge form-'+m.result.toLowerCase()).join(' '),
+    stats:[recent.length,n+'/'+(recent.length-n),count('W'),count('D'),count('L'),gf,ga,gf-ga,count('W')*3+count('D')].map(String)};
+  }));
+  assert.equal(official.length,reference.length);
+  for(const row of reference)assert.deepEqual(official.find(t=>t.team===row.team),row,name+' '+row.team);
+  await p.screenshot({path:join(out,name+'-official-form.png'),animations:'disabled'});
+  if(name==='mobile-ko'||name==='wide-pc-ko'){
+   await p.reload({waitUntil:'domcontentloaded'});
+   await note.locator('[data-form-scope="official"][aria-pressed="true"]').waitFor();
+   assert.deepEqual(await rows(),official,'restore official form');
+  }
+  await scope('league').click();
+  assert.deepEqual(await rows(),league,'restore league form');
+  await filter('all').click();
+  assert.equal(await note.isVisible(),false);
+  assert.deepEqual(faults,[]);
+  console.log('Rank form PASS',name,official.length,official[0].team,official[0].stats.join(' '));
+ }finally{await ctx.close();}
+}
 async function checkFaCards(profile){
  const [name,width]=profile;
  const {ctx,p,url,faults}=await safe(changed,profile);
@@ -639,6 +691,7 @@ try{
    }
    assert.deepEqual(a.faults,[],'baseline runtime faults');
    assert.deepEqual(b.faults,[],'changed runtime faults');
+   await checkRankScope(profile);
    await checkFaCards(profile);
    records.push({name,result:'pass',initial,hydrated,baseline:before,settled:after});
   }catch(e){records.push({name,result:'fail',error:String(e.stack||e)});console.error(name,e);}

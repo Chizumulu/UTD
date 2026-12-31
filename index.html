@@ -34,9 +34,9 @@
      data.js 버전까지 전부 이 객체 하나에서만 나옵니다 — 다른 곳은 고칠 필요 없습니다. -->
 <script>
   window.ASSET_VERSIONS = {
-    style: '102',
+    style: '103',
     data: '040',
-    app: '131',
+    app: '132',
     chitekoNews: '079',
     report: '004',
     archive: '200',
@@ -2874,11 +2874,18 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </button>
 </div>
 </div>
-<div class="rank-form-note lbl" id="rankFormNote" style="display:none" data-en="Form table: standings based on each team's last 5 matches only." data-ko="최근 5경기 폼 순위표 — 시즌 누적이 아닌 각 팀의 최근 5경기 결과만으로 매긴 순위예요.">최근 5경기 폼 순위표 — 시즌 누적이 아닌 각 팀의 최근 5경기 결과만으로 매긴 순위예요.</div>
+<div class="rank-form-note" id="rankFormNote" style="display:none">
+  <div class="rank-filter-wrap" role="group" aria-label="최근 5경기 집계 범위" data-aria-ko="최근 5경기 집계 범위" data-aria-en="Competitions for the last five matches">
+    <button type="button" class="rank-filter-btn active lbl" data-form-scope="league" aria-pressed="true" aria-controls="mainTable" data-ko="리그" data-en="League" onclick="setRankFilter('form', 'league')">리그</button>
+    <button type="button" class="rank-filter-btn lbl" data-form-scope="official" aria-pressed="false" aria-controls="mainTable" data-ko="공식전 전체" data-en="All competitions" onclick="setRankFilter('form', 'official')">공식전 전체</button>
+  </div>
+  <span class="lbl" data-form-label="league" data-ko="각 팀의 최근 리그 5경기 기준이에요." data-en="Last five league matches per team.">각 팀의 최근 리그 5경기 기준이에요.</span>
+  <span class="lbl" data-form-label="official" hidden data-ko="리그·FA컵·음벨와컵을 합친 최근 5경기예요. 승부차기는 무승부로 집계해요." data-en="Last five matches across the league, FA Cup and M’mbelwa Cup. Shootouts count as draws.">리그·FA컵·음벨와컵을 합친 최근 5경기예요. 승부차기는 무승부로 집계해요.</span>
+</div>
 <table id="mainTable">
   <thead>
     <tr>
-      <th class="lbl" data-en="RANK" data-ko="순위">순위</th><th class="lbl rank-change-th" data-en="CHG" data-ko="변동">변동</th><th class="lbl" data-en="TEAMS" data-ko="팀">팀</th><th class="lbl pts-m-th" data-en="PTS" data-ko="승점">승점</th><th class="lbl" data-en="P" data-ko="경기">경기</th><th class="lbl ha-count-th" data-en="H/A" data-ko="홈/원정">홈/원정</th><th class="lbl" data-en="W" data-ko="승">승</th><th class="lbl" data-en="D" data-ko="무">무</th><th class="lbl" data-en="L" data-ko="패">패</th><th class="lbl" data-en="F" data-ko="득점">득점</th><th class="lbl" data-en="A" data-ko="실점">실점</th><th class="lbl" data-en="GD" data-ko="득실차">득실차</th><th class="lbl pts-orig-th" data-en="PTS" data-ko="승점">승점</th><th class="lbl" data-en="FORM" data-ko="최근 5경기">최근 5경기</th><th class="lbl" data-en="NEXT" data-ko="다음 상대">다음 상대</th>
+      <th class="lbl" data-en="RANK" data-ko="순위">순위</th><th class="lbl rank-change-th" data-en="CHG" data-ko="변동">변동</th><th class="lbl" data-en="TEAMS" data-ko="팀">팀</th><th class="lbl pts-m-th" data-en="PTS" data-ko="승점">승점</th><th class="lbl" data-en="P" data-ko="경기">경기</th><th class="ha-count-th"><span class="lbl" data-form-label="league" data-en="H/A" data-ko="홈/원정">홈/원정</span><span class="lbl" data-form-label="official" data-en="League/Cup" data-ko="리그/컵" hidden>리그/컵</span></th><th class="lbl" data-en="W" data-ko="승">승</th><th class="lbl" data-en="D" data-ko="무">무</th><th class="lbl" data-en="L" data-ko="패">패</th><th class="lbl" data-en="F" data-ko="득점">득점</th><th class="lbl" data-en="A" data-ko="실점">실점</th><th class="lbl" data-en="GD" data-ko="득실차">득실차</th><th class="lbl pts-orig-th" data-en="PTS" data-ko="승점">승점</th><th class="lbl" data-en="FORM" data-ko="최근 5경기">최근 5경기</th><th><span class="lbl" data-form-label="league" data-en="NEXT" data-ko="다음 상대">다음 상대</span><span class="lbl" data-form-label="official" data-en="Next league" data-ko="다음 리그 상대" hidden>다음 리그 상대</span></th>
     </tr>
   </thead>
   <tbody id="leagueTableBody">
@@ -4883,7 +4890,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script>
   document.write('<script src="data.js?v=' + window.ASSET_VERSIONS.data + '"><\/script>');
   document.write('<script src="app.js?v=' + window.ASSET_VERSIONS.app + '"><\/script>');
-  document.write('<script src="lang-ny.js?v=008"><\/script>');
+  document.write('<script src="lang-ny.js?v=009"><\/script>');
   document.write('<script src="a11y.js?v=' + window.ASSET_VERSIONS.a11y + '"><\/script>');
 </script>
 </body>
