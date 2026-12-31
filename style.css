@@ -24307,3 +24307,18 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
 @media (max-width:360px) {
   .dedza-scout .dd-stats { grid-template-columns:minmax(0,1fr); }
 }
+
+/* FA Cup R32 · venue forecasts share the same space on both match tabs. */
+.dedza-venue-forecast .dedza-venue-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr)); gap:8px 20px;
+}
+.dedza-venue-case { min-width:0; line-height:1.5; font-variant-numeric:tabular-nums; }
+.dedza-venue-title { display:flex; flex-wrap:wrap; gap:2px 8px; align-items:baseline; justify-content:space-between; margin-bottom:10px; }
+.dedza-venue-title strong { color:var(--ux-ink); font-size:16px; font-weight:750; }
+.dedza-venue-title span { color:var(--ux-muted); font-size:12px; font-weight:600; }
+.dedza-venue-case .mc-ai-prob-labels { margin-bottom:0; }
+.dedza-venue-case .mc-ai-prob-label b, .dedza-venue-basis span { white-space:nowrap; }
+.dedza-venue-forecast .dedza-venue-basis { display:grid; gap:6px; line-height:1.65; }
+@container match-center-page (min-width:900px) {
+  #matchCenterView[data-tab="compare"] #matchCompareBody:has(> .dedza-venue-forecast [data-cup-prediction-side] + [data-cup-prediction-side]) > :is(.mc-broadcast-board,.dedza-venue-forecast) { grid-column:1/-1; }
+}

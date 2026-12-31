@@ -6867,6 +6867,33 @@ function collectFriendlyH2HMatches(firstEn = null, secondEn = null, beforeDate =
   }).sort((a,b) => a.date.localeCompare(b.date));
 }
 
+// FA Cup match 10 only. Snapshot fitted on 2026-12-31, separate from league simulations.
+// NRFA (128 played games) and SULOM (192) Poisson fits: ridge 12 for attack/defence,
+// 150 for team venue effects. The regional reference is the mean of six NRFA qualifiers.
+// FDH 2025 + Castel 2025/26: 8 and 41 goals in 13 cross-tier ties, adjusted for
+// top-flight opposition using 2025 league goals conceded/scored (RSSSF Malawi 2025).
+function predictDedzaVenueScenarios(fixture) {
+  if (fixture.cupId !== 'faCup2627' || fixture.id !== 'fa-r32-10' ||
+      fixture.homeEn !== 'Chizumulu United FC' || fixture.awayEn !== 'Dedza Dynamos FC') return null;
+  const chizumulu = { attack:-0.01401583, defence:-0.51275315, venue:0.05920703 };
+  const dedza = { attack:-0.20425122, defence:0.15036109, venue:0.01123929 };
+  const regional = { attack:0.09500517, defence:-0.25999841 };
+  const chizumuluRate = (8 / 11.69747899) * Math.exp(chizumulu.attack - regional.attack + dedza.defence);
+  const dedzaRate = (41 / 14.36414566) * Math.exp(dedza.attack + chizumulu.defence - regional.defence);
+  const homeFactor = Math.exp(0.38933027 + chizumulu.venue + dedza.venue);
+  // The host in the draw does not establish whether the match is at Chiteko.
+  const atChiteko = /\bchiteko\b|치테코/i.test([fixture.venueEn, fixture.venueKo].join(' '));
+  const sides = fixture.venueType === 'neutral' ? ['neutral'] : atChiteko ? ['home'] : ['home','neutral'];
+  return sides.map(side => {
+    const factor = side === 'home' ? homeFactor : 1;
+    const homeGoals = chizumuluRate * factor, awayGoals = dedzaRate / factor;
+    const {grid,total,homeWinPct,drawPct,awayWinPct} = computePoissonGrid(homeGoals,awayGoals,16,0);
+    const advance = homeWinPct + drawPct / 2;
+    const scores = grid.sort((a,b) => b.p - a.p).slice(0,3).map(({h,a,p}) => ({h,a,pct:100*p/total}));
+    return {side,homeGoals,awayGoals,regulation:[homeWinPct,drawPct,awayWinPct],advance:[advance,100-advance],scores};
+  });
+}
+
 // Cup Prediction Engine 1.0 — isolated read-only inference, never a league training input.
 // Only dated, completed evidence strictly before both the prediction day and target fixture.
 function predictCupMatchWithFriendlyEvidence(firstEn, secondEn, neutral, beforeDate = null, asOf = new Date(Date.now() + 7200000).toISOString().slice(0,10)) {
