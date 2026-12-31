@@ -275,3 +275,9 @@ for (const known of [{venueKo:'치테코 커뮤니티 그라운드'},{venueEn:'C
 for (const change of [{id:'north-r2-4'},{cupId:'mmbelwaCup'},{awayEn:'Karonga Pirates FC'},{homeEn:'Raiply FC'}]) {
   assert.equal(scenarios(change),null);
 }
+
+// The league validation workflow invokes this file directly.
+await import('./promotion-clinch.test.mjs');
+await import('./promotion-display.test.mjs');
+await import('./promotion-calibration.test.mjs');
+await import('./promotion-sampling.test.mjs');
