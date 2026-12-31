@@ -91,6 +91,34 @@ async function compare(page,root){
   return {elements:elems.length,changedElements,differenceCount:count,byProperty,differences,loaded:[...clubDetailCssReady].sort()};
  },{source,root});
 }
+// The optional goals toggle and saved-game star must not shift the match columns.
+async function checkCupColumns(page,profile){
+ const list=page.locator('#cupViewContent .cup-mymatch-list');
+ const positions=()=>list.evaluate(el=>{
+  if(el.clientWidth<960)throw Error('Desktop cup schedule not reached: '+el.clientWidth);
+  return [...el.querySelectorAll('.rmd-row')].map(row=>{
+   const box=s=>row.querySelector(s).getBoundingClientRect();
+   const mid=box('.rmd-mid'),card=row.getBoundingClientRect();
+   if(Math.abs(mid.left+mid.right-card.left-card.right)>1)throw Error('Off-centre cup result');
+   return [box('.rmd-home .rmd-logo').left,mid.left,mid.right,box('.rmd-away .rmd-logo').left,
+    box('.rmd-match-center-btn').left,box('.rmd-match-center-btn').right];
+  });
+ });
+ for(const id of ['faCup2627','mmbelwaCup']){
+  await page.evaluate(id=>selectCup(id),id);
+  await list.locator('.rmd-match-center-btn[data-cup-id="'+id+'"]').first().waitFor({state:'visible'});
+  await page.evaluate(()=>document.fonts.ready);
+  const rows=await positions();
+  const toggle=list.locator('.rmd-toggle').first();
+  await toggle.evaluate(button=>button.click());
+  await list.locator('.rmd-row.is-open .rmd-sc').first().waitFor({state:'attached'});
+  const expanded=await positions();
+  if(rows.length<2||[...rows,...expanded].some(r=>r.some((x,i)=>Math.abs(x-rows[0][i])>0.5)))
+   throw Error('Misaligned cup fixtures '+id+' '+JSON.stringify({rows,expanded}));
+  console.log('Cup columns '+id+' '+JSON.stringify(rows));
+  await list.screenshot({path:join(out,profile+'-'+id+'-fixtures.png'),animations:'disabled'});
+ }
+}
 // Exercise the shipped lazy-loaded view, with the same figures as the worker.
 async function checkRankDetails(page,profile,root){
  // A first-visit notice can retain keyboard focus even when rows are present.
@@ -199,6 +227,7 @@ try{
     result.revisit=await compare(page,root);
     await page.screenshot({path:join(out,p.name+'-teamcompare-revisit.png')});
    }
+   if(name==='cup'&&p.name==='desktop'&&!slow)await checkCupColumns(page,p.name);
    if(name==='prediction')result.revisit=await checkRankDetails(page,p.name,root);
    const record={label,...result,requests,errors};
    results.push(record);

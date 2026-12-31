@@ -23664,6 +23664,27 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   }
 }
 
+/* 컵 소개의 PC 경기 일정: 시간 + 간격 + 구장과 버튼 영역을 같은 폭으로 둔다. */
+@container rmdlist (min-width: 960px) {
+  #cupViewContent .cup-mymatch-list .rmd-row {
+    grid-template-columns: 64px 124px minmax(0, 1fr) 101px minmax(0, 1fr) 200px;
+  }
+  #cupViewContent .cup-mymatch-list .rmd-end {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 74px;
+  }
+  #cupViewContent .cup-mymatch-list .rmd-end > .uf-star {
+    grid-column: 2;
+    justify-self: center;
+  }
+  #cupViewContent .cup-mymatch-list .rmd-end > .rmd-act-hl {
+    grid-column: 1;
+    width: 100%;
+    max-width: none;
+    white-space: normal;
+  }
+}
+
 /* 리그 일정 주차별·월별 공통. 득점 버튼이 있는 행의 기준선을 유지한다. */
 @container rmdlist (min-width: 960px) {
   #roundMatchList .rmd-row {
