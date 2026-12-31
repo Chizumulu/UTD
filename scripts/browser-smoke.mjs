@@ -2303,7 +2303,8 @@ try{
     assert.match(await seedItems.first().innerText(),lang==='ko'?/냐샤/:/FCB Nyasa Big Bullets/);
     assert.match(await seedItems.nth(4).innerText(),lang==='ko'?/에카야/:/Ekhaya/);
     assert.match(await seedItems.last().innerText(),lang==='ko'?/마스터스/:/Masters United/);
-    assert.deepEqual(await guide.locator('.fa-pairs span').allTextContents(),Array.from({length:8},(_,i)=>(16-i)+' vs '+(i+1)));
+    assert.deepEqual(await guide.locator('.fa-pairs span').allTextContents(),
+     ['#1 · 9 vs 8','#2 · 10 vs 7','#3 · 11 vs 6','#4 · 12 vs 5','#5 · 13 vs 4','#6 · 14 vs 3','#7 · 15 vs 2','#8 · 16 vs 1']);
     if(undrawn)assert.match(await guide.innerText(),/56\.52%[\s\S]*43\.48%/);
     assert.match(await guide.innerText(),lang==='ko'?/12월 27일/:/27 December/);
     assert.equal(await guide.locator('img').count(),8);
