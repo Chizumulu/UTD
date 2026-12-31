@@ -499,6 +499,25 @@ try{
       fa['info'+lang][3][1][4]=rule;
      }
     }
+    // The 10k -> 30k model migration changes the sampler and visit-specific
+    // walkover priors. Freeze match data against the base as usual, but check
+    // the entire new forecast against the independent, unbundled source run.
+    const runs=page=>page.evaluate(()=>LEAGUE_SIMULATION_ITERATIONS);
+    if(await runs(a.p)===10000 && await runs(b.p)===30000){
+     const reference=await browser.newPage();
+     try{
+      await reference.addScriptTag({content:readFileSync(new URL('../data.js',import.meta.url),'utf8')});
+      assert.equal(await runs(reference),30000);
+      const forecast=await reference.evaluate(()=>runMonteCarloSimulation(50,null,1229));
+      for(const key of ['iterations','myRemainingGames','remainingFixtureCount','whatIfFixedCount',
+       'correctionApplied','correctionMode','correctionSampleSize','dcApplied','dcRho','dcSampleSize']){
+       assert.deepEqual(forecast[key],expected.forecast[key],'unexpected change to '+key);
+      }
+      assert.deepEqual(forecast.results.map(t=>t.nameEn).sort(),expected.forecast.results.map(t=>t.nameEn).sort());
+      assert.ok(Math.abs(forecast.results.reduce((s,t)=>s+t.promotePct,0)-100)<1e-8);
+      expected.forecast=forecast;
+     }finally{await reference.close();}
+    }
     assert.deepEqual(await matchData(b.p),expected,'shipped match data changed');
    }
    await comparePreview(a,b,profile);
