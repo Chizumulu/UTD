@@ -281,3 +281,4 @@ await import('./promotion-clinch.test.mjs');
 await import('./promotion-display.test.mjs');
 await import('./promotion-calibration.test.mjs');
 await import('./promotion-sampling.test.mjs');
+await import('./promotion-strip.test.mjs');
