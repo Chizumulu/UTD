@@ -2549,29 +2549,29 @@ const leagueData = [
   {
     nameKo: "치바비 리얼 스타즈 FC", nameEn: "Chibavi Real Stars FC", logoSrc: "치바비.webp",
     hometown: { nameKo: "음주주시", nameEn: "Mzuzu City" },
-    venue: { nameKo: "치바비 그라운드", nameEn: "Chibavi Ground", lat: -11.443131740663798, lng: 34.00202271076014 },
+    venue: { nameKo: "치바비 그라운드", nameEn: "Chibavi Ground", lat: -11.44338, lng: 34.00202 },
     prevSeasonFinal: { season: "25/26", rank: 3, played: 30, gd: 27, pts: 57 }
   },
   {
     nameKo: "젠다 유나이티드 FC", nameEn: "Jenda United FC", logoSrc: "젠다.webp",
     hometown: { nameKo: "음짐바현", nameEn: "Mzimba District" },
-    venue: { nameKo: "젠다 커뮤니티 그라운드", nameEn: "Jenda Community Ground", lat: -12.353220994618397, lng: 33.55134047659975 }
+    venue: { nameKo: "젠다 커뮤니티 그라운드", nameEn: "Jenda Community Ground", lat: -12.35306, lng: 33.55134 }
   },
   {
     nameKo: "치주물루 유나이티드 FC", nameEn: "Chizumulu United FC", logoSrc: "dd.svg",
     hometown: { nameKo: "리코마현", nameEn: "Likoma District" },
-    venue: { nameKo: "치테코 커뮤니티 그라운드", nameEn: "Chiteko Community Ground", lat: -12.013520053363743, lng: 34.61472198075732 },
+    venue: { nameKo: "치테코 커뮤니티 그라운드", nameEn: "Chiteko Community Ground", lat: -12.01358, lng: 34.61449 },
     prevSeasonFinal: { season: "25/26", rank: 6, played: 30, gd: 2, pts: 48 }
   },
   {
     nameKo: "친테체 유나이티드 FC", nameEn: "Chintheche United FC", logoSrc: "친테체.webp",
     hometown: { nameKo: "은카타베이현", nameEn: "Nkhata Bay District" },
-    venue: { nameKo: "치와자 그라운드", nameEn: "Chiwaza Ground", lat: -11.827010974792174, lng: 34.16078991372552 }
+    venue: { nameKo: "치와자 그라운드", nameEn: "Chiwaza Ground", lat: -11.83193, lng: 34.16494 }
   },
   {
     nameKo: "칠룸바 배럭스 FC", nameEn: "Chilumba Barracks FC", logoSrc: "칠룸바.webp",
     hometown: { nameKo: "카롱가현", nameEn: "Karonga District" },
-    venue: { nameKo: "치숨부 그라운드", nameEn: "Chisumbu Ground", lat: -10.43805973804846, lng: 34.24440986314656 },
+    venue: { nameKo: "치숨부 그라운드", nameEn: "Chisumbu Ground", lat: -10.43812, lng: 34.24420 },
     // 8주차부터 새 홈구장(치숨부 그라운드)을 쓰고, 1~7주차 경기는
     // 옛 홈구장(마잘리로 그라운드)에서 열렸던 것으로 남겨둡니다.
     // getTeamVenue(nameEn, weekNum)가 weekNum이 이 범위 안에 들면 아래 venue를 대신 씁니다.
@@ -2587,7 +2587,7 @@ const leagueData = [
     // 현재 홈구장은 Fukamalaza Ground입니다. 1~4주차 경기는 기존 홈구장(망캄비라 그라운드)에서
     // 열렸던 것으로 남겨두고(getTeamVenue가 venueHistory를 사용), 5주차부터 Fukamalaza를 씁니다.
     // '구단 위치' 화면에는 두 구장이 모두 표시됩니다(아래 extraVenues 참고).
-    venue: { nameKo: "푸카말라자 그라운드", nameEn: "Fukamalaza Ground", lat: -11.745400107544592, lng: 34.23314575707255 },
+    venue: { nameKo: "푸카말라자 그라운드", nameEn: "Fukamalaza Ground", lat: -11.77133, lng: 34.22644 },
     venueHistory: [
       { fromWeek: 1, toWeek: 4, venue: { nameKo: "망캄비라 그라운드", nameEn: "Mankhambira Ground", lat: -11.722050060500038, lng: 34.296560298979976 } }
     ],
@@ -2597,7 +2597,7 @@ const leagueData = [
   {
     nameKo: "음벨와 워리어스 FC", nameEn: "M'mbelwa Warriors FC", logoSrc: "음벨와.webp",
     hometown: { nameKo: "음짐바현", nameEn: "Mzimba District" },
-    venue: { nameKo: "카비토우 초등학교 그라운드", nameEn: "Kavitowo Primary School Ground", lat: -11.89113120300144, lng: 33.592496561509485 },
+    venue: { nameKo: "카비토우 초등학교 그라운드", nameEn: "Kavitowo Primary School Ground", lat: -11.90106, lng: 33.55323 },
     // 12주차부터 새 홈구장(카비토우 초교 그라운드)을 쓰고, 1~11주차 경기는
     // 옛 홈구장(치반자 그라운드)에서 열렸던 것으로 남겨둡니다.
     // getTeamVenue(nameEn, weekNum)가 weekNum이 이 범위 안에 들면 아래 venue를 대신 씁니다.
@@ -2609,48 +2609,48 @@ const leagueData = [
   {
     nameKo: "치폴로폴로 보이즈 FC", nameEn: "Chipolopolo Boys FC", logoSrc: "치폴로폴로.webp",
     hometown: { nameKo: "룸피현", nameEn: "Rumphi District" },
-    venue: { nameKo: "루지 그라운드", nameEn: "Luzi Ground", lat: -10.996973616990681, lng: 33.95852479021444 },
+    venue: { nameKo: "루지 그라운드", nameEn: "Luzi Ground", lat: -10.99697, lng: 33.95859 },
     prevSeasonFinal: { season: "25/26", rank: 9, played: 30, gd: -11, pts: 38 }
   },
   {
     nameKo: "에크웬데니 FC", nameEn: "Ekwendeni FC", logoSrc: "에크웬데니.webp",
     hometown: { nameKo: "음짐바현", nameEn: "Mzimba District" },
-    venue: { nameKo: "에크웬데니 커뮤니티 그라운드", nameEn: "Ekwendeni Community Ground", lat: -11.361646682489035, lng: 33.878772291009554 },
+    venue: { nameKo: "에크웬데니 커뮤니티 그라운드", nameEn: "Ekwendeni Community Ground", lat: -11.37485, lng: 33.88686 },
     prevSeasonFinal: { season: "25/26", rank: 14, played: 30, gd: -15, pts: 29 }
   },
   {
     nameKo: "루베 마스터즈 FC", nameEn: "Lube Masters FC", logoSrc: "루베.webp",
     hometown: { nameKo: "음주주시", nameEn: "Mzuzu City" },
-    venue: { nameKo: "치바비 그라운드", nameEn: "Chibavi Ground", lat: -11.443131740663798, lng: 34.00202271076014 },
+    venue: { nameKo: "치바비 그라운드", nameEn: "Chibavi Ground", lat: -11.44338, lng: 34.00202 },
     prevSeasonFinal: { season: "25/26", rank: 2, played: 30, gd: 12, pts: 58 }
   },
   {
     nameKo: "치하메 올스타즈 FC", nameEn: "Chihame All Stars FC", logoSrc: "치하메.webp",
     hometown: { nameKo: "은카타베이현", nameEn: "Nkhata Bay District" },
-    venue: { nameKo: "마강가 그라운드", nameEn: "Maganga Ground", lat: -11.606119833712514, lng: 34.28363798021556 },
+    venue: { nameKo: "마강가 그라운드", nameEn: "Maganga Ground", lat: -11.60620, lng: 34.28362 },
     prevSeasonFinal: { season: "25/26", rank: 11, played: 30, gd: -14, pts: 37 }
   },
   {
     nameKo: "라이플리 FC", nameEn: "Raiply FC", logoSrc: "라이플리.webp",
     hometown: { nameKo: "음짐바현", nameEn: "Mzimba District" },
-    venue: { nameKo: "라이플리 그라운드", nameEn: "Raiply Ground", lat: -11.872442758508145, lng: 33.79948562470589 },
+    venue: { nameKo: "라이플리 그라운드", nameEn: "Raiply Ground", lat: -11.92531, lng: 33.75763 },
     prevSeasonFinal: { season: "25/26", rank: 5, played: 30, gd: 20, pts: 51 }
   },
   {
     nameKo: "에우티니 베테랑스 FC", nameEn: "Euthini Veterans FC", logoSrc: "에우티니.webp",
     hometown: { nameKo: "음짐바현", nameEn: "Mzimba District" },
-    venue: { nameKo: "에우티니 CDSS 그라운드", nameEn: "Euthini CDSS Ground", lat: -11.452676853336099, lng: 33.41946042830683 },
+    venue: { nameKo: "에우티니 CDSS 그라운드", nameEn: "Euthini CDSS Ground", lat: -11.45843, lng: 33.41840 },
     prevSeasonFinal: { season: "25/26", rank: 12, played: 30, gd: -18, pts: 36 }
   },
   {
     nameKo: "비전 S 아카데미", nameEn: "Vision S Academy", logoSrc: "비전아카데미.webp",
     hometown: { nameKo: "음주주시", nameEn: "Mzuzu City" },
-    venue: { nameKo: "보타닉 그라운드", nameEn: "Botanic Ground", lat: -11.396261544531715, lng: 34.00939476359461 }
+    venue: { nameKo: "보타닉 그라운드", nameEn: "Botanic Ground", lat: -11.42650, lng: 34.02307 }
   },
   {
     nameKo: "루비리 FC", nameEn: "Luviri FC", logoSrc: "루비리.webp",
     hometown: { nameKo: "룸피현", nameEn: "Rumphi District" },
-    venue: { nameKo: "루비리 그라운드", nameEn: "Luviri Ground", lat: -12.198627593817912, lng: 33.66767272397456 }
+    venue: { nameKo: "루비리 그라운드", nameEn: "Luviri Ground", lat: -10.95779, lng: 33.64981 }
   }
 ];
 
