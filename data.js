@@ -2442,11 +2442,19 @@ function rankByTiebreakers(rows, matches, acc) {
         else if (m.homeScore < m.awayScore) a.pts += 3;
         else { h.pts += 1; a.pts += 1; }
       });
-      group.sort((a, b) => {
+      const compareMini = (a, b) => {
         const x = mini[a.id], y = mini[b.id];
-        return (y.pts - x.pts) || ((y.gf - y.ga) - (x.gf - x.ga)) || (y.gf - x.gf) ||
-          (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0));
-      });
+        return (y.pts - x.pts) || ((y.gf - y.ga) - (x.gf - x.ga)) || (y.gf - x.gf);
+      };
+      group.sort((a, b) => compareMini(a,b) || (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0)));
+      // 이름은 표를 안정적으로 정렬할 때만 사용합니다. 순위 확정과 예측은 동률을 따로 처리합니다.
+      if (acc.onUnresolvedTie) {
+        for (let a = 0, b; a < group.length; a = b) {
+          b = a + 1;
+          while (b < group.length && compareMini(group[a], group[b]) === 0) b++;
+          if (b > a + 1) acc.onUnresolvedTie(group.slice(a, b).map(g => g.id));
+        }
+      }
     }
     group.forEach(g => out.push(g.r));
     i = j;
@@ -6293,7 +6301,7 @@ function listRemainingFixturesForWhatIf() {
 //   순위 결정: 승점 > 골득실 > 다득점 > 승자승 (rankByTiebreakers가 처리 - 기존과 동일)
 // data.js는 워커(predict-worker.js)도 importScripts로 불러오므로 워커도 이 값을 그대로 씁니다.
 const LEAGUE_RULES = { promote: 1, relegate: 3 };
-const LEAGUE_SIMULATION_ITERATIONS = 10000;
+const LEAGUE_SIMULATION_ITERATIONS = 30000;
 const LEAGUE_CUP_WEIGHT = 0.25;
 const ISLAND_HOME_TEAM = 'Chizumulu United FC';
 
@@ -6313,34 +6321,135 @@ function isIslandHomeMatch(m) {
   return (!en || en === ground.nameEn) && (!ko || ko === ground.nameKo);
 }
 
-// Five games of other clubs' home award rate temper the small island sample.
-// Read only the completed league matches available in this snapshot.
-function estimateIslandForfeitRate(official) {
-  let homes = 0, awards = 0, others = 0, otherAwards = 0;
+// Keep one observation per completed league fixture. Neutral/shared grounds
+// tell us nothing about travelling, and the scoreline alone is never an award.
+function islandForfeitObservations(official) {
+  const seen = new Set(), rows = [];
   for (const m of official) {
     if (m.postponed || m.movedToWeek || m.cancelled || m.canceled || m.cupId ||
         (m.competition && m.competition !== 'league') || m.haConfirmed === false ||
         (m.venueType && m.venueType !== 'home') || !m.homeEn || !m.awayEn ||
-        !Number.isInteger(m.homeScore) || !Number.isInteger(m.awayScore)) continue;
-    const awarded = m.forfeit === true && m.homeScore > m.awayScore;
-    if (m.homeEn === ISLAND_HOME_TEAM) {
-      if (!isIslandHomeMatch(m)) continue;
-      homes++;
-      if (awarded) awards++;
-    } else {
-      others++;
-      if (awarded) otherAwards++;
-    }
+        m.homeEn === m.awayEn || m.byeKo || m.byeEn || m.predictionVenue === 'neutral' ||
+        ![m.homeScore, m.awayScore].every(v => Number.isInteger(v) && v >= 0)) continue;
+    const island = m.homeEn === ISLAND_HOME_TEAM;
+    if (island ? !isIslandHomeMatch(m) : isSharedVenueMatch(m.homeEn, m.awayEn)) continue;
+    const ground = leagueData.find(t => t.nameEn === m.homeEn)?.venue;
+    const en = m.venueEn || m.venue?.nameEn, ko = m.venueKo || m.venue?.nameKo;
+    if ((en && en !== ground?.nameEn) || (ko && ko !== ground?.nameKo)) continue;
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(m.kickoffDate || '') ? m.kickoffDate : null;
+    const id = m.fixtureId || (date && whatIfFixtureId(m.homeEn, m.awayEn));
+    if (id && seen.has(id)) continue;
+    if (id) seen.add(id);
+    const award = m.forfeit === true && m.homeScore > m.awayScore;
+    // A home team's forfeit is not evidence of the visitor's ability to travel.
+    rows.push({ date, island, award, visitor: !m.forfeit || award ? m.awayEn : null });
   }
-  const prior = others ? 5 : 0;
-  return homes + prior ? (awards + prior * (otherAwards / (others || 1))) / (homes + prior) : 0;
+  return rows;
+}
+
+const ISLAND_PRIOR_GAMES = 5;
+function islandForfeitForecast(rows) {
+  let homes = 0, awards = 0, others = 0, otherAwards = 0;
+  const visitors = new Map();
+  for (const row of rows) {
+    if (row.island) {
+      homes++;
+      if (row.award) awards++;
+      continue;
+    }
+    others++;
+    if (row.award) otherAwards++;
+    if (!row.visitor) continue;
+    const stats = visitors.get(row.visitor) || { n: 0, awards: 0 };
+    stats.n++;
+    if (row.award) stats.awards++;
+    visitors.set(row.visitor, stats);
+  }
+  const prior = others ? ISLAND_PRIOR_GAMES : 0;
+  const blend = rate => homes + prior ? (awards + prior * rate) / (homes + prior) : 0;
+  const baseRate = blend(others ? otherAwards / others : 0);
+  const candidateFor = awayEn => {
+    const v = visitors.get(awayEn);
+    // Replace only the five-game prior. Leave the visitor out of the reference
+    // pool and shrink its record towards that pool by one season of away games.
+    const season = leagueData.length - 1;
+    if (!homes || !v || v.n < 3 || others - v.n < season) return baseRate;
+    const reference = (otherAwards - v.awards) / (others - v.n);
+    return blend((v.awards + season * reference) / (v.n + season));
+  };
+  return { baseRate, candidateFor };
+}
+
+function buildIslandForfeitModel(official) {
+  const rows = islandForfeitObservations(official);
+  const { baseRate, candidateFor } = islandForfeitForecast(rows);
+  // Each held-out Chiteko game sees strictly earlier dates only. Do not
+  // count identical predictions towards the evidence for changing the model.
+  let compared = 0, awards = 0, brierGain = 0, logGain = 0;
+  for (const game of rows) {
+    if (!game.island || !game.date || !game.visitor) continue;
+    const past = islandForfeitForecast(rows.filter(r => r.date && r.date < game.date));
+    const base = past.baseRate, candidate = past.candidateFor(game.visitor);
+    if (Math.abs(candidate - base) < 1e-12) continue;
+    compared++;
+    if (game.award) awards++;
+    const loss = p => -Math.log(Math.max(1e-12, game.award ? p : 1 - p));
+    brierGain += (base - Number(game.award)) ** 2 - (candidate - Number(game.award)) ** 2;
+    logGain += loss(base) - loss(candidate);
+  }
+  // Require both classes and a full prior's worth of comparisons. Even a
+  // passing candidate gets less than half weight with under a season of data.
+  const active = compared >= ISLAND_PRIOR_GAMES && awards >= 2 && compared - awards >= 2 &&
+    brierGain > 1e-9 && logGain >= -1e-9;
+  const weight = active ? compared / (compared + leagueData.length - 1) : 0;
+  const rateFor = awayEn => baseRate + weight * (candidateFor(awayEn) - baseRate);
+  return { baseRate, candidateFor, rateFor, compared, weight };
+}
+
+function estimateIslandForfeitRate(official, awayEn) {
+  return buildIslandForfeitModel(official).rateFor(awayEn);
 }
 
 // Separate draws keep on-field scores and all other fixtures on their original streams.
 // Conditioning on a win (or a win by 2+) permits an award. Other fixed results rule it out.
 function islandScoreSampler(drawPlayed, rate, forced, randAward) {
   if (!rate || (forced && forced !== 'H' && forced !== 'H2')) return drawPlayed;
-  return () => randAward() < rate ? { h: 3, a: 0 } : drawPlayed();
+  const awarded = { h: 3, a: 0 };
+  return (rand, award = randAward) => award() < rate ? awarded : drawPlayed(rand);
+}
+
+// 한 경기의 득점 분포는 모의 시즌마다 같습니다. 저득점·몰수 추세 보정과
+// 조건부 확률을 한 번만 계산해, 희귀한 결과를 고정해도 재추첨/대체 점수가 필요 없습니다.
+function buildLeagueScoreSampler(home, away, rho, tilt, rate, forced) {
+  const { grid } = computePoissonGrid(home, away, undefined, rho);
+  const scores = [], cumulative = [];
+  let total = 0, selected = 0;
+  for (const cell of grid) {
+    const diff = cell.h - cell.a;
+    const mass = cell.p * Math.exp(tilt * Math.sign(diff));
+    if (!mass) continue;
+    total += mass;
+    if (forced && ((diff > 0 ? 'H' : diff < 0 ? 'A' : 'D') !== forced[0] ||
+        (forced[1] === '1' && Math.abs(diff) !== 1) ||
+        (forced[1] === '2' && Math.abs(diff) < 2))) continue;
+    selected += mass;
+    scores.push(cell);
+    cumulative.push(selected);
+  }
+  if (!selected) throw new Error('No playable score for the selected result');
+  const played = rand => {
+    const u = rand() * selected;
+    let lo = 0, hi = scores.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (u >= cumulative[mid]) lo = mid + 1;
+      else hi = mid;
+    }
+    return scores[lo];
+  };
+  // 홈승 또는 홈 2골 차 이상 승리를 고정하면 몰수승의 조건부 비율도 커집니다.
+  const conditionalRate = rate ? rate / (rate + (1 - rate) * selected / total) : 0;
+  return islandScoreSampler(played, conditionalRate, forced);
 }
 
 // Preserve positive rare outcomes for the forecast, stored comparisons and alerts.
@@ -6351,6 +6460,16 @@ function leagueProbabilityText(pct, ko) {
 
 function recordedLeaguePercent(pct) {
   return Number(pct.toFixed(pct > 0 && pct < 0.1 ? 3 : 1));
+}
+
+// 전승처럼 자연 표본이 매우 적은 조합은 남은 모든 상대에게 승리를 고정해 별도 표본을 만듭니다.
+function leagueWinOutPicks(teamEn, fixtures = generateRemainingFixtures()) {
+  const picks = {};
+  for (const {home, away} of fixtures) {
+    if (home.nameEn !== teamEn && away.nameEn !== teamEn) continue;
+    picks[whatIfFixtureId(home.nameEn, away.nameEn)] = home.nameEn === teamEn ? 'H' : 'A';
+  }
+  return picks;
 }
 
 // seed(선택): 정수를 주면 그 값으로, 생략하면 현재 리그 데이터(순위표·남은 대진)로 자동 결정됩니다.
@@ -6369,7 +6488,6 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
     return (v === 'H' || v === 'D' || v === 'A' || v === 'H1' || v === 'H2' || v === 'A1' || v === 'A2') ? v : null;
   });
   const whatIfFixedCount = forcedByIdx.filter(Boolean).length;
-  const outcomeOf = (h, a) => (h > a ? 'H' : (h < a ? 'A' : 'D'));
   // 팀별 홈/원정 특화 공격·수비 지수(축소추정 적용) — 팀마다 다른 홈 강세/
   // 원정 약세 성향을 반영합니다. HOME_ADVANTAGE/AWAY_DISADVANTAGE는 이제
   // teamHomeAway 지수의 기준선(homeBaseline/awayBaseline) 안에 녹아 있습니다.
@@ -6384,7 +6502,9 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
   const strengths = integrated ? computeSingleMatchStrengths(training, playedForm, true) : computeTeamHomeAwayStrengths(training);
   const historyRows = integrated ? computeH2HHistory() : [];
   const awardedTrend = integrated ? computeLeagueAwardedTrend(officialForm, forfeitWeight) : {};
-  const islandForfeitRate = integrated ? estimateIslandForfeitRate(official) : 0;
+  const islandModel = integrated ? buildIslandForfeitModel(official) : null;
+  const islandForfeitRate = islandModel?.baseRate ?? 0;
+  const islandForfeitRates = fixtures.map(fx => fx.islandHome && islandModel ? islandModel.rateFor(fx.away.nameEn) : 0);
   // AI 예측 성적표에 쌓인 오차 패턴을 남은 경기 시뮬레이션에도 그대로 반영합니다.
   // computeAiPredictionTrackRecord()는 비용이 있으므로 한 번만 호출해서
   // 전역 계수 + 팀별(축소추정) 계수를 얻어두고, 대진별 보정은 아래
@@ -6465,21 +6585,25 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
     const h2h = integrated ? computeHeadToHeadAdjustment(strengths, fx.home.nameEn, fx.away.nameEn, { rows: playedForm, historyRows, beforeDate, leagueProjection: true }) : { firstFactor: 1, secondFactor: 1 };
     const home = applyGoalCorrection(raw.rawExpectedHomeGoals, c.mode, c.homeFactor, c.homeOffset) * h2h.firstFactor;
     const away = applyGoalCorrection(raw.rawExpectedAwayGoals, c.mode, c.awayFactor, c.awayOffset) * h2h.secondFactor;
-    const baseSampler = dc.active && dc.rho !== 0
-      ? buildDixonColesSampler(home, away, dc.rho)
-      : rand => ({ h: poissonRandom(home, rand), a: poissonRandom(away, rand) });
     const tilt = Math.max(-0.04, Math.min(0.04, (awardedTrend[fx.home.nameEn] || 0) * homeWeight - (awardedTrend[fx.away.nameEn] || 0) * awayWeight));
-    // W/D/L-only tilt: no administrative goals enter the scoring model; conditional score distribution stays unchanged.
-    return tilt ? rand => {
-      for (;;) {
-        const score = baseSampler(rand);
-        if (rand() < Math.exp(tilt * Math.sign(score.h - score.a) - Math.abs(tilt))) return score;
-      }
-    } : baseSampler;
+    return buildLeagueScoreSampler(home, away, dc.active ? dc.rho : 0, tilt, islandForfeitRates[idx], forcedByIdx[idx]);
   });
 
-  // 승자승 계산용: 이미 확정된 경기(시뮬레이션 시작 시점) + 반복마다 새로 뽑은 남은 경기 결과
-  const baseH2HMatches = official;
+  // 대진과 팀을 매번 다시 만들지 않습니다. 동률 결정용 맞대결에는 해당 회차의 점수만 덮어씁니다.
+  const states = teams.map(t => ({ nameEn: t.nameEn, base: baseStats[t.nameEn], pts: 0, gf: 0, ga: 0 }));
+  const byName = new Map(states.map(t => [t.nameEn, t]));
+  const games = fixtures.map((fx, i) => {
+    const homeEn = fx.home.nameEn, awayEn = fx.away.nameEn;
+    return { homeEn, awayEn, homeScore: 0, awayScore: 0, home: byName.get(homeEn), away: byName.get(awayEn),
+      draw: scoreSamplers[i], key: fixtureRandomKeys[i], island: !!islandForfeitRates[i],
+      mine: homeEn === MY_PROMO_TEAM_EN || awayEn === MY_PROMO_TEAM_EN };
+  });
+  const meetings = official.concat(games);
+  const unresolved = new Map();
+  const accessors = {
+    id: r => r.nameEn, pts: r => r.pts, gf: r => r.gf, ga: r => r.ga,
+    onUnresolvedTie: ids => ids.forEach(id => unresolved.set(id, ids))
+  };
 
   // 공통 난수열의 기준 시드: 직접 받았으면 그 값, 아니면 리그 데이터에서 계산(결과 고정 여부와 무관).
   const mcBaseSeed = (typeof seed === 'number' && isFinite(seed))
@@ -6487,59 +6611,26 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
     : mcFixtureBaseSeed(baseStats, fixtureIds);
 
   for (let sim = 0; sim < N; sim++) {
-    const simH2HMatches = [];
-    const state = {};
-    teams.forEach(t => {
-      state[t.nameEn] = {
-        pts: baseStats[t.nameEn].pts,
-        gf: baseStats[t.nameEn].gf,
-        ga: baseStats[t.nameEn].ga
-      };
-    });
-
-    let myW = 0, myD = 0; // 이번 반복에서 치주물루의 남은 경기 승/무 횟수
-    fixtures.forEach((fx, fxIdx) => {
-      // 이 (시뮬레이션, 고유 대진 ID) 전용 난수열 — 일정 정렬이나 다른 경기의 결과 고정/기각 샘플링이 난수를 얼마나
-      // 쓰든 이 경기의 첫 번째 뽑기는 항상 같습니다.
-      const fxRand = mcMulberry32(mcMixSeed(mcBaseSeed, sim, fixtureRandomKeys[fxIdx]));
-      const forced = forcedByIdx[fxIdx];
-      const drawPlayed = () => scoreSamplers[fxIdx](fxRand);
-      const drawScore = fx.islandHome && islandForfeitRate
-        ? islandScoreSampler(drawPlayed, islandForfeitRate, forced,
-            mcMulberry32(mcMixSeed(mcBaseSeed, sim, fixtureRandomKeys[fxIdx] ^ 0x514F3A9B)))
-        : drawPlayed;
-      let drawn = drawScore();
-      if (forced) {
-        // 기각 샘플링: 고정한 결과가 나올 때까지 다시 뽑습니다. 아주 희박한 결과여도 무한 루프가
-        // 되지 않도록 횟수 상한을 두고, 그래도 안 되면 가장 단순한 스코어로 대체합니다.
-        const forcedOutcome = forced.charAt(0);
-        const forcedMargin = forced.length > 1 ? Number(forced.charAt(1)) : 0; // 0=점수차 무관, 1=1골 차, 2=2골 차 이상
-        const matchesForced = (s) => {
-          if (outcomeOf(s.h, s.a) !== forcedOutcome) return false;
-          const gap = Math.abs(s.h - s.a);
-          return forcedMargin === 0 || (forcedMargin === 1 ? gap === 1 : gap >= 2);
-        };
-        let tries = 0;
-        while (!matchesForced(drawn) && tries < 400) { drawn = drawScore(); tries++; }
-        if (!matchesForced(drawn)) {
-          const big = forcedMargin === 2;
-          drawn = forcedOutcome === 'H' ? { h: big ? 2 : 1, a: 0 } : (forcedOutcome === 'A' ? { h: 0, a: big ? 2 : 1 } : { h: 1, a: 1 });
-        }
-      }
-      const homeGoals = drawn.h;
-      const awayGoals = drawn.a;
-
-      const homeState = state[fx.home.nameEn];
-      const awayState = state[fx.away.nameEn];
-
+    for (const team of states) {
+      team.pts = team.base.pts;
+      team.gf = team.base.gf;
+      team.ga = team.base.ga;
+    }
+    let myW = 0, myD = 0;
+    for (const game of games) {
+      const rand = mcMulberry32(mcMixSeed(mcBaseSeed, sim, game.key));
+      const award = game.island ? mcMulberry32(mcMixSeed(mcBaseSeed, sim, game.key ^ 0x514F3A9B)) : null;
+      const drawn = game.draw(rand, award);
+      const homeGoals = game.homeScore = drawn.h;
+      const awayGoals = game.awayScore = drawn.a;
+      const homeState = game.home, awayState = game.away;
       homeState.gf += homeGoals;
       homeState.ga += awayGoals;
       awayState.gf += awayGoals;
       awayState.ga += homeGoals;
-      simH2HMatches.push({ homeEn: fx.home.nameEn, awayEn: fx.away.nameEn, homeScore: homeGoals, awayScore: awayGoals });
-      if (fx.home.nameEn === MY_PROMO_TEAM_EN || fx.away.nameEn === MY_PROMO_TEAM_EN) {
+      if (game.mine) {
         if (homeGoals === awayGoals) myD += 1;
-        else if ((homeGoals > awayGoals) === (fx.home.nameEn === MY_PROMO_TEAM_EN)) myW += 1;
+        else if ((homeGoals > awayGoals) === (game.homeEn === MY_PROMO_TEAM_EN)) myW += 1;
       }
 
       if (homeGoals > awayGoals) {
@@ -6550,38 +6641,35 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
         homeState.pts += 1;
         awayState.pts += 1;
       }
-    });
+    }
 
-    // 승점 > 골득실 > 다득점 > 승자승 (순위표와 같은 기준)
-    const standings = rankByTiebreakers(
-      teams.map(t => ({
-        nameEn: t.nameEn,
-        pts: state[t.nameEn].pts,
-        gf: state[t.nameEn].gf,
-        ga: state[t.nameEn].ga
-      })),
-      baseH2HMatches.concat(simH2HMatches),
-      { id: r => r.nameEn, pts: r => r.pts, gf: r => r.gf, ga: r => r.ga }
-    );
-
-    standings.forEach((s, idx) => {
-      const rank = idx + 1;
-      rankCounts[s.nameEn][idx] += 1;
+    unresolved.clear();
+    const standings = rankByTiebreakers(states, meetings, accessors);
+    // 승자승까지 같은 팀에는 해당 순위의 지분을 균등 배분합니다. 영문명으로 승격을 결정하지 않습니다.
+    const record = myW + '-' + myD;
+    const slot = myRecordStats[record] || (myRecordStats[record] = [0, 0]);
+    slot[0]++;
+    for (let idx = 0; idx < teamCount; idx++) {
+      const s = standings[idx], rank = idx + 1;
       ptsAtRank[idx].push(s.pts);
       ptsByTeam[s.nameEn].push(s.pts);
       finalPtsSum[s.nameEn] += s.pts;
-      finalRankSum[s.nameEn] += rank;
-      if (rank === 1) champCount[s.nameEn] += 1;
-      if (rank <= 3) top3Count[s.nameEn] += 1;
-      if (rank > teamCount - LEAGUE_RULES.relegate) bottom3Count[s.nameEn] += 1;
-      if (rank <= LEAGUE_RULES.promote) promoteCount[s.nameEn] += 1;
-      if (s.nameEn === MY_PROMO_TEAM_EN) {
-        const key = myW + '-' + myD;
-        const slot = myRecordStats[key] || (myRecordStats[key] = [0, 0]);
-        slot[0] += 1;
-        if (rank <= LEAGUE_RULES.promote) slot[1] += 1;
+      const tied = unresolved.get(s.nameEn);
+      const size = tied ? tied.length : 1;
+      const share = 1 / size;
+      for (let k = 0; k < size; k++) {
+        const id = tied ? tied[k] : s.nameEn;
+        rankCounts[id][idx] += share;
+        finalRankSum[id] += rank * share;
+        if (rank === 1) champCount[id] += share;
+        if (rank <= 3) top3Count[id] += share;
+        if (rank > teamCount - LEAGUE_RULES.relegate) bottom3Count[id] += share;
+        if (rank <= LEAGUE_RULES.promote) {
+          promoteCount[id] += share;
+          if (id === MY_PROMO_TEAM_EN) slot[1] += share;
+        }
       }
-    });
+    }
   }
 
   // 팀별 최종 승점 분위수 (정렬된 표본에서 가장 가까운 값을 사용 — rankLines와 같은 방식)

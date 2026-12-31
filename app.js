@@ -3407,7 +3407,14 @@
     const maxPoints = new Map(ranked.map(team => [team.nameEn, context.maxPoints(team)]));
     return new Map(ranked.map((team, idx) => {
       if (seasonFinished) {
-        return [team.nameEn, { promotionImpossible: idx >= context.promoteSlots, relegationImpossible: idx < context.safeSlots }];
+        const promotionPending = context.promotionPending?.has(team.nameEn);
+        const relegationPending = context.relegationPending?.has(team.nameEn);
+        return [team.nameEn, {
+          promotionImpossible: !promotionPending && idx >= context.promoteSlots,
+          relegationImpossible: !relegationPending && idx < context.safeSlots,
+          ...(promotionPending && { promotionPending: true }),
+          ...(relegationPending && { relegationPending: true })
+        }];
       }
       const teamMax = maxPoints.get(team.nameEn);
       const opponents = ranked.filter(other => other.nameEn !== team.nameEn);
@@ -3427,9 +3434,10 @@
 
   function seasonRaceLabels(limits, teamEn) {
     const status = limits?.get(teamEn);
+    const pending = isKorean ? '판정 대기' : 'Pending';
     return {
-      promotion: status?.promotionImpossible ? (isKorean ? '승격 불가' : 'Promotion impossible') : '',
-      relegation: status?.relegationImpossible ? (isKorean ? '강등 불가' : 'Relegation impossible') : ''
+      promotion: status?.promotionPending ? pending : status?.promotionImpossible ? (isKorean ? '승격 불가' : 'Promotion impossible') : '',
+      relegation: status?.relegationPending ? pending : status?.relegationImpossible ? (isKorean ? '강등 불가' : 'Relegation impossible') : ''
     };
   }
 
@@ -3731,9 +3739,32 @@
   }
 
   // ===== 남은 경기 결과별 승격 확률 ("3승 1무로 끝나면 승격 확률 몇 %") =====
-  // 시뮬레이션이 센 치주물루의 '남은 경기 승·무·패 조합별 승격 횟수'(myRecordCurve)를 그대로 보여줍니다.
-  // 표본이 너무 적은 조합은 빼고, 승격 확률이 갈리는 구간(50% 부근) 위주로 최대 8줄만 고릅니다.
-  // 어떤 상대를 이기느냐는 구분하지 않은 시뮬레이션 평균이에요(경기별 영향은 '만약에 시뮬레이터').
+  // 전승은 일반 시뮬레이션의 결과별 표본에 섞지 않고, 같은 대진을 고정한 별도 계산으로 보여줍니다.
+  const winOutByForecast = new WeakMap();
+  function promotionWinOut(forecast, teamEn) {
+    const cached = winOutByForecast.get(forecast);
+    if (cached) return cached;
+    const picks = leagueWinOutPicks(teamEn);
+    const remaining = Object.keys(picks).length;
+    if (!remaining || remaining !== forecast.myRemainingGames) return { failed: true };
+    const state = {};
+    winOutByForecast.set(forecast, state);
+    const iterations = LEAGUE_SIMULATION_ITERATIONS;
+    requestPredictWorker({ iterations, overrides: picks }, () => runMonteCarloSimulation(iterations, picks))
+      .then(data => {
+        const pct = data.results.find(t => t.nameEn === teamEn)?.promotePct;
+        if (data.whatIfFixedCount !== remaining || data.iterations !== iterations || !Number.isFinite(pct)) {
+          throw new Error('Incomplete win-out forecast');
+        }
+        state.row = { w: remaining, d: 0, l: 0, pts: 3 * remaining, pct, n: data.iterations };
+      })
+      .catch(err => {
+        state.failed = true;
+        console.warn('Win-out forecast unavailable', err);
+      })
+      .finally(() => { if (forecast === predictionCache) renderPromoOdds(); });
+    return state;
+  }
   function renderPromoOdds() {
     const host = document.getElementById('promoOddsBody');
     if (!host) return;
@@ -3746,18 +3777,25 @@
     const mine = getMyRankedTeam();
     const myPts = mine ? mine.team.pts : null;
 
+    const winOut = promotionWinOut(predictionCache, me.nameEn);
     const totalRuns = predictionCache.iterations || predictionCache.myRecordCurve.reduce((a, r) => a + r.n, 0);
     const MIN_SAMPLE = Math.max(10, Math.round(totalRuns * 0.005)); // 표본이 너무 적은 조합은 제외
     const rows = predictionCache.myRecordCurve
-      .filter(r => r.n >= MIN_SAMPLE)
+      .filter(r => r.w !== remaining && r.n >= MIN_SAMPLE)
       .map(r => Object.assign({}, r, { pct: r.promoted / r.n * 100, pts: r.w * 3 + r.d }))
       .sort((a, b) => b.pts - a.pts || b.w - a.w);
 
-    // 승격 확률이 50%를 처음 밑도는 지점 주변 8줄
+    // 전승은 항상 첫 줄에, 나머지는 50% 경계 주변으로 표시합니다.
     const firstBelow = rows.findIndex(r => r.pct < 50);
     const anchor = firstBelow === -1 ? rows.length : firstBelow;
-    const start = Math.max(0, Math.min(anchor - 4, rows.length - 8));
-    const shown = rows.slice(start, start + 8);
+    const start = Math.max(0, Math.min(anchor - 3, rows.length - 7));
+    const shown = rows.slice(start, start + 7);
+    if (winOut.row) shown.unshift(winOut.row);
+    const winOutNote = winOut.row
+      ? (isKorean ? '전승은 따로 ' + winOut.row.n.toLocaleString() + '회 계산했어요.' : 'Winning out was simulated separately ' + winOut.row.n.toLocaleString() + ' times.')
+      : winOut.failed
+        ? (isKorean ? '전승 계산에 실패했어요. 다시 계산을 눌러 주세요.' : 'Win-out estimates unavailable. Please recalculate.')
+        : (isKorean ? '전승 확률을 따로 계산하고 있어요.' : 'Calculating the win-out scenario…');
 
     const label = r => {
       const parts = [];
@@ -3787,7 +3825,7 @@
       <div class="po-sub">${isKorean ? `남은 ${remaining}경기 결과별 예상` : `By result of the ${remaining} games left`}</div>
       <div class="po-head"><span>${isKorean ? '결과' : 'Result'}</span><span>${isKorean ? '승격 확률' : 'Promotion odds'}</span></div>
       ${rowsHtml}
-      <div class="rl-summary-note po-note">${isKorean ? '시뮬레이션 평균이며, 어떤 상대를 이기느냐는 구분하지 않아요. 표본이 적은 조합은 숨겼어요.' : 'Simulation average; it does not distinguish which opponents you beat. Rare outcomes are hidden.'}</div>`;
+      <div class="rl-summary-note po-note">${winOutNote} ${isKorean ? '다른 조합은 상대를 구분하지 않은 평균이며 표본이 적으면 숨겼어요.' : 'Other records average across opponents. Small samples are hidden.'}</div>`;
   }
 
   // ===== 만약에 시뮬레이터 (What-if) =====
@@ -3798,7 +3836,7 @@
   // 일정이 정해진 경기는 날짜를 함께 보여줍니다(데이터에 일정이 들어오면 자동 반영).
   const WHATIF_ITERATIONS = LEAGUE_SIMULATION_ITERATIONS;
   const WHATIF_MY_TEAM_EN = 'Chizumulu United FC';
-  const WHATIF_FLAT_PCT = 1.0;  // 두 번의 몬테카를로 사이의 무작위 오차(약 ±1%p) 안쪽 변화는 '변화 없음'으로 표시
+  const WHATIF_FLAT_PCT = 1.0;  // 강조 기준입니다. 이보다 작은 확률 변화도 수치는 표시합니다.
   const WHATIF_FLAT_PTS = 0.5;
   const whatIfState = { teamEn: WHATIF_MY_TEAM_EN, picks: {}, result: null, running: false, failed: false, wired: false };
   const wiTitleScenarioViews = ['W', 'D', 'L'];
@@ -3926,13 +3964,27 @@
       });
   }
 
+  // 표시용 확률(예: '0.1% 미만') 대신 원래 확률끼리 뺀 값을 모든 화면에서 같은 정밀도로 표시합니다.
+  function probabilityDeltaText(delta, notation = 'signed') {
+    if (!Number.isFinite(delta)) return '–';
+    const unit = isKorean ? '%p' : ' pp';
+    if (delta === 0) return '0.0' + unit;
+    const sign = notation === 'magnitude' ? '' : notation === 'arrow'
+      ? (delta > 0 ? '▲' : '▼') : (delta > 0 ? '+' : '−');
+    // 확률을 빼면서 생긴 부동소수점 오차가 소수점 반올림 경계에 영향을 주지 않게 합니다.
+    const magnitude = Math.abs(delta) + 1e-10;
+    const digits = magnitude < 0.01 ? 3 : magnitude < 0.1 ? 2 : 1;
+    const value = magnitude < 0.001 ? '&lt;0.001' : magnitude.toFixed(digits);
+    return sign + value + unit;
+  }
+
   function wiDeltaChip(delta, isPts, invert) {
-    const flat = Math.abs(delta) < (isPts ? WHATIF_FLAT_PTS : WHATIF_FLAT_PCT);
-    if (flat) return '<small class="wi-delta wi-delta-flat">≈</small>';
+    if (!Number.isFinite(delta)) return '';
+    if (isPts && Math.abs(delta) < WHATIF_FLAT_PTS) return '<small class="wi-delta wi-delta-flat">≈</small>';
     const good = invert ? delta < 0 : delta > 0;
-    const sign = delta > 0 ? '+' : '−';
-    const txt = isPts ? Math.abs(delta).toFixed(1) : Math.abs(delta).toFixed(1) + '%p';
-    return `<small class="wi-delta ${good ? 'wi-delta-good' : 'wi-delta-bad'}">${sign}${txt}</small>`;
+    const tone = !isPts && Math.abs(delta) < WHATIF_FLAT_PCT ? 'flat' : good ? 'good' : 'bad';
+    const txt = isPts ? (delta > 0 ? '+' : '−') + Math.abs(delta).toFixed(1) : probabilityDeltaText(delta);
+    return `<small class="wi-delta wi-delta-${tone}">${txt}</small>`;
   }
 
   function wiResultHtml(stale) {
@@ -3949,14 +4001,14 @@
     if (fs && fb) {
       const name = wiTeamName(focusEn);
       const d = fs.promotePct - fb.promotePct;
-      const dTxt = Math.abs(d) < WHATIF_FLAT_PCT ? (isKorean ? '변화 없음' : 'no real change') : `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}%p`;
+      const dTxt = probabilityDeltaText(d);
       headline = isKorean
         ? `<strong>${name}</strong> 우승·승격 확률 ${seasonProbabilityLabel(fb.promotePct)} → <strong>${seasonProbabilityLabel(fs.promotePct)}</strong> (${dTxt})`
         : `<strong>${name}</strong> title / promotion chance ${seasonProbabilityLabel(fb.promotePct)} → <strong>${seasonProbabilityLabel(fs.promotePct)}</strong> (${dTxt})`;
       // 강등 확률이 의미 있는 크기(1% 이상)일 때만 한 줄 덧붙입니다.
       if (fs.relegatePct >= 1 || fb.relegatePct >= 1) {
         const dr = fs.relegatePct - fb.relegatePct;
-        const drTxt = Math.abs(dr) < WHATIF_FLAT_PCT ? (isKorean ? '변화 없음' : 'no real change') : `${dr > 0 ? '+' : '−'}${Math.abs(dr).toFixed(1)}%p`;
+        const drTxt = probabilityDeltaText(dr);
         headline += isKorean
           ? ` · 강등 확률 ${seasonProbabilityLabel(fb.relegatePct)} → <strong>${seasonProbabilityLabel(fs.relegatePct)}</strong> (${drTxt})`
           : ` · relegation chance ${seasonProbabilityLabel(fb.relegatePct)} → <strong>${seasonProbabilityLabel(fs.relegatePct)}</strong> (${drTxt})`;
@@ -3999,8 +4051,8 @@
           </table>
         </div>
         <p class="wi-foot">${isKorean
-          ? `고정한 ${res.fixedCount}경기를 반영해 ${res.data.iterations.toLocaleString()}회 시뮬레이션했어요. 작은 숫자는 기본 예측 대비 변화이며, ±1%p 안쪽(≈)은 시뮬레이션 오차 범위예요.`
-          : `${res.data.iterations.toLocaleString()} simulations with ${res.fixedCount} fixed result(s). Small figures show the change vs. the base forecast; changes within ±1%p (≈) are simulation noise.`}</p>
+          ? `고정한 ${res.fixedCount}경기를 반영해 ${res.data.iterations.toLocaleString()}회 시뮬레이션했어요. 작은 숫자는 반올림 전 확률로 계산한 기본 예측 대비 변화예요. ${WHATIF_FLAT_PCT}%p 이상인 변화만 강조해요.`
+          : `${res.data.iterations.toLocaleString()} simulations with ${res.fixedCount} fixed result(s). Changes use unrounded probabilities. Only changes of ${WHATIF_FLAT_PCT} pp or more are highlighted.`}</p>
       </div>`;
   }
 
@@ -4147,13 +4199,13 @@
     const outcomes = state?.outcomes;
     const baseText = hasBase ? seasonProbabilityLabel(base) : '';
     const tiles = wiTitleScenarioViews.map(view => {
-      const value = outcomes ? seasonProbabilityLabel(outcomes[view]) : '–';
-      const delta = outcomes ? parseFloat(value) - parseFloat(baseText) : 0;
-      const change = `${delta > 0 ? '+' : ''}${delta.toFixed(1)}${isKorean ? '%p' : ' pp'}`;
+      const ready = hasBase && Number.isFinite(outcomes?.[view]);
+      const value = ready ? seasonProbabilityLabel(outcomes[view]) : '–';
+      const change = ready ? probabilityDeltaText(outcomes[view] - base) : '';
       return `<div class="pms-tile" data-wi-quick-outcome="${view}">
         <div class="pms-tile-label">${options[view]}</div>
         <div class="pms-tile-value">${value}</div>
-        ${outcomes ? `<div class="pms-tile-sub">${isKorean ? '기본 대비' : 'vs base'} ${change}</div>` : ''}
+        ${ready ? `<div class="pms-tile-sub">${isKorean ? '기본 대비' : 'vs base'} ${change}</div>` : ''}
       </div>`;
     }).join('');
     const baseHtml = hasBase ? `${isKorean ? '기본 우승 확률' : 'Base title chance'} <strong>${baseText}</strong>` : '';
@@ -4633,8 +4685,9 @@
         zone = F >= titleLine ? 'title' : (F >= safeLine ? 'safe' : 'danger');
       }
       const edge = zone && prevZone !== null && zone !== prevZone;
-      const tag = (zone && zone !== prevZone && (zone === 'title' || zone === 'safe'))
-        ? `<em>${zone === 'title' ? (isKorean ? '우승선' : 'TITLE') : (isKorean ? '잔류선' : 'SAFE')}</em>` : '';
+      // 내림차순 구간의 첫 행은 중앙값이 아닙니다. 해당 승점 행이 없거나 접혀 있으면 다른 행으로 옮기지 않습니다.
+      const tag = (F === titleLine ? `<em>${isKorean ? '우승선' : 'TITLE'}</em>` : '')
+        + (F === safeLine ? `<em>${isKorean ? '잔류선' : 'SAFE'}</em>` : '');
       if (zone) prevZone = zone;
       if (zone === 'safe' || zone === 'danger') {
         dangerTotal++; // 우승선 미만(잔류선 위·아래 모두) 행 개수
@@ -7207,7 +7260,7 @@
   //  - 다음 경기 승/무/패별 우승 확률 : '만약에 시뮬레이터'와 같은 overrides 방식으로 3번 더 시뮬레이션(워커)
   // 워커 계산은 비용이 있으므로 화면에 먼저 즉시 계산분만 그리고, 비동기 값이 도착하면 다시 그립니다.
   // 결과는 (승점·경기수·다음 경기·data 버전)이 같은 동안 localStorage에 캐시해서, 재방문 시 재계산하지 않습니다.
-  const PRS_CACHE_KEY = 'prs-cache-v5'; // 승격 모형과 반복 횟수가 바뀌면 이전 계산을 재사용하지 않습니다.
+  const PRS_CACHE_KEY = 'prs-cache-v6'; // 승격 모형과 반복 횟수가 바뀌면 이전 계산을 재사용하지 않습니다.
   const prsState = { model: null, running: false, timer: null, failedSig: null };
 
   function prsSignature(ranked, fx) {
@@ -7281,12 +7334,10 @@
     })();
   }
 
-  function prsDeltaHtml(d, unitSuffix) {
-    if (d === null || d === undefined) return '';
-    const unit = isKorean ? '%p' : 'pp';
-    if (Math.abs(d) < 0.05) return `<em class="prs-delta flat">–${unitSuffix || ''}</em>`;
-    const up = d > 0;
-    return `<em class="prs-delta ${up ? 'up' : 'down'}">${up ? '▲' : '▼'}${Math.abs(d).toFixed(1)}${unit}</em>`;
+  function prsDeltaHtml(d) {
+    if (!Number.isFinite(d)) return '';
+    const tone = d === 0 ? 'flat' : d > 0 ? 'up' : 'down';
+    return `<em class="prs-delta ${tone}">${probabilityDeltaText(d, 'arrow')}</em>`;
   }
 
   // ===== 승격 레이스 뉴스 티커 =====
@@ -7584,8 +7635,11 @@
 
       // --- 슬라이드 3) 순위 경쟁: 승점차 · 남은 경기 · 매직넘버 ---
       let magicHtml = '';
-      if (alive && mn.title.number > 0) {
-        magicHtml = `<span class="prs-sep prs-opt" aria-hidden="true"></span><span class="prs-item-in prs-opt"><span class="prs-k">${isKorean ? '승격 확정까지' : 'To clinch'}</span><b class="prs-v">${isKorean ? mn.title.number + '점' : mn.title.number + ' pts'}</b></span>`;
+      if (alive) {
+        const goal = mn.title.number === null
+          ? (isKorean ? '경쟁팀 변수' : 'Rivals matter')
+          : (isKorean ? '+' + mn.title.number + '점' : '+' + mn.title.number + ' pts');
+        magicHtml = `<span class="prs-sep prs-opt" aria-hidden="true"></span><span class="prs-item-in prs-opt"><span class="prs-k">${isKorean ? '승격 조건' : 'To clinch'}</span><b class="prs-v">${goal}</b></span>`;
       }
       slides.push({
         key: 'race', dwell: PRS_DWELL_MS, pending: false,
@@ -7624,7 +7678,7 @@
       const extraPool = {};
       const tName = (en, ko) => wiEsc(homeMatchTeamName(en, ko));
 
-      // (a) 오늘의 포인트: 6점짜리 > 승리 시 우승 확률 배수 > 확정까지 최소 승수
+      // (a) 오늘의 포인트: 6점짜리 > 승리 시 우승 확률 배수 > 확정을 보장하는 추가 승점
       if (alive) {
         let note = '';
         const six = fx ? sixPointerInfo(t.nameEn, fx.oppEn) : null;
@@ -7640,8 +7694,8 @@
             if (opponent) note = isKorean ? `${opponent}전에서 이기면 우승 확률 ${leagueProbabilityText(model.scen.W,true)}` : `League win vs ${opponent} · ${ratio.toFixed(1)}× title chance`;
           }
         }
-        if (!note && typeof mn.title.wins === 'number' && mn.title.wins > 0) {
-          note = isKorean ? `승격 확정까지 최소 ${mn.title.wins}승이 필요해요` : `${mn.title.wins} more win${mn.title.wins > 1 ? 's' : ''} needed to clinch promotion`;
+        if (!note && mn.title.number > 0) {
+          note = isKorean ? `승점 ${mn.title.number}점을 더하면 승격이 확정돼요` : `${mn.title.number} more pts guarantee promotion`;
         }
         if (note) {
           extraPool.note = {
@@ -18399,10 +18453,9 @@
   }
 
   // ===== 매직넘버 (팀별 우승 / 잔류 확정) =====
-  // 상대 팀이 남은 경기를 모두 이긴다는 가장 보수적인 가정으로 계산합니다.
-  // 따라서 '매직넘버 N점'은 우리 팀의 승점 획득과 상대의 승점 손실을 합쳐 N점이 더
-  // 필요하다는 뜻입니다. 동률 순위결정 기준이 확정되지 않았으므로 반드시 +1점을 둡니다.
-  function getMagicNumberContext(rankedTeams) {
+  // 남은 경기 중 어떤 경기에서 승점을 얻더라도 목표를 보장하는 보수적인 기준입니다.
+  // 시즌 종료 후에는 실제 순위 기준을 적용하고, 팀명으로만 나뉜 경계는 판정을 보류합니다.
+  function getMagicNumberContext(rankedTeams, remainingFixtures) {
     const teamCount = rankedTeams.length;
     if (teamCount < 2) return null;
 
@@ -18420,38 +18473,78 @@
     const currentRound = completedRoundNumbers.length ? Math.max.apply(null, completedRoundNumbers) : 0;
     const remainingRounds = Math.max(0, seasonRounds - (typeof regularWeekNumber === 'function' ? regularWeekNumber(currentRound) : currentRound));
     const maxPoints = team => team.pts + Math.max(0, seasonGames - team.played) * 3;
-    return { remainingRounds, seasonGames, maxPoints, safeSlots: teamCount - LEAGUE_RULES.relegate, promoteSlots: LEAGUE_RULES.promote };
+    const context = {
+      remainingRounds, seasonGames, maxPoints, safeSlots: teamCount - LEAGUE_RULES.relegate,
+      promoteSlots: LEAGUE_RULES.promote, finished: rankedTeams.every(t => t.played >= seasonGames),
+      promotionPending: new Set(), relegationPending: new Set(), meetings: new Map()
+    };
+    if (context.finished) {
+      const positions = new Map(rankedTeams.map((t, i) => [t.nameEn, i + 1]));
+      rankByTiebreakers(rankedTeams, getLeagueMatchesForTiebreak(), {
+        id: t => t.nameEn, pts: t => t.pts, gf: t => t.goalsFor, ga: t => t.goalsAgainst,
+        onUnresolvedTie(ids) {
+          const places = ids.map(id => positions.get(id));
+          const crosses = cut => Math.min(...places) <= cut && Math.max(...places) > cut;
+          if (crosses(context.promoteSlots)) ids.forEach(id => context.promotionPending.add(id));
+          if (crosses(context.safeSlots)) ids.forEach(id => context.relegationPending.add(id));
+        }
+      });
+    } else {
+      // 예측과 같은 중복 제거·연기 처리 후 홈/원정 양쪽에 한 번씩 기록합니다.
+      for (const { home, away } of remainingFixtures || generateRemainingFixtures()) {
+        for (const [team, rival] of [[home, away], [away, home]]) {
+          if (!context.meetings.has(team.nameEn)) context.meetings.set(team.nameEn, new Map());
+          const counts = context.meetings.get(team.nameEn);
+          counts.set(rival.nameEn, (counts.get(rival.nameEn) || 0) + 1);
+        }
+      }
+    }
+    context.limits = seasonRaceLimits(rankedTeams, context);
+    return context;
   }
 
   function getTeamMagicNumbers(team, rankedTeams, context) {
-    const opponents = rankedTeams.filter(other => other.nameEn !== team.nameEn);
-    // 승격 라이벌: 상대 최대 승점이 promoteSlots번째로 높은 팀 (승격 1팀이면 최대 승점 1위 팀 = 기존 우승 라이벌과 같음)
-    const titleRival = opponents.slice().sort((a, b) => context.maxPoints(b) - context.maxPoints(a))[Math.min(context.promoteSlots, opponents.length) - 1];
-    const safetyThreshold = opponents.slice().sort((a, b) => context.maxPoints(b) - context.maxPoints(a))[context.safeSlots - 1];
-    const numberAgainst = rival => Math.max(0, context.maxPoints(rival) - team.pts + 1);
     const remainingGames = Math.max(0, context.seasonGames - team.played);
-    const winsNeeded = number => {
-      if (number === 0) return 0;
-      const wins = Math.ceil(number / 3);
-      return wins <= remainingGames ? wins : null; // 남은 경기를 전승해도 승점만으로는 부족한 경우 null
+    const maxGain = remainingGames * 3;
+    const limits = context.limits.get(team.nameEn);
+    const relegated = context.finished ? !limits.relegationImpossible
+      : rankedTeams.filter(t => t.pts > team.pts + maxGain).length >= context.safeSlots;
+    const meetings = context.meetings.get(team.nameEn);
+    const rivals = rankedTeams.filter(other => other.nameEn !== team.nameEn).map(other => {
+      const headToHead = Math.min(meetings?.get(other.nameEn) || 0, remainingGames,
+        Math.max(0, context.seasonGames - other.played));
+      const outsideMax = (remainingGames - headToHead) * 3;
+      const ceiling = context.maxPoints(other);
+      // 맞대결의 모든 승·무·패 조합에서 이 상대를 넘지 못할 수 있는 최대 추가 승점을 찾습니다.
+      let lastUnsafe = -1;
+      for (let w = 0; w <= headToHead; w++) {
+        for (let d = 0; d + w <= headToHead; d++) {
+          const direct = 3 * w + d;
+          const rivalMax = ceiling - 3 * w - 2 * d;
+          let outside = Math.min(outsideMax, rivalMax - team.pts - direct);
+          // 승·무·패의 승점으로 전승보다 딱 1점 적게 얻는 조합은 없습니다.
+          if (outside === outsideMax - 1) outside--;
+          if (outside >= 0) lastUnsafe = Math.max(lastUnsafe, direct + outside);
+        }
+      }
+      if (lastUnsafe === maxGain) return Infinity;
+      return lastUnsafe + 1 === maxGain - 1 ? maxGain : lastUnsafe + 1;
+    }).sort((a, b) => b - a);
+
+    function race(kind, slots, pending, impossible) {
+      const guarantee = rivals[slots - 1] ?? 0;
+      const status = pending ? 'pending' : impossible ? 'eliminated'
+        : context.finished || guarantee === 0 ? 'clinched' : 'alive';
+      const number = status === 'clinched' ? 0 : status === 'alive' && Number.isFinite(guarantee) ? guarantee : null;
+      // 실현 가능한 승점 예시입니다. 전승보다 1점 적은 조합은 위에서 제외했습니다.
+      return { kind, status, number, wins: number === null ? null : Math.floor(number / 3),
+        draws: number === null ? null : number % 3 };
+    }
+    return {
+      remainingGames,
+      title: race('title', context.promoteSlots, limits.promotionPending, limits.promotionImpossible),
+      safety: race('safety', context.safeSlots, limits.relegationPending, relegated)
     };
-    const title = { kind: 'title', number: numberAgainst(titleRival), rival: titleRival };
-    const safety = { kind: 'safety', number: numberAgainst(safetyThreshold), rival: safetyThreshold };
-    // 이미 확실히 나보다 위인 팀 수: 남은 경기를 전승해도(myMax) 현재 승점이 그보다 높은 팀.
-    // 동률(pts === myMax)은 동률 순위결정 기준이 미정이므로 "아직 가능"으로 둡니다.
-    const myMax = context.maxPoints(team);
-    const teamsAbove = opponents.filter(other => other.pts > myMax).length;
-    // 상태: clinched(확정) / eliminated(우승 경쟁 탈락·강등 확정) / alive(진행 중)
-    title.status = title.number === 0 ? 'clinched' : (teamsAbove >= context.promoteSlots ? 'eliminated' : 'alive');
-    safety.status = safety.number === 0 ? 'clinched' : (teamsAbove >= context.safeSlots ? 'eliminated' : 'alive');
-    title.wins = title.status === 'eliminated' ? null : winsNeeded(title.number);
-    safety.wins = safety.status === 'eliminated' ? null : winsNeeded(safety.number);
-    // 확정 조건에 쓰는 절대 기준: 라이벌의 최대 승점과, 그걸 넘기 위한 최종 승점
-    [title, safety].forEach(entry => {
-      entry.rivalMax = context.maxPoints(entry.rival);
-      entry.targetPts = entry.rivalMax + 1;
-    });
-    return { remainingGames, title, safety };
   }
 
   // 표 셀용: PC는 "N점 남음", 모바일은 "N점"으로 짧게 (CSS가 .mn-full / .mn-short 를 전환)
@@ -18462,9 +18555,10 @@
       const short = isKorean ? (isTitle ? '탈락' : '강등') : (isTitle ? 'OUT' : 'REL');
       return `<span class="mn-out"><span class="mn-full">${full}</span><span class="mn-short">${short}</span></span>`;
     }
-    if (entry.number === 0) return `<span class="mn-clinched">${isKorean ? '확정' : 'CLINCHED'}</span>`;
-    const full = magicNumberText(entry);
-    const short = isKorean ? `${entry.number}점` : `${entry.number} pts`;
+    if (entry.status === 'clinched') return `<span class="mn-clinched">${isKorean ? '확정' : 'CLINCHED'}</span>`;
+    if (entry.status === 'pending') return isKorean ? '판정 대기' : 'Pending';
+    const full = entry.number === null ? (isKorean ? '경쟁팀 변수' : 'Rivals matter') : magicNumberText(entry);
+    const short = entry.number === null ? (isKorean ? '변수' : 'Dep.') : (isKorean ? `${entry.number}점` : `${entry.number} pts`);
     return `<span class="mn-full">${full}</span><span class="mn-short">${short}</span>`;
   }
 
@@ -18473,15 +18567,18 @@
       const isTitle = entry.kind === 'title';
       return isKorean ? (isTitle ? '승격 경쟁 탈락' : '강등 확정') : (isTitle ? 'ELIMINATED' : 'RELEGATED');
     }
-    return entry.number === 0 ? (isKorean ? '확정' : 'CLINCHED') : (isKorean ? `${entry.number}점 남음` : `${entry.number} PTS LEFT`);
+    if (entry.status === 'pending') return isKorean ? '판정 대기' : 'Pending';
+    if (entry.status === 'clinched') return isKorean ? '확정' : 'CLINCHED';
+    if (entry.number === null) return isKorean ? '경쟁팀 결과도 필요해요' : 'Depends on rival results';
+    return isKorean ? `+${entry.number}점이면 확정` : `+${entry.number} pts to clinch`;
   }
 
-  // 승점 매직넘버를 "최소 몇 승이면 확정"으로 환산한 배지 텍스트.
-  // 이미 확정됐거나(0), 남은 경기를 전승해도 승점만으로 부족한 경우(null)에는 표시하지 않습니다.
   function magicNumberWinsText(entry) {
-    if (entry.number === 0 || entry.status === 'eliminated') return '';
-    if (entry.wins === null) return isKorean ? '경쟁팀 결과도 중요해요' : 'Rival results matter';
-    return isKorean ? `${entry.wins}승을 더하면 확정` : `Clinch with ${entry.wins} more win${entry.wins > 1 ? 's' : ''}`;
+    if (entry.status !== 'alive' || entry.wins === null) return '';
+    const results = [];
+    if (entry.wins) results.push(entry.wins + (isKorean ? '승' : 'W'));
+    if (entry.draws) results.push(entry.draws + (isKorean ? '무' : 'D'));
+    return (isKorean ? '예시 · ' : 'Example · ') + results.join(' ');
   }
 
   function buildTeamMagicNumberHtml(team, rankedTeams) {
@@ -18491,36 +18588,30 @@
     const name = isKorean ? team.nameKo : team.nameEn;
     const titleWinsMsg = magicNumberWinsText(numbers.title);
     const safetyWinsMsg = magicNumberWinsText(numbers.safety);
-    // 확정 조건 한 줄: 라이벌 최대 승점과 그걸 넘기 위한 목표 승점을 구체적인 숫자로 보여줍니다.
-    const conditionText = (entry, ctx) => {
-      const rivalName = isKorean ? entry.rival.nameKo : entry.rival.nameEn;
-      if (entry.status === 'clinched') {
-        return isKorean ? '이미 조건을 충족했어요' : 'Condition already met';
-      }
-      if (entry.status === 'eliminated') {
-        return entry.kind === 'title'
-          ? (isKorean ? '남은 경기를 전승해도 이미 앞선 팀을 넘을 수 없어요' : 'Cannot catch the teams already ahead, even by winning out')
-          : (isKorean ? `남은 경기를 전승해도 ${ctx.safeSlots}위 안에 들 수 없어요` : `Cannot reach the top ${ctx.safeSlots}, even by winning out`);
-      }
-      const rank = entry.kind === 'title' ? '' : (isKorean ? ` (${ctx.safeSlots}위 보장)` : ` (top-${ctx.safeSlots} guarantee)`);
-      return isKorean
-        ? `${rivalName}의 최대 승점 ${entry.rivalMax}점 → 최종 ${entry.targetPts}점 이상이면 확정${rank}`
-        : `${rivalName}'s max is ${entry.rivalMax} pts → reach ${entry.targetPts}+ to clinch${rank}`;
-    };
     const tr = (ko,en) => isKorean ? ko : en;
     const maxGain = numbers.remainingGames * 3;
+    const conditionText = entry => {
+      if (entry.status === 'pending') return tr('승점과 동률 순위 기준이 모두 같아 최종 판정을 기다려요.', 'All tiebreakers are level. Awaiting a final ruling.');
+      if (context.finished) return tr('시즌 최종 순위로 판정했어요.', 'Decided by the final standings.');
+      if (entry.status === 'clinched') return tr('이미 조건을 충족했어요', 'Condition already met');
+      if (entry.status === 'eliminated') return entry.kind === 'title'
+        ? tr('남은 경기를 전승해도 이미 앞선 팀을 넘을 수 없어요', 'Cannot catch the teams already ahead, even by winning out')
+        : tr(`남은 경기를 전승해도 ${context.safeSlots}위 안에 들 수 없어요`, `Cannot reach the top ${context.safeSlots}, even by winning out`);
+      if (entry.number === null) return tr('전승해도 승점만으로 확정을 보장할 수 없어요.', 'Winning out cannot guarantee this on points alone.');
+      return tr(`어떤 경기에서든 최종 ${team.pts + entry.number}점에 도달하면 확정이에요.`,
+        `A total of ${team.pts + entry.number} pts guarantees this regardless of which fixtures earn the points.`);
+    };
     const item = (entry, label, message) => {
-      const combined = entry.status === 'alive' && entry.number > maxGain;
-      const value = combined ? tr('경쟁팀 결과도 필요해요','Depends on rival results') : magicNumberText(entry);
+      const combined = entry.status === 'alive' && entry.number === null;
+      const value = magicNumberText(entry);
       const hint = combined
-        ? tr(`전승 시 최대 +${maxGain}점 · 최종 ${team.pts+maxGain}점`,`Win out for +${maxGain} pts · ${team.pts+maxGain} total`)
+        ? tr(`남은 경기 최대 +${maxGain}점 · 최종 ${team.pts+maxGain}점`,`Up to +${maxGain} pts · ${team.pts+maxGain} total`)
         : message;
       return `<div class="magic-number-item ${entry.kind}-race is-${entry.status}">
         <span class="magic-number-label">${label}</span><strong>${value}</strong>
         ${hint ? `<span class="magic-number-wins">${hint}</span>` : ''}
-        ${combined ? `<small>${tr(`승점만 따질 때 매직넘버는 ${entry.number}점이에요. 우리 팀이 얻는 승점과 경쟁팀이 놓치는 승점을 합친 값이에요.`,`The ${entry.number}-point magic number combines points gained and rival points dropped.`)}</small>` : ''}
         <details class="ux-fold"><summary>${tr('확정 기준','How it works')}</summary>
-          <small>${conditionText(entry,context)}</small></details>
+          <small>${conditionText(entry)}</small></details>
       </div>`;
     };
     return `<section class="team-magic-number-card">
@@ -18530,7 +18621,10 @@
         ${item(numbers.title,tr('우승·승격','Promotion'),titleWinsMsg)}
         ${item(numbers.safety,tr('잔류','Safety'),safetyWinsMsg)}
       </div>
-      <p class="magic-number-note">${tr('승점 동률은 미확정으로 봐요. 남은 맞대결은 아래 시나리오에 반영했어요.','Ties on points are undecided. The scenarios below account for head-to-head fixtures.')}</p>
+      <p class="magic-number-note">${context.finished
+        ? tr('시즌 종료 후에는 동률 순위 기준까지 반영해요.', 'Final standings include tiebreakers.')
+        : tr('남은 맞대결을 반영해 승점으로 확정되는 기준을 보여줘요. 특정 경기를 이기면 더 적은 승점으로도 가능해요.',
+          'These guarantees account for head-to-heads. Winning specific fixtures can require fewer points.')}</p>
     </section>`;
   }
 
@@ -18687,17 +18781,17 @@
   function renderPathFinder() {
     const target = document.getElementById('teamInfoPathFinder');
     if (!target) return;
+    const mine = getMyRankedTeam();
+    if (!mine) { target.innerHTML = ''; return; }
+    const ranked = getRankedTeams('all');
+    const context = getMagicNumberContext(ranked);
+    if (!context || context.finished) { target.innerHTML = ''; return; }
     if (typeof PathFinderEngine === 'undefined') {
       loadFeaturePanel(target, loadPathFinder,
         () => { if (currentView === 'squad' && currentTeamInfoTab === 'predict') renderPathFinder(); },
         renderPathFinder);
       return;
     }
-    const mine = getMyRankedTeam();
-    if (!mine) { target.innerHTML = ''; return; }
-    const ranked = getRankedTeams('all');
-    const context = getMagicNumberContext(ranked);
-    if (!context) { target.innerHTML = ''; return; }
 
     const teamByEnMap = {};
     leagueData.forEach(t => { teamByEnMap[t.nameEn] = t; });
@@ -18733,13 +18827,6 @@
     const pathBox = document.getElementById('raceAnswerPath');
     if (!section || !body) return;
     const hide = () => { section.hidden = true; body.innerHTML = ''; if (pathBox) pathBox.innerHTML = ''; };
-    if (typeof PathFinderEngine === 'undefined') {
-      section.hidden = false;
-      loadFeaturePanel(body, loadPathFinder,
-        () => { if (currentView === 'predict' && predictTab === 'race') renderRaceAnswer(); },
-        renderRaceAnswer);
-      return;
-    }
     const mine = getMyRankedTeam();
     if (!mine) { hide(); return; }
     const ranked = getRankedTeams('all');
@@ -18748,12 +18835,6 @@
 
     // 질문을 고르지 않았다면 강등권 근처일 때는 잔류, 그 외에는 우승·승격을 먼저 보여줍니다.
     const mode = raceQuestion || (mine.rank >= context.safeSlots - 1 ? 'safety' : 'title');
-    const result = PathFinderEngine.computePathFinder(
-      mine.team.nameEn, mode, ranked, scheduledRounds, context.seasonGames,
-      mode === 'title' ? context.promoteSlots : context.safeSlots, roundsData
-    );
-    if (!result) { hide(); return; }
-
     section.hidden = false;
     section.querySelectorAll('.race-q-chip').forEach(btn => {
       const on = btn.dataset.raceQ === mode;
@@ -18761,6 +18842,31 @@
       btn.setAttribute('aria-pressed', String(on));
     });
 
+    const entry = getTeamMagicNumbers(mine.team, ranked, context)[mode];
+    if (context.finished || entry.status === 'eliminated') {
+      const label = mode === 'title' ? (isKorean ? '우승·승격' : 'Promotion') : (isKorean ? '잔류' : 'Safety');
+      const sub = entry.status === 'pending'
+        ? (isKorean ? '동률 순위 기준까지 같아 최종 판정을 기다려요.' : 'All tiebreakers are level. Awaiting a final ruling.')
+        : context.finished
+          ? (isKorean ? `최종 ${mine.rank}위 · 승점 ${mine.team.pts}` : `Final #${mine.rank} · ${mine.team.pts} pts`)
+          : (isKorean ? '남은 경기에서 얻을 수 있는 승점으로는 도달할 수 없어요.' : 'Not enough points remain to reach this position.');
+      body.innerHTML = `<p class="race-answer-kicker">${label}</p>
+        <div class="race-answer-big ux-answer">${magicNumberText(entry)}</div>
+        <p class="race-answer-sub">${sub}</p>`;
+      if (pathBox) pathBox.innerHTML = '';
+      return;
+    }
+    if (typeof PathFinderEngine === 'undefined') {
+      loadFeaturePanel(body, loadPathFinder,
+        () => { if (currentView === 'predict' && predictTab === 'race') renderRaceAnswer(); },
+        renderRaceAnswer);
+      return;
+    }
+    const result = PathFinderEngine.computePathFinder(
+      mine.team.nameEn, mode, ranked, scheduledRounds, context.seasonGames,
+      mode === 'title' ? context.promoteSlots : context.safeSlots, roundsData
+    );
+    if (!result) { hide(); return; }
     const safest = result.safest;
     const easiest = result.easiest;
     const left = result.remainingGames;
@@ -26482,7 +26588,7 @@
   // - 비교 기준(현재 확률)은 리그 예측표의 predictionCache가 있으면 그것을, 없으면 이 기능이 직접
   //   돌린 기준 시뮬레이션을 씁니다(mcGetOwnBaseline). 예측표 기준으로 계산한 경우 예측표가 새로
   //   계산되면 함께 다시 계산합니다.
-  // - 시뮬레이션 오차 때문에 ±WHATIF_FLAT_PCT 안쪽 변화는 "≈"로 표시합니다(만약에 시뮬레이터와 동일).
+  // - 작은 확률 변화도 표시하고, 강조 여부만 WHATIF_FLAT_PCT로 정합니다.
   const MC_IMPACT_ITERATIONS = LEAGUE_SIMULATION_ITERATIONS;
   const matchTitleImpactCache = {}; // fixtureId -> { base, basedOnPC, data: { H, D, A }, running, failed }
 
@@ -26556,9 +26662,10 @@
           { pick: 'A', label: isKorean ? `${shortName(awayEn)} 승` : `${shortName(awayEn)} WIN` }
         ];
 
-    // 치주물루 행에서 가장 유리한 결과 칸을 강조합니다(변화가 오차 범위 안이면 강조하지 않음).
+    // 치주물루 행에서 결과 간 차이가 강조 기준 이상이면 가장 유리한 칸을 표시합니다.
     const myVals = cols.map(c => pctOf(c.pick, MY));
     const swing = Math.max(...myVals) - Math.min(...myVals);
+    const swingTxt = probabilityDeltaText(swing, 'magnitude');
     const bestIdx = swing < WHATIF_FLAT_PCT ? -1 : myVals.indexOf(Math.max(...myVals));
 
     const teamRowHtml = (en) => {
@@ -26581,20 +26688,20 @@
       headline = isKorean ? '이 경기 결과는 치주물루 우승 확률에 거의 영향이 없어요' : "This result barely moves Chizumulu's title chance";
     } else if (isMine) {
       headline = isKorean
-        ? `이 경기 결과에 따라 치주물루 우승 확률이 최대 <strong>${swing.toFixed(1)}%p</strong> 달라져요`
-        : `The result swings Chizumulu's title chance by up to <strong>${swing.toFixed(1)}%p</strong>`;
+        ? `이 경기 결과에 따라 치주물루 우승 확률이 최대 <strong>${swingTxt}</strong> 달라져요`
+        : `The result swings Chizumulu's title chance by up to <strong>${swingTxt}</strong>`;
     } else {
       const best = cols[bestIdx];
       const gain = myVals[bestIdx] - baseOf(MY);
-      const gainTxt = (gain >= 0 ? '+' : '−') + Math.abs(gain).toFixed(1) + '%p';
+      const gainTxt = probabilityDeltaText(gain);
       const who = best.pick === 'H' ? shortName(homeEn) : (best.pick === 'A' ? shortName(awayEn) : null);
       headline = isKorean
         ? (who
-            ? `치주물루에게 가장 유리한 결과: <strong>${who} 승</strong> (현재 대비 <strong>${gainTxt}</strong>, 최대 ${swing.toFixed(1)}%p 차이)`
-            : `치주물루에게 가장 유리한 결과: <strong>무승부</strong> (현재 대비 <strong>${gainTxt}</strong>, 최대 ${swing.toFixed(1)}%p 차이)`)
+            ? `치주물루에게 가장 유리한 결과: <strong>${who} 승</strong> (현재 대비 <strong>${gainTxt}</strong>, 최대 ${swingTxt} 차이)`
+            : `치주물루에게 가장 유리한 결과: <strong>무승부</strong> (현재 대비 <strong>${gainTxt}</strong>, 최대 ${swingTxt} 차이)`)
         : (who
-            ? `A <strong>${who}</strong> win is best for Chizumulu (<strong>${gainTxt}</strong> vs. now; up to ${swing.toFixed(1)}%p apart)`
-            : `A <strong>draw</strong> is best for Chizumulu (<strong>${gainTxt}</strong> vs. now; up to ${swing.toFixed(1)}%p apart)`);
+            ? `A <strong>${who}</strong> win is best for Chizumulu (<strong>${gainTxt}</strong> vs. now, up to ${swingTxt} apart)`
+            : `A <strong>draw</strong> is best for Chizumulu (<strong>${gainTxt}</strong> vs. now, up to ${swingTxt} apart)`);
     }
 
     // 점수차(득실차) 효과 한 줄 요약 — 치주물루 경기에서만. 득실차는 승점이 같을 때만 순위를 가르므로 대개 작습니다.
@@ -26603,15 +26710,14 @@
       const v = (view, m) => pctOf(myCode(view, m), MY);
       const dWin = v('W', 2) - v('W', 1);   // 이길 때: 2골 차 이상 vs 1골 차
       const dLoss = v('L', 1) - v('L', 2);  // 질 때: 1골 차 vs 2골 차 이상(덜 지는 쪽이 얼마나 나은지)
-      const sg = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1) + '%p';
       if (Math.abs(dWin) < WHATIF_FLAT_PCT && Math.abs(dLoss) < WHATIF_FLAT_PCT) {
         marginNote = isKorean
-          ? '점수차를 따져도 우승 확률 차이는 오차 범위 안이에요. 득실차는 승점이 같을 때만 순위를 가르기 때문이에요.'
-          : 'Goal margin barely matters here: it only breaks ties on equal points, and the gap is within simulation noise.';
+          ? `승리와 패배 모두 점수차에 따른 우승 확률 차이가 ${WHATIF_FLAT_PCT}%p 미만이에요.`
+          : `Goal margin changes the title chance by less than ${WHATIF_FLAT_PCT} pp for both wins and losses.`;
       } else {
         marginNote = isKorean
-          ? `점수차 효과: 이기면 2골 차 이상일 때 1골 차보다 <strong>${sg(dWin)}</strong>, 지더라도 1골 차로 지면 2골 차 이상보다 <strong>${sg(dLoss)}</strong>`
-          : `Margin effect: winning by 2+ vs. by 1 is <strong>${sg(dWin)}</strong>; losing by 1 vs. by 2+ is <strong>${sg(dLoss)}</strong>`;
+          ? `2골 차 이상으로 이기면 1골 차 승리 대비 <strong>${probabilityDeltaText(dWin)}</strong>, 1골 차로 지면 2골 차 이상 패배 대비 <strong>${probabilityDeltaText(dLoss)}</strong>예요.`
+          : `Winning by 2+ vs. by 1 gives <strong>${probabilityDeltaText(dWin)}</strong>. Losing by 1 vs. by 2+ gives <strong>${probabilityDeltaText(dLoss)}</strong>.`;
       }
     }
     const itersShown = MC_IMPACT_ITERATIONS;
@@ -26631,8 +26737,8 @@
         </table>
       </div>
       <p class="mc-ti-foot">${isKorean
-        ? `이 경기 결과만 고정하고 ${itersShown.toLocaleString()}회씩 시뮬레이션했어요. 작은 숫자는 현재 대비 변화이고, ±${WHATIF_FLAT_PCT.toFixed(0)}%p 안쪽(≈)은 오차 범위예요.`
-        : `Only this result is fixed; ${itersShown.toLocaleString()} simulations each. Small figures show the change vs. now; within ±${WHATIF_FLAT_PCT.toFixed(0)}%p (≈) is simulation noise.`}</p>`;
+        ? `이 경기 결과만 고정하고 ${itersShown.toLocaleString()}회씩 시뮬레이션했어요. 작은 숫자는 현재 대비 변화예요. ${WHATIF_FLAT_PCT}%p 이상인 변화만 강조해요.`
+        : `Each result is fixed for ${itersShown.toLocaleString()} simulations. Small figures show changes vs. now. Only changes of ${WHATIF_FLAT_PCT} pp or more are highlighted.`}</p>`;
   }
 
   // 리그 예측표(predictionCache)는 예측 화면을 열어야 계산되므로, 전적 비교 창만 연 경우에는
@@ -26822,7 +26928,7 @@
     if (entry.mine && m.awayEn === MY) opts.reverse();
     const vals = opts.map(o => o.pct);
     const swing = Math.max(...vals) - Math.min(...vals);
-    // 가장 좋은 결과도 현재 대비 오차 범위(±1%p) 안이면 '유리한 결과'로 강조하지 않습니다(다섯 갈래 중 우연히 높게 나온 값 방지).
+    // 결과 간 차이와 현재 대비 상승폭이 모두 기준 이상일 때만 가장 유리한 결과를 강조합니다.
     const maxIdx = vals.indexOf(Math.max(...vals));
     const bestIdx = (swing < WHATIF_FLAT_PCT || opts[maxIdx].delta < WHATIF_FLAT_PCT) ? -1 : maxIdx;
     return { opts, swing, bestIdx, basePct };
@@ -26901,12 +27007,12 @@
         summary = `<p class="rfv-headline">${isKorean ? '이 주차 결과는 치주물루 우승 확률에 거의 영향이 없어요.' : "This week's results barely move Chizumulu's title chance."}</p>`;
       } else {
         const best = top.an.opts[top.an.bestIdx];
-        const gain = best.delta;
-        const gainTxt = (gain >= 0 ? '+' : '−') + Math.abs(gain).toFixed(1) + '%p';
+        const swingTxt = probabilityDeltaText(top.an.swing, 'magnitude');
+        const gainTxt = probabilityDeltaText(best.delta);
         const nm = `${wiTeamName(top.m.homeEn).split(' ')[0]} vs ${wiTeamName(top.m.awayEn).split(' ')[0]}`;
         summary = `<p class="rfv-headline">${isKorean
-          ? `가장 영향이 큰 경기는 <strong>${nm}</strong> — <strong>${best.label}</strong>이면 치주물루 우승 확률 <strong>${gainTxt}</strong> (결과에 따라 최대 ${top.an.swing.toFixed(1)}%p 차이)`
-          : `Biggest swing: <strong>${nm}</strong>, where <strong>${best.label}</strong> gives <strong>${gainTxt}</strong> (up to ${top.an.swing.toFixed(1)}%p apart)`}</p>`;
+          ? `가장 영향이 큰 경기는 <strong>${nm}</strong> — <strong>${best.label}</strong>이면 치주물루 우승 확률 <strong>${gainTxt}</strong> (결과에 따라 최대 ${swingTxt} 차이)`
+          : `<strong>${nm}</strong> has the biggest swing. <strong>${best.label}</strong> gives <strong>${gainTxt}</strong> (up to ${swingTxt} apart)`}</p>`;
       }
     }
     const basis = basePct == null ? '' : `<span class="rfv-base">${isKorean ? `현재 우승 확률 <b>${leagueProbabilityText(basePct, isKorean)}</b>` : `Title chance now <b>${leagueProbabilityText(basePct, isKorean)}</b>`}</span>`;
@@ -26916,8 +27022,8 @@
       ${summary}
       <div class="rfv-list">${ordered.map(r => rfvRowHtml(r.m, r.entry, r.an)).join('')}</div>
       <p class="rfv-foot">${isKorean
-        ? `각 경기 결과(승·무·패와 1골 차/2골 차 이상)만 고정하고 ${RFV_ITERATIONS.toLocaleString()}회씩 시뮬레이션했어요. 점수차는 승점이 같을 때 득실차로만 순위를 가르기 때문에 대개 영향이 작아요. 큰 글씨는 그 결과일 때 치주물루 우승 확률, 작은 숫자는 현재 대비 변화이고, ±${WHATIF_FLAT_PCT.toFixed(0)}%p 안쪽(≈)은 오차 범위예요. 초록 테두리가 치주물루에 가장 유리한 결과예요.`
-        : `Each result (win/draw/loss, by 1 or 2+ goals) is fixed alone and simulated ${RFV_ITERATIONS.toLocaleString()} times. Big figure = Chizumulu title chance in that case; small = change vs. now; within ±${WHATIF_FLAT_PCT.toFixed(0)}%p (≈) is noise. The green outline marks the best result for Chizumulu.`}</p>
+        ? `각 경기 결과(승·무·패와 1골 차/2골 차 이상)만 고정하고 ${RFV_ITERATIONS.toLocaleString()}회씩 시뮬레이션했어요. 점수차는 승점이 같을 때 득실차로만 순위를 가르기 때문에 대개 영향이 작아요. 큰 글씨는 그 결과일 때 치주물루 우승 확률, 작은 숫자는 현재 대비 변화예요. ${WHATIF_FLAT_PCT}%p 이상인 변화만 강조해요. 초록 테두리가 치주물루에 가장 유리한 결과예요.`
+        : `Each result (win/draw/loss, by 1 or 2+ goals) is fixed alone and simulated ${RFV_ITERATIONS.toLocaleString()} times. Large figures show the title chance and small figures show changes vs. now. Changes of at least ${WHATIF_FLAT_PCT} pp are highlighted. Green outlines mark the best outcomes for Chizumulu.`}</p>
       ${roundFavorState.failed ? `<button type="button" class="wi-run rfv-retry" onclick="rfvStart(true)">${isKorean ? '다시 시도' : 'Retry'}</button>` : ''}`;
   }
 
@@ -27894,6 +28000,7 @@
     var ctx = getMagicNumberContext(ranked);
     if (!ctx) return null;
     var mn = getTeamMagicNumbers(info.team, ranked, ctx);
+    if (mn.title.status === 'pending') return null;
     var kind = mn.title.status === 'clinched' ? 'title' : (mn.safety.status === 'clinched' ? 'safety' : null);
     return kind ? { kind: kind, team: info.team, rank: info.rank } : null;
   }
