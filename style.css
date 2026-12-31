@@ -1173,6 +1173,14 @@
     margin-left: auto;
   }
   .rank-filter-actions > .share-btn { margin-left: 0; }
+  #rankFormNote {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  #rankFormNote .rank-filter-wrap { margin-bottom: 0; }
+  #rankFormNote > .lbl { flex: 1 1 260px; word-break: keep-all; }
   .rank-form-note {
     margin: -6px 0 12px;
     padding: 8px 12px;

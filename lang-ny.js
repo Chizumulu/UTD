@@ -470,7 +470,11 @@
       'Predict': 'Zoneneratu', 'Champion': 'Wopambana', 'Final Standings': 'Udindo Womaliza',
       // --- 순위표 ---
       'HOME': 'KWAWO', 'AWAY': 'KUNJA', 'FORM 5': 'MASEWERA 5', 'FORM': 'KACHITIDWE', 'NEXT': 'ADZAKHALA', 'H/A': 'K/K', 'W/D/L': 'W/D/L',
-      'Form table \u2014 standings based on each team\'s last 5 matches only.': 'Tebulo la kachitidwe \u2014 udindo potengera masewera 5 aposachedwa a timu iliyonse okha.',
+      'Form 5': 'Masewera 5', 'All competitions': 'Mipikisano yonse',
+      'Competitions for the last five matches': 'Mipikisano ya masewera asanu apitawa',
+      'League/Cup': 'Ligi/Kapu', 'Next league': 'Lotsatira la ligi',
+      'Last five league matches per team.': 'Masewera asanu apitawa a timu iliyonse mu ligi.',
+      'Last five matches across the league, FA Cup and M’mbelwa Cup. Shootouts count as draws.': 'Masewera asanu apitawa mu ligi, FA Cup ndi M’mbelwa Cup. Masewera ofika pa mapenati amawerengedwa ngati ofanana.',
       '1st: Champion (C)': 'Wa 1: Wopambana (C)', '14th\u201316th: Relegated (R)': 'Wa 14 mpaka 16: Atsika Gawo (R)',
       '1st: Promoted to National Division League': 'Wa 1: Akwera ku National Division League',
       '13th\u201315th: Relegated to NRFA League Two': 'Wa 13 mpaka 15: Atsikira ku NRFA League Two',

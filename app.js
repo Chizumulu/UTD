@@ -6416,15 +6416,20 @@
 
   // 현재 순위표 상위 5팀(+내 팀 순위)을 공유합니다.
   function shareRankTable() {
-    const ranked = getRankedTeams('all');
-    const info = getMyRankedTeam();
+    const isForm = currentRankFilter === 'form';
+    const ranked = getRankedTeams(isForm ? 'form' : 'all');
+    const mine = ranked.findIndex(t => isMyTeamName(t.nameEn, t.nameKo));
     const ptsLabel = isKorean ? '점' : ' pts';
     const lines = ranked.slice(0, 5).map((t, i) => `${i + 1}. ${isKorean ? t.nameKo : t.nameEn} · ${t.pts}${ptsLabel}`);
-    let text = (isKorean ? '📊 NRFA 리그 원 순위표 TOP 5\n' : '📊 NRFA League One: Top 5\n') + lines.join('\n');
-    if (info && info.rank > 5) {
-      text += `\n...\n${info.rank}. ${isKorean ? info.team.nameKo : info.team.nameEn} · ${info.team.pts}${ptsLabel}`;
+    const scope = isForm ? ' · ' + rankFormLabel() : '';
+    const title = (isKorean ? 'NRFA 리그 원 순위표' : 'NRFA League One Standings') + scope;
+    const heading = isForm ? '📊 ' + title + ' TOP 5' : (isKorean ? '📊 NRFA 리그 원 순위표 TOP 5' : '📊 NRFA League One: Top 5');
+    let text = heading + '\n' + lines.join('\n');
+    if (mine >= 5) {
+      const team = ranked[mine];
+      text += `\n...\n${mine + 1}. ${isKorean ? team.nameKo : team.nameEn} · ${team.pts}${ptsLabel}`;
     }
-    shareContent(isKorean ? 'NRFA 리그 원 순위표' : 'NRFA League One Standings', text);
+    shareContent(title, text);
   }
 
   // 현재 선택된 라운드의 확정된 경기 결과를 공유합니다.
@@ -17501,21 +17506,18 @@
 
   // 순위표 필터 상태: 'all' | 'home' | 'away'
   let currentRankFilter = 'all';
+  let currentFormScope = 'league';
 
-  // ===== 팀별 홈/원정 경기수 =====
-  // 순위표의 '홈/원정' 열용. 스코어가 입력된(=치른) 경기만, 연기된 경기는 제외하고 셉니다.
-  // 'form'(최근5) 필터에서는 각 팀의 최근 5경기 안에서만 홈/원정을 셉니다.
-  function computeHomeAwayCounts(filterType) {
+  function rankFormLabel() {
+    const official = currentFormScope === 'official';
+    if (isKorean) return official ? '공식전 전체 최근 5경기' : '리그 최근 5경기';
+    return official ? 'Last 5 · All competitions' : 'Last 5 · League';
+  }
+
+  // 시즌 표의 홈/원정 경기 수. 최근5는 해당 다섯 경기에서 직접 집계합니다.
+  function computeHomeAwayCounts() {
     const counts = {};
     leagueData.forEach(t => { counts[t.nameEn] = { home: 0, away: 0 }; });
-
-    if (filterType === 'form') {
-      const log = buildTeamMatchLog();
-      leagueData.forEach(t => {
-        (log[t.nameEn] || []).slice(-5).forEach(m => { counts[t.nameEn][m.home ? 'home' : 'away'] += 1; });
-      });
-      return counts;
-    }
 
     const merged = {};
     Object.keys(roundsData || {}).forEach(k => { merged[k] = roundsData[k]; });
@@ -17595,9 +17597,13 @@
   // 만들어주는 팀별 시간순 경기 로그의 뒤에서부터 N개만 잘라 쓰면 됩니다.
   // 표는 getRankedTeams()가 반환하는 pts/gd 필드를 그대로 재사용해 정렬하므로,
   // 다른 필터(전체/홈/원정)와 동일한 렌더링 파이프라인을 그대로 탑니다.
-  function computeFormStandings(count) {
+  function computeFormStandings(count, scope = 'league') {
     const n = count || 5;
-    const matchLog = buildTeamMatchLog();
+    const official = scope === 'official';
+    // 공식전 폼과 같은 기준으로 몰수 결과는 포함하고 승부차기 득점은 제외합니다.
+    const matchLog = official
+      ? buildTeamMatchLog(collectOfficialFormMatches({ includeForfeits: true }))
+      : buildTeamMatchLog();
     return leagueData.map(team => {
       const log = (matchLog[team.nameEn] || []).slice(-n);
       let won = 0, drawn = 0, lost = 0, gf = 0, ga = 0;
@@ -17607,7 +17613,10 @@
         else if (m.result === 'D') drawn += 1;
         else lost += 1;
       });
+      // 컵은 중립 경기가 있어 홈/원정 대신 리그/컵 경기 수를 표시합니다.
+      const first = log.filter(m => official ? m.competition === 'league' : m.home).length;
       return {
+        formSplit: [first, log.length - first],
         nameKo: team.nameKo,
         nameEn: team.nameEn,
         logoSrc: team.logoSrc,
@@ -17626,7 +17635,7 @@
     const filter = filterType || currentRankFilter;
     const baseData = filter === 'all'
       ? leagueData
-      : (filter === 'form' ? computeFormStandings(5) : computeLocationStandings(filter));
+      : (filter === 'form' ? computeFormStandings(5, currentFormScope) : computeLocationStandings(filter));
 
     // 원본(leagueData 등)에 pts/gd를 써넣지 않도록 복사본에 계산해서 담습니다.
     const processedData = baseData.map(team => Object.assign({}, team, {
@@ -17654,20 +17663,32 @@
     return { previousRanks: previous?.ranks || null, playedTeams };
   }
 
-  // ===== 순위표 필터 전환 (전체 / 홈 / 원정) =====
-  function setRankFilter(filterType) {
-    if (currentRankFilter === filterType) return;
+  // 순위표 필터와 최근 5경기 집계 범위는 별개의 버튼 그룹입니다.
+  function setRankFilter(filterType, scope = currentFormScope) {
+    if (currentRankFilter === filterType && currentFormScope === scope) return;
     currentRankFilter = filterType;
-    document.querySelectorAll('.rank-filter-btn').forEach(btn => {
+    currentFormScope = scope === 'official' ? 'official' : 'league';
+    const view = document.getElementById('leagueRankView');
+    view.querySelectorAll('.rank-filter-btn[data-filter]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.filter === filterType);
     });
-    updateSegIndicator(document.querySelector('#leagueRankView .rank-filter-wrap'));
+    updateSegIndicator(view.querySelector('.rank-filter-bar .rank-filter-wrap'));
     // 홈/원정/최근5 분할표에서는 순위 변동 열 자체를 숨깁니다(전주 순위와 비교할 기준이 없음).
     const table = document.getElementById('mainTable');
     if (table) table.classList.toggle('hide-rank-change', filterType !== 'all');
     if (table) table.classList.toggle('hide-ha-count', filterType === 'home' || filterType === 'away');
     const formNote = document.getElementById('rankFormNote');
-    if (formNote) formNote.style.display = filterType === 'form' ? '' : 'none';
+    const isForm = filterType === 'form';
+    formNote.style.display = isForm ? '' : 'none';
+    formNote.querySelectorAll('[data-form-scope]').forEach(btn => {
+      const selected = btn.dataset.formScope === currentFormScope;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-pressed', String(selected));
+    });
+    view.querySelectorAll('[data-form-label]').forEach(el => {
+      el.hidden = el.dataset.formLabel !== (isForm ? currentFormScope : 'league');
+    });
+    if (isForm) updateSegIndicator(formNote.querySelector('.rank-filter-wrap'));
     renderLeagueTable();
   }
 
@@ -18939,7 +18960,7 @@
   // ===== 팀 순위 렌더링 (League Table) =====
   function renderLeagueTable() {
     const processedData = getRankedTeams();
-    const haCounts = computeHomeAwayCounts(currentRankFilter);
+    const haCounts = currentRankFilter === 'form' ? null : computeHomeAwayCounts();
 
     // 순위 변동 표시는 '전체' 순위표 기준으로만 의미가 있으므로(홈/원정 분할표는
     // 전주 순위와 직접 비교할 대상이 없음) 필터가 'all'일 때만 계산합니다.
@@ -19029,6 +19050,8 @@
       const rankHtml = rb ? rollSpan('league:rank:' + team.nameEn, rb.rank, rank) : rank;
       const ptsHtml = rb ? rollSpan('league:pts:' + team.nameEn, rb.pts, team.pts) : team.pts;
 
+      const counts = haCounts?.[team.nameEn];
+      const [first, second] = team.formSplit || [counts?.home || 0, counts?.away || 0];
       tr.innerHTML = `
         <td class="rank-cell">${rankHtml}</td>
         <td class="rank-change-cell">${rankChangeHtml}</td>
@@ -19039,7 +19062,7 @@
         </td>
         <td class="pts pts-m-cell">${ptsHtml}</td>
         <td>${team.played}</td>
-        <td class="ha-count-cell"><span class="ha-count-h">${(haCounts[team.nameEn] || {}).home || 0}</span><span class="ha-count-sep">/</span><span class="ha-count-a">${(haCounts[team.nameEn] || {}).away || 0}</span></td>
+        <td class="ha-count-cell"><span class="ha-count-h">${first}</span><span class="ha-count-sep">/</span><span class="ha-count-a">${second}</span></td>
         <td>${team.won}</td>
         <td>${team.drawn}</td>
         <td>${team.lost}</td>
@@ -19178,6 +19201,9 @@
 
     try {
       const teams = getRankedTeams();
+      const filterLabel = currentRankFilter === 'home' ? (isKorean ? '홈 경기' : 'HOME')
+        : currentRankFilter === 'away' ? (isKorean ? '원정 경기' : 'AWAY')
+        : currentRankFilter === 'form' ? rankFormLabel() : '';
       const cs = getComputedStyle(document.documentElement);
       const cvar = (name, fallback) => {
         const v = cs.getPropertyValue(name).trim();
@@ -19243,10 +19269,6 @@
 
       const weekText = (document.getElementById('weekLabel') || {}).textContent || '';
       const dateText = (document.getElementById('dateLabel') || {}).textContent || '';
-      const filterLabel = currentRankFilter === 'home' ? (isKorean ? '홈 경기' : 'HOME')
-        : currentRankFilter === 'away' ? (isKorean ? '원정 경기' : 'AWAY')
-        : currentRankFilter === 'form' ? (isKorean ? '최근 5경기' : 'LAST 5')
-        : '';
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.font = '600 13px "Segoe UI", "Noto Sans KR", Arial, sans-serif';
       ctx.fillText([weekText, dateText, filterLabel].filter(Boolean).join('  ·  '), 24, 92);
@@ -19560,7 +19582,7 @@
   // roundsData(완료된 라운드) + scheduledRounds 안에서 스코어가 이미 채워진 경기(=라운드가
   // 통째로 끝나지 않았어도 개별 경기가 먼저 끝난 경우)까지 모두 시간순으로 훑어서
   // 팀별 경기 결과 로그(승/무/패, 득점, 실점)를 만듭니다.
-  function buildTeamMatchLog() {
+  function buildTeamMatchLog(matches = collectPlayedMatches().sort(compareMatchKickoff)) {
     const log = {};
     leagueData.forEach(t => { log[t.nameEn] = []; });
 
@@ -19571,6 +19593,7 @@
 
       if (log[m.homeEn]) {
         log[m.homeEn].push({
+          competition: m.competition || 'league',
           result: m.homeScore > m.awayScore ? 'W' : (m.homeScore < m.awayScore ? 'L' : 'D'),
           gf: m.homeScore,
           ga: m.awayScore,
@@ -19579,6 +19602,7 @@
       }
       if (log[m.awayEn]) {
         log[m.awayEn].push({
+          competition: m.competition || 'league',
           result: m.awayScore > m.homeScore ? 'W' : (m.awayScore < m.homeScore ? 'L' : 'D'),
           gf: m.awayScore,
           ga: m.homeScore,
@@ -19588,7 +19612,7 @@
       }
     }
 
-    collectPlayedMatches().sort(compareMatchKickoff).forEach(addMatch);
+    matches.forEach(addMatch);
 
     return log;
   }
@@ -29399,6 +29423,7 @@
       const head = VIEW_PATH[currentView];
       if (head === undefined || head === '') return '';
       if (head === 'cup' && cupTab === 'r32' && getSelectedCup()?.id === 'faCup2627') return 'cup/faCup2627/r32';
+      if (head === 'league' && currentRankFilter === 'form') return 'league/form/' + currentFormScope;
       if (head === 'rounds') return scheduleViewHash();
       if (head === 'stats') {
         const path = 'stats/' + statsTab;
@@ -29431,7 +29456,7 @@
       if (isMatchCenterPath(a) && isMatchCenterPath(b) && history.state?.matchOrigin) return true;
       if (a.split('?')[0] === b.split('?')[0] && (/^rounds(?:\/|\?|$)/.test(a) || isMatchCenterPath(a))) return true;
       const pa = a.split('/'), pb = b.split('/');
-      if (pa[0] === pb[0] && (pa[0] === 'stats' || pa[0] === 'predict')) return true;
+      if (pa[0] === pb[0] && (pa[0] === 'stats' || pa[0] === 'predict' || pa[0] === 'league')) return true;
       return (pa[0] === 'club' || pa[0] === 'coach') && pa[0] === pb[0] && pa[1] === pb[1];
     }
 
@@ -29515,6 +29540,10 @@
           const match = clubFriendlyResults().find(m=>m.id===parts[2]);
           if (match) { openFriendlyLinkedFixture(match); setMatchCenterTab(new URLSearchParams(query).get('tab') || 'details'); }
           else { currentTeamInfoKey = REPORT_TEAM_EN; currentTeamInfoTab = 'results'; showView('squad'); }
+        } else if (head === 'league') {
+          showView('leagueRank');
+          if (parts[1] === 'form') setRankFilter('form', parts[2] === 'official' ? 'official' : 'league');
+          else if (currentRankFilter === 'form') setRankFilter('all');
         } else if (head === 'compare') {
           const a = findTeamBySlug(parts[1]), b = findTeamBySlug(parts[2]);
           if (a && b && a.nameEn !== b.nameEn) { teamCompareA = a.nameEn; teamCompareB = b.nameEn; }
@@ -29615,7 +29644,7 @@
     }
 
     // 기존 함수 래핑: 원본을 먼저 실행한 뒤 주소 동기화를 예약합니다.
-    ['showView', 'showCupView', 'showTeamInfoForKey', 'applyTeamInfoTab', 'setStatsTab', 'setPredictTab', 'renderRoundsView',
+    ['showView', 'setRankFilter', 'showCupView', 'showTeamInfoForKey', 'applyTeamInfoTab', 'setStatsTab', 'setPredictTab', 'renderRoundsView',
      'renderTeamCompareView', 'setArchiveTab', 'openSeasonArchive', 'renderCupView', 'setCupTab'].forEach(name => {
       const orig = window[name];
       if (typeof orig !== 'function') return;
