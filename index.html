@@ -35,8 +35,8 @@
 <script>
   window.ASSET_VERSIONS = {
     style: '101',
-    data: '039',
-    app: '129',
+    data: '040',
+    app: '130',
     chitekoNews: '079',
     report: '004',
     archive: '200',
@@ -3300,7 +3300,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
       <details class="predict-howto">
         <summary class="lbl" data-en="How it's calculated" data-ko="계산 방법 보기">계산 방법 보기</summary>
-        <p class="lbl" data-en="We simulate the rest of the season 10,000 times using team strength and venue. Cup results carry 25% of league weight for recent form and head-to-head records. At Chiteko, we estimate the chance of a 3–0 home walkover from Chizumulu’s home record, adding five matches at the other teams’ home walkover rate." data-ko="팀 전력과 경기 장소를 반영해 남은 시즌을 1만 번 계산해요. 최근 경기와 상대 전적에서 컵 기록은 리그 경기의 25%로 반영해요. 치유의 치테코 홈경기에는 이번 시즌 홈 몰수승 비율에 다른 팀의 홈 몰수승 비율을 5경기분 더해 추정한 가능성을 적용해요. 모의 몰수승은 3대0으로 계산해요.">팀 전력과 경기 장소를 반영해 남은 시즌을 1만 번 계산해요. 최근 경기와 상대 전적에서 컵 기록은 리그 경기의 25%로 반영해요. 치유의 치테코 홈경기에는 이번 시즌 홈 몰수승 비율에 다른 팀의 홈 몰수승 비율을 5경기분 더해 추정한 가능성을 적용해요. 모의 몰수승은 3대0으로 계산해요.</p>
+        <p class="lbl" data-en="We simulate the rest of the season 30,000 times using team strength and venue. Cup results carry 25% weight for recent form and head-to-head records. At Chiteko we blend this season’s home record with five games at other teams’ home walkover rate. The visitor’s away forfeits elsewhere get a small weight only if this improves past forecasts. A walkover counts as 3–0. Teams still tied after head-to-head share the tied places equally in the simulation." data-ko="팀 전력과 경기 장소를 반영해 남은 시즌을 3만 번 계산해요. 최근 경기와 상대 전적에서 컵 기록은 리그 경기의 25%로 반영해요. 치테코 홈 몰수승은 이번 시즌 홈 기록에 다른 팀의 홈 몰수승률 5경기분을 더해 추정해요. 과거 경기 예측 오차가 줄었을 때만 상대의 다른 원정 몰수패 기록을 조금 반영해요. 몰수승은 3대0으로 계산해요. 승자승까지 같으면 해당 순위의 확률을 똑같이 나눠요.">팀 전력과 경기 장소를 반영해 남은 시즌을 3만 번 계산해요. 최근 경기와 상대 전적에서 컵 기록은 리그 경기의 25%로 반영해요. 치테코 홈 몰수승은 이번 시즌 홈 기록에 다른 팀의 홈 몰수승률 5경기분을 더해 추정해요. 과거 경기 예측 오차가 줄었을 때만 상대의 다른 원정 몰수패 기록을 조금 반영해요. 몰수승은 3대0으로 계산해요. 승자승까지 같으면 해당 순위의 확률을 똑같이 나눠요.</p>
         <p class="lbl" data-en="Positive chances below 0.1% are shown as less than 0.1%. A value of 0.0% means no occurrences in the simulations. Mathematically impossible promotion or relegation is marked separately." data-ko="0보다 크고 0.1%보다 낮은 확률은 ‘0.1% 미만’으로 표시해요. 0.0%는 모의실험에서 한 번도 나오지 않은 경우예요. 남은 경기로 승격이나 강등이 불가능하면 따로 표시해요.">0보다 크고 0.1%보다 낮은 확률은 ‘0.1% 미만’으로 표시해요. 0.0%는 모의실험에서 한 번도 나오지 않은 경우예요. 남은 경기로 승격이나 강등이 불가능하면 따로 표시해요.</p>
       </details>
     </div>
@@ -3443,7 +3443,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <span class="lbl" data-en="Promotion Odds by Result" data-ko="남은 경기 결과별 승격 확률">남은 경기 결과별 승격 확률</span>
       <span class="info-icon-btn" onclick="toggleInfoTooltip(event, 'promoOddsInfo')">ⓘ</span>
       <div class="info-tooltip" id="promoOddsInfo" onclick="event.stopPropagation()">
-        <span class="lbl" data-ko="시뮬레이션에서 치주물루의 남은 경기가 '3승 1무'처럼 끝난 경우만 모아, 그중 실제로 1위(승격)한 비율을 센 값이에요. 어떤 상대를 이기느냐는 구분하지 않은 평균이고(경기별 영향은 '만약에 시뮬레이터'에서 확인하세요), 표본이 적은 조합은 숨겼어요." data-en="Among simulated seasons where Chizumulu's remaining games ended in a given record (e.g. 3 wins, 1 draw), the share that finished 1st (promoted). It is an average that does not distinguish which opponents you beat (use the What-if simulator for that), and rare records are hidden.">시뮬레이션에서 치주물루의 남은 경기가 '3승 1무'처럼 끝난 경우만 모아, 그중 실제로 1위(승격)한 비율을 센 값이에요. 어떤 상대를 이기느냐는 구분하지 않은 평균이고(경기별 영향은 '만약에 시뮬레이터'에서 확인하세요), 표본이 적은 조합은 숨겼어요.</span>
+        <span class="lbl" data-en="Winning out is calculated separately by fixing all remaining Chizumulu matches as wins in 30,000 simulations. Other records show the share of matching seasons that finished first, averaged across opponents. Small samples are hidden." data-ko="전승은 치주물루의 남은 경기를 모두 승리로 고정하고 3만 번 따로 계산해요. 다른 조합은 기본 시뮬레이션에서 같은 승·무·패를 기록한 경우 중 1위로 마친 비율이에요. 표본이 적은 조합은 숨겼어요.">전승은 치주물루의 남은 경기를 모두 승리로 고정하고 3만 번 따로 계산해요. 다른 조합은 기본 시뮬레이션에서 같은 승·무·패를 기록한 경우 중 1위로 마친 비율이에요. 표본이 적은 조합은 숨겼어요.</span>
       </div>
     </div>
     <div class="rl-body po-body" id="promoOddsBody"></div>
@@ -4261,7 +4261,7 @@ document.addEventListener('DOMContentLoaded',function () {
    if(['fixture','result'].includes(e.kind)){const [date,time,postponed,cancelled,h,a,w,f]=JSON.parse(e.beforeSig);if(Number.isFinite(h)&&Number.isFinite(a))return h+':'+a+(f?tr(' · 몰수',' · Forfeit'):'');if(postponed)return tr('연기','Postponed');if(cancelled)return tr('취소','Cancelled');if(w)return tr('승패 확정','Result confirmed');return inboxKickoff(date,time);}
   }catch{}return '';
  }
- const forecastKey='utd:forecast-return:v3'; // 모형 변경 전후 수치를 경기 결과에 의한 변화로 표시하지 않습니다.
+ const forecastKey='utd:forecast-return:v4'; // 모형 변경 전후 수치를 경기 결과에 의한 변화로 표시하지 않습니다.
  let forecast=null,forecastChange=null,forecastRef=null;
  try{const stored=JSON.parse(localStorage.getItem(forecastKey)||'null');forecast=stored?.forecast||null;forecastChange=stored?.change||null;}catch{}
  function forecastContext(fixtures){

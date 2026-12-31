@@ -92,7 +92,7 @@ test('the public forecast and accepted news agree, including same-day cups and a
  const engine=localPromotionEngines();
  const site=()=>vm.runInContext("runMonteCarloSimulation().results.find(t=>t.nameEn===CLUB).promotePct",box);
  const baseline=engine.simulate(accepted,teams);
- assert.equal(baseline.iterations,10000);
+ assert.equal(baseline.iterations,30000);
  assert.equal(baseline.rawPct,site());
  const last=accepted.facts.find(f=>f.competition==='league'&&f.date===latest&&f.result);
  const control={...accepted,facts:accepted.facts.map(f=>f.id===last.id?{...f,result:null}:f)};

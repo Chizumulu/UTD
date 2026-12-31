@@ -156,7 +156,7 @@ console.log('CUP_PREDICTION_ENGINE '+JSON.stringify(cupEvidence));
   assert.equal(timeline.played,timeline.actual);
   assert.deepEqual(Array.from(timeline.title),[1,3,4]);
   assert.deepEqual(JSON.parse(JSON.stringify(timeline.rank)),[[1,1,1],[3,2,2],[4,3,3]]);
-  assert.deepEqual(JSON.parse(JSON.stringify(timeline.calls)),[[25,1],[10000,2],[10000,3]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(timeline.calls)),[[25,1],[30000,2],[30000,3]]);
 }
 
 // Exercise the actual returning-visitor forecast and alert code without browser storage.
@@ -245,7 +245,7 @@ for(const key of ['cupKnown','cupOutside','awardRatio'])assert.equal(projection[
 assert.ok(projection.h2hReduced);
 assert.deepEqual([...projection.labels],['0.0%','0.1% 미만','0.1% 미만','0.1% 미만','0.1%','1.4%']);
 assert.equal(projection.english,'<0.1%');
-assert.equal(projection.iterations,10000);
+assert.equal(projection.iterations,30000);
 
 // Recreate the pre-match draw even after the result is recorded.
 const dedzaTie = {cupId:'faCup2627',id:'fa-r32-10',faHostKnown:true,haConfirmed:true,
