@@ -1787,8 +1787,25 @@ try{
    await visible(p,team);await clickPastNewsNotice(p,team);
    assert.equal(await p.locator(team).getAttribute('aria-pressed'),'true');
    await p.evaluate(()=>openSquadPlayerProfile(21));
-   await visible(p,player);await clickPastNewsNotice(p,player);
+   await visible(p,player);
+   const placement=await p.locator(player).evaluate(button=>{
+    const profile=button.closest('#playerProfileView');
+    const rect=selector=>profile.querySelector(selector).getBoundingClientRect();
+    const star=button.getBoundingClientRect(),share=rect('[data-dpp-share]'),hero=rect('.dpp-hero');
+    return {
+     above:star.bottom<=hero.top,
+     shareVisible:share.width>0,
+     aligned:share.width?star.right<=share.left&&Math.abs(star.top-share.top)<1:Math.abs(star.right-hero.right)<1,
+     target:star.width>=44&&star.height>=44,
+     joined:Math.abs(hero.bottom-rect('.dpp-season-card').top)<1
+    };
+   });
+   assert.deepEqual(placement,{above:true,shareVisible:width<1024,aligned:true,target:true,joined:true});
+   assert.equal(await p.locator(player).getAttribute('aria-label'),'관심 선수 등록');
+   assert.equal(await p.locator(player+' svg').count(),1);
+   await clickPastNewsNotice(p,player);
    assert.equal(await p.locator(player).getAttribute('aria-pressed'),'true');
+   assert.equal(await p.locator(player).getAttribute('aria-label'),'관심 선수 해제');
    assert.equal(await p.locator('.uf-favorites .uf-line').count(),2);
    const updated=await p.evaluate(()=>{
     const read=()=>Object.values(JSON.parse(localStorage.getItem('utd:editorial-updates:v1')).pending).filter(e=>e.kind==='following');

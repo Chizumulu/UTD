@@ -393,15 +393,21 @@
   document.dispatchEvent(new Event('utd:following-change'));
   showShareToast(remove?text('관심 목록에서 뺐어요','Removed from favorites'):text('관심 목록에 추가했어요','Added to favorites'));
  }
- function followControl(host,id,type){
+ function followControl(host,id,type,compact=false){
   if(!host)return;
   const old=host.querySelector('[data-uf-follow]');
   if(!id){old?.remove();return;}
   const on=following().has(id);
   const what=type==='club'?text('관심 구단','Favorite team','Timu'):text('관심 선수','Favorite player','Wosewera');
-  const label=(on?'★ ':'☆ ')+what+text(on?' 해제':' 등록',on?' · Remove':' · Add',on?' · Chotsani':' · Onjezani');
-  if(old&&old.dataset.ufFollow===id&&old.textContent===label)return;
-  const b=button(label,()=>toggleFollow(id,type));
+  const label=what+text(on?' 해제':' 등록',on?' · Remove':' · Add',on?' · Chotsani':' · Onjezani');
+  const caption=compact?'':(on?'★ ':'☆ ')+label;
+  if(old&&old.dataset.ufFollow===id&&(compact?old.getAttribute('aria-label')===label:old.textContent===caption))return;
+  const b=button(caption,()=>toggleFollow(id,type));
+  if(compact){
+   b.innerHTML=svgIcon('star');
+   b.setAttribute('aria-label',label);
+   b.title=label;
+  }
   b.dataset.ufFollow=id;b.setAttribute('aria-pressed',String(on));
   const active=old&&document.activeElement===old;
   if(old)old.replaceWith(b);else host.prepend(b);
@@ -411,14 +417,11 @@
   window.UTDRecords?.hall($('utdClubBook'));
   const team=$('tiSwitchName')?.dataset.en;
   followControl($('utdFanTeam'),team&&leagueData.some(t=>t.nameEn===team)?teamKey(team):null,'club');
-  const profile=$('playerProfileView');
-  const hero=profile?.querySelector('.dpp-hero');
-  if(hero&&currentView==='player'){
+  const mount=$('utdFanPlayer');
+  if(mount&&currentView==='player'){
    const context=findProfilePlayer(desktopPlayerIdentifier),p=context?.player;
-   let mount=$('utdFanPlayer');
-   if(!mount){mount=node('div','uf-follow-host');mount.id='utdFanPlayer';hero.after(mount);}
-   followControl(mount,p&&rosterKey(p),'player');
-   if(desktopPlayerSeason!=='25/26')window.UTDRecords?.profile(profile.querySelector('.dpp-season-card'),context?.id);
+   followControl(mount,p&&rosterKey(p),'player',true);
+   if(desktopPlayerSeason!=='25/26')window.UTDRecords?.profile($('playerProfileView').querySelector('.dpp-season-card'),context?.id);
   }
   const s=topScorersData.find(p=>p.key===currentPlayerModalKey);
   followControl($('utdFanScorer'),s&&scorerKey(s),'player');
