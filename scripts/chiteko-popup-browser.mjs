@@ -1132,6 +1132,12 @@ try{
  }
  if(process.env.CHITEKO_ASSET_ROOT&&existsSync(resolve(root,'chiteko-news-feed.json'))){
   const {compileHeadlineProjection}=await import('../automation/chiteko-news/headline-engine.mjs');
+  const {articleLines}=await import('../chiteko-news-popup.js');
+  // A headline may change, but the original body and the site's existing display formatting must both survive the build.
+  const original='같은 대회에서 두 팀이 앞서 맞붙은 날은 2026-08-16이다. 당시 스코어는 마푸 스타즈 기준 1-2였다.';
+  const result={type:'result',ko:{paragraphs:['앞 문장. '+original]}};
+  assert.deepEqual(articleLines(result,'ko'),['앞 문장. 2026년 8월 16일 맞대결에서는 마푸 스타즈가 1–2로 졌다.']);
+  assert.deepEqual(result.ko.paragraphs,['앞 문장. '+original]);
   const bytes=readFileSync(resolve(root,'chiteko-news-feed.json'));
   const publicFeed=JSON.parse(bytes);
   const hash=createHash('sha256').update(bytes).digest('hex');
@@ -1169,11 +1175,13 @@ try{
      assert.ok(!body.includes(article.videoUploadedAt),'no raw ISO timestamp in article');
      assert.doesNotMatch(body,/영상 제목:|새 공개 영상이 확인됐다/);
      assert.equal(await detail.locator('.ctn-video-external').count(),1);
-     const feed=await page.request.get(new URL('chiteko-news-feed.json',page.url()).href);
-     assert.deepEqual((await feed.json()).articles.find(v=>v.id===article.id).ko.paragraphs,article.ko.paragraphs);
     }else{
-     assert.deepEqual(await hub.locator('.ctn-detail .ctn-paragraph').allTextContents(),article.ko.paragraphs);
+     const expected=articleLines(structuredClone(article),'ko').map(line=>
+      typeof line==='string'?line:(line.group||'')+line.teams+line.time);
+     assert.deepEqual(await hub.locator('.ctn-detail .ctn-paragraph').allTextContents(),expected);
     }
+    const feed=await page.request.get(new URL('chiteko-news-feed.json',page.url()).href);
+    assert.deepEqual((await feed.json()).articles.find(v=>v.id===article.id).ko.paragraphs,article.ko.paragraphs);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
     await finish(s,'built headline presentation, original search, paragraph and date parity at '+width+'px');
    }
