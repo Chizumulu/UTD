@@ -18816,6 +18816,15 @@ a.prs-viewport:focus-visible { outline: 2px solid var(--color-teal); outline-off
 }
 
 /* 순위표의 실제 남은 폭에 맞춥니다. 가운데 정렬하는 확률 슬라이드의 자동 너비는 그대로 둡니다. */
+/* 치체와어의 긴 대회명은 PC 홈과 같은 순위 배지로 줄이고 승점 단위는 유지합니다. */
+@media (min-width: 721px) and (max-width: 1099px) {
+  html[lang="ny"] .promo-race-strip .prs-title-txt { display: none; }
+  html[lang="ny"] .promo-race-strip .prs-title { padding-inline: 10px 6px; gap: 4px; }
+}
+.prs-slide[data-key="line"] { container: prs-line / inline-size; }
+@container prs-line (max-width: 370px) {
+  html[lang="ny"] .prs-item-in { flex-direction: column; align-items: center; gap: 0; line-height: 1.05; }
+}
 .prs-slide[data-key="scen"] { container: prs-scen / inline-size; }
 @container prs-scen (max-width: 660px) {
   .prs-slide-in .prs-k-long { display: none; }
