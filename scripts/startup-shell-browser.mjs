@@ -514,6 +514,13 @@ try{
        assert.deepEqual(forecast[key],expected.forecast[key],'unexpected change to '+key);
       }
       assert.deepEqual(forecast.results.map(t=>t.nameEn).sort(),expected.forecast.results.map(t=>t.nameEn).sort());
+      // Production rewrites crest filenames. Preserve the exact team-to-asset
+      // mapping from the baseline build independently of the new rank order.
+      const crests=new Map(expected.forecast.results.map(t=>[t.nameEn,t.logoSrc]));
+      for(const team of forecast.results){
+       assert.ok(crests.has(team.nameEn));
+       team.logoSrc=crests.get(team.nameEn);
+      }
       assert.ok(Math.abs(forecast.results.reduce((s,t)=>s+t.promotePct,0)-100)<1e-8);
       expected.forecast=forecast;
      }finally{await reference.close();}
