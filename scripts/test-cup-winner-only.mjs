@@ -418,3 +418,62 @@ for(const ko of [true,false]){
  assert.equal(api.field(resolved).candidates.length,0);
 }
 console.log('FA national draw, hosts, advancement, placeholder and news separation passed');
+
+// Pre-tournament forecast. Exercise the site's actual model and recorded draw.
+// Replay the unresolved eastern slot after either qualifier becomes official.
+{
+  const site = vm.createContext({window:{}});
+  vm.runInContext(data,site);
+  vm.runInContext(readFileSync('fa-title-20261231.js','utf8'),site);
+  const {create,keys,preset} = site.window.utdFaTitle32;
+  const draw = {
+    first:structuredClone(fa.rounds.find(r=>r.labelEn==='Round of 32').matches).sort((a,b)=>a.matchNo-b.matchNo),
+    last16:Array.from({length:8},(_,i)=>({feeders:{home:9+i,away:8-i}}))
+  };
+  const eastern = structuredClone(fa.easternPlayoff);
+  draw.first[5].home = eastern.map(t=>t.en).join(' / ')+' winner';
+  const original = JSON.stringify(draw);
+  const {calculate} = create(draw,eastern);
+  const own = keys.indexOf('Chizumulu United FC');
+  function close(a,b) { assert.ok(Math.abs(a-b)<1e-9,a+' vs '+b); }
+  const verify = rows => {
+    rows.forEach((row,r)=>{
+      close(row.reduce((a,b)=>a+b,0),16>>r);
+      assert.ok(row.every((p,i)=>p>=0 && p<=1 && (!r || p<=rows[r-1][i]+1e-12)));
+    });
+    return rows;
+  };
+  for (const [mode,expected] of [
+    ['home',[.49693571076,.136167121,.037361838,.009527505,.0016892587]],
+    ['early',[.49693571076,.136167121,.029324058,.005667952,.000989562]],
+    ['neutral',[.25312301131,.033163089,.006735016,.001213769,.000194521]]
+  ]) {
+    const settings=preset(mode), result=verify(calculate(settings));
+    expected.forEach((v,r)=>close(result[r][own],v));
+    const resolved=eastern.map(team=>{
+      const chosen=verify(calculate(settings,team.en));
+      const copy=structuredClone(draw);
+      copy.first[5].home=team.en;
+      const actual=verify(create(copy,[]).calculate(settings));
+      actual.forEach((row,r)=>row.forEach((v,i)=>close(v,chosen[r][i])));
+      assert.equal(chosen[0].filter(p=>p>0).length,32);
+      return chosen;
+    });
+    const p=.6265281222073725;
+    result.forEach((row,r)=>row.forEach((v,i)=>close(v,p*resolved[0][r][i]+(1-p)*resolved[1][r][i])));
+  }
+  const custom=preset('home');
+  custom[9]='neutral';
+  close(verify(calculate(custom))[4][own],.00086045387);
+  custom[17]='neutral';
+  close(verify(calculate(custom))[4][own],.000354222);
+  custom[9]='away';
+  close(verify(calculate(custom))[0][own],.138738063);
+  for(let i=0;i<27;i++){
+    const choices=preset('home');
+    choices[i]=i<24?'away':i===26?'random':'neutral';
+    verify(calculate(choices));
+  }
+  assert.equal(JSON.stringify(draw),original);
+  console.log('FA Cup title odds, presets, qualifier resolution and every venue slot passed');
+}

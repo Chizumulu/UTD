@@ -1178,6 +1178,7 @@
     document.querySelectorAll('#cupViewContent .cup-panel').forEach(function (p) {
       const on = p.getAttribute('data-cup-panel') === id;
       p.classList.toggle('is-on', on); p.hidden = !on;
+      if (on && id === 'r32') p.loadTitleOdds?.();
     });
     const recordFooter = document.querySelector('#cupViewContent .cup-club-record-footer');
     if (recordFooter) recordFooter.hidden = id === 'about';
@@ -2375,7 +2376,9 @@
     }
     return `<div class="r32-hub"><h3>${tr('FA컵 32강 특집','FA Cup · Round of 32','FA Cup · Magulu 32')}</h3>
       <p>${tr('두 경기의 승자가 16강에서 만나요. 먼저 표시된 경기의 승자가 홈팀이고, 8강 대진은 다시 추첨해요.','Each pair of winners meets in the last 16. The first winner hosts. The quarter-finals have a new draw.','Opambana awiriwa adzakumana mu 16. Wopambana pa masewera oyamba adzakhala kunyumba. Adzachitanso maere mu 8.')}</p>
-      ${focus ? pair(focus) : ''}<div class="r32-rest">${last16.filter(t=>t!==focus).map(pair).join('')}</div>
+      ${focus ? pair(focus) : ''}
+      <section class="r32-title" aria-label="${tr('우승 확률 계산기','Title calculator','Mwayi wopambana chikho')}"></section>
+      <div class="r32-rest">${last16.filter(t=>t!==focus).map(pair).join('')}</div>
       <a class="r32-more" href="https://fam.mw/capital-city-derby-headlines-presidential-fa-cup-draw/" target="_blank" rel="noopener noreferrer">${tr('말라위축구협회 추첨 기사 · 12월 30일','FAM draw report · 30 Dec','Nkhani ya maere a FAM · 30 Dec')} ↗</a></div>`;
   }
 
@@ -2921,6 +2924,23 @@
     const lastPot = root.querySelector('.fa-filter [aria-pressed="true"]')?.dataset.faFilter;
     root.innerHTML = html;
     if (field) setupFaFilter(root, lastPot);
+    // The tournament model is only needed on the FA Cup special. Loading
+    // failures are confined to this card and leave all fixture links usable.
+    const special = root.querySelector('[data-cup-panel="r32"]');
+    if (special) {
+      const card = special.querySelector('.r32-title');
+      special.loadTitleOdds = () => {
+        if (card.hasChildNodes()) return;
+        loadFeaturePanel(card, () => loadOptionalAsset('./fa-title-20261231.js',
+          () => !!window.utdFaTitle32, false, 12000), () => {
+          if (card.isConnected) window.utdFaTitle32.mount(card,field,ko);
+        }, () => {
+          card.replaceChildren();
+          special.loadTitleOdds();
+        });
+      };
+      if (cupTab === 'r32') special.loadTitleOdds();
+    }
     root.querySelector('.r32-hub')?.addEventListener('click', event => {
       const link = event.target.closest('a[data-r32-game]');
       if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;

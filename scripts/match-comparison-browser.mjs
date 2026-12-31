@@ -425,6 +425,80 @@ try {
     }
     await page.close();
   }
+  // Round of 32 special. Keep the match links usable if only the calculator
+  // fails. Cover direct entry, actual controls, revisits and the other cup.
+  for (const [width,language,theme] of [[320,'ko','light'],[390,'en','dark'],[768,'ny','light'],[1440,'ko','dark']]) {
+    const page=await browser.newPage({viewport:{width,height:960},timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'});
+    await watchNotices(page);
+    let requests=0;
+    await page.route('**/fa-title-20261231.js*',async route=>{
+      requests++;
+      if(width===390 && requests===1) return route.abort();
+      if(width===768) await new Promise(resolve=>setTimeout(resolve,500));
+      await route.continue();
+    });
+    const route=afterUrl+'?lang='+language+'#/cup';
+    await page.goto(width===320?route:route+'/faCup2627/r32',{waitUntil:'domcontentloaded'});
+    await page.locator('[data-cup-tab="r32"]').waitFor({state:'visible'});
+    await dismiss(page);
+    await page.evaluate(theme=>applyTheme(theme),theme);
+    if(width===320){
+      assert.equal(requests,0);
+      await page.locator('[data-cup-tab="r32"]').click();
+    }
+    const card=page.locator('#cupViewContent .r32-title');
+    if(width===390){
+      await card.locator('button.rmd-act-btn').waitFor({state:'visible'});
+      assert.equal(await page.locator('.r32-game').count(),16);
+      await card.locator('button.rmd-act-btn').click();
+    }
+    const value=card.locator('[data-title-value]');
+    await value.waitFor({state:'visible'});
+    await page.evaluate(()=>document.fonts.ready);
+    await dismiss(page);
+    const pending=await card.locator('[data-east]').count();
+    assert.equal(await card.locator('[data-ground]').count(),27);
+    assert.equal(await card.locator('tbody tr').count(),5);
+    if(pending) assert.match(await value.textContent(),/0\.169%/);
+    const headerContrast=await card.locator('thead tr').evaluate(row=>{
+      function luminance(rgb){
+        const [r,g,b]=rgb.match(/[\d.]+/g).map(v=>v/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+        return .2126*r+.7152*g+.0722*b;
+      }
+      const bg=luminance(getComputedStyle(row).backgroundColor);
+      return [...row.cells].map(cell=>{
+        const fg=luminance(getComputedStyle(cell).color);
+        return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
+      });
+    });
+    assert.ok(headerContrast.length===3 && headerContrast.every(r=>r>=4.5),'Title table contrast '+width+' '+headerContrast);
+    await card.screenshot({path:'compare-results/fa-title-'+width+'.png',animations:'disabled'});
+    await card.locator('[data-preset="neutral"]').click();
+    if(pending) assert.match(await value.textContent(),/0\.019%/);
+    await card.locator('.ft-more').click();
+    assert.equal(await card.locator('tbody tr').count(),32+pending);
+    await card.locator('[data-preset="home"]').click();
+    await card.locator('.ft-settings > summary').click();
+    await card.locator('.ft-round > summary').first().click();
+    await card.locator('[data-ground="9"]').selectOption('neutral');
+    if(pending) {
+      assert.match(await value.textContent(),/0\.086%/);
+      await card.locator('[data-east]').selectOption('Namikango Mission');
+      assert.equal(await card.locator('tbody tr').count(),32);
+    }
+    assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().right<=innerWidth+1 &&
+      [...el.querySelectorAll('table,td,.ft-focus,.ft-fields')].every(t=>t.scrollWidth<=t.clientWidth+1)),'Title calculator overflow '+width);
+    await card.locator('[data-reset]').click();
+    await card.locator('[data-preset="early"]').click();
+    if(pending) assert.match(await value.textContent(),/0\.099%/);
+    await page.locator('[data-cup-tab="teams"]').click();
+    await page.locator('[data-cup-tab="r32"]').click();
+    assert.equal(await card.locator('[data-preset="early"]').getAttribute('aria-pressed'),'true');
+    assert.equal(requests,width===390?2:1);
+    await page.locator('.cup-chip[onclick*="mmbelwaCup"]').click();
+    assert.equal(await card.count(),0);
+    await page.close();
+  }
   // Current next fixture and historical lineups, independent of a specific date.
   {
     const page=await browser.newPage({viewport:{width:390,height:900},timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'});
