@@ -8634,6 +8634,8 @@
       stageSub = ko
         ? `${region.nameKo.replace(/\s*지역$/, '')} ${region.count}팀`
         : `${region.nameEn.replace(/\s*Region$/, '')} ${region.count} teams`;
+    } else if (ko && cup.id === 'faCup2627' && stage >= 1) {
+      stageTitle = `본선 ${stageTitle}`;
     } else if (stage >= 1) stageSub = ko ? '본선 토너먼트' : 'Knockout stage';
 
     const primaryInfo = nmcCupInfo(cup, eliminated);
