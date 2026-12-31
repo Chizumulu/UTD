@@ -289,8 +289,10 @@ for(const ko of [true,false]){
   appSlice('  function cupBracketTeamTiers(', '  function setCupTab(')+
   appSlice('  function faClubBase(', '  function cupClubRecord(')+
   appSlice('  function cupBracketScore(', '  function cupBracketTeamHtml(')+
-  '\n({field:c=>faNationalField(c,cupBracketTeamTiers(c)),path:f=>faPathHtml(f,isKorean),draw:faDrawMatches,compare:f=>faLeagueComparison(f,isKorean),venue:cupMyVenueType,bracket:cupBracketHtml,notes:(c,f)=>faDrawNotesHtml(c,f,isKorean,JSON.stringify)})',
-  {isKorean:ko, cupWinnerSide:winner, isMyTeamName:n=>n===mine, cupEsc:String,
+  appSlice('  function cupMatchCenterPath(', '  function matchCenterRoute(')+
+  appSlice('  function cupPenaltyScoreHtml(', '  // ── 원화로 보기 토글')+
+  '\n({field:c=>faNationalField(c,cupBracketTeamTiers(c)),path:f=>faPathHtml(f,isKorean),draw:faDrawMatches,compare:f=>faLeagueComparison(f,isKorean),venue:cupMyVenueType,bracket:cupBracketHtml,special:(c,f)=>faRound32Html(c,f,isKorean),notes:(c,f)=>faDrawNotesHtml(c,f,isKorean,JSON.stringify)})',
+  {isKorean:ko, cupWinnerSide:winner, isMyTeamName:n=>n===mine, cupEsc:String, getCups, URLSearchParams, location:{search:''},
    cupLogoSrc:n=>n+'.png',cupBracketTeamHtml:(_t,n,_k,_s,_w,_r,_b,label)=>label||n||'TBD',cupDivisionTwoTeams:c=>c.divisionTwo});
  const f=api.field(fa);
  assert.equal(f.clubs.length+f.pending,32);
@@ -340,6 +342,19 @@ for(const ko of [true,false]){
    const label = ko ? entry.ko || side[side.home===id?'homeKo':'awayKo'] : entry.en;
    assert.ok(published.includes(label),label);
  }
+ const special=api.special(fa,f);
+ assert.deepEqual([...special.matchAll(/data-r16="(\d+)"/g)].map(x=>Number(x[1])),[2,1,3,4,5,6,7,8]);
+ assert.deepEqual([...special.matchAll(/data-r32-game="(\d+)"/g)].map(x=>Number(x[1])),[10,7,9,8,...pairs.slice(2).flat()]);
+ assert.match(special,/href="#\/cup\/faCup2627\/match\/fa-r32-10"/);
+ if (f.pending===1) assert.doesNotMatch(special,/href="#\/cup\/faCup2627\/match\/fa-r32-6"/);
+ assert.match(special,ko?/데자 전력 분석/:/Dedza scouting report/);
+ assert.equal(api.special({id:'mmbelwaCup'},f),'');
+ const played=structuredClone(fa);
+ Object.assign(played.rounds.flatMap(r=>r.matches).find(m=>m.id==='fa-r32-10'),{homeScore:1,awayScore:1,pso:'4:5'});
+ const updatedSpecial=api.special(played,api.field(played));
+ assert.match(updatedSpecial,ko?/<strong>고셴 시티 데자 다이너모스 /:/<strong>Goshen City Dedza Dynamos /);
+ assert.match(updatedSpecial,/cup-pk-score/);
+ assert.doesNotMatch(updatedSpecial,/데자를 꺾으면|If Chizumulu beat Dedza/);
  const notes=api.notes(fa,f);
  assert.match(notes,ko?/16강도 홈/:/second home tie/);
  assert.match(notes,ko?/16강 2번 경기/:/match 2 of the round of 16/);
@@ -353,6 +368,7 @@ for(const ko of [true,false]){
  const empty=mock([]);
  const undrawn=api.field(empty);
  assert.equal(api.notes(empty,undrawn),'');
+ assert.equal(api.special(empty,undrawn),'');
  if (undrawn.pending===1) {
   assert.equal(undrawn.odds.first,'56.52%');
   assert.equal(undrawn.odds.seed,'33.33%');
