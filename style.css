@@ -24304,7 +24304,8 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
 #cupViewContent .r32-title table { border-spacing:0; border-collapse:separate; width:100%; table-layout:fixed; margin:0; min-width:0; font-size:14px; }
 #cupViewContent .r32-title :is(td,th) { position:static; text-align:end; background:transparent; color:var(--color-text-secondary); white-space:normal; border:0; border-bottom:1px solid var(--color-border-light); padding:10px 6px; font-weight:600; }
 #cupViewContent .r32-title th:first-child { text-align:start; width:45%; }
-#cupViewContent .r32-title thead th { font-size:13px; padding-top:0; }
+#cupViewContent .r32-title th { text-transform:none; overflow-wrap:anywhere; }
+#cupViewContent .r32-title thead th { font-size:13px; color:var(--color-white); }
 #cupViewContent .r32-title tbody th { color:var(--color-text-darkest); }
 #cupViewContent .r32-title tbody th span { display:inline-block; min-width:25px; color:var(--color-text-secondary); }
 #cupViewContent .r32-title td:nth-child(2) { color:var(--color-brand-text); font-weight:800; }

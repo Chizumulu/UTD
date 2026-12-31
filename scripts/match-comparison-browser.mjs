@@ -460,6 +460,18 @@ try {
     assert.equal(await card.locator('[data-ground]').count(),27);
     assert.equal(await card.locator('tbody tr').count(),5);
     if(pending) assert.match(await value.textContent(),/0\.169%/);
+    const headerContrast=await card.locator('thead tr').evaluate(row=>{
+      function luminance(rgb){
+        const [r,g,b]=rgb.match(/[\d.]+/g).map(v=>v/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+        return .2126*r+.7152*g+.0722*b;
+      }
+      const bg=luminance(getComputedStyle(row).backgroundColor);
+      return [...row.cells].map(cell=>{
+        const fg=luminance(getComputedStyle(cell).color);
+        return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
+      });
+    });
+    assert.ok(headerContrast.length===3 && headerContrast.every(r=>r>=4.5),'Title table contrast '+width+' '+headerContrast);
     await card.screenshot({path:'compare-results/fa-title-'+width+'.png',animations:'disabled'});
     await card.locator('[data-preset="neutral"]').click();
     if(pending) assert.match(await value.textContent(),/0\.019%/);
