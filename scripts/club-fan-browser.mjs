@@ -44,8 +44,12 @@ export async function checkClubFan({browser,base,out,width}){
   await p.unroute('**/club-analysis.css*',delayAnalysis);
 
   // Compare the actual shared surfaces on a cold deep link and across all eight tabs.
-  const headerStyles=()=>p.evaluate(()=>{
+  const headerStyles=()=>p.evaluate(async()=>{
    const root=document.querySelector('#squadView');
+   // The club picker inherits its button's animated theme color on a club change.
+   // Sample the same settled state as the overview, keeping exact color checks.
+   const picker=root.querySelector('#tiSwitchCurrentBtn');
+   await Promise.allSettled(picker.getAnimations().map(animation=>animation.finished));
    return ['.cu-tools','.cu-pick','.cu-profile','.team-info-header','#teamInfoQuickStats','.team-motto-banner','#teamInfoTabBar'].map(s=>{
     const n=root.querySelector(s),c=getComputedStyle(n);
     return [s,c.display,c.backgroundColor,c.backgroundImage,c.borderRadius,c.padding,c.boxShadow,c.color];
