@@ -18601,10 +18601,42 @@
       </details>`;
   }
 
-  // ===== 치주물루 25/26 경기 결과 (ARCHIVE_2526.chizumuluMatches 가 있고 치주물루 구단정보일 때만) =====
+  // 경기마다 한 번만 저장된 점수와 홈·원정을 선택한 구단 기준으로 표시한다.
+  function archiveClubMatches(arch) {
+    if (typeof ARCHIVE_2526 === 'undefined') return [];
+    const chizumulu = 'Chizumulu United FC';
+    const { chizumuluMatches = [], otherClubMatches = [] } = ARCHIVE_2526;
+    if (arch === chizumulu) return chizumuluMatches;
+    if (!otherClubMatches.length) return [];
+
+    const matches = [];
+    function add(date, ha, opp, us, them, status) {
+      const res = us > them ? 'W' : us < them ? 'L' : 'D';
+      matches.push({ date, ha, opp, us, them, res, status, forfeit: status === 'forfeit' });
+    }
+    for (const [date, home, away, hg, ag, status] of otherClubMatches) {
+      if (arch === home) add(date, 'H', away, hg, ag, status);
+      if (arch === away) add(date, 'A', home, ag, hg, status);
+    }
+    for (const m of chizumuluMatches) {
+      if (m.opp !== arch) continue;
+      add(m.date, m.ha === 'H' ? 'A' : 'H', chizumulu, m.them, m.us, m.forfeit ? 'forfeit' : undefined);
+    }
+    return matches.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  function archiveMatchNote(status) {
+    switch (status) {
+      case 'withheld': return clubText('순위표 역산 · 당시 결과 보류', 'Inferred from standings · result withheld', 'Zowerengedwa pa tebulo · zotsatira zinaimitsidwa');
+      case 'scheduled': return clubText('순위표 역산 · 예정일 기준', 'Inferred from standings · scheduled date', 'Zowerengedwa pa tebulo · tsiku lokonzedwa');
+      case 'noShow': return clubText('치폴로폴로 불참 · 엠방웨니 공지', 'Chipolopolo no-show · Embangweni report', 'Embangweni yati Chipolopolo sinabwere');
+      default: return '';
+    }
+  }
+
   function buildArchiveMatchesHtml(arch) {
-    const ms = (typeof ARCHIVE_2526 !== 'undefined') ? ARCHIVE_2526.chizumuluMatches : null;
-    if (arch !== 'Chizumulu United FC' || !ms || !ms.length) return '';
+    const ms = archiveClubMatches(arch);
+    if (!ms.length) return '';
     const lbl = (ko, en) => `<span class="lbl" data-en="${en}" data-ko="${ko}">${isKorean ? ko : en}</span>`;
     const resKo = { W: '승', D: '무', L: '패' }, resEn = { W: 'W', D: 'D', L: 'L' };
     const w = ms.filter(m => m.res === 'W').length, d = ms.filter(m => m.res === 'D').length, l = ms.filter(m => m.res === 'L').length;
@@ -18613,12 +18645,15 @@
       const haKo = m.ha === 'H' ? '홈' : '원정', haEn = m.ha === 'H' ? 'H' : 'A';
       const date = (m.date || '').slice(2).replace(/-/g, '.');
       const goals = (m.scorers || []).map(g => g.n ? `${archivePlayerName(g.n)} ${g.m}` : lbl('득점자 미확인', 'Scorer unknown')).join(', ');
-      const sub = [m.venue ? m.venue : '', ''].filter(Boolean).join(' · ');
+      const note = archiveMatchNote(m.status);
+      const sub = note ? `<small data-result-note="${m.status}">${note}</small>` : m.venue ? `<small>${m.venue}</small>` : '';
+      const result = !m.forfeit ? lbl(resKo[m.res], resEn[m.res])
+        : m.res === 'L' ? lbl('몰수패', 'Forfeit L') : lbl('몰수승', 'Forfeit W');
       return `<li class="archive-match-row">
         <span class="archive-match-date">${date}</span>
         <span class="archive-match-ha archive-match-ha-${m.ha}">${lbl(haKo, haEn)}</span>
-        <span class="archive-match-main"><b class="archive-match-opp">${opp}</b>${sub ? `<small>${sub}</small>` : ''}${goals ? `<small class="archive-match-goals">${svgIcon('ball')} ${goals}</small>` : ''}</span>
-        <span class="archive-match-score"><b>${m.us} - ${m.them}</b><i class="archive-match-res archive-match-res-${m.res}">${m.forfeit ? lbl('몰수승', 'Forfeit W') : lbl(resKo[m.res], resEn[m.res])}</i></span>
+        <span class="archive-match-main"><b class="archive-match-opp">${opp}</b>${sub}${goals ? `<small class="archive-match-goals">${svgIcon('ball')} ${goals}</small>` : ''}</span>
+        <span class="archive-match-score"><b>${m.us} - ${m.them}</b><i class="archive-match-res archive-match-res-${m.res}">${result}</i></span>
       </li>`;
     }).join('');
     return `
