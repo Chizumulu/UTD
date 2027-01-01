@@ -159,7 +159,7 @@ async function check(page,tab){
 }
 try{
  for(const profile of [{width:390,height:844,lang:'ko',theme:'light'},{width:1440,height:900,lang:'ko',theme:'light'},{width:360,height:780,lang:'en',theme:'dark'},{width:768,height:1024,lang:'ny',theme:'light'}]){
-  const context=await browser.newContext({viewport:{width:profile.width,height:profile.height},colorScheme:profile.theme,reducedMotion:'reduce',serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:{width:profile.width,height:profile.height},hasTouch:profile.width<=390,colorScheme:profile.theme,reducedMotion:'reduce',serviceWorkers:'block'});
   await context.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   for(const [selector,button] of noticeSelectors){
@@ -415,6 +415,49 @@ try{
     });
   }),'Centre the actual results under each club without crossing the divider');
   await formRow.screenshot({path:`${out}/${profile.width}-${profile.lang}-cup-form.png`,animations:'disabled'});
+  // Compare each score with the fixture in the selected club's order, including away matches.
+  const results=formRow.locator('button.mc-form-item'), tip=formRow.locator('.mc-form-tip:visible');
+  const formExpected=await clubs.evaluateAll(els=>els.flatMap(el=>{
+   const {en,ko}=el.querySelector('.mc-team-name').dataset;
+   return computeOfficialFormGuide(en,ko).recentForm.map(m=>{
+    const home=m.homeEn===en||m.homeKo===ko;
+    return {score:home?[m.homeScore,m.awayScore]:[m.awayScore,m.homeScore],
+     opponent:home?[m.awayEn,m.awayKo]:[m.homeEn,m.homeKo]};
+   });
+  }));
+  assert.equal(await results.count(),formExpected.length);
+  assert.equal(await tip.count(),0);
+  await formRow.evaluate(row=>row.scrollIntoView({block:'center',behavior:'instant'}));
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const touch=profile.width<=390;
+  for(const [i,match] of formExpected.entries()){
+   const result=results.nth(i);
+   if(touch)await result.tap();else await result.hover();
+   await tip.waitFor({state:'visible',timeout:2500});
+   assert.equal(await tip.getAttribute('id'),await result.getAttribute('aria-describedby'));
+   assert.equal(await tip.locator('strong').innerText(),match.score.join(' : '));
+   const opponent=await tip.locator('.mc-form-scoreline > span').last().textContent();
+   assert.ok(opponent&&match.opponent.includes(opponent),opponent);
+   assert.ok(await tip.evaluate(t=>{
+    const r=t.getBoundingClientRect();
+    return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&t.scrollWidth<=t.clientWidth+1;
+   }),'Keep the whole score visible, even at the outermost results');
+  }
+  await page.screenshot({path:`${out}/${profile.width}-${profile.lang}-cup-tooltip.png`,animations:'disabled'});
+  if(touch){
+   await results.last().tap();
+   assert.equal(await tip.count(),0);
+   await results.first().tap();
+   await formRow.locator('.mc-form-club').last().tap();
+  }else{
+   await page.mouse.move(1,1);
+   assert.equal(await tip.count(),0);
+   await results.first().focus();
+   await page.keyboard.press('Tab');
+   assert.equal(await tip.getAttribute('id'),await results.nth(1).getAttribute('aria-describedby'));
+   await page.keyboard.press('Escape');
+  }
+  assert.equal(await tip.count(),0);
   assert.deepEqual(errors,[]);console.log('PASS',profile.width,profile.lang,profile.theme);
   await context.close();
  }
