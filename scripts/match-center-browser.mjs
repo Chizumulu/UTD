@@ -376,6 +376,7 @@ try{
   assert.match(await recap.locator('.md-stat').textContent(),/78/);
   assert.deepEqual(await recap.locator('.mcenter-half-score').allTextContents(),['0 : 0','1 : 0','1 : 0']);
   assert.equal(await recap.locator('.mcenter-pin').count(),1);
+  assert.equal(await page.locator('#matchDetailBody .mcenter-flow .md-progress').count(),1);
   assert.equal(await page.locator('#matchDetailBody .lineup-board .pp-card:not(.pp-card-in)').count(),11);
   assert.ok(await page.evaluate(()=>{
    const b=s=>document.querySelector(s).getBoundingClientRect();
@@ -458,6 +459,41 @@ try{
    await page.keyboard.press('Escape');
   }
   assert.equal(await tip.count(),0);
+  // Open the two completed fixtures directly. The complete series must be readable
+  // without first navigating to Compare or expanding a disclosure.
+  for(const [id,route,opponent,scores] of [
+   ['league','/match/id/utd-2026.ekwendeni-fc.chizumulu-united-fc','에크웬데니',['1 : 0','2 : 0','2 : 1']],
+   ['cup','/cup/mmbelwaCup/match/mmbelwa-r1-14','친테체',['0 : 1','0 : 2','0 : 3','0 : 4','1 : 4']]
+  ]){
+   await page.goto('about:blank');
+   matchUrl.hash=route;
+   await page.goto(matchUrl.href,{waitUntil:'domcontentloaded'});
+   await dismiss(page);
+   const flow=page.locator('#matchDetailBody .mcenter-flow');
+   const record=page.locator('#matchDetailBody .mcenter-record');
+   await flow.waitFor({state:'visible'});
+   await record.waitFor({state:'visible'});
+   assert.deepEqual(await flow.locator('.md-progress').allTextContents(),scores);
+   assert.equal(await flow.locator('.md-scoreline b').textContent(),scores.at(-1));
+   assert.ok(await flow.locator('.md-progress').evaluateAll(nodes=>nodes.every(n=>{
+    const img=n.closest('li').querySelector('.md-face').getBoundingClientRect(),score=n.getBoundingClientRect();
+    return score.left>img.right&&score.top<img.bottom&&img.top<score.bottom;
+   })),'Keep each score alongside its scorer');
+   const series=await page.evaluate(opp=>{
+    const rec=computeH2HHistory().find(r=>r.nameKo.startsWith(opp));
+    return [rec.played,rec.won,rec.drawn,rec.lost];
+   },opponent);
+   const rows=record.locator('.md-history-row');
+   assert.equal(await record.locator('details,summary,[aria-expanded]').count(),0);
+   assert.equal(await rows.count(),series[0]);
+   assert.equal(await record.locator('.md-history-row:visible').count(),series[0]);
+   assert.deepEqual((await record.locator('.md-tally b').allTextContents()).map(Number),series.slice(1));
+   assert.ok((await record.locator('.md-pair b').allTextContents()).includes(scores.at(-1)));
+   for(const section of [flow,record]){
+    assert.ok(await section.evaluate(el=>[el,...el.querySelectorAll('li')].every(n=>n.scrollWidth<=n.clientWidth+1)));
+   }
+   await record.screenshot({path:`${out}/${profile.width}-${profile.lang}-${id}-records.png`,animations:'disabled'});
+  }
   assert.deepEqual(errors,[]);console.log('PASS',profile.width,profile.lang,profile.theme);
   await context.close();
  }
