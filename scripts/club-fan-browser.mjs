@@ -42,6 +42,38 @@ export async function checkClubFan({browser,base,out,width}){
   });
   assert.ok(delayed>0,'Test must exercise delayed analysis styles');
   await p.unroute('**/club-analysis.css*',delayAnalysis);
+
+  // Compare the actual shared surfaces on a cold deep link and across all eight tabs.
+  const headerStyles=()=>p.evaluate(()=>{
+   const root=document.querySelector('#squadView');
+   return ['.cu-tools','.cu-pick','.cu-profile','.team-info-header','#teamInfoQuickStats','.team-motto-banner','#teamInfoTabBar'].map(s=>{
+    const n=root.querySelector(s),c=getComputedStyle(n);
+    return [s,c.display,c.backgroundColor,c.backgroundImage,c.borderRadius,c.padding,c.boxShadow,c.color];
+   });
+  });
+  const direct=await headerStyles();
+  await find('#tiOverviewBtn').click();
+  await visible('#tiSection-overview.active');
+  const reference=await headerStyles();
+  assert.equal(await find('#myTeamInfoView .cu-profile').evaluate(n=>getComputedStyle(n).display),'block');
+  assert.deepEqual(direct,reference,'direct analysis header');
+  const totals=await find('#teamInfoQuickStats .ti-stat-value').allInnerTexts();
+  assert.equal(totals.length,6);
+  for(const tab of ['About','Story','Squad','Honors','Results','Predict','Analysis']){
+   await find('#ti'+tab+'Btn').click();
+   await visible('#tiSection-'+tab.toLowerCase()+'.active');
+   assert.deepEqual(await headerStyles(),reference,tab+' header');
+   assert.deepEqual(await find('#teamInfoQuickStats .ti-stat-value').allInnerTexts(),totals);
+  }
+  await shot('analysis-header','#myTeamInfoView .cu-profile');
+  await find('#tiNextTeamBtn').click();
+  await visible('#otherTeamFullView');
+  assert.equal(await find('.cu-pick').isVisible(),false);
+  await visible('#tiSwitchName');
+  await find('#tiPrevTeamBtn').click();
+  await visible('#myTeamInfoView .cu-profile');
+  assert.deepEqual(await headerStyles(),reference,'return to Chizumulu');
+
   await p.goto(new URL('?lang=ko#/cup/faCup2627/r32',base).href,{waitUntil:'domcontentloaded',timeout:45000});
   const draw='[data-cup-panel="r32"] .cup-club-route',bracket='[data-cup-panel="bracket"]';
   for(const id of [10,7])await visible(draw+' [data-r32-game="'+id+'"]');
@@ -60,7 +92,25 @@ export async function checkClubFan({browser,base,out,width}){
   await find(scope).click();
   assert.equal(await find(scope).getAttribute('aria-pressed'),'true');
   const leaders='#teamInfoScorersTab .cu-leaders';
+  // Check every row (including ties and inactive metric panels) against the existing roster.
+  const portraits=find(leaders+' .cu-rank-row');
+  assert.ok(await find(leaders+' .cu-rank-row:not([data-rank="1"])').count()>0);
+  assert.deepEqual(await portraits.evaluateAll(rows=>rows.filter(row=>{
+   const id=row.dataset.recordPlayer, player=squadData.find(p=>String(p.number)===id);
+   const slot=row.querySelector('.cu-rank-photo');
+   return !player||slot?.dataset.number!=='#'+id||
+    (slot.querySelector('img')?.getAttribute('src')||'')!==(player.photoSrc||'');
+  }).map(row=>row.dataset.recordPlayer)),[]);
   await shot('leaders',leaders);
+  const second=find(leaders+' [data-leader="goals"] .cu-rank-row:not([data-rank="1"]) .cu-rank-photo').first();
+  await second.scrollIntoViewIfNeeded();
+  await second.locator('img').evaluate(img=>img.decode());
+  const size=()=>second.evaluate(n=>[n.offsetWidth,n.offsetHeight]);
+  assert.deepEqual(await size(),[38,38]);
+  await second.locator('img').evaluate(img=>{img.src='data:image/png;base64,AAAA';});
+  await second.locator('img').waitFor({state:'detached'});
+  assert.deepEqual(await size(),[38,38]);
+  assert.ok(await second.evaluate(n=>getComputedStyle(n,'::before').content.includes(n.dataset.number)));
   const goals=await p.evaluate(()=>{
    const league=squadPlayerStats[22]?.goals||0,cup=squadPlayerStatsCup[22]?.goals||0;
    const friendly=getSquadPlayerFriendlyStats(squadData.find(p=>p.number===22),false,true).goals||0;

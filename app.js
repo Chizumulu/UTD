@@ -14017,7 +14017,7 @@
     if (TEAM_INFO_TABS.indexOf(tab) === -1) tab = 'overview';
     if (tab !== 'analysis') clearComparisonRequest();
     currentTeamInfoTab = tab;
-    // Other club routes also set the tab to overview. Only skin our visible profile.
+    // Other clubs can set the tab to overview too. Keep the overview body scoped to our club.
     const mine = document.getElementById('myTeamInfoView');
     document.getElementById('squadView')?.classList.toggle('cu-overview',
       tab === 'overview' && !!mine && mine.style.display !== 'none');
@@ -15155,10 +15155,11 @@
         <div class="cu-leader-head ti-card-title"><span>${label} TOP 5</span>${tabs}</div>
         ${!rows.length ? `<p class="club-comp-note">${empty}</p>` : rows.map(({id,player,rank,value}) => {
           const name = escapeHtml(clubText(player.nameKo || player.nameEn, player.nameEn));
-          const portrait = rank === 1 && player.photoSrc ?
+          const portrait = player.photoSrc ?
             `<img alt="" loading="lazy" width="38" height="38" src="${escapeHtml(player.photoSrc)}">` : '';
           return `<button type="button" class="cu-rank-row" data-rank="${rank}" data-record-player="${id}">
-            <span>${rank}</span>${portrait}<span class="cu-rank-name">${name} <small>#${id}</small></span><strong>${value}</strong></button>`;
+            <span>${rank}</span><span class="cu-rank-photo" aria-hidden="true" data-number="#${id}">${portrait}</span>
+            <span class="cu-rank-name">${name} <small>#${id}</small></span><strong>${value}</strong></button>`;
         }).join('')}
         ${scope === 'league' && ['goals','assists'].includes(field) ? fullRecordBtnHtml(field) : ''}
       </section>`;
@@ -24234,7 +24235,10 @@
     const mineEl = document.getElementById('myTeamInfoView');
     const otherEl = document.getElementById('otherTeamFullView');
 
-    if (isMyTeamName(team.nameEn, team.nameKo)) {
+    // The club owns the shared header, independent of the active tab.
+    const isMine = isMyTeamName(team.nameEn, team.nameKo);
+    document.getElementById('squadView')?.classList.toggle('cu-club', isMine);
+    if (isMine) {
       if (mineEl) mineEl.style.display = '';
       if (otherEl) otherEl.style.display = 'none';
       renderTeamInfoView();
