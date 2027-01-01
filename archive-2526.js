@@ -6834,7 +6834,7 @@ ARCHIVE_2526.chizumuluMatches = [
  },
  {
   "md": 12,
-  "date": "2025-09-21",
+  "date": "2025-09-24",
   "ha": "A",
   "venue": "루지 그라운드",
   "opp": "Chipolopolo Boys FC",
@@ -6988,7 +6988,7 @@ ARCHIVE_2526.chizumuluMatches = [
  },
  {
   "md": 20,
-  "date": "2025-12-17",
+  "date": "2025-12-19",
   "ha": "A",
   "venue": "룬다 그라운드",
   "opp": "Chisapa FC",
@@ -7037,7 +7037,7 @@ ARCHIVE_2526.chizumuluMatches = [
  },
  {
   "md": 24,
-  "date": "2025-12-30",
+  "date": "2026-01-13",
   "ha": "H",
   "venue": null,
   "opp": "Euthin Kuseli Veterans FC",
