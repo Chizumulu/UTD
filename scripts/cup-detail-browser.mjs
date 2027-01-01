@@ -101,7 +101,13 @@ try {
         const cupDimensions = width >= 1000 ? await lineupDimensions(modal) : null;
         const panel = modal.locator('.cup-match-lineup .match-detail-right');
         assert.equal(await page.locator('#matchCenterIdentity .fixture-info-score strong').innerText(),await page.evaluate(()=>matchCenterFixture.homeScore+' : '+matchCenterFixture.awayScore));
-        assert.equal(await panel.locator('.mgp-row').count(),4);
+        // The match centre lists both teams in the flow. Count our goals separately from the opponent and subs.
+        const goals = panel.locator('.match-goals-panel .mcenter-ev-goal');
+        assert.equal(await goals.count(),4);
+        assert.deepEqual(await goals.evaluateAll(rows => rows.map(row => [
+          Number.parseInt(row.querySelector('.mcenter-min').textContent,10),
+          Number(row.querySelector('.mcenter-ev-body > [data-player-number]').dataset.playerNumber)
+        ])), [[5,21],[7,99],[35,22],[85,21]]);
         const preserved = await panel.locator('.match-goals-panel').evaluate(element => {
           renderLinkedFixtureSummary(true);
           return element.isConnected && element === document.querySelector('#matchDetailModal .cup-match-lineup .match-detail-right .match-goals-panel');
@@ -148,7 +154,10 @@ try {
         assert.equal(await modal.locator('.mcenter-ev-goal').first().locator('.mcenter-assist').count(),0,'The fifth-minute assist is unconfirmed');
         const substitution = modal.locator('.mcenter-ev-sub');
         assert.equal(await substitution.count(),1);
-        assert.equal(await substitution.locator('.mcenter-min-sub').innerText(),lang === 'ko' ? '후반' : '2nd half');
+        // The half is the group label. The source confirms the half but has no exact substitution minute.
+        const subGroup = modal.locator('.mcenter-group').filter({has:page.locator('.mcenter-ev-sub')});
+        assert.equal(await subGroup.locator('.mcenter-group-lbl').textContent(),lang === 'ko' ? '후반 교체' : '2nd half substitutions');
+        assert.equal(await substitution.locator('.mcenter-min-sub').textContent(),lang === 'ko' ? '시간 미확인' : 'Time unknown');
         assert.match(await substitution.locator('.mcenter-in .mcenter-name').innerText(),lang === 'ko' ? /해리/ : /Harry/i);
         assert.match(await substitution.locator('.mcenter-out .mcenter-name').innerText(),lang === 'ko' ? /다니엘/ : /Daniel/i);
         if (cupDimensions) {

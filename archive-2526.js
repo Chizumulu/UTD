@@ -7959,3 +7959,143 @@ ARCHIVE_2526.clubScorerNamesKo = {
   "Zakaria Mphamba": "자카리아 음팜바",
   "Zikani Kasambala": "지카니 카삼발라",
 };
+
+// 25/26와 26/27의 선수 연결. 지난 시즌 소속과 원문이 함께 일치할 때만 적용한다.
+// [기존 표기, 대표 영문명, 한글명, 26/27 구단, 추가 검색어]. 소속이 달라진 14건과
+// 이명 10명(소속 변경 2명 포함)은 운영자 지정. 개명은 이적으로 계산하지 않는다.
+ARCHIVE_2526.scorerIndex = (function () {
+  const links = {
+    "Lube Masters FC": [
+      [["Kelvin Gondwe"],"Kelvin Gondwe","켈빈 곤드웨","Lube Masters FC"],
+      [["Lema Makamo"],"Lema Makamo","레마 마카모","Lube Masters FC"],
+      [["Amos Kaunda"],"Amos Kaunda","아모스 카운다","Lube Masters FC"],
+      [["Alla Nkhonjera","Allan Nkhonjera"],"Allan Nkhonjera","앨런 은콘제라","Lube Masters FC"],
+    ],
+    "Chibavi Real Stars FC": [
+      [["Henderson Kanyika"],"Henderson Kanyika","헨더슨 칸이카","Chibavi Real Stars FC"],
+      [["Daniel Sibale"],"Daniel Sibale","다니엘 시발레","Chibavi Real Stars FC"],
+      [["Clifford Chisale"],"Clifford Chisale","클리포드 치살레","Chibavi Real Stars FC"],
+      [["Issah Hassan"],"Issah Hassan","이사 하산","Chibavi Real Stars FC"],
+      [["Shaban Adjoy"],"Adjoy Shaban","아조이 샤바니","Chibavi Real Stars FC",["Adjoy Shabani","샤비니","아조이 샤비니"]],
+      [["Overton Ngulube","Overtone Nguluwe"],"Overton Ngulube Mhone","오버턴 은굴루베","Chibavi Real Stars FC"],
+      [["Same Sale"],"Samuel Sale","샘 세일","Chibavi Real Stars FC",["Sam Sale"]],
+      [["Suzgo Nyondo"],"Suzgo Nyondo","수즈고 뇬도","Vision S Academy"],
+      [["Peter Lungu"],"Peter Lungu","피터 룽구","Chibavi Real Stars FC"],
+    ],
+    "Simbowe Stars FC": [
+      [["Mwayi Simkonda"],"Mwayi Simkonda","음와이 심콘다","Mafu Stars FC"],
+      [["Precious Mwanza"],"Precious Mwanza","프레셔스 므완자","Mafu Stars FC"],
+    ],
+    "Raiply FC": [
+      [["Limbani Kamanga"],"Limbani Kamanga","림바니 카망가","Raiply FC"],
+      [["Zakaria Mphamba"],"Zakaria Mphamba","자카리아 음팜바","Raiply FC"],
+      [["Pearson Nyirenda"],"Pearson Nyirenda","피어슨 니렌다","Raiply FC"],
+      [["Blessings Chinyama"],"Blessings Chinyama","블레싱스 친야마","Raiply FC"],
+    ],
+    "M'mbelwa Warriors FC": [
+      [["Massa Yollam"],"Massa Yollam","마사 욜람","M'mbelwa Warriors FC"],
+      [["Levi Silungwe","Levison Sulungwe"],"Levison Silungwe","레비슨 실룽웨","M'mbelwa Warriors FC"],
+      [["Charles Manda"],"Charles Manda","찰스 만다","Chibavi Real Stars FC"],
+      [["Luke Jere"],"Luke Jere","루크 제레","M'mbelwa Warriors FC"],
+    ],
+    "Sporting FC": [
+      [["Austin Ngoma"],"Austin Ngoma","오스틴 응고마","Chibavi Real Stars FC"],
+      [["Nathan Msiska"],"Nathan Msiska","네이단 음시스카","Vision S Academy"],
+      [["Kingsley Mvula"],"Kingsley Mvula","킹슬리 음불라","Chibavi Real Stars FC"],
+      [["Sydney Mhone"],"Sydney Mhone","시드니 모네","Chibavi Real Stars FC"],
+      [["Charles Kamanga"],"Charles Kamanga","찰스 카망가","Lube Masters FC"],
+      [["Thatson Mkandawire"],"Thapson Mkandawire","톰슨 음칸다위레","Chibavi Real Stars FC",["Thompson Mkandawire"]],
+    ],
+    "Chipolopolo Boys FC": [
+      [["Zikani Kasambala"],"Zikani Kasambala","지카니 카삼발라","Chipolopolo Boys FC"],
+      [["Solomon Nkosi"],"Solomon Nkosi","솔로몬 은코시","Euthini Veterans FC"],
+      [["Jolly Mfune"],"Jolly Mfune","졸리 음푸네","Ekwendeni FC"],
+    ],
+    "Ekwaiweni Tafika AS": [
+      [["Norman Ndlovu"],"Norman Ndlovu","노먼 은들로부","Mafu Stars FC"],
+      [["Mphatso Kumwenda"],"Mphatso Kumwenda","음파초 쿰웬다","Ekwendeni FC"],
+      [["Herbert Chirambo"],"Herbert Chirambo","허버트 치람보","Mafu Stars FC"],
+    ],
+    "Chihame All Stars": [
+      [["Desire Ngozo"],"Desire Enosi","디자이어 에노시","Chizumulu United FC",["Desire E Ngozo","Desire Enosi Ngozo","디자이어 에노지","디자이어 응고조"]],
+      [["Ackim Gomile"],"Ackim Gomire","아킴 고미레","Chihame All Stars FC"],
+      [["Elia Munthali"],"Elia Munthali","엘리아 문탈리","Chihame All Stars FC"],
+    ],
+    "Euthin Kuseli Veterans FC": [
+      [["Elias Botoman"],"Elias Bottoman","엘리아스 보토만","Euthini Veterans FC"],
+      [["Jack Gama"],"Jack Gama","잭 가마","Euthini Veterans FC"],
+    ],
+    "Ekwendeni Hardnockers FC": [
+      [["Taimon Gomeka"],"Taimon Gomeka","타이몬 고메카","Lube Masters FC"],
+    ],
+    "Ekwendeni United FC": [
+      [["Watopa Nyirenda","Watipaso Nyirenda"],"Watipa Nyirenda","와티파 니렌다","Ekwendeni FC"],
+      [["Frank Mwale"],"Frank Mwale","프랭크 므왈레","Lube Masters FC"],
+    ],
+  };
+  const names = ARCHIVE_2526.clubScorerNamesKo;
+  const teams = new Map(), players = [], byCurrent = new Map();
+  for (const { team } of ARCHIVE_2526.weeks.at(-1).rows) {
+    const identities = new Map();
+    for (const [originals, name, ko, current, aliases = []] of links[team] || []) {
+      const transfer = (ARCHIVE_ALIAS_MAP[team] || team) !== current;
+      const identity = { name, ko, current, transfer, originals, aliases };
+      for (const original of originals) identities.set(original, identity);
+    }
+    const matches = archiveClubMatches(team);
+    const roster = new Map();
+    for (const m of matches) {
+      if (m.status || m.forfeit) continue;
+      for (const goal of m.scorers || []) {
+        if (!goal.n || goal.ownGoal) continue;
+        const original = goal.n;
+        const link = identities.get(original);
+        const name = link?.name || original;
+        if (link) goal.n = name;
+        let row = roster.get(name);
+        if (!row) {
+          row = { id: players.length, team, name, ko: link?.ko || names[name] || name,
+            link, goals: 0, history: [], sources: new Map() };
+          players.push(row);
+          roster.set(name, row);
+          if (link) byCurrent.set(link.current + '|' + name.toUpperCase(), row);
+        }
+        row.goals++;
+        row.sources.set(original, (row.sources.get(original) || 0) + 1);
+        let game = row.history.at(-1);
+        if (game?.date !== m.date) {
+          game = { date: m.date, opp: m.opp, ha: m.ha, us: m.us, them: m.them, goals: 0, times: [] };
+          row.history.push(game);
+        }
+        game.goals++;
+        if (goal.m && goal.m !== "0'") game.times.push(goal.m);
+      }
+    }
+    teams.set(team, { matches, roster });
+  }
+  return { teams, players, byCurrent };
+
+  // 경기마다 한 번만 저장된 점수와 홈·원정을 선택한 구단 기준으로 표시한다.
+  function archiveClubMatches(arch) {
+    const chizumulu = 'Chizumulu United FC';
+    const { chizumuluMatches = [], otherClubMatches = [] } = ARCHIVE_2526;
+    if (arch === chizumulu) return chizumuluMatches;
+    if (!otherClubMatches.length) return [];
+
+    const matches = [];
+    function add(date, ha, opp, us, them, status) {
+      const res = us > them ? 'W' : us < them ? 'L' : 'D';
+      const scorers = status ? [] : (ARCHIVE_2526.clubGoals?.[arch]?.[date] || []).map(g => ({ ...g }));
+      matches.push({ date, ha, opp, us, them, res, status, scorers, forfeit: status === 'forfeit' });
+    }
+    for (const [date, home, away, hg, ag, status] of otherClubMatches) {
+      if (arch === home) add(date, 'H', away, hg, ag, status);
+      if (arch === away) add(date, 'A', home, ag, hg, status);
+    }
+    for (const m of chizumuluMatches) {
+      if (m.opp !== arch) continue;
+      add(m.date, m.ha === 'H' ? 'A' : 'H', chizumulu, m.them, m.us, m.forfeit ? 'forfeit' : undefined);
+    }
+    return matches.sort((a, b) => a.date.localeCompare(b.date));
+  }
+})();

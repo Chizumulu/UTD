@@ -20,6 +20,69 @@ console.log('Smoke scope: '+plan.mode+' '+(plan.reason||'')+'; worker '+(shardIn
 const errors=[];
 const sameSite=url=>{try{return new URL(url).origin===base.origin}catch{return false}};
 // Check both responsive archive views against the published standings, including both sides of a fixture.
+async function checkArchiveScorerSeasons(page) {
+ const pane=page.locator('#archiveScorersPane');
+ const rows=pane.locator('tbody tr'), search=pane.locator('input');
+ const scores=await rows.evaluateAll(rs=>rs.map(r=>[Number(r.cells[0].textContent),Number(r.cells[3].textContent)]));
+ assert.equal(scores.length,189);
+ assert.equal(scores.reduce((sum,[,g])=>sum+g,0),446);
+ assert.ok(scores.every(([rank,g],i)=>rank===scores.findIndex(([,v])=>v===g)+1&&(!i||g<=scores[i-1][1])));
+ assert.ok(await pane.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'archive scoring table fits');
+ assert.equal(await pane.locator('select option').count(),17);
+ for(const [key,n] of [['alias',10],['transfer',16]]) {
+  const btn='[data-scorer-filter="'+key+'"]';
+  await clickPastNewsNotice(page,btn);
+  assert.equal(await rows.count(),n);
+  await clickPastNewsNotice(page,btn);
+ }
+ await search.fill('Shaban Adjoy');
+ assert.equal(await rows.count(),1);
+ assert.equal(await rows.locator('.pts').textContent(),'2');
+ const open=async(name,total)=>{
+  await search.fill(name);
+  assert.equal(await rows.count(),1);
+  await clickPastNewsNotice(page,'#archiveScorersPane .as-player');
+  await visible(page,'#scorerSeasons');
+  assert.equal(await page.locator('#scorerSeasons [aria-pressed=true]').textContent(),'25/26');
+  assert.equal(await page.locator('#playerModalTotalGoals').textContent(),total);
+ };
+ const switchTo=async season=>clickPastNewsNotice(page,'#scorerSeasons [data-scorer-season="'+season+'"]');
+ const close=async()=>{
+  await clickPastNewsNotice(page,'#playerModal .close-btn');
+  await page.locator('#playerModal').waitFor({state:'hidden'});
+ };
+ await open('Norman Ndlovu','6');
+ const oldTeam=await page.locator('#playerModalTeam').textContent();
+ assert.ok(oldTeam);
+ assert.equal(await page.locator('#playerTimeline .timeline-row').count(),6);
+ assert.ok(await page.locator('#playerTimeline .timeline-round-label').evaluateAll(labels=>labels.every(el=>{
+  const range=document.createRange();
+  range.selectNodeContents(el);
+  return range.getClientRects().length===1 && el.getBoundingClientRect().width<=el.parentElement.clientWidth+1;
+ })), 'archive dates fit on one line');
+ assert.match(await page.locator('#scorerSeasonNote').textContent(),/→/);
+ await switchTo('26/27');
+ const current=await page.evaluate(()=>topScorersData.find(p=>p.key==='NORMAN NDLOVU'&&p.teamEn==='Mafu Stars FC').goals);
+ assert.equal(await page.locator('#playerModalTotalGoals').textContent(),String(current));
+ assert.notEqual(await page.locator('#playerModalTeam').textContent(),oldTeam);
+ assert.equal(await page.locator('#playerTimeline .timeline-row').count(),Number(await page.locator('#playerModalMatches').textContent()));
+ await close();
+ await page.evaluate(()=>openPlayerModal('NORMAN NDLOVU'));
+ await visible(page,'#scorerSeasons');
+ assert.equal(await page.locator('#scorerSeasons [aria-pressed=true]').textContent(),'26/27');
+ await switchTo('25/26');
+ assert.equal(await page.locator('#playerModalTeam').textContent(),oldTeam);
+ assert.equal(await page.locator('#playerModalTotalGoals').textContent(),'6');
+ await close();
+ await open('Bright Songa','20');
+ await switchTo('26/27');
+ assert.equal(await page.locator('#playerModalTotalGoals').textContent(),'—');
+ assert.equal(await page.locator('#playerModalMatches').textContent(),'—');
+ await visible(page,'#playerTimeline .timeline-empty');
+ await close();
+ await search.fill('');
+}
+
 async function checkArchiveClubResults(page) {
  const clubs=await page.evaluate(()=>{
   const data=ARCHIVE_2526;
@@ -218,7 +281,8 @@ async function checkDesktopMenu(page,selected,theme){
  // Match a fresh desktop home load, including when returning from another view.
  assert.deepEqual(radii,['6px','5px'],'season and cup corners on '+selected);
  assert.equal(settingsSize,'10.5px','sidebar settings on '+selected);
- assert.equal(menu.length,archive?3:12);
+ assert.equal(menu.length,archive?4:12);
+ if(archive)assert.deepEqual(menu.map(btn=>btn.id),['archiveNavMain','archiveNavWeekly','archiveNavClubs','archiveNavScorers']);
  assert.ok(menu.every(row=>row.visible&&row.fits&&row.radius==='12px'),JSON.stringify(menu));
  assert.equal(new Set(menu.map(row=>row.color)).size,archive?1:4,'icon palette for '+selected);
  assert.ok(menu.every(row=>row.size===(['viewRankBtn','viewLeagueInfoBtn','archiveNavMain'].includes(row.id)?18:22)));
@@ -686,7 +750,7 @@ try{
      await visible(archive,'#archiveWeeklyPane');
      await analyticsScreen(archive,'archive');
      if(!mobile)await checkDesktopMenu(archive,'archiveNavWeekly');
-     const archiveNav=tab=>mobile?'#mTabbar [data-archive-tab="'+tab+'"]':({main:'#archiveNavMain',weekly:'#archiveNavWeekly',clubs:'#archiveNavClubs'})[tab];
+     const archiveNav=tab=>mobile?'#mTabbar [data-archive-tab="'+tab+'"]':({main:'#archiveNavMain',weekly:'#archiveNavWeekly',clubs:'#archiveNavClubs',scorers:'#archiveNavScorers'})[tab];
      if(mobile){
       assert.equal(await archive.locator('#archiveNavClubs').isVisible(),false,'legacy mobile archive menu must stay hidden');
       assert.equal(await archive.locator('.ue-news').isVisible(),true,'archive must retain Chiteko News');
@@ -702,6 +766,11 @@ try{
      await visible(archive,'#archiveWeeklyPane');
      await archive.goForward();
      await visible(archive,'#archiveClubsPane');
+     await clickPastNewsNotice(archive,archiveNav('scorers'));
+     await visible(archive,'#archiveScorersPane');
+     await archive.waitForFunction(()=>location.hash.includes('archive/scorers'));
+     if(!mobile)await checkDesktopMenu(archive,'archiveNavScorers');
+     await checkArchiveScorerSeasons(archive);
      await clickPastNewsNotice(archive,archiveNav('main'));
      await visible(archive,'#archiveMainPane');
      if(!mobile)await checkDesktopMenu(archive,'archiveNavMain');
