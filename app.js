@@ -18563,12 +18563,21 @@
     if (arch !== 'Chizumulu United FC' || !ms || !ms.length) return '';
     const lbl = (ko, en) => `<span class="lbl" data-en="${en}" data-ko="${ko}">${isKorean ? ko : en}</span>`;
     const tally = new Map();
-    ms.forEach(m => (m.scorers || []).forEach(g => { if (g.n) tally.set(g.n, (tally.get(g.n) || 0) + 1); }));
+    let awarded = 0;
+    for (const match of ms) {
+      if (match.forfeit) {
+        awarded += match.us;
+        continue;
+      }
+      for (const goal of match.scorers || []) {
+        if (goal.n) tally.set(goal.n, (tally.get(goal.n) || 0) + 1);
+      }
+    }
     const list = Array.from(tally, ([n, goals]) => ({ n, goals })).sort((a, b) => b.goals - a.goals || a.n.localeCompare(b.n, 'ko'));
     if (!list.length) return '';
     const named = list.reduce((s, x) => s + x.goals, 0);
     const total = ms.reduce((s, m) => s + m.us, 0);
-    const rest = total - named;
+    const unknown = total - named - awarded;
     const top = list[0].goals;
     let prevGoals = null, prevRank = 0;
     const rowsHtml = list.map((x, i) => {
@@ -18582,8 +18591,8 @@
         <b class="archive-scorer-goals">${x.goals}</b>
       </li>`;
     }).join('');
-    const note = rest > 0
-      ? `<div class="archive-scorer-note">${lbl(`득점자가 기록된 ${named}골 기준 · 몰수승·득점자 미확인 ${rest}골 제외 (팀 총 ${total}골)`, `Based on ${named} goals with a recorded scorer · ${rest} goals (forfeit wins / unknown scorer) excluded (team total ${total})`)}</div>`
+    const note = awarded || unknown
+      ? `<div class="archive-scorer-note">${lbl(`팀 ${total}골 · 개인 득점 ${named}골 · 몰수승 인정 ${awarded}골 · 득점자 미확인 ${unknown}골`, `Team goals ${total} · Credited to players ${named} · Awarded by forfeit ${awarded} · Unknown scorer ${unknown}`)}</div>`
       : '';
     return `
       <details class="team-points-trend-details ti-section archive-scorers-section" open>
