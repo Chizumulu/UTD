@@ -3615,6 +3615,67 @@ try{
    assert.deepEqual(faults,[]);
   }finally{await ctx.close()}
  });
+ for(const [width,lang,theme] of [[320,'ko','dark'],[390,'ko','light'],[820,'ny','dark'],[1120,'en','dark'],[1440,'ko','light']]){
+  await run('Team compare records '+width+' '+lang+' '+theme,async()=>{
+   const ctx=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce',serviceWorkers:'block',colorScheme:theme});
+   try{
+    await blockAnalytics(ctx);
+    const p=await ctx.newPage();
+    await p.addInitScript(t=>{
+     localStorage.setItem('nrfa-theme',t);
+     localStorage.setItem('nrfa-disclaimer-hide-until',String(Date.now()+86400000));
+    },theme);
+    await p.goto(new URL('?lang='+lang+'#/compare/chizumulu-united-fc/euthini-veterans-fc',base).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await dismiss(p);
+    await visible(p,'#teamCompareBody .tc-recent .ux-duel');
+    await p.evaluate(()=>document.fonts.ready);
+    const body=p.locator('#teamCompareBody');
+    const names=await body.locator('.tc-head-card .mc-team-name').allTextContents();
+    assert.equal(names.length,2);
+    assert.equal(await body.locator('.tc-season .ux-duel').count(),10);
+    assert.equal(await body.locator('.tc-recent .ux-duel').count(),3);
+    assert.equal(await body.locator('.tc-ha-grid .ux-duel').count(),12);
+    assert.equal(await body.locator('.ux-side i,.ux-duel i,.mc-record-wdl-bar').count(),0);
+    const layout=await body.evaluate(el=>{
+     const all=(root,s)=>[...root.querySelectorAll(s)];
+     const center=n=>{const r=n.getBoundingClientRect();return r.left+r.width/2};
+     const errors=[];
+     for(const box of all(el,'.tc-block')){
+      const heads=all(box,'.tc-columns [role=columnheader]');
+      if(heads.length!==3||all(box,'.tc-club img').length!==2)errors.push('headers');
+      for(const row of all(box,'.ux-duel')){
+       if(row.children.length!==3||row.offsetHeight<=25||[...row.children].some((n,i)=>Math.abs(center(n)-center(heads[i]))>1))errors.push(row.innerText);
+      }
+     }
+     for(const n of all(el,'.tc-block,.tc-columns,.ux-duel,.ux-duel>span,.tc-form-head,.mc-form-side,.mc-form-item,.tc-card-title')){
+      if(n.scrollWidth>n.clientWidth+2)errors.push(n.className+' overflow '+n.innerText);
+     }
+     const ga=all(el,'.tc-season .ux-duel')[4];
+     const [a,b]=all(ga,'.tc-value').map(n=>Number(n.textContent));
+     if(ga.firstElementChild.classList.contains('ux-best')!==(a<b)||ga.lastElementChild.classList.contains('ux-best')!==(b<a))errors.push('conceded');
+     const groups=all(el,'.tc-form-col');
+     if(groups.length!==2||groups[0].getBoundingClientRect().bottom>groups[1].getBoundingClientRect().top+1)errors.push('team rows');
+     for(const [i,g] of groups.entries()){
+      const dots=all(g,'.mc-form-dot');
+      if(dots.length!==5||dots.some(n=>n.offsetWidth<28||Math.abs(n.getBoundingClientRect().top-dots[0].getBoundingClientRect().top)>1))errors.push('form layout');
+      const wdl=['w','d','l'].map(k=>all(g,'.mc-form-'+k).length);
+      const counts=g.querySelector('.tc-form-head b').textContent.match(/\d+/g).map(Number);
+      const points=Number(all(el,'.tc-recent .ux-duel')[0].querySelectorAll('.tc-value')[i].textContent);
+      if(wdl.some((n,j)=>n!==counts[j])||3*wdl[0]+wdl[1]!==points)errors.push('form totals');
+      for(const n of all(g,'.mc-form-item')){
+       if(!n.querySelector('.tc-form-competition').innerText.trim()||Boolean(n.querySelector('.tc-form-status').textContent)!==n.classList.contains('is-forfeit'))errors.push('competition / forfeit');
+      }
+     }
+     return errors;
+    });
+    assert.deepEqual(layout,[]);
+    for(const part of ['season','recent'])await body.locator('.tc-'+part).screenshot({path:join(out,'compare-'+width+'-'+lang+'-'+part+'.png'),animations:'disabled'});
+    await p.locator('#tcSwapBtn').click();
+    const swapped=await body.locator('.tc-season .tc-club').evaluateAll(els=>els.map(e=>e.title));
+    assert.deepEqual(swapped,names.reverse());
+   }finally{await ctx.close()}
+  });
+ }
  if(base.hostname==='127.0.0.1')await run('head-to-head actual UI: Mafu, all opponents, and 105 league pairs',async()=>{
   const summary=[];
   const mine='Chizumulu United FC',mafu='Mafu Stars FC';
@@ -3703,7 +3764,9 @@ try{
      assert.ok(row.centered&&row.aligned&&row.fits,label+' result row alignment '+JSON.stringify(row));
      for(const img of row.crests)assert.deepEqual(img,{width:crestSize,height:crestSize,fit:'contain'},label+' history crest');
     }
-    assert.ok(await card.locator('.mc-record-wdl-bar').isVisible(),'missing head-to-head bar');
+    assert.equal(await card.locator('.mc-record-wdl-bar').count(),0,'team comparison uses numeric W/D/L totals');
+    assert.ok(await card.locator('.mc-record-basis').isVisible(),'missing W/D/L perspective');
+    for(const result of ['w','d','l'])assert.ok(await card.locator('.mc-prior-wdl-'+result+' b').isVisible(),'missing '+result+' total');
     await card.screenshot({path:join(out,'h2h-chipolopolo-'+label+'.png'),animations:'disabled'});
     await p.locator('#tcSelectB').selectOption(mafu);
     // Exercise the actual rendered list and totals for every tracked opponent

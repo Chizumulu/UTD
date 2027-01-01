@@ -12307,30 +12307,32 @@
 .tc-head-card .mc-team-name {
   font-size: var(--fs-md);
 }
-/* 카드 안에서는 첫 행도 다른 행과 같은 글자 크기로 맞춥니다(모달에서는 '승점'만 크게). */
-.tc-block {
-  margin-bottom: 0;
-}
-.tc-card .mc-stat-row:first-child .mc-stat-val:first-child,
-.tc-card .mc-stat-row:first-child .mc-stat-val:last-child {
-  font-size: var(--fs-sm);
-}
-.tc-form-row {
-  margin-bottom: 14px;
-}
+.tc-block { container: tc-stats / inline-size; }
+.tc-form-row { margin-bottom: 10px; }
 .tc-form-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  border-top: 1px solid var(--ux-rule);
+  padding: 12px 0 4px;
   min-width: 0;
 }
+.tc-form-col + .tc-form-col { margin-top: 8px; }
+.tc-form-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  margin-bottom: 10px;
+}
+#teamCompareBody .tc-form-head .tc-club { font-size: 16px; }
+#teamCompareBody .tc-form-head .tc-club img { width: 25px; height: 25px; }
+.tc-form-head b { margin-left: auto; font-size: 15px; white-space: nowrap; }
+.tc-streak:empty { display: none; }
 .tc-streak {
-  min-height: 15px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--color-text-muted);
-  text-align: center;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  padding: 3px 7px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
 }
 .tc-streak-win { color: var(--color-teal-dark); }
 .tc-streak-loss { color: var(--color-red-text, var(--color-red)); }
@@ -23312,34 +23314,49 @@ button.match-status:focus-visible {
 }
 
 
-/* Team comparison: reserve both label lines even for non-forfeit matches. */
-.tc-form-row { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+/* Each club gets one chronological row. Reserve a status line only if there is a forfeit. */
 .tc-form-row .mc-form-side {
   display: grid;
-  grid-template-columns: repeat(5,minmax(0,1fr));
-  width: 100%;
-  max-width: 150px;
-  gap: 3px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
   align-items: start;
 }
-.tc-form-row .mc-form-item {
-  display: grid;
-  grid-template-rows: 22px 12px 12px;
-  justify-items: center;
-  align-items: center;
-  gap: 2px;
+.tc-form-row .mc-form-item { gap: 5px; }
+.tc-form-row .mc-form-dot {
+  width: 31px;
+  height: 31px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
 }
-.tc-form-row .mc-form-comp { line-height: 12px; min-height: 12px; font-weight: 400; }
-.tc-form-row .tc-form-status { font-weight: 700; }
-.tc-form-row .mc-form-empty { grid-column: 1 / -1; text-align: center; min-height: 50px; }
-@media (max-width: 600px) {
-  .tc-form-row .mc-form-side { gap: 1px; }
-  .tc-form-row .mc-form-comp { font-size: 9px; }
+.tc-form-row .mc-form-w { background: #087976; }
+.tc-form-row .mc-form-d { background: #606c7f; }
+.tc-form-row .mc-form-item.is-forfeit .mc-form-dot {
+  box-shadow: 0 0 0 1.5px var(--ux-surface), 0 0 0 3px #cf9736;
+}
+.tc-form-row .mc-form-item .mc-form-comp {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ux-ink);
+  line-height: 1.3;
+}
+.tc-form-row .mc-form-item .tc-form-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: #805008;
+  background: #fff1d7;
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+.tc-form-row .tc-form-status:empty { display: none; }
+.tc-form-row .mc-form-empty { grid-column: 1 / -1; text-align: center; }
+@container tc-stats (max-width: 335px) {
+  #teamCompareBody .tc-columns .tc-club { flex-direction: column; font-size: 13px; }
+  #teamCompareBody .ux-duel { font-size: 13px; }
+  #teamCompareBody .ux-duel .tc-value { font-size: 16px; }
 }
 @media (max-width: 360px) {
-  .tc-form-row .mc-form-dot { width: 18px; height: 18px; }
-  .tc-form-row .mc-form-item { grid-template-rows: 18px 12px 12px; }
-  .tc-form-row .mc-form-comp { font-size: 8px; }
+  .tc-form-row .mc-form-item .mc-form-comp { font-size: 12px; }
 }
 
 
