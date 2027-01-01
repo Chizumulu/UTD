@@ -65,25 +65,52 @@ async function withoutPublicNews(p){
     await route.fulfill({response:res,body:html});
    });
 }
+// Unrelated UI cases must behave like a visitor dismissing a late news notice,
+// even when the notice arrives between two ordinary locator actions. The
+// dedicated notification-order case does not call dismiss or install this.
+const lateNewsHandlers=new WeakSet();
+const lateNewsNoticeSelector='dialog.ctn-dialog[open]:has(.ctn-snooze)';
+async function installLateNewsHandler(page){
+ if(lateNewsHandlers.has(page))return;
+ const notice=page.locator(lateNewsNoticeSelector);
+ await page.addLocatorHandler(notice,async()=>{
+  console.log('Dismiss late Chiteko notice before UI action');
+  await notice.locator('.ctn-snooze').first().click({timeout:5000});
+ });
+ lateNewsHandlers.add(page);
+}
 async function dismiss(page){
+ if(lateNewsHandlers.has(page)){
+  await page.removeLocatorHandler(page.locator(lateNewsNoticeSelector));
+  lateNewsHandlers.delete(page);
+ }
  for(let i=0;i<4;i++){
   for(const [modal,button] of [['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close']]){
    if(await page.locator(modal).isVisible())await page.locator(modal+' '+button).click({timeout:5000});
   }
   await page.waitForTimeout(250);
  }
+ await installLateNewsHandler(page);
 }
-// Unrelated UI checks must tolerate a late asynchronous news notice.
 async function actPastNewsNotice(page,action){
- for(let attempt=0;attempt<3;attempt++){
-  const notice=page.locator('dialog.ctn-dialog[open]');
-  if(await notice.isVisible())await notice.locator('.ctn-snooze').first().click({timeout:5000});
-  try{await action();return;}
-  catch(error){if(attempt===2||!await notice.isVisible())throw error;}
- }
+ await installLateNewsHandler(page);
+ await action();
 }
 async function clickPastNewsNotice(page,selector){
  await actPastNewsNotice(page,()=>page.locator(selector).click({timeout:5000}));
+}
+async function showLateNewsNoticeFixture(page){
+ // A locator wait itself can invoke the handler. Inspect the actual modal
+ // state without actionability checks so the next ordinary UI action tests it.
+ const noticeOpen=()=>page.evaluate(()=>!!document.querySelector('dialog.ctn-dialog[open]:has(.ctn-snooze)')?.getClientRects().length);
+ if(!await noticeOpen()){
+  await page.evaluate(async()=>{
+   const {createChitekoNewsPopup}=await import('./chiteko-news-popup.js');
+   const popup=createChitekoNewsPopup({onSnooze:()=>{},preview:true});
+   if(!await popup.open())throw Error('Could not open the late news notice fixture');
+  });
+ }
+ assert.ok(await noticeOpen(),'late news notice must be visible before the action');
 }
 async function layout(page,mobile){
  const m=await page.evaluate(()=>{
@@ -1397,16 +1424,7 @@ try{
    await p.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});await filled(p,'#mainMiniTableBody');await dismiss(p);
    await p.evaluate(()=>showView('leagueRank'));await p.waitForFunction(()=>JSON.parse(localStorage.getItem('utd:personal-experience:v1')||'{}')['feature:standings']?.count>0);
    // Reproduce the late-news-notice race on the local Pages artifact.
-   if(base.hostname==='127.0.0.1'){
-    if(!await p.locator('dialog.ctn-dialog[open]').isVisible()){
-     await p.evaluate(async()=>{
-      const {createChitekoNewsPopup}=await import('./chiteko-news-popup.js');
-      const popup=createChitekoNewsPopup({onSnooze:()=>{},preview:true});
-      if(!await popup.open())throw Error('Could not open the late news notice fixture');
-     });
-    }
-    await visible(p,'dialog.ctn-dialog[open]');
-   }
+   if(base.hostname==='127.0.0.1')await showLateNewsNoticeFixture(p);
    await p.evaluate(()=>openMoreSheet());await visible(p,'#moreSheetModal');await actPastNewsNotice(p,()=>p.locator('.pe-tabs [role=tab]').nth(1).click({timeout:5000}));assert.match(await p.locator('#moreSearchResults').innerText(),/리그 순위|League Standings/);await p.evaluate(()=>closeMoreSheet());
    await p.evaluate(()=>{const t=leagueData.find(t=>isMyTeamName(t.nameEn,t.nameKo));t.won+=1;window.dispatchEvent(new Event('focus'));});
    await p.waitForFunction(()=>JSON.parse(localStorage.getItem('utd:editorial-updates:v1')||'{}').pending?.['standings:our-club']?.read===false);
@@ -2445,6 +2463,8 @@ try{
     await dismiss(p);
     await p.evaluate(()=>{location.hash='#/cup'});
     await visible(p,'#cupTabsWrap');
+    // An ordinary raw locator click must handle a late news notice too.
+    await showLateNewsNoticeFixture(p);
     await p.locator('#cupViewContent .cup-chip[onclick*="mmbelwaCup"]').click();
     await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
     const root=p.locator('#cupViewContent');
@@ -3492,8 +3512,8 @@ try{
    assert.equal(requests,2);
    const list=p.locator('#matchDetailBody [data-lineup-mode="list"]');
    if(await list.count()){
-    await list.click();
-    await p.locator('#matchDetailBody [data-lineup-mode="pitch"]').click();
+    await actPastNewsNotice(p,()=>list.click({timeout:5000}));
+    await clickPastNewsNotice(p,'#matchDetailBody [data-lineup-mode="pitch"]');
    }
    await p.evaluate(()=>closeMatchDetail());
    await p.evaluate(k=>openMatchDetail(k,roundKeyPos(k)),key);
@@ -3951,15 +3971,17 @@ try{
     try { await visible(p,'#matchDetailModal .match-detail-left'); } catch(error) { console.log('Friendly modal DOM: '+await p.locator('#matchDetailBody').innerHTML().then(s=>s.slice(0,1400))); throw error; }
     const modal=p.locator('#matchDetailModal');
     const pitch=modal.locator('[data-lineup-mode="pitch"]');
-    await pitch.click();
+    // Exercise the real late modal after the match details have rendered.
+    if(base.hostname==='127.0.0.1')await showLateNewsNoticeFixture(p);
+    await actPastNewsNotice(p,()=>pitch.click({timeout:5000}));
     assert.equal(await modal.locator('.pp-slot').count(),11);
     assert.match(await modal.locator('#matchDetailTitle').textContent(),/6\s*:\s*1/);
     assert.equal(await modal.locator('.match-goals-panel .mgp-row').count(),6);
     assert.match(await modal.locator('.match-goals-panel').textContent(),/PK/);
     assert.equal(await modal.locator('.linked-fixture-info').count(),0);
-    await modal.locator('[data-lineup-mode="list"]').click();
+    await actPastNewsNotice(p,()=>modal.locator('[data-lineup-mode="list"]').click({timeout:5000}));
     await visible(p,'#matchDetailModal .lineup-cell');
-    await pitch.click();
+    await actPastNewsNotice(p,()=>pitch.click({timeout:5000}));
     assert.equal(await modal.locator('.pp-slot').count(),11);
    }finally{await ctx.close();}
   });
