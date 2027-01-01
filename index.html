@@ -34,12 +34,12 @@
      data.js 버전까지 전부 이 객체 하나에서만 나옵니다 — 다른 곳은 고칠 필요 없습니다. -->
 <script>
   window.ASSET_VERSIONS = {
-    style: '110',
-    data: '040',
-    app: '141',
+    style: '111',
+    data: '041',
+    app: '142',
     chitekoNews: '080',
     report: '004',
-    archive: '202',
+    archive: '203',
     predictWorker: '220',
     pathfinderEngine: '221',
     teamAnalysis: '024',
@@ -2369,6 +2369,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </svg>
       <span class="lbl" data-en="Club Info" data-ko="구단정보">구단정보</span>
     </button>
+    <button type="button" class="view-toggle-btn archive-nav-btn" id="archiveNavScorers" data-en="Top Scorers" data-ko="득점 순위" onclick="setArchiveTab('scorers')">
+      <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none">
+        <g class="nav-standard"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g>
+        <g class="nav-pc-art" display="none" color="var(--pc-menu-blue)" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.9"/><path d="m12 7.5 4.4 3.3-1.7 5.1H9.3l-1.7-5.1zM9 2.6l3 2.1 3-2.1M2 11l3-2.6-.4-3.1m17.4 5.8-3-2.7.4-3.1M5 19l.7-3.5 3.3 5.8M19 19l-.7-3.5-3.3 5.8" fill="currentColor"/><path stroke="currentColor" stroke-width="1.4" d="M12 4v4m-7 .4 3 2.4m11-2.4-3 2.4M7.3 19l2.2-3.3m7.2 3.3-2.2-3.3"/></g>
+      </svg>
+      <span class="lbl" data-en="Top Scorers" data-ko="득점 순위">득점 순위</span>
+    </button>
     <button class="view-toggle-btn active" id="viewRankBtn" data-en="Main" data-ko="메인" onclick="showView('rank')">
       <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none">
         <g class="nav-standard"><path d="M4 11L12 4L20 11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9.5V19C6 19.552 6.448 20 7 20H17C17.552 20 18 19.552 18 19V9.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></g>
@@ -2654,6 +2661,30 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
   </div>
   </div>
+  <section id="archiveScorersPane" aria-labelledby="archiveScorersTitle" style="display:none">
+    <div class="as-heading">
+      <h2 id="archiveScorersTitle"></h2>
+      <div class="as-count"></div>
+    </div>
+    <div class="as-tools">
+      <input type="search" autocomplete="off">
+      <select></select>
+      <button type="button" data-scorer-filter="alias" aria-pressed="false"></button>
+      <button type="button" data-scorer-filter="transfer" aria-pressed="false"></button>
+    </div>
+    <div class="as-card">
+      <table aria-labelledby="archiveScorersTitle">
+        <thead><tr>
+          <th scope="col" class="lbl" data-en="RANK" data-ko="순위">순위</th>
+          <th scope="col" class="lbl" data-en="PLAYER" data-ko="선수">선수</th>
+          <th scope="col" class="lbl" data-en="TEAM" data-ko="소속팀">소속팀</th>
+          <th scope="col" class="lbl" data-en="GOALS" data-ko="득점">득점</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="as-empty" hidden></p>
+    </div>
+  </section>
   <div id="archiveClubsPane" style="display:none">
     <div class="ti-team-switcher">
       <button type="button" class="ti-switch-arrow" id="archiveClubPrevBtn" onclick="stepArchiveClub(-1)" aria-label="Previous team">
@@ -3721,6 +3752,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
     <div class="modal-body player-modal-body">
       <div class="uf-follow-host" id="utdFanScorer"></div>
+      <div id="scorerSeasons" role="group" hidden>
+        <button type="button" data-scorer-season="25/26">25/26</button>
+        <button type="button" data-scorer-season="26/27">26/27</button>
+      </div>
+      <p id="scorerSeasonNote" role="status" hidden></p>
       <div class="player-modal-summary">
         <div class="player-modal-stat">
           <span class="player-modal-stat-num" id="playerModalTotalGoals"></span>
@@ -4008,6 +4044,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <button type="button" class="m-tab" data-archive-tab="clubs" onclick="setArchiveTab('clubs')">
       <svg class="m-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20c1.3-4 4-6 7.5-6s6.2 2 7.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       <span class="m-tab-lbl lbl" data-ko="구단정보" data-en="Clubs">구단정보</span>
+    </button>
+    <button type="button" class="m-tab" data-archive-tab="scorers" onclick="setArchiveTab('scorers')">
+      <svg class="m-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m12 7 4.8 3.5-1.9 5.6H9l-1.8-5.6zM12 7V3m4.8 7.5 4.3-1.3m-6.2 6.9 2.7 3.5M9 16.1l-2.6 3.5m.8-9.1L3 9.2"/></svg>
+      <span class="m-tab-lbl lbl" data-ko="득점 순위" data-en="Goals">득점 순위</span>
     </button>
     <button type="button" class="m-tab" data-view="more" onclick="openMoreSheet()" aria-haspopup="dialog">
       <svg class="m-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="5.5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor"/></svg>

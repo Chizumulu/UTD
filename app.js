@@ -221,6 +221,7 @@
   }
   let statBoardExpanded = false;
   let currentPlayerModalKey = null;
+  let scorerModalState = null;
   let currentSquadPlayerModalNumber = null;
   // 선수 모달의 시즌 그래프에서 경기 상세로 넘어갔을 때, 경기 상세를 닫으면 그 선수 모달로 돌아오기 위한 메모
   let returnToPlayerAfterMatch = null;
@@ -18078,7 +18079,11 @@
     document.body.classList.toggle('season-archive', archiveMode);
     if (archiveMode && typeof setCupMode === 'function') setCupMode(false);
   }
-  let archiveTab = 'main';            // 'main' | 'weekly' | 'clubs'
+  let archiveTab = 'main';
+  const archivePanes = {main:'archiveMainPane',weekly:'archiveWeeklyPane',clubs:'archiveClubsPane',scorers:'archiveScorersPane'};
+  function validArchiveTab(tab) {
+    return Object.hasOwn(archivePanes,tab) ? tab : 'main';
+  }
   let archiveClubTeam = null;         // 구단정보 탭에서 보고 있는 팀 (25/26 아카이브 기준 이름)
   let archiveReturnToTeamInfo = false; // 구단 정보 화면의 "직전시즌 기록 보기"로 들어온 경우, 나갈 때 그 화면으로 복귀
 
@@ -18086,7 +18091,7 @@
     const weeks = archiveWeeks();
     return weeks.length ? weeks[weeks.length - 1].rows : [];
   }
-  // opts: { tab: 'weekly'|'clubs', team: 25/26 팀명, fromTeamInfo: boolean }
+  // opts: { tab: 'weekly'|'clubs'|'scorers', team: 25/26 팀명, fromTeamInfo: boolean }
   function openSeasonArchive(opts) {
     if (currentView === 'match') dismissLinkedFixtureForNavigation();
     const request = ++archiveEntryRequest;
@@ -18112,7 +18117,7 @@
     archiveClubTeam = (o.team && rows.some(r => r.team === o.team)) ? o.team : (rows[0] && rows[0].team) || null;
     setArchiveMode(true);
     renderArchive();
-    setArchiveTab(o.tab === 'clubs' ? 'clubs' : (o.tab === 'weekly' ? 'weekly' : 'main'));
+    setArchiveTab(validArchiveTab(o.tab));
     playViewEnterAnimation(document.getElementById('archiveView'));
     window.scrollTo(0, 0);
   }
@@ -18123,13 +18128,13 @@
     window.scrollTo(0, 0);
   }
   function setArchiveTab(tab) {
-    archiveTab = (tab === 'clubs' || tab === 'weekly') ? tab : 'main';
-    const panes = { main: 'archiveMainPane', weekly: 'archiveWeeklyPane', clubs: 'archiveClubsPane' };
+    archiveTab = validArchiveTab(tab);
+    const panes = archivePanes;
     Object.keys(panes).forEach(k => {
       const el = document.getElementById(panes[k]);
       if (el) el.style.display = archiveTab === k ? '' : 'none';
     });
-    [['archiveNavMain', 'main'], ['archiveNavWeekly', 'weekly'], ['archiveNavClubs', 'clubs']].forEach(([id, key]) => {
+    [['archiveNavMain', 'main'], ['archiveNavWeekly', 'weekly'], ['archiveNavClubs', 'clubs'], ['archiveNavScorers', 'scorers']].forEach(([id, key]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
       btn.classList.toggle('active', archiveTab === key);
@@ -18138,6 +18143,7 @@
     if (heroEl) heroEl.style.display = archiveTab === 'main' ? '' : 'none';
     if (archiveTab === 'main') renderArchiveMain();
     if (archiveTab === 'clubs') renderArchiveClubs();
+    if (archiveTab === 'scorers') renderArchiveScorers();
     refreshScrollFadeHints();
     if (archiveTab !== 'clubs') window.scrollTo(0, 0);
   }
@@ -18165,6 +18171,32 @@
     if (next !== cur) setArchiveWeek(next);
   }
   // ===== 25/26 '메인' 탭 (26/27 메인 화면의 구성: 요약 바 → 하이라이트 → 간략 순위표 → 우승 경쟁) =====
+  const ARCHIVE_LOGO_SRC = {
+    'Embangweni United FC': './엠방웨니.png',
+    'Ekwendeni Hardnockers FC': './하드노커즈.png',
+    'Ekwaiweni Tafika AS': './에크와이웨니.png',
+    'Chirambo FC': './치람보.png',
+    'Chisapa FC': './치사파.png',
+    'Sporting FC': './스포르팅.png'
+  };
+  function archiveMappedLogoSrc(arch) {
+    return ARCHIVE_LOGO_SRC[arch] ? encodeURI(ARCHIVE_LOGO_SRC[arch]) : null;
+  }
+  // 작년 득점자(한글명) → 올해 치주물루 명단(squadData/formerSquadData)에서 같은 이름의 선수 찾기 (사진·영문명용)
+  function archivePlayerByKo(nameKo) {
+    if (!nameKo) return null;
+    const pools = [(typeof squadData !== 'undefined' ? squadData : []), (typeof formerSquadData !== 'undefined' ? formerSquadData : [])];
+    for (const pool of pools) {
+      const hit = pool.find(p => p.nameKo === nameKo || (p.aliasesKo || []).includes(nameKo));
+      if (hit) return hit;
+    }
+    return null;
+  }
+  function archivePlayerName(nameKo) {
+    const p = archivePlayerByKo(nameKo);
+    return isKorean ? nameKo : ((p && p.nameEn) || nameKo);
+  }
+
   function goToArchiveTeam(idx) {
     const rows = archiveFinalRows();
     const r = rows[parseInt(idx, 10)];
@@ -18304,17 +18336,6 @@
 
   // ===== 25/26 '구단정보' 탭 (26/27 구단 정보 화면과 같은 디자인) =====
   // 올해 리그에 없어서 leagueData에서 로고를 못 찾는 25/26 팀의 로고 파일 (파일명 그대로 적습니다)
-  const ARCHIVE_LOGO_SRC = {
-    'Embangweni United FC': './엠방웨니.png',
-    'Ekwendeni Hardnockers FC': './하드노커즈.png',
-    'Ekwaiweni Tafika AS': './에크와이웨니.png',
-    'Chirambo FC': './치람보.png',
-    'Chisapa FC': './치사파.png',
-    'Sporting FC': './스포르팅.png'
-  };
-  function archiveMappedLogoSrc(arch) {
-    return ARCHIVE_LOGO_SRC[arch] ? encodeURI(ARCHIVE_LOGO_SRC[arch]) : null;
-  }
   function archiveLogoHtml(arch, imgCls, noimgCls) {
     const current = archiveCurrentTeam(arch);
     if (current) return `<img class="${imgCls}" src="${current.logoSrc}" data-en-name="${current.nameEn}" alt="${arch}">`;
@@ -18541,31 +18562,16 @@
         <div class="team-points-trend-card"><div class="archive-trend-inner">${ptsChart}${legendHtml}</div></div>
       </details>`;
 
-    const matches = archiveClubMatches(arch);
+    const { matches } = ARCHIVE_2526.scorerIndex.teams.get(arch);
     return headerHtml + quickHtml + recordHtml + splitHtml + rankHtml + pointsHtml + buildArchiveScorersHtml(arch, matches) + buildArchiveMatchesHtml(arch, matches);
   }
 
-  // 작년 득점자(한글명) → 올해 치주물루 명단(squadData/formerSquadData)에서 같은 이름의 선수 찾기 (사진·영문명용)
-  function archivePlayerByKo(nameKo) {
-    if (!nameKo) return null;
-    const pools = [(typeof squadData !== 'undefined' ? squadData : []), (typeof formerSquadData !== 'undefined' ? formerSquadData : [])];
-    for (const pool of pools) {
-      const hit = pool.find(p => p.nameKo === nameKo || (p.aliasesKo || []).includes(nameKo));
-      if (hit) return hit;
-    }
-    return null;
-  }
-  function archivePlayerName(nameKo) {
-    const p = archivePlayerByKo(nameKo);
-    return isKorean ? nameKo : ((p && p.nameEn) || nameKo);
+  function archiveScorerName(arch, name) {
+    const data = ARCHIVE_2526;
+    return isKorean ? data.scorerIndex.teams.get(arch).roster.get(name)?.ko || data.clubScorerNamesKo[name] || name : name;
   }
 
-  // 25/26 구단별 득점자. 치유 이외 구단은 당시 경기 기록의 이름만 사용한다.
-  function archiveScorerName(name) {
-    return isKorean ? ARCHIVE_2526.clubScorerNamesKo?.[name] || name : name;
-  }
-
-  function archiveClubGoalsHtml(scorers) {
+  function archiveClubGoalsHtml(arch, scorers) {
     const groups = new Map();
     for (const goal of scorers) {
       const key = (goal.ownGoal ? 'OG:' : '') + goal.n;
@@ -18577,7 +18583,7 @@
       const label = ownGoal ? clubText('상대 자책골', 'Own goal', 'Chigoli chodzigoletsa') + ' ' : '';
       const count = goals.length > 1 ? ' ×' + goals.length : '';
       const times = goals.map(g => g.m).filter(Boolean).join(' · ');
-      return `<span data-${ownGoal ? 'own' : 'credited'}-goals="${goals.length}">${label}${archiveScorerName(n)}</span>${count}${times ? ' ' + times : ''}`;
+      return `<span data-${ownGoal ? 'own' : 'credited'}-goals="${goals.length}">${label}${archiveScorerName(arch, n)}</span>${count}${times ? ' ' + times : ''}`;
     }).join(', ');
   }
 
@@ -18627,7 +18633,7 @@
       return `<li class="archive-scorer-row">
         <span class="archive-scorer-rank">${rank}</span>
         ${isChizu ? `<span class="archive-scorer-photo">${(archivePlayerByKo(x.n) || {}).photoSrc ? `<img src="${archivePlayerByKo(x.n).photoSrc}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
-        <span class="archive-scorer-name">${archivePlayerName(x.n)}${archivePlayerByKo(x.n) && archivePlayerByKo(x.n).number != null ? `<small>#${archivePlayerByKo(x.n).number}</small>` : ''}</span>` : `<span class="archive-scorer-name">${archiveScorerName(x.n)}</span>`}
+        <span class="archive-scorer-name">${archivePlayerName(x.n)}${archivePlayerByKo(x.n) && archivePlayerByKo(x.n).number != null ? `<small>#${archivePlayerByKo(x.n).number}</small>` : ''}</span>` : `<button type="button" class="archive-scorer-name as-club-player" onclick="openPlayerModal('25/26:${ARCHIVE_2526.scorerIndex.teams.get(arch).roster.get(x.n).id}')">${escapeHtml(archiveScorerName(arch,x.n))}</button>`}
         <span class="archive-scorer-bar"><i style="width:${(x.goals / top * 100).toFixed(0)}%"></i></span>
         <b class="archive-scorer-goals">${x.goals}</b>
       </li>`;
@@ -18642,31 +18648,6 @@
         <summary class="team-points-trend-summary">${lbl('득점자 순위', 'Top Scorers')}${isChizu ? '' : ' <small>' + clubText('확인 기록 기준', 'Verified goals only', 'Zigoli zotsimikizika zokha') + '</small>'}</summary>
         <div class="ti-card"><ul class="archive-scorer-list">${rowsHtml}</ul>${note}</div>
       </details>`;
-  }
-
-  // 경기마다 한 번만 저장된 점수와 홈·원정을 선택한 구단 기준으로 표시한다.
-  function archiveClubMatches(arch) {
-    if (typeof ARCHIVE_2526 === 'undefined') return [];
-    const chizumulu = 'Chizumulu United FC';
-    const { chizumuluMatches = [], otherClubMatches = [] } = ARCHIVE_2526;
-    if (arch === chizumulu) return chizumuluMatches;
-    if (!otherClubMatches.length) return [];
-
-    const matches = [];
-    function add(date, ha, opp, us, them, status) {
-      const res = us > them ? 'W' : us < them ? 'L' : 'D';
-      const scorers = status ? [] : ARCHIVE_2526.clubGoals?.[arch]?.[date] || [];
-      matches.push({ date, ha, opp, us, them, res, status, scorers, forfeit: status === 'forfeit' });
-    }
-    for (const [date, home, away, hg, ag, status] of otherClubMatches) {
-      if (arch === home) add(date, 'H', away, hg, ag, status);
-      if (arch === away) add(date, 'A', home, ag, hg, status);
-    }
-    for (const m of chizumuluMatches) {
-      if (m.opp !== arch) continue;
-      add(m.date, m.ha === 'H' ? 'A' : 'H', chizumulu, m.them, m.us, m.forfeit ? 'forfeit' : undefined);
-    }
-    return matches.sort((a, b) => a.date.localeCompare(b.date));
   }
 
   function archiveMatchNote(status) {
@@ -18689,7 +18670,7 @@
       const date = (m.date || '').slice(2).replace(/-/g, '.');
       const goals = arch === 'Chizumulu United FC'
         ? (m.scorers || []).map(g => g.n ? `${archivePlayerName(g.n)} ${g.m}` : lbl('득점자 미확인', 'Scorer unknown')).join(', ')
-        : archiveClubGoalsHtml(m.scorers);
+        : archiveClubGoalsHtml(arch, m.scorers);
       const note = archiveMatchNote(m.status);
       const sub = note ? `<small data-result-note="${m.status}">${note}</small>` : m.venue ? `<small>${m.venue}</small>` : '';
       const result = !m.forfeit ? lbl(resKo[m.res], resEn[m.res])
@@ -18706,6 +18687,80 @@
         <summary class="team-points-trend-summary">${lbl('경기 결과', 'Match Results')} <small>${lbl(`${w}승 ${d}무 ${l}패`, `${w}W ${d}D ${l}L`)}</small></summary>
         <div class="ti-card"><ul class="archive-match-list">${rowsHtml}</ul></div>
       </details>`;
+  }
+
+  // 25/26 리그 순위와 구단별 순위는 같은 경기별 득점 기록을 사용한다.
+  function renderArchiveScorers() {
+    const pane = document.getElementById('archiveScorersPane');
+    if (!pane || !archiveDataReady()) return;
+    const input = pane.querySelector('input'), select = pane.querySelector('select');
+    const previous = select.value, esc = escapeHtml;
+    const title = clubText('리그 득점 순위','League top scorers','Ogoletsa mu ligi');
+    const search = clubText('선수명·이명·구단 검색','Player, alias or club','Fufuzani wosewera kapena timu');
+    pane.querySelector('h2').textContent = title;
+    input.placeholder = search;
+    input.setAttribute('aria-label',search);
+    const all = clubText('전체 구단','All clubs','Matimu onse');
+    const table = archiveFinalRows();
+    select.setAttribute('aria-label',all);
+    select.innerHTML = '<option value="">'+all+'</option>'+table.map(({team}) =>
+      `<option value="${esc(team)}">${esc(archiveDisplayName(team))}</option>`).join('');
+    select.value = previous;
+    const flags = {alias:clubText('이명','Aliases','Mayina ena'),transfer:clubText('이적','Transfers','Osamuka')};
+    const records = ARCHIVE_2526.scorerIndex.players;
+    const normalize = s=>s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]/gu,'');
+    const sorted = records.map(row => {
+      const {team,name,link} = row;
+      const mine = team === 'Chizumulu United FC';
+      const cu = mine ? archivePlayerByKo(name) : null;
+      const en = cu?.nameEn || name;
+      const alias = !!link?.originals.some(n=>n!==name);
+      const originals = (link?.originals || []).flatMap(n=>[n,ARCHIVE_2526.clubScorerNamesKo[n]]);
+      const words = [row.ko,en,team,archiveKoName(team),...originals,...(link?.aliases||[]),...(cu?.aliasesEn||[]),...(cu?.aliasesKo||[])];
+      return { ...row, mine, alias, transfer:!!link?.transfer, cu, en, words:words.filter(Boolean).map(normalize) };
+    }).sort((a,b)=>b.goals-a.goals || Number(b.mine)-Number(a.mine) || a.ko.localeCompare(b.ko,'ko'));
+    const goals = sorted.reduce((n,r)=>n+r.goals,0), total = table.reduce((n,r)=>n+r.f,0);
+    let rank = 0;
+    sorted.forEach((r,i)=>{ if (!i || r.goals!==sorted[i-1].goals) rank=i+1; r.rank=rank; });
+    const buttons = pane.querySelectorAll('[data-scorer-filter]');
+    function update() {
+      const q=normalize(input.value);
+      const mode=pane.dataset.filter;
+      const rows=sorted.filter(r=>(!select.value || select.value===r.team) && (!mode || r[mode]) && (!q || r.words.some(w=>w.includes(q))));
+      const count = rows.reduce((n,r)=>n+r.goals,0);
+      pane.querySelector('.as-count').textContent = q || select.value || mode
+        ? clubText(`${rows.length}건 · 확인 득점 ${count}골`,`${rows.length} records · ${count} verified goals`,`Osewera ${rows.length} · Zigoli ${count}`)
+        : clubText(`${table.length}개 구단 · ${total}골 중 ${goals}골 득점자 확인`,`${table.length} clubs · ${goals} of ${total} goals verified`,`Matimu ${table.length} · Zigoli ${goals} pa ${total} zatsimikizika`);
+      for (const button of buttons) {
+        const flag=button.dataset.scorerFilter;
+        button.setAttribute('aria-pressed',String(mode===flag));
+        button.textContent=flags[flag]+' '+sorted.filter(r=>r[flag]).length;
+      }
+      pane.querySelector('tbody').innerHTML=rows.map(r=>{
+        const photo=r.cu?.photoSrc ? `<img class="scorer-player-photo" src="${esc(r.cu.photoSrc)}" alt="" loading="lazy">` : '';
+        const team=archiveDisplayName(r.team);
+        const short=r.team==='Ekwendeni Hardnockers FC' ? (isKorean?'하드녹커스':'Hardnockers') : team.split(' ')[0];
+        return `<tr class="${r.mine?'my-team':''}">
+          <td class="rank-cell">${r.rank}</td>
+          <td><button type="button" class="as-player" data-archive-player="${r.id}">${photo}<span>${esc(isKorean?r.ko:r.en)}</span></button></td>
+          <td><span class="as-club">${archiveLogoHtml(r.team,'team-logo','archive-club-noimg')}<span class="as-full">${esc(team)}</span><span class="as-short">${esc(short)}</span></span></td>
+          <td class="pts">${r.goals}</td>
+        </tr>`;
+      }).join('');
+      pane.querySelector('.as-empty').hidden=!!rows.length;
+      attachImageFallback();
+    }
+    for (const b of buttons) b.onclick=()=>{
+      pane.dataset.filter=pane.dataset.filter===b.dataset.scorerFilter?'':b.dataset.scorerFilter;
+      update();
+    };
+    pane.querySelector('tbody').onclick=e=>{
+      const btn=e.target.closest('[data-archive-player]');
+      if (btn) openPlayerModal('25/26:'+btn.dataset.archivePlayer);
+    };
+    input.oninput=select.onchange=update;
+    pane.querySelector('.as-empty').textContent=clubText('검색 결과가 없어요.','No matching players.','Palibe wosewera wopezeka.');
+    update();
   }
 
   function renderArchiveClubs() {
@@ -23121,27 +23176,124 @@
   }
 
   // ===== 선수 득점 타임라인 모달 (Player Goal Timeline Modal) =====
+  // 시즌 이동은 홈·원정과 득점을 해당 시즌의 구단 관점으로 표시한다.
   function openPlayerModal(key) {
-    const player = topScorersData.find(p => p.key === key);
-    if (!player) return;
-
+    const fromArchive = key.startsWith('25/26:');
+    const source = fromArchive && archiveDataReady() ? ARCHIVE_2526.scorerIndex.players[Number(key.slice(6))] : null;
+    const player = fromArchive
+      ? source?.link && topScorersData.find(p=>p.key===source.name.toUpperCase() && p.teamEn===source.link.current)
+      : topScorersData.find(p=>p.key===key);
+    if (!source && !player) return;
     const newPlayerOpen = currentPlayerModalKey !== key;
+    const state = { past: newPlayerOpen ? fromArchive : scorerModalState.past };
+    scorerModalState = state;
     currentPlayerModalKey = key;
-
-    const timeline = (playerGoalTimelines[key] || []).slice();
-
-    document.getElementById('playerModalLogo').src = player.teamLogo;
-    document.getElementById('playerModalLogo').alt = player.teamEn;
-    document.getElementById('playerModalName').textContent = isKorean ? player.nameKo : player.nameEn;
-    document.getElementById('playerModalTeam').textContent = isKorean ? player.teamKo : player.teamEn;
-    document.getElementById('playerModalTotalGoals').textContent = player.goals;
-    document.getElementById('playerModalMatches').textContent = timeline.length;
-
+    const modal = document.getElementById('playerModal');
+    const controls = document.getElementById('scorerSeasons');
+    const note = document.getElementById('scorerSeasonNote');
     const listEl = document.getElementById('playerTimeline');
-    listEl.innerHTML = '';
+    const logo = document.getElementById('playerModalLogo');
+    const teamEl = document.getElementById('playerModalTeam');
+    const total = document.getElementById('playerModalTotalGoals');
+    const matches = document.getElementById('playerModalMatches');
+    const t = clubText;
+    const teamName = team => isKorean ? archiveKoName(team) || team : team;
+    const teamLogo = team => archiveCurrentTeam(team)?.logoSrc || archiveMappedLogoSrc(team);
+    const myClub = 'Chizumulu United FC';
+    controls.hidden = (source ? source.team : player.teamEn) === myClub;
+    controls.setAttribute('aria-label', t('리그 시즌','League season','Nyengo ya ligi'));
+    const eng = source?.team === myClub ? archivePlayerByKo(source.name)?.nameEn : source?.name;
+    document.getElementById('playerModalName').textContent = isKorean
+      ? source?.ko || player.nameKo : eng || source?.ko || player.nameEn;
 
+    function render(failed = false) {
+      const past = state.past;
+      const old = source || (archiveDataReady() && ARCHIVE_2526.scorerIndex.byCurrent.get(player.teamEn+'|'+player.key));
+      const team = past ? old?.team : player?.teamEn;
+      const loading = past && !archiveDataReady() && !failed;
+      const logoSrc = team && (past ? teamLogo(team) : player.teamLogo);
+      if (logoSrc) logo.src=logoSrc;
+      else logo.removeAttribute('src');
+      logo.hidden=!logoSrc;
+      logo.alt=team||'';
+      teamEl.textContent = team ? teamName(team) : '';
+      for (const btn of controls.querySelectorAll('button')) {
+        btn.setAttribute('aria-pressed', String((btn.dataset.scorerSeason==='25/26')===past));
+      }
+      document.getElementById('utdFanScorer').hidden = past || fromArchive;
+      const notes=[];
+      if (old?.link?.transfer) {
+        notes.push(t('이적','Transfer','Kusintha timu')+' · '+teamName(old.team)+' → '+teamName(old.link.current));
+      }
+      if (past && old) {
+        notes.push(t('확인된 리그 득점만 집계','Verified league goals only','Zigoli za ligi zotsimikizika zokha'));
+        if (old.link?.originals.some(n=>n!==old.name)) {
+          const variants = Array.from(old.sources, ([n,g])=>n+' ('+g+')');
+          notes.push(t('기존 표기','Recorded as','Mayina oyambirira')+' · '+variants.join(', '));
+        }
+      }
+      note.textContent=notes.join('\n');
+      note.hidden=!notes.length;
+      listEl.replaceChildren();
+      if (!team) {
+        total.textContent=matches.textContent='—';
+        const status=document.createElement('div');
+        status.className='timeline-empty';
+        status.textContent = loading ? t('기록을 불러오는 중…','Loading records…','Tikutsitsa…')
+          : failed ? t('지난 시즌 기록을 불러오지 못했어요.','Could not load last season.','Sitinathe kutsitsa.')
+          : t('이 시즌의 리그 득점 기록 미확인','No verified league scoring record for this season.','Palibe mbiri yotsimikizika ya nyengoyi.');
+        if (failed) {
+          const retry=document.createElement('button');
+          retry.type='button';retry.className='rmd-act-btn';
+          retry.textContent=t('다시 시도','Retry','Yesaninso');
+          retry.onclick=()=>select(true);
+          status.append(' ',retry);
+        }
+        listEl.appendChild(status);
+        return;
+      }
+      const timeline = past ? old.history.map(m=>({
+        date:m.date, oppEn:m.opp, oppKo:archiveKoName(m.opp)||m.opp, oppLogo:teamLogo(m.opp),
+        homeAway:m.ha, homeScore:m.ha==='H'?m.us:m.them, awayScore:m.ha==='H'?m.them:m.us,
+        goals:m.goals, times:m.times
+      })) : currentTimeline();
+      total.textContent = past ? old.goals : player.goals;
+      matches.textContent = timeline.length;
+      renderScorerTimeline(listEl,timeline);
+      attachImageFallback();
+    }
+
+    function currentTimeline() {
+      const games=new Map();
+      for (const e of playerGoalTimelines[player.key] || []) {
+        const fixture=[e.roundKey,e.teamEn,e.oppEn,e.homeAway].join('|');
+        const prior=games.get(fixture);
+        if (prior) { prior.goals+=e.goals; prior.isPk ||= e.isPk; }
+        else games.set(fixture,{...e});
+      }
+      return Array.from(games.values());
+    }
+    function select(past) {
+      state.past = past;
+      render();
+      if (past && !archiveDataReady()) {
+        loadArchiveData().then(ok=>{
+          if (scorerModalState===state && state.past) render(!ok);
+        });
+      }
+    }
+    controls.onclick=e=>{
+      const btn=e.target.closest('[data-scorer-season]');
+      if (btn) select(btn.dataset.scorerSeason==='25/26');
+    };
+    select(state.past);
+    showModalAnimated(modal);
+    if (newPlayerOpen) trackUtdAction('utd_player_open', 'scorer');
+  }
+
+  function renderScorerTimeline(listEl, timeline) {
     timeline.forEach(entry => {
-      const weekLabel = isKorean ? `${wkKo(entry.weekNum)}` : `${wkEn(entry.weekNum, 'Week', ' ')}`;
+      const weekLabel = entry.date ? entry.date.slice(2).replace(/-/g,'.') : isKorean ? `${wkKo(entry.weekNum)}` : `${wkEn(entry.weekNum, 'Week', ' ')}`;
       const oppName = isKorean ? entry.oppKo : entry.oppEn;
       const haClass = entry.homeAway === 'H' ? 'ha-home' : 'ha-away';
       const scoreLine = entry.homeAway === 'H'
@@ -23165,7 +23317,7 @@
         </div>
         <div class="timeline-goals">
           <span class="timeline-goals-badge">${goalsLabel}</span>
-          ${pkTag}
+          ${entry.times?.length ? `<span class="timeline-moved-tag">${escapeHtml(entry.times.join(' · '))}</span>` : pkTag}
         </div>
       `;
       listEl.appendChild(row);
@@ -23175,13 +23327,12 @@
       listEl.innerHTML = `<div class="timeline-empty">${isKorean ? '득점 기록이 없어요.' : 'No goal records.'}</div>`;
     }
 
-    attachImageFallback();
-    showModalAnimated(document.getElementById('playerModal'));
-    if (newPlayerOpen) trackUtdAction('utd_player_open', 'scorer');
   }
 
   function closePlayerModal() {
     currentPlayerModalKey = null;
+    scorerModalState = null;
+    document.getElementById('scorerSeasons').onclick = null;
     closeModalAnimated(document.getElementById('playerModal'));
   }
 
@@ -28185,7 +28336,7 @@
     { const frm = document.getElementById('fullRecordModal'); if (frm && frm.style.display !== 'none') renderFullRecordModal(); }
     
     renderLeagueTable();
-    if (archiveMode) { renderArchive(); if (archiveTab === 'main') renderArchiveMain(); else if (archiveTab === 'clubs') renderArchiveClubs(); }
+    if (archiveMode) { renderArchive(); if (archiveTab === 'main') renderArchiveMain(); else if (archiveTab === 'clubs') renderArchiveClubs(); else if (archiveTab === 'scorers') renderArchiveScorers(); }
     renderMainMiniTable();
     renderNextMatchStrip();
     renderHomeMatchCards();
@@ -29906,7 +30057,7 @@
   //   #/league-info            리그 정보
   //   #/venues  #/report       구단 위치 / 리포트        #/cup  컵대회(음벨와컵)
   //   #/club/<팀>  #/club/<팀>/squad|honors|results|predict   구단 정보(우리 팀은 탭까지)
-  //   #/archive  #/archive/weekly|clubs                       25/26 시즌 아카이브
+  //   #/archive  #/archive/weekly|clubs|scorers                       25/26 시즌 아카이브
   // <팀>은 영문 팀명을 소문자-하이픈으로 바꾼 값입니다. 예) chizumulu-united-fc
   // 기존 함수(showView 등)는 고치지 않고 래핑만 하므로, 앞으로 화면이 추가돼도
   // VIEW_PATH에 한 줄만 넣으면 됩니다. 공유 버튼(shareContent)은 location.href를 쓰므로
@@ -29942,7 +30093,7 @@
     function buildHash() {
       if (currentView === 'match' && activeMatchPath) return matchCenterRoute();
       if (archiveMode) {
-        return 'archive' + (archiveTab === 'weekly' || archiveTab === 'clubs' ? '/' + archiveTab : '');
+        return 'archive' + (archiveTab === 'main' ? '' : '/' + archiveTab);
       }
       if (currentView === 'coach') return 'coach/mcfallen-mafuta' + (coachProfileTab==='overview'?'':'/'+coachProfileTab);
       if (currentView === 'player' && desktopPlayerIdentifier !== null) return 'player/' + encodeURIComponent(desktopPlayerIdentifier);
@@ -30028,7 +30179,7 @@
         if (currentView === 'match') dismissLinkedFixtureForNavigation();
         if (isMatchCenterPath(path)) matchCenterOrigin = history.state?.matchOrigin || null;
         if (head === 'archive') {
-          const tab = (parts[1] === 'weekly' || parts[1] === 'clubs') ? parts[1] : 'main';
+          const tab = validArchiveTab(parts[1]);
           if (archiveMode) setArchiveTab(tab);
           else openSeasonArchive({ tab });
           if (!archiveMode) {
@@ -30381,7 +30532,7 @@
     var archive = document.body.classList.contains('season-archive');
     var act = wrap.querySelector('.view-toggle-btn.active:not(.archive-nav-btn)');
     var archiveAct = wrap.querySelector('.archive-nav-btn.active');
-    var archiveKey = ({archiveNavMain:'main',archiveNavWeekly:'weekly',archiveNavClubs:'clubs'})[archiveAct && archiveAct.id] || 'main';
+    var archiveKey = ({archiveNavMain:'main',archiveNavWeekly:'weekly',archiveNavClubs:'clubs',archiveNavScorers:'scorers'})[archiveAct && archiveAct.id] || 'main';
     var key = act ? (TAB_BY_BTN[act.id] || 'more') : null;
     bar.querySelectorAll('.m-tab').forEach(function (b) {
       var on = archive ? b.dataset.archiveTab === archiveKey : b.dataset.view === key;

@@ -68,7 +68,10 @@ export async function splitPlayerModals(app){
     content?.querySelectorAll('.player-modal-loading-hidden').forEach(el=>{el.hidden=el.dataset.playerModalPreviousHidden==='1';delete el.dataset.playerModalPreviousHidden;el.style.display=el.dataset.playerModalPreviousDisplay||'';delete el.dataset.playerModalPreviousDisplay;el.classList.remove('player-modal-loading-hidden');});
   }
   function openPlayerModal(key) {
-    if (!topScorersData.some(p=>p.key===key)) return;
+    if (typeof key!=='string') return;
+    if (key.startsWith('25/26:')) {
+      if (!archiveDataReady() || !ARCHIVE_2526.scorerIndex.players[Number(key.slice(6))]) return;
+    } else if (!topScorersData.some(p=>p.key===key)) return;
     loadPlayerModal('scorer',key);
   }
   function closePlayerModal() {

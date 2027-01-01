@@ -25141,3 +25141,55 @@ body.season-archive #utdFanMatch:has(>.ur-xi){display:none}
 
 #matchDetailBody:has(> .cup-match-lineup[data-own-scorers]) > .linked-fixture-info .fixture-info-goal-row[data-own-goal-list],
 #matchDetailBody:has(> .cup-match-lineup[data-own-scorers]) > .linked-fixture-info .fixture-info-goals:has([data-own-goal-list]):not(:has(.fixture-info-goal-row:not([data-own-goal-list]))) { display:none; }
+
+/* 25/26 리그 득점 순위와 득점자 시즌 전환 */
+#archiveScorersPane { min-width:0; margin-top:12px; }
+.as-heading, .as-tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.as-heading { justify-content:space-between; }
+.as-heading h2 { margin:0; font-size:var(--fs-xl); color:var(--color-text-darkest); }
+.as-count, .as-empty, #scorerSeasonNote { font-size:var(--fs-sm); color:var(--color-text-toggle); line-height:1.55; }
+.as-tools input, .as-tools select, .as-tools button, #scorerSeasons button {
+  box-sizing:border-box; min-width:0; height:40px; padding:0 12px; border:1px solid var(--color-border-chip);
+  border-radius:10px; background:var(--color-surface); color:var(--color-text-dark);
+  font:inherit; font-size:var(--fs-sm);
+}
+.as-tools input { flex:1 1 180px; }
+.as-tools select { flex:0 1 205px; max-width:48%; }
+.as-tools button, #scorerSeasons button { cursor:pointer; font-weight:700; }
+.as-tools button[aria-pressed=true], #scorerSeasons button[aria-pressed=true] { background:var(--color-navy); color:#fff; border-color:var(--color-navy); }
+.as-card { border-radius:var(--radius-lg); background:var(--color-surface); box-shadow:var(--shadow-sm); overflow:hidden; }
+#archiveScorersPane table { border-collapse:collapse; width:100%; table-layout:fixed; min-width:0; font-variant-numeric:tabular-nums; }
+#archiveScorersPane :is(th,td) { padding:8px 9px; text-align:left; border-bottom:1px solid var(--color-border-light); font-size:var(--fs-sm); white-space:normal; overflow-wrap:anywhere; }
+#archiveScorersPane th { background:var(--color-bg-stripe); color:var(--color-text-toggle); font-size:var(--fs-xs); }
+#archiveScorersPane td { background:var(--color-surface); color:var(--color-text-dark); }
+#archiveScorersPane .my-team td { background:color-mix(in srgb,var(--color-brand-text) 8%,var(--color-surface)); color:var(--color-brand-text); }
+#archiveScorersPane .my-team td:first-child { box-shadow:inset 3px 0 var(--color-brand-text); }
+#archiveScorersPane :is(th,td):is(:first-child,:last-child) { text-align:center; width:11%; font-weight:700; }
+#archiveScorersPane th:nth-child(2) { width:39%; }
+#archiveScorersPane .pts { color:var(--color-brand-text); font-size:var(--fs-md); }
+.as-player, .as-club { display:flex; gap:8px; align-items:center; text-align:left; min-width:0; }
+.as-player, .as-club-player { background:none; border:0; font:inherit; font-weight:650; color:inherit; cursor:pointer; text-align:left; padding:0; }
+.as-player { width:100%; min-height:36px; line-height:1.45; }
+.as-player:hover, .as-club-player:hover { text-decoration:underline; }
+.as-club img, .as-player img { flex:none; margin:0; width:28px; height:28px; }
+.as-club img { object-fit:contain; }
+.as-club .as-short { display:none; }
+.as-empty { text-align:center; margin:0; padding:24px 10px; }
+#scorerSeasons:not([hidden]) { display:flex; gap:6px; margin-bottom:12px; }
+#scorerSeasons button { flex:1; }
+#scorerSeasonNote { margin:0 0 12px; font-size:var(--fs-xs); white-space:pre-line; overflow-wrap:anywhere; }
+#playerModal [hidden] { display:none!important; }
+#playerModal .timeline-goals:has(.timeline-moved-tag) { flex-direction:column; align-items:flex-end; gap:2px; }
+#playerModal .timeline-moved-tag { white-space:normal; }
+@media(max-width:720px) {
+  .as-tools { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:6px; }
+  .as-tools select { max-width:100%; width:100%; }
+  .as-tools :is(input,select,button) { font-size:var(--fs-xs); padding:0 8px; height:36px; }
+  #archiveScorersPane :is(th,td) { padding:6px 3px; font-size:var(--fs-xs); }
+  #archiveScorersPane th:nth-child(2) { width:43%; }
+  .as-club .as-full { display:none; }
+  .as-club .as-short { display:inline; }
+  .as-club img { width:20px; height:20px; }
+  .as-player img { width:25px; height:25px; }
+  .as-club, .as-player { gap:4px; }
+}
