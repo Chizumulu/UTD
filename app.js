@@ -18541,7 +18541,8 @@
         <div class="team-points-trend-card"><div class="archive-trend-inner">${ptsChart}${legendHtml}</div></div>
       </details>`;
 
-    return headerHtml + quickHtml + recordHtml + splitHtml + rankHtml + pointsHtml + buildArchiveScorersHtml(arch) + buildArchiveMatchesHtml(arch);
+    const matches = archiveClubMatches(arch);
+    return headerHtml + quickHtml + recordHtml + splitHtml + rankHtml + pointsHtml + buildArchiveScorersHtml(arch, matches) + buildArchiveMatchesHtml(arch, matches);
   }
 
   // 작년 득점자(한글명) → 올해 치주물루 명단(squadData/formerSquadData)에서 같은 이름의 선수 찾기 (사진·영문명용)
@@ -18559,19 +18560,57 @@
     return isKorean ? nameKo : ((p && p.nameEn) || nameKo);
   }
 
-  // ===== 치주물루 25/26 득점자 순위 (chizumuluMatches 의 scorers 를 합산) =====
-  function buildArchiveScorersHtml(arch) {
-    const ms = (typeof ARCHIVE_2526 !== 'undefined') ? ARCHIVE_2526.chizumuluMatches : null;
-    if (arch !== 'Chizumulu United FC' || !ms || !ms.length) return '';
+  // 25/26 구단별 득점자. 치유 이외 구단은 당시 경기 기록의 이름만 사용한다.
+  function archiveScorerName(name) {
+    return isKorean ? ARCHIVE_2526.clubScorerNamesKo?.[name] || name : name;
+  }
+
+  function archiveClubGoalsHtml(scorers) {
+    const groups = new Map();
+    for (const goal of scorers) {
+      const key = (goal.ownGoal ? 'OG:' : '') + goal.n;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(goal);
+    }
+    return Array.from(groups.values(), goals => {
+      const { n, ownGoal } = goals[0];
+      const label = ownGoal ? clubText('상대 자책골', 'Own goal', 'Chigoli chodzigoletsa') + ' ' : '';
+      const count = goals.length > 1 ? ' ×' + goals.length : '';
+      const times = goals.map(g => g.m).filter(Boolean).join(' · ');
+      return `<span data-${ownGoal ? 'own' : 'credited'}-goals="${goals.length}">${label}${archiveScorerName(n)}</span>${count}${times ? ' ' + times : ''}`;
+    }).join(', ');
+  }
+
+  function archiveGoalBreakdown(total, named, ownGoals, awarded, noShow, inferred, unknown) {
+    const parts = [
+      [total, '팀', 'Team goals', 'Zigoli za timu'],
+      [named, '개인 득점 확인', 'Verified player goals', 'Zigoli zotsimikizika za osewera'],
+      [ownGoals, '상대 자책골', 'Own goals', 'Zigoli zodzigoletsa za otsutsa'],
+      [awarded, '몰수승 인정', 'Awarded by forfeit', 'Zigoli zopatsidwa'],
+      [noShow, '불참 공지', 'No-show', 'Kusabwera'],
+      [inferred, '순위표 역산', 'Inferred from standings', 'Zowerengedwa pa tebulo'],
+      [unknown, '득점자 미확인', 'Unknown scorer', 'Wogoletsa wosadziwika'],
+    ];
+    return parts.filter(([n]) => n > 0).map(([n, ko, en, ny]) =>
+      clubText(ko + ' ' + n + '골', en + ' ' + n, ny + ' ' + n)
+    ).join(' · ');
+  }
+
+  function buildArchiveScorersHtml(arch, ms) {
+    const isChizu = arch === 'Chizumulu United FC';
+    if (!ms.length) return '';
     const lbl = (ko, en) => `<span class="lbl" data-en="${en}" data-ko="${ko}">${isKorean ? ko : en}</span>`;
     const tally = new Map();
-    let awarded = 0;
+    let awarded = 0, ownGoals = 0, inferred = 0, noShow = 0;
     for (const match of ms) {
       if (match.forfeit) {
         awarded += match.us;
         continue;
       }
+      if (match.status === 'noShow') noShow += match.us;
+      if (match.status === 'withheld' || match.status === 'scheduled') inferred += match.us;
       for (const goal of match.scorers || []) {
+        if (goal.ownGoal) { ownGoals++; continue; }
         if (goal.n) tally.set(goal.n, (tally.get(goal.n) || 0) + 1);
       }
     }
@@ -18579,7 +18618,7 @@
     if (!list.length) return '';
     const named = list.reduce((s, x) => s + x.goals, 0);
     const total = ms.reduce((s, m) => s + m.us, 0);
-    const unknown = total - named - awarded;
+    const unknown = total - named - awarded - ownGoals - noShow - inferred;
     const top = list[0].goals;
     let prevGoals = null, prevRank = 0;
     const rowsHtml = list.map((x, i) => {
@@ -18587,18 +18626,20 @@
       prevGoals = x.goals; prevRank = rank;
       return `<li class="archive-scorer-row">
         <span class="archive-scorer-rank">${rank}</span>
-        <span class="archive-scorer-photo">${(archivePlayerByKo(x.n) || {}).photoSrc ? `<img src="${archivePlayerByKo(x.n).photoSrc}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
-        <span class="archive-scorer-name">${archivePlayerName(x.n)}${archivePlayerByKo(x.n) && archivePlayerByKo(x.n).number != null ? `<small>#${archivePlayerByKo(x.n).number}</small>` : ''}</span>
+        ${isChizu ? `<span class="archive-scorer-photo">${(archivePlayerByKo(x.n) || {}).photoSrc ? `<img src="${archivePlayerByKo(x.n).photoSrc}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
+        <span class="archive-scorer-name">${archivePlayerName(x.n)}${archivePlayerByKo(x.n) && archivePlayerByKo(x.n).number != null ? `<small>#${archivePlayerByKo(x.n).number}</small>` : ''}</span>` : `<span class="archive-scorer-name">${archiveScorerName(x.n)}</span>`}
         <span class="archive-scorer-bar"><i style="width:${(x.goals / top * 100).toFixed(0)}%"></i></span>
         <b class="archive-scorer-goals">${x.goals}</b>
       </li>`;
     }).join('');
-    const note = awarded || unknown
+    const note = !isChizu
+      ? `<div class="archive-scorer-note">${archiveGoalBreakdown(total, named, ownGoals, awarded, noShow, inferred, unknown)}</div>`
+      : awarded || unknown
       ? `<div class="archive-scorer-note">${lbl(`팀 ${total}골 · 개인 득점 ${named}골 · 몰수승 인정 ${awarded}골 · 득점자 미확인 ${unknown}골`, `Team goals ${total} · Credited to players ${named} · Awarded by forfeit ${awarded} · Unknown scorer ${unknown}`)}</div>`
       : '';
     return `
       <details class="team-points-trend-details ti-section archive-scorers-section" open>
-        <summary class="team-points-trend-summary">${lbl('득점자 순위', 'Top Scorers')}</summary>
+        <summary class="team-points-trend-summary">${lbl('득점자 순위', 'Top Scorers')}${isChizu ? '' : ' <small>' + clubText('확인 기록 기준', 'Verified goals only', 'Zigoli zotsimikizika zokha') + '</small>'}</summary>
         <div class="ti-card"><ul class="archive-scorer-list">${rowsHtml}</ul>${note}</div>
       </details>`;
   }
@@ -18614,7 +18655,8 @@
     const matches = [];
     function add(date, ha, opp, us, them, status) {
       const res = us > them ? 'W' : us < them ? 'L' : 'D';
-      matches.push({ date, ha, opp, us, them, res, status, forfeit: status === 'forfeit' });
+      const scorers = status ? [] : ARCHIVE_2526.clubGoals?.[arch]?.[date] || [];
+      matches.push({ date, ha, opp, us, them, res, status, scorers, forfeit: status === 'forfeit' });
     }
     for (const [date, home, away, hg, ag, status] of otherClubMatches) {
       if (arch === home) add(date, 'H', away, hg, ag, status);
@@ -18636,8 +18678,7 @@
     }
   }
 
-  function buildArchiveMatchesHtml(arch) {
-    const ms = archiveClubMatches(arch);
+  function buildArchiveMatchesHtml(arch, ms) {
     if (!ms.length) return '';
     const lbl = (ko, en) => `<span class="lbl" data-en="${en}" data-ko="${ko}">${isKorean ? ko : en}</span>`;
     const resKo = { W: '승', D: '무', L: '패' }, resEn = { W: 'W', D: 'D', L: 'L' };
@@ -18646,7 +18687,9 @@
       const opp = archiveDisplayName(m.opp);
       const haKo = m.ha === 'H' ? '홈' : '원정', haEn = m.ha === 'H' ? 'H' : 'A';
       const date = (m.date || '').slice(2).replace(/-/g, '.');
-      const goals = (m.scorers || []).map(g => g.n ? `${archivePlayerName(g.n)} ${g.m}` : lbl('득점자 미확인', 'Scorer unknown')).join(', ');
+      const goals = arch === 'Chizumulu United FC'
+        ? (m.scorers || []).map(g => g.n ? `${archivePlayerName(g.n)} ${g.m}` : lbl('득점자 미확인', 'Scorer unknown')).join(', ')
+        : archiveClubGoalsHtml(m.scorers);
       const note = archiveMatchNote(m.status);
       const sub = note ? `<small data-result-note="${m.status}">${note}</small>` : m.venue ? `<small>${m.venue}</small>` : '';
       const result = !m.forfeit ? lbl(resKo[m.res], resEn[m.res])

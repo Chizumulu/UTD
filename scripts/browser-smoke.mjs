@@ -32,17 +32,28 @@ async function checkArchiveClubResults(page) {
      opp:row.querySelector('.archive-match-opp').textContent,
      date:row.querySelector('.archive-match-date').textContent,
      gf,ga,correct:!!row.querySelector('.archive-match-res-'+(gf>ga?'W':gf<ga?'L':'D')),
-     note:row.querySelector('[data-result-note]')?.dataset.resultNote
+     note:row.querySelector('[data-result-note]')?.dataset.resultNote,
+     credits:Array.from(row.querySelectorAll('[data-credited-goals]'),el=>({
+      name:el.textContent,count:Number(el.dataset.creditedGoals)
+     })),
+     own:Array.from(row.querySelectorAll('[data-own-goals]'),el=>Number(el.dataset.ownGoals))
     };
    });
-   const overflow=list.scrollWidth>list.clientWidth+1;
+   const scorers=document.querySelector('#archiveClubBody .archive-scorer-list');
+   const ranking=Array.from(scorers.querySelectorAll('.archive-scorer-row'),row=>({
+    name:row.querySelector('.archive-scorer-name').textContent,
+    rank:Number(row.querySelector('.archive-scorer-rank').textContent),
+    goals:Number(row.querySelector('.archive-scorer-goals').textContent)
+   }));
+   const overflow=[list,scorers].some(el=>el.scrollWidth>el.clientWidth+1);
    document.querySelector('#archiveClubNextBtn').click();
-   return {team,p,w,d,l,f,a,games,overflow};
+   return {team,p,w,d,l,f,a,games,overflow,ranking};
   });
  });
  assert.equal(clubs.length,16);
  const notes=[];
- for(const {team,p,w,d,l,f,a,games,overflow} of clubs){
+ let verified=0,ownGoals=0;
+ for(const {team,p,w,d,l,f,a,games,overflow,ranking} of clubs){
   assert.equal(overflow,false,team+' archive list overflow');
   assert.equal(games.length,30,team);
   assert.equal(new Set(games.map(g=>g.opp+':'+g.home)).size,30,team);
@@ -52,7 +63,26 @@ async function checkArchiveClubResults(page) {
    games.filter(g=>g.gf<g.ga).length,games.reduce((n,g)=>n+g.gf,0),games.reduce((n,g)=>n+g.ga,0)],
    [p,w,d,l,f,a],team);
   for(const g of games)if(g.note)notes.push(g.date+' '+g.note);
+  assert.ok(ranking.length,team+' scorer ranking');
+  if(team==='Chizumulu United FC')continue;
+  const tally=new Map();
+  for(const g of games){
+   const own=g.own.reduce((a,b)=>a+b,0);
+   const named=g.credits.reduce((n,c)=>n+c.count,0);
+   assert.ok(named+own<=g.gf&&(!g.note||named+own===0),team+' '+g.date+' goal attribution');
+   verified+=named;
+   ownGoals+=own;
+   for(const {name,count} of g.credits)tally.set(name,(tally.get(name)||0)+count);
+  }
+  assert.equal(ranking.length,tally.size,team+' unique scorers');
+  for(const [i,{name,rank,goals}] of ranking.entries()){
+   assert.equal(goals,tally.get(name),team+' '+name);
+   tally.delete(name);
+   assert.ok(!i||goals<=ranking[i-1].goals,team+' goal order');
+   assert.equal(rank,ranking.findIndex(r=>r.goals===goals)+1,team+' tied ranks');
+  }
  }
+ assert.deepEqual([verified,ownGoals],[402,4],'25/26 verified player goals and own goals');
  const expected=['25.10.05 noShow','25.11.23 withheld','26.01.21 withheld','26.02.25 scheduled','26.03.01 scheduled'];
  assert.deepEqual(notes.sort(),expected.flatMap(key=>[key,key]));
 }
