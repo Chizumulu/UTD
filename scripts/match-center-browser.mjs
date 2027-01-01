@@ -390,6 +390,31 @@ try{
   await recap.scrollIntoViewIfNeeded();
   await page.waitForFunction(()=>document.querySelector('.md-recap .md-portrait')?.naturalWidth>0);
   await page.screenshot({path:`${out}/${profile.width}-${profile.lang}-cup-recap.png`,animations:'disabled'});
+  // Both clubs retain half the row, even when fewer than five results are available.
+  await page.locator('#matchCenterCompareTab').click();
+  const formRow=page.locator('#matchCompareBody .mc-form-row');
+  await formRow.waitFor({state:'visible'});
+  const clubs=page.locator('#matchCompareBody .mc-team-col');
+  const sides=formRow.locator('.mc-form-side');
+  assert.equal(await sides.count(),2);
+  for(let i=0;i<2;i++){
+   const club=clubs.nth(i),side=sides.nth(i);
+   const name=(await club.locator('.mc-team-name').innerText()).trim();
+   assert.equal(await side.getAttribute('aria-label'),name);
+   assert.ok((await side.locator('.mc-form-club').innerText()).trim().startsWith(name.split(/\s+/)[0]));
+   assert.equal(await side.locator('.mc-form-club img').getAttribute('src'),await club.locator('.mc-team-logo').getAttribute('src'));
+  }
+  assert.ok(await formRow.evaluate(row=>{
+   const box=node=>node.getBoundingClientRect(),mid=node=>box(node).left+box(node).width/2;
+   const [a,b]=row.querySelectorAll('.mc-form-side');
+   return Math.abs(box(a).width-box(b).width)<1 && box(a).right<mid(row) && box(b).left>mid(row) &&
+    [a,b].every(side=>{
+     const dots=side.querySelectorAll('.mc-form-dot');
+     return side.scrollWidth<=side.clientWidth+1 && dots.length>0 &&
+      Math.abs((mid(dots[0])+mid(dots[dots.length-1]))/2-mid(side))<1;
+    });
+  }),'Centre the actual results under each club without crossing the divider');
+  await formRow.screenshot({path:`${out}/${profile.width}-${profile.lang}-cup-form.png`,animations:'disabled'});
   assert.deepEqual(errors,[]);console.log('PASS',profile.width,profile.lang,profile.theme);
   await context.close();
  }

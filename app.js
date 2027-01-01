@@ -26791,6 +26791,16 @@
       ? (isKorean ? '현재 기준 · 순위 및 통계는 리그' : 'Current data · League standings and stats')
       : (isKorean ? '순위 및 통계는 리그 기준' : 'League standings and stats');
     const formLabel = ['최근 5경기 · 전체 공식 대회', 'Last 5 · All official competitions'];
+    const shortClub = name => String(name || '').trim().split(/\s+/)[0];
+    const sameShortName = shortClub(homeName) === shortClub(awayName);
+    const formSide = (name, logo, form) => `
+      <div class="mc-form-side" role="group" aria-label="${escapeHtml(name)}">
+        <div class="mc-form-club" title="${escapeHtml(name)}">
+          ${logo ? `<img src="${escapeHtml(logo)}" alt="" width="20" height="20" onerror="this.hidden=true">` : ''}
+          <span>${escapeHtml(sameShortName ? name : shortClub(name))}</span>
+        </div>
+        <div class="mc-form-results">${mcFormDotsHtml(form)}</div>
+      </div>`;
     const meetingsLabel = leagueReference ? ['이번 시즌 리그 맞대결', 'League Head-to-Head This Season'] : ['이번 시즌 맞대결', 'Season Head-to-Head'];
     const bodyEl = document.getElementById('matchCompareBody');
     const clubColor = name => (typeof TEAM_COLORS !== 'undefined' && TEAM_COLORS[name]?.main) || 'var(--primary, #164f91)';
@@ -26828,8 +26838,8 @@
           <div class="mc-form-block">
             <div class="mc-form-title">${formLabel[isKorean ? 0 : 1]}</div>
             <div class="mc-form-row">
-              <div class="mc-form-side">${mcFormDotsHtml(home.form)}</div>
-              <div class="mc-form-side">${mcFormDotsHtml(away.form)}</div>
+              ${formSide(homeName || homeEn, homeLogo, home.form)}
+              ${formSide(awayName || awayEn, awayLogo, away.form)}
             </div>
           </div>
 
