@@ -25179,8 +25179,15 @@ body.season-archive #utdFanMatch:has(>.ur-xi){display:none}
 #scorerSeasons button { flex:1; }
 #scorerSeasonNote { margin:0 0 12px; font-size:var(--fs-xs); white-space:pre-line; overflow-wrap:anywhere; }
 #playerModal [hidden] { display:none!important; }
-#playerModal .timeline-goals:has(.timeline-moved-tag) { flex-direction:column; align-items:flex-end; gap:2px; }
-#playerModal .timeline-moved-tag { white-space:normal; }
+#playerModal .timeline-round-label { white-space:nowrap; }
+#playerModal:has([data-scorer-season="25/26"][aria-pressed=true]) .timeline-round { width:68px; }
+#playerModal .timeline-goals .timeline-moved-tag { white-space:normal; overflow-wrap:anywhere; }
+@media(min-width:481px) {
+  #playerModal .timeline-goals:has(.timeline-moved-tag) { flex-direction:column; align-items:flex-end; gap:2px; max-width:90px; }
+}
+@media(max-width:480px) {
+  #playerModal:has([data-scorer-season="25/26"][aria-pressed=true]) .timeline-row { grid-template-columns:68px minmax(0,1fr); }
+}
 @media(max-width:720px) {
   .as-tools { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:6px; }
   .as-tools select { max-width:100%; width:100%; }

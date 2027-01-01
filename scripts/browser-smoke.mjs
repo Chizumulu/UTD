@@ -55,6 +55,11 @@ async function checkArchiveScorerSeasons(page) {
  const oldTeam=await page.locator('#playerModalTeam').textContent();
  assert.ok(oldTeam);
  assert.equal(await page.locator('#playerTimeline .timeline-row').count(),6);
+ assert.ok(await page.locator('#playerTimeline .timeline-round-label').evaluateAll(labels=>labels.every(el=>{
+  const range=document.createRange();
+  range.selectNodeContents(el);
+  return range.getClientRects().length===1 && el.getBoundingClientRect().width<=el.parentElement.clientWidth+1;
+ })), 'archive dates fit on one line');
  assert.match(await page.locator('#scorerSeasonNote').textContent(),/→/);
  await switchTo('26/27');
  const current=await page.evaluate(()=>topScorersData.find(p=>p.key==='NORMAN NDLOVU'&&p.teamEn==='Mafu Stars FC').goals);
