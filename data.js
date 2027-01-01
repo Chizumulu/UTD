@@ -1916,7 +1916,7 @@ const scheduledRounds = {
     { fixtureId: "utd-2026.lube-masters-fc.chihame-all-stars-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2027-01-02", kickoffTime: "14:30", movedFromWeek: 21, changed: true },
     { fixtureId: "utd-2026.luviri-fc.chilumba-barracks-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2027-01-02", kickoffTime: "14:30", movedFromWeek: 21, changed: true },
     { fixtureId: "utd-2026.m-mbelwa-warriors-fc.chibavi-real-stars-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2027-01-03", kickoffTime: "14:30", movedFromWeek: 23, changed: true },
-    { fixtureId: "utd-2026.jenda-united-fc.vision-s-academy", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2027-01-03", kickoffTime: "14:30", movedFromWeek: 21, changed: true },
+    { fixtureId: "utd-2026.jenda-united-fc.vision-s-academy", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2027-01-06", kickoffTime: "14:30", movedFromWeek: 21, changed: true },
     { fixtureId: "utd-2026.raiply-fc.mafu-stars-fc", homeKo: "라이플리 FC", homeEn: "Raiply FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2027-01-03", kickoffTime: "14:30", movedFromWeek: 21, changed: true },
     { fixtureId: "utd-2026.chipolopolo-boys-fc.chintheche-united-fc", homeKo: "치폴로폴로 보이즈 FC", homeEn: "Chipolopolo Boys FC", awayKo: "친테체 유나이티드 FC", awayEn: "Chintheche United FC", kickoffDate: "2027-01-03", kickoffTime: "14:30", movedFromWeek: 23, changed: true },
     { fixtureId: "utd-2026.chizumulu-united-fc.euthini-veterans-fc", homeKo: "치주물루 유나이티드 FC", homeEn: "Chizumulu United FC", awayKo: "에우티니 베테랑스 FC", awayEn: "Euthini Veterans FC", kickoffDate: "2027-01-05", kickoffTime: "15:00" },
@@ -3447,29 +3447,44 @@ const topFlightVenueData = {
   ]
 };
 
+// 주차 변경 안내는 건너뛰고, 연기 후 다시 편성된 경기까지 실제 킥오프 순으로 찾습니다.
+// 같은 주차에 한 팀의 경기가 여러 개 있을 수 있고, 미정 경기는 날짜가 정해진 경기 뒤에 옵니다.
+function findNextLeagueFixture(nameEn, nameKo) {
+  if (typeof scheduledRounds === 'undefined') return null;
+  const rounds = { ...scheduledRounds, ...(typeof roundsData !== 'undefined' ? roundsData : {}) };
+  let found, roundKey, earliest;
+  for (const key of Object.keys(rounds).sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)))) {
+    for (const m of rounds[key] || []) {
+      if (m.byeKo || m.byeEn || m.postponed || m.movedToWeek || m.cancelled || m.canceled ||
+          m.forfeit || m.pendingResult || m.homeScore != null || m.awayScore != null) continue;
+      if (!(nameEn && (m.homeEn === nameEn || m.awayEn === nameEn)) &&
+          !(nameKo && (m.homeKo === nameKo || m.awayKo === nameKo))) continue;
+      const at = (m.kickoffDate || '9999') + ' ' + (m.kickoffTime || '');
+      if (!found || at < earliest) {
+        found = m;
+        roundKey = key;
+        earliest = at;
+      }
+    }
+  }
+  return found ? { found, roundKey } : null;
+}
+
 // ============================================================
 // 팀별 성적(승점표/폼/다음경기) 자동 계산 (applyComputedLeagueStats)
 // ------------------------------------------------------------
 // roundsData(확정된 라운드)는 전부 결과로 반영하고, scheduledRounds
 // (아직 안 끝난 라운드)는 스코어가 채워진 경기만 결과로 반영합니다.
-// 각 팀의 "다음 경기"는 scheduledRounds를 라운드 순서대로 훑다가
-// 처음 만나는, 아직 스코어가 없는 경기(또는 부전승)로 정합니다.
+// 다음 경기는 연기·재편성을 반영한 실제 킥오프 순으로 정합니다.
 // roundsData/scheduledRounds에 스코어만 입력하면 이 함수가
 // played/won/drawn/lost/goalsFor/goalsAgainst/cleanSheets/failedToScore/
 // form/nextMatch를 전부 자동으로 다시 계산해서 leagueData에 채워 넣습니다.
 // ============================================================
 function applyComputedLeagueStats() {
-  const byRoundNum = (a, b) => parseInt(a.replace('round', ''), 10) - parseInt(b.replace('round', ''), 10);
-  const scheduledKeysSorted = Object.keys(scheduledRounds || {})
-    .filter(k => !roundsData[k])
-    .sort(byRoundNum);
-
   const stats = {};
   leagueData.forEach(t => {
     stats[t.nameEn] = { played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, cleanSheets: 0, failedToScore: 0, form: [] };
   });
-  const nextMatchFound = {};
-  const nextMatchRoundKey = {}; // 팀별로 다음 경기가 잡힌 라운드 키(같은 라운드 안에서만 더 빠른 경기로 교체)
 
   function accumulate(m) {
     const home = stats[m.homeEn], away = stats[m.awayEn];
@@ -3494,39 +3509,6 @@ function applyComputedLeagueStats() {
   // 예측과 순위표는 같은 공식 결과로 시작합니다.
   collectPlayedMatches().sort(compareMatchKickoff).forEach(accumulate);
 
-  // 예정된 라운드에서는 각 팀의 다음 경기 후보를 찾습니다.
-  scheduledKeysSorted.forEach(roundKey => {
-    (scheduledRounds[roundKey] || []).forEach(m => {
-      if (m.byeKo || m.byeEn) {
-        // 휴식(bye) 라운드는 "다음 경기" 후보로 잡지 않고 건너뜁니다.
-        // (휴식주차라도 다음 경기 영역에는 그 이후 실제 경기가 보이도록)
-        return;
-      }
-      if (!m.homeEn || !m.awayEn) return;
-      const hasScore = typeof m.homeScore === 'number' && typeof m.awayScore === 'number';
-      if (hasScore || m.postponed) {
-        // 연기된 경기는 아직 새 날짜가 없으므로 "다음 경기" 후보가 되지 않습니다.
-        // (재편성되어 날짜가 확정되면 postponed를 지우면 자연스럽게 다음 경기 후보로 다시 잡힙니다.)
-        return;
-      } else {
-        // 재편성(movedFromWeek)으로 한 팀이 같은 주차에 경기가 둘 이상일 수 있으므로,
-        // "라운드 순으로 처음 만나는 라운드" 안에서는 킥오프가 가장 빠른 경기를 다음 경기로 씁니다.
-        // (배열 순서만 따르면 더 늦은 날짜의 경기가 먼저 잡힐 수 있습니다.)
-        const kickoffKey = (x) => (x.kickoffDate || '9999-12-31') + ' ' + (x.kickoffTime || '99:99');
-        const consider = (teamEn, cand) => {
-          const prev = nextMatchFound[teamEn];
-          if (!prev) { nextMatchFound[teamEn] = cand; nextMatchRoundKey[teamEn] = roundKey; return; }
-          if (prev.isBye) return;
-          if (nextMatchRoundKey[teamEn] === roundKey && kickoffKey(cand) < kickoffKey(prev)) {
-            nextMatchFound[teamEn] = cand;
-          }
-        };
-        consider(m.homeEn, { isBye: false, homeAway: 'H', oppKo: m.awayKo, oppEn: m.awayEn, fixtureId: m.fixtureId, kickoffDate: m.kickoffDate, kickoffTime: m.kickoffTime });
-        consider(m.awayEn, { isBye: false, homeAway: 'A', oppKo: m.homeKo, oppEn: m.homeEn, fixtureId: m.fixtureId, kickoffDate: m.kickoffDate, kickoffTime: m.kickoffTime });
-      }
-    });
-  });
-
   leagueData.forEach(t => {
     const s = stats[t.nameEn];
     t.played = s.played; t.won = s.won; t.drawn = s.drawn; t.lost = s.lost;
@@ -3534,21 +3516,21 @@ function applyComputedLeagueStats() {
     t.cleanSheets = s.cleanSheets; t.failedToScore = s.failedToScore;
     t.form = s.form;
 
-    const nm = nextMatchFound[t.nameEn];
-    if (!nm) {
+    const next = findNextLeagueFixture(t.nameEn, t.nameKo);
+    if (!next) {
       t.nextMatch = null;
-    } else if (nm.isBye) {
-      t.nextMatch = { isBye: true };
-    } else {
-      const oppTeam = leagueData.find(x => x.nameEn === nm.oppEn);
-      t.nextMatch = {
-        isBye: false, homeAway: nm.homeAway,
-        oppKo: nm.oppKo, oppEn: nm.oppEn,
-        oppLogo: oppTeam ? oppTeam.logoSrc : undefined,
-        fixtureId: nm.fixtureId,
-        kickoffDate: nm.kickoffDate, kickoffTime: nm.kickoffTime
-      };
+      return;
     }
+    const { found: m, roundKey } = next;
+    const home = m.homeEn === t.nameEn;
+    const oppEn = home ? m.awayEn : m.homeEn;
+    t.nextMatch = {
+      isBye: false, homeAway: home ? 'H' : 'A', roundKey,
+      oppKo: home ? m.awayKo : m.homeKo, oppEn,
+      oppLogo: leagueData.find(x => x.nameEn === oppEn)?.logoSrc,
+      fixtureId: m.fixtureId, venueEn: m.venueEn, venueKo: m.venueKo,
+      kickoffDate: m.kickoffDate, kickoffTime: m.kickoffTime
+    };
   });
 }
 
@@ -3992,66 +3974,30 @@ function computeGoalkeeperRecords() {
 // ============================================================
 // 다음 경기 프리뷰 (computeNextMatchPreview) 계산
 // ------------------------------------------------------------
-// scheduledRounds(아직 안 치른 라운드)를 훑어서 특정 팀의 다음 라운드
-// 매치업(부전승이면 부전승 여부)을 찾고, 상대가 있다면
-//  - 홈/원정 여부(homeAway)
-//  - 그 상대와의 H2H(상대전적) 요약 (computeH2HHistory 재사용)
-// 을 한 번에 묶어서 돌려줍니다. kickoffDate/kickoffTime은 말라위 표준시
-// (CAT, UTC+2 고정, 서머타임 없음) 기준이라, 카운트다운 등에서 이 값으로
-// UTC 시각을 그대로 계산할 수 있습니다.
-// ============================================================
 function computeNextMatchPreview(nameEn, nameKo) {
-  if (typeof scheduledRounds === 'undefined') return null;
+  const next = findNextLeagueFixture(nameEn, nameKo);
+  if (!next) return null;
+  const { found, roundKey } = next;
+  const isHome = found.homeEn === nameEn || found.homeKo === nameKo;
+  const oppKo = isHome ? found.awayKo : found.homeKo;
+  const oppEn = isHome ? found.awayEn : found.homeEn;
+  const oppTeam = (typeof leagueData !== 'undefined') ? leagueData.find(t => t.nameEn === oppEn) : null;
 
-  const scheduledKeysSorted = Object.keys(scheduledRounds).sort((a, b) => {
-    return parseInt(a.replace('round', ''), 10) - parseInt(b.replace('round', ''), 10);
-  });
+  const h2hAll = (typeof computeH2HHistory === 'function') ? computeH2HHistory() : [];
+  const h2h = h2hAll.find(r => r.nameEn === oppEn || r.nameKo === oppKo) || null;
 
-  for (let i = 0; i < scheduledKeysSorted.length; i++) {
-    const roundKey = scheduledKeysSorted[i];
-    const matches = scheduledRounds[roundKey] || [];
-
-    // 휴식(bye) 라운드는 "다음 경기"로 잡지 않고 건너뛰어, 그 이후 실제 경기를 보여줍니다.
-    // (아래 candidates 필터가 bye 항목을 이미 제외하므로 별도 처리가 필요 없습니다.)
-
-    // 재편성(movedFromWeek)으로 같은 팀의 경기가 한 주차에 둘 이상일 수 있습니다
-    // (예: 원래 경기는 연기, 다른 주차에서 연기된 경기가 새로 들어옴). 첫 번째 경기만 보면
-    // 연기된 경기에 걸려 라운드 전체를 건너뛰므로, 이 팀의 경기를 전부 모아서 판단합니다.
-    const candidates = matches.filter(m => !(m.byeKo || m.byeEn) &&
-      (m.homeEn === nameEn || m.homeKo === nameKo || m.awayEn === nameEn || m.awayKo === nameKo));
-    if (!candidates.length) continue;
-
-    // - 이미 스코어가 있는 경기(진행 중인 라운드에서 먼저 끝난 경기)는 "다음 경기"가 아닙니다.
-    // - 연기(postponed)된 경기는 아직 새 날짜가 확정되지 않았으므로 "다음 경기"가 아닙니다.
-    //   재편성되어 postponed가 지워지면 자연스럽게 다음 경기 후보로 다시 잡힙니다.
-    // 남은 후보 중 킥오프가 가장 빠른 경기를 고릅니다.
-    const upcoming = candidates
-      .filter(m => !(typeof m.homeScore === 'number' && typeof m.awayScore === 'number') && !m.postponed)
-      .sort((a, b) => ((a.kickoffDate || '9999') + ' ' + (a.kickoffTime || '')).localeCompare((b.kickoffDate || '9999') + ' ' + (b.kickoffTime || '')));
-    if (!upcoming.length) continue;
-    const found = upcoming[0];
-
-    const isHome = found.homeEn === nameEn || found.homeKo === nameKo;
-    const oppKo = isHome ? found.awayKo : found.homeKo;
-    const oppEn = isHome ? found.awayEn : found.homeEn;
-    const oppTeam = (typeof leagueData !== 'undefined') ? leagueData.find(t => t.nameEn === oppEn) : null;
-
-    const h2hAll = (typeof computeH2HHistory === 'function') ? computeH2HHistory() : [];
-    const h2h = h2hAll.find(r => r.nameEn === oppEn || r.nameKo === oppKo) || null;
-
-    return {
-      isBye: false,
-      roundKey,
-      homeAway: isHome ? 'H' : 'A',
-      oppKo, oppEn,
-      oppLogo: oppTeam ? oppTeam.logoSrc : null,
-      kickoffDate: found.kickoffDate,
-      kickoffTime: found.kickoffTime,
-      h2h
-    };
-  }
-
-  return null; // 남은 예정 라운드가 없음
+  return {
+    isBye: false,
+    roundKey,
+    homeAway: isHome ? 'H' : 'A',
+    oppKo, oppEn,
+    oppLogo: oppTeam ? oppTeam.logoSrc : null,
+    fixtureId: found.fixtureId,
+    venueEn: found.venueEn, venueKo: found.venueKo,
+    kickoffDate: found.kickoffDate,
+    kickoffTime: found.kickoffTime,
+    h2h
+  };
 }
 
 // ============================================================
