@@ -3429,15 +3429,15 @@
 
   function seasonRaceLimits(ranked, context) {
     if (!context) return new Map();
-    const seasonFinished = ranked.every(team => team.played >= context.seasonGames);
     const maxPoints = new Map(ranked.map(team => [team.nameEn, context.maxPoints(team)]));
-    return new Map(ranked.map((team, idx) => {
-      if (seasonFinished) {
-        const promotionPending = context.promotionPending?.has(team.nameEn);
-        const relegationPending = context.relegationPending?.has(team.nameEn);
+    return new Map(ranked.map(team => {
+      if (context.finished) {
+        const { best, worst } = context.finalRanks.get(team.nameEn);
+        const promotionPending = best <= context.promoteSlots && worst > context.promoteSlots;
+        const relegationPending = best <= context.safeSlots && worst > context.safeSlots;
         return [team.nameEn, {
-          promotionImpossible: !promotionPending && idx >= context.promoteSlots,
-          relegationImpossible: !relegationPending && idx < context.safeSlots,
+          promotionImpossible: best > context.promoteSlots,
+          relegationImpossible: worst <= context.safeSlots,
           ...(promotionPending && { promotionPending: true }),
           ...(relegationPending && { relegationPending: true })
         }];
@@ -3546,7 +3546,7 @@
       (isKorean ? '남은 경기 수: ' : 'Remaining fixtures: ') + predictionCache.remainingFixtureCount;
 
     const ranked = getRankedTeams('all');
-    const raceLimits = seasonRaceLimits(ranked, getMagicNumberContext(ranked));
+    const raceLimits = getMagicNumberContext(ranked)?.limits;
     const projected = predictionCache.results.slice().sort((a, b) =>
       a.avgFinalRank - b.avgFinalRank || b.avgFinalPts - a.avgFinalPts || a.nameEn.localeCompare(b.nameEn));
     projected.forEach((r, idx) => {
@@ -4455,8 +4455,8 @@
 
   // ===== 순위별 확률표 (팀 × "N위 이내") =====
   // 칸 값은 몬테카를로 결과(predictionCache.results[].rankPcts)의 누적 확률입니다.
-  // 승점만으로 이미 정해진 칸은 확률 대신 "확보"/"불가"로 덮어씁니다 (매직넘버와 같은
-  // 보수적 가정: 동률은 미정으로 취급, 팀 간 맞대결은 고려하지 않음).
+  // 종료 후에는 승격·강등 판정과 같은 최종 순위 범위를 사용합니다.
+  // 시즌 중에는 앞으로 변할 수 있는 골득실과 맞대결 대신 승점만으로 확정된 칸을 표시합니다.
   //  - 확보: 내가 남은 경기를 전부 져도(승점 그대로), 나를 넘을 수 있는 팀이 N-1팀 이하
   //  - 불가: 내가 남은 경기를 전부 이겨도, 이미 나를 확실히 앞선 팀이 N팀 이상
   function renderRankProbMatrix() {
@@ -4499,13 +4499,15 @@
       const shortName = name.split(' ')[0];
       const mine = r.nameEn === 'Chizumulu United FC' ? ' rpm-mine' : '';
 
-      let better = 0, worse = 0;
-      if (team) {
+      let best = 1, worst = 1;
+      if (team && ctx.finished) {
+        ({ best, worst } = ctx.finalRanks.get(team.nameEn));
+      } else if (team) {
         const myMax = ctx.maxPoints(team);
         ranked.forEach(o => {
           if (o.nameEn === team.nameEn) return;
-          if (ctx.maxPoints(o) >= team.pts) better++;   // 최악의 경우 나를 넘거나 동률 가능
-          if (o.pts > myMax) worse++;                   // 이미 확실히 나보다 위
+          if (ctx.maxPoints(o) >= team.pts) worst++;
+          if (o.pts > myMax) best++;
         });
       }
 
@@ -4513,9 +4515,9 @@
 
       cols.forEach(k => {
         const colCls = k === promoEdge ? ' rpm-col-promo' : (k === releg1st ? ' rpm-col-safe' : '');
-        if (team && better + 1 <= k) {
+        if (team && worst <= k) {
           html += `<td class="rpm-cell rpm-lock${colCls}">${lockLabel}</td>`;
-        } else if (team && worse + 1 > k) {
+        } else if (team && best > k) {
           html += `<td class="rpm-cell rpm-out${colCls}">${outLabel}</td>`;
         } else if (Array.isArray(r.rankPcts)) {
           let p = 0;
@@ -18566,19 +18568,21 @@
     const context = {
       remainingRounds, seasonGames, maxPoints, safeSlots: teamCount - LEAGUE_RULES.relegate,
       promoteSlots: LEAGUE_RULES.promote, finished: rankedTeams.every(t => t.played >= seasonGames),
-      promotionPending: new Set(), relegationPending: new Set(), meetings: new Map()
+      meetings: new Map()
     };
     if (context.finished) {
-      const positions = new Map(rankedTeams.map((t, i) => [t.nameEn, i + 1]));
-      rankByTiebreakers(rankedTeams, getLeagueMatchesForTiebreak(), {
+      const unresolved = [];
+      const finalTable = rankByTiebreakers(rankedTeams, getLeagueMatchesForTiebreak(), {
         id: t => t.nameEn, pts: t => t.pts, gf: t => t.goalsFor, ga: t => t.goalsAgainst,
-        onUnresolvedTie(ids) {
-          const places = ids.map(id => positions.get(id));
-          const crosses = cut => Math.min(...places) <= cut && Math.max(...places) > cut;
-          if (crosses(context.promoteSlots)) ids.forEach(id => context.promotionPending.add(id));
-          if (crosses(context.safeSlots)) ids.forEach(id => context.relegationPending.add(id));
-        }
+        onUnresolvedTie: ids => unresolved.push(ids)
       });
+      // 승자승까지 같은 팀은 이름순 표시와 관계없이 해당 순위 범위를 공유합니다.
+      context.finalRanks = new Map(finalTable.map((t, i) => [t.nameEn, { best: i + 1, worst: i + 1 }]));
+      for (const ids of unresolved) {
+        const places = ids.map(id => context.finalRanks.get(id).best);
+        const range = { best: Math.min(...places), worst: Math.max(...places) };
+        ids.forEach(id => context.finalRanks.set(id, range));
+      }
     } else {
       // 예측과 같은 중복 제거·연기 처리 후 홈/원정 양쪽에 한 번씩 기록합니다.
       for (const { home, away } of remainingFixtures || generateRemainingFixtures()) {

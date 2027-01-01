@@ -277,6 +277,7 @@ for (const change of [{id:'north-r2-4'},{cupId:'mmbelwaCup'},{awayEn:'Karonga Pi
 }
 
 // The league validation workflow invokes this file directly.
+await import('./league-tiebreakers.test.mjs');
 await import('./promotion-clinch.test.mjs');
 await import('./promotion-display.test.mjs');
 await import('./promotion-calibration.test.mjs');
