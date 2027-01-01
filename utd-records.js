@@ -36,13 +36,18 @@
    return {id,p,history,apps:total('appearances'),goals:total('goals'),active:!i&&!['released','terminated','transferred','inactive'].includes(p.status)};
   }));
  }
- function milestones(players){
+  function targets(field,count){
+    if(field==='apps')return [10,20,30,50,100];
+    if(field==='goals'||field==='assists')return [5,10,15,20,30,50];
+    return Array.from({length:Math.floor(count/5)+1},(_,i)=>5*(i+1));
+  }
+  function milestones(players){
   const list=[];
   for(const entry of players){
    if(!entry.active)continue;
-   for(const [field,step,within] of [['goals',5,2],['apps',10,3]]){
-    const count=entry[field],gap=step-count%step;
-    if(count>0&&gap<=within)list.push({entry,field,count,gap,target:count+gap});
+      for(const [field,within] of [['goals',2],['apps',3]]){
+        const count=entry[field],target=targets(field,count).find(n=>n>count),gap=target-count;
+        if(count>0&&gap<=within)list.push({entry,field,count,gap,target});
    }
   }
   return list.sort((a,b)=>Number(a.field==='apps')-Number(b.field==='apps')||a.gap-b.gap||b.target-a.target||a.entry.id.localeCompare(b.entry.id));
@@ -773,6 +778,86 @@
   decoratePanel(panel,'trophy','2025/26 – '+season());
   panel.dataset.lang=lang();panel.open=!!mount.firstElementChild?.open;mount.replaceChildren(panel);
  }
+  // Do not infer a milestone date from a partial scoring list or ambiguous order.
+  function milestonePanel(mount,context,scope,stats){
+    if(!mount||!stats||!context.hasNumber||!(stats.appearances||stats.goals||stats.assists))return;
+    const official=new Map();
+    for(const m of fixtures?.values()||[]){
+      if(own(m)&&valid(m)&&scored(m)&&!m.forfeit)official.set(key(m),m);
+    }
+    const games=stats.history.map(h=>{
+      const m=h._friendly?null:official.get(h.roundKey);
+      const verified=m&&(!h.date||h.date===m.kickoffDate)&&(!h.opponentKo||h.opponentKo===(m.homeEn===club?m.awayKo:m.homeKo));
+      const date=verified?m.kickoffDate:h.date;
+      const path=verified?m.path:h._friendly&&h.fixture?.id?'friendly/match/'+encodeURIComponent(h.fixture.id):null;
+      const lu=h._friendly?h.fixture?.startingXISource:h.cupId==='league'?matchLineups[h.roundKey]:cupMatchLineups[h.roundKey];
+      const keeper=h.wasStarter&&lu?.starters?.some(p=>pid(p)===context.id&&p.pos==='GK');
+      const conceded=verified?(m.homeEn===club?m.awayScore:m.homeScore):h._friendly?
+        (h.fixture.home===club?h.fixture.awayScore:h.fixture.homeScore):null;
+      return {date,path,opponent:verified?opponent(m):tr(h.opponentKo,h.opponentEn||h.opponentKo),
+        apps:1,goals:h.goals||0,assists:h.assists||0,ga:(h.goals||0)+(h.assists||0),
+        motm:Number(!!h.wasMotm),cs:Number(!!keeper&&conceded===0),keeper:!!keeper&&conceded!=null};
+    }).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    const metrics=[
+      ['goals',tr('득점','Goals','Zigoli'),stats.goals],
+      ['apps',tr('출전','Appearances','Masewera'),stats.appearances]
+    ];
+    if(scope!=='friendly')metrics.push(
+      ['assists',tr('도움','Assists','Zothandiza'),stats.assists],
+      ['ga',tr('공격포인트','Goals + assists','Zigoli ndi zothandiza'),stats.goals+stats.assists],
+      ['motm','MOTM',stats.motmCount]);
+    if(context.player.position==='GK'&&games.some(g=>g.keeper)){
+      metrics.push(['cs',tr('선발 무실점','Clean sheets as starter','Osalola zigoli'),games.reduce((n,g)=>n+g.cs,0)]);
+    }
+    const next=[],earned=[];
+    for(const [field,label,count] of metrics){
+      const marks=targets(field,count),target=marks.find(n=>n>count);
+      if(target)next.push({field,label,count,target,gap:target-count});
+      const events=games.filter(g=>g[field]);
+      const complete=events.every((g,i)=>g.date&&g.path&&g.date!==events[i-1]?.date)&&
+        events.reduce((sum,g)=>sum+g[field],0)===count;
+      for(const mark of marks.filter(n=>n<=count)){
+        let total=0;
+        const game=complete?events.find(g=>(total+=g[field])>=mark):null;
+        earned.push({field,label,mark,game});
+      }
+    }
+    next.sort((a,b)=>a.gap-b.gap||b.count-a.count);
+    earned.sort((a,b)=>(b.game?.date||'').localeCompare(a.game?.date||'')||b.mark-a.mark);
+    if(!next.length&&!earned.length)return;
+    const panel=html('section','ur-milestones');
+    panel.dataset.scope=scope;
+    panel.append(html('h3','',tr('다음 기록','Next milestones','Mbiri yotsatira')));
+    const cards=rows=>{
+      const box=html('div','ur-targets');
+      for(const r of rows){
+        const item=html('div','ur-target');
+        item.dataset.stat=r.field;
+        const gap=tr(r.gap+(r.field==='goals'?'골':r.field==='apps'?'경기':r.field==='ga'?'P':'회')+' 남음',r.gap+' to go','Zatsala '+r.gap);
+        item.append(html('span','',r.label),html('b','',gap));
+        const meter=html('progress','');
+        meter.max=r.target;meter.value=r.count;meter.setAttribute('aria-label',r.label);
+        item.append(meter,html('small','',r.count+' / '+r.target));
+        box.append(item);
+      }
+      return box;
+    };
+    panel.append(cards(next.slice(0,2)));
+    if(next.length>2||earned.length){
+      const details=html('details','');
+      details.append(html('summary','',tr('목표 전체 및 달성 기록','All targets and milestones','Mbiri yonse')));
+      if(next.length>2)details.append(cards(next.slice(2)));
+      for(const {field,label,mark,game} of earned){
+        const row=game?link(game.path,''):html('div','');
+        row.classList.add('ur-achieved');row.dataset.stat=field;
+        row.append(html('b','',label+' '+mark),html('span','',game?
+          game.date+' · '+game.opponent+' ›':tr('달성 경기 미확인','Match unconfirmed','Sizinatsimikizidwe')));
+        details.append(row);
+      }
+      panel.append(details);
+    }
+    mount.append(panel);
+  }
  function profile(mount,id){
   if(!fixtures?.size||!mount||!id)return;
   const old=mount.nextElementSibling;
@@ -1045,5 +1130,5 @@
   window.addEventListener('pageshow',rollover);
   setInterval(rollover,60000);
  }
- root.UTDRecords={connect,desk,home,match,profile,hall};
+ root.UTDRecords={connect,desk,home,match,profile,hall,milestonePanel};
 })(window);
