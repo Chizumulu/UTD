@@ -100,7 +100,17 @@ export async function checkClubFan({browser,base,out,width}){
   assert.equal(await find('#taPlayerA').inputValue(),'22');
   assert.equal(await find('#taPlayerB').inputValue(),'98');
   assert.equal(await find('#teamAnalysisCompFilter [data-comp="official"]').getAttribute('aria-pressed'),'true');
+  assert.equal(new URL(p.url()).hash,'#/club/chizumulu-united-fc/analysis/player-comparison');
   await shot('comparison','#taPlayerCompare');
+  for(const mode of ['official','cup','total','league']){
+   await find('#teamAnalysisCompFilter [data-comp="'+mode+'"]').click();
+   assert.equal(await find('#taPlayerA').inputValue(),'22');
+   assert.equal(await find('#taPlayerB').inputValue(),'98');
+   const goalRow=find('#taPlayerCompare .ta-compare tbody tr').filter({has:find('th').filter({hasText:/^골$/})});
+   const values=await goalRow.locator('td').evaluateAll(cells=>cells.map(cell=>Number(cell.firstChild.textContent.trim())));
+   const phiri=await p.evaluate(k=>playerScopeStats(findProfilePlayer('98'),k).goals,mode);
+   assert.deepEqual(values,[goals[mode],phiri],'comparison matches both player profiles '+mode);
+  }
 
   // Use real published copies including public archive stories, with a limited
   // front page so later matches cannot replace this regression case.

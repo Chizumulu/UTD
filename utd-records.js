@@ -780,7 +780,7 @@
  }
   // Do not infer a milestone date from a partial scoring list or ambiguous order.
   function milestonePanel(mount,context,scope,stats){
-    if(!mount||!stats||!context.hasNumber||!(stats.appearances||stats.goals||stats.assists))return;
+    if(!fixtures?.size||!mount||!stats||!context.hasNumber||!(stats.appearances||stats.goals||stats.assists))return;
     const official=new Map();
     for(const m of fixtures?.values()||[]){
       if(own(m)&&valid(m)&&scored(m)&&!m.forfeit)official.set(key(m),m);
@@ -790,7 +790,8 @@
       const verified=m&&(!h.date||h.date===m.kickoffDate)&&(!h.opponentKo||h.opponentKo===(m.homeEn===club?m.awayKo:m.homeKo));
       const date=verified?m.kickoffDate:h.date;
       const path=verified?m.path:h._friendly&&h.fixture?.id?'friendly/match/'+encodeURIComponent(h.fixture.id):null;
-      const lu=h._friendly?h.fixture?.startingXISource:h.cupId==='league'?matchLineups[h.roundKey]:cupMatchLineups[h.roundKey];
+      const lu=h._friendly?h.fixture?.startingXISource:h.cupId==='league'?matchLineups[h.roundKey]:
+        cupMatchLineups[h.roundKey] || (verified && announcedMatchLineups[h.roundKey]);
       const keeper=h.wasStarter&&lu?.starters?.some(p=>pid(p)===context.id&&p.pos==='GK');
       const conceded=verified?(m.homeEn===club?m.awayScore:m.homeScore):h._friendly?
         (h.fixture.home===club?h.fixture.awayScore:h.fixture.homeScore):null;
@@ -864,6 +865,11 @@
   if(old?.classList.contains('ur-form')){
    if(old.dataset.id===id&&old.dataset.lang===lang())return;
    old.remove();
+  }
+  // On a direct player URL the profile can render before the fixture index is ready.
+  if(!mount.querySelector('.ur-milestones')&&typeof playerScopeStats==='function'){
+   const context=findProfilePlayer(id);
+   if(context)milestonePanel(mount,context,desktopPlayerScope,playerScopeStats(context,desktopPlayerScope));
   }
   const data=build(fixtures),entry=data.players.find(e=>e.id===id);
   if(!entry)return;

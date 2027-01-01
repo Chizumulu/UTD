@@ -6501,6 +6501,12 @@
     pendingFavoritePair = [a, b];
     teamAnalysisCompetition = 'official';
     closeMoreSheet(false);
+    const slug = mine.team.nameEn.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const target = '#/club/' + slug + '/analysis/player-comparison';
+    if (location.hash !== target) {
+      location.hash = target;
+      return;
+    }
     currentTeamInfoKey = mine.team.nameEn;
     currentTeamInfoTab = 'analysis';
     showView('squad');
@@ -9937,7 +9943,10 @@
       const matches = fixtures.filter(({ cupId, labels, match }) => {
         const home = match.homeEn === myEn;
         if (!home && match.awayEn !== myEn) return false;
-        if (!cupResultFor(match, home)) return false;
+        if (match.forfeit || !cupResultFor(match, home)) return false;
+        if (lineup.fixtureId) return lineup.fixtureId === match.fixtureId && (!lineup.cupId || lineup.cupId === cupId)
+          && (!lineup.date || lineup.date === match.kickoffDate)
+          && (lineup.opponentKo === (home ? match.awayKo : match.homeKo) || lineup.opponentEn === (home ? match.awayEn : match.homeEn));
         return (lineup.opponentKo === (home ? match.awayKo : match.homeKo) || lineup.opponentEn === (home ? match.awayEn : match.homeEn)) &&
           (!lineup.date || lineup.date === match.kickoffDate) && (!lineup.cupId || lineup.cupId === cupId) &&
           (!lineup.roundLabelKo || lineup.roundLabelKo === labels.ko) && (!lineup.roundLabelEn || lineup.roundLabelEn === labels.en);
@@ -14147,6 +14156,21 @@
     const scope = teamAnalysisCompetition;
     const cupFixtures = withCup(scope) ? collectClubCupFixtures() : [];
     const cupLineups = collectCupAnalysisLineups(cupFixtures, mine.team.nameEn);
+    // Published lineups and final reports can arrive separately. Use the validated
+    // player histories for the comparison instead of rebuilding the roster from labels.
+    const cupPlayerHistory = {};
+    for (const {key,cupId,match} of cupFixtures) {
+      if (!match.fixtureId || match.forfeit || !cupResultFor(match,true)) continue;
+      const records = squadPlayerStatsByCup[cupId] || {};
+      const roundKey = cupId + ':' + match.fixtureId;
+      const rows = Object.entries(records).flatMap(([id,record]) => {
+        const h = record.history?.find(entry => entry.roundKey === roundKey && (!entry.date || entry.date === match.kickoffDate));
+        const context = h && findProfilePlayer(id);
+        if (!context) return [];
+        return [{ player:{ ...context.player,statKey:context.isFormer?id:context.player.number }, history:h }];
+      });
+      if (rows.length) cupPlayerHistory[key] = rows;
+    }
     const friendlies = withFriendly(scope) ? clubFriendlyResults() : [];
     for (const m of friendlies) {
       const home = m.home === mine.team.nameEn, key = 'friendly:' + m.id;
@@ -14173,6 +14197,7 @@
       rankedTeams,
       opponents: [...opponents.values()],
       competitionScope: scope,
+      cupPlayerHistory,
       friendlyStatsFor: player => getSquadPlayerFriendlyStats(player, false, player.number != null),
       scoreMarginHtml: renderClubScoreBreakdown(collectMyTeamResults(scope), 'margin'),
       roundsData: ['cup','friendly'].includes(scope) ? {} : roundsData,

@@ -1015,7 +1015,8 @@
         });
       });
     }
-    var games = buildGames(ctx, ctx.myEn, true).filter(function (g) { return (g.lineup || friendly[g.roundKey]) && !g.forfeit; });
+    var cupRows = ctx.cupPlayerHistory || {};
+    var games = buildGames(ctx, ctx.myEn, true).filter(function (g) { return (g.lineup || cupRows[g.roundKey] || friendly[g.roundKey]) && !g.forfeit; });
     var byRef = {};
     var perGame = [];   // 경기마다 { res, gf, ga, refs:{ref:true} } — 함께 뛴 경기 계산용
     function get(ref) {
@@ -1041,7 +1042,13 @@
           if (isRef(a) && a !== '-') localAssists[String(a)] = (localAssists[String(a)] || 0) + 1;
         });
       }
-      if (friendly[g.roundKey]) {
+      if (cupRows[g.roundKey]) {
+        cupRows[g.roundKey].forEach(function (row) {
+          var ref = String(refOf(row.player));
+          mark(row.player, !!row.history.wasStarter, row.history.goals || 0);
+          localAssists[ref] = (localAssists[ref] || 0) + (row.history.assists || 0);
+        });
+      } else if (friendly[g.roundKey]) {
         friendly[g.roundKey].forEach(function (row) {
           mark(row.player, row.history.wasStarter ? true : null, row.history.goals);
         });
@@ -1049,7 +1056,7 @@
         (lu.starters || []).forEach(function (p) { mark(p, true); });
         (lu.subsIn || []).forEach(function (p) { mark(p, false); });
       }
-      perGame.push({ res: g.res, gf: g.gf, ga: g.ga, refs: refs, partial: !!friendly[g.roundKey] || !!(lu && lu.friendly) });
+      perGame.push({ res: g.res, gf: g.gf, ga: g.ga, refs: refs, partial: !lu || !!friendly[g.roundKey] || !!lu.friendly });
     });
     // 도움: 단일 출처가 있으면 그 값, 없으면 라인업에서 센 값
     var assistTotals = localAssists;
@@ -1102,8 +1109,8 @@
   }
   function scopeLabel(ctx) {
     var T = lang(ctx);
-    return ctx.competitionScope === 'cup' ? T('컵', 'Cup')
-      : ctx.competitionScope === 'friendly' ? T('친선', 'Friendly')
+    return ctx.competitionScope === 'cup' ? T('컵대회', 'Cups')
+      : ctx.competitionScope === 'friendly' ? T('친선경기', 'Friendlies')
       : ctx.competitionScope === 'official' ? T('공식전 전체', 'All official')
       : ctx.competitionScope === 'total' ? T('전체 경기', 'All matches') : T('리그', 'League');
   }

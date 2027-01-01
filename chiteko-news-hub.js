@@ -44,6 +44,20 @@ function bundleMatch(a){
  }catch{return null;}
 }
 
+function matchPlayers(match,competition){
+ if(!match.score?.every(Number.isInteger)||typeof squadData==='undefined')return [];
+ const league=competition==='league';
+ const records=league?squadPlayerStats:squadPlayerStatsByCup[competition];
+ return Object.entries(records||{}).flatMap(([id,record])=>{
+  const player=findProfilePlayer(id)?.player;
+  if(!player)return [];
+  const event=record.history?.find(h=>league?
+   findOurLineupMatch(h.roundKey,h)?.fixtureId===match.id:
+   h.roundKey===competition+':'+match.id&&(!h.date||h.date===match.date));
+  return event&&(event.wasMotm||event.goals)?[{id,player,event}]:[];
+ }).sort((a,b)=>Number(b.event.wasMotm)-Number(a.event.wasMotm)||b.event.goals-a.event.goals);
+}
+
 // Match only public article text and public team/category labels, never private evidence.
 const pageSize=NEWS_PAGE_SIZE;
 const normalizeSearch=value=>String(value??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -430,12 +444,16 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
     if(!event.defaultPrevented&&!event.button&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey&&window.UTDOpenContentLink?.(record.hash))event.preventDefault();
    });
    links.append(record);
-   if(key===karonga){
-    const player=typeof squadData!=='undefined'&&squadData.find(p=>p.number===98&&p.nameEn==='Steve Phiri');
-    if(player){
-     const profile=newsText('a','ctn-inline-link ctn-bundle-player',(language==='ko'?player.nameKo:player.nameEn)+' · '+tr('선수 기록','Player stats','Ziwerengero za wosewera')+' →');
-     profile.href='#/player/'+player.number;links.append(profile);
-    }
+  for(const {player,id,event} of matchPlayers(match,anchor.competition).slice(0,2)){
+   const role=event.wasMotm?'MOTM':tr('득점','Scorer','Wagoletsa');
+   const profile=newsText('a','ctn-inline-link ctn-bundle-player',role+' · '+(language==='ko'?player.nameKo:player.nameEn)+' →');
+   profile.href='#/player/'+encodeURIComponent(id);links.append(profile);
+  }
+  if(anchor.competition==='faCup2627'&&/^fa-r32-/.test(match.id)){
+   const route=newsText('a','ctn-inline-link',tr('32강 특집','Round of 32','Matimu 32')+' →');
+   route.href='#/cup/faCup2627/r32';links.append(route);
+  }
+  if(key===karonga){
     if(byId.has('analysis:league:year-review-2026-12-30')){
      const image=newsText('a','ctn-inline-link',tr('결승골 카드뉴스','Winning goal · card in Korean','Chigoli chopambana · Chikorea')+' ↗');
      image.href='./news-media/year-2026/35.webp';image.target='_blank';image.rel='noopener noreferrer';links.append(image);
