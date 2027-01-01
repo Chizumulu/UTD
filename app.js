@@ -3046,6 +3046,7 @@
   }
 
   function showView(view) {
+    if (view !== 'squad') clearComparisonRequest();
     if (currentView === 'match' && view !== 'match') dismissLinkedFixtureForNavigation();
     chitekoNavigation++;
     const embeddedReport=view==='newsReport'&&chitekoHub;
@@ -6513,19 +6514,29 @@
     scrollToPlayerComparison(mine.team.nameEn);
   }
 
+  // The club shell and analysis CSS can finish after the comparison script.
+  // Consume the request only when the actual panel is rendered and visible.
+  let requestedComparisonTeam = null;
+  function clearComparisonRequest() {
+    requestedComparisonTeam = null;
+    pendingFavoritePair = null;
+  }
   function scrollToPlayerComparison(team) {
-    const ready = typeof TeamAnalysis !== 'undefined' ? Promise.resolve()
-      : loadFeatureScript('team-analysis.js', 'teamAnalysis', () => typeof TeamAnalysis !== 'undefined');
-    ready.then(() => requestAnimationFrame(() => {
-      if (currentView === 'squad' && currentTeamInfoKey === team && currentTeamInfoTab === 'analysis') {
-        const comparison = document.getElementById('taSecPlayers');
-        if (comparison) {
-          comparison.open = true;
-          comparison.querySelector('summary')?.focus({preventScroll:true});
-          comparison.scrollIntoView({ block: 'start' });
-        }
-      }
-    })).catch(() => {});
+    requestedComparisonTeam = team;
+    revealRequestedComparison();
+  }
+  function revealRequestedComparison() {
+    if (!requestedComparisonTeam) return;
+    requestAnimationFrame(() => {
+      if (currentView !== 'squad' || currentTeamInfoTab !== 'analysis' ||
+          currentTeamInfoKey !== requestedComparisonTeam || !teamAnalysisRendered) return;
+      const comparison = document.getElementById('taSecPlayers');
+      if (!comparison?.getClientRects().length || comparison.closest('[data-utd-css-pending]')) return;
+      requestedComparisonTeam = null;
+      comparison.open = true;
+      comparison.querySelector('summary')?.focus({preventScroll:true});
+      comparison.scrollIntoView({ block: 'start' });
+    });
   }
 
   // 현재 순위표 상위 5팀(+내 팀 순위)을 공유합니다.
@@ -14004,6 +14015,7 @@
   let teamAnalysisRendered = false;
   function applyTeamInfoTab(tab) {
     if (TEAM_INFO_TABS.indexOf(tab) === -1) tab = 'overview';
+    if (tab !== 'analysis') clearComparisonRequest();
     currentTeamInfoTab = tab;
     // Other club routes also set the tab to overview. Only skin our visible profile.
     const mine = document.getElementById('myTeamInfoView');
@@ -14238,6 +14250,7 @@
       TeamAnalysis.bind(el, ctx);
       el.querySelectorAll('details.ux-panel').forEach(panel => { panel.open = expanded.includes(panel.id); });
       teamAnalysisRendered = true;
+      revealRequestedComparison();
     } catch (err) {
       console.error('[전력분석] 렌더링 실패', err);
       el.innerHTML = '<div class="ti-card"><div class="ta-empty">' + (isKorean ? '전력분석을 불러오지 못했어요.' : 'Could not load the analysis.') + '</div></div>';

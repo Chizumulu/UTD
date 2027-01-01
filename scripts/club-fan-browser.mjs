@@ -25,6 +25,23 @@ export async function checkClubFan({browser,base,out,width}){
    const notice=find(modal);
    await p.addLocatorHandler(notice,()=>notice.locator(close).first().click({timeout:5000}));
   }
+  // Start with a clean document. Hold back the lazy CSS to exercise the production
+  // ordering where navigation runs before the comparison panel exists.
+  let delayed=0;
+  const delayAnalysis=async route=>{
+   delayed++;
+   await new Promise(resolve=>setTimeout(resolve,650));
+   await route.continue();
+  };
+  await p.route('**/club-analysis.css*',delayAnalysis);
+  await p.goto(new URL('?lang=ko&entry=direct#/club/chizumulu-united-fc/analysis/player-comparison',base).href,{waitUntil:'domcontentloaded',timeout:45000});
+  await visible('#taSecPlayers[open] #taPlayerA');
+  await p.waitForFunction(()=>{
+   const r=document.querySelector('#taSecPlayers[open] > summary')?.getBoundingClientRect();
+   return r && r.top>=0 && r.top<innerHeight;
+  });
+  assert.ok(delayed>0,'Test must exercise delayed analysis styles');
+  await p.unroute('**/club-analysis.css*',delayAnalysis);
   await p.goto(new URL('?lang=ko#/cup/faCup2627/r32',base).href,{waitUntil:'domcontentloaded',timeout:45000});
   const draw='[data-cup-panel="r32"] .cup-club-route',bracket='[data-cup-panel="bracket"]';
   for(const id of [10,7])await visible(draw+' [data-r32-game="'+id+'"]');
