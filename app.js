@@ -25464,7 +25464,7 @@
         <span class="mcenter-min">${g.min ? g.min.label : '–'}</span>
         <span class="mcenter-ev-ic">${svgIcon('ball')}</span>
         <span class="mcenter-ev-body">${mcPlayerLink(g.p)}${g.assist !== null
-          ? `<span class="mcenter-assist">${isKo ? '도움' : 'ast.'} ${assistLink(g.assist)}</span>` : ''}</span>
+          ? ` <span class="mcenter-assist">${isKo ? '도움' : 'ast.'} ${assistLink(g.assist)}</span>` : ''}</span>
       </li>`;
     const subRow = (e) => `
       <li class="mcenter-ev mcenter-ev-sub">

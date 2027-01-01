@@ -24955,14 +24955,17 @@ body.season-archive #utdFanMatch:has(>.ur-xi){display:none}
   background: none;
 }
 #matchDetailBody .md-recap .md-events .mcenter-ev.mgp-row {
-  flex-flow: row nowrap;
-  align-items: center;
-  gap: 10px;
+  display: block;
+  font-size: var(--fs-md);
   padding: 7px 0 7px 12px;
   border-radius: 0;
   box-shadow: none;
   background: none;
 }
+.md-recap .mcenter-ev.mgp-row .mcenter-min { display: inline-block; min-width: 52px; }
+.md-recap .mcenter-ev.mgp-row .mcenter-ev-ic { display: inline; margin: 0 6px; }
+.md-recap .mcenter-ev.mgp-row .mcenter-ev-body { display: inline; }
+.md-recap .mcenter-ev.mgp-row .mcenter-assist { display: inline-block; margin-inline-start: 12px; }
 #matchDetailBody .md-recap .md-events .mcenter-ev.mgp-row + .mcenter-ev { border-top: 1px dashed var(--color-bg-table-alt); }
 #matchDetailBody:has(> .cup-match-lineup[data-own-scorers]) > .linked-fixture-info .fixture-info-goal-row[data-own-goal-list],
 #matchDetailBody:has(> .cup-match-lineup[data-own-scorers]) > .linked-fixture-info .fixture-info-goals:has([data-own-goal-list]):not(:has(.fixture-info-goal-row:not([data-own-goal-list]))) { display:none; }
