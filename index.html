@@ -36,7 +36,7 @@
   window.ASSET_VERSIONS = {
     style: '108',
     data: '040',
-    app: '139',
+    app: '140',
     chitekoNews: '080',
     report: '004',
     archive: '201',
@@ -400,8 +400,13 @@ body :is(.ux-player,#teamInfoImpactCard,.ai-track-section) .ux-caption{
 .ux-season-bar i{background:var(--ux-bar)}
 .ux-season-bar i:nth-child(2){background:var(--ux-other)}
 .ux-season-bar i:last-child{background:#ed7779}
-.ux-outcomes{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ux-muted);margin-bottom:14px}
+.ux-outcomes{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;font-size:13px;color:var(--ux-muted);margin-bottom:14px;font-variant-numeric:tabular-nums}
+.ux-outcome-counts{font-weight:650;word-spacing:2px}
+.ux-outcome-counts .lbl{white-space:nowrap;word-spacing:normal}
+.ux-outcomes>b{margin-inline-start:auto;white-space:nowrap}
 .ux-archive-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ux-archive-grid .ux-stat{grid-template-rows:1fr auto;align-items:center;min-width:0;overflow-wrap:anywhere}
+.ux-archive-grid .ux-stat>b>span{display:block;font:inherit}
 .ux-archive .archive-club-cur-cell{margin-top:14px}
 #squadMoves .ux-undated li{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 #squadMoves .ux-undated li>:last-child{grid-row:1;grid-column:2;text-align:end;overflow-wrap:anywhere}

@@ -18432,8 +18432,10 @@
         <div class="ux-panel ux-archive">
           <h3>${lbl('시즌 성적', 'Season record')} <small>${total}${lbl('팀 참가', ' teams')}</small></h3>
           <div class="ux-season-bar" aria-hidden="true">${[fin.w,fin.d,fin.l].map(n => `<i style="flex:${n}"></i>`).join('')}</div>
-          <div class="ux-outcomes">${lbl('승', 'Wins')} ${fin.w} · ${lbl('무', 'Draws')} ${fin.d} · ${lbl('패', 'Losses')} ${fin.l}
-            <b>${lbl('승률','Win rate')} ${winPct}</b></div>
+          <div class="ux-outcomes">
+            <span class="ux-outcome-counts">${lbl(fin.w+'승', fin.w+' wins')} · ${lbl(fin.d+'무', fin.d+' draws')} · ${lbl(fin.l+'패', fin.l+' losses')}</span>
+            <b>${lbl('승률','Win rate')} ${winPct}</b>
+          </div>
           <div class="ux-archive-grid">${rows.slice(0, 6).map(r => `<div class="ux-stat"><span>${lbl(r[0],r[1])}</span><b>${r[2]}</b></div>`).join('')}</div>
           ${hasIdx ? `<details class="ux-fold"><summary>${lbl('공격·수비 지수', 'Attack and defence')}</summary>
             ${rows.slice(6).map(r => `<p>${lbl(r[0],r[1])} <b>${r[2]}</b></p>`).join('')}
