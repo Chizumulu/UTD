@@ -65,35 +65,52 @@ async function withoutPublicNews(p){
     await route.fulfill({response:res,body:html});
    });
 }
+// Unrelated UI cases must behave like a visitor dismissing a late news notice,
+// even when the notice arrives between two ordinary locator actions. The
+// dedicated notification-order case does not call dismiss or install this.
+const lateNewsHandlers=new WeakSet();
+const lateNewsNoticeSelector='dialog.ctn-dialog[open]:has(.ctn-snooze)';
+async function installLateNewsHandler(page){
+ if(lateNewsHandlers.has(page))return;
+ const notice=page.locator(lateNewsNoticeSelector);
+ await page.addLocatorHandler(notice,async()=>{
+  console.log('Dismiss late Chiteko notice before UI action');
+  await notice.locator('.ctn-snooze').first().click({timeout:5000});
+ });
+ lateNewsHandlers.add(page);
+}
 async function dismiss(page){
+ if(lateNewsHandlers.has(page)){
+  await page.removeLocatorHandler(page.locator(lateNewsNoticeSelector));
+  lateNewsHandlers.delete(page);
+ }
  for(let i=0;i<4;i++){
   for(const [modal,button] of [['dialog.ctn-dialog[open]','.ctn-close'],['#disclaimerModal','.dc-confirm'],['#newsPopupModal','.news-popup-close-x'],['#matchdayPopupModal','.matchday-popup-btn-close']]){
    if(await page.locator(modal).isVisible())await page.locator(modal+' '+button).click({timeout:5000});
   }
   await page.waitForTimeout(250);
  }
+ await installLateNewsHandler(page);
 }
-// Unrelated UI checks must tolerate a late asynchronous news notice.
 async function actPastNewsNotice(page,action){
- for(let attempt=0;attempt<3;attempt++){
-  const notice=page.locator('dialog.ctn-dialog[open]');
-  if(await notice.isVisible())await notice.locator('.ctn-snooze').first().click({timeout:5000});
-  try{await action();return;}
-  catch(error){if(attempt===2||!await notice.isVisible())throw error;}
- }
+ await installLateNewsHandler(page);
+ await action();
 }
 async function clickPastNewsNotice(page,selector){
  await actPastNewsNotice(page,()=>page.locator(selector).click({timeout:5000}));
 }
 async function showLateNewsNoticeFixture(page){
- if(!await page.locator('dialog.ctn-dialog[open]').isVisible()){
+ // A locator wait itself can invoke the handler. Inspect the actual modal
+ // state without actionability checks so the next ordinary UI action tests it.
+ const noticeOpen=()=>page.evaluate(()=>!!document.querySelector('dialog.ctn-dialog[open]:has(.ctn-snooze)')?.getClientRects().length);
+ if(!await noticeOpen()){
   await page.evaluate(async()=>{
    const {createChitekoNewsPopup}=await import('./chiteko-news-popup.js');
    const popup=createChitekoNewsPopup({onSnooze:()=>{},preview:true});
    if(!await popup.open())throw Error('Could not open the late news notice fixture');
   });
  }
- await visible(page,'dialog.ctn-dialog[open]');
+ assert.ok(await noticeOpen(),'late news notice must be visible before the action');
 }
 async function layout(page,mobile){
  const m=await page.evaluate(()=>{
@@ -2446,6 +2463,8 @@ try{
     await dismiss(p);
     await p.evaluate(()=>{location.hash='#/cup'});
     await visible(p,'#cupTabsWrap');
+    // An ordinary raw locator click must handle a late news notice too.
+    await showLateNewsNoticeFixture(p);
     await p.locator('#cupViewContent .cup-chip[onclick*="mmbelwaCup"]').click();
     await p.locator('#cupTabsWrap [data-cup-tab="bracket"]').click();
     const root=p.locator('#cupViewContent');
