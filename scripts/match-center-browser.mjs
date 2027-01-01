@@ -354,6 +354,42 @@ try{
   await page.locator('#matchCenterView .match-center-back').click();
   await page.locator('#matchCenterView').waitFor({state:'hidden'});
   await page.waitForURL(beforeVideo,{timeout:10000});
+  // A confirmed 4-4-2 → 4-2-3-1, 1-0 match with a single recorded goal by the MVP.
+  const matchUrl=new URL(base);
+  matchUrl.searchParams.set('lang',profile.lang);
+  matchUrl.hash='/cup/faCup2627/match/north-r2-4';
+  await page.goto(matchUrl.href,{waitUntil:'domcontentloaded'});
+  await dismiss(page);
+  const xi=page.locator('#utdFanMatch .ur-xi');
+  const recap=page.locator('#matchDetailBody .md-recap');
+  await xi.waitFor({state:'visible'});
+  await recap.waitFor({state:'visible'});
+  assert.equal(await xi.evaluate(el=>el.open),false);
+  assert.match(await xi.locator('summary').innerText(),/4-4-2[\s\S]*4-2-3-1/);
+  await xi.locator('summary').click();
+  for(const [section,ids] of [['ur-in',[10,11]],['ur-out',[22,99]],['ur-move',[6,7,21]]]){
+   const players=xi.locator('.'+section+' [data-player-number]');
+   assert.deepEqual(await players.evaluateAll(els=>els.map(e=>Number(e.dataset.playerNumber)).sort((a,b)=>a-b)),ids);
+   assert.equal(await players.locator('img').count(),ids.length);
+  }
+  assert.equal(await recap.locator('.mcenter-mvp[data-player-number="98"]').count(),1);
+  assert.match(await recap.locator('.md-stat').textContent(),/78/);
+  assert.deepEqual(await recap.locator('.mcenter-half-score').allTextContents(),['0 : 0','1 : 0','1 : 0']);
+  assert.equal(await recap.locator('.mcenter-pin').count(),1);
+  assert.equal(await page.locator('#matchDetailBody .lineup-board .pp-card:not(.pp-card-in)').count(),11);
+  assert.ok(await page.evaluate(()=>{
+   const b=s=>document.querySelector(s).getBoundingClientRect();
+   const a=b('#utdFanMatch .ur-xi'),field=b('#matchDetailBody .lineup-board'),r=b('#matchDetailBody .md-recap');
+   return a.bottom<=field.top+1&&field.bottom<=r.top+1&&
+    ['#utdFanMatch .ur-xi','#matchDetailBody .md-recap'].every(s=>{
+     const el=document.querySelector(s);return el.scrollWidth<=el.clientWidth+1;
+    });
+  }),'Expanded XI above the unchanged pitch, score and MVP below it');
+  await xi.locator('summary').click();
+  assert.equal(await xi.evaluate(el=>el.open),false);
+  await recap.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>document.querySelector('.md-recap .md-portrait')?.naturalWidth>0);
+  await page.screenshot({path:`${out}/${profile.width}-${profile.lang}-cup-recap.png`,animations:'disabled'});
   assert.deepEqual(errors,[]);console.log('PASS',profile.width,profile.lang,profile.theme);
   await context.close();
  }

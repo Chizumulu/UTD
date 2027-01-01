@@ -388,14 +388,94 @@
   const found=players.find(e=>e.id===pid(p));
   return found?name(found.p):name(p)||'#'+p.number;
  }
- function changeRows(host,data,xi,inside){
+ function xiPortrait(entry,p){
+  const face=html('span','ur-xi-face',p.number);
+  face.setAttribute('aria-hidden','true');
+  if(!entry)return face;
+  // Never use the current shirt number's cutout for a former player.
+  const fallback=entry.p.photoSrc;
+  const cutout=entry.id===String(p.number)?p.number+'L.png':'';
+  if(!cutout&&!fallback)return face;
+  const img=html('img',cutout?'ur-xi-cut':'');
+  img.alt='';img.loading='lazy';img.decoding='async';
+  img.onerror=()=>{
+   if(img.className&&fallback){img.className='';img.src=fallback;}
+   else img.remove();
+  };
+  img.src=cutout||fallback;face.append(img);
+  return face;
+ }
+ function xiItem(players,p,from,bench){
+  const entry=players.find(e=>e.id===pid(p));
+  const item=html(entry?'button':'div','ur-xi-item');
+  if(entry){
+   item.type='button';item.classList.add('lineup-squad-link');
+   item.dataset.playerNumber=entry.id;
+  }
+  const info=html('span','ur-xi-person');
+  info.append(html('strong','',playerName(p,players)));
+  item.append(xiPortrait(entry,p),info);
+  if(from){
+   const shift=html('span','ur-xi-shift');
+   shift.append(html('b','',from),html('span','','→'),html('b','',p.pos));
+   item.append(shift);
+  }else{
+   info.append(html('small','',['#'+p.number,p.pos,bench].filter(Boolean).join(' · ')));
+  }
+  return item;
+ }
+ function matchChanges(box,body,data,xi){
+  box.classList.add('ur-xi');
+  const summary=box.querySelector('summary');
+  const count=xi.added.length;
+  summary.append(html('span','ur-xi-count',tr(count+'명 변경',count+(count===1?' change':' changes'),'Asintha '+count)));
+  const before=xi.before.formation,after=xi.after.formation;
+  if(after){
+   const shape=html('span','ur-xi-shape');
+   if(before&&before!==after)shape.append(html('span','',before),html('span','','→'));
+   shape.append(html('b','',before===after?tr(after+' 유지',after+' unchanged',after+' sipanasinthe'):after));
+   summary.append(shape);
+  }
+  const grid=html('div','ur-xi-grid');
+  function group(cls,arrow,title,items){
+   const section=html('section',cls),caption=html('h4','ur-xi-heading');
+   const icon=html('span','',arrow);icon.setAttribute('aria-hidden','true');
+   caption.append(icon,html('span','',title));
+   section.append(caption,...items);grid.append(section);
+  }
+  if(count){
+   // Only describe removals as bench moves if this match confirms them.
+   const bench=new Set([...(xi.after.bench||[]),...(xi.after.announcedBench||[]),...(xi.after.subsIn||[])].map(pid));
+   for(const id of xi.after.subsUnused||[])bench.add(String(id));
+   const allOnBench=xi.out.every(p=>bench.has(pid(p)));
+   group('ur-in','↗',tr('선발 합류','Into the XI','Olowa m’gulu'),xi.added.map(p=>xiItem(data.players,p)));
+   group('ur-out','↙',allOnBench?tr('벤치 이동','To the bench','Pa benchi'):tr('선발 제외','Out of the XI','Otuluka m’gulu'),
+    xi.out.map(p=>xiItem(data.players,p,null,!allOnBench&&bench.has(pid(p))?tr('벤치','Bench','Benchi'):'')));
+  }
+  if(xi.moved.length)group('ur-move','⇄',tr('포지션 이동','Position changes','Kusintha malo'),
+   xi.moved.map(({p,from})=>xiItem(data.players,p,from)));
+  if(!count)body.append(html('p','ur-note',tr('선발 명단 그대로','Unchanged XI','Oyamba sanasinthe')));
+  if(count||xi.moved.length)body.append(grid);
+  const m=xi.previous,prev=link(m.path,'');
+  prev.classList.add('ur-xi-prev');
+  prev.append(html('strong','',tr('직전 공식전','Previous competitive match','Masewera apitawo')),html('span','',short(dateOf(m))));
+  const score=html('span','ur-xi-score',fixtureText(m));
+  for(const side of ['homeEn','awayEn']){
+   const src=typeof cupLogoSrc==='function'?cupLogoSrc(m[side]):'';
+   if(!src)continue;
+   const logo=html('img','');logo.alt='';logo.loading='lazy';logo.onerror=()=>logo.remove();logo.src=src;
+   if(side==='homeEn')score.prepend(logo);else score.append(logo);
+  }
+  prev.append(score);body.append(prev);
+ }
+ function changeRows(host,data,xi){
   const luName=p=>playerName(p,data.players);
   const label=short(dateOf(xi.match))+' · '+opponent(xi.match);
   const before=xi.before.formation,after=xi.after.formation;
   const shape=before&&after?(before===after?tr(after+' 유지',after+' unchanged'):before+' → '+after):after;
   const count=xi.added.length;
   const changes=count?tr('선발 '+count+'명 변경',count+' changes'):tr('선발 명단 그대로','Unchanged XI');
-  row(host,label,[changes,shape].filter(Boolean).join(' · '),inside?null:xi.match.path);
+  row(host,label,[changes,shape].filter(Boolean).join(' · '),xi.match.path);
   if(xi.added.length){
    row(host,tr('선발 합류','Into the XI'),xi.added.map(luName).join(', ')).classList.add('ur-in');
    row(host,tr('선발 제외','Out of the XI'),xi.out.map(luName).join(', ')).classList.add('ur-out');
@@ -1066,7 +1146,7 @@
     const focus=html('div','ur-list');focusRows(focus,data,data.next,false);grid.append(focus);
    }
    if(data.xi){
-    const changes=html('div','ur-list');changeRows(changes,data,data.xi,false);grid.append(changes);
+    const changes=html('div','ur-list');changeRows(changes,data,data.xi);grid.append(changes);
    }
    panel.append(grid);host.append(panel);
   }
@@ -1102,9 +1182,9 @@
   const data=build(fixtures),xi=comparison(data.ours,m);
   const preview=ahead(m,data.now);
   if(!xi&&!preview)return null;
-  const box=fold(xi?xiLabel()+' · '+tr(xi.added.length+'명 변경',xi.added.length+' changes'):watchLabel(),'ur-match');
+  const box=fold(xi?xiLabel():watchLabel(),'ur-match');
   const body=html('div','ur-list');box.append(body);
-  if(xi)changeRows(body,data,xi,true);
+  if(xi)matchChanges(box,body,data,xi);
   if(preview){
    if(xi)body.append(html('h4','ur-title',watchLabel()));
    focusRows(body,data,m,true);
