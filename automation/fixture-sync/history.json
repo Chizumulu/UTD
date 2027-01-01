@@ -1,0 +1,24 @@
+[
+  {
+    "id": "953",
+    "bootstrap": true,
+    "published": "2027-01-01T14:05:21.000Z",
+    "digest": "6e4b045714c48489ac028b9a653089f55b91f2f82cda8d87770ee0157d674b88",
+    "fixtureId": "utd-2026.jenda-united-fc.vision-s-academy",
+    "status": "applied",
+    "before": {
+      "date": "2027-01-03",
+      "time": "14:30",
+      "venue": "Jenda Community Ground",
+      "week": 21,
+      "postponed": false
+    },
+    "after": {
+      "date": "2027-01-06",
+      "time": "14:30",
+      "venue": "Jenda Community Ground",
+      "week": 21,
+      "postponed": false
+    }
+  }
+]

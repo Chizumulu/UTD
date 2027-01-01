@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'automation/scorer-approval/**'
+      - 'automation/fixture-sync/**'
+      - '.github/workflows/fixture-date-sync.yml'
       - '.github/workflows/league-scorer-focused.yml'
 permissions:
   contents: read

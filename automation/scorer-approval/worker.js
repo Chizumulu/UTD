@@ -1,5 +1,6 @@
 import {handleNewsAnalytics} from './news-analytics.js';
 import { requestNewsRecovery } from '../chiteko-news/worker-tick.mjs';
+import { dispatchFixtureNoticesIfDue } from '../fixture-sync/worker-dispatch.mjs';
 import { dispatchCupResultsIfDue } from '../mmbelwa-sync/worker-result-dispatch.mjs';
 import { probeMmbelwaPreview } from '../mmbelwa-sync/worker-preview-probe.mjs';
 import { dashboardResponse } from '../admin-center/dashboard.mjs';
@@ -74,8 +75,11 @@ export default {
         console.error(JSON.stringify({event:"credential_monitor_storage_failed"}));
       }));
     }
+    // One public feed per cron tick. A scorer error must not suppress fixture notices.
+    const leagueFeed = fetchLeagueFeed();
     const tasks = [
-      {name:"league",enabled:true,run:()=>scanForCompletedMatches(env)},
+      {name:"league",enabled:true,run:()=>scanForCompletedMatches(env, leagueFeed)},
+      {name:"league_fixtures",enabled:env.LEAGUE_FIXTURE_DISPATCH_ENABLED!=="false",run:()=>dispatchFixtureNoticesIfDue(env, leagueFeed)},
       {name:"cup",enabled:env.CUP_APPROVALS_ENABLED==="true",run:()=>scanCupApprovals(env)},
       {name:"youtube",enabled:env.YOUTUBE_HIGHLIGHTS_ENABLED==="true",run:()=>scanYoutubeHighlights(env)},
       {name:"instagram",enabled:env.INSTAGRAM_LINEUP_ENABLED==="true",run:()=>scanInstagramLineups(env)},
@@ -585,7 +589,13 @@ async function runAuthorizedResend(request, env) {
   }
 }
 
-async function scanForCompletedMatches(env) {
+async function fetchLeagueFeed() {
+  const response = await fetch(API_URL, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+  if (!response.ok) throw new Error("Structured API returned " + response.status);
+  return response.json();
+}
+
+async function scanForCompletedMatches(env, feed = fetchLeagueFeed()) {
   const summary = {
     checkedAt: new Date().toISOString(),
     itemCount: 0,
@@ -608,9 +618,7 @@ async function scanForCompletedMatches(env) {
   };
 
   try {
-    const response = await fetch(API_URL, { headers: { accept: "application/json" } });
-    if (!response.ok) throw new Error("Structured API returned " + response.status);
-    const data = await response.json();
+    const data = await feed;
     const recordedFixtures = await loadRecordedFixtures();
     summary.recordedFixtureCount = recordedFixtures.length;
     const items = Array.isArray(data.items) ? data.items : [];

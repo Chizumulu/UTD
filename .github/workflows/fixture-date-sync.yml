@@ -1,12 +1,15 @@
 name: Sync league fixture dates
+run-name: ${{ github.event_name == 'repository_dispatch' && format('League fixture sync {0}', github.event.client_payload.evidenceHash) || 'Sync league fixture dates' }}
 
 on:
   schedule:
     - cron: '7,17,27,37,47,57 * * * *'
+  repository_dispatch:
+    types: [league-fixture-notice]
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Preview the fixture date changes without pushing
+        description: Preview league fixture changes without publishing or notifying
         type: boolean
         default: true
 
@@ -16,10 +19,15 @@ concurrency:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   sync:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,12 +37,8 @@ jobs:
         with:
           node-version: 22
       - name: Install source parser
-        run: npm install --no-save acorn@8
-      - name: Fetch league notices
-        run: curl --globoff --fail --silent --show-error --retry 2 --max-time 30 'https://api.chizumulu.net/v1/structured?limit=40' --output "$RUNNER_TEMP/utd-fixtures.json"
-      - name: Apply fixture date changes
-        env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: npm install --no-save --package-lock=false acorn@8
+      - name: Apply and validate league fixture changes
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -43,22 +47,31 @@ jobs:
           for attempt in 1 2 3; do
             git fetch origin main
             git checkout -B main origin/main
-            node automation/fixture-sync/apply-notices.mjs "$RUNNER_TEMP/utd-fixtures.json"
-            if git diff --quiet -- data.js; then
-              echo "No fixture dates need updating."
+            git restore --source=HEAD --staged --worktree -- data.js automation/fixture-sync/history.json
+            curl --globoff --fail --silent --show-error --retry 2 --max-time 30 'https://api.chizumulu.net/v1/structured?limit=40' --output "$RUNNER_TEMP/utd-fixtures.json"
+            node automation/fixture-sync/apply-notices.mjs "$RUNNER_TEMP/utd-fixtures.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            if git diff --quiet -- data.js automation/fixture-sync/history.json; then
+              echo "No new fixture changes or reviews."
               exit 0
             fi
             node --check data.js
+            node scripts/validate-fixtures.mjs HEAD
+            node --test automation/fixture-sync/*.test.mjs scripts/h2h-dedup.test.mjs scripts/season-week.test.mjs
             git diff -- data.js
             if [ "$DRY_RUN" = "true" ]; then
               exit 0
             fi
-            git add data.js
-            git commit -m "Update league fixture dates from NRFA notices"
+            git add data.js automation/fixture-sync/history.json
+            git commit -m "Process league fixtures from NRFA notices"
             if git push origin HEAD:main; then
               exit 0
             fi
           done
 
-          echo "::error::Could not push fixture dates to main after three attempts."
+          echo "::error::Could not push fixture changes to main after three attempts."
           exit 1
+      - name: Notify owner after publication and queue reviews
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node automation/fixture-sync/notify.mjs

@@ -9,6 +9,8 @@ on:
       - 'automation/mmbelwa-sync/worker-result-dispatch.mjs'
       - 'automation/chiteko-news/worker-tick.mjs'
       - 'automation/scorer-approval/worker.js'
+      - 'automation/fixture-sync/parse-notices.mjs'
+      - 'automation/fixture-sync/worker-dispatch.mjs'
       - 'automation/instagram-lineup/discover.mjs'
       - 'automation/instagram-lineup/editorial-feed.mjs'
 permissions:

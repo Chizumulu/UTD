@@ -5963,7 +5963,7 @@
     const nextMatchHomeEn = nmx.homeAway === 'H' ? t.nameEn : nmx.oppEn;
     const nextMatchVenue = isCupNext
       ? { nameKo: nmx.venueKo, nameEn: nmx.venueEn }
-      : getTeamVenue(nextMatchHomeEn, nextWeek);
+      : matchCompareVenue({ ...nmx, homeEn: nextMatchHomeEn }, nextWeek);
     const { nameKo: venueKo, nameEn: venueEn } = nextMatchVenue || {};
     const venueAliasKo = nextMatchVenueNamesKo.get(venueKey(venueEn || venueKo));
     const nextMatchVenueName = isKorean
@@ -5972,7 +5972,7 @@
     const weatherHtml = matchWeatherPlaceholderHtml(
       nextMatchHomeEn,
       nmx.kickoffDate, nmx.kickoffTime,
-      'nms-weather', true, isCupNext ? matchCompareVenue(nmx) : undefined
+      'nms-weather', true, isCupNext ? matchCompareVenue(nmx) : nextMatchVenue
     );
     const kickoffMs = (typeof kickoffUTCMillis === 'function')
       ? kickoffUTCMillis(nmx.kickoffDate, nmx.kickoffTime) : null;
@@ -6701,7 +6701,7 @@
     const home = isKorean ? match.homeKo || match.homeEn : match.homeEn;
     const away = isKorean ? match.awayKo || match.awayEn : match.awayEn;
     const teams = [[match.homeEn, home], [match.awayEn, away]];
-    const venue = cup ? (matchCompareVenue(match.cupFixture || match,match.roundKey) || matchCompareVenue(match,match.roundKey)) : friendly ? {nameKo:match.venueKo || match.venueEn,nameEn:match.venueEn || match.venueKo} : getTeamVenue(match.homeEn, roundKeyPos(match.roundKey));
+    const venue = cup ? (matchCompareVenue(match.cupFixture || match,match.roundKey) || matchCompareVenue(match,match.roundKey)) : friendly ? {nameKo:match.venueKo || match.venueEn,nameEn:match.venueEn || match.venueKo} : matchCompareVenue(match, match.roundKey);
     const venueName = venue?.[isKorean ? 'nameKo' : 'nameEn'] || (isKorean ? '구장 미정' : 'Venue TBD');
     const venueType = cup ? match.cupVenue : friendly ? match.venueType : isMyTeamName(match.homeEn,match.homeKo) ? 'home' : isMyTeamName(match.awayEn,match.awayKo) ? 'away' : '';
     const venueLabel = {home:isKorean?'홈':'HOME',away:isKorean?'원정':'AWAY',neutral:isKorean?'중립':'NEUTRAL'}[venueType] || '';
@@ -7009,7 +7009,7 @@
       ? '치주물루 유나이티드 FC 팬사이트에서 등록한 일정이에요.'
       : 'Added from the Chizumulu United FC fan site.';
     const uid = `chizumulu-${m.compEn ? 'cup-' : ''}${m.homeEn}-vs-${m.awayEn}`.replace(/\s+/g, '').toLowerCase();
-    const venue = getTeamVenue(m.homeEn, roundPos);
+    const venue = m.compEn ? getTeamVenue(m.homeEn, roundPos) : matchCompareVenue(m, roundPos);
     const lines = [
       'BEGIN:VEVENT',
       `UID:${uid}@chizumulu.github.io`,
@@ -7058,6 +7058,7 @@
       homeEn: iAmHome ? 'Chizumulu United FC' : nm.oppEn, homeKo: iAmHome ? '치주물루 유나이티드 FC' : nm.oppKo,
       awayEn: iAmHome ? nm.oppEn : 'Chizumulu United FC', awayKo: iAmHome ? nm.oppKo : '치주물루 유나이티드 FC',
       fixtureId: nm.fixtureId,
+      venueEn: nm.venueEn, venueKo: nm.venueKo,
       kickoffDate: nm.kickoffDate, kickoffTime: nm.kickoffTime,
       compKo: nm.comp === 'cup' ? nm.compKo : undefined, compEn: nm.comp === 'cup' ? nm.compEn : undefined
     });
@@ -9367,7 +9368,7 @@
     const nextWeek = nm.roundKey ? parseInt(nm.roundKey.replace('round', ''), 10) : (sortedRoundKeys().length + 1);
     const kickoffTxt = formatKickoff(nm);
     const nextMatchHomeEn = nm.homeAway === 'H' ? team.nameEn : nm.oppEn;
-    const nextMatchVenue = getTeamVenue(nextMatchHomeEn);
+    const nextMatchVenue = matchCompareVenue({ ...nm, homeEn: nextMatchHomeEn }, nextWeek);
     const nextMatchVenueName = nextMatchVenue ? (isKorean ? nextMatchVenue.nameKo : nextMatchVenue.nameEn) : '';
 
     const kickoffMs = kickoffUTCMillis(nm.kickoffDate, nm.kickoffTime);
@@ -9376,9 +9377,9 @@
       : '';
     const h2hHtml = isMyTeamName(team.nameEn, team.nameKo) ? nextMatchH2HSummaryHtml(nm.h2h) : '';
     // 우리 팀이 원정을 갈 때만 이동 정보(배 + 도로)를 보여줍니다. 홈경기에서는 표시하지 않습니다.
-    // 원정이면 경기장 = 상대 홈구장이므로 그 구장 기준으로 getVenueRouteInfo()를 씁니다.
+    // 별도 지정된 구장이 있으면 그 위치를 기준으로 하고, 좌표가 없으면 이동 정보를 생략합니다.
     const travelInfo = (isMyTeamName(team.nameEn, team.nameKo) && nm.homeAway !== 'H')
-      ? getVenueRouteInfo(getTeamVenue(nm.oppEn))
+      ? getVenueRouteInfo(nextMatchVenue)
       : null;
     const travelHtml = travelInfo ? `
           <div class="ti-travel-single">
@@ -9404,7 +9405,7 @@
     const compareBtnHtml = nextPath ? `<a class="rmc-compare-btn ti-next-match-compare-btn lbl" data-match-center-entry href="#/${escapeHtml(nextPath)}" data-en="${labels.en}" data-ko="${labels.ko}">${isKorean ? labels.ko : labels.en}</a>` : '';
 
     // 우리 팀(치주물루)의 다음 경기 카드에서만 킥오프 현지 날씨 예보를 함께 보여줍니다.
-    const weatherHtml = matchWeatherPlaceholderHtml(nextMatchHomeEn, nm.kickoffDate, nm.kickoffTime, 'ti-next-match-weather');
+    const weatherHtml = matchWeatherPlaceholderHtml(nextMatchHomeEn, nm.kickoffDate, nm.kickoffTime, 'ti-next-match-weather', false, nextMatchVenue);
 
     // 경기 시간 · 경기장을 경기결과 날짜 카드의 행 상단과 같은 한 줄로, 헤더 바로 아래에 보여줍니다.
     // (시간은 굵게 + KST 보조 글씨, 그 옆에 경기장 이름). 날씨는 예전처럼 대진 아래 박스로 둡니다.
@@ -9420,11 +9421,11 @@
       metaHtml = `
           <div class="ti-nm-meta">
             <div class="ti-nm-time${IS_SEOUL_TZ ? ' ti-nm-kst-only' : ''}"><b class="ti-nm-cat">${nm.kickoffTime}</b><small class="ti-nm-kst">KST ${kstTime}${kstShift ? ' <i>+1</i>' : ''}</small></div>
-            ${nextMatchVenueName ? `<span class="ti-nm-venue lbl" data-en="${nextMatchVenue.nameEn}" data-ko="${nextMatchVenue.nameKo}">${nextMatchVenueName}</span>` : ''}
+            ${nextMatchVenueName ? `<span class="ti-nm-venue lbl" data-en="${escapeHtml(nextMatchVenue.nameEn)}" data-ko="${escapeHtml(nextMatchVenue.nameKo)}">${escapeHtml(nextMatchVenueName)}</span>` : ''}
           </div>`;
     } else {
       legacyMetaHtml = (kickoffTxt ? `<div class="ti-next-match-kickoff">${kickoffTxt}</div>` : '')
-        + (nextMatchVenueName ? `<div class="ti-next-match-venue">${svgIcon('stadium')} ${nextMatchVenueName}</div>` : '');
+        + (nextMatchVenueName ? `<div class="ti-next-match-venue">${svgIcon('stadium')} ${escapeHtml(nextMatchVenueName)}</div>` : '');
     }
 
     // 대진 영역은 홈팀이 왼쪽, 원정팀이 오른쪽. 가운데 VS 위의 배지는 예전처럼 우리 팀 기준 홈/원정을 한글로 표시합니다.
@@ -13447,7 +13448,7 @@
               <span class="rmc-scorers-icon">${svgIcon('ball')}</span>
             </div>
           </div>
-          ${venueCaptionHtml(m.homeEn, weekNum)}
+          ${venueCaptionHtml(matchCompareVenue(m, weekNum))}
           ${(isMine && detailOk && (matchLineups[key] || matchHighlights[key])) ? `
           <div class="rmc-btn-row">
             ${matchLineups[key] ? `<button class="rmc-detail-btn lbl" data-en="View Details" data-ko="상세보기" onclick="openMatchDetail('${key}', ${weekNum})">${isKorean ? '상세보기' : 'View Details'}</button>` : ''}
@@ -15842,6 +15843,7 @@
             postponed: m.postponed, movedToWeek: m.movedToWeek, movedFromWeek: m.movedFromWeek, changed: m.changed,
             pendingResult: m.pendingResult, noBadge: m.noBadge,
             kickoffDate: m.kickoffDate, kickoffTime: m.kickoffTime,
+            venueEn: m.venueEn, venueKo: m.venueKo,
             scorersHome: undefined, scorersAway: undefined
           };
         }
@@ -15853,6 +15855,7 @@
           homeScore: m.homeScore, awayScore: m.awayScore,
           movedFromWeek: m.movedFromWeek, changed: m.changed, forfeit: m.forfeit,
           kickoffDate: m.kickoffDate, kickoffTime: m.kickoffTime,
+          venueEn: m.venueEn, venueKo: m.venueKo,
           scorersHome: d.scorersHome || m.scorersHome, scorersAway: d.scorersAway || m.scorersAway
         };
       });
@@ -15871,6 +15874,7 @@
           homeScore: m.homeScore, awayScore: m.awayScore,
           movedFromWeek: m.movedFromWeek, changed: m.changed, forfeit: m.forfeit,
           kickoffDate: m.kickoffDate, kickoffTime: m.kickoffTime,
+          venueEn: m.venueEn, venueKo: m.venueKo,
           scorersHome: m.scorersHome, scorersAway: m.scorersAway
         };
       }
@@ -15878,6 +15882,7 @@
         isBye: false, isScheduled: true, fixtureId: m.fixtureId,
         homeKo: m.homeKo, homeEn: m.homeEn, awayKo: m.awayKo, awayEn: m.awayEn,
         kickoffDate: m.kickoffDate, kickoffTime: m.kickoffTime,
+        venueEn: m.venueEn, venueKo: m.venueKo,
         postponed: m.postponed, movedToWeek: m.movedToWeek, movedFromWeek: m.movedFromWeek, changed: m.changed,
         pendingResult: m.pendingResult, noBadge: m.noBadge
       };
@@ -15966,11 +15971,10 @@
     return team.venue || null;
   }
 
-  function venueCaptionHtml(homeEn, weekNum) {
-    const venue = getTeamVenue(homeEn, weekNum);
+  function venueCaptionHtml(venue) {
     if (!venue) return '';
     const venueName = isKorean ? venue.nameKo : venue.nameEn;
-    return `<div class="rmc-venue">${svgIcon('stadium')} ${venueName}</div>`;
+    return `<div class="rmc-venue">${svgIcon('stadium')} ${escapeHtml(venueName)}</div>`;
   }
 
   // ===== 경기 예정일 현지(구장) 날씨 예보 =====
@@ -16033,7 +16037,7 @@
   // extraClass로 넣은 컨텍스트(팀정보/라운드뷰/메인 스트립)에 따라 위젯 스타일을 살짝 다르게 줄 수 있고,
   // compact=true면 이모지+기온만 아주 간단히 보여줍니다(메인화면 다음경기 스트립용).
   function matchWeatherPlaceholderHtml(homeEn, dateStr, timeStr, extraClass, compact, venue = getTeamVenue(homeEn)) {
-    if (!venue || typeof venue.lat !== 'number' || typeof venue.lng !== 'number' || !dateStr || !timeStr) return '';
+    if (!venue || !Number.isFinite(venue.lat) || !Number.isFinite(venue.lng) || !dateStr || !timeStr) return '';
     return `<span class="match-weather${extraClass ? ' ' + extraClass : ''}" data-pending="1" data-lat="${venue.lat}" data-lng="${venue.lng}" data-date="${dateStr}" data-time="${timeStr}"${compact ? ' data-compact="1"' : ''}>
       <span class="mw-loading lbl" data-en="Loading weather…" data-ko="날씨 불러오는 중…">${compact ? '' : (isKorean ? '날씨 불러오는 중…' : 'Loading weather…')}</span>
     </span>`;
@@ -16365,8 +16369,8 @@
       const homeKoS = noFc(m.homeKo), homeEnS = noFc(m.homeEn), awayKoS = noFc(m.awayKo), awayEnS = noFc(m.awayEn);
       const homeName = isKorean ? homeKoS : homeEnS;
       const awayName = isKorean ? awayKoS : awayEnS;
-      const venue = getTeamVenue(m.homeEn, wn);
-      const venueKo = venue ? venue.nameKo : '', venueEn = venue ? venue.nameEn : '';
+      const venue = matchCompareVenue(m, wn);
+      const venueKo = escapeHtml(venue?.nameKo), venueEn = escapeHtml(venue?.nameEn);
       const kst = kstOf(m);
       // 득점자 한 줄 (각 팀 이름 아래)
       const scorerHtml = (txt) => (!txt || txt === '없음') ? '' : `<span class="rmd-sub-ico" aria-hidden="true">${svgIcon('ball')}</span>${renderScorerNamesHtml(txt, isKorean)}`;
@@ -16451,7 +16455,7 @@
           ${resBadge}
           ${venue ? `<span class="rmd-venue-name lbl" data-en="${venueEn}" data-ko="${venueKo}">${isKorean ? venueKo : venueEn}</span>` : ''}
           ${m.movedFromWeek ? `<span class="rmd-moved">${movedFromBadgeHtml(m, isKorean)}</span>` : ''}
-          ${(mineMatch && !played) ? matchWeatherPlaceholderHtml(m.homeEn, m.kickoffDate, m.kickoffTime, 'rmd-weather', true) : ''}
+          ${(mineMatch && !played) ? matchWeatherPlaceholderHtml(m.homeEn, m.kickoffDate, m.kickoffTime, 'rmd-weather', true, venue) : ''}
         </div>
         </div>
         <div class="rmd-team rmd-home${homeWin ? ' is-winner' : ''}"${openRow ? '' : teamLinkAttrs(m.homeEn)}>
@@ -16974,6 +16978,7 @@
       const homeName = isKorean ? m.homeKo : m.homeEn;
       const awayName = isKorean ? m.awayKo : m.awayEn;
 
+      const venue = matchCompareVenue(m, currentRoundKey);
       if (m.isScheduled) {
         const kickoffTxt = formatKickoff({ kickoffDate: m.kickoffDate, kickoffTime: m.kickoffTime });
         const showKickoffInScore = kickoffTxt && !m.postponed && !m.movedToWeek && !m.pendingResult;
@@ -16997,8 +17002,8 @@
             </div>
           </div>
           ${kickoffTxt ? `<div class="rmc-kickoff${showKickoffInScore ? ' rmc-kickoff-mobile' : ''}">${kickoffTxt}</div>` : ''}
-          ${venueCaptionHtml(m.homeEn)}
-          ${mine ? matchWeatherPlaceholderHtml(m.homeEn, m.kickoffDate, m.kickoffTime, 'rmc-weather') : ''}
+          ${venueCaptionHtml(venue)}
+          ${mine ? matchWeatherPlaceholderHtml(m.homeEn, m.kickoffDate, m.kickoffTime, 'rmc-weather', false, venue) : ''}
           ${matchPreviewHtml(m)}
           <button type="button" class="rmc-compare-btn lbl" data-match-center-entry data-en="Match preview" data-ko="경기 미리보기">${matchCenterEntryText(matchCompareStatus(m,false))}</button>
         `;
@@ -17059,7 +17064,7 @@
             <span class="rmc-scorers-icon">${svgIcon('ball')}</span>
           </div>
         </div>
-        ${venueCaptionHtml(m.homeEn, parseInt(String(currentRoundKey).replace('round', ''), 10))}
+        ${venueCaptionHtml(venue)}
         <button type="button" class="rmc-compare-btn lbl" data-match-center-entry data-en="Match details" data-ko="상세보기">${matchCenterEntryText('finished')}</button>
       `;
       const playedCompareBtn = card.querySelector('.rmc-compare-btn');
@@ -21666,7 +21671,7 @@
   }
 
   function getVenueRouteInfo(venue) {
-    if (typeof venueRoutes === 'undefined' || !venueRoutes || !venueRoutes.routes || !venue) return null;
+    if (typeof venueRoutes === 'undefined' || !venueRoutes || !venueRoutes.routes || !Number.isFinite(venue?.lat) || !Number.isFinite(venue?.lng)) return null;
     const r = venueRoutes.routes[venue.lat.toFixed(5) + ',' + venue.lng.toFixed(5)];
     if (!r) return null;
     const boat = venueRoutes.boatHours || [4, 6];
@@ -26666,21 +26671,29 @@
   }
 
   function matchCompareVenue(fixture, roundKey) {
-    if (!fixture.cupId) return getTeamVenue(fixture.homeEn, roundKeyPos(roundKey));
-    const cleanName = name => /^(?:TBD|TBC|미정|[-–—])$/i.test(String(name || '').trim()) ? '' : name;
+    // 리그의 구장 지정은 해당 경기에서만 홈 구장과 구장 변경 이력보다 우선합니다.
+    if (!fixture.cupId && fixture.venueEn == null && fixture.venueKo == null) {
+      return getTeamVenue(fixture.homeEn, roundKeyPos(roundKey));
+    }
+    const cleanName = value => {
+      if (typeof value !== 'string' || /[\u0000-\u001f<>]/.test(value)) return '';
+      const name = value.trim();
+      return /^(?:TBA|TBD|TBC|미정|[-–—])$/i.test(name) ? '' : name;
+    };
     const nameEn = cleanName(fixture.venueEn);
     const nameKo = cleanName(fixture.venueKo);
     if (!nameEn && !nameKo) return null;
-    const names = new Set([venueKey(nameEn), venueKey(nameKo)].filter(Boolean));
+    // 영문 구장이 바뀌었을 때 이전 한글명으로 잘못된 날씨를 가져오지 않습니다.
+    const names = new Set((fixture.cupId ? [nameEn, nameKo] : [nameEn || nameKo]).filter(Boolean).map(venueKey));
     const matches = registeredVenues().filter(v => names.has(venueKey(v.nameEn)) || names.has(venueKey(v.nameKo)));
     const translations = new Set(matches.map(v => v.nameKo).filter(Boolean));
     const coordinates = new Map(matches.filter(v => Number.isFinite(v.lat) && Number.isFinite(v.lng))
       .map(v => [`${v.lat},${v.lng}`, v]));
     const location = coordinates.size === 1 ? coordinates.values().next().value : null;
-    const cupNamesKo = { 'mkondezi ground': '므콘데지 그라운드' };
+    const cupNameKo = venueKey(nameEn) === 'mkondezi ground' ? '므콘데지 그라운드' : '';
     return {
       nameEn: nameEn || nameKo,
-      nameKo: nameKo || (translations.size === 1 && translations.values().next().value) || cupNamesKo[venueKey(nameEn)] || nameEn,
+      nameKo: nameKo || (translations.size === 1 && translations.values().next().value) || cupNameKo || nameEn,
       lat: location?.lat, lng: location?.lng
     };
   }

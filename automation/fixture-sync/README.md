@@ -1,0 +1,12 @@
+# NRFA League One fixture notices
+
+The existing ten-minute Cloudflare cron shares the league feed with scorer analysis. A fresh notice wakes the fixture-date-sync.yml publisher through league-fixture-notice with an evidence hash only. The Worker reconciles the hash against completed runs, observes a cooldown and tries at most three dispatches per observation. Set LEAGUE_FIXTURE_DISPATCH_ENABLED=false to pause this trigger. The separate GitHub schedule remains active for recovery and the Chiteko News publication cycle. Disable the workflow itself to suspend all publishing.
+
+The publisher always reads the latest 40 API items and current main in the shared data-write queue. Only the last 48 hours are eligible. It checks NRFA League One evidence, local CAT dates and times, exact home/away order, one active fixture, previous values, the current result and the history ledger. It uses structured notice facts corroborated by match data or a limited English template with an explicit league marker when structured extraction failed. Cup results and scores keep their own approval paths.
+
+- Date changes keep the current week unless the announcement explicitly changes it. Week numbers skip the makeup round. A move preserves the original link and the active fixture ID.
+- A postponement retains the original kickoff for reference. A verified new date restores the fixture. A venue override belongs to this match alone. Unknown grounds do not inherit home coordinates.
+- The bootstrap entry records notice 953 from 1 January 2027. An unchanged observation cannot replay against a later manual edit. A revised decision under the same notice ID requires review.
+- The workflow commits data.js and history.json together after validation. It publishes no private messages. The ledger stores the notice ID, timestamp, decision digest, fixture ID, status and applicable before/after values or reason. Published changes notify the owner via a closed issue. An unresolved notice creates an open issue. Review the source by ID, resolve with a reviewed correction PR if needed, then close the issue. Existing forfeit approval remains separate. Issue comments cannot alter fixtures.
+
+Run Sync league fixture dates manually on main with dry_run enabled for a preview without commits or notifications. For local tests install acorn@8 and run node --test automation/fixture-sync/*.test.mjs scripts/h2h-dedup.test.mjs scripts/season-week.test.mjs on Node 22 or newer.
