@@ -24585,7 +24585,9 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
 .cu-rank-row>span:first-child{min-width:1.2em;text-align:center;color:var(--color-text-muted);font-weight:700}
 .cu-rank-row[data-rank="1"]{font-weight:700;color:var(--color-brand-text)}
 .cu-rank-row[data-rank="1"]>span:first-child{color:var(--color-gold-strong)}
-.cu-rank-row img{border-radius:50%;object-fit:cover;object-position:50% 18%;background:var(--color-border-light)}
+.cu-rank-photo{flex:0 0 38px;width:38px;height:38px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:var(--color-border-light)}
+.cu-rank-photo:empty::before{content:attr(data-number);font-size:var(--fs-xs);font-weight:700;color:var(--color-brand-text)}
+.cu-rank-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 18%}
 .cu-rank-name{flex:1;min-width:0;overflow-wrap:anywhere;word-break:keep-all}
 .cu-rank-name small{color:var(--color-text-muted);white-space:nowrap}
 .cu-rank-row strong{font-variant-numeric:tabular-nums;font-size:var(--fs-md)}
