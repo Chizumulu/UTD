@@ -26110,13 +26110,13 @@
     return { team, rank, form };
   }
 
-  function mcFormDotsHtml(form, { separateLabels = false } = {}) {
+  function mcFormDotsHtml(form, { separateLabels = false, renderItem } = {}) {
     const results = form ? form.recentForm : [];
     if (!results.length) {
       return `<span class="mc-form-empty lbl" data-en="No matches yet" data-ko="경기 기록 없음">${isKorean ? '경기 기록 없음' : 'No matches yet'}</span>`;
     }
     const label = { W: isKorean ? '승' : 'W', D: isKorean ? '무' : 'D', L: isKorean ? '패' : 'L' };
-    return results.map(m => {
+    return results.map((m, index) => {
       const r = m.result;
       const comp = separateLabels
         ? (isKorean ? { league: '리그', faCup2627: 'FA컵', mmbelwaCup: '음벨와컵' }
@@ -26127,7 +26127,10 @@
       const labels = separateLabels
         ? `<small class="mc-form-comp tc-form-competition">${m.competition ? comp : ''}</small><small class="mc-form-comp tc-form-status">${m.forfeit ? forfeit : ''}</small>`
         : (m.competition || m.forfeit ? `<small class="mc-form-comp">${m.forfeit ? forfeit : comp}</small>` : '');
-      return `<span class="mc-form-item${m.forfeit ? ' is-forfeit' : ''}" title="${escapeHtml(detail)}" aria-label="${escapeHtml(detail)}"><span class="mc-form-dot mc-form-${r.toLowerCase()}">${label[r]}</span>${labels}</span>`;
+      const cls = 'mc-form-item' + (m.forfeit ? ' is-forfeit' : '');
+      const content = `<span class="mc-form-dot mc-form-${r.toLowerCase()}">${label[r]}</span>${labels}`;
+      if (renderItem) return renderItem(m, index, cls, content, detail);
+      return `<span class="${cls}" title="${escapeHtml(detail)}" aria-label="${escapeHtml(detail)}">${content}</span>`;
     }).join('');
   }
 
@@ -26871,13 +26874,37 @@
     const formLabel = ['최근 5경기 · 전체 공식 대회', 'Last 5 · All official competitions'];
     const shortClub = name => String(name || '').trim().split(/\s+/)[0];
     const sameShortName = shortClub(homeName) === shortClub(awayName);
-    const formSide = (name, logo, form) => `
+    const formSide = (name, logo, form, clubEn, clubKo, sideId) => `
       <div class="mc-form-side" role="group" aria-label="${escapeHtml(name)}">
         <div class="mc-form-club" title="${escapeHtml(name)}">
           ${logo ? `<img src="${escapeHtml(logo)}" alt="" width="20" height="20" onerror="this.hidden=true">` : ''}
           <span>${escapeHtml(sameShortName ? name : shortClub(name))}</span>
         </div>
-        <div class="mc-form-results">${mcFormDotsHtml(form)}</div>
+        <div class="mc-form-results">${mcFormDotsHtml(form, {
+          renderItem: (match, index, cls, content, detail) => {
+            const homeClub = match.homeEn === clubEn || (clubKo && match.homeKo === clubKo);
+            const opponent = homeClub ? (isKorean && match.awayKo || match.awayEn) : (isKorean && match.homeKo || match.homeEn);
+            const id = 'mc-form-tip-' + sideId + '-' + index;
+            const score = match.myGoals + ' : ' + match.oppGoals;
+            const competition = match.competition === 'league' ? (isKorean ? '리그' : 'League')
+              : match.competition === 'faCup2627' ? (isKorean ? 'FA컵' : 'FA Cup') : (isKorean ? '음벨와컵' : "M’mbelwa Cup");
+            const meta = [match.kickoffDate?.slice(5).replace('-', '.'), competition, match.forfeit && (isKorean ? '몰수 경기' : 'Forfeit')];
+            if (match.pso && cupPenaltyScoreHtml(match, isKorean)) {
+              const pens = match.pso.split(':').map(Number);
+              meta.push((isKorean ? '승부차기 ' : 'PK ') + (homeClub ? pens : pens.reverse()).join(' : '));
+            }
+            const caption = meta.filter(Boolean).join(' · ');
+            return `<button type="button" class="${cls}" aria-label="${escapeHtml(detail)}" aria-describedby="${id}">${content}</button>
+              <span id="${id}" role="tooltip" class="mc-form-tip" hidden>
+                ${caption ? `<small>${escapeHtml(caption)}</small>` : ''}
+                <span class="mc-form-scoreline">
+                  <span>${escapeHtml(sameShortName ? name : shortClub(name))}</span>
+                  <strong>${escapeHtml(score)}</strong>
+                  <span>${escapeHtml(opponent)}</span>
+                </span>
+              </span>`;
+          }
+        })}</div>
       </div>`;
     const meetingsLabel = leagueReference ? ['이번 시즌 리그 맞대결', 'League Head-to-Head This Season'] : ['이번 시즌 맞대결', 'Season Head-to-Head'];
     const bodyEl = document.getElementById('matchCompareBody');
@@ -26916,8 +26943,8 @@
           <div class="mc-form-block">
             <div class="mc-form-title">${formLabel[isKorean ? 0 : 1]}</div>
             <div class="mc-form-row">
-              ${formSide(homeName || homeEn, homeLogo, home.form)}
-              ${formSide(awayName || awayEn, awayLogo, away.form)}
+              ${formSide(homeName || homeEn, homeLogo, home.form, homeEn, homeKo, 'left')}
+              ${formSide(awayName || awayEn, awayLogo, away.form, awayEn, awayKo, 'right')}
             </div>
           </div>
 
@@ -26950,8 +26977,59 @@
 
     const mcModalBox = document.querySelector('#matchCompareModal .match-compare-modal-content');
     if (mcModalBox) mcModalBox.classList.toggle('mc-modal-played', !showPrediction);
+    bindMatchFormTips(bodyEl);
     if (showWeather) matchCompareForecast(bodyEl, fixture, venue);
     if (showPrediction) mcLoadTitleImpact(homeEn, awayEn);
+  }
+
+  // Only the match comparison gets interactive results. The tip stays inside
+  // its panel so changing views or replacing the match also removes it.
+  function bindMatchFormTips(root) {
+    let active = null;
+    let cleanup;
+    function close() {
+      if (!active) return;
+      cleanup.abort();
+      const tip = active.nextElementSibling;
+      if (tip) tip.hidden = true;
+      active.classList.remove('is-previewing');
+      active = null;
+    }
+    function show(button) {
+      if (active === button) return;
+      close();
+      active = button;
+      const tip = button.nextElementSibling;
+      const anchor = button.getBoundingClientRect();
+      const x = anchor.left + anchor.width / 2;
+      const edge = 8, gap = 9;
+      tip.hidden = false;
+      button.classList.add('is-previewing');
+      const { width, height } = tip.getBoundingClientRect();
+      const left = Math.max(edge, Math.min(x - width / 2, document.documentElement.clientWidth - width - edge));
+      const below = anchor.top < height + 84 + gap && anchor.bottom + gap + height < window.innerHeight - edge;
+      tip.style.left = left + 'px';
+      tip.style.top = (below ? anchor.bottom + gap : anchor.top - height - gap) + 'px';
+      tip.style.setProperty('--tip-arrow', (x - left) + 'px');
+      tip.classList.toggle('is-below', below);
+
+      cleanup = new AbortController();
+      const options = { signal: cleanup.signal, capture: true };
+      document.addEventListener('pointerdown', e => { if (!button.contains(e.target)) close(); }, options);
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); }, options);
+      window.addEventListener('scroll', close, options);
+      for (const event of ['resize', 'blur', 'hashchange']) window.addEventListener(event, close, { signal: cleanup.signal });
+    }
+    root.querySelectorAll('.mc-form-results button').forEach(button => {
+      button.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(button); });
+      button.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && active === button) close(); });
+      button.addEventListener('focus', () => { if (button.matches(':focus-visible')) show(button); });
+      button.addEventListener('blur', () => { if (active === button) close(); });
+      button.addEventListener('click', e => {
+        if (active === button && e.pointerType !== 'mouse') close();
+        else show(button);
+      });
+    });
   }
 
   // ===== 전적 비교: 경기 결과(승/무/패)별 치주물루 우승 확률 변화 =====
