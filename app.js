@@ -26080,7 +26080,10 @@
     const label = { W: isKorean ? '승' : 'W', D: isKorean ? '무' : 'D', L: isKorean ? '패' : 'L' };
     return results.map(m => {
       const r = m.result;
-      const comp = m.competition === 'league' ? (isKorean ? '리그' : 'L') : m.competition === 'faCup2627' ? 'FA' : (isKorean ? '음벨' : 'MC');
+      const comp = separateLabels
+        ? (isKorean ? { league: '리그', faCup2627: 'FA컵', mmbelwaCup: '음벨와컵' }
+          : { league: 'League', faCup2627: 'FA Cup', mmbelwaCup: 'MC' })[m.competition]
+        : m.competition === 'league' ? (isKorean ? '리그' : 'L') : m.competition === 'faCup2627' ? 'FA' : (isKorean ? '음벨' : 'MC');
       const forfeit = isKorean ? '몰수' : 'FF';
       const detail = (m.competition ? comp + ' · ' : '') + label[r] + (m.forfeit ? ' · ' + (isKorean ? '몰수 경기 (예측 제외)' : 'Forfeit (excluded from forecast)') : '');
       const labels = separateLabels
@@ -26261,8 +26264,8 @@
           <span class="mc-prior-wdl-item mc-prior-wdl-d"><b>${d}</b>${wdlLabel.D}</span>
           <span class="mc-prior-wdl-item mc-prior-wdl-l"><b>${l}</b>${wdlLabel.L}</span>
         </div>
-        ${broadcast ? `<div class="mc-record-basis">${isKorean ? '치주물루 기준' : 'Chizumulu perspective'}</div>
-        <div class="mc-record-wdl-bar" aria-hidden="true">
+        ${broadcast ? `<div class="mc-record-basis">${isKorean ? '치주물루 기준' : 'Chizumulu perspective'}</div>` : ''}
+        ${broadcast && !prior.hideBar ? `<div class="mc-record-wdl-bar" aria-hidden="true">
           <span class="mc-record-w" style="flex:${w}"></span><span class="mc-record-d" style="flex:${d}"></span><span class="mc-record-l" style="flex:${l}"></span>
         </div>` : ''}
         <div class="mc-prior-list">${rows}</div>
@@ -27515,13 +27518,13 @@
 
   function tcFormStats(form) {
     const seq = form ? form.recentForm : [];
-    let pts = 0, gf = 0, ga = 0;
+    let won = 0, drawn = 0, gd = 0;
     seq.forEach(m => {
-      pts += m.result === 'W' ? 3 : (m.result === 'D' ? 1 : 0);
-      gf += m.myGoals;
-      ga += m.oppGoals;
+      if (m.result === 'W') won++;
+      if (m.result === 'D') drawn++;
+      gd += m.myGoals - m.oppGoals;
     });
-    return { n: seq.length, pts, gd: gf - ga };
+    return { n: seq.length, pts: won * 3 + drawn, gd, won, drawn, lost: seq.length - won - drawn };
   }
 
   // 지금 이어지고 있는 연승 / 무패 / 연패 행진을 한 줄로 표시합니다(2경기 이상일 때만).
@@ -27544,13 +27547,12 @@
     return `<div class="tc-streak ${cls}">${txt}</div>`;
   }
 
-  // The scales are local to each pair. A smaller value is better for goals conceded.
-  function tcMeter(en, ko, left, right, higher) {
+  // Compare the displayed values, including signed goal differences. Missing values and ties stay neutral.
+  function tcStatRow(en, ko, left, right, higher) {
     const a = Number(left), b = Number(right);
-    if (![a,b].every(Number.isFinite) || Math.min(a,b) < 0) return mcStatRow(en,ko,left,right,higher);
-    const scale = Math.max(a,b) || 1;
-    const side = (value, best) => `<span class="ux-side${best ? ' ux-best' : ''}"><b>${value}</b><i aria-hidden="true"><i style="width:${Number(value)/scale*100}%"></i></i></span>`;
-    return `<div class="ux-duel">${side(left, higher ? a>b : a<b)}<span>${isKorean ? ko : en}</span>${side(right,higher ? b>a : b<a)}</div>`;
+    const lead = higher === null || !Number.isFinite(a) || !Number.isFinite(b) ? 0 : (higher ? a - b : b - a);
+    const side = (value, best) => `<span role="cell" class="tc-value${best ? ' ux-best' : ''}">${value}</span>`;
+    return `<div class="ux-duel" role="row">${side(left, lead > 0)}<span role="rowheader">${isKorean ? ko : en}</span>${side(right, lead < 0)}</div>`;
   }
 
   // 홈(또는 원정) 한 쪽만 놓고 두 팀을 비교하는 행들. 경기수가 0이면 '-'로 표시합니다.
@@ -27558,12 +27560,12 @@
     const per = (s, v) => s.played > 0 ? v.toFixed(2) : '-';
     const gd = (s) => s.played > 0 ? tcSigned(s.gd) : '-';
     return [
-      mcStatRow('Played', '경기', a.played, b.played, null),
-      mcStatRow('Record (W-D-L)', '전적(승-무-패)', `${a.won}-${a.drawn}-${a.lost}`, `${b.won}-${b.drawn}-${b.lost}`, null),
-      tcMeter('Points / Game', '경기당 승점', per(a, a.ppg), per(b, b.ppg), true),
-      tcMeter('Goals / Game', '경기당 득점', per(a, a.gpg), per(b, b.gpg), true),
-      tcMeter('Conceded / Game', '경기당 실점', per(a, a.gapg), per(b, b.gapg), false),
-      mcStatRow('Goal Difference', '득실차', gd(a), gd(b), true)
+      tcStatRow('Played', '경기', a.played, b.played, null),
+      tcStatRow('W–D–L', '승–무–패', `${a.won}-${a.drawn}-${a.lost}`, `${b.won}-${b.drawn}-${b.lost}`, null),
+      tcStatRow('Points / Game', '경기당 승점', per(a, a.ppg), per(b, b.ppg), true),
+      tcStatRow('Goals / Game', '경기당 득점', per(a, a.gpg), per(b, b.gpg), true),
+      tcStatRow('Conceded / Game', '경기당 실점', per(a, a.gapg), per(b, b.gapg), false),
+      tcStatRow('Goal Difference', '득실차', gd(a), gd(b), true)
     ].join('');
   }
 
@@ -27667,7 +27669,7 @@
     const noteTxt = isKorean
       ? `※ 치주물루 기준 승·무·패 · 통산 득실 ${rec.goalsFor}득점 ${rec.goalsAgainst}실점 (${gdTxt})`
       : `※ W/D/L from Chizumulu's side · all-time goals ${rec.goalsFor} for, ${rec.goalsAgainst} against (${gdTxt})`;
-    return priorMeetingsSectionHtml({ list, allTime: true }, true) + `<p class="tc-note">${noteTxt}</p>`;
+    return priorMeetingsSectionHtml({ list, allTime: true, hideBar: true }, true) + `<p class="tc-note">${noteTxt}</p>`;
   }
 
   function tcResultHtml(ranked, aEn, bEn) {
@@ -27687,29 +27689,45 @@
       </div>`;
 
     const seasonRows = [
-      mcStatRow('Played', '경기', a.played, b.played, null),
-      tcMeter('Points', '승점', a.pts, b.pts, true),
-      mcStatRow('Record (W-D-L)', '전적(승-무-패)', `${a.won}-${a.drawn}-${a.lost}`, `${b.won}-${b.drawn}-${b.lost}`, null),
-      tcMeter('Goals For', '득점', a.goalsFor, b.goalsFor, true),
-      tcMeter('Goals Against', '실점', a.goalsAgainst, b.goalsAgainst, false),
-      mcStatRow('Goal Difference', '득실차', tcSigned(a.gd), tcSigned(b.gd), true),
-      tcMeter('Goals / Game', '경기당 득점', perGame(a, a.goalsFor), perGame(b, b.goalsFor), true),
-      tcMeter('Conceded / Game', '경기당 실점', perGame(a, a.goalsAgainst), perGame(b, b.goalsAgainst), false),
-      tcMeter('Clean Sheets', '클린시트', a.cleanSheets, b.cleanSheets, true),
-      tcMeter('Failed to Score', '무득점 경기', a.failedToScore, b.failedToScore, false)
+      tcStatRow('Played', '경기 수', a.played, b.played, null),
+      tcStatRow('Points', '승점', a.pts, b.pts, true),
+      tcStatRow('W–D–L', '승–무–패', `${a.won}-${a.drawn}-${a.lost}`, `${b.won}-${b.drawn}-${b.lost}`, null),
+      tcStatRow('Goals For', '득점', a.goalsFor, b.goalsFor, true),
+      tcStatRow('Goals Against', '실점', a.goalsAgainst, b.goalsAgainst, false),
+      tcStatRow('Goal Difference', '득실차', tcSigned(a.gd), tcSigned(b.gd), true),
+      tcStatRow('Goals / Game', '경기당 득점', perGame(a, a.goalsFor), perGame(b, b.goalsFor), true),
+      tcStatRow('Conceded / Game', '경기당 실점', perGame(a, a.goalsAgainst), perGame(b, b.goalsAgainst), false),
+      tcStatRow('Clean Sheets', '클린시트', a.cleanSheets, b.cleanSheets, true),
+      tcStatRow('Failed to Score', '무득점 경기', a.failedToScore, b.failedToScore, false)
     ].join('');
 
     const fa = tcFormStats(A.form), fb = tcFormStats(B.form);
     const dashIfNone = (fs, v) => fs.n > 0 ? v : '-';
     const lw = (form) => form ? form.longestWinStreak.count : 0;
     const formRows = [
-      tcMeter('Last 5 Form Points', '최근 5경기 환산점수', dashIfNone(fa, fa.pts), dashIfNone(fb, fb.pts), true),
-      mcStatRow('Last 5 Goal Diff', '최근 5경기 득실', dashIfNone(fa, tcSigned(fa.gd)), dashIfNone(fb, tcSigned(fb.gd)), true),
-      tcMeter('Longest Win Streak', '시즌 최다 연승', lw(A.form), lw(B.form), true)
+      tcStatRow('Last 5 Form Points', '최근 5경기 환산점수', dashIfNone(fa, fa.pts), dashIfNone(fb, fb.pts), true),
+      tcStatRow('Last 5 Goal Diff', '최근 5경기 득실차', dashIfNone(fa, tcSigned(fa.gd)), dashIfNone(fb, tcSigned(fb.gd)), true),
+      tcStatRow('Longest Win Streak', '시즌 최다 연승', lw(A.form), lw(B.form), true)
     ].join('');
 
     const title = (en, ko) => `<div class="tc-card-title">${isKorean ? ko : en}</div>`;
     const sub = (en, ko) => `<div class="mc-form-title">${isKorean ? ko : en}</div>`;
+    const club = t => `<span class="tc-club" title="${escapeHtml(isKorean ? t.nameKo : t.nameEn)}">
+      <img class="team-logo" src="${escapeHtml(getTeamLogo(t.nameEn))}" data-en-name="${escapeHtml(t.nameEn)}" alt="">
+      <span>${escapeHtml(tcShortName(t))}</span></span>`;
+    const table = (label, rows) => `<div class="tc-block" role="table" aria-label="${label}">
+      <div class="tc-columns" role="row">
+        <span role="columnheader">${club(a)}</span>
+        <span role="columnheader">${isKorean ? '항목' : 'Stat'}</span>
+        <span role="columnheader">${club(b)}</span>
+      </div>${rows}</div>`;
+    const recent = (snapshot, stats) => {
+      const record = isKorean ? `${stats.won}승 ${stats.drawn}무 ${stats.lost}패` : `${stats.won}W ${stats.drawn}D ${stats.lost}L`;
+      return `<div class="tc-form-col">
+        <div class="tc-form-head">${club(snapshot.team)}${tcStreakHtml(snapshot.form)}${stats.n ? `<b>${record}</b>` : ''}</div>
+        <div class="mc-form-side">${mcFormDotsHtml(snapshot.form, { separateLabels: true })}</div>
+      </div>`;
+    };
     const fixture = tcFindScheduledMeeting(aEn,bEn)?.match;
     const split = (S) => {
       const home = fixture.homeEn === S.team.nameEn;
@@ -27728,19 +27746,21 @@
           ${fixture && !fixture.postponed ? `<div class="ux-match-split"><strong>${isKorean?'다음 맞대결 · 홈과 원정 성적':'Next meeting · home and away records'}</strong>${split(A)}${split(B)}</div>` : ''}
         </section>
 
-        <section class="tc-card">
-          ${title('Season & Goals', '시즌 기록 · 득실')}
-          <div class="mc-stats-block tc-block">${seasonRows}</div>
+        <section class="tc-card tc-season">
+          <div class="tc-card-title">${isKorean ? '시즌 기록 · 리그' : 'League season'}
+            <span class="tc-key">${isKorean ? '우세한 기록' : 'Better stat'}</span>
+          </div>
+          ${table(isKorean ? '시즌 기록 · 리그' : 'League season', seasonRows)}
         </section>
 
-        <section class="tc-card">
-          ${title('Recent Form · League & Cups', '최근 폼 · 리그 + 컵')}
-          <div class="mc-form-row tc-form-row">
-            <div class="tc-form-col"><div class="mc-form-side">${mcFormDotsHtml(A.form, { separateLabels: true })}</div>${tcStreakHtml(A.form)}</div>
-            <div class="tc-form-col"><div class="mc-form-side">${mcFormDotsHtml(B.form, { separateLabels: true })}</div>${tcStreakHtml(B.form)}</div>
+        <section class="tc-card tc-recent">
+          <div class="tc-card-title">${isKorean ? '최근 5경기 · 리그 + 컵' : 'Last 5 · League & Cups'}
+            <span>${isKorean ? '과거 → 최신' : 'Oldest → Latest'}</span>
           </div>
-          <div class="mc-stats-block tc-block">${formRows}</div>
-          <p class="tc-note">${isKorean ? '승 3 · 무 1 · 패 0점 환산 (승부차기 득점은 득실 제외)' : 'Form points: W 3 · D 1 · L 0 (shootout goals excluded from GD)'}</p>
+          <div class="tc-form-row">${recent(A, fa)}${recent(B, fb)}</div>
+          ${table(isKorean ? '최근 5경기와 시즌 최다 연승' : 'Last 5 and longest win streak', formRows)}
+          <p class="tc-note">${isKorean ? '승 3점 · 무 1점 · 패 0점' : 'Win 3 · Draw 1 · Loss 0'}<br>
+            ${isKorean ? '승부차기 득점은 득실차에서 제외' : 'Goal difference excludes shootouts'}</p>
         </section>
 
         <section class="tc-card tc-card-wide">
@@ -27748,11 +27768,11 @@
           <div class="tc-ha-grid">
             <div>
               ${sub('Home games', '홈 경기 성적')}
-              <div class="mc-stats-block tc-block">${tcSideRowsHtml(A.split.home, B.split.home)}</div>
+              ${table(isKorean ? '홈 경기 성적' : 'Home games', tcSideRowsHtml(A.split.home, B.split.home))}
             </div>
             <div>
               ${sub('Away games', '원정 경기 성적')}
-              <div class="mc-stats-block tc-block">${tcSideRowsHtml(A.split.away, B.split.away)}</div>
+              ${table(isKorean ? '원정 경기 성적' : 'Away games', tcSideRowsHtml(A.split.away, B.split.away))}
             </div>
           </div>
         </section>
