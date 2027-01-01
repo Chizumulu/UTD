@@ -2316,20 +2316,51 @@
       (ko ? '말라위축구협회 추첨 기사 읽기' : 'Read the FAM draw report') + '</a></p></div></details></div>';
   }
 
-  function faRound32Html(c, field, ko) {
-    if (c.id !== 'faCup2627' || !field?.drawn) return '';
+  // Regional slots are linked by fixture IDs. In particular, a single slot
+  // marked drawPending says nothing about an opponent or home advantage.
+  function mmbelwaClubDraw(c) {
+    const first = [];
+    for (const m of c.rounds.find(r => r.labelEn === 'Round 1')?.matches || []) {
+      const n = Number(/^mmbelwa-r1-(\d+)$/.exec(m?.id)?.[1]);
+      if (n > 0) first[n-1] = m;
+    }
+    const second = c.rounds.find(r => r.labelEn === 'Round 2')?.matches || [];
+    const ours = first.find(m => m && [m.home,m.away].some(en => isMyTeamName(en)));
+    if (!ours?.id) return null;
+    const target = second.find(m => m && [m.homeWinnerOf,m.awayWinnerOf].includes(ours.id));
+    if (!target) return null;
+    const tie = {...target, feeders:{}};
+    for (const s of ['home','away']) {
+      const ref = target[s+'WinnerOf'];
+      const index = ref ? first.findIndex(m => m?.id === ref) : -1;
+      if (index < 0) continue;
+      tie.feeders[s] = index + 1;
+      if (!chitekoConfirmedCupSide(tie[s])) {
+        tie[s] = cupRegionalQualifierName(first[index],false);
+        tie[s+'Ko'] = cupRegionalQualifierName(first[index],true);
+      }
+    }
+    return {first, last16:[tie]};
+  }
+
+  function faRound32Html(c, field, ko, pathOnly = false) {
+    const regional = pathOnly && c.id === 'mmbelwaCup';
+    const draw = regional ? mmbelwaClubDraw(c) : c.id === 'faCup2627' && field?.drawn && field.draw;
+    if (!draw) return '';
     const ny = !ko && /^(ny|chichewa)$/i.test(new URLSearchParams(location.search).get('lang'));
     const tr = (k,e,n) => ko ? k : ny ? n : e;
-    const {first,last16} = field.draw;
+    const {first,last16} = draw;
     const official = getCups().find(entry => entry.id === c.id)?.rounds.flatMap(r => r.matches || []) || [];
-    const name = (m,s) => field.label(m[s], m[s+'Ko'], ko);
+    const name = (m,s) => regional ? (ko && m[s+'Ko']) || m[s] : field.label(m[s], m[s+'Ko'], ko);
     const confirmed = m => m && chitekoConfirmedCupSide(m.home) && chitekoConfirmedCupSide(m.away);
-    const mine = m => m && field.mine && [m.home,m.away].includes(field.mine.en);
+    const ours = en => regional ? isMyTeamName(en) : field.mine && en === field.mine.en;
+    const mine = m => m && [m.home,m.away].some(ours);
     const focus = last16.find(t => Object.values(t.feeders).some(n => mine(first[n-1])));
     const number = n => tr(`${n}번 경기`,`Match ${n}`,`Masewera ${n}`);
     function game(n) {
       const m = first[n-1];
-      if (!m) return `<div class="r32-game">${number(n)} · ${tr('추첨 대기','Draw pending','Tikudikira maere')}</div>`;
+      const gameClass = pathOnly ? 'cup-route-game' : 'r32-game';
+      if (!m) return `<div class="${gameClass}">${number(n)} · ${tr('추첨 대기','Draw pending','Tikudikira maere')}</div>`;
       const round = c.rounds.find(r => r.matches?.includes(m));
       const link = confirmed(m) && round && cupMatchCenterPath(c,round,m);
       const raw = official.find(row => row?.id === m.id) || m;
@@ -2348,7 +2379,8 @@
         return `<span class="r32-side${winner === m[s] ? ' r32-won' : ''}">${crest}<span>${cupEsc(name(m,s))}</span><b>${cupEsc(score)}</b></span>`;
       }
       const more = mine(m) && m.id === 'fa-r32-10' ? tr('데자 전력 분석','Dedza scouting report','Kusanthula Dedza') : tr('경기 상세','Match details','Za masewerawa');
-      return `<${link ? `a href="#/${link}"` : 'div'} class="r32-game" data-r32-game="${n}">
+      const attr = pathOnly ? `data-path-match="${cupEsc(m.id)}"` : `data-r32-game="${n}"`;
+      return `<${link ? `a href="#/${link}"` : 'div'} class="${gameClass}" ${attr}>
         <span class="r32-meta"><b>${number(n)}</b>${cupEsc(when.join(' · ') || tr('일정 미정','Date TBD','Tsiku silinadziwike'))}</span>
         ${side('home')}${side('away')}${!cancelled && !m.postponed ? cupPenaltyScoreHtml(m,ko) : ''}
         ${link ? `<span class="r32-more">${more} <span aria-hidden="true">›</span></span>` : ''}
@@ -2369,12 +2401,47 @@
         note.matchNo !== 10 && !(note.matchNo === 6 && confirmed(first[5])));
       const watch = notes.map(note => `<p>${cupEsc(tr(note.textKo,note.textEn,notesNy[note.matchNo] || note.textEn))}</p>`).join('');
       const line = `${tr('16강','R16','16')} · ${number(t.matchNo)}`;
-      const path = t === focus && !cupRegionalQualifierName(first[home-1],false) && mine(first[home-1])
-        ? `<p class="r32-path">${tr(`치주물루가 데자를 꺾으면 ${away}번 경기 승자를 홈에서 맞아요.`,`If Chizumulu beat Dedza, they host the winners of match ${away}.`,`Chizumulu ikapambana ndi Dedza, idzalandira opambana pa masewera ${away}.`)}</p>` : '';
-      return `<section class="r32-pair${t === focus ? ' r32-focus' : ''}" data-r16="${t.matchNo}">
+      if (t === focus) {
+        const ourSide = mine(first[home-1]) ? 'home' : 'away';
+        const opener = first[t.feeders[ourSide]-1];
+        const winner = cupRegionalQualifierName(opener,false);
+        const nextWinner = cupRegionalQualifierName(t,false);
+        const won = winner && ours(winner);
+        const start = regional ? tr('지역 1라운드','Regional R1','Chigawo 1') : tr('32강','R32','Magulu 32');
+        const end = regional ? tr('지역 2라운드','Regional R2','Chigawo 2') : tr('16강','R16','Magulu 16');
+        const out = winner && !won ? start : nextWinner && !ours(nextWinner) ? end : '';
+        const status = out ? tr(`${out} 탈락`,`Eliminated · ${out}`,`Yatuluka · ${out}`) :
+          nextWinner ? tr('다음 라운드 진출','Through to the next round','Yapita patsogolo') :
+          won || mine(t) ? tr(`${end} 진출 확정`,`Through to ${end}`,`Yafika · ${end}`) :
+          opener.cancelled || opener.canceled || opener.postponed ? tr('다음 경기 공지 대기','Awaiting a fixture update','Tikudikira uthenga wa masewera') :
+          regional ? tr('승리 시 지역 2라운드 진출','A win takes us to regional R2','Tikapambana tipita ku chigawo 2') :
+          tr(`치주물루가 데자를 꺾으면 ${away}번 경기 승자를 홈에서 맞아요.`,`If Chizumulu beat Dedza, they host the winners of match ${away}.`,`Chizumulu ikapambana ndi Dedza, idzalandira opambana pa masewera ${away}.`);
+        const source = n => n ? `<div class="cup-route-source${mine(first[n-1])?' is-club':''}">${game(n)}</div>` : '';
+        const slot = s => {
+          const label = t.feeders[s] || chitekoConfirmedCupSide(t[s]) ? next(s) : tr('상대 미정','Opponent TBD','Mdani sanadziwike');
+          const score = nextWinner ? cupBracketScore(t,s) : '';
+          return `<div class="cup-route-slot${nextWinner && t[s]===nextWinner?' r32-won':''}">${regional?'':`<small>${s==='home'?tr('홈','Home','Kunyumba'):tr('원정','Away','Kunja')}</small>`}<strong>${cupEsc(label)} </strong><b>${cupEsc(score)}</b></div>`;
+        };
+        const venue = (ko && t.venueKo) || t.venueEn;
+        const when = t.cancelled || t.canceled ? tr('취소','Cancelled','Yathetsedwa') : t.postponed ? tr('연기','Postponed','Yaima kaye') :
+          t.drawPending ? tr('대진 발표 대기 · 일정과 장소 미정','Draw pending · date and venue TBD','Tikudikira maere, tsiku ndi malo') :
+          [t.date, t.date && (ko ? cupKstLabel(t,true) : t.time && t.time+' CAT'), venue || (!nextWinner && tr('경기장 미정','Venue TBD','Malo sanadziwike'))].filter(Boolean).join(' · ');
+        return `<section class="r32-pair cup-club-route${pathOnly?'':' r32-focus'}"${pathOnly?'':` data-r16="${t.matchNo}"`}>
+          <h4>${tr('치유 경로','Chizumulu path','Njira ya Chizumulu')} · ${start} → ${end}</h4>
+          <p class="r32-path">${cupEsc(status)}</p>
+          <div class="cup-route-grid"><div class="cup-route-sources">${source(home)}${source(away)}</div>
+            <div class="cup-route-next"><h4>${regional?end:line}</h4>${slot('home')}${slot('away')}
+              ${nextWinner ? cupPenaltyScoreHtml(t,ko) : ''}<small>${cupEsc(when)}</small>
+            </div>
+          </div>${watch}
+          ${regional || !pathOnly?'':`<p>${tr('8강 대진은 별도로 추첨해요.','The quarter-finals have a separate draw.','Adzachitanso maere mu 8.')}</p>`}
+        </section>`;
+      }
+      return `<section class="r32-pair" data-r16="${t.matchNo}">
         <h4>${line}</h4><strong>${cupEsc(next('home'))} <span>vs</span> ${cupEsc(next('away'))}</strong>
-        ${path}<div class="r32-games">${game(home)}${game(away)}</div>${watch}</section>`;
+        <div class="r32-games">${game(home)}${game(away)}</div>${watch}</section>`;
     }
+    if (pathOnly) return focus ? pair(focus) : '';
     return `<div class="r32-hub"><h3>${tr('FA컵 32강 특집','FA Cup · Round of 32','FA Cup · Magulu 32')}</h3>
       <p>${tr('두 경기의 승자가 16강에서 만나요. 먼저 표시된 경기의 승자가 홈팀이고, 8강 대진은 다시 추첨해요.','Each pair of winners meets in the last 16. The first winner hosts. The quarter-finals have a new draw.','Opambana awiriwa adzakumana mu 16. Wopambana pa masewera oyamba adzakhala kunyumba. Adzachitanso maere mu 8.')}</p>
       ${focus ? pair(focus) : ''}
@@ -2917,6 +2984,18 @@
       bracketPanel += rhtml;
     }
     if (field) bracketPanel += '</div></details></div>';
+    const clubRoute = faRound32Html(c,field,ko,true);
+    if (clubRoute) {
+      const ny = !ko && /^(ny|chichewa)$/i.test(new URLSearchParams(location.search).get('lang'));
+      const selected = root.querySelector('.cup-route-toggle')?.dataset.cup === c.id &&
+        root.querySelector('[data-cup-route="club"]')?.getAttribute('aria-pressed') === 'true';
+      const button = (id, active, label) => `<button type="button" data-cup-route="${id}" aria-pressed="${active}">${label}</button>`;
+      bracketPanel = `<div class="cup-route-toggle" data-cup="${cupEsc(c.id)}" role="group" aria-label="${ko?'대진 범위':ny?'Masewera':'Bracket scope'}">
+        ${button('all',!selected,ko?'전체 대진':ny?'Onse':'Full bracket')}
+        ${button('club',selected,ko?'치유 경로':ny?'Njira ya Chizumulu':'Chizumulu path')}
+        </div><div data-route-view="club"${selected?'':' hidden'}>${clubRoute}</div>
+        <div data-route-view="all"${selected?' hidden':''}>${bracketPanel}</div>`;
+    }
     html += '<div class="cup-panels">' + panels.map(function (t) {
       return '<div class="cup-panel' + (t.id === cupTab ? ' is-on' : '') + '" data-cup-panel="' + t.id + '"' + (t.id === cupTab ? '' : ' hidden') + '>' +
         (t.id === 'bracket' ? bracketPanel : t.html) + '</div>';
@@ -2944,10 +3023,17 @@
       };
       if (cupTab === 'r32') special.loadTitleOdds();
     }
-    root.querySelector('.r32-hub')?.addEventListener('click', event => {
-      const link = event.target.closest('a[data-r32-game]');
+    root.querySelector('.cup-route-toggle')?.addEventListener('click', event => {
+      const id = event.target.closest('button')?.dataset.cupRoute;
+      if (!id) return;
+      root.querySelectorAll('[data-cup-route]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.cupRoute===id)));
+      root.querySelectorAll('[data-route-view]').forEach(p => { p.hidden = p.dataset.routeView !== id; });
+    });
+    root.querySelector('.cup-panels')?.addEventListener('click', event => {
+      const link = event.target.closest('a[data-r32-game],a[data-path-match]');
       if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      const m = field.draw.first[Number(link.dataset.r32Game)-1];
+      const m = link.dataset.pathMatch ? c.rounds.flatMap(r=>r.matches || []).find(row=>row?.id===link.dataset.pathMatch)
+        : field.draw.first[Number(link.dataset.r32Game)-1];
       const round = c.rounds.find(r => r.matches?.includes(m));
       if (!round) return;
       event.preventDefault();
@@ -6407,6 +6493,26 @@
     return shareContent(title, title, url.href);
   }
 
+  // Keep the two local choices until the lazy analysis module is ready, including retry.
+  let pendingFavoritePair = null;
+  function openFavoritePlayerComparison(a, b) {
+    const mine = getMyRankedTeam();
+    if (!mine || !a || !b || a === b) return;
+    pendingFavoritePair = [a, b];
+    teamAnalysisCompetition = 'official';
+    closeMoreSheet(false);
+    const slug = mine.team.nameEn.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const target = '#/club/' + slug + '/analysis/player-comparison';
+    if (location.hash !== target) {
+      location.hash = target;
+      return;
+    }
+    currentTeamInfoKey = mine.team.nameEn;
+    currentTeamInfoTab = 'analysis';
+    showView('squad');
+    scrollToPlayerComparison(mine.team.nameEn);
+  }
+
   function scrollToPlayerComparison(team) {
     const ready = typeof TeamAnalysis !== 'undefined' ? Promise.resolve()
       : loadFeatureScript('team-analysis.js', 'teamAnalysis', () => typeof TeamAnalysis !== 'undefined');
@@ -6415,6 +6521,7 @@
         const comparison = document.getElementById('taSecPlayers');
         if (comparison) {
           comparison.open = true;
+          comparison.querySelector('summary')?.focus({preventScroll:true});
           comparison.scrollIntoView({ block: 'start' });
         }
       }
@@ -9768,19 +9875,31 @@
   let teamRecordCompetition = 'league';
   let teamAnalysisCompetition = 'league';
   let teamOverviewCompetition = 'league';
+  // A single scope vocabulary for club results, leaders, profiles and comparisons.
+  const clubScopes = [
+    ['league','리그','League','Ligi'], ['cup','컵대회','Cups','Makapu'],
+    ['official','공식전 전체','All official','Yovomerezeka'],
+    ['friendly','친선경기','Friendlies','Yaubwenzi'], ['total','전체 경기','All matches','Onse']
+  ];
+  function clubText(ko,en,ny) {
+    return ['ny','chichewa'].includes(new URLSearchParams(location.search).get('lang')) ? ny || en : isKorean ? ko : en;
+  }
+  const scopeLabel = key => clubText(...clubScopes.find(row => row[0] === key).slice(1));
+  const withCup = key => ['cup','official','total'].includes(key);
+  const withLeague = key => ['league','official','total'].includes(key);
+  const withFriendly = key => key === 'friendly' || key === 'total';
   function syncClubCompetitionFilter(id, mode, onChange) {
     const filter = document.getElementById(id);
     if (!filter) return;
     filter.setAttribute('role', 'group');
     filter.setAttribute('aria-label', isKorean ? '집계 대회' : 'Competition scope');
     if (!filter.children.length) {
-      filter.innerHTML = [['league', '리그', 'League'], ['cup', '컵', 'Cup'], ...(id === 'teamAnalysisCompFilter' ? [['friendly', '친선', 'Friendly']] : []), ['total', '토탈', 'Total']]
-        .map(([key, ko, en]) => `<button type="button" class="round-mode-chip lbl" data-comp="${key}"
-          data-ko="${ko}" data-en="${en}"></button>`).join('');
+      filter.innerHTML = clubScopes.map(([key]) =>
+        `<button type="button" class="round-mode-chip" data-comp="${key}"></button>`).join('');
     }
     filter.querySelectorAll('button').forEach(button => {
       const selected = button.dataset.comp === mode;
-      button.textContent = isKorean ? button.dataset.ko : button.dataset.en;
+      button.textContent = scopeLabel(button.dataset.comp);
       button.classList.toggle('active', selected);
       button.setAttribute('aria-pressed', String(selected));
       button.onclick = () => { if (!selected) onChange(button.dataset.comp); };
@@ -9824,7 +9943,10 @@
       const matches = fixtures.filter(({ cupId, labels, match }) => {
         const home = match.homeEn === myEn;
         if (!home && match.awayEn !== myEn) return false;
-        if (!cupResultFor(match, home)) return false;
+        if (match.forfeit || !cupResultFor(match, home)) return false;
+        if (lineup.fixtureId) return lineup.fixtureId === match.fixtureId && (!lineup.cupId || lineup.cupId === cupId)
+          && (!lineup.date || lineup.date === match.kickoffDate)
+          && (lineup.opponentKo === (home ? match.awayKo : match.homeKo) || lineup.opponentEn === (home ? match.awayEn : match.homeEn));
         return (lineup.opponentKo === (home ? match.awayKo : match.homeKo) || lineup.opponentEn === (home ? match.awayEn : match.homeEn)) &&
           (!lineup.date || lineup.date === match.kickoffDate) && (!lineup.cupId || lineup.cupId === cupId) &&
           (!lineup.roundLabelKo || lineup.roundLabelKo === labels.ko) && (!lineup.roundLabelEn || lineup.roundLabelEn === labels.en);
@@ -9836,7 +9958,7 @@
 
   function collectMyTeamResults(competition = 'league') {
     const list = [];
-    const keys = competition === 'cup' ? [] : completedRoundKeysIncludingScheduled();
+    const keys = withLeague(competition) ? completedRoundKeysIncludingScheduled() : [];
     keys.forEach(key => {
       const wk = roundKeyPos(key);
       const matches = buildRoundMatches(key);
@@ -9857,7 +9979,15 @@
       });
     });
     if (competition === 'league') return list.sort((a, b) => a.wk - b.wk);
-    for (const { cupId, labels, match } of collectClubCupFixtures()) {
+    if (withFriendly(competition)) for (const m of clubFriendlyResults()) {
+      const home = isMyTeamName(m.home, m.homeKo);
+      const gf = home ? m.homeScore : m.awayScore, ga = home ? m.awayScore : m.homeScore;
+      list.push({ friendly:true, friendlyId:m.id, date:m.date, gf, ga, res:gf>ga?'W':gf<ga?'L':'D',
+        labels:{ko:'친선경기',en:'Friendly'}, oppEn:home ? m.away : m.home,
+        oppKo:(home ? m.awayKo : m.homeKo) || (home ? m.away : m.home),
+        venueType:m.venueType, isHome:m.venueType==='home'?true:m.venueType==='away'?false:null });
+    }
+    if (withCup(competition)) for (const { cupId, labels, match } of collectClubCupFixtures()) {
       const home = isMyTeamName(match.homeEn, match.homeKo);
       if (!home && !isMyTeamName(match.awayEn, match.awayKo)) continue;
       const res = cupResultFor(match, home);
@@ -9967,7 +10097,7 @@
     // wk 가 있으면(경기 단위 기록) 카드를 눌러 해당 경기로 이동합니다.
     const item = (ico, ko, en, valueHtml, subHtml, live, match) => `
       <div class="ti-room-item${live ? ' is-live' : ''}${match ? ' is-link' : ''}"${match
-        ? ` ${match.cupId ? `data-room-cup="${escapeHtml(match.cupId)}"` : `data-room-wk="${match.wk}"`} role="button" tabindex="0"` : ''}>
+        ? ` ${match.friendlyId ? `data-room-friendly="${escapeHtml(match.friendlyId)}"` : match.cupId ? `data-room-cup="${escapeHtml(match.cupId)}"` : `data-room-wk="${match.wk}"`} role="button" tabindex="0"` : ''}>
         <div class="ti-room-label"><span class="ti-room-ico" aria-hidden="true">${ico}</span>${lblSpan(ko, en)}${live ? `<span class="ti-room-live">${lblSpan('진행 중', 'ONGOING')}</span>` : ''}</div>
         <div class="ti-room-value">${valueHtml}</div>
         <div class="ti-room-sub">${subHtml}</div>
@@ -10033,10 +10163,13 @@
     }
   }
   function followRoomMatch(e) {
-    const card = e.target.closest?.('.ti-room-item:is([data-room-wk], [data-room-cup])');
+    const card = e.target.closest?.('.ti-room-item:is([data-room-wk], [data-room-cup], [data-room-friendly])');
     if (!card) return;
     e.preventDefault();
-    if (card.dataset.roomCup) {
+    if (card.dataset.roomFriendly) {
+      const match = clubFriendlyResults().find(m => m.id === card.dataset.roomFriendly);
+      if (match) openFriendlyLinkedFixture(match);
+    } else if (card.dataset.roomCup) {
       cupSelectedId = card.dataset.roomCup;
       cupTab = 'about';
       showCupView();
@@ -10607,10 +10740,6 @@
   function collectScopedClubH2H(scope) {
     const opponents = new Map();
     const matches = collectMyTeamResults(scope);
-    if (scope === 'total') for (const m of clubFriendlyResults()) {
-      const home = isMyTeamName(m.home, m.homeKo), gf = home ? m.homeScore : m.awayScore, ga = home ? m.awayScore : m.homeScore;
-      matches.push({ oppEn: home ? m.away : m.home, oppKo: home ? m.awayKo : m.homeKo, gf, ga, res: gf > ga ? 'W' : gf < ga ? 'L' : 'D', friendly: true });
-    }
     for (const match of matches) {
       if (!opponents.has(match.oppEn)) {
         opponents.set(match.oppEn, {
@@ -13708,18 +13837,14 @@
   // Friendlies are isolated from league/cup datasets and official player/prediction stats.
   function clubFriendlyResults() {
     return (typeof CLUB_FRIENDLIES === 'undefined' ? [] : CLUB_FRIENDLIES).filter(m =>
+      !m.cancelled && !m.canceled && !m.postponed &&
       Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore) &&
       (isMyTeamName(m.home, m.homeKo) || isMyTeamName(m.away, m.awayKo)));
   }
 
   function clubResultsSummaryHtml(mode) {
     if (mode !== 'all' && mode !== 'friendly') return '';
-    const rows = mode === 'all' ? collectMyTeamResults('total') : [];
-    for (const m of clubFriendlyResults()) {
-      const home = isMyTeamName(m.home, m.homeKo);
-      const gf = home ? m.homeScore : m.awayScore, ga = home ? m.awayScore : m.homeScore;
-      rows.push({ gf, ga, res: gf > ga ? 'W' : gf < ga ? 'L' : 'D' });
-    }
+    const rows = collectMyTeamResults(mode === 'all' ? 'total' : 'friendly');
     const w = rows.filter(m => m.res === 'W').length, d = rows.filter(m => m.res === 'D').length;
     const l = rows.length - w - d, gf = rows.reduce((n, m) => n + m.gf, 0), ga = rows.reduce((n, m) => n + m.ga, 0);
     const gd = gf - ga, diff = (gd > 0 ? '+' : '') + gd;
@@ -14029,17 +14154,29 @@
       return;
     }
     const scope = teamAnalysisCompetition;
-    const cupFixtures = ['cup', 'total'].includes(scope) ? collectClubCupFixtures() : [];
+    const cupFixtures = withCup(scope) ? collectClubCupFixtures() : [];
     const cupLineups = collectCupAnalysisLineups(cupFixtures, mine.team.nameEn);
-    const friendlies = ['friendly', 'total'].includes(scope) && typeof CLUB_FRIENDLIES !== 'undefined' ? CLUB_FRIENDLIES.filter(m => Number.isInteger(m.homeScore) && Number.isInteger(m.awayScore) && !m.cancelled && !m.postponed && (m.home === mine.team.nameEn || m.away === mine.team.nameEn)) : [];
-    const friendlyResults = [];
+    // Published lineups and final reports can arrive separately. Use the validated
+    // player histories for the comparison instead of rebuilding the roster from labels.
+    const cupPlayerHistory = {};
+    for (const {key,cupId,match} of cupFixtures) {
+      if (!match.fixtureId || match.forfeit || !cupResultFor(match,true)) continue;
+      const records = squadPlayerStatsByCup[cupId] || {};
+      const roundKey = cupId + ':' + match.fixtureId;
+      const rows = Object.entries(records).flatMap(([id,record]) => {
+        const h = record.history?.find(entry => entry.roundKey === roundKey && (!entry.date || entry.date === match.kickoffDate));
+        const context = h && findProfilePlayer(id);
+        if (!context) return [];
+        return [{ player:{ ...context.player,statKey:context.isFormer?id:context.player.number }, history:h }];
+      });
+      if (rows.length) cupPlayerHistory[key] = rows;
+    }
+    const friendlies = withFriendly(scope) ? clubFriendlyResults() : [];
     for (const m of friendlies) {
       const home = m.home === mine.team.nameEn, key = 'friendly:' + m.id;
-      const gf = home ? m.homeScore : m.awayScore, ga = home ? m.awayScore : m.homeScore;
       const oppEn = home ? m.away : m.home, oppKo = (home ? m.awayKo : m.homeKo) || oppEn;
       const labels = { ko: '친선경기', en: 'Friendly' };
       cupFixtures.push({ key, labels, cupId: 'friendly', match: { homeEn:m.home, homeKo:m.homeKo || m.home, awayEn:m.away, awayKo:m.awayKo || m.away, homeScore:m.homeScore, awayScore:m.awayScore, kickoffDate:m.date, kickoffTime:m.time, venueType:m.venueType || 'unknown' } });
-      friendlyResults.push({ gf, ga, res:gf>ga?'W':gf<ga?'L':'D', date:m.date, oppEn, oppKo, isHome:m.venueType==='home'?true:m.venueType==='away'?false:null });
       const source = m.startingXISource;
       if (source?.sameStartersConfirmed && Array.isArray(source.starters) && source.starters.length === 11 && new Set(source.starters.map(p=>p.number)).size === 11) {
         cupLineups[key] = { formation:source.formation, opponentKo:oppKo, starters:source.starters.map(p=>({...p, goals:(m.goals || []).filter(g=>g.number===p.number && g.nameKo===p.nameKo).map(g=>String(g.minute)), assists:[]})), subsIn:[], subsUnused:[], friendly:true };
@@ -14060,7 +14197,9 @@
       rankedTeams,
       opponents: [...opponents.values()],
       competitionScope: scope,
-      scoreMarginHtml: renderClubScoreBreakdown((scope === 'friendly' ? [] : collectMyTeamResults(scope)).concat(friendlyResults), 'margin'),
+      cupPlayerHistory,
+      friendlyStatsFor: player => getSquadPlayerFriendlyStats(player, false, player.number != null),
+      scoreMarginHtml: renderClubScoreBreakdown(collectMyTeamResults(scope), 'margin'),
       roundsData: ['cup','friendly'].includes(scope) ? {} : roundsData,
       scheduledRounds: ['cup','friendly'].includes(scope) ? {} : scheduledRounds,
       cupFixtures,
@@ -14087,10 +14226,14 @@
       ctx.extraSections = {};
     }
     try {
-      ctx.scopeNote = scope === 'league' ? '' : `<p class="club-comp-note">${isKorean
+      ctx.scopeNote = scope === 'official' ? '<p class="club-comp-note">'+clubText('리그와 컵대회만 합산해요.','League and cup matches only.','Ligi ndi makapu okha.')+'</p>' : scope === 'league' ? '' : `<p class="club-comp-note">${isKorean
         ? (scope === 'cup' ? '컵 경기 결과와 등록된 라인업을 반영해요. 상대 등급은 리그 순위를 참고해요.' : '친선경기 결과와 확인된 선발을 포함해요. 친선 도움·교체 기록은 미확인이며, 상대 등급은 리그 순위를 참고해요.')
         : (scope === 'cup' ? 'Includes recorded cup results and lineups. Opponent tiers use league rank.' : 'Includes friendly results and confirmed starters. Friendly assists and substitutions are unconfirmed; opponent tiers use league rank.')}</p>`;
       const expanded = [...el.querySelectorAll('details.ux-panel[open]')].map(panel => panel.id);
+      if (pendingFavoritePair) {
+        TeamAnalysis.selectPlayers(...pendingFavoritePair);
+        pendingFavoritePair = null;
+      }
       el.innerHTML = TeamAnalysis.render(ctx);
       TeamAnalysis.bind(el, ctx);
       el.querySelectorAll('details.ux-panel').forEach(panel => { panel.open = expanded.includes(panel.id); });
@@ -14337,7 +14480,7 @@
         rows: rateRows }
     ];
     const isComboBlock = (b) => b.type === 'combo' || b.type === 'comborate';
-    const picked = blocks.filter(b => isCombo ? isComboBlock(b) : !isComboBlock(b));
+    const picked = blocks.filter(b => isCombo ? isComboBlock(b) : !isComboBlock(b) && b.type !== 'assists');
     const blocksHtml = picked.map(b => `
       <div class="ti-appear-block${b.wide ? ' ti-appear-block-wide' : ''}">
         <div class="ti-appear-block-head">
@@ -14971,57 +15114,104 @@
   });
 
   // ===== 치주물루 팀 정보 페이지의 "득점 순위" 섹션 (선수단 ↔ 상대전적 사이) =====
+  // Competition ranking: five positions, including the entire last tie.
+  function clubLeaderRows(players, field) {
+    const list = players.filter(r => r.active && r.stats[field] > 0)
+      .sort((a,b) => b.stats[field] - a.stats[field] || a.player.number - b.player.number);
+    let rank = 0;
+    return list.map(({id,player,stats}, i) => {
+      if (!i || stats[field] !== list[i-1].stats[field]) rank = i+1;
+      return {rank, id, player, value:stats[field]};
+    }).filter(r => r.rank <= 5);
+  }
+  let clubLeaderMetric = 'goals';
+  function clubLeadersHtml(players, scope) {
+    const labels = {
+      goals:clubText('득점','Goals','Zigoli'), assists:clubText('도움','Assists','Zothandiza'),
+      appearances:clubText('출전','Apps','Masewera'), motmCount:'MOTM'
+    };
+    const controls = keys => keys.map(k => `<button class="round-mode-chip" type="button" data-metric="${k}">${labels[k]}</button>`).join('');
+    const cards = Object.entries(labels).map(([field,label]) => {
+      const rows = clubLeaderRows(players,field);
+      const tabs = ['appearances','motmCount'].includes(field) ?
+        `<span class="cu-leader-switch">${controls(['appearances','motmCount'])}</span>` : '';
+      const unknown = scope === 'friendly' && ['assists','motmCount'].includes(field);
+      const empty = unknown ? clubText('친선경기 기록 미확인','Unconfirmed for friendlies','Sizinatsimikizidwe') :
+        clubText('아직 기록이 없어요.','No records yet.','Palibe mbiri.');
+      return `<section class="ti-card" data-leader="${field}">
+        <div class="cu-leader-head ti-card-title"><span>${label} TOP 5</span>${tabs}</div>
+        ${!rows.length ? `<p class="club-comp-note">${empty}</p>` : rows.map(({id,player,rank,value}) => {
+          const name = escapeHtml(clubText(player.nameKo || player.nameEn, player.nameEn));
+          const portrait = rank === 1 && player.photoSrc ?
+            `<img alt="" loading="lazy" width="38" height="38" src="${escapeHtml(player.photoSrc)}">` : '';
+          return `<button type="button" class="cu-rank-row" data-rank="${rank}" data-record-player="${id}">
+            <span>${rank}</span>${portrait}<span class="cu-rank-name">${name} <small>#${id}</small></span><strong>${value}</strong></button>`;
+        }).join('')}
+        ${scope === 'league' && ['goals','assists'].includes(field) ? fullRecordBtnHtml(field) : ''}
+      </section>`;
+    }).join('');
+    return `<div class="cu-leaders" data-scope="${scope}">
+      <div class="cu-leader-tools"><span class="club-comp-note">${scopeLabel(scope)} · ${clubText('현 소속 선수 · 공동 순위 포함','Current squad · ties included','Osewera apano')}</span>
+        <div class="cu-leader-tabs">${controls(Object.keys(labels))}</div></div>
+      <div class="cu-leader-grid">${cards}</div></div>`;
+  }
+
   function renderTeamScorersTab() {
     const el = document.getElementById('teamInfoScorersTab');
     if (!el) return;
-    if (teamRecordCompetition !== 'league') {
-      renderScopedClubPlayerRecords(el, teamRecordCompetition);
-      return;
+    const scope = teamRecordCompetition;
+    const former = typeof formerSquadData === 'undefined' ? [] : formerSquadData;
+    const players = [...squadData,...former].flatMap(player => {
+      if (player.number == null) return [];
+      const isFormer = former.includes(player), id = (isFormer ? 'F' : '') + player.number;
+      const stats = playerScopeStats({player, id, isFormer, hasNumber:true},scope);
+      const active = !isFormer && !['released','terminated','transferred','inactive'].includes(player.status);
+      return stats.appearances || stats.goals || stats.assists || stats.motmCount ? [{player,id,stats,active}] : [];
+    }).sort((a,b) => b.stats.goals-a.stats.goals || b.stats.assists-a.stats.assists ||
+      b.stats.appearances-a.stats.appearances || a.player.nameEn.localeCompare(b.player.nameEn));
+    const details = scopedClubPlayerTable(players,scope);
+    el.innerHTML = clubLeadersHtml(players,scope) + (scope === 'league'
+      ? '<details class="ti-card cu-all-records"><summary>'+clubText('선수별 전체 기록','All player records','Mbiri yonse')+'</summary>'+details+'</details>'
+        + renderAssistLeadersCard('rank') + renderClubTrackerCard() + renderGoalkeeperRecordCard() + renderAppearanceStatsCard()
+      : details);
+    const leaders = el.querySelector('.cu-leaders');
+    function selectMetric(key) {
+      clubLeaderMetric = key;
+      leaders.dataset.metric = key;
+      leaders.querySelectorAll('[data-metric]').forEach(btn => {
+        const current = btn.closest('.cu-leader-switch') && key !== 'motmCount' ? 'appearances' : key;
+        btn.classList.toggle('active', btn.dataset.metric === current);
+        btn.setAttribute('aria-pressed', String(btn.dataset.metric === current));
+      });
     }
-    el.innerHTML = buildTeamScorerCardsHtml('Chizumulu United FC', '치주물루 유나이티드 FC')
-      + fullRecordBtnHtml('goals')
-      + renderAssistLeadersCard('rank')
-      + renderClubTrackerCard()
-      + renderGoalkeeperRecordCard()
-      + renderAppearanceStatsCard();
-    // 콤비·포지션 분포·영향도·조합 효과·교체 비율은 "분석" 성격이라 전력분석 탭으로 옮겼습니다 (renderTeamAnalysisTab).
+    selectMetric(clubLeaderMetric);
+    leaders.querySelectorAll('[data-metric]').forEach(btn => btn.onclick = () => {
+      selectMetric(btn.dataset.metric);
+      if (btn.closest('.cu-leader-switch')) leaders.querySelector('[data-leader="'+clubLeaderMetric+'"] [data-metric="'+clubLeaderMetric+'"]')?.focus({preventScroll:true});
+    });
+    leaders.querySelectorAll('img').forEach(img => { img.onerror = () => img.remove(); });
+    el.querySelectorAll('[data-record-player]').forEach(button => {
+      button.onclick = () => openSquadPlayerProfile(button.dataset.recordPlayer, scope);
+    });
   }
-
   function renderClubHonors() {
     renderTeamRecordRoomTab();
     renderTeamScorersTab();
     renderTeamAwardsTab();
     renderTeamH2HTab();
   }
-
-  function renderScopedClubPlayerRecords(el, scope) {
-    const fields = [['appearances', '출전', 'Apps'], ['starts', '선발', 'Starts'],
-      ['goals', '득점', 'Goals'], ['assists', '도움', 'Assists'], ['motmCount', 'MOTM', 'MOTM']];
-    const former = typeof formerSquadData === 'undefined' ? [] : formerSquadData;
-    const league = scope === 'total' ? squadPlayerStats : {};
-    const cup = typeof squadPlayerStatsCup === 'undefined' ? {} : squadPlayerStatsCup;
-    const players = [...squadData, ...former].flatMap(player => {
-      if (player.number == null) return [];
-      const id = former.includes(player) ? 'F' + player.number : String(player.number);
-      const stats = Object.fromEntries(fields.map(([key]) => [key, (league[id]?.[key] || 0) + (cup[id]?.[key] || 0)]));
-      return fields.some(([key]) => stats[key]) ? [{ player, id, stats }] : [];
-    }).sort((a, b) => b.stats.goals - a.stats.goals || b.stats.assists - a.stats.assists ||
-      b.stats.appearances - a.stats.appearances || a.player.nameEn.localeCompare(b.player.nameEn));
-    if (!players.length) {
-      el.innerHTML = `<p class="club-comp-note">${isKorean ? '이 범위에 등록된 선수 기록이 없어요.' : 'No player records in this scope.'}</p>`;
-      return;
-    }
-    el.innerHTML = `<p class="club-comp-note">${isKorean ? '등록된 라인업과 경기별 수상 기록 기준이에요.' : 'Based on recorded lineups and match awards.'}</p>
-    <div class="table-wrap"><table class="stats-table"><thead><tr>
-      <th scope="col">${isKorean ? '선수' : 'Player'}</th>
-      ${fields.map(([, ko, en]) => `<th scope="col">${isKorean ? ko : en}</th>`).join('')}
-      </tr></thead><tbody>${players.map(({ player, id, stats }) => `<tr>
-      <th scope="row"><button type="button" class="player-name-link" data-record-player="${escapeHtml(id)}">
-        ${escapeHtml(isKorean ? player.nameKo || player.nameEn : player.nameEn)}
-      </button></th>${fields.map(([key]) => `<td>${stats[key]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-    el.querySelectorAll('[data-record-player]').forEach(button => button.addEventListener('click', () => {
-      openSquadPlayerProfile(button.dataset.recordPlayer);
-    }));
+  function scopedClubPlayerTable(players,scope) {
+    const fields = ['appearances','starts','goals','assists','motmCount'];
+    const names = [clubText('출전','Apps','Masewera'),clubText('선발','Starts','Oyamba'),clubText('득점','Goals','Zigoli'),clubText('도움','Assists','Zothandiza'),'MOTM'];
+    if (!players.length) return `<p class="club-comp-note">${clubText('이 범위에 등록된 선수 기록이 없어요.','No player records in this scope.','Palibe mbiri.')}</p>`;
+    const note = withFriendly(scope)
+      ? clubText('친선은 확인된 출전과 득점만 반영해요. 도움·MOTM은 미확인입니다.','Only confirmed appearances and goals count for friendlies. Assists and MOTM are unconfirmed.')
+      : clubText('등록된 라인업과 득점·수상 기록 기준이에요.','Based on recorded lineups, goals and match awards.');
+    return `<p class="club-comp-note">${note}</p><div class="table-wrap"><table class="stats-table"><thead><tr>
+      <th scope="col">${clubText('선수','Player','Wosewera')}</th>${names.map(name=>'<th scope="col">'+name+'</th>').join('')}
+      </tr></thead><tbody>${players.map(({player,id,stats}) => `<tr>
+      <th scope="row"><button type="button" class="player-name-link" data-record-player="${id}">${escapeHtml(clubText(player.nameKo || player.nameEn,player.nameEn))}</button></th>
+      ${fields.map(key=>'<td>'+(scope==='friendly' && ['assists','motmCount'].includes(key) ? '–' : stats[key])+'</td>').join('')}</tr>`).join('')}</tbody></table></div>`;
   }
 
   // ===== 팀 스폰서 탭 (내부 id/함수명은 story 그대로) =====
@@ -23084,7 +23274,7 @@
   let desktopPlayerIdentifier = null;
   let desktopPlayerTab = 'overview';
   let desktopPlayerSeason = '26/27';
-  let desktopPlayerIncludeFriendlies = false;
+  let desktopPlayerScope = 'official';
   function profileFriendlyToggleHtml(enabled) {
     return '<button type="button" class="dpp-friendly-toggle" data-profile-friendly role="switch" aria-checked="'+String(enabled)+'"><span>'+(isKorean?'친선경기 포함':'Include friendlies')+'</span><span class="dpp-friendly-track" aria-hidden="true"></span></button>';
   }
@@ -23126,8 +23316,8 @@
     const canonicalId = player.number == null ? player.nameEn : (isFormer ? 'F' : '') + player.number;
     return { player, isFormer, id: canonicalId, hasNumber: player.number != null };
   }
-  function openSquadPlayerProfile(identifier) {
-    return openDesktopPlayerProfile(identifier);
+  function openSquadPlayerProfile(identifier, scope) {
+    return openDesktopPlayerProfile(identifier, false, scope);
   }
   // Only our identified roster players have full profiles. Other clubs' scoring
   // timelines retain the original interface, rather than inventing roster data.
@@ -23146,13 +23336,13 @@
     openPlayerModal(key);
     return false;
   }
-  function openDesktopPlayerProfile(identifier, fromRoute = false) {
+  function openDesktopPlayerProfile(identifier, fromRoute = false, scope) {
     const context = findProfilePlayer(identifier);
     if (!context) return false;
     if (currentView !== 'player' || desktopPlayerIdentifier !== context.id) {
       desktopPlayerTab = 'overview';
       desktopPlayerSeason = '26/27';
-      desktopPlayerIncludeFriendlies = false;
+      desktopPlayerScope = clubScopes.some(([id]) => id === scope) ? scope : 'official';
       desktopPlayerArchiveStatus = 'idle';
       ++desktopPlayerSeasonRequest;
       desktopPlayerOrigin = fromRoute ? history.state?.playerOrigin || null : capturePlayerPageOrigin();
@@ -23182,12 +23372,12 @@
   function getSquadPlayerFriendlyStats(player, isFormerPlayer, hasNumber) {
     const friendlyStats = emptyPlayerProfileStats();
     if (!isFormerPlayer && hasNumber && typeof CLUB_FRIENDLIES !== 'undefined') {
-      for (const m of CLUB_FRIENDLIES) {
-        if (!Number.isInteger(m.homeScore) || !Number.isInteger(m.awayScore)) continue;
+      for (const m of clubFriendlyResults()) {
         const mineHome = isMyTeamName(m.home, m.homeKo);
         if (!mineHome && !isMyTeamName(m.away, m.awayKo)) continue;
         const source = m.startingXISource;
-        const starter = source?.sameStartersConfirmed && source.starters?.find(p => p.number === player.number && p.nameKo === player.nameKo);
+        const starter = source?.sameStartersConfirmed && source.starters?.length === 11 &&
+          new Set(source.starters.map(p => p.number)).size === 11 && source.starters?.find(p => p.number === player.number && p.nameKo === player.nameKo);
         const goals = (m.goals || []).filter(g => g.number === player.number && g.nameKo === player.nameKo);
         if (!starter && !goals.length) continue;
         const gf = mineHome ? m.homeScore : m.awayScore, ga = mineHome ? m.awayScore : m.homeScore;
@@ -23250,11 +23440,18 @@
       if (focused) document.querySelector('#playerProfileView [data-dpp-season][aria-pressed="true"]')?.focus();
     });
   }
+  function playerScopeStats(context, scope, all = getDesktopPlayerStats(context, withFriendly(scope))) {
+    const totals = all[scope];
+    if (!totals) return null;
+    const history = all.histories.filter(h => h.cupId === 'friendly' ? withFriendly(scope)
+      : h.cupId === 'league' ? withLeague(scope) : withCup(scope));
+    return { ...totals, history };
+  }
   function desktopPlayerCompetition(id, short = false) {
     const name = {
       league:['리그 원','League One'], faCup2627:[short?'FA컵':'대통령배 FA컵','FA Cup'],
       mmbelwaCup:['음벨와컵','M’mbelwa Cup'], friendly:['친선경기','Friendly'],
-      cup:['기타 컵 기록','Other cup records'], official:['공식 경기 합계','Official total'], total:['전체 합계','Overall total']
+      cup:['기타 컵 기록','Other cup records'], official:['공식전 전체','All official'], total:['전체 경기','All matches']
     }[id] || ['컵대회','Cup'];
     return name[isKorean ? 0 : 1];
   }
@@ -23304,14 +23501,18 @@
     const past = desktopPlayerSeason === '25/26' && canViewPreviousPlayerSeason(p);
     const archiveMatches = past && archiveDataReady() ? ARCHIVE_2526.chizumuluMatches : null;
     const archived = Array.isArray(archiveMatches) ? getArchivedPlayerGoals(p, archiveMatches) : null;
-    const includeFriendlies = !past && desktopPlayerIncludeFriendlies;
+    const includeFriendlies = !past && withFriendly(desktopPlayerScope);
     const stats = past ? {league:null, cup:null, fa:null, mmbelwa:null, friendly:null, otherCup:null, official:archived ? {goals:archived.goals} : null, total:null, histories:[]} : getDesktopPlayerStats(context, includeFriendlies);
     const empty = '–';
     const val = (obj,k) => obj == null || (past && obj[k] == null) ? empty : String(obj[k] || 0);
     const seasonSelector = canViewPreviousPlayerSeason(p)
       ? '<div class="dpp-season-switch" role="group" aria-label="'+t('기록 시즌','Record season')+'">'+['26/27','25/26'].map(season=>'<button type="button" data-dpp-season="'+season+'" aria-pressed="'+String(season===(past?'25/26':'26/27'))+'">20'+season+'</button>').join('')+'</div>'
       : '<span class="dpp-season-fixed">2026/27</span>';
-    const seasonHeader = '<div class="dpp-season-header"><span class="dpp-season-scope">'+(past?t('확인된 리그 득점','Recorded league goals'):(includeFriendlies?t('공식전 및 친선경기 기록','Official and friendly stats'):t('공식 경기 기록','Official match stats')))+'</span>'+seasonSelector+'</div>'+(!past?'<div class="dpp-friendly-row">'+profileFriendlyToggleHtml(includeFriendlies)+'</div>':'');
+    const selectedStats = past ? stats.official : playerScopeStats(context, desktopPlayerScope, stats);
+    if (!past) stats.histories = selectedStats?.history || [];
+    const seasonTitle = past ? t('확인된 리그 득점','Recorded league goals') : scopeLabel(desktopPlayerScope);
+    const seasonHeader = '<div class="dpp-season-header"><span class="dpp-season-scope">'+esc(seasonTitle)+'</span>'+seasonSelector+'</div>'+
+      (!past ? '<div class="club-comp-filter" id="dppScope"></div>' : '');
     const archiveNote = t('지난 시즌 리그 득점자 자료만 집계합니다. 출전·선발·도움 및 컵·친선 기록은 미확인(–)이며, 기록된 득점 수는 실제 전체 득점과 다를 수 있습니다.','Only recorded prior-season league scorers are counted. Appearances, starts, assists, cup and friendly stats are unknown (–); recorded goals may differ from the actual total.');
     const archiveStatus = archived ? '' : '<p class="dpp-empty" role="status">'+(desktopPlayerArchiveStatus==='loading'?t('지난 시즌 기록 불러오는 중…','Loading previous season…'):t('지난 시즌 기록을 불러올 수 없어요.','Previous-season data unavailable.'))+(desktopPlayerArchiveStatus==='error'?' <button type="button" data-dpp-season-retry>'+t('다시 시도','Retry')+'</button>':'')+'</p>';
     const special = isFormer ? (FORMER_STATUS_LABEL[p.status] || FORMER_STATUS_LABEL.released) : null;
@@ -23324,14 +23525,16 @@
     const profileName = t(p.nameKo,p.nameEn) || p.nameEn;
     const field = (label, value) => '<div><dt>'+esc(label)+'</dt><dd>'+esc(value || empty)+'</dd></div>';
     const card = (title,body) => '<article class="dpp-card"><h3>'+esc(title)+'</h3>'+body+'</article>';
-    const rows = [['league',stats.league],['faCup2627',stats.fa],['mmbelwaCup',stats.mmbelwa]];
-    if (stats.otherCup && desktopPlayerFields.some(k => stats.otherCup[k])) rows.push(['cup',stats.otherCup]);
+    const rows = [];
+    if (withLeague(desktopPlayerScope)) rows.push(['league',stats.league]);
+    if (withCup(desktopPlayerScope)) rows.push(['faCup2627',stats.fa],['mmbelwaCup',stats.mmbelwa]);
+    if (withCup(desktopPlayerScope) && stats.otherCup && desktopPlayerFields.some(k => stats.otherCup[k])) rows.push(['cup',stats.otherCup]);
     if (includeFriendlies) rows.push(['friendly',stats.friendly]);
-    rows.push(['official',stats.official]);
-    if (includeFriendlies) rows.push(['total',stats.total]);
+    if (desktopPlayerScope === 'official' || desktopPlayerScope === 'total') rows.push(['official',stats.official]);
+    if (desktopPlayerScope === 'total') rows.push(['total',stats.total]);
     const header = labels => '<thead><tr>'+labels.map(l => '<th scope="col">'+esc(l)+'</th>').join('')+'</tr></thead>';
     const records = past ? '<p class="dpp-card-meta">'+t('2025/26 시즌 · 확인된 리그 득점 기록','2025/26 season · recorded league goals')+'</p>'+archiveStatus+'<div class="dpp-table-wrap"><table class="dpp-table">'+header([t('대회','Competition'),t('출전','Apps'),t('선발','Starts'),t('득점','Goals'),t('도움','Assists')])+'<tbody><tr><th scope="row">'+t('리그','League')+'</th><td>–</td><td>–</td><td>'+val(stats.official,'goals')+'</td><td>–</td></tr><tr><th scope="row">'+t('컵','Cup')+'</th><td>–</td><td>–</td><td>–</td><td>–</td></tr></tbody></table></div><p class="dpp-note">'+archiveNote+'</p>' : '<p class="dpp-card-meta">'+t('2026/27 시즌 · 확인된 경기 기록 기준','2026/27 season · recorded match data')+'</p><div class="dpp-table-wrap"><table class="dpp-table">'+header([t('대회','Competition'),t('출전','Apps'),t('선발','Starts'),t('득점','Goals'),t('도움','Assists')])+'<tbody>'+rows.map(([id,r]) =>
-      '<tr class="'+(id==='official'||id==='total'?'dpp-total':'')+'"><th scope="row">'+esc(desktopPlayerCompetition(id))+'</th><td>'+val(r,'appearances')+'</td><td>'+val(r,'starts')+'</td><td>'+val(r,'goals')+'</td><td>'+(id==='friendly'?empty:val(r,'assists'))+'</td></tr>').join('')+'</tbody></table></div><p class="dpp-note">'+(includeFriendlies?t('친선 도움·미확인 교체는 집계하지 않음. 전체 도움은 확인된 공식전 기록만 표시.','Friendly assists and unconfirmed substitutions are excluded. Total assists include recorded official matches only.'):t('확인된 공식전 기록만 집계.','Recorded official matches only.'))+'</p>';
+      '<tr class="'+(id==='official'||id==='total'?'dpp-total':'')+'"><th scope="row">'+esc(desktopPlayerCompetition(id))+'</th><td>'+val(r,'appearances')+'</td><td>'+val(r,'starts')+'</td><td>'+val(r,'goals')+'</td><td>'+(id==='friendly'?empty:val(r,'assists'))+'</td></tr>').join('')+'</tbody></table></div><p class="dpp-note">'+(includeFriendlies?t('친선 도움·미확인 교체는 집계하지 않음. 전체 경기의 도움은 공식전만 반영해요.','Friendly assists and unconfirmed substitutions are excluded. Total assists include recorded official matches only.'):t('등록된 경기 기록 기준입니다.','Recorded official matches only.'))+'</p>';
     const matches = (limit) => {
       if (past) {
         if (!archived) return archiveStatus;
@@ -23360,22 +23563,23 @@
     const labels = {overview:t('개요','Overview'),season:t('시즌 기록','Season stats'),history:t('경기 기록','Match history'),news:t('관련 뉴스','Related news')};
     const panel = (key,body) => '<section id="dpp-panel-'+key+'" role="tabpanel" data-dpp-panel="'+key+'" aria-labelledby="dpp-tab-'+key+'"'+(key!==desktopPlayerTab?' hidden':'')+'>'+body+'</section>';
     const league = stats.league;
+    const detail = key => desktopPlayerScope === 'friendly' ? empty : val(selectedStats,key);
     const extra = [
-      [t('교체 출전','Sub appearances'),val(stats.official,'subApps')],
-      [t('MOTM','MOTM'),val(stats.official,'motmCount')],
-      [t('주장 출전','Captain appearances'),val(stats.official,'captainCount')],
-      [t('이달의 선수','Player of the month'),val(league,'potmCount')],
-      [t('이달의 골','Goal of the month'),val(league,'gotmCount')]
+      [t('교체 출전','Sub appearances'),detail('subApps')],
+      [t('MOTM','MOTM'),detail('motmCount')],
+      [t('주장 출전','Captain appearances'),detail('captainCount')],
+      ...(withLeague(desktopPlayerScope) ? [[t('이달의 선수','Player of the month'),val(league,'potmCount')],
+      [t('이달의 골','Goal of the month'),val(league,'gotmCount')]] : [])
     ];
-    if (!past && p.position==='GK' && hasNumber && !isFormer) {
+    if (!past && withLeague(desktopPlayerScope) && p.position==='GK' && hasNumber && !isFormer) {
       const gk = computeGoalkeeperRecords().find(r=>r.number===p.number);
       extra.push([t('리그 선발 GK 클린시트','League GK clean sheets (starts)'),String(gk?.cleanSheets || 0)],[t('리그 선발 GK 실점','League GK goals conceded'),String(gk?.goalsConceded || 0)]);
     }
     const officialMetrics = '<dl class="dpp-facts">'+extra.map(([k,v])=>field(k,v)).join('')+'</dl>';
     const statKey = isFormer ? context.id : p.number;
-    const relation = !past && hasNumber ? computeAssistRelationsForPlayer(statKey) : null;
+    const relation = !past && withLeague(desktopPlayerScope) && hasNumber ? computeAssistRelationsForPlayer(statKey) : null;
     const assistHtml = uxPlayerAssists(relation);
-    const impactHtml = !past && hasNumber ? uxTeamSplit(computeKeyPlayerImpact(statKey)) : '';
+    const impactHtml = !past && withLeague(desktopPlayerScope) && hasNumber ? uxTeamSplit(computeKeyPlayerImpact(statKey)) : '';
     const formHistory = stats.histories.slice(0,12).reverse();
     const formHtml = formHistory.length ? '<div class="dpp-form">'+formHistory.map(h=>{
       const won=/승|W$/.test(h.result||''),lost=/패|L$/.test(h.result||''),draw=/무|D$/.test(h.result||'');
@@ -23385,14 +23589,21 @@
       '<span class="dpp-profile-title"><span class="dpp-club-path">'+esc(clubName)+' / </span>'+t('선수 프로필','Player profile')+'</span>'+
       '<div id="utdFanPlayer" class="uf-follow-host"></div><button type="button" class="dpp-share" data-dpp-share>'+t('공유','Share')+'</button></div>'+
       '<header class="dpp-hero"><div class="dpp-hero-number" aria-hidden="true">'+esc(hasNumber?String(p.number):'')+'</div><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc || 'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+esc(hasNumber?String(p.number):empty)+' <span>|</span> '+esc(p.position || empty)+'</div><h2 id="dpp-player-name">'+esc(p.nameEn || profileName)+'</h2>'+(isKorean&&p.nameKo?'<p class="dpp-korean-name">'+esc(p.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>'+esc(positionName)+'</span>'+(p.isCaptain?'<span>'+t('주장','Captain')+'</span>':'')+(p.isLoan?'<span>'+t('임대','On loan')+'</span>':'')+(p.isInjured?'<span>'+t('부상','Injured')+'</span>':'')+(special?'<span>'+esc(t(special.ko,special.en))+'</span>':'')+(p.nationalBadge?'<span>'+esc(t(p.nationalBadge.labelKo,p.nationalBadge.labelEn))+'</span>':'')+'</div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img id="dpp-player-photo" alt="'+esc(profileName)+'" hidden></div></header>'+
-      '<section class="dpp-season-card">'+seasonHeader+'<div class="dpp-stat-strip" aria-label="'+(past?t('지난 시즌 확인된 리그 기록','Recorded previous-season league stats'):(includeFriendlies?t('공식전 및 친선경기 핵심 기록','Official and friendly match stats'):t('공식 경기 핵심 기록','Official match stats')))+'">'+[[t('출전','Apps'),'appearances'],[t('선발','Starts'),'starts'],[t('득점','Goals'),'goals'],[t('도움','Assists'),'assists']].map(([label,key])=>'<div><span>'+label+'</span><strong>'+val(includeFriendlies?stats.total:stats.official,key)+'</strong></div>').join('')+'</div></section>'+
+      '<section class="dpp-season-card">'+seasonHeader+'<div class="dpp-stat-strip" aria-label="'+esc(seasonTitle)+'">'+[[t('출전','Apps'),'appearances'],[t('선발','Starts'),'starts'],[t('득점','Goals'),'goals'],[t('도움','Assists'),'assists']].map(([label,key])=>'<div><span>'+label+'</span><strong>'+(!past && desktopPlayerScope === 'friendly' && key === 'assists' ? empty : val(selectedStats,key))+'</strong></div>').join('')+'</div></section>'+
       '<div class="dpp-tabs" role="tablist" aria-label="'+t('선수 정보','Player information')+'">'+desktopPlayerTabs.map(key=>'<button id="dpp-tab-'+key+'" type="button" role="tab" data-dpp-tab="'+key+'" aria-controls="dpp-panel-'+key+'">'+labels[key]+'</button>').join('')+'</div>'+
       panel('overview','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 기록','Competition stats'),records)+card(past?t('최근 득점 경기','Recent scoring matches'):t('최근 경기','Recent matches'),matches(5))+'</div><div class="dpp-column">'+card(t('선수 정보','Player information'),info)+card(t('관련 뉴스','Related news'),'<div data-dpp-news="3">'+desktopPlayerNewsHtml(context,3)+'</div>')+card(t('이적 이력','Transfer history'),moveHtml)+'</div></div>')+
-      panel('season','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 시즌 기록','Season stats by competition'),records)+(past?card(t('득점 경기','Scoring matches'),matches(12)):card(t('최근 출전 흐름','Recent form'),formHtml))+(impactHtml?card(t('선발·결장 때 팀 성적','League team results'),impactHtml):'')+'</div><div class="dpp-column">'+card(t('공식 경기 세부 기록','Official match details'),officialMetrics)+(assistHtml?card(t('리그 도움 기록','League assist connections'),assistHtml):'')+'</div></div>')+
+      panel('season','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 시즌 기록','Season stats by competition'),records)+(past?card(t('득점 경기','Scoring matches'),matches(12)):card(t('최근 출전 흐름','Recent form'),formHtml))+(impactHtml?card(t('선발·결장 때 팀 성적','League team results'),impactHtml):'')+'</div><div class="dpp-column">'+card(seasonTitle,officialMetrics)+(assistHtml?card(t('리그 도움 기록','League assist connections'),assistHtml):'')+'</div></div>')+
       panel('history',card(past?t('경기별 득점 기록','Scoring match history'):t('경기별 출전 기록','Match history'),matches(Infinity)))+
       panel('news',card(t('관련 뉴스','Related news'),'<div data-dpp-news="40">'+desktopPlayerNewsHtml(context,40)+'</div>'));
     root.querySelector('[data-dpp-back]').onclick=backFromDesktopPlayer;
-    bindProfileFriendlyToggle(root, () => { desktopPlayerIncludeFriendlies = !desktopPlayerIncludeFriendlies; renderDesktopPlayerProfile(); });
+    if (!past) {
+      syncClubCompetitionFilter('dppScope', desktopPlayerScope, mode => {
+        desktopPlayerScope = mode;
+        renderDesktopPlayerProfile();
+        root.querySelector('#dppScope [aria-pressed="true"]')?.focus({preventScroll:true});
+      });
+      window.UTDRecords?.milestonePanel?.(root.querySelector('.dpp-season-card'),context,desktopPlayerScope,selectedStats);
+    }
     root.querySelectorAll('[data-dpp-season]').forEach(button => {button.onclick = () => {if (button.getAttribute('aria-pressed') !== 'true') selectDesktopPlayerSeason(button.dataset.dppSeason, true);};});
     root.querySelectorAll('[data-dpp-season-retry]').forEach(button => {button.onclick=()=>selectDesktopPlayerSeason('25/26',true);});
     const shareButton = root.querySelector('[data-dpp-share]');
@@ -23667,7 +23878,7 @@
   let squadPlayerCompMode = 'total';
   let squadPlayerPaneRenderer = null;
   function setSquadPlayerComp(comp) {
-    squadPlayerCompMode = (['cup', 'friendly', 'total'].includes(comp)) ? comp : 'league';
+    squadPlayerCompMode = (clubScopes.some(([key]) => key === comp)) ? comp : 'league';
     syncSquadPlayerCompToggle();
     if (squadPlayerPaneRenderer) squadPlayerPaneRenderer(squadPlayerCompMode);
   }
@@ -23706,19 +23917,8 @@
     const newSquadOpen = currentSquadPlayerModalNumber !== identifier;
     currentSquadPlayerModalNumber = identifier;
     const statsKey = isFormerPlayer ? 'F' + player.number : player.number;
-    const emptyStats = () => ({
-      appearances: 0, starts: 0, subApps: 0, goals: 0, assists: 0,
-      captainCount: 0, motmCount: 0, history: []
-    });
-    const leagueStats = (hasNumber ? squadPlayerStats[statsKey] : null) || emptyStats();
-    const cupStats = (hasNumber && typeof squadPlayerStatsCup !== 'undefined' ? squadPlayerStatsCup[statsKey] : null) || emptyStats();
-    const friendlyStats = getSquadPlayerFriendlyStats(player, isFormerPlayer, hasNumber);
-    // Display-only total includes friendlies; official stats remain unchanged.
-    const sumKeys = ['appearances', 'starts', 'subApps', 'goals', 'assists', 'captainCount', 'motmCount'];
-    const totalStats = Object.assign(emptyStats(), leagueStats);
-    sumKeys.forEach(k => { totalStats[k] = (leagueStats[k] || 0) + (cupStats[k] || 0) + (friendlyStats[k] || 0); });
-    totalStats.history = (leagueStats.history || []).concat((cupStats.history || []).map(h => Object.assign({}, h, { _cup: true })), friendlyStats.history);
-    const historyDate = h => h.date || (h._cup ? (typeof cupMatchLineups !== 'undefined' ? cupMatchLineups[h.roundKey]?.date : '') || '' : findOurLineupMatch(h.roundKey, {opponentKo:h.opponentKo})?.kickoffDate || '');
+    const profile = {player, id:String(statsKey), isFormer:isFormerPlayer, hasNumber};
+    const all = getDesktopPlayerStats(profile, true);
 
     const photoImgEl = document.getElementById('squadPlayerModalPhoto');
     const photoFallbackEl = document.getElementById('squadPlayerModalPhotoFallback');
@@ -23830,7 +24030,11 @@
     const renderStatsPane = (comp) => {
       const isCup = comp === 'cup';
       const leagueOnly = comp === 'league'; // 클린시트·시즌 흐름·도움 관계는 리그 기록 기준이라 리그 탭에서만 보여줍니다
-      const stats = comp === 'friendly' ? friendlyStats : isCup ? cupStats : (comp === 'total' ? totalStats : leagueStats);
+      const stats = playerScopeStats(profile, comp, all) || emptyPlayerProfileStats();
+      if (withLeague(comp)) {
+        stats.potmCount = all.league?.potmCount;
+        stats.gotmCount = all.league?.gotmCount;
+      }
       animateCountUp(document.getElementById('squadPlayerModalApps'), stats.appearances);
       animateCountUp(document.getElementById('squadPlayerModalGoals'), stats.goals, { delay: 60 });
       animateCountUp(document.getElementById('squadPlayerModalAssists'), stats.assists || 0, { delay: 90 });
@@ -23909,8 +24113,8 @@
       document.getElementById('squadPlayerFriendlyGoals')?.remove();
       listEl.innerHTML = '';
 
-      stats.history.slice().reverse().sort((a,b) => comp === 'total' || comp === 'friendly' ? historyDate(b).localeCompare(historyDate(a)) : 0).forEach(entry => {
-        const entryIsCup = isCup || !!entry._cup;
+      stats.history.forEach(entry => {
+        const entryIsCup = isCup || !['league','friendly'].includes(entry.cupId);
         const weekLabel = entry._friendly ? (isKorean ? '친선' : 'Friendly') : entryIsCup
           ? (isKorean ? (entry.roundLabelKo || `컵 ${entry.weekNum}라운드`) : (entry.roundLabelEn || `Cup R${entry.weekNum}`))
           : (isKorean ? `${wkKo(entry.weekNum)}` : `${wkEn(entry.weekNum, 'Week', ' ')}`);
@@ -24293,7 +24497,7 @@
   document.addEventListener('click', function(event) {
     const lineupLink = event.target.closest('.lineup-squad-link');
     if (lineupLink && lineupLink.dataset.playerNumber) {
-      const standalone = openSquadPlayerProfile(lineupLink.dataset.playerNumber);
+      const standalone = openSquadPlayerProfile(lineupLink.dataset.playerNumber, lineupLink.dataset.playerComp || (lineupLink.closest('#teamInfoScorersTab') ? teamRecordCompetition : undefined));
       if (!standalone && lineupLink.dataset.playerComp === 'total') setSquadPlayerComp('total');
     }
   });

@@ -34,15 +34,15 @@
      data.js 버전까지 전부 이 객체 하나에서만 나옵니다 — 다른 곳은 고칠 필요 없습니다. -->
 <script>
   window.ASSET_VERSIONS = {
-    style: '103',
+    style: '104',
     data: '040',
-    app: '132',
-    chitekoNews: '079',
+    app: '133',
+    chitekoNews: '080',
     report: '004',
     archive: '200',
     predictWorker: '220',
     pathfinderEngine: '221',
-    teamAnalysis: '023',
+    teamAnalysis: '024',
     poster: '001',
     travelAnalysis: '020',
     venueMatrix: '001',
@@ -70,8 +70,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 </script>
 
 <script src="./utd-analytics.js?v=3"></script>
-<script src="./utd-records.js?v=4" defer></script>
-<script src="./utd-fan.js?v=7" defer></script>
+<script src="./utd-records.js?v=5" defer></script>
+<script src="./utd-fan.js?v=8" defer></script>
 <style id="utdReadability">
 /* Readability for the weekly report, club stats, scenarios, match and coach. */
 :root{
@@ -3757,9 +3757,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="spm-section-title lbl" data-en="Season Stats" data-ko="시즌 기록">시즌 기록</div>
         <div class="spm-comp-toggle" id="squadPlayerCompToggle" role="group" aria-label="Competition">
           <button type="button" class="spm-comp-btn" data-comp="league" aria-pressed="false" onclick="setSquadPlayerComp('league')"><span class="lbl" data-en="League" data-ko="리그">리그</span></button>
-          <button type="button" class="spm-comp-btn" data-comp="cup" aria-pressed="false" onclick="setSquadPlayerComp('cup')"><span class="lbl" data-en="Cup" data-ko="컵">컵</span></button>
-          <button type="button" class="spm-comp-btn" data-comp="friendly" aria-pressed="false" onclick="setSquadPlayerComp('friendly')"><span class="lbl" data-en="Friendly" data-ko="친선">친선</span></button>
-          <button type="button" class="spm-comp-btn is-active" data-comp="total" aria-pressed="true" onclick="setSquadPlayerComp('total')"><span class="lbl" data-en="Total" data-ko="토탈">토탈</span></button>
+          <button type="button" class="spm-comp-btn" data-comp="cup" aria-pressed="false" onclick="setSquadPlayerComp('cup')"><span class="lbl" data-en="Cup" data-ko="컵대회">컵대회</span></button>
+          <button type="button" class="spm-comp-btn" data-comp="official" aria-pressed="false" onclick="setSquadPlayerComp('official')"><span class="lbl" data-en="All official" data-ko="공식전 전체">공식전 전체</span></button>
+          <button type="button" class="spm-comp-btn" data-comp="friendly" aria-pressed="false" onclick="setSquadPlayerComp('friendly')"><span class="lbl" data-en="Friendly" data-ko="친선경기">친선경기</span></button>
+          <button type="button" class="spm-comp-btn is-active" data-comp="total" aria-pressed="true" onclick="setSquadPlayerComp('total')"><span class="lbl" data-en="All matches" data-ko="전체 경기">전체 경기</span></button>
         </div>
         <div class="spm-stat-grid">
           <div class="spm-stat-card">

@@ -23,6 +23,41 @@ function storyType(a){
 }
 const comparable=value=>String(value??'').normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,'').toLowerCase();
 
+// Some columns are filed on the day of publication, not the day of the game.
+// Keep only the reviewed cross-references here. Titles, dates and media stay in the feed.
+const karonga='faCup2627:north-r2-4';
+const playerFeature='analysis:league:player-01-steve-phiri-2026-12-29';
+const columnFixture=new Map([
+ [playerFeature,karonga],
+ ['analysis:league:fa-cup-karonga-rumphi-2026-12-23',karonga],
+ ['analysis:league:fa-cup-r32-dedza-2026-12-31','faCup2627:fa-r32-10']
+]);
+function bundleMatch(a){
+ if(!a.club||!['league','faCup2627','mmbelwaCup'].includes(a.competition))return null;
+ const fixtureId=a.type==='column'&&columnFixture.get(a.id);
+ if(!fixtureId&&a.teams?.length!==2)return null;
+ try{
+  const m=window.UTDResolveNewsMatch?.(fixtureId?{...a,fixtureId}:a);
+  if(!m?.id||!m.href?.startsWith('#/')||fixtureId&&fixtureId!==a.competition+':'+m.id)return null;
+  if(a.teams?.length&&!([m.home,m.away].every(team=>a.teams.includes(team))))return null;
+  return m;
+ }catch{return null;}
+}
+
+function matchPlayers(match,competition){
+ if(!match.score?.every(Number.isInteger)||typeof squadData==='undefined')return [];
+ const league=competition==='league';
+ const records=league?squadPlayerStats:squadPlayerStatsByCup[competition];
+ return Object.entries(records||{}).flatMap(([id,record])=>{
+  const player=findProfilePlayer(id)?.player;
+  if(!player)return [];
+  const event=record.history?.find(h=>league?
+   findOurLineupMatch(h.roundKey,h)?.fixtureId===match.id:
+   h.roundKey===competition+':'+match.id&&(!h.date||h.date===match.date));
+  return event&&(event.wasMotm||event.goals)?[{id,player,event}]:[];
+ }).sort((a,b)=>Number(b.event.wasMotm)-Number(a.event.wasMotm)||b.event.goals-a.event.goals);
+}
+
 // Match only public article text and public team/category labels, never private evidence.
 const pageSize=NEWS_PAGE_SIZE;
 const normalizeSearch=value=>String(value??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -227,7 +262,7 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
       section.append(heading,links);content.append(section);
      }
     }
-    if(!articleOnly){
+    if(!articleOnly&&!appendBundle(content,story)){
      const teams=new Set(Array.isArray(story.teams)?story.teams:[]);
      const candidates=sortedCatalog().filter(a=>a.id!==story.id&&a.status!=='archived');
      const related=candidates.filter(a=>Array.isArray(a.teams)&&a.teams.some(team=>teams.has(team)));
@@ -333,6 +368,100 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
    if(placement!=='related'&&a.id===returnId)selectedButton={id:a.id,button:link};
    return node;
   }
+  // A club-only handshake between the public feed and the same resolver used in
+  // the article body. Never infer fixtures from a video title or a shared opponent.
+  function appendBundle(host,anchor,leadId){
+   if(feed.preview)return;
+   const match=bundleMatch(anchor);
+   if(!match)return;
+   const key=anchor.competition+':'+match.id;
+   const front=leadId!==undefined;
+   const omit=front?leadId:anchor.id;
+   const same=sortedCatalog().filter(a=>{
+    if(a.id===omit||a.competition!==anchor.competition||!a.club)return false;
+    if(a.id===anchor.id)return true;
+    if(a.id!==key&&columnFixture.get(a.id)!==key&&
+      !(match.date&&a.eventDate===match.date&&a.teams?.includes(match.home)&&a.teams.includes(match.away)))return false;
+    return bundleMatch(a)?.id===match.id;
+   });
+   if(!same.length||front&&same.length<2)return;
+   const priority=a=>a.id===anchor.id?0:a.id===key?1:a.id===playerFeature?2:3;
+   same.sort((a,b)=>priority(a)-priority(b));
+   const [main,...others]=same;
+   const related=others.slice(0,3);
+   // Separate broader follow-ups from exact coverage. Keep these in the
+   // article view only so the front page never displaces an unrelated lead.
+   if(!front){
+    for(const a of sortedCatalog()){
+     if(related.length===3)break;
+     if(a.id!==omit&&a.club&&a.status!=='archived'&&a.competition===anchor.competition&&!same.includes(a))related.push(a);
+    }
+   }
+   const ny=new URLSearchParams(location.search).get('lang');
+   const tr=(ko,en,chewa)=>language==='ko'?ko:ny==='ny'||ny==='chichewa'?chewa:en;
+   const section=newsText('section','ctn-match-bundle'+(front?'':' ctn-related'));
+   section.dataset.fixture=key;
+   const heading=newsText('h3','ctn-editorial-heading',tr('한 경기 모아보기','Match coverage','Nkhani za masewera'));
+   heading.id='chitekoMatchCoverage';
+   section.setAttribute('aria-labelledby',heading.id);
+   const score=match.score?.length===2&&match.score.every(Number.isInteger)?match.score.join('–'):'vs';
+   const team=side=>language==='ko'&&match[side+'Ko']||match[side];
+   heading.append(newsText('span','ctn-bundle-fixture',[t[anchor.competition],match.date,team('home')+' '+score+' '+team('away')].filter(Boolean).join(' · ')));
+   const body=newsText('div','ctn-bundle-body');
+   const primary=card(main,'bundle-main');
+   primary.classList.add('ctn-bundle-main');
+   body.append(primary);
+   if(related.length){
+    const side=newsText('div','ctn-bundle-side');
+    const list=newsText('ul','ctn-related-links ctn-bundle-links');
+    list.id='chitekoMatchStories';
+    for(const a of related){
+     const item=newsText('li');
+     const link=storyLink(a);
+     if(!same.includes(a))item.append(newsText('small','ctn-bundle-label',tr('같은 대회','Same competition','Mpikisano womwewo')));
+     else if(a.status==='archived')item.append(newsText('small','ctn-bundle-label',labels.archived));
+     if(front&&a.id===returnId)selectedButton={id:a.id,button:link};
+     item.append(link);list.append(item);
+    }
+    side.append(list);
+    if(related.length>2){
+     const toggle=newsButton('ctn-bundle-toggle','',()=>expand(toggle.getAttribute('aria-expanded')!=='true'));
+     toggle.setAttribute('aria-controls',list.id);
+     function expand(value){
+      toggle.setAttribute('aria-expanded',String(value));
+      toggle.textContent=value?tr('접기','Show less','Chepetsani'):tr('기사 더 보기','More stories','Nkhani zina');
+      list.classList.toggle('ctn-bundle-open',value);
+     }
+     expand(front&&related[2].id===returnId);
+     side.append(toggle);
+    }
+    body.append(side);
+   }
+   const links=newsText('div','ctn-bundle-actions');
+   const record=newsText('a','ctn-inline-link ctn-bundle-record',tr('경기 기록 보기','Match centre','Zambiri za masewera')+' →');
+   record.href=match.href;
+   record.addEventListener('click',event=>{
+    if(!event.defaultPrevented&&!event.button&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey&&window.UTDOpenContentLink?.(record.hash))event.preventDefault();
+   });
+   links.append(record);
+  for(const {player,id,event} of matchPlayers(match,anchor.competition).slice(0,2)){
+   const role=event.wasMotm?'MOTM':tr('득점','Scorer','Wagoletsa');
+   const profile=newsText('a','ctn-inline-link ctn-bundle-player',role+' · '+(language==='ko'?player.nameKo:player.nameEn)+' →');
+   profile.href='#/player/'+encodeURIComponent(id);links.append(profile);
+  }
+  if(anchor.competition==='faCup2627'&&/^fa-r32-/.test(match.id)){
+   const route=newsText('a','ctn-inline-link',tr('32강 특집','Round of 32','Matimu 32')+' →');
+   route.href='#/cup/faCup2627/r32';links.append(route);
+  }
+  if(key===karonga){
+    if(byId.has('analysis:league:year-review-2026-12-30')){
+     const image=newsText('a','ctn-inline-link',tr('결승골 카드뉴스','Winning goal · card in Korean','Chigoli chopambana · Chikorea')+' ↗');
+     image.href='./news-media/year-2026/35.webp';image.target='_blank';image.rel='noopener noreferrer';links.append(image);
+    }
+   }
+   section.append(heading,body,links);host.append(section);
+   return new Set([main,...related].map(a=>a.id));
+  }
   let resultsVersion=0;
   function drawResults(){
    const version=++resultsVersion;
@@ -364,14 +493,24 @@ export function createChitekoNewsHub(root,{onTab,onArticleChange=()=>{}}){
     });
     const lead=newsText('div','ctn-lead-layout');
     lead.append(card(top[0],'lead'));
-    const followups=top.slice(1,4);
+    const bundle=document.createDocumentFragment();
+    let bundled;
+    if(!preview){
+     const club=top.filter(a=>a.club&&['result','scorers','qualifier'].includes(a.type));
+     for(const a of club.slice(0,5)){
+      bundled=appendBundle(bundle,a,top[0].id);
+      if(bundled)break;
+     }
+    }
+    const rest=top.slice(1).filter(a=>!bundled?.has(a.id));
+    const followups=rest.slice(0,3);
     if(followups.length){
      const stack=newsText('div','ctn-followups');
      for(const a of followups)stack.append(card(a,'followup'));
      lead.append(stack);
     }
-    grid.append(lead);
-    remaining=sortChitekoLatest(top.slice(1+followups.length),preview);
+    grid.append(lead,bundle);
+    remaining=sortChitekoLatest(rest.slice(followups.length),preview);
    }
    if(today)grid.append(today);
    if(featured&&!preview){

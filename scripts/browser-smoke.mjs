@@ -1487,6 +1487,10 @@ try{
   }finally{await ctx.close();}
  });
  // Owner-approved readability cards. Exercise the built assets, including lazy panels.
+ if(base.hostname==='127.0.0.1')for(const width of [390,1280])await run('Club fan interactions '+width,async()=>{
+  const {checkClubFan}=await import('./club-fan-browser.mjs');
+  await checkClubFan({browser,base,out,width});
+ });
  if(base.hostname==='127.0.0.1')for(const width of [390,1280])await run('Club and league readability '+width,async()=>{
   const ctx=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
   try{

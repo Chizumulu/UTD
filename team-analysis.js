@@ -1004,7 +1004,19 @@
   // 팀 성적"을 모읍니다. 출전 시간(분)은 기록이 없어(전반/후반만 입력) 경기 수 기준으로만 비교합니다.
   // 도움은 다른 화면과 수치가 갈리지 않도록 ctx.assistCombos(data.js 단일 출처)가 있으면 그것을 씁니다.
   function computePlayerStats(ctx) {
-    var games = buildGames(ctx, ctx.myEn, true).filter(function (g) { return g.lineup && !g.forfeit; });
+    // Friendly goals can identify a player even when no starting XI was published.
+    // Use the profile's confirmed appearances, without guessing who came off the bench.
+    var friendly = Object.create(null);
+    if (ctx.friendlyStatsFor && /^(friendly|total)$/.test(ctx.competitionScope)) {
+      (ctx.squadData || []).forEach(function (player) {
+        (ctx.friendlyStatsFor(player).history || []).forEach(function (h) {
+          var key = 'friendly:' + h.roundKey;
+          (friendly[key] || (friendly[key] = [])).push({ player: player, history: h });
+        });
+      });
+    }
+    var cupRows = ctx.cupPlayerHistory || {};
+    var games = buildGames(ctx, ctx.myEn, true).filter(function (g) { return (g.lineup || cupRows[g.roundKey] || friendly[g.roundKey]) && !g.forfeit; });
     var byRef = {};
     var perGame = [];   // 경기마다 { res, gf, ga, refs:{ref:true} } — 함께 뛴 경기 계산용
     function get(ref) {
@@ -1015,24 +1027,36 @@
     var localAssists = {};
     games.forEach(function (g) {
       var lu = g.lineup, refs = {};
-      function mark(p, started) {
+      function mark(p, started, confirmedGoals) {
         var ref = refOf(p);
         if (!isRef(ref) || refs[String(ref)]) return;
         refs[String(ref)] = true;
         var st = get(ref);
-        st.apps++; if (started) st.starts++; else st.subs++;
+        st.apps++; if (started) st.starts++; else if (started === false) st.subs++;
         st[g.res.toLowerCase()]++;
         st.gf += g.gf; st.ga += g.ga; if (g.ga === 0) st.cs++;
         if (p.pos) st.pos[p.pos] = (st.pos[p.pos] || 0) + 1;
-        (p.goals || []).forEach(function (_, i) {
-          st.goals++;
-          var a = (p.assists || [])[i];
-          if (isRef(a)) localAssists[String(a)] = (localAssists[String(a)] || 0) + 1;
+        if (confirmedGoals != null) { st.goals += confirmedGoals; return; }
+        st.goals += (p.goals || []).length;
+        (p.assists || []).forEach(function (a) {
+          if (isRef(a) && a !== '-') localAssists[String(a)] = (localAssists[String(a)] || 0) + 1;
         });
       }
-      (lu.starters || []).forEach(function (p) { mark(p, true); });
-      (lu.subsIn || []).forEach(function (p) { mark(p, false); });
-      perGame.push({ res: g.res, gf: g.gf, ga: g.ga, refs: refs });
+      if (cupRows[g.roundKey]) {
+        cupRows[g.roundKey].forEach(function (row) {
+          var ref = String(refOf(row.player));
+          mark(row.player, !!row.history.wasStarter, row.history.goals || 0);
+          localAssists[ref] = (localAssists[ref] || 0) + (row.history.assists || 0);
+        });
+      } else if (friendly[g.roundKey]) {
+        friendly[g.roundKey].forEach(function (row) {
+          mark(row.player, row.history.wasStarter ? true : null, row.history.goals);
+        });
+      } else {
+        (lu.starters || []).forEach(function (p) { mark(p, true); });
+        (lu.subsIn || []).forEach(function (p) { mark(p, false); });
+      }
+      perGame.push({ res: g.res, gf: g.gf, ga: g.ga, refs: refs, partial: !lu || !!friendly[g.roundKey] || !!lu.friendly });
     });
     // 도움: 단일 출처가 있으면 그 값, 없으면 라인업에서 센 값
     var assistTotals = localAssists;
@@ -1065,6 +1089,7 @@
     var buckets = { both: [], onlyA: [], onlyB: [], neither: [] };
     pdata.perGame.forEach(function (g) {
       var pa = !!g.refs[a], pb = !!g.refs[b];
+      if (g.partial && !(pa && pb)) return;
       buckets[pa && pb ? 'both' : (pa ? 'onlyA' : (pb ? 'onlyB' : 'neither'))].push(g);
     });
     return {
@@ -1074,7 +1099,21 @@
     };
   }
 
-  var selectedPlayerA = null, selectedPlayerB = null;
+  var selectedPlayerA = null, selectedPlayerB = null, explicitPair = false;
+  // Automatic defaults can follow the available lineup. Explicit choices persist across filters.
+  function selectPlayers(a, b) {
+    if (!isRef(a) || !isRef(b) || String(a) === String(b)) return;
+    selectedPlayerA = String(a);
+    selectedPlayerB = String(b);
+    explicitPair = true;
+  }
+  function scopeLabel(ctx) {
+    var T = lang(ctx);
+    return ctx.competitionScope === 'cup' ? T('컵대회', 'Cups')
+      : ctx.competitionScope === 'friendly' ? T('친선경기', 'Friendlies')
+      : ctx.competitionScope === 'official' ? T('공식전 전체', 'All official')
+      : ctx.competitionScope === 'total' ? T('전체 경기', 'All matches') : T('리그', 'League');
+  }
 
   function playerPosLabel(ctx, st) {
     var former = /^F\d+$/.test(String(st.key));
@@ -1094,6 +1133,7 @@
       ' · ' + st.apps + T('경기', ' apps');
   }
   function ensurePlayerSelection(pdata) {
+    if (explicitPair) return;
     var keys = pdata.list.map(function (st) { return String(st.key); });
     if (keys.indexOf(String(selectedPlayerA)) < 0) selectedPlayerA = keys[0];
     if (keys.indexOf(String(selectedPlayerB)) < 0 || String(selectedPlayerB) === String(selectedPlayerA)) {
@@ -1107,12 +1147,12 @@
     var m = pdata.max;
     return [
       { label: T('골', 'Goals'), v: m.gpa ? st.gpa / m.gpa : 0 },
-      { label: T('도움', 'Assists'), v: m.apa ? st.apa / m.apa : 0 },
+      ctx.competitionScope === 'friendly' ? null : { label: T('도움', 'Assists'), v: m.apa ? st.apa / m.apa : 0 },
       { label: T('출전', 'Apps'), v: st.availability },
       { label: T('선발', 'Starts'), v: st.startRate },
       { label: (winMode(ctx) ? T('팀 승률','Team win rate') : T('팀 승점','Team pts')), v: winMode(ctx) ? metric(ctx,st)/100 : st.ppg/3 },
       { label: T('무실점', 'Clean sh.'), v: st.csRate }
-    ];
+    ].filter(Boolean);
   }
   function renderRadar(ctx, pdata, A, B, nameA, nameB) {
     var T = lang(ctx);
@@ -1136,8 +1176,8 @@
     }).join('');
     var dotsA = axA.map(function (x, i) { var q = pt(i, x.v); return '<circle class="ta-radar-dot-a" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="3.4"></circle>'; }).join('');
     var dotsB = axB.map(function (x, i) { var q = pt(i, x.v); return '<rect class="ta-radar-dot-b" x="' + (q[0] - 3.2).toFixed(1) + '" y="' + (q[1] - 3.2).toFixed(1) + '" width="6.4" height="6.4"></rect>'; }).join('');
-    var aria = T('레이더 차트: ' + nameA + ' 선수와 ' + nameB + ' 선수의 여섯 가지 지표 비교. 정확한 수치는 아래 비교표에 있어요.',
-      'Radar chart comparing ' + nameA + ' and ' + nameB + ' on six metrics. Exact figures are in the table below.');
+    var aria = T('레이더 차트: ' + nameA + ' 선수와 ' + nameB + ' 선수의 ' + n + '가지 지표 비교. 정확한 수치는 아래 비교표에 있어요.',
+      'Radar chart comparing ' + nameA + ' and ' + nameB + ' on ' + n + ' metrics. Exact figures are in the table below.');
     var svg = '<svg class="ta-radar" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(aria) + '">' +
       rings + spokes +
       '<polygon class="ta-radar-a" points="' + poly(axA) + '"></polygon>' +
@@ -1153,8 +1193,14 @@
     var T = lang(ctx);
     var name = makeNamer(ctx);
     var A = pdata.byRef[String(refA)], B = pdata.byRef[String(refB)];
-    if (!A || !B) return empty(T('선수를 선택해 주세요.', 'Pick two players.'));
+    if (!A || !B) {
+      var missing = [refA, refB].filter(function (k) { return !pdata.byRef[String(k)]; })
+        .map(function (k) { return name(k, true); }).join(' · ');
+      return empty(esc(missing) + '<br>' + T('이 범위에서 확인된 출전 기록이 없어요. 경기 범위나 선수를 바꿔 보세요.',
+        'No confirmed appearances in this view. Try a different competition or player.'));
+    }
     var nA = name(A.key, true), nB = name(B.key, true);
+    var friendlyOnly = ctx.competitionScope === 'friendly';
 
     // 이기는 쪽에 굵게 + 스크린리더용 "(우위)" 표시 (색에만 의존하지 않도록)
     function cell(txt, mine, other, higherBetter) {
@@ -1168,11 +1214,11 @@
     var rows =
       row(T('포지션', 'Position'), esc(playerPosLabel(ctx, A) || '-'), esc(playerPosLabel(ctx, B) || '-'), 0, 0, 0) +
       row(T('출전 경기', 'Appearances'), A.apps + '<small class="ta-dim">/' + pdata.teamN + '</small>', B.apps + '<small class="ta-dim">/' + pdata.teamN + '</small>', A.apps, B.apps, 1) +
-      row(T('선발 / 교체', 'Starts / Subs'), A.starts + ' / ' + A.subs, B.starts + ' / ' + B.subs, A.starts, B.starts, 1) +
+      row(T('선발 / 교체', 'Starts / Subs'), A.starts + ' / ' + (friendlyOnly ? '–' : A.subs), B.starts + ' / ' + (friendlyOnly ? '–' : B.subs), A.starts, B.starts, 1) +
       row(T('골', 'Goals'), A.goals, B.goals, A.goals, B.goals, 1) +
-      row(T('도움', 'Assists'), A.assists, B.assists, A.assists, B.assists, 1) +
-      row(T('공격포인트', 'G+A'), A.ga_, B.ga_, A.ga_, B.ga_, 1) +
-      row(T('경기당 공격포인트', 'G+A per app'), fmt2(A.gapa), fmt2(B.gapa), Math.round(A.gapa * 100), Math.round(B.gapa * 100), 1) +
+      row(T('도움', 'Assists'), friendlyOnly ? '–' : A.assists, friendlyOnly ? '–' : B.assists, A.assists, B.assists, !friendlyOnly ? 1 : 0) +
+      row(T('공격포인트', 'G+A'), friendlyOnly ? '–' : A.ga_, friendlyOnly ? '–' : B.ga_, A.ga_, B.ga_, !friendlyOnly ? 1 : 0) +
+      row(T('경기당 공격포인트', 'G+A per app'), friendlyOnly ? '–' : fmt2(A.gapa), friendlyOnly ? '–' : fmt2(B.gapa), Math.round(A.gapa * 100), Math.round(B.gapa * 100), !friendlyOnly ? 1 : 0) +
       row(T('뛴 경기 팀 전적', 'Team record'), rec(A), rec(B), 0, 0, 0) +
       row((winMode(ctx) ? T('뛴 경기 팀 승률','Team win rate') : T('뛴 경기 팀 승점/경기','Team pts/game')), A.apps ? metricText(ctx,A) : '-', B.apps ? metricText(ctx,B) : '-', (winMode(ctx) ? Math.round(metric(ctx,A)*10) : Math.round(A.ppg*100)), (winMode(ctx) ? Math.round(metric(ctx,B)*10) : Math.round(B.ppg*100)), 1) +
       row(T('뛴 경기 팀 득실', 'Team GF-GA'), A.gf + '-' + A.ga, B.gf + '-' + B.ga, 0, 0, 0) +
@@ -1217,27 +1263,35 @@
       '</summary><div class="ta-note ta-caution">' + T(
         '출전 시간 기록이 없어 경기 수로 비교했어요. 상대와 동료가 달라지면 팀 성적도 달라질 수 있어요.',
         'Minutes are unavailable, so we compare appearances. Team results also depend on opponents and teammates.') + '</div></details>';
-    return renderRadar(ctx, pdata, A, B, nA, nB) + table + together + insight + caution;
+    return renderRadar(ctx, pdata, A, B, nA, nB) + table + (tgRows ? together : '') + insight + caution;
   }
 
   function renderPlayerCompare(ctx, data) {
     var T = lang(ctx);
     var title = T('선수 비교', 'Player Comparison');
     var pdata = data.players;
-    if (!pdata || pdata.list.length < 2) return card(title, empty(T('비교할 선수가 아직 부족해요. 라인업이 입력된 경기에서 2명 이상 출전하면 표시돼요.', 'Not enough players yet — needs lineup data with at least two players.')));
+    if (!pdata || (!explicitPair && pdata.list.length < 2)) return card(title, empty(T('비교할 선수가 아직 부족해요. 라인업이 입력된 경기에서 2명 이상 출전하면 표시돼요.', 'Not enough players yet — needs lineup data with at least two players.')));
     ensurePlayerSelection(pdata);
     var name = makeNamer(ctx);
+    var unavailable = [selectedPlayerA, selectedPlayerB].filter(function (k) { return !pdata.byRef[k]; });
     function opts(sel) {
-      return pdata.list.map(function (st) {
+      return unavailable.map(function (k) {
+        return '<option value="' + esc(k) + '"' + (k === sel ? ' selected' : '') + '>' +
+          esc(name(k, true)) + T(' · 출전 기록 없음', ' · No appearances recorded') + '</option>';
+      }).join('') + pdata.list.map(function (st) {
         return '<option value="' + esc(String(st.key)) + '"' + (String(st.key) === String(sel) ? ' selected' : '') + '>' + esc(playerOptionLabel(ctx, name, st)) + '</option>';
       }).join('');
     }
-    var selects = '<div class="ta-pl-selects">' +
+    var selects = '<div class="ta-subtitle">' + scopeLabel(ctx) + '</div><div class="ta-pl-selects">' +
       '<label class="ta-select-wrap"><span class="ta-dim"><i class="ta-leg-a" aria-hidden="true"></i> ' + T('선수 A', 'Player A') + '</span><select class="ta-select" id="taPlayerA">' + opts(selectedPlayerA) + '</select></label>' +
       '<label class="ta-select-wrap"><span class="ta-dim"><i class="ta-leg-b" aria-hidden="true"></i> ' + T('선수 B', 'Player B') + '</span><select class="ta-select" id="taPlayerB">' + opts(selectedPlayerB) + '</select></label></div>';
-    return card(title, selects + '<div id="taPlayerStatus" class="sr-only" role="status" aria-live="polite"></div><div id="taPlayerCompare">' + renderPlayerCompareBody(ctx, pdata, selectedPlayerA, selectedPlayerB) + '</div>',
-      T('선발 명단을 확인한 ' + pdata.teamN + '경기 · 골과 도움은 팀 내 최다 기록과 비교해요. 다른 항목은 실제 비율이에요.',
-        pdata.teamN + ' games with lineups. Goals and assists are relative to the squad best. Other values are absolute rates.'));
+    var note = T('선발 명단을 확인한 ' + pdata.teamN + '경기 · 골과 도움은 팀 내 최다 기록과 비교해요. 다른 항목은 실제 비율이에요.',
+        pdata.teamN + ' games with lineups. Goals and assists are relative to the squad best. Other values are absolute rates.');
+    if (ctx.competitionScope === 'friendly' || ctx.competitionScope === 'total') {
+      note = T('출전을 확인한 ' + pdata.teamN + '경기 · 친선은 선발과 득점자로 확인된 출전만 포함해요. 미확인 도움·교체·결장은 집계하지 않아요.',
+        pdata.teamN + ' matches with confirmed appearances. Friendlies include known starters and scorers only. Unconfirmed assists, substitutions and absences are excluded.');
+    }
+    return card(title, selects + '<div id="taPlayerStatus" class="sr-only" role="status" aria-live="polite"></div><div id="taPlayerCompare">' + renderPlayerCompareBody(ctx, pdata, selectedPlayerA, selectedPlayerB) + '</div>', note);
   }
 
   // ---- 4) ----
@@ -1371,8 +1425,7 @@
     if (!totals.g) {
       return '<p class="metric-summary-note">' + T('이 범위에서 분석할 수 있는 경기 결과가 아직 없어요.', 'There are no match results to analyse in this view yet.') + '</p>';
     }
-    var scope = ctx.competitionScope === 'cup' ? T('컵', 'Cup')
-      : ctx.competitionScope === 'friendly' ? T('친선', 'Friendly') : ctx.competitionScope === 'total' ? T('토탈', 'Total') : T('리그', 'League');
+    var scope = scopeLabel(ctx);
     var metrics = [
 
       winMode(ctx) ? {
@@ -1514,12 +1567,12 @@
     if (selA && selB) {
       var redrawPlayers = function (changed) {
         var pdata = computePlayerStats(ctx);
-        selectedPlayerA = selA.value; selectedPlayerB = selB.value;
-        // 같은 선수를 양쪽에 고르면 방금 바꾸지 않은 쪽을 다른 선수로 자동 변경
-        if (selectedPlayerA === selectedPlayerB) {
-          var other = pdata.list.map(function (st) { return String(st.key); }).filter(function (k) { return k !== String(changed.value); })[0];
-          if (changed === selA) { selectedPlayerB = other; selB.value = other; } else { selectedPlayerA = other; selA.value = other; }
+        // Selecting the other player swaps sides without introducing a third player.
+        if (selA.value === selB.value) {
+          if (changed === selA) selB.value = selectedPlayerA;
+          else selA.value = selectedPlayerB;
         }
+        selectPlayers(selA.value, selB.value);
         var box = rootEl.querySelector('#taPlayerCompare');
         if (box) box.innerHTML = wrapTables(renderPlayerCompareBody(ctx, pdata, selectedPlayerA, selectedPlayerB));
         var st = rootEl.querySelector('#taPlayerStatus');
@@ -1566,6 +1619,7 @@
   return {
     render: render,
     bind: bind,
+    selectPlayers: selectPlayers,
     compute: compute,
     // 단위 테스트/디버깅용
     _buildGames: buildGames,

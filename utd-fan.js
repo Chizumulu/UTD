@@ -352,11 +352,11 @@
    const league=squadPlayerStats[pid],cup=squadPlayerStatsCup[pid];
    const apps=(league?.appearances||0)+(cup?.appearances||0),goals=(league?.goals||0)+(cup?.goals||0);
    const ko=p.nameKo||p.nameEn;
-   const badges=p.number==null?[]:[text('공식전 '+apps+'경기',apps+' apps','Masewera '+apps),text(goals+'골',goals+(goals===1?' goal':' goals'),'Zigoli '+goals)];
+   const badges=p.number==null?[]:[text('공식전 '+apps+'경기',apps+' official apps','Masewera ovomerezeka '+apps),text(goals+'골',goals+(goals===1?' goal':' goals'),'Zigoli '+goals)];
    if(p.isInjured)badges.push(text('부상','Injured','Wavulala'));
    out.set(id,{id,type:'player',pid,name:text(ko,p.nameEn),image:p.photoSrc,badges,
     ko:ko+(p.number==null?'':' · 공식전 '+apps+'경기 '+goals+'골')+(p.isInjured?' · 부상':''),
-    en:p.nameEn+(p.number==null?'':' · '+apps+' apps · '+goals+' goals')+(p.isInjured?' · Injured':'')});
+    en:p.nameEn+(p.number==null?'':' · '+apps+' official apps · '+goals+' goals')+(p.isInjured?' · Injured':'')});
   }
   if(ids.size===out.size)return out;
   for(const p of topScorersData){
@@ -486,6 +486,54 @@
   return fixture;
  }
 
+ // Only roster entries have stable lineup keys. A former player's F-prefix is significant.
+ function favoriteComparison(list,players,prev){
+  if(players.length<2)return;
+  const compare=button(text('두 명 비교','Compare two','Yerekezerani awiri'),()=>{
+   if(players.length===2)openFavoritePlayerComparison(players[0].pid,players[1].pid);
+   else setOpen(picker.hidden,true);
+  });
+  compare.className='uf-compare';
+  list.append(compare);
+  if(players.length===2)return;
+  const picker=node('div','uf-pair');
+  picker.id='ufPairPicker';
+  compare.setAttribute('aria-controls',picker.id);
+  const before=prev?.querySelector('.uf-pair:not([hidden])');
+  function field(side){
+   const label=node('label','',text('선수 ','Player ','Wosewera ')+side);
+   const select=node('select','ta-select');
+   select.dataset.side=side;
+   select.add(new Option(text('선택','Select','Sankhani'),''));
+   for(const p of players){
+    const prefix=String(p.pid).startsWith('F')?text('전 선수단 · ','Former · ','Wakale · '):'';
+    select.add(new Option(prefix+'#'+String(p.pid).replace(/^F/,'')+' '+p.name,p.pid));
+   }
+   select.value=before?.querySelector('[data-side='+side+']')?.value||'';
+   if(select.selectedIndex===-1)select.selectedIndex=0;
+   label.append(select);picker.append(label);
+   select.addEventListener('change',sync);
+   return select;
+  }
+  const a=field('A'),b=field('B');
+  const go=button(text('비교하기','Compare','Yerekezerani'),()=>openFavoritePlayerComparison(a.value,b.value));
+  go.classList.add('uf-pair-go');picker.append(go);list.append(picker);
+  function sync(){
+   for(const [own,other] of [[a,b],[b,a]]){
+    for(const opt of own.options)opt.disabled=!!opt.value&&opt.value===other.value;
+   }
+   go.disabled=!a.value||!b.value||a.value===b.value;
+  }
+  function setOpen(on,focus){
+   picker.hidden=!on;compare.setAttribute('aria-expanded',String(on));
+   if(focus)(on?a:compare).focus();
+  }
+  list.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&!picker.hidden){e.stopPropagation();setOpen(false,true);}
+  });
+  sync();setOpen(!!before&&list.open);
+  return ()=>setOpen(false);
+ }
  function favoriteList(){
   const ids=following();if(!ids.size)return null;
   const current=records(),prev=document.querySelector('.uf-favorites');
@@ -495,7 +543,11 @@
   summary.append(node('span','uf-fav-title',text('관심 선수·구단','Favorite players & teams','Osewera ndi matimu')),node('span','uf-count',ids.size));
   const edit=button('',()=>setEditing(!list.classList.contains('is-editing')));
   edit.className='uf-edit';
+  list.append(summary);
+  const players=Array.from(ids,id=>current.get(id)).filter(p=>p?.type==='player'&&/^F?\d+$/.test(p.pid));
+  const closePicker=favoriteComparison(list,players,prev);
   function setEditing(on){
+   if(on||!list.open)closePicker?.();
    list.classList.toggle('is-editing',on);
    edit.textContent=on?text('완료','Done','Zatheka'):text('편집','Edit','Sinthani');
   }
@@ -524,7 +576,7 @@
    remove.setAttribute('aria-label',text('관심 해제 ','Remove favorite ','Chotsani ')+(item?.name||id));
    row.append(remove);body.append(row);
   }
-  list.append(summary,edit,body);return list;
+  list.append(edit,body);return list;
  }
 
  // The forecast is frozen with the fan's pick. Never use a model recomputed after the result.
