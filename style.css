@@ -23965,6 +23965,43 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
   margin: 0; font-size: var(--fs-xs);
 }
 #matchCenterView .match-center-meta .match-center-venue-type { font-size: var(--fs-2xs); }
+/* Match comparison only. Keep each badge and its competition label one target. */
+#matchCompareBody button.mc-form-item {
+  appearance: none; cursor: pointer; touch-action: manipulation;
+  margin: 0; padding: 0; border: none; background: none;
+  font: inherit; color: inherit; border-radius: 6px;
+}
+#matchCompareBody button.mc-form-item:focus-visible { outline: 2px solid var(--color-brand-text); outline-offset: 1px; }
+#matchCompareBody .mc-form-item.is-previewing .mc-form-dot {
+  outline: 2px solid var(--color-brand-text); outline-offset: 1px;
+}
+#matchCompareBody .mc-form-tip {
+  position: fixed; z-index: 1300; pointer-events: none; box-sizing: border-box;
+  top: 0; left: 0; width: min(316px, calc(100vw - 24px));
+  background: #112c4d; color: #fff; border-radius: 12px;
+  padding: 10px 12px 12px; text-align: center;
+  box-shadow: 0 5px 18px rgb(6 26 52 / 24%);
+}
+#matchCompareBody .mc-form-tip[hidden] { display: none; }
+#matchCompareBody .mc-form-tip::after {
+  position: absolute; content: ""; left: var(--tip-arrow); top: 100%;
+  border: 6px solid transparent; border-top-color: #112c4d; transform: translateX(-50%);
+}
+#matchCompareBody .mc-form-tip.is-below::after {
+  top: auto; bottom: 100%; border-color: transparent; border-bottom-color: #112c4d;
+}
+#matchCompareBody .mc-form-tip small {
+  display: block; margin-bottom: 5px; color: #bedafa; font-size: 12px; line-height: 1.35; font-weight: 600;
+}
+#matchCompareBody .mc-form-scoreline {
+  display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 8px;
+  align-items: center; font-size: 13px; font-weight: 700; line-height: 1.35;
+  word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance;
+}
+#matchCompareBody .mc-form-scoreline strong {
+  font-variant-numeric: tabular-nums; font-size: 20px; line-height: 1.15; color: #fff; white-space: nowrap;
+}
+
 /* Keep both teams' five official form results on one row each. */
 #matchCenterView #matchCompareBody .mc-form-item { flex: 0 0 min(20%,46px); min-width: 0; padding-inline: 1px; }
 #matchCenterView #matchCompareBody .mc-form-dot {
