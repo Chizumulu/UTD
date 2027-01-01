@@ -19,6 +19,43 @@ shardFor('validate',shardCount);
 console.log('Smoke scope: '+plan.mode+' '+(plan.reason||'')+'; worker '+(shardIndex+1)+'/'+shardCount);
 const errors=[];
 const sameSite=url=>{try{return new URL(url).origin===base.origin}catch{return false}};
+// Check both responsive archive views against the published standings, including both sides of a fixture.
+async function checkArchiveClubResults(page) {
+ const clubs=await page.evaluate(()=>{
+  const data=ARCHIVE_2526;
+  return data.weeks.at(-1).rows.map(({team,p,w,d,l,f,a})=>{
+   const list=document.querySelector('#archiveClubBody .archive-match-list');
+   const games=Array.from(list.querySelectorAll('.archive-match-row'),row=>{
+    const [gf,ga]=row.querySelector('.archive-match-score b').textContent.split(' - ').map(Number);
+    return {
+     home:row.querySelector('.archive-match-ha-H')!==null,
+     opp:row.querySelector('.archive-match-opp').textContent,
+     date:row.querySelector('.archive-match-date').textContent,
+     gf,ga,correct:!!row.querySelector('.archive-match-res-'+(gf>ga?'W':gf<ga?'L':'D')),
+     note:row.querySelector('[data-result-note]')?.dataset.resultNote
+    };
+   });
+   const overflow=list.scrollWidth>list.clientWidth+1;
+   document.querySelector('#archiveClubNextBtn').click();
+   return {team,p,w,d,l,f,a,games,overflow};
+  });
+ });
+ assert.equal(clubs.length,16);
+ const notes=[];
+ for(const {team,p,w,d,l,f,a,games,overflow} of clubs){
+  assert.equal(overflow,false,team+' archive list overflow');
+  assert.equal(games.length,30,team);
+  assert.equal(new Set(games.map(g=>g.opp+':'+g.home)).size,30,team);
+  assert.equal(games.filter(g=>g.home).length,15,team);
+  assert.ok(games.every((g,i)=>g.correct&&(!i||games[i-1].date<g.date)),team+' result and date order');
+  assert.deepEqual([games.length,games.filter(g=>g.gf>g.ga).length,games.filter(g=>g.gf===g.ga).length,
+   games.filter(g=>g.gf<g.ga).length,games.reduce((n,g)=>n+g.gf,0),games.reduce((n,g)=>n+g.ga,0)],
+   [p,w,d,l,f,a],team);
+  for(const g of games)if(g.note)notes.push(g.date+' '+g.note);
+ }
+ const expected=['25.10.05 noShow','25.11.23 withheld','26.01.21 withheld','26.02.25 scheduled','26.03.01 scheduled'];
+ assert.deepEqual(notes.sort(),expected.flatMap(key=>[key,key]));
+}
 async function run(name,fn){
  const owner=shardFor(name,shardCount);
  if(owner!==shardIndex){results.push({name,delegated:true,to:owner});return;}
@@ -630,6 +667,7 @@ try{
      if(!mobile)await checkDesktopMenu(archive,'archiveNavClubs');
      await visible(archive,'#archiveClubBody .ux-archive .ux-season-bar');
      assert.equal(await archive.locator('#archiveClubBody .ux-archive-grid .ux-stat').count(),6);
+     await checkArchiveClubResults(archive);
      await archive.goBack();
      await visible(archive,'#archiveWeeklyPane');
      await archive.goForward();
