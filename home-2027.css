@@ -620,7 +620,7 @@ body:not(.season-archive) #rankView #desktopHomeEditorial{display:contents!impor
  body.utd-wide-home #nmHero #nextMatchStrip .nmh-center .nmh-venue{font-size:clamp(11px,.87vw,14px)}
  body.utd-wide-home #nmHero #nextMatchStrip .nmh-team:first-child{padding-left:18px;padding-right:23px}
  body.utd-wide-home #nmHero #nextMatchStrip .nmh-team:last-child{padding-right:18px;padding-left:23px}
- body.utd-wide-home #nmHero #nextMatchStrip .nmh-team{border-radius:0;column-gap:8px}
+ body.utd-wide-home #nmHero #nextMatchStrip .nmh-team{border-radius:0;column-gap:10px}
 
  /* The same single line is reserved before and after the initial fixture hydrates. */
  #nmHero #nextMatchStrip .nmh-team > span:has(> .nm-full){
@@ -690,7 +690,8 @@ body:not(.season-archive) #rankView #desktopHomeEditorial{display:contents!impor
  --badge-y:var(--crest-y,0);
 }
 #nmHero #nextMatchStrip .nmh-top:not(:has(img[data-fallback-applied])) > .nmh-team > img.nmh-crest{
- scale:var(--badge-size,var(--crest-cu,1));
+ --badge-ink:calc(.96 * var(--badge-size,var(--crest-cu,1)));
+ scale:var(--badge-ink);
  translate:calc(100% * var(--badge-x,0)) calc(100% * var(--badge-y,0));
 }
 @media(max-width:720px){
@@ -700,10 +701,24 @@ body:not(.season-archive) #rankView #desktopHomeEditorial{display:contents!impor
  #nmHero #nextMatchStrip .nmh-top:not(:has(img[data-fallback-applied])) > .nmh-team > img.nmh-crest.team-logo{
   --badge-canvas:max(1,var(--crest-fit,1));
   --badge-unit:calc((var(--nmh-crest) + 4px) / var(--badge-canvas));
-  --badge-inset:calc(2px + var(--badge-unit) * (var(--badge-canvas) - var(--badge-size,var(--crest-cu,1))) / 2);
+  --badge-inset:calc(2px + var(--badge-unit) * (var(--badge-canvas) - var(--badge-ink)) / 2);
   --badge-offset:calc(var(--badge-unit) * var(--badge-y,0));
   padding:calc(var(--badge-inset) + var(--badge-offset)) var(--badge-inset) calc(var(--badge-inset) - var(--badge-offset));
   scale:var(--badge-canvas);
   translate:calc(100% * var(--badge-x,0)) 0;
  }
+}
+
+/* Give the name and standing a little more room without moving the centre panel. */
+#nmHero #nextMatchStrip > .nmh-top > .nmh-team{row-gap:5px}
+#nmHero #nextMatchStrip .nmh-team > .nms-opp-rank.nms-cup-rank{
+ font-size:clamp(15px,1.18vw,19px);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums
+}
+@media(min-width:721px) and (max-width:1199px){
+ #nmHero #nextMatchStrip > .nmh-top > .nmh-team{column-gap:18px}
+}
+@media(max-width:720px){
+ #nmHero #nextMatchStrip > .nmh-top,
+ #nmHero #nextMatchStrip > .nmh-top > .nmh-team{row-gap:7px}
+ #nmHero #nextMatchStrip .nmh-team > .nms-opp-rank.nms-cup-rank{font-size:clamp(12px,3.5vw,14px)}
 }

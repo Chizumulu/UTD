@@ -275,6 +275,27 @@ console.log('Cup display-only localization, time defaults, confirmed values and 
  assert.ok(app.includes("if (scope === 'total') ctx.extraSections = { scoring: renderClubTrackerCard('total') };"));
  console.log('Total 10-10 club tracker: combined goals/assists, former player keys, both locales, league pace retained');
 
+// A team's competition entry determines its label. Never substitute seed or draw order for league position.
+for (const isKorean of [true, false]) {
+ const {label, records} = vm.runInNewContext(
+  appSlice('  function mmbelwaRankIndex(', '  function mmbelwaRankText(') +
+  appSlice('  function cupEntrantIndex(', '  let cupRegionalView =') +
+  appSlice('  function chitekoConfirmedCupSide(', '  function classifyChitekoCupMatches(') +
+  appSlice('  function nmsCupRankText(', '  function nmsRankTypographyHtml(') + '\n({label:nmsCupRankText,records:faLeagueRecords()})',
+  { isKorean, getCups, mmbelwaLeagueRanks: () => new Map() });
+ const district = isKorean ? '지역컵 팀' : 'Dist. Cup';
+ for (const id of ['faCup2627', 'mmbelwaCup']) {
+  assert.equal(label(id, mine, 2), isKorean ? '3부 2위' : 'T3 #2');
+  assert.equal(label(id, 'TBD'), '');
+ }
+ const rank = records['Dedza Dynamos FC'][0];
+ assert.ok(Number.isInteger(rank) && rank > 0);
+ assert.equal(label('faCup2627', 'Dedza Dynamos FC'), isKorean ? '1부 '+rank+'위' : 'T1 #'+rank);
+ assert.equal(label('faCup2627', 'Blue Spot FC'), district);
+ assert.equal(label('mmbelwaCup', 'Blue Spot FC'), isKorean ? '4부 5위' : 'T4 #5');
+ assert.equal(label('mmbelwaCup', 'District representative'), district);
+}
+
 // National draw · FAM 29 Dec. Exercise every official match number in both locales.
 const faNational = vm.runInContext('resolveFaNationalDraw',ctx);
 assert.deepEqual(structuredClone(fa.nationalSeeds), snapshot.nationalSeeds);
@@ -286,6 +307,7 @@ for(const ko of [true,false]){
   appSlice('  function cupMyVenueType(', '  function upcomingHaInfo(')+
   appSlice('  function chitekoConfirmedCupSide(', '  function classifyChitekoCupMatches(')+
   appSlice('  function cupRegionalQualifierName(', '  function cupKstLabel(')+
+  appSlice('  function cupEntrantIndex(', '  let cupRegionalView =')+
   appSlice('  function cupBracketTeamTiers(', '  function setCupTab(')+
   appSlice('  function faClubBase(', '  function cupClubRecord(')+
   appSlice('  function cupBracketScore(', '  function cupBracketTeamHtml(')+
