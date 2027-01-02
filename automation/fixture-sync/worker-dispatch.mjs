@@ -1,4 +1,4 @@
-import { isFixtureNotice } from './parse-notices.mjs';
+import { catDate, isFixtureNotice, isMatchday, normalizeTeam, playedRows } from './parse-notices.mjs';
 
 // The Worker only wakes the serialized publisher. GitHub re-reads the source,
 // checks the current fixture and decides whether to apply, hold or skip it.
@@ -22,12 +22,22 @@ async function candidates(items, now) {
   for (const item of items) {
     const published = Date.parse(item?.sourceTimestamp);
     if (item?.rawUpdateId == null || !Number.isFinite(published) || published > now ||
-        now - published > MAX_AGE || !isFixtureNotice(item)) continue;
+        now - published > MAX_AGE) continue;
+    if (!isFixtureNotice(item) && !isMatchday(item)) {
+      // A first score can contradict an earlier omission. Wake once per game,
+      // not once per goal, without sending team names or scores to GitHub.
+      for (const m of playedRows(item)) {
+        const key = await hash(['played',catDate(published),normalizeTeam(m.homeTeam),normalizeTeam(m.awayTeam)]);
+        found.set(key,published);
+      }
+      continue;
+    }
+    if (isMatchday(item) && catDate(published) !== catDate(now)) continue;
     // Ignore polling metadata. A corrected post or repaired structured facts
     // must wake the publisher even when the upstream ID stays the same.
     const {competition, matches, facts} = item.structured || {};
     const id = await hash([String(item.rawUpdateId), published, item.latestObservation?.text,
-      competition, matches, facts]);
+      competition, matches, facts, ...(isMatchday(item) ? [item.structured?.postType,item.processing?.state] : [])]);
     found.set(id, published);
   }
   return found;

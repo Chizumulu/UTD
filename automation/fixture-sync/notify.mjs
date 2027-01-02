@@ -12,6 +12,11 @@ const reasons = {
   past_kickoff:'이미 지난 킥오프 확인 필요',
   manual_review:'취소·몰수·대진 변경 또는 확정 여부 검토 필요'
 };
+const evidence = {
+  matchday_omission:'MATCHDAY 같은 시간대 명단에서 빠져 연기로 추정했습니다. 별도 연기 공지는 확인되지 않았습니다.',
+  matchday_listed:'MATCHDAY 명단에서 재확인해 자동 연기를 해제했습니다.',
+  matchday_played:'리그 경기 기록이 확인되어 자동 연기를 해제했습니다. 점수는 기존 승인 절차를 따릅니다.'
+};
 const summary = s => [s.week ? s.week+'주차' : '연기경기 주차',s.date,s.time && s.time+' CAT',s.venue,s.postponed?'연기':'예정'].filter(Boolean).join(' · ');
 
 export function notify(history,owner,gh,now=Date.now()) {
@@ -26,7 +31,8 @@ export function notify(history,owner,gh,now=Date.now()) {
     const title = '[리그 일정 '+(held?'승인 대기':'자동 반영')+'] 공지 '+e.id+' · '+e.digest.slice(0,12);
     let issue = existing.find(x=>x.title===title);
     if (!issue) {
-      const lines = ['@'+owner+' NRFA 리그 원 경기 변경 공지를 확인했습니다.',
+      const lines = ['@'+owner+' NRFA 리그 원 일정을 확인했습니다.',
+        !held && evidence[e.kind],
         '공지 '+e.id+' · '+e.published, e.fixtureId && '경기 ID '+e.fixtureId,
         e.before && '변경 전  '+summary(e.before), e.after && '변경 후  '+summary(e.after),
         held && (reasons[e.reason] ?? '원문 대조 필요')+' ('+e.reason+')',

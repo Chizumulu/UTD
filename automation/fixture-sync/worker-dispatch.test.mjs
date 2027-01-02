@@ -111,3 +111,25 @@ test('reject stale, future, missing and unrelated input without dispatching', as
   assert.equal(h.state.requests.length,0);
   assert.equal(h.kv.size,0);
 });
+
+test('CAT matchday and first league score wake the publisher without dispatching every goal', async () => {
+  const match = {homeTeam:'Lube Masters FC',awayTeam:'Chihame All Stars FC',competitionCode:'nrfa_league_one',
+    status:'scheduled',timeText:'2:30PM'};
+  const post = {...notice(),latestObservation:{text:'MATCHDAY\nLube Masters FC 🆚 Chihame All Stars FC @Chibavi Ground\nKick off 2:30PM\n#CINRFALeagueOne'},
+    structured:{postType:'fixtures',competition:{code:'nrfa_league_one'},matches:[match]},processing:{state:'done'}};
+  const h=harness([{...post,sourceTimestamp:'2026-12-31T21:59:59Z'}]);
+  assert.equal((await h.tick()).reason,'no_recent_notice');
+  h.state.items=[post];
+  assert.equal((await h.tick()).count,1);
+  h.finish(1,'success');
+  const play={...post,rawUpdateId:954,latestObservation:{text:'0-0'},structured:{...post.structured,
+    postType:'live_update',matches:[{...match,status:'live',homeScore:0,awayScore:0}]}};
+  h.state.items=[post,play];
+  assert.equal((await h.tick(10)).count,1);
+  h.finish(11,'success');
+  play.rawUpdateId=955;
+  play.structured.matches[0].homeScore=1;
+  await h.tick(20);
+  assert.equal(h.posts.length,2);
+  assert.doesNotMatch(JSON.stringify([h.logs,h.posts,...h.kv.values()]),/Lube|Chihame|MATCHDAY/);
+});

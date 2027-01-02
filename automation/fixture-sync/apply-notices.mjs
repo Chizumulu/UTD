@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'acorn';
-import { normalizeTeam, parseNotices } from './parse-notices.mjs';
+import { pairKey as pair, parseNotices, isMatchday, playedRows } from './parse-notices.mjs';
+import { matchdayChanges } from './matchday.mjs';
 
-const pair = (a,b) => JSON.stringify([normalizeTeam(a), normalizeTeam(b)]);
 const sameVenue = (a,b) => String(a).replace(/’/g,"'").toLowerCase() === String(b).replace(/’/g,"'").toLowerCase();
 const prop = (node,key) => node?.properties?.find(p => p.key?.name === key)?.value;
 const values = node => Object.fromEntries((node?.properties ?? []).filter(p =>
@@ -68,9 +68,10 @@ function planChange(index,fixture,notice,now,edits) {
   if (after.time) next.kickoffTime = after.time;
   if (after.postponed === true) next.postponed = true;
   if (after.postponed === false) delete next.postponed;
-  if (m.postponed && !next.postponed && !after.date) return hold('unknown_restart');
+  const recovery = notice.kind==='matchday_played' || notice.kind==='matchday_listed';
+  if (m.postponed && !next.postponed && !after.date && !recovery) return hold('unknown_restart');
   const at = row => Date.parse(row.kickoffDate + 'T' + (row.kickoffTime || '00:00') + ':00+02:00');
-  if ((!next.postponed && !(at(next)>now)) || (!m.postponed && m.kickoffDate && at(m) <= now &&
+  if ((!next.postponed && !recovery && !(at(next)>now)) || (!m.postponed && m.kickoffDate && at(m) <= now &&
       (!before.date || now-at(m)>48*3600000))) return hold('past_kickoff');
   if (after.date && (after.date.slice(0,4) < m.fixtureId.slice(4,8) ||
       Number(after.date.slice(0,4)) > Number(m.fixtureId.slice(4,8))+1)) return hold('season_mismatch');
@@ -96,8 +97,9 @@ export function planFixtures(source,items,history=[],now=Date.now()) {
   if (!Array.isArray(history)) throw Error('Invalid fixture history');
   const notices = parseNotices(items,now);
   const events = [], edits = [];
-  if (!notices.length) return {source,events};
+  if (!notices.length && !items.some(i=>isMatchday(i) || playedRows(i).length)) return {source,events};
   const index = indexSeason(source);
+  notices.push(...matchdayChanges(items,now,index.fixtures,history,notices));
   const seen = new Set(history.map(e => e.digest));
   for (const n of notices) {
     const digest = createHash('sha256').update(JSON.stringify(n)).digest('hex');
@@ -108,12 +110,15 @@ export function planFixtures(source,items,history=[],now=Date.now()) {
     const f = candidates.length === 1 ? candidates[0] : null;
     const fixtureId = f?.m.fixtureId ?? null;
     const event = {id:n.id,published:new Date(n.published).toISOString(),digest,fixtureId};
+    if (n.kind) event.kind = n.kind;
     const conflict = notices.some(o => o !== n && pair(o.home,o.away) === key &&
       o.published >= n.published && JSON.stringify(o) !== JSON.stringify(n));
     let reason = n.review;
     if (!reason && (!fixtureId || index.fixtures.filter(x => !x.m.movedToWeek && x.m.fixtureId === fixtureId).length !== 1)) reason='fixture_not_unique';
-    if (!reason && history.some(e => e.id === n.id)) reason='edited_notice';
-    if (!reason && (conflict || history.some(e => e.fixtureId === fixtureId && Date.parse(e.published) >= n.published))) reason='superseded_or_conflicting';
+    const corrected = n.kind==='matchday_listed' && history.some(e=>e.id===n.id && e.fixtureId===fixtureId &&
+      e.kind==='matchday_omission' && e.status==='applied' && Date.parse(e.published)<=n.published);
+    if (!reason && !corrected && history.some(e => e.id === n.id && (!n.kind || e.fixtureId===fixtureId))) reason='edited_notice';
+    if (!reason && (conflict || (!corrected && history.some(e => e.fixtureId === fixtureId && Date.parse(e.published) >= n.published)))) reason='superseded_or_conflicting';
     const result = reason ? {status:'review',reason} : planChange(index,f,n,now,edits);
     events.push({...event,...result});
   }
