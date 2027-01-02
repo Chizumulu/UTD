@@ -94,24 +94,36 @@ export function adjust(strengths, home, away, byTeam, prior, limits) {
   return { ...strengths, teamHomeAway: index };
 }
 
-// Separate global bindings and caches. Only the disposable second VM gets the experiment.
-export function engine(shadow = false) {
+// The archive is read only in Node to verify and regenerate the compact production table.
+export function archiveEvidence(ctx) {
+  const { archive, aliases } = runInNewContext(read('archive-2526.js') +
+    '\n;({ archive: ARCHIVE_2526, aliases: ARCHIVE_ALIAS_MAP })');
+  const { names, prior } = runInContext('({ names: leagueData.map(t => t.nameEn), prior: LEAGUE_PRIOR_2526 })', ctx);
+  return evidence(archive, aliases, prior, names);
+}
+
+export function priorTable(byTeam) {
+  return Object.fromEntries(Array.from(byTeam, ([name, games]) => {
+    const sum = except => games.reduce((v, r) => v + (r.opponent === except ? 0 : r.weight * r.residual), 0);
+    const signals = { all: sum() };
+    for (const { opponent } of games) {
+      if ((name === club || opponent === club) && byTeam.has(opponent)) signals[opponent] = sum(opponent);
+    }
+    return [name, signals];
+  }));
+}
+
+// Keep the original frozen schema. "live" was the pre-rollout model on Jan 2.
+// Only the baseline VM bypasses the deployed cup prior. Production runs unchanged.
+export function engine(withCup = false) {
   const ctx = createContext({});
   runInContext(source, ctx, { filename: 'data.js' });
-  const config = runInContext(`({
-    season: SEASON_START, names: leagueData.map(t => t.nameEn), prior: LEAGUE_PRIOR_2526,
-    limits: { min: HOME_AWAY_STRENGTH_MIN, max: HOME_AWAY_STRENGTH_MAX, prior: HOME_AWAY_STRENGTH_PRIOR_WEIGHT }
-  })`, ctx);
-  if (shadow && config.season.startsWith('2026-')) {
-    const { archive, aliases } = runInNewContext(read('archive-2526.js') +
-      '\n;({ archive: ARCHIVE_2526, aliases: ARCHIVE_ALIAS_MAP })');
-    const { byTeam, coverage } = evidence(archive, aliases, config.prior, config.names);
+  if (!withCup) ctx.leagueForecastStrengthsForFixtures = ctx.leagueStrengthsForFixtures;
+  else if (runInContext("SEASON_START.startsWith('2026-')", ctx)) {
+    const { byTeam, coverage } = archiveEvidence(ctx);
     ctx.coverage = coverage;
-    const original = ctx.leagueStrengthsForFixtures;
-    ctx.leagueStrengthsForFixtures = (strengths, played) => {
-      const pick = original(strengths, played);
-      return (home, away) => adjust(pick(home, away), home, away, byTeam, config.prior, config.limits);
-    };
+    assert.deepEqual(JSON.parse(runInContext('JSON.stringify(LEAGUE_CUP_PRIOR_2526)', ctx)),
+      priorTable(byTeam), 'Rebuild LEAGUE_CUP_PRIOR_2526 with --prior after any archive correction');
   }
   return ctx;
 }
@@ -175,12 +187,13 @@ export function compare({ iterations = 30000, simulate = false } = {}) {
     if (r.predictedResult !== t.predictedResult) changes++;
   });
   const result = {
+    models: { live: 'pre-cup baseline', trial: 'deployed 25/26 cup prior' },
     coverage: trial.coverage, changes,
     replay: { live: summary(liveRows), trial: summary(trialRows) },
     frozen: frozenScores(liveRows),
     upcoming: upcoming(live, trial)
   };
-  // Counterfactual only. Does not write to either browser storage or the production worker.
+  // Recompute both scenarios with the same seeds for a direct comparison.
   if (simulate) {
     const baseline = live.runMonteCarloSimulation(iterations);
     const alternate = trial.runMonteCarloSimulation(iterations);
@@ -188,7 +201,7 @@ export function compare({ iterations = 30000, simulate = false } = {}) {
       const alt = alternate.results.find(r => r.nameEn === row.nameEn);
       const values = t => ({ promotion: t.promotePct, rank: t.avgFinalRank, points: t.avgFinalPts,
         title: t.championPct, relegation: t.relegatePct });
-      return { team: row.nameEn, live: values(row), hypothetical: values(alt) };
+      return { team: row.nameEn, baseline: values(row), deployed: values(alt) };
     });
   }
   return result;
@@ -203,23 +216,32 @@ function markdown(result) {
   const pair = r => (r.home + ' – ' + r.away).replace(/[|\r\n<>]/g, ' ');
   return [
     '## 26/27 리그 · 컵 상대 전력 보정 비교',
-    '운영 예측과 승격 시뮬레이션은 그대로 유지합니다. 낮은 오차가 더 좋습니다.',
+    '승무패와 승격 예측에 25/26 컵 상대 보정을 적용했습니다. 오차는 낮을수록 좋습니다.',
     '',
     '| 표본 | 적중 | 브라이어 | 로그 손실 |', '|---|---:|---:|---:|',
-    line('누적 재검증 · 운영', result.replay.live), line('누적 재검증 · 보정', result.replay.trial),
-    line('고정 예측 · 운영', result.frozen.live), line('고정 예측 · 보정', result.frozen.trial),
+    line('누적 재검증 · 종전', result.replay.live), line('누적 재검증 · 운영(보정)', result.replay.trial),
+    line('고정 예측 · 종전', result.frozen.live), line('고정 예측 · 운영(보정)', result.frozen.trial),
     '',
     '고정 예측은 2027년 1월 2일에 저장한 ' + result.frozen.total +
       '경기입니다. 몰수 경기를 제외하고 홈·원정이 같은 경기만 채점합니다.',
     '',
     '### 일정이 있는 잔여 경기 · 현재 기록 기준 (%)',
-    '| 현지 날짜 | 홈 – 원정 | 운영 승 / 무 / 패 | 보정 승 / 무 / 패 |', '|---|---|---:|---:|',
+    '| 현지 날짜 | 홈 – 원정 | 종전 승 / 무 / 패 | 운영 승 / 무 / 패 |', '|---|---|---:|---:|',
     ...result.upcoming.map(r => '| ' + r.date + ' | ' + pair(r) + ' | ' + show(r.live) + ' | ' + show(r.trial) + ' |')
   ].join('\n') + '\n';
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const result = compare({ simulate: process.argv.includes('--simulate') });
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown(result));
-  console.log(JSON.stringify(result, null, 2));
+  if (process.argv.includes('--prior')) {
+    const table = priorTable(archiveEvidence(engine()).byTeam);
+    console.log('const LEAGUE_CUP_PRIOR_2526 = {');
+    for (const [name, values] of Object.entries(table)) {
+      console.log('  ' + JSON.stringify(name) + ': ' + JSON.stringify(values) + ',');
+    }
+    console.log('};');
+  } else {
+    const result = compare({ simulate: process.argv.includes('--simulate') });
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown(result));
+    console.log(JSON.stringify(result, null, 2));
+  }
 }

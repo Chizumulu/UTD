@@ -6123,6 +6123,57 @@ function leagueStrengthsForFixtures(current, playedCount) {
   };
 }
 
+// 26/27 league forecasts, including the worker. Do not load the archive on the critical path.
+// Sum of weighted (margin - expected margin), capped at +/-3 per game before weighting.
+// Rates are 10%, 5% and 2.5% by evidence quality. Opponent keys replace 'all' when
+// the same cup meetings are already counted in Chizumulu's historical H2H.
+// Rebuild with node scripts/cup-forecast-shadow.mjs --prior and compare in tests.
+const LEAGUE_CUP_PRIOR_2526 = {
+  "Chibavi Real Stars FC": {"all":0.6042703047451556},
+  "Jenda United FC": {"all":0.032860616676768595},
+  "Chizumulu United FC": {"all":-0.006638134113853458,"Chintheche United FC":-0.13253689637926483,"Chilumba Barracks FC":0.24948469380511695,"Lube Masters FC":-0.03551677274685461},
+  "Chintheche United FC": {"all":-0.024469200337091074,"Chizumulu United FC":0.08184837404493384},
+  "Chilumba Barracks FC": {"all":-0.1892683979835995,"Chizumulu United FC":-0.47663324921954975},
+  "Mafu Stars FC": {"all":-0.03852289379563546},
+  "M'mbelwa Warriors FC": {"all":0.36475105893315396},
+  "Chipolopolo Boys FC": {"all":-0.35000000000000003},
+  "Ekwendeni FC": {"all":-0.14678646696835768},
+  "Lube Masters FC": {"all":-0.030780705198097655,"Chizumulu United FC":-0.02446313081607275},
+  "Chihame All Stars FC": {"all":-0.05923326723387703},
+  "Raiply FC": {"all":0.24246329035974953},
+  "Euthini Veterans FC": {"all":0.31047689928134287},
+  "Vision S Academy": {"all":0},
+  "Luviri FC": {"all":-0.025},
+};
+
+function leagueForecastStrengthsForFixtures(current, playedCount) {
+  const pick = leagueStrengthsForFixtures(current, playedCount);
+  if (!SEASON_START.startsWith('2026-')) return pick;
+  const { homeGoals, awayGoals, matches } = LEAGUE_PRIOR_2526;
+  const mean = (homeGoals + awayGoals) / (2 * matches);
+  const clamp = n => Math.max(HOME_AWAY_STRENGTH_MIN, Math.min(HOME_AWAY_STRENGTH_MAX, n));
+  return (home, away) => {
+    const strengths = pick(home, away);
+    const teams = strengths.teamHomeAway;
+    if (!teams[home] || !teams[away]) return strengths;
+    // Keep shared season strengths immutable across fixtures and what-if runs.
+    const index = { ...teams };
+    for (const [name, opponent] of [[home, away], [away, home]]) {
+      const signals = LEAGUE_CUP_PRIOR_2526[name];
+      const signal = signals?.[opponent] ?? signals?.all;
+      if (!signal) continue;
+      const team = teams[name];
+      const next = index[name] = { ...team };
+      for (const venue of ['home', 'away']) {
+        const shift = signal / (4 * mean * (team[venue + 'Sample'] + HOME_AWAY_STRENGTH_PRIOR_WEIGHT));
+        next[venue + 'Attack'] = clamp(team[venue + 'Attack'] + shift);
+        next[venue + 'Defense'] = clamp(team[venue + 'Defense'] - shift);
+      }
+    }
+    return { ...strengths, teamHomeAway: index };
+  };
+}
+
 function rawFixtureExpectations({ teamHomeAway, homeBaseline, awayBaseline }, homeEn, awayEn, homeWeight = 1, awayWeight = 1) {
   const neutral = { homeAttack: 1, homeDefense: 1, awayAttack: 1, awayDefense: 1,
     homeSample: 0, awaySample: 0, recentFormAttackFactor: 1, recentFormDefenseFactor: 1 };
@@ -6597,7 +6648,7 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
   });
 
   // 대진별 득점 분포는 모든 반복에서 같으므로 한 번 계산합니다.
-  const strengthFor = integrated ? leagueStrengthsForFixtures(strengths, training.length) : () => strengths;
+  const strengthFor = integrated ? leagueForecastStrengthsForFixtures(strengths, training.length) : () => strengths;
   const scoreSamplers = fixtures.map((fx, idx) => {
     const fixtureStrengths = strengthFor(fx.home.nameEn, fx.away.nameEn);
     const { homeWeight, awayWeight } = fixtureFormWeights[idx];
@@ -7162,7 +7213,7 @@ function predictSingleMatch(homeEn, homeKo, awayEn, awayKo) {
   const training = collectPredictionMatches();
   const form = collectOfficialFormMatches({ official: training });
   const current = computeSingleMatchStrengths(training, form);
-  const strengths = leagueStrengthsForFixtures(current, training.length)(homeEn, awayEn);
+  const strengths = leagueForecastStrengthsForFixtures(current, training.length)(homeEn, awayEn);
   const { leagueAvgGoals } = strengths;
   const { homeHA, awayHA, homeAttack, homeDefense, awayAttack, awayDefense, sharedVenue,
     rawExpectedHomeGoals, rawExpectedAwayGoals } = rawFixtureExpectations(strengths, homeEn, awayEn);
@@ -7466,7 +7517,7 @@ function _computeAiPredictionTrackRecordUncached(matches = collectPredictionMatc
     const calibrationForecasts = day.map(m => variants(m, strength, model));
     const form = officialRows.filter(m => m.kickoffDate ? m.kickoffDate < matchDate : m.recordYear < Number(matchDate.slice(0, 4)));
     applyOfficialRecentForm(strength, form);
-    const strengthFor = leagueStrengthsForFixtures(strength, played.length);
+    const strengthFor = leagueForecastStrengthsForFixtures(strength, played.length);
     const dayRows = day.map(m => {
       const active = strengthFor(m.homeEn, m.awayEn);
       const h2h = computeHeadToHeadAdjustment(active, m.homeEn, m.awayEn, { rows: form, historyRows, beforeDate: matchDate });
