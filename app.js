@@ -11707,7 +11707,27 @@
   }
 
   function miniLiveSignatureOf(list) {
-    return list.map(x => x.homeEn + ':' + x.hs + '-' + x.as + (x.ended ? 'F' : '')).sort().join('|');
+    const scores = list.map(x => [x.homeEn, x.awayEn, x.hs, x.as, x.ended].join(':'));
+    for (const {key, score} of pendingLeagueResults.values()) {
+      scores.push('pending:' + key + ':' + score.home + '-' + score.away);
+    }
+    return scores.sort().join('|');
+  }
+
+  function miniTeamScore(gf, ga, oppEn, ended) {
+    return { gf, ga, oppEn, ended, state: gf > ga ? 'W' : (gf < ga ? 'L' : 'D') };
+  }
+
+  // 중계창이 닫혀도 확인된 종료 점수는 공식 반영까지 표시합니다.
+  // 같은 팀의 대기 경기가 여러 개면 가장 최근 경기만 표시하며 순위 계산에는 다시 더하지 않습니다.
+  function getMiniPendingScores() {
+    const scores = new Map();
+    const pending = [...pendingLeagueResults.values()].sort((a, b) => a.kickoffAt - b.kickoffAt);
+    for (const {match, score} of pending) {
+      scores.set(match.homeEn, miniTeamScore(score.home, score.away, match.awayEn, true));
+      scores.set(match.awayEn, miniTeamScore(score.away, score.home, match.homeEn, true));
+    }
+    return scores;
   }
 
   // leagueData 복사본에 라이브 스코어를 더해 순위표와 같은 기준(승점>골득실>다득점>승자승)으로 정렬합니다.
@@ -11729,7 +11749,7 @@
         if (gf > ga) me.won = (me.won || 0) + 1;
         else if (gf < ga) me.lost = (me.lost || 0) + 1;
         else me.drawn = (me.drawn || 0) + 1;
-        live[me.nameEn] = { gf, ga, oppEn, ended: x.ended, state: gf > ga ? 'W' : (gf < ga ? 'L' : 'D') };
+        live[me.nameEn] = miniTeamScore(gf, ga, oppEn, x.ended);
       });
     });
     rows.forEach(r => {
@@ -19651,6 +19671,7 @@
     // 중계창이 열려 있고 결과가 아직 data.js에 없는 경기가 있으면, 현재 스코어를 반영한 임시 순위로 그립니다.
     const liveMatches = getMiniLiveMatches();
     miniLiveSignature = miniLiveSignatureOf(liveMatches);
+    const pendingScores = getMiniPendingScores();
     let liveInfo = null;
     let processedData;
     if (liveMatches.length) {
@@ -19672,8 +19693,9 @@
       if (team.nameEn === 'Chizumulu United FC' || team.nameKo === '치주물루 유나이티드 FC') {
         trClass += 'my-team ';
       }
-      const lv = liveInfo ? liveInfo[team.nameEn] : null;
-      if (lv) trClass += 'is-live-row live-' + lv.state + ' ';
+      const projected = liveInfo?.[team.nameEn];
+      if (projected) trClass += 'is-live-row live-' + projected.state + ' ';
+      const lv = projected || pendingScores.get(team.nameEn);
       const name = isKorean ? team.nameKo : team.nameEn;
       const nameShortKo = team.nameKo.split(' ')[0];
       const nameShortEn = team.nameEn.split(' ')[0];
@@ -19695,10 +19717,9 @@
             <img class="team-logo" src="${team.logoSrc}" data-en-name="${team.nameEn}" alt="${team.nameEn}">
             <span class="lbl team-name-full" data-en="${team.nameEn}" data-ko="${team.nameKo}">${name}</span>
             <span class="lbl team-name-short" data-en="${nameShortEn}" data-ko="${nameShortKo}">${nameShort}</span>`;
-      // 임시 순위 반영과 별개로 팀명 옆 스코어는 리그 경기 진행 중에만 표시합니다.
-      const teamHtml = lv && !lv.ended
+      const teamHtml = lv
         ? `<span class="mini-live-team">${teamLabel}${liveChipHtml}</span>`
-        : teamLabel + liveChipHtml;
+        : teamLabel;
       const rb = liveInfo ? null : rollBaseline(team, rank);
       const rankHtml = rb ? rollSpan('mini:rank:' + team.nameEn, rb.rank, rank) : rank;
       const ptsHtml = rb ? rollSpan('mini:pts:' + team.nameEn, rb.pts, team.pts) : team.pts;
