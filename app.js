@@ -23668,10 +23668,106 @@
     ].sort((a,b) => (b.date || '').localeCompare(a.date || '') || (b.weekNum || 0)-(a.weekNum || 0));
     return { league, cup, fa, mmbelwa, friendly, otherCup, official:sum(league,cup), total:sum(league,cup,friendly), histories };
   }
-  // The 25/26 archive contains match scores and named goals, not lineup/assist data.
-  // Eligibility is independent of goals or appearances. Never equate missing data with zero.
-  function canViewPreviousPlayerSeason(player) {
-    return !['Desire Enosi', 'James Hermes', 'Kelvin Banda'].includes(player.nameEn);
+  // Season membership is independent of goals. Use registered names because numbers can be reused.
+  const profileSquad2526 = new Set([
+    'Gift Gilbert', 'Allan Mlongola', 'Benjamin Nyirenda', 'Dickies Nyirenda',
+    'Expert Kamanga', 'Charles Deya', 'Harry Barton', 'Mantoh Kamanga',
+    'Francis Phiri', 'Timothy Katapa', 'Jordon Chirwa', 'James Gundogan',
+    'Daniel Scuka', 'Tinashe Kasambala', 'Steve Phiri', 'Patrick Jiya'
+  ]);
+  // Individual NRFA match reports, also cited in profileMilestones. No season-wide appearance data.
+  const profileGoals2024 = {
+    'Timothy Katapa': [
+      {date:'2024-06-30', opponentKo:'니웅웨 유나이티드', opponentEn:'Nyungwe United', result:'4 : 3 승', goals:4, cup:true, source:'T'}
+    ],
+    'Charles Deya': [
+      {date:'2024-08-08', opponentKo:'치하메 올스타즈', opponentEn:'Chihame All Stars', result:'1 : 1 무', goals:1, source:'C2'},
+      {date:'2024-05-17', opponentKo:'친테체 유나이티드', opponentEn:'Chintheche United', result:'3 : 2 승', goals:2, source:'C'}
+    ]
+  };
+  function playerClubSeasons(player, live) {
+    const name = player.nameEn;
+    const utd = {club:REPORT_TEAM_EN, short:clubText('치주물루','Chizumulu'), logo:getTeamLogo(REPORT_TEAM_EN)};
+    const seasons = [{...utd, id:'26/27', year:'2026/27', official:live.official, league:live.league, cup:live.cup}];
+    function addHistoricalSeason(team, id, year, histories, options = {}) {
+      const goals = rows => rows.length ? {goals:rows.reduce((n,h) => n+h.goals,0)} : null;
+      const league = goals(histories.filter(h=>!h.cup)) || (options.leagueChecked ? {goals:0} : null);
+      const cup = goals(histories.filter(h=>h.cup));
+      const official = league || cup ? {goals:(league?.goals || 0)+(cup?.goals || 0)} : null;
+      seasons.push({...team, id, year, histories, league, cup, official, ...options});
+    }
+    const archive = archiveDataReady() ? ARCHIVE_2526 : null;
+    if (profileSquad2526.has(name)) {
+      const available = Array.isArray(archive?.chizumuluMatches);
+      const { histories } = getArchivedPlayerGoals(player, archive?.chizumuluMatches);
+      // NRFA and the site disagree on the Chihame scorer. Never include that goal in confirmed totals.
+      const verified = histories.filter(h => !(name === 'Steve Phiri' && h.date === '2026-01-04'));
+      const disputed = verified.length !== histories.length;
+      addHistoricalSeason(utd, '25/26', '2025/26', verified, {pending:!available, disputed, leagueChecked:available && !disputed});
+    }
+    if (profileGoals2024[name]) addHistoricalSeason(utd, '2024', '2024', profileGoals2024[name]);
+    if (name === 'Desire Enosi') {
+      const entry = archive?.scorerIndex?.byCurrent?.get(REPORT_TEAM_EN+'|DESIRE ENOSI');
+      const available = entry?.team === 'Chihame All Stars' && Array.isArray(entry.history);
+      const histories = available ? entry.history.map(h => ({
+        date:h.date, opponentEn:h.opp, goals:h.goals, result:h.us+' : '+h.them+' '+(h.us>h.them?'승':h.us<h.them?'패':'무')
+      })).sort((a,b)=>b.date.localeCompare(a.date)) : [];
+      histories.push({date:'2025-08',opponentKo:'브와브와',opponentEn:'Bwabwa',result:'1 : 0 승',goals:1,cup:true,source:'D2'});
+      const club = 'Chihame All Stars FC';
+      addHistoricalSeason({club, short:clubText('치하메','Chihame'), logo:getTeamLogo(club)}, 'chihame-2526', '2025/26', histories, {pending:!available});
+    }
+    if (player.isLoan && player.loanClubEn) {
+      const short = clubText(player.loanClubKo,player.loanClubEn).replace(/ (유나이티드|United) FC$/,'');
+      addHistoricalSeason({club:player.loanClubEn,short,logo:player.loanClubLogo},'parent-2627','2026/27',[],{affiliation:true,parent:true});
+    }
+    if (name === 'Kumbukani Banya') {
+      addHistoricalSeason({club:'Masamba Asiyana',short:clubText('마삼바','Masamba')},'masamba-2025','2025',[],{affiliation:true});
+      addHistoricalSeason({club:'Sporting United (Mzuzu)',short:clubText('음주주 스포르팅','Sporting Utd')},'sporting-2022','2022',[],{affiliation:true});
+    }
+    return seasons;
+  }
+  function profileClubLabel(season) {
+    return '<span class="dpp-club-label">'+(season.logo?'<img src="'+escapeHtml(season.logo)+'" alt="" width="18" height="18">':'')+escapeHtml(season.short)+'</span>';
+  }
+  function profileSeasonSelector(seasons, selected) {
+    if (seasons.length === 1) return '<span class="dpp-season-fixed">'+selected.year+'</span>';
+    const clubs = seasons.some(s => s.club !== REPORT_TEAM_EN);
+    return '<div class="dpp-season-switch'+(clubs?' dpp-with-clubs':'')+'" role="group" aria-label="'+clubText('구단 및 시즌','Club and season','Kalabu ndi nyengo')+'">'+
+      seasons.map(s=>'<button type="button" data-dpp-season="'+s.id+'" aria-pressed="'+(s.id===selected.id)+'">'+
+        (clubs?profileClubLabel(s):'')+'<span>'+s.year+'</span></button>').join('')+'</div>';
+  }
+  function profileArchiveStatus() {
+    const failed = desktopPlayerArchiveStatus === 'error' || archiveDataReady();
+    return '<p class="dpp-empty" role="status">'+(failed?clubText('지난 시즌 기록을 불러올 수 없어요.','Previous-season data unavailable.','Zolemba za nyengo yatha sizikupezeka.'):clubText('지난 시즌 기록 불러오는 중…','Loading previous season…','Tikutsegula nyengo yatha…'))+
+      (failed && !archiveDataReady()?' <button type="button" data-dpp-season-retry>'+clubText('다시 시도','Retry','Yesaninso')+'</button>':'')+'</p>';
+  }
+  function profileCareerTable(seasons) {
+    const t = clubText;
+    const groups = new Map();
+    for (const s of seasons) {
+      if (!groups.has(s.club)) groups.set(s.club,[]);
+      groups.get(s.club).push(s);
+    }
+    const headings = [t('구단','Club','Kalabu'),t('출전','Apps','Masewero'),t('리그 골','League goals','Magolo a ligi'),t('컵 골','Cup goals','Magolo a kapu'),t('득점','Goals','Magolo'),t('도움','Assists','Mathandizo')];
+    const rows = [...groups.values()].map(group=>{
+      const first = group[0];
+      const sum = (scope,field) => {
+        if (group.some(s=>s.pending)) return '–';
+        const values = group.map(s=>s[scope]?.[field]).filter(Number.isFinite);
+        if (!values.length) return '–';
+        const n = values.reduce((a,b)=>a+b,0);
+        return field !== 'goals' && values.length < group.length ? (n ? n+'+' : '–') : String(n);
+      };
+      const years = group.map(s=>s.year).join(' · ')+(first.parent?' · '+t('원소속팀','Parent club','Kalabu ya makolo'):'');
+      return '<tr data-dpp-club="'+escapeHtml(first.club)+'"><th scope="row">'+profileClubLabel(first)+'<small>'+years+'</small></th>'+
+        '<td>'+sum('official','appearances')+'</td><td>'+sum('league','goals')+'</td><td>'+sum('cup','goals')+'</td><td><strong>'+sum('official','goals')+'</strong></td><td>'+sum('official','assists')+'</td></tr>';
+    });
+    const note = t('확인된 공식전만 합산해요. 친선전은 제외하며 과거 시즌은 일부 득점만 확인됐어요.','Recorded competitive matches only. Friendlies excluded. Historical scoring records may be incomplete.','Masewero a mpikisano okha. Magolo ena akale sakudziwika.');
+    const disputed = seasons.some(s=>s.disputed) ? t(' 2026년 1월 4일 치하메전은 득점자 표기가 달라 제외했어요.',' The disputed goal against Chihame on 4 Jan 2026 is excluded.','Golo la pa 4 Jan 2026 silinawerengedwe.') : '';
+    return '<h3>'+t('소속팀별 통산 기록','Career totals by club','Ziwerengero pa kalabu')+'</h3>'+
+      '<div class="dpp-table-wrap"><table class="dpp-table dpp-career-table"><thead><tr>'+headings.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'+
+      (seasons.some(s=>s.pending)?profileArchiveStatus():'')+
+      '<p class="dpp-note">'+note+disputed+'<br>'+t('+ 확인된 최소 출전·도움 수 · – 자료 미확인','+ Minimum known apps or assists · – Unknown','+ Zochepa zotsimikizika · – Sizikudziwika')+'</p>';
   }
   function getArchivedPlayerGoals(player, matches) {
     const norm = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -23685,22 +23781,31 @@
     histories.sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')));
     return { goals: histories.reduce((n,h) => n+h.goals,0), histories };
   }
-  function selectDesktopPlayerSeason(value, focus = false) {
-    const context = findProfilePlayer(desktopPlayerIdentifier);
-    if (!context || currentView !== 'player') return;
-    desktopPlayerSeason = value === '25/26' && canViewPreviousPlayerSeason(context.player) ? '25/26' : '26/27';
+  function loadPlayerCareer(context) {
+    if (archiveDataReady() || desktopPlayerArchiveStatus !== 'idle') return;
+    desktopPlayerArchiveStatus = 'loading';
     const request = ++desktopPlayerSeasonRequest;
-    desktopPlayerArchiveStatus = desktopPlayerSeason === '25/26' && !archiveDataReady() ? 'loading' : 'idle';
-    renderDesktopPlayerProfile();
-    if (focus) document.querySelector('#playerProfileView [data-dpp-season][aria-pressed="true"]')?.focus();
-    if (desktopPlayerArchiveStatus !== 'loading') return;
     loadArchiveData().then(ok => {
-      if (request !== desktopPlayerSeasonRequest || currentView !== 'player' || desktopPlayerIdentifier !== context.id || desktopPlayerSeason !== '25/26') return;
+      if (request !== desktopPlayerSeasonRequest || currentView !== 'player' || desktopPlayerIdentifier !== context.id) return;
       desktopPlayerArchiveStatus = ok ? 'idle' : 'error';
-      const focused = document.activeElement?.matches('[data-dpp-season]');
-      renderDesktopPlayerProfile();
-      if (focused) document.querySelector('#playerProfileView [data-dpp-season][aria-pressed="true"]')?.focus();
+      const root = document.getElementById('playerProfileView');
+      if (!root) return;
+      if (root.querySelector('[data-dpp-archive-pending]')) {
+        const focused = document.activeElement?.matches('[data-dpp-season]');
+        renderDesktopPlayerProfile();
+        if (focused) root.querySelector('[data-dpp-season][aria-pressed="true"]')?.focus({preventScroll:true});
+      } else {
+        // Updating just the totals keeps the live competition selector, focus and form in place.
+        const html = profileCareerTable(playerClubSeasons(context.player, getDesktopPlayerStats(context)));
+        root.querySelectorAll('[data-dpp-career]').forEach(el=>{el.innerHTML=html;});
+      }
     });
+  }
+  function selectDesktopPlayerSeason(value, focus = false) {
+    if (currentView !== 'player') return;
+    desktopPlayerSeason = value;
+    renderDesktopPlayerProfile();
+    if (focus) document.querySelector('#playerProfileView [data-dpp-season][aria-pressed="true"]')?.focus({preventScroll:true});
   }
   function playerScopeStats(context, scope, all = getDesktopPlayerStats(context, withFriendly(scope))) {
     const totals = all[scope];
@@ -24033,26 +24138,30 @@
     const { player:p, hasNumber, isFormer } = context;
     const t = (ko,en) => isKorean ? ko : en;
     const esc = escapeHtml;
-    const past = desktopPlayerSeason === '25/26' && canViewPreviousPlayerSeason(p);
-    const archiveMatches = past && archiveDataReady() ? ARCHIVE_2526.chizumuluMatches : null;
-    const archived = Array.isArray(archiveMatches) ? getArchivedPlayerGoals(p, archiveMatches) : null;
+    const liveStats = getDesktopPlayerStats(context, withFriendly(desktopPlayerScope));
+    const seasons = playerClubSeasons(p, liveStats);
+    const selected = seasons.find(s=>s.id===desktopPlayerSeason) || seasons[0];
+    desktopPlayerSeason = selected.id;
+    const past = selected !== seasons[0];
+    if (seasons.some(s=>s.pending)) loadPlayerCareer(context);
     const includeFriendlies = !past && withFriendly(desktopPlayerScope);
-    const stats = past ? {league:null, cup:null, fa:null, mmbelwa:null, friendly:null, otherCup:null, official:archived ? {goals:archived.goals} : null, total:null, histories:[]} : getDesktopPlayerStats(context, includeFriendlies);
+    const stats = past ? {...selected, official:selected.pending ? null : selected.official, histories:[]} : liveStats;
     const empty = '–';
     const val = (obj,k) => obj == null || (past && obj[k] == null) ? empty : String(obj[k] || 0);
-    const seasonSelector = canViewPreviousPlayerSeason(p)
-      ? '<div class="dpp-season-switch" role="group" aria-label="'+t('기록 시즌','Record season')+'">'+['26/27','25/26'].map(season=>'<button type="button" data-dpp-season="'+season+'" aria-pressed="'+String(season===(past?'25/26':'26/27'))+'">20'+season+'</button>').join('')+'</div>'
-      : '<span class="dpp-season-fixed">2026/27</span>';
+    const seasonSelector = profileSeasonSelector(seasons, selected);
     const selectedStats = past ? stats.official : playerScopeStats(context, desktopPlayerScope, stats);
     if (!past) stats.histories = selectedStats?.history || [];
-    const seasonTitle = past ? t('확인된 리그 득점','Recorded league goals') : scopeLabel(desktopPlayerScope);
-    const seasonHeader = '<div class="dpp-season-header"><span class="dpp-season-scope">'+esc(seasonTitle)+'</span>'+seasonSelector+'</div>'+
+    const seasonTitle = past ? (selected.parent ? clubText('원소속팀','Parent club','Kalabu ya makolo') : selected.affiliation ? clubText('소속 이력','Club history','Mbiri ya kalabu') : clubText('확인된 득점','Recorded goals','Magolo otsimikizika')) : scopeLabel(desktopPlayerScope);
+    const expanded = seasons.length > 2 || seasons.some(s=>s.club!==REPORT_TEAM_EN);
+    const seasonHeader = '<div class="dpp-season-header'+(expanded?' dpp-season-expanded':'')+'"><span class="dpp-season-scope">'+esc(seasonTitle)+'</span>'+seasonSelector+'</div>'+
       (!past ? '<div class="club-comp-filter" id="dppScope"></div>' : '');
-    const disputed = past && p.nameEn === 'Steve Phiri' && archived?.histories.some(h=>h.date==='2026-01-04');
-    const archiveNote = t('지난 시즌 리그 득점자 자료만 집계합니다. 출전·선발·도움 및 컵·친선 기록은 미확인(–)이며, 기록된 득점 수는 실제 전체 득점과 다를 수 있습니다.','Only recorded prior-season league scorers are counted. Appearances, starts, assists, cup and friendly stats are unknown (–); recorded goals may differ from the actual total.') +
-      (disputed ? (window.IS_CHICHEWA && !isKorean ? ' Pa 2026-01-04, kaundula wa timu akuti Steve Phiri koma NRFA imati Mark Phiri.' :
-        t(' 2026년 1월 4일 치하메전은 사이트에 스티브 피리, 북부협회에 마크 피리로 기록돼 득점자 확인이 필요합니다.', ' The 4 January 2026 goal against Chihame is disputed. The site lists Steve Phiri and the NRFA lists Mark Phiri.')) : '');
-    const archiveStatus = archived ? '' : '<p class="dpp-empty" role="status">'+(desktopPlayerArchiveStatus==='loading'?t('지난 시즌 기록 불러오는 중…','Loading previous season…'):t('지난 시즌 기록을 불러올 수 없어요.','Previous-season data unavailable.'))+(desktopPlayerArchiveStatus==='error'?' <button type="button" data-dpp-season-retry>'+t('다시 시도','Retry')+'</button>':'')+'</p>';
+    const archiveNote = (selected.affiliation
+      ? clubText('소속만 확인됐어요. 이 구단에서의 출전·득점 기록은 미확인입니다.','Club affiliation confirmed. Match statistics are unavailable.','Kalabu yokha yatsimikizika. Ziwerengero za masewero sizikudziwika.')
+      : clubText('득점자가 확인된 경기만 집계해요. 출전·선발·도움 등 미확인 기록은 –로 표시합니다.','Only documented goals are counted. Unknown stats are shown as –.','Magolo otsimikizika okha. – ndi zosadziwika.')) +
+      (selected.id==='chihame-2526' ? clubText(' Desire Ngozo 명의의 기록입니다.',' Recorded under Desire Ngozo.',' Analembedwa ngati Desire Ngozo.') : '') +
+      (selected.disputed ? clubText(' 2026년 1월 4일 치하메전은 사이트에 스티브 피리, 북부협회에 마크 피리로 기록돼 집계에서 제외했어요.', ' The disputed 4 January 2026 goal is excluded. The site lists Steve Phiri and the NRFA lists Mark Phiri.', ' Pa 2026-01-04, kaundula wa timu akuti Steve Phiri koma NRFA imati Mark Phiri.') : '');
+    const archiveStatus = selected.pending ? '<div data-dpp-archive-pending>'+profileArchiveStatus()+'</div>' : '';
+    const career = '<article class="dpp-card dpp-career" data-dpp-career>'+profileCareerTable(seasons)+'</article>';
     const special = isFormer ? (FORMER_STATUS_LABEL[p.status] || FORMER_STATUS_LABEL.released) : null;
     const move = (typeof squadMoveHistory !== 'undefined' ? squadMoveHistory : []).filter(e => e.nameEn === p.nameEn);
     const club = leagueData.find(team => team.nameEn === REPORT_TEAM_EN);
@@ -24070,17 +24179,19 @@
     if (desktopPlayerScope === 'official' || desktopPlayerScope === 'total') rows.push(['official',stats.official]);
     if (desktopPlayerScope === 'total') rows.push(['total',stats.total]);
     const header = labels => '<thead><tr>'+labels.map(l => '<th scope="col">'+esc(l)+'</th>').join('')+'</tr></thead>';
-    const records = past ? '<p class="dpp-card-meta">'+t('2025/26 시즌 · 확인된 리그 득점 기록','2025/26 season · recorded league goals')+'</p>'+archiveStatus+'<div class="dpp-table-wrap"><table class="dpp-table">'+header([t('대회','Competition'),t('출전','Apps'),t('선발','Starts'),t('득점','Goals'),t('도움','Assists')])+'<tbody><tr><th scope="row">'+t('리그','League')+'</th><td>–</td><td>–</td><td>'+val(stats.official,'goals')+'</td><td>–</td></tr><tr><th scope="row">'+t('컵','Cup')+'</th><td>–</td><td>–</td><td>–</td><td>–</td></tr></tbody></table></div><p class="dpp-note">'+archiveNote+'</p>' : '<p class="dpp-card-meta">'+t('2026/27 시즌 · 확인된 경기 기록 기준','2026/27 season · recorded match data')+'</p><div class="dpp-table-wrap"><table class="dpp-table">'+header([t('대회','Competition'),t('출전','Apps'),t('선발','Starts'),t('득점','Goals'),t('도움','Assists')])+'<tbody>'+rows.map(([id,r]) =>
+    const records = past ? '<p class="dpp-card-meta">'+esc(selected.short+' · '+selected.year+' · '+seasonTitle)+'</p>'+archiveStatus+'<div class="dpp-table-wrap"><table class="dpp-table">'+header([t('대회','Competition'),t('출전','Apps'),t('선발','Starts'),t('득점','Goals'),t('도움','Assists')])+'<tbody><tr><th scope="row">'+t('리그','League')+'</th><td>–</td><td>–</td><td>'+val(stats.league,'goals')+'</td><td>–</td></tr><tr><th scope="row">'+t('컵','Cup')+'</th><td>–</td><td>–</td><td>'+val(stats.cup,'goals')+'</td><td>–</td></tr></tbody></table></div><p class="dpp-note">'+archiveNote+'</p>' : '<p class="dpp-card-meta">'+t('2026/27 시즌 · 확인된 경기 기록 기준','2026/27 season · recorded match data')+'</p><div class="dpp-table-wrap"><table class="dpp-table">'+header([t('대회','Competition'),t('출전','Apps'),t('선발','Starts'),t('득점','Goals'),t('도움','Assists')])+'<tbody>'+rows.map(([id,r]) =>
       '<tr class="'+(id==='official'||id==='total'?'dpp-total':'')+'"><th scope="row">'+esc(desktopPlayerCompetition(id))+'</th><td>'+val(r,'appearances')+'</td><td>'+val(r,'starts')+'</td><td>'+val(r,'goals')+'</td><td>'+(id==='friendly'?empty:val(r,'assists'))+'</td></tr>').join('')+'</tbody></table></div><p class="dpp-note">'+(includeFriendlies?t('친선 도움·미확인 교체는 집계하지 않음. 전체 경기의 도움은 공식전만 반영해요.','Friendly assists and unconfirmed substitutions are excluded. Total assists include recorded official matches only.'):t('등록된 경기 기록 기준입니다.','Recorded official matches only.'))+'</p>';
     const matches = (limit) => {
       if (past) {
-        if (!archived) return archiveStatus;
-        const hs = archived.histories.slice(0,limit);
+        if (selected.pending) return archiveStatus;
+        const hs = selected.histories.slice(0,limit);
         if (!hs.length) return '<p class="dpp-empty">'+t('확인된 득점 기록이 없어요. 출전 여부는 알 수 없습니다.','No recorded goals. Appearances are unknown.')+'</p>';
         return '<div class="dpp-table-wrap"><table class="dpp-table dpp-history-table">'+header([t('일자','Date'),t('상대','Opponent'),t('결과','Result'),t('득점','Goals')])+'<tbody>'+hs.map(h=>{
-          const name=t(archiveKoName(h.opponentEn)||h.opponentEn,h.opponentEn);
+          const name=t(h.opponentKo||archiveKoName(h.opponentEn)||h.opponentEn,h.opponentEn);
           const result=t(h.result,h.result.replace('승','W').replace('무','D').replace('패','L'));
-          return '<tr><td>'+esc(h.date||empty)+'</td><td>'+esc(name)+'</td><td>'+esc(result)+'</td><td data-dpp-label="'+t('득점','Goals')+'">'+val(h,'goals')+'</td></tr>';
+          const competition = h.cup ? t('카스텔컵','Castel Cup') : t('리그','League');
+          const source = h.source ? '<a href="'+esc(profileReferences[h.source][0])+'" target="_blank" rel="noopener noreferrer">'+competition+' ↗</a>' : competition;
+          return '<tr><td><div class="dpp-match-date">'+esc(h.date||empty)+'</div><small>'+source+'</small></td><td>'+esc(name)+'</td><td>'+esc(result)+'</td><td data-dpp-label="'+t('득점','Goals')+'">'+val(h,'goals')+'</td></tr>';
         }).join('')+'</tbody></table></div><p class="dpp-note">'+t('득점자 확인 경기만 표시 · 전체 출전 목록이 아닙니다.','Named scoring matches only · not a complete appearance history.')+'</p>';
       }
       const hs = stats.histories.slice(0,limit);
@@ -24127,8 +24238,8 @@
       '<header class="dpp-hero"><div class="dpp-hero-number" aria-hidden="true">'+esc(hasNumber?String(p.number):'')+'</div><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc || 'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+esc(hasNumber?String(p.number):empty)+' <span>|</span> '+esc(p.position || empty)+'</div><h2 id="dpp-player-name">'+esc(p.nameEn || profileName)+'</h2>'+(isKorean&&p.nameKo?'<p class="dpp-korean-name">'+esc(p.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>'+esc(positionName)+'</span>'+(p.isCaptain?'<span>'+t('주장','Captain')+'</span>':'')+(p.isLoan?'<span>'+t('임대','On loan')+'</span>':'')+(p.isInjured?'<span>'+t('부상','Injured')+'</span>':'')+(special?'<span>'+esc(t(special.ko,special.en))+'</span>':'')+(p.nationalBadge?'<span>'+esc(t(p.nationalBadge.labelKo,p.nationalBadge.labelEn))+'</span>':'')+'</div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img id="dpp-player-photo" alt="'+esc(profileName)+'" hidden></div></header>'+
       '<section class="dpp-season-card">'+seasonHeader+'<div class="dpp-stat-strip" aria-label="'+esc(seasonTitle)+'">'+[[t('출전','Apps'),'appearances'],[t('선발','Starts'),'starts'],[t('득점','Goals'),'goals'],[t('도움','Assists'),'assists']].map(([label,key])=>'<div><span>'+label+'</span><strong>'+(!past && desktopPlayerScope === 'friendly' && key === 'assists' ? empty : val(selectedStats,key))+'</strong></div>').join('')+'</div></section>'+
       '<div class="dpp-tabs" role="tablist" aria-label="'+t('선수 정보','Player information')+'">'+desktopPlayerTabs.map(key=>'<button id="dpp-tab-'+key+'" type="button" role="tab" data-dpp-tab="'+key+'" aria-controls="dpp-panel-'+key+'">'+labels[key]+'</button>').join('')+'</div>'+
-      panel('overview','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 기록','Competition stats'),records)+card(past?t('최근 득점 경기','Recent scoring matches'):t('최근 경기','Recent matches'),matches(5))+'</div><div class="dpp-column">'+card(t('선수 정보','Player information'),info)+card(t('관련 뉴스','Related news'),'<div data-dpp-news="3">'+desktopPlayerNewsHtml(context,3)+'</div>')+card(profileHistory.title,profileHistory.html)+'</div></div>')+
-      panel('season','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 시즌 기록','Season stats by competition'),records)+(past?card(t('득점 경기','Scoring matches'),matches(12)):card(t('최근 출전 흐름','Recent form'),formHtml))+(impactHtml?card(t('선발·결장 때 팀 성적','League team results'),impactHtml):'')+'</div><div class="dpp-column">'+card(seasonTitle,officialMetrics)+(assistHtml?card(t('리그 도움 기록','League assist connections'),assistHtml):'')+'</div></div>')+
+      panel('overview','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 기록','Competition stats'),records)+card(past?t('최근 득점 경기','Recent scoring matches'):t('최근 경기','Recent matches'),matches(5))+'</div><div class="dpp-column">'+card(t('선수 정보','Player information'),info)+card(t('관련 뉴스','Related news'),'<div data-dpp-news="3">'+desktopPlayerNewsHtml(context,3)+'</div>')+card(profileHistory.title,profileHistory.html)+'</div></div>'+career)+
+      panel('season',past ? '<div class="dpp-grid">'+card(t('대회별 시즌 기록','Season stats by competition'),records)+card(t('득점 경기','Scoring matches'),matches(Infinity))+'</div>'+career : '<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 시즌 기록','Season stats by competition'),records)+card(t('최근 출전 흐름','Recent form'),formHtml)+(impactHtml?card(t('선발·결장 때 팀 성적','League team results'),impactHtml):'')+'</div><div class="dpp-column">'+card(seasonTitle,officialMetrics)+(assistHtml?card(t('리그 도움 기록','League assist connections'),assistHtml):'')+'</div></div>')+
       panel('history',card(past?t('경기별 득점 기록','Scoring match history'):t('경기별 출전 기록','Match history'),matches(Infinity)))+
       panel('news',card(t('관련 뉴스','Related news'),'<div data-dpp-news="40">'+desktopPlayerNewsHtml(context,40)+'</div>'));
     root.querySelector('[data-dpp-back]').onclick=backFromDesktopPlayer;
@@ -24141,7 +24252,11 @@
       window.UTDRecords?.milestonePanel?.(root.querySelector('.dpp-season-card'),context,desktopPlayerScope,selectedStats);
     }
     root.querySelectorAll('[data-dpp-season]').forEach(button => {button.onclick = () => {if (button.getAttribute('aria-pressed') !== 'true') selectDesktopPlayerSeason(button.dataset.dppSeason, true);};});
-    root.querySelectorAll('[data-dpp-season-retry]').forEach(button => {button.onclick=()=>selectDesktopPlayerSeason('25/26',true);});
+    root.onclick = event => {
+      if (!event.target.closest('[data-dpp-season-retry]')) return;
+      desktopPlayerArchiveStatus = 'idle';
+      selectDesktopPlayerSeason(desktopPlayerSeason, true);
+    };
     const shareButton = root.querySelector('[data-dpp-share]');
     shareButton.onclick = async () => {
       const url = new URL(location.href);

@@ -421,7 +421,7 @@
   if(mount&&currentView==='player'){
    const context=findProfilePlayer(desktopPlayerIdentifier),p=context?.player;
    followControl(mount,p&&rosterKey(p),'player',true);
-   if(desktopPlayerSeason!=='25/26')window.UTDRecords?.profile($('playerProfileView').querySelector('.dpp-season-card'),context?.id);
+   if(desktopPlayerSeason==='26/27')window.UTDRecords?.profile($('playerProfileView').querySelector('.dpp-season-card'),context?.id);
   }
   const s=topScorersData.find(p=>p.key===currentPlayerModalKey);
   followControl($('utdFanScorer'),s&&scorerKey(s),'player');

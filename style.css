@@ -23928,6 +23928,32 @@ a.ti-next-match-compare-btn { display: flex; align-items: center; justify-conten
  #playerProfileView .dpp-season-scope{font-size:12px}
 }
 
+/* Club and season choices stay inside the player record card. */
+#playerProfileView .dpp-season-switch{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+#playerProfileView .dpp-season-expanded .dpp-season-switch button{min-width:0;min-height:44px;white-space:normal;line-height:1.3}
+#playerProfileView .dpp-season-expanded .dpp-season-switch{width:min(68%,420px)}
+#playerProfileView .dpp-club-label{display:flex;align-items:center;gap:5px;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+#playerProfileView .dpp-club-label img{width:18px;height:18px;object-fit:contain;flex:none}
+#playerProfileView .dpp-with-clubs .dpp-club-label{justify-content:center;margin-bottom:3px}
+#playerProfileView .dpp-with-clubs button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+#playerProfileView .dpp-with-clubs button>span:last-child{font-size:12px;font-variant-numeric:tabular-nums}
+#playerProfileView .dpp-grid+.dpp-career{margin-top:16px}
+#playerProfileView .dpp-career-table{table-layout:fixed;white-space:normal}
+#playerProfileView .dpp-career-table th:first-child{width:33%}
+#playerProfileView .dpp-career-table th{word-break:keep-all;overflow-wrap:anywhere}
+#playerProfileView .dpp-career-table small{display:block;font-size:12px;font-weight:500;margin-top:4px;line-height:1.45;color:var(--color-text-muted)}
+#playerProfileView .dpp-career-table strong,#playerProfileView .dpp-history-table small a{color:var(--color-brand-text)}
+@media(max-width:720px){
+ #playerProfileView .dpp-season-expanded{flex-direction:column;align-items:stretch}
+ #playerProfileView .dpp-season-expanded .dpp-season-switch{width:100%;box-sizing:border-box}
+ #playerProfileView .dpp-season-expanded .dpp-season-switch button{padding:5px 2px}
+ #playerProfileView .dpp-grid+.dpp-career{margin-top:12px}
+ #playerProfileView .dpp-career-table:not(.dpp-history-table) th,#playerProfileView .dpp-career-table:not(.dpp-history-table) td{padding:9px 2px}
+ #playerProfileView .dpp-career-table small{font-size:11px}
+ #playerProfileView .dpp-club-label{font-size:12px;gap:3px}
+ #playerProfileView .dpp-club-label img{width:16px;height:16px}
+}
+
 /* Match center 2: one competition/score/venue header, independent of the active tab.
    Approved scope: match center only, including mobile league, cup and friendly. */
 #matchCenterView .match-center-identity { padding: 12px clamp(10px,2vw,20px); }
