@@ -20,5 +20,27 @@
       "week": 21,
       "postponed": false
     }
+  },
+  {
+    "id": "954",
+    "published": "2027-01-02T04:13:26.000Z",
+    "digest": "d889d5c9b1b665b22f9d287101a51b3c4694c0777042df47758b6715855a1a4e",
+    "fixtureId": "utd-2026.lube-masters-fc.chihame-all-stars-fc",
+    "kind": "matchday_omission",
+    "status": "applied",
+    "before": {
+      "date": "2027-01-02",
+      "time": "14:30",
+      "venue": "Chibavi Ground",
+      "week": 21,
+      "postponed": false
+    },
+    "after": {
+      "date": "2027-01-02",
+      "time": "14:30",
+      "venue": "Chibavi Ground",
+      "week": 21,
+      "postponed": true
+    }
   }
 ]

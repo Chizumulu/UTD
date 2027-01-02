@@ -1913,7 +1913,7 @@ const scheduledRounds = {
   // NRFA Week 21 공지. 1/3·1/5는 요일에 따라 2027년 적용. 시간은 기존 임시값.
   round22: [
     { fixtureId: "utd-2026.ekwendeni-fc.mafu-stars-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2027-01-02", kickoffTime: "14:30", movedFromWeek: 23, changed: true },
-    { fixtureId: "utd-2026.lube-masters-fc.chihame-all-stars-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2027-01-02", kickoffTime: "14:30", movedFromWeek: 21, changed: true },
+    { fixtureId: "utd-2026.lube-masters-fc.chihame-all-stars-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2027-01-02", kickoffTime: "14:30", movedFromWeek: 21, changed: true, postponed: true },
     { fixtureId: "utd-2026.luviri-fc.chilumba-barracks-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2027-01-02", kickoffTime: "14:30", movedFromWeek: 21, changed: true },
     { fixtureId: "utd-2026.m-mbelwa-warriors-fc.chibavi-real-stars-fc", homeKo: "음벨와 워리어스 FC", homeEn: "M'mbelwa Warriors FC", awayKo: "치바비 리얼 스타즈 FC", awayEn: "Chibavi Real Stars FC", kickoffDate: "2027-01-03", kickoffTime: "14:30", movedFromWeek: 23, changed: true },
     { fixtureId: "utd-2026.jenda-united-fc.vision-s-academy", homeKo: "젠다 유나이티드 FC", homeEn: "Jenda United FC", awayKo: "비전 S 아카데미", awayEn: "Vision S Academy", kickoffDate: "2027-01-06", kickoffTime: "14:30", movedFromWeek: 21, changed: true },
