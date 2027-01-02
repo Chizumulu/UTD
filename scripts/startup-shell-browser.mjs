@@ -586,11 +586,13 @@ try{
       fa['info'+lang][3][1][4]=rule;
      }
     }
-    // The 10k -> 30k model migration changes the sampler and visit-specific
-    // walkover priors. Freeze match data against the base as usual, but check
-    // the entire new forecast against the independent, unbundled source run.
+    // Only the two model migrations may change the seeded forecast. Keep
+    // standings, results, cups and the complete shipped forecast under test.
     const runs=page=>page.evaluate(()=>LEAGUE_SIMULATION_ITERATIONS);
-    if(await runs(a.p)===10000 && await runs(b.p)===30000){
+    const priorSize=page=>page.evaluate(()=>typeof LEAGUE_PRIOR_2526==='undefined'?null:LEAGUE_PRIOR_2526.matches);
+    const priorMigration=await runs(a.p)===30000 && await runs(b.p)===30000 &&
+     await priorSize(a.p)===null && await priorSize(b.p)===229;
+    if((await runs(a.p)===10000 && await runs(b.p)===30000) || priorMigration){
      const reference=await browser.newPage();
      try{
       await reference.addScriptTag({content:readFileSync(new URL('../data.js',import.meta.url),'utf8')});
@@ -607,6 +609,22 @@ try{
       for(const team of forecast.results){
        assert.ok(crests.has(team.nameEn));
        team.logoSrc=crests.get(team.nameEn);
+      }
+      if(priorMigration){
+       // In the isolated source page only, rerun with the prior disabled.
+       // Every field of the old projection must then match the baseline.
+       assert.equal(await priorSize(reference),229);
+       const control=await reference.evaluate(()=>{
+        const original=leagueStrengthsForFixtures;
+        try{
+         leagueStrengthsForFixtures=current=>()=>current;
+         return runMonteCarloSimulation(50,null,1229);
+        }finally{leagueStrengthsForFixtures=original;}
+       });
+       for(const team of control.results)team.logoSrc=crests.get(team.nameEn);
+       assert.deepEqual(control,expected.forecast,'non-prior change to the original forecast');
+       assert.notDeepEqual(forecast,control,'25/26 prior had no effect');
+       console.log('25/26 migration PASS: all baseline forecast fields reproduced without the prior');
       }
       assert.ok(Math.abs(forecast.results.reduce((s,t)=>s+t.promotePct,0)-100)<1e-8);
       expected.forecast=forecast;
