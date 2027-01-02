@@ -9090,9 +9090,9 @@
   }
 
   function renderNextMatchStrip() {
-    window.scheduleCuHomeRefresh?.();
     nmpDetachCard();
     try { renderNextMatchStripInner(); } finally { nmpPlaceCard(); }
+    window.scheduleCuHomeRefresh?.();
     try { renderCupHeroPanel(); } catch (e) { console.warn('cup hero panel', e); }
     try { nmcPlaceLiveBar(); } catch (e) {}
     try { renderPromoRaceStrip(); } catch (e) {}

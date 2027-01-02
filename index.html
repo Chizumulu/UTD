@@ -2194,6 +2194,7 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
 }
 </style>
 <link rel="stylesheet" href="home-2027.css?v=1">
+<script defer src="home-2027.js?v=1"></script>
 </head>
 <body>
 <script>
@@ -4964,7 +4965,7 @@ document.addEventListener('DOMContentLoaded',function(){
   if(mini.getAttribute('role')!=='region')mini.setAttribute('role','region');
   const label=ko()?'리그 순위표 스크롤 영역':'Scrollable league standings';
   if(mini.getAttribute('aria-label')!==label)mini.setAttribute('aria-label',label);
-  if(on&&entering&&typeof renderCupHeroPanel==='function'&&!panel.querySelector('.nmc-pcwrap'))renderCupHeroPanel();
+  if(entering&&typeof renderCupHeroPanel==='function'&&on&&!panel.querySelector('.nmc-pcwrap'))renderCupHeroPanel();
   copyCups();syncNews();requestSize();
  }
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
@@ -4988,6 +4989,5 @@ document.addEventListener('DOMContentLoaded',function(){
   document.write('<script src="lang-ny.js?v=010"><\/script>');
   document.write('<script src="a11y.js?v=' + window.ASSET_VERSIONS.a11y + '"><\/script>');
 </script>
-<script src="home-2027.js?v=1"></script>
 </body>
 </html>
