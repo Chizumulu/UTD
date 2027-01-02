@@ -10,6 +10,27 @@ const rawText = item => typeof item?.latestObservation?.text === 'string'
 const list = a => Array.isArray(a) ? a : [];
 const changes = s => list(s?.facts).filter(f => f?.type === 'notice' && f.data?.notice_type === 'schedule_change');
 
+// A list is positive evidence for its entries. It isn't an explicit change.
+export function isMatchday(item) {
+  const raw = rawText(item);
+  return item?.source === 'whatsapp' && /^#?match\s*day\b/i.test(raw) &&
+    (leagueTag.test(raw) || item.structured?.competition?.code === league);
+}
+
+export const catDate = ms => new Date(ms + 2*3600000).toISOString().slice(0,10);
+export function leagueRows(item) {
+  const s = item?.structured;
+  if (item?.source !== 'whatsapp' || s?.competition?.code !== league || s.competition.conflict ||
+      foreign.test(s.competition.name) || foreign.test(rawText(item))) return [];
+  return list(s.matches).filter(m => m?.competitionCode === league && !m.competitionConflict &&
+    !foreign.test(m.competition) && !m.forfeit && !m.cancelled && !m.canceled && !m.pso);
+}
+
+export function playedRows(item) {
+  return leagueRows(item).filter(m => ['live','half_time','full_time'].includes(m.status) &&
+    [m.homeScore,m.awayScore].every(v => Number.isInteger(v) && v >= 0));
+}
+
 export function isFixtureNotice(item) {
   const raw = rawText(item), s = item?.structured;
   if (s?.competition?.code !== league && !leagueTag.test(raw)) return false;
@@ -23,11 +44,12 @@ export function normalizeTeam(name) {
     .replace(/[^a-z0-9]+/g,' ').trim().replace(/ fc$/, '').replace(/\butd\b/g,'united');
   return aliases.get(key) ?? key;
 }
+export const pairKey = (a,b) => JSON.stringify([normalizeTeam(a),normalizeTeam(b)]);
 
 const months = 'january february march april may june july august september october november december'.split(' ');
 const days = 'sunday monday tuesday wednesday thursday friday saturday'.split(' ');
 const clean = v => String(v ?? '').trim().replace(/\s+/g,' ');
-function date(v) {
+export function date(v) {
   const s = clean(v).toLowerCase();
   const iso = s.match(/^(20\d\d)-(\d\d)-(\d\d)$/);
   const dmy = s.match(/^(?:([a-z]{3,9})[,\s-]+)?(\d{1,2})(?:st|nd|rd|th)?[\s/-]+([a-z]{3,9}|\d{1,2})[,\s/-]+(20\d\d)$/);
@@ -39,7 +61,7 @@ function date(v) {
   if (d.getUTCMonth() !== month-1 || d.getUTCDate() !== day || (dmy?.[1] && ![dow,dow.slice(0,3)].includes(dmy[1]))) return;
   return d.toISOString().slice(0,10);
 }
-function time(v) {
+export function time(v) {
   const m = clean(v).toLowerCase().match(/^(\d{1,2}):([0-5]\d)\s*(am|pm)?(?:\s*cat)?$/);
   if (!m || (m[3] ? +m[1]<1 || +m[1]>12 : +m[1]>23)) return;
   return String(m[3] ? +m[1]%12 + (m[3]==='pm' ? 12 : 0) : +m[1]).padStart(2,'0') + ':' + m[2];
