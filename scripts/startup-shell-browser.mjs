@@ -30,7 +30,7 @@ const safe=async(base,profile)=>{
   localStorage.setItem('nrfa-theme',theme);
   localStorage.setItem('nrfa-disclaimer-hide-until',String(Number.MAX_SAFE_INTEGER));
   localStorage.setItem('nrfa-news-popup-chizumulu-mafu-1127-hide-until',String(Number.MAX_SAFE_INTEGER));
-  localStorage.setItem('nrfa-chiteko-news-hidden-until-v1',String(Number.MAX_SAFE_INTEGER));
+  localStorage.setItem('nrfa-chiteko-news-hidden-until-v1',String(Date.now()+86400000));
   localStorage.setItem('nrfa-matchday-popup-hide-date','2026-12-18');
   localStorage.setItem('nyPromptDismissedAt',String(Date.now()));
  },theme);
@@ -298,7 +298,7 @@ async function comparePreview(a,b,profile){
 // Record first-visit shifts separately from the snoozed, settled shell checks.
 // Keep both JS gates deterministic so even a fast local server paints each phase.
 function checkHomeGrid(boxes){
- const main=boxes['#mainContent'],poster=boxes['#cuHomePoster'],schedule=boxes['#cuHomeSchedule'],strip=boxes['#nextMatchStrip'];
+ const main=boxes['#mainContent'],poster=boxes['#cuHomePoster'],schedule=boxes['#cuHomeSchedule'],strip=boxes['#cuHomeResult']||boxes['#nextMatchStrip'];
  const rank=boxes['#mainMiniRankWrap'],news=boxes['.utd-desktop-news'],leaders=boxes['#cuHomeLeaders'];
  const near=(a,b)=>assert.ok(Math.abs(a-b)<=1,a+' vs '+b+'px');
  for(const box of [poster,schedule,strip,rank,news,leaders])assert.ok(box?.[2]>0 && box[3]>0,JSON.stringify(boxes));
@@ -344,7 +344,7 @@ async function entryTrace(base,side,width,height){
    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
    const data=await p.evaluate(()=>{
     const boxes={};
-    for(const sel of ['.app-shell','#mainContent','#nmHero','#nextMatchStrip','#nmCupPanel','#nextMatchPreviewCard','#leagueLiveTicker','#pendingLeagueResults','#rankView','#cuHomePoster','#cuHomeSchedule','#cuHomeLeaders','#mainMiniRankWrap','.utd-desktop-news','#rankView>.content-row','#mainMiniTable','.my-team','#desktopHomeCups']){
+    for(const sel of ['.app-shell','#mainContent','#nmHero','#nextMatchStrip','#cuHomeResult','#nmCupPanel','#nextMatchPreviewCard','#leagueLiveTicker','#pendingLeagueResults','#rankView','#cuHomePoster','#cuHomeSchedule','#cuHomeLeaders','#mainMiniRankWrap','.utd-desktop-news','#rankView>.content-row','#mainMiniTable','.my-team','#desktopHomeCups']){
      const el=document.querySelector(sel);if(!el)continue;
      const b=el.getBoundingClientRect();
      if(b.width)boxes[sel]=[b.x,b.y,b.width,b.height].map(Math.round);
@@ -639,7 +639,21 @@ try{
     articles:[...document.querySelectorAll('#desktopHomeNewsItems a')].map(a=>a.getAttribute('href')),
     match:[...document.querySelectorAll('#nextMatchStrip > .nmh-top > .nmh-team')].map(t=>[t.textContent.trim(),t.querySelector('img')?.getAttribute('src')])
    }));
-   assert.deepEqual(await homeInfo(b.p),await homeInfo(a.p),'standings, article links or fixture changed');
+   const reference=await homeInfo(a.p),current=await homeInfo(b.p);
+   assert.deepEqual(current.standings,reference.standings,'standings changed');
+   assert.deepEqual(current.match,reference.match,'fixture changed');
+   // Four fixed news links are shared by desktop and mobile. The older
+   // desktop selects 3–5 by height and the older mobile has no list.
+   const links=current.articles;
+   const overlap=Math.min(reference.articles.length,4);
+   assert.deepEqual(links.slice(0,overlap),reference.articles.slice(0,overlap),'article destinations changed');
+   assert.equal(new Set(links).size,links.length);
+   const allowed=await b.p.evaluate(()=>{
+    const f=readChitekoFeed();
+    return !f||f.preview?[]:[...f.articles,...f.archive].filter(a=>Date.parse(a.firstPublishedAt)<=Date.now()).map(a=>'#/news/article/'+encodeURIComponent(a.id));
+   });
+   assert.ok(links.every(href=>allowed.includes(href)),'unpublished article link');
+   if(allowed.length>=10)assert.equal(links.length,4,'expected four supporting stories');
    if(width<1200)assert.equal(await b.p.locator('#cuHomeSchedule').isVisible(),false);
    await checkPromotionStrip(profile,a.p,b.p);
    if(name==='mobile-ko'){
