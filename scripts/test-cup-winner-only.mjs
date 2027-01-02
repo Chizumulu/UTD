@@ -279,7 +279,7 @@ console.log('Cup display-only localization, time defaults, confirmed values and 
 for (const isKorean of [true, false]) {
  const {label, records} = vm.runInNewContext(
   appSlice('  function mmbelwaRankIndex(', '  function mmbelwaRankText(') +
-  appSlice('  function cupBracketTeamTiers(', '  function setCupTab(') +
+  appSlice('  function cupEntrantIndex(', '  let cupRegionalView =') +
   appSlice('  function chitekoConfirmedCupSide(', '  function classifyChitekoCupMatches(') +
   appSlice('  function nmsCupRankText(', '  function nmsRankTypographyHtml(') + '\n({label:nmsCupRankText,records:faLeagueRecords()})',
   { isKorean, getCups, mmbelwaLeagueRanks: () => new Map() });
@@ -307,6 +307,7 @@ for(const ko of [true,false]){
   appSlice('  function cupMyVenueType(', '  function upcomingHaInfo(')+
   appSlice('  function chitekoConfirmedCupSide(', '  function classifyChitekoCupMatches(')+
   appSlice('  function cupRegionalQualifierName(', '  function cupKstLabel(')+
+  appSlice('  function cupEntrantIndex(', '  let cupRegionalView =')+
   appSlice('  function cupBracketTeamTiers(', '  function setCupTab(')+
   appSlice('  function faClubBase(', '  function cupClubRecord(')+
   appSlice('  function cupBracketScore(', '  function cupBracketTeamHtml(')+

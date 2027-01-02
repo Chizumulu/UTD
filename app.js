@@ -1077,6 +1077,72 @@
       if(n.textContent!==text)n.textContent=text;
     });
   }
+  // Shared by the home banner and the deferred cup view. Keep both lookups in the main bundle.
+  function cupEntrantIndex(c, divisionTwo = c.divisionTwo) {
+    const tiers = new Map();
+    const add = (teams, tier, titleKo, titleEn) => {
+      const district = !tier;
+      for (const team of teams || []) {
+        if (team.en && (!tiers.has(team.en) || (tiers.get(team.en).district && !district))) {
+          tiers.set(team.en, { titleKo, titleEn, district, tier: Number(tier) || null, rank: team.rank ?? team.clusterRank });
+        }
+      }
+    };
+    add(c.bracket?.[0]?.entrants, 1, '슈퍼 리그 오브 말라위', 'Super League of Malawi');
+    add(divisionTwo, 2, '내셔널 디비전 리그', 'National Division League');
+    for (const region of c.regionalQualifiers || []) {
+      for (const group of region.groups || []) {
+        const tier = group.labelKo?.match(/^(\d+)부\s*·/)?.[1];
+        if (tier || group.labelKo?.startsWith('디스트릭트 컵')) {
+          add(group.teams, tier, group.labelKo, group.labelEn);
+        }
+      }
+    }
+    for (const t of c.confirmedQualifiers || []) {
+      if (t.district) add([t], null, '지구 리그', 'District league');
+      else if (t.tier) add([t], t.tier, t.tier + '부', 'Tier ' + t.tier);
+    }
+    return tiers;
+  }
+
+  // FA Cup. League snapshot: rank, W/D/L, GF/GA, form, date, source.
+  function faLeagueRecords() {
+    return {
+      'Nyasa Big Bullets FC': [1,15,8,1,35,12,"WDWWD","12.28","EveryLeague"],
+      'Silver Strikers FC': [2,13,8,3,36,17,"WDWWD","12.28","EveryLeague"],
+      'Mighty Wanderers FC': [3,12,7,5,38,18,"LDLWL","12.28","EveryLeague"],
+      'Blue Eagles FC': [4,13,3,8,35,27,"LLWDW","12.28","EveryLeague"],
+      'Ekhaya FC': [5,9,9,6,25,19,"DWWWD","12.28","EveryLeague"],
+      'Mitundu Baptist FC': [6,7,11,6,21,22,"WDDLD","12.28","EveryLeague"],
+      'Chitipa United FC': [7,8,7,9,15,24,"WDDLD","12.28","EveryLeague"],
+      'Masters FC': [8,8,6,10,27,29,"LLDLW","12.28","EveryLeague"],
+      'CIVO United FC': [9,8,6,10,16,19,"DDLWW","12.28","EveryLeague"],
+      'Red Lions FC': [10,7,8,9,19,21,"WWDLL","12.28","EveryLeague"],
+      'Moyale Barracks FC': [11,6,9,9,25,30,"LDDLL","12.28","EveryLeague"],
+      'MAFCO FC': [12,7,6,11,22,30,"WDWDW","12.28","EveryLeague"],
+      'Creck SC': [13,6,7,11,20,25,"LWDWD","12.28","EveryLeague"],
+      'Dedza Dynamos FC': [14,5,9,10,18,30,"LLLDW","12.28","EveryLeague"],
+      'Kamuzu Barracks FC': [15,5,6,13,21,32,"DWLLL","12.28","EveryLeague"],
+      'Karonga United FC': [16,4,8,12,20,38,"DLLDL","12.28","EveryLeague"],
+      'Songwe Border United FC': [1,12,2,4,29,16,"DLWWL","12.28","EveryLeague"],
+      'Extreme FC': [2,10,4,4,26,18,"DLWDW","12.28","EveryLeague"],
+      'Mzuzu City Hammers FC': [3,9,6,3,24,14,"DDWDW","12.28","EveryLeague"],
+      'FOMO FC': [4,8,7,3,22,12,"WWDWW","12.28","EveryLeague"],
+      'Chilobwe United FC': [5,7,4,7,25,20,"LWLLW","12.28","EveryLeague"],
+      'Embangweni United FC': [6,7,4,6,20,22,"WLDLD","12.28","EveryLeague"],
+      'Ntaja United FC': [7,6,6,6,18,19,"WDWDL","12.28","EveryLeague"],
+      'Liberty FC': [3,16,3,5,49,21,"WWWWW","12.28","EveryLeague"],
+      'FC Thondwe': [6,11,6,7,37,30,"LLWLW","12.28","EveryLeague"],
+      'Chizumulu United FC': [3,10,4,5,31,10,"DLWWL","12.28","EveryLeague"],
+      'Chimbiya Stars': [1,10,5,0,26,7,null,"11.03","Wa Mpira"],
+      'Rutrand FC': [1,14,2,3,38,20,null,"11.23","Malawi24 + Malawi Voice *"],
+      'Toleza Farm FC': [8,7,4,8,22,24,"LWDWL","12.29","Chanco Radio"],
+      'Salima Sparrows FC': [1,9,0,2,null,null,null,"10.26","Wa Mpira"],
+      'Ntaja Rangers': [3,10,4,6,32,20,"WWDWD","12.29","Chanco Radio"],
+      'Namikango Mission': [4,8,4,8,31,35,"LLLLW","12.30","Chanco Radio"]
+    };
+  }
+
   let cupRegionalView = 'bracket'; // 지역 플레이오프 보기 방식: 'bracket'(대진표로 보기) | 'table'(표로 보기)
   // Follow the site's sidebar breakpoint. Only reset the disclosure when crossing it.
   const faSeedDesktop = window.matchMedia?.('(min-width: 881px)');
@@ -1143,74 +1209,15 @@
     return c.divisionTwo?.length ? c.divisionTwo : (c.id === 'faCup2627' ? CUP_FA_DIV2_FALLBACK : []);
   }
 
-  // Shared by the home banner and the deferred cup view. Keep both lookups in the main bundle.
-  function cupBracketTeamTiers(c, divisionTwo = c.divisionTwo) {
+  function cupBracketTeamTiers(c) {
+    const entries = cupEntrantIndex(c, cupDivisionTwoTeams(c));
     const tiers = new Map();
-    const add = (teams, tier, titleKo, titleEn) => {
-      const district = !tier;
+    for (const [name, {tier, district, titleKo, titleEn}] of entries) {
       const label = isKorean ? (district ? '지역컵' : `${tier}부`) : (district ? 'Dist.' : `T${tier}`);
-      const title = isKorean ? titleKo : titleEn;
-      for (const team of teams || []) {
-        if (team.en && (!tiers.has(team.en) || (tiers.get(team.en).district && !district))) {
-          tiers.set(team.en, { label, title, district, tier: Number(tier) || null, rank: team.rank ?? team.clusterRank });
-        }
-      }
-    };
-    add(c.bracket?.[0]?.entrants, 1, '슈퍼 리그 오브 말라위', 'Super League of Malawi');
-    add(divisionTwo, 2, '내셔널 디비전 리그', 'National Division League');
-    for (const region of c.regionalQualifiers || []) {
-      for (const group of region.groups || []) {
-        const tier = group.labelKo?.match(/^(\d+)부\s*·/)?.[1];
-        if (tier || group.labelKo?.startsWith('디스트릭트 컵')) {
-          add(group.teams, tier, group.labelKo, group.labelEn);
-        }
-      }
-    }
-    for (const t of c.confirmedQualifiers || []) {
-      if (t.district) add([t], null, '지구 리그', 'District league');
-      else if (t.tier) add([t], t.tier, t.tier + '부', 'Tier ' + t.tier);
+      tiers.set(name, {label, title: isKorean ? titleKo : titleEn, district, tier});
     }
     return tiers;
   }
-
-  // FA Cup. League snapshot: rank, W/D/L, GF/GA, form, date, source.
-  function faLeagueRecords() {
-    return {
-      'Nyasa Big Bullets FC': [1,15,8,1,35,12,"WDWWD","12.28","EveryLeague"],
-      'Silver Strikers FC': [2,13,8,3,36,17,"WDWWD","12.28","EveryLeague"],
-      'Mighty Wanderers FC': [3,12,7,5,38,18,"LDLWL","12.28","EveryLeague"],
-      'Blue Eagles FC': [4,13,3,8,35,27,"LLWDW","12.28","EveryLeague"],
-      'Ekhaya FC': [5,9,9,6,25,19,"DWWWD","12.28","EveryLeague"],
-      'Mitundu Baptist FC': [6,7,11,6,21,22,"WDDLD","12.28","EveryLeague"],
-      'Chitipa United FC': [7,8,7,9,15,24,"WDDLD","12.28","EveryLeague"],
-      'Masters FC': [8,8,6,10,27,29,"LLDLW","12.28","EveryLeague"],
-      'CIVO United FC': [9,8,6,10,16,19,"DDLWW","12.28","EveryLeague"],
-      'Red Lions FC': [10,7,8,9,19,21,"WWDLL","12.28","EveryLeague"],
-      'Moyale Barracks FC': [11,6,9,9,25,30,"LDDLL","12.28","EveryLeague"],
-      'MAFCO FC': [12,7,6,11,22,30,"WDWDW","12.28","EveryLeague"],
-      'Creck SC': [13,6,7,11,20,25,"LWDWD","12.28","EveryLeague"],
-      'Dedza Dynamos FC': [14,5,9,10,18,30,"LLLDW","12.28","EveryLeague"],
-      'Kamuzu Barracks FC': [15,5,6,13,21,32,"DWLLL","12.28","EveryLeague"],
-      'Karonga United FC': [16,4,8,12,20,38,"DLLDL","12.28","EveryLeague"],
-      'Songwe Border United FC': [1,12,2,4,29,16,"DLWWL","12.28","EveryLeague"],
-      'Extreme FC': [2,10,4,4,26,18,"DLWDW","12.28","EveryLeague"],
-      'Mzuzu City Hammers FC': [3,9,6,3,24,14,"DDWDW","12.28","EveryLeague"],
-      'FOMO FC': [4,8,7,3,22,12,"WWDWW","12.28","EveryLeague"],
-      'Chilobwe United FC': [5,7,4,7,25,20,"LWLLW","12.28","EveryLeague"],
-      'Embangweni United FC': [6,7,4,6,20,22,"WLDLD","12.28","EveryLeague"],
-      'Ntaja United FC': [7,6,6,6,18,19,"WDWDL","12.28","EveryLeague"],
-      'Liberty FC': [3,16,3,5,49,21,"WWWWW","12.28","EveryLeague"],
-      'FC Thondwe': [6,11,6,7,37,30,"LLWLW","12.28","EveryLeague"],
-      'Chizumulu United FC': [3,10,4,5,31,10,"DLWWL","12.28","EveryLeague"],
-      'Chimbiya Stars': [1,10,5,0,26,7,null,"11.03","Wa Mpira"],
-      'Rutrand FC': [1,14,2,3,38,20,null,"11.23","Malawi24 + Malawi Voice *"],
-      'Toleza Farm FC': [8,7,4,8,22,24,"LWDWL","12.29","Chanco Radio"],
-      'Salima Sparrows FC': [1,9,0,2,null,null,null,"10.26","Wa Mpira"],
-      'Ntaja Rangers': [3,10,4,6,32,20,"WWDWD","12.29","Chanco Radio"],
-      'Namikango Mission': [4,8,4,8,31,35,"LLLLW","12.30","Chanco Radio"]
-    };
-  }
-
   function setCupTab(id) {
     cupTab = id;
     document.querySelectorAll('#cupTabsWrap .cup-tab-btn').forEach(function (b) {
@@ -2655,7 +2662,7 @@
       });
       html += '</div>';
     }
-    const bracketTiers = cupBracketTeamTiers(c, cupDivisionTwoTeams(c));
+    const bracketTiers = cupBracketTeamTiers(c);
     const field = faNationalField(c, bracketTiers);
     const details = ko ? c.detailsKo : c.detailsEn;
     const statusHtml = '<span class="cup-status' + (c.status === 'live' ? ' is-live' : '') + '">' + (ko ? st[0] : st[1]) + '</span>';
@@ -5790,7 +5797,7 @@
       const entry = mmbelwaRankIndex(cup).get(name);
       return known(entry?.rank) ? format(entry.tier, entry.rank) : district;
     }
-    const entry = cupBracketTeamTiers(cup).get(name);
+    const entry = cupEntrantIndex(cup).get(name);
     if (entry?.district) return district;
     if (!entry?.tier) return '';
     const recent = cupId === 'faCup2627' ? faLeagueRecords()[name]?.[0] : null;
