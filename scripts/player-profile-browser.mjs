@@ -55,7 +55,10 @@ async function checkPlayerSeasons(p,width){
  const buttons=card.locator('[data-dpp-season]');
  const currentButton=card.locator('[data-dpp-season="26/27"]');
  const pastButton=card.locator('[data-dpp-season="25/26"]');
- assert.equal(await buttons.count(),2);
+ const career=p.locator('#dpp-panel-overview [data-dpp-career]');
+ const clubCells=club=>career.locator('[data-dpp-club="'+club+'"] td').allTextContents();
+ const early=card.locator('[data-dpp-season="2024"]');
+ assert.equal(await buttons.count(),3);
  assert.equal(await currentButton.getAttribute('aria-pressed'),'true');
  assert.equal(await pastButton.getAttribute('aria-pressed'),'false');
  const placement=await card.evaluate(el=>{const h=el.querySelector('.dpp-season-header').getBoundingClientRect(),s=el.querySelector('.dpp-stat-strip').getBoundingClientRect(),g=el.getBoundingClientRect();return {ordered:h.bottom<=s.top+1,inside:s.bottom<=g.bottom+1,noOverflow:el.scrollWidth<=el.clientWidth+1};});
@@ -75,6 +78,11 @@ async function checkPlayerSeasons(p,width){
  const g=await p.locator('#playerProfileView').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));
  assert.ok(g.scroll<=g.width+2,'historical player profile overflow '+width);
  await card.screenshot({path:join(output,'player-season-past-'+width+'.png'),animations:'disabled'});
+ assert.equal(expected,13);
+ await early.click();
+ assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),['–','–','4','–']);
+ assert.equal(await p.locator('#dpp-panel-history tbody tr').count(),1);
+ assert.equal((await clubCells('Chizumulu United FC'))[3],String(Number(current[2])+expected+4));
  await currentButton.click();
  assert.equal(await currentButton.getAttribute('aria-pressed'),'true');
  assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),current);
@@ -85,14 +93,29 @@ async function checkPlayerSeasons(p,width){
  assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),['–','–','0','–']);
  await open(10);
  for(const date of ['2024-05-17','2024-08-08']) assert.ok((await notes.innerText()).includes(date));
+ const deyaGoals=Number((await p.locator('.dpp-stat-strip strong').allTextContents())[2]);
+ await early.click();
+ assert.equal((await clubCells('Chizumulu United FC'))[3],String(deyaGoals+9));
+ assert.equal(await p.locator('#dpp-panel-history tbody tr').count(),2);
+ assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),['–','–','3','–']);
  await open(49);
  const banyaFacts=await facts.innerText();
  assert.match(banyaFacts,/Kumbukani Chibaka/);
  assert.match(banyaFacts,/2026-05-17/);
  assert.doesNotMatch(banyaFacts,/2022/);
  assert.match(await notes.innerText(),/2022/);
+ assert.equal(await career.locator('tbody tr').count(),3);
+ await card.locator('[data-dpp-season="sporting-2022"]').click();
+ assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),['–','–','–','–']);
+ await open(98);
+ const steveGoals=(await p.locator('.dpp-stat-strip strong').allTextContents())[2];
+ assert.equal((await clubCells('Chizumulu United FC'))[3],steveGoals);
+ assert.match(await career.innerText(),/2026년 1월 4일|4 Jan 2026/);
  await open('F9');
  assert.doesNotMatch(await facts.innerText(),/Chilobwe|칠롭웨|2026-09-27/);
+ assert.equal(await buttons.count(),0);
+ assert.equal(await card.locator('.dpp-season-fixed').textContent(),'2026/27');
+ assert.equal(await career.locator('tbody tr').count(),1);
  for(const id of [21,4,9]){
   await open(id);
   const date=id===21?'2026-12-05':'2026-09-27';
@@ -104,7 +127,33 @@ async function checkPlayerSeasons(p,width){
   assert.doesNotMatch(lines.join(' '),/영입일 미확인|Date unconfirmed/);
   const geometry=await p.locator('#playerProfileView').evaluate(el=>[el.scrollWidth,el.clientWidth]);
   assert.ok(geometry[0]<=geometry[1]+2,'history overflow #'+id+' at '+width);
-  assert.equal(await buttons.count(),0,'new arrival must not show past season');assert.equal(await card.locator('.dpp-season-fixed').textContent(),'2026/27');}
+  assert.equal(await pastButton.count(),0,'new arrival must not show a previous Chizumulu season');
+  assert.equal(await buttons.count(),2);
+  const other=card.locator('[data-dpp-season="'+(id===21?'chihame-2526':'parent-2627')+'"]');
+  const live=await p.locator('.dpp-stat-strip strong').allTextContents();
+  const club=id===21?'Chihame All Stars FC':'Chilobwe United FC';
+  assert.deepEqual(await clubCells(club),id===21?['–','8','1','9','–']:['–','–','–','–','–']);
+  const totals=await clubCells('Chizumulu United FC');
+  assert.equal(totals[3],live[2]);
+  assert.ok(await career.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.querySelector('.dpp-table-wrap').scrollWidth<=el.querySelector('.dpp-table-wrap').clientWidth+1),'career table overflow '+width);
+  await other.click();
+  assert.equal(await other.getAttribute('aria-pressed'),'true');
+  assert.equal(await p.locator('#playerProfileView #dppScope,#playerProfileView .ur-form').count(),0);
+  assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),['–','–',id===21?'9':'–','–']);
+  assert.deepEqual(await clubCells('Chizumulu United FC'),totals);
+  if(id===21){
+   const rows=p.locator('#dpp-panel-history tbody tr');
+   assert.equal(await rows.count(),9);
+   assert.equal(await rows.filter({hasText:'2026-01-04'}).count(),1);
+   assert.equal(await rows.filter({hasText:/브와브와|Bwabwa/}).count(),1);
+   await career.screenshot({path:join(output,'career-'+width+'.png'),animations:'disabled'});
+  }else{
+   assert.match(await p.locator('#dpp-panel-overview .dpp-card-meta').first().innerText(),/원소속팀|Parent club/);
+   assert.equal(await p.locator('#dpp-panel-history tbody tr').count(),0);
+  }
+  await currentButton.click();
+  assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),live);
+ }
 }
 async function checkStaffCards(p,width){
  await visible(p,'#teamInfoStaffTab .ti-staff-grid-core');
@@ -288,7 +337,34 @@ async function checkCoachProfile(p,width){
  await dismiss(p);
  assert.equal(await p.locator('#playerProfileView').isVisible(),false);
 }
+async function checkCareerRetry(){
+ const {ctx,p,faults}=await setup(768,1024,'dark');
+ try{
+  let requests=0;
+  await p.route(/\/archive-2526\.js(?:\?|$)/,async route=>{
+   requests++;
+   if(requests===1)return route.abort();
+   await new Promise(resolve=>setTimeout(resolve,250));
+   await route.continue();
+  });
+  const url=new URL(base);url.searchParams.set('lang','ko');url.hash='/player/21';
+  await p.goto(url.href,{waitUntil:'domcontentloaded'});await dismiss(p);
+  const table=p.locator('#dpp-panel-overview [data-dpp-career]');
+  const retry=table.locator('[data-dpp-season-retry]');
+  await retry.waitFor({state:'visible',timeout:15000});
+  assert.deepEqual(await table.locator('tbody tr:last-child td').allTextContents(),['–','–','–','–','–']);
+  await retry.click();
+  await p.locator('[data-dpp-season="chihame-2526"]').click();
+  await p.waitForFunction(()=>document.querySelectorAll('.dpp-stat-strip strong')[2]?.textContent==='9');
+  assert.equal(requests,2);
+  assert.equal(await retry.count(),0);
+  assert.equal(await p.locator('[data-dpp-season="chihame-2526"]').getAttribute('aria-pressed'),'true');
+  assert.deepEqual(faults,[]);
+  console.log('PASS player career archive failure and retry 768 dark');
+ }finally{await ctx.close()}
+}
 try{
+ await checkCareerRetry();
  for(const [width,height,scheme] of [[1440,900,'light'],[1280,900,'dark']]){
   const {ctx,p,faults}=await setup(width,height,scheme);
   try{
