@@ -661,3 +661,49 @@ body:not(.season-archive) #rankView #desktopHomeEditorial{display:contents!impor
  body.utd-wide-home #nmHero #nextMatchStrip:not(.nms-live):lang(en) .nmh-top{height:auto;min-height:clamp(119px,14vh,137px)}
 }
 
+/* Only the match banner. Fit the visible crest, not the transparent canvas.
+   Ratios use the artwork's bounds and ink coverage relative to dd.svg.
+   --crest-edge reserves room for the name when a badge is wider than its slot. */
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Euthini Veterans FC"]){--crest-fit:1.30;--crest-cu:.94;--crest-x:-.025;--crest-y:-.012;--crest-edge:.075}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="M'mbelwa Warriors FC"]){--crest-fit:.94}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Chilumba Barracks FC"]){--crest-fit:1.10;--crest-x:.034}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Jenda United FC"]){--crest-fit:1.25;--crest-x:-.013;--crest-y:-.04;--crest-edge:.06}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Chintheche United FC"]){--crest-fit:1.16;--crest-x:-.007;--crest-y:.012;--crest-edge:.045}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Chipolopolo Boys FC"]){--crest-fit:1.17;--crest-cu:.93}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Luviri FC"]){--crest-fit:1.25;--crest-y:-.01;--crest-cu:.93}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Chihame All Stars FC"]){--crest-fit:1.20;--crest-edge:.04}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Dedza Dynamos FC"]){--crest-fit:1.025}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Karonga Pirates FC"]){--crest-fit:1.09;--crest-y:.006}
+
+/* Pages already trims these three originals in normalize-club-crests.py. */
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Chibavi Real Stars FC"]){--crest-fit:1.38;--crest-x:.011;--crest-y:.045;--crest-edge:.03}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Chibavi Real Stars FC"][src*="utd-crest-"]){--crest-fit:1.13;--crest-x:0;--crest-y:-.007}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Raiply FC"]){--crest-fit:1.20;--crest-x:.01;--crest-y:.017}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Raiply FC"][src*="utd-crest-"]){--crest-fit:1.12;--crest-x:0;--crest-y:0}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Lube Masters FC"]){--crest-fit:1.47;--crest-x:.006;--crest-y:.012}
+#nextMatchStrip .nmh-top:has(img.opp-logo[data-en-name="Lube Masters FC"][src*="utd-crest-"]){--crest-fit:1.025;--crest-x:0;--crest-y:0}
+
+#nmHero #nextMatchStrip .nmh-team:first-child{--crest-side:-1}
+#nmHero #nextMatchStrip .nmh-team > img.nmh-crest.opp-logo{
+ --badge-size:var(--crest-fit,1);
+ --badge-x:calc(var(--crest-x,0) + var(--crest-edge,0) * var(--crest-side,1));
+ --badge-y:var(--crest-y,0);
+}
+#nmHero #nextMatchStrip .nmh-top:not(:has(img[data-fallback-applied])) > .nmh-team > img.nmh-crest{
+ scale:var(--badge-size,var(--crest-cu,1));
+ translate:calc(100% * var(--badge-x,0)) calc(100% * var(--badge-y,0));
+}
+@media(max-width:720px){
+ /* Keep the two image boxes on one row. Vary only the artwork inside them.
+    The existing mobile box has 2px padding and a 4px larger inner canvas. */
+ #nmHero #nextMatchStrip .nmh-team > img.nmh-crest.opp-logo{--badge-x:var(--crest-x,0)}
+ #nmHero #nextMatchStrip .nmh-top:not(:has(img[data-fallback-applied])) > .nmh-team > img.nmh-crest.team-logo{
+  --badge-canvas:max(1,var(--crest-fit,1));
+  --badge-unit:calc((var(--nmh-crest) + 4px) / var(--badge-canvas));
+  --badge-inset:calc(2px + var(--badge-unit) * (var(--badge-canvas) - var(--badge-size,var(--crest-cu,1))) / 2);
+  --badge-offset:calc(var(--badge-unit) * var(--badge-y,0));
+  padding:calc(var(--badge-inset) + var(--badge-offset)) var(--badge-inset) calc(var(--badge-inset) - var(--badge-offset));
+  scale:var(--badge-canvas);
+  translate:calc(100% * var(--badge-x,0)) 0;
+ }
+}
