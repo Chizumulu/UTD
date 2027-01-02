@@ -23752,6 +23752,255 @@
     });
     root.querySelectorAll('[data-dpp-panel]').forEach(panel => {panel.hidden=panel.dataset.dppPanel !== desktopPlayerTab;});
   }
+  // Historical notes belong only to the individual profile. Never pass announcement
+  // dates or sightings to the transfer feed, lineup parser or season totals.
+  const profileReferences = {
+    DE: ["https://www.facebook.com/permalink.php?story_fbid=pfbid06jEy2ExnuQy8BvFeSWj7pNkto8DcNxvbgYGqepx9ugbbHEWf1677bKhQJ63N7HBvl&id=61590708783452", ["구단 발표","Club","Kalabu"]],
+    DE1: ["https://www.facebook.com/permalink.php?story_fbid=pfbid02VDyRvHt6htfj2PG4v9M7QMw8CK7hL92f5KAwjJRfeP3quZik41jFRuekBfNUk4Gsl&id=61590708783452", ["구단 발표","Club","Kalabu"]],
+    K: ["https://www.facebook.com/permalink.php?story_fbid=pfbid09kXMrkxAmzej6g8eLkg86GMSAPGniyVM3aazzpVQmKkJufnpNpZ4sDp8QZ7kfVZol&id=61590708783452", ["구단 발표","Club","Kalabu"]],
+    H: ["https://www.facebook.com/permalink.php?story_fbid=pfbid0f5aczH4fDndfwceTfxH28CHgwozMf8kXwz9BwtC1K8ZcWU4cwmzBr9LkC1KEnTFdl&id=61590708783452", ["구단 발표","Club","Kalabu"]],
+    MK: ["https://www.facebook.com/permalink.php?story_fbid=pfbid0rMCj5F9oWtErNqNM2gEcHQi6qRBquc692FUWcKvi3AnpkwPqS5HcG1ZRKdNsKpXrl&id=61590708783452", ["구단 발표","Club","Kalabu"]],
+    T: ["https://www.facebook.com/permalink.php?story_fbid=pfbid02yUEaokJP1sYsmE1yqKua1S5p6aj362gABeZCoBfHDJ1W7u8Wn4DDB8EMm8pm96EHl&id=100083273735668", ["북부축구협회","NRFA","NRFA"]],
+    C: ["https://www.facebook.com/permalink.php?story_fbid=pfbid02jpTjUQULLQzL71RXPNVVqbB83jHPvjWGu7zwexhtnv5mqtU53KKC8iHE1XScEsrel&id=100083273735668", ["북부축구협회","NRFA","NRFA"]],
+    C2: ["https://www.facebook.com/permalink.php?story_fbid=pfbid0kpnDvcm3gJQ7kkeSVZ7io72wcESgMrqJWsBmmna793bZMy4U4ypjEJfn8R1c9TeDl&id=100083273735668", ["북부축구협회","NRFA","NRFA"]],
+    D2: ["https://www.facebook.com/permalink.php?story_fbid=pfbid02Rg7VLGCvj8Cc93Acy312ciMVwaPomPyChkvZzQc2jt311tF8VwKVe25nA26m6aGkl&id=100083273735668", ["북부축구협회","NRFA","NRFA"]],
+    N: ["https://www.facebook.com/permalink.php?story_fbid=pfbid02jQerazJN7b7f1ijCiqwfoZyeYHMNyUtnRN9UmmD5RLGpRmNdfizF9B9pgyqpYzecl&id=100083273735668", ["북부축구협회","NRFA","NRFA"]],
+    Z: ["https://www.facebook.com/permalink.php?story_fbid=pfbid07poVFRrj46VkxJ7i9MrnHayU4fg6qSxzYX3geTfv39msFxfRf1Gia9MMcscmtEcSl&id=100083273735668", ["북부축구협회","NRFA","NRFA"]],
+    S: ["https://www.facebook.com/groups/788524383367009/posts/1286019760284133/", ["선수단 명단","Squad list","Mndandanda"]],
+    B: ["https://www.facebook.com/permalink.php?story_fbid=pfbid02T3BSUzdksLrjBpCDkMKwQ1eLbcVNzp9YmJbUUfXBd9DetzfdmssT1xBgQBgmaChMl&id=61558592411145", ["Sports Community","Sports Community","Sports Community"]],
+    J: ["https://www.facebook.com/groups/788524383367009/posts/1294730029413106/", ["구단 그룹","Club group","Gulu la kalabu"]],
+    E: ["https://www.facebook.com/groups/788524383367009/posts/1205150681704375/", ["구단 그룹","Club group","Gulu la kalabu"]],
+    P: ["https://www.facebook.com/groups/788524383367009/posts/1286253880260721/", ["구단 그룹","Club group","Gulu la kalabu"]],
+    Q: ["https://www.facebook.com/groups/788524383367009/posts/1297627195790056/", ["감독 기록","Coach","Kochi"]],
+    KA2: ["https://www.facebook.com/mijmw/posts/pfbid0ix1Q5zgcrz3L5Nrx2BMePC7o1C7M5otESDPeesaTsiSokx8mS46ekbfD2bbPx8oZl", ["MIJ","MIJ","MIJ"]],
+    Y2: ["https://www.youtube.com/watch?v=p5z6sYwoxJc", ["경기 영상","Highlights","Kanema"]],
+    Y4: ["https://www.youtube.com/watch?v=JEBuNaWeewo", ["경기 영상","Highlights","Kanema"]],
+    Y7: ["https://www.youtube.com/watch?v=zA_9akefq5M", ["경기 영상","Highlights","Kanema"]],
+    Y1: ["https://www.youtube.com/watch?v=A5dGnTMTpw0", ["경기 영상","Highlights","Kanema"]],
+    Y5: ["https://www.youtube.com/watch?v=gXAbTbQmExE", ["경기 영상","Highlights","Kanema"]],
+    Y8: ["https://www.youtube.com/watch?v=lhecweGUV-c", ["경기 영상","Highlights","Kanema"]],
+    YB: ["https://www.youtube.com/watch?v=QePrBAu-VoE", ["경기 영상","Highlights","Kanema"]],
+    YJ: ["https://www.youtube.com/watch?v=QB4dT8_iiQ4", ["경기 영상","Highlights","Kanema"]],
+  };
+  // Key by the registered name. The active and former No. 9 are different people.
+  // A roster entry is evidence of membership, not a signing or debut date.
+  const profileMilestones = {
+    'Gift Gilbert': {
+      events: [
+        ['2026-09-13', '음벨와 워리어스전 후보 골키퍼', 'Reserve goalkeeper against M’mbelwa Warriors', 'Goloboyi wosungira pa masewera ndi M’mbelwa Warriors'],
+      ],
+    },
+    'Ronald Ndalama': {
+      events: [
+        ['2026-07-14', '치하메와의 리그 개막전 선발', 'Started the league opener against Chihame', 'Anayamba masewera oyamba a ligi ndi Chihame', 'Y1'],
+        ['2026-05-17', '프리시즌 명단 2번', 'No. 2 on the pre-season roster', 'Nambala 2 pa mndandanda wa nyengo isanayambe', 'S'],
+      ],
+    },
+    'Allan Mlongola': {
+      events: [
+        ['2025-10-17', '엠방웨니전 23분 결승골 · 2–1 승', 'Scored the winner in the 23rd minute against Embangweni (2–1)', 'Anagoletsa golo lopambana pa mphindi 23 ndi Embangweni (2–1)'],
+      ],
+    },
+    'Kelvin Banda': {
+      announced: '2026-09-27', source: 'K', through: '2026/27', otherName: 'Kelvin William Banda',
+      events: [
+        ['2026-10-20', '루비리전 선발 · 26/27 리그 첫 출전', 'First league appearance of 2026/27, starting against Luviri', 'Anayamba ndi Luviri pa masewera ake oyamba a ligi ya 2026/27', 'N'],
+      ],
+    },
+    'Laban Longwe': {
+      otherName: 'Raban Longwe',
+      events: [
+        ['2026-07-14', '치하메와의 리그 개막전 선발', 'Started the league opener against Chihame', 'Anayamba masewera oyamba a ligi ndi Chihame', 'Y1'],
+        ['2026-05-17', '프리시즌 명단 5번', 'No. 5 on the pre-season roster', 'Nambala 5 pa mndandanda wa nyengo isanayambe', 'S'],
+      ],
+    },
+    'Benjamin Nyirenda': {
+      events: [
+        ['2025/26', '리그 6골 · 루베전과 하드녹커스전에서 두 경기 연속 득점', '6 league goals, scoring in both final matches against Lube and Hardnockers', 'Magolo 6 mu ligi. Anagoletsa pa masewera awiri omaliza ndi Lube ndi Hardnockers', 'YB'],
+      ],
+    },
+    'Dickies Nyirenda': {
+      events: [
+        ['2026-02-08', '심보웨전 1분 득점 · 25/26 리그 3골째', 'Scored in the first minute against Simbowe for his third league goal of 2025/26', 'Anagoletsa mu mphindi yoyamba ndi Simbowe. Linali golo lake lachitatu mu ligi ya 2025/26', 'YJ'],
+        ['2026-02-03', '에크웬데니 유나이티드전 2골 · 5–1 승', 'Two goals in a 5–1 win over Ekwendeni United', 'Anagoletsa kawiri pogonjetsa Ekwendeni United 5–1', 'E'],
+      ],
+    },
+    'Expert Kamanga': {
+      events: [
+        ['2026-05-17', '프리시즌 명단 8번', 'No. 8 on the pre-season roster', 'Nambala 8 pa mndandanda wa nyengo isanayambe', 'S'],
+        ['2025/26', '치주물루 유나이티드 주장', 'Chizumulu United captain', 'Kaputeni wa Chizumulu United'],
+      ],
+    },
+    'James Hermes': {
+      announced: '2026-09-27', source: 'H', through: '2026/27',
+      events: [
+        ['2026-09-27', '치바비전 8분 치유 리그 첫 골 · 벤자민 도움', 'First league goal for Chizumulu, 8 minutes in against Chibavi, assisted by Benjamin', 'Golo lake loyamba la ligi ku Chizumulu pa mphindi 8 ndi Chibavi. Benjamin anapereka mpira', 'Y5'],
+      ],
+    },
+    'Charles Deya': {
+      events: [
+        ['2025/26', '리그 6골 · 심보웨전 88분과 후반 추가시간에 2골', '6 league goals, including two late goals against Simbowe', 'Magolo 6 mu ligi, kuphatikiza awiri kumapeto kwa masewera ndi Simbowe'],
+        ['2024-08-08', '리그 치하메전 1골 · 1–1 무', 'One league goal in the 1–1 draw with Chihame', 'Golo limodzi mu ligi ndi Chihame (1–1)', 'C2'],
+        ['2024-05-17', '리그 친테체전 2골 · 3–2 승', 'Two league goals in a 3–2 win over Chintheche', 'Magolo awiri mu ligi pogonjetsa Chintheche 3–2', 'C'],
+      ],
+    },
+    'Harry Barton': {
+      otherName: 'Harrison Phiri',
+      events: [
+        ['2026-10-20', '루비리전 선제골과 TK의 두 골 도움', 'Scored the opener and set up two goals for TK against Luviri', 'Anagoletsa koyamba ndi kupatsira TK mipira ya magolo awiri ndi Luviri', 'Y7'],
+        ['2025/26', '리그 4골', '4 league goals', 'Magolo 4 mu ligi'],
+      ],
+    },
+    'Joseph Banda': {
+      events: [
+        ['2026-09-13', '음벨와전 디킨스의 결승골 도움', 'Set up the winner for Dickies against M’mbelwa', 'Anapatsira Dickies mpira wa golo lopambana ndi M’mbelwa', 'Y4'],
+        ['2026-05-17', '프리시즌 명단 13번', 'No. 13 on the pre-season roster', 'Nambala 13 pa mndandanda wa nyengo isanayambe', 'S'],
+      ],
+    },
+    'Mantoh Kamanga': {
+      otherName: 'Matins Chilala',
+      events: [
+        ['2026/27', '치주물루 유나이티드 주장', 'Chizumulu United captain', 'Kaputeni wa Chizumulu United'],
+        ['2025/26', '치주물루 유나이티드 부주장', 'Chizumulu United vice-captain', 'Wachiwiri kwa kaputeni wa Chizumulu United'],
+      ],
+    },
+    'Francis Phiri': {
+      events: [
+        ['2025-08-22', '치하메전 72분 추가골 · 2–0 승', 'Scored the second goal against Chihame in the 72nd minute (2–0)', 'Anagoletsa golo lachiwiri pa mphindi 72 ndi Chihame (2–0)'],
+      ],
+    },
+    'Desire Enosi': {
+      announced: '2026-12-05', source: 'DE', otherName: 'Desire Enosi Ngozo',
+      previous: ['치하메 올스타즈 FC', 'Chihame All Stars FC'],
+      events: [
+        ['2026-12-20', '에크웬데니전 35분 치유 리그 첫 골 · TK 도움', 'First league goal for Chizumulu against Ekwendeni, assisted by TK in the 35th minute', 'Golo loyamba la ligi ku Chizumulu pa mphindi 35 ndi Ekwendeni. TK anapereka mpira', 'Y8'],
+        ['2026-12-06', '음벨와컵 친테체전 2골 1도움 · 4–1 승', 'Two goals and one assist against Chintheche in the M’mbelwa Cup (4–1)', 'Magolo awiri ndi thandizo limodzi ndi Chintheche mu M’mbelwa Cup (4–1)', 'DE1'],
+        ['2025/26', '치하메 소속 · Desire Ngozo 명의로 리그 8골, 카스텔컵 브와브와전 결승골', 'Chihame records under Desire Ngozo include 8 league goals and the Castel Cup winner against Bwabwa', 'Ku Chihame, dzina la Desire Ngozo lili ndi magolo 8 mu ligi ndi golo lopambana ndi Bwabwa mu Castel Cup', 'D2'],
+      ],
+    },
+    'Timothy Katapa': {
+      otherName: 'TK · Teekay',
+      events: [
+        ['2026-10-20', '루비리전 해트트릭 · 4–0 승', 'Hat-trick in a 4–0 win over Luviri', 'Magolo atatu pogonjetsa Luviri 4–0', 'Y7'],
+        ['2025/26', '리그 13골', '13 league goals', 'Magolo 13 mu ligi'],
+        ['2024-06-30', '카스텔컵 니웅웨전 4골 · 4–3 승', 'Scored all four goals in the 4–3 Castel Cup win over Nyungwe', 'Anagoletsa magolo onse anayi pogonjetsa Nyungwe 4–3 mu Castel Cup', 'T'],
+      ],
+    },
+    'Movert Katapa': {
+      events: [
+        ['2026-08-11', '에크웬데니전 바냐와 스티브의 득점에 모두 도움', 'Assisted both Banya and Steve against Ekwendeni', 'Anapatsira Banya ndi Steve mipira ya magolo awo ndi Ekwendeni'],
+        ['2026-05-17', '프리시즌 명단 25번', 'No. 25 on the pre-season roster', 'Nambala 25 pa mndandanda wa nyengo isanayambe', 'S'],
+      ],
+    },
+    'Kumbukani Banya': {
+      otherName: 'Kumbukani Chibaka',
+      previous: ['마삼바 아시야나', 'Masamba Asiyana'],
+      events: [
+        ['2026-05-31', '치칼람비레와의 친선전 1골', 'Scored against Chikalambire in a friendly', 'Anagoletsa ndi Chikalambire pa masewera aubwenzi', 'Q'],
+        ['2026-05-17', '치테코 선발과의 친선전 2골', 'Two goals in a friendly against Chiteko Select', 'Magolo awiri pa masewera aubwenzi ndi Chiteko Select', 'P'],
+        ['2025', '마삼바 아시야나 소속', 'Played for Masamba Asiyana', 'Anasewera ku Masamba Asiyana', 'B'],
+        ['2022', '음주주 스포르팅 유나이티드 소속', 'Played for Sporting United in Mzuzu', 'Anasewera ku Sporting United ku Mzuzu', 'B'],
+      ],
+    },
+    'Jordon Chirwa': {
+      otherName: 'Jordan Chirwa Masaka · JC',
+      events: [
+        ['2026-05-28', '구단 명단 66번 · Jordan Chirwa Masaka', 'Listed as No. 66, Jordan Chirwa Masaka', 'Nambala 66 pa mndandanda, Jordan Chirwa Masaka', 'J'],
+        ['2025-09-24', '치폴로폴로 보이즈전 34분 득점 · 4–4 무', 'Scored in the 34th minute against Chipolopolo Boys (4–4)', 'Anagoletsa pa mphindi 34 ndi Chipolopolo Boys (4–4)'],
+      ],
+    },
+    'James Gundogan': {
+      otherName: 'James Phiri',
+      events: [
+        ['2026-10-20', '루비리전 협회 명단에 James Phiri로 등록 · 77번', 'Listed by the NRFA as No. 77 James Phiri against Luviri', 'Pa mndandanda wa NRFA ndi Luviri anali James Phiri, nambala 77', 'N'],
+        ['2026-05-17', '프리시즌 명단 77번', 'No. 77 on the pre-season roster', 'Nambala 77 pa mndandanda wa nyengo isanayambe', 'S'],
+      ],
+    },
+    'Daniel Scuka': {
+      events: [
+        ['2025/26', '리그 3골 · 개막 후 라이플리전과 하드녹커스전 연속 득점', '3 league goals, scoring against Raiply and Hardnockers in the first two matches', 'Magolo 3 mu ligi. Anagoletsa ndi Raiply komanso Hardnockers pa masewera awiri oyamba'],
+      ],
+    },
+    'Tinashe Kasambala': {
+      otherName: 'Reagan Tinashe Kasambala',
+      events: [
+        ['2026-09-13', '음벨와전 50분 TK의 선제골 도움', 'Set up TK’s opening goal against M’mbelwa in the 50th minute', 'Anapatsira TK mpira wa golo loyamba pa mphindi 50 ndi M’mbelwa', 'Y4'],
+        ['2026-07-14', '치하메와의 리그 개막전 선발 골키퍼', 'Starting goalkeeper in the league opener against Chihame', 'Goloboyi woyamba pa masewera oyamba a ligi ndi Chihame', 'Y1'],
+      ],
+    },
+    'Mayamiko Chiusiwa': {
+      otherName: 'Mayamiko Chisiwa',
+      events: [
+        ['2026/27', '말라위 U23 대표팀 소집', 'Called up to the Malawi U23 squad', 'Anaitanidwa ku timu ya dziko la Malawi ya U23', 'MK'],
+        ['2026-07-19', '마푸전 교체 출전 · 26/27 리그 첫 경기', 'First league appearance of 2026/27 as a substitute against Mafu Stars', 'Analowa m’malo mwa mnzake pa masewera ake oyamba a ligi ya 2026/27 ndi Mafu Stars', 'Y2'],
+        ['2026-05-17', '프리시즌 명단 90번', 'No. 90 on the pre-season roster', 'Nambala 90 pa mndandanda wa nyengo isanayambe', 'S'],
+      ],
+    },
+    'Steve Phiri': {
+      otherName: 'Steven Phiri',
+      events: [
+        ['2026-12-28', 'FA컵 카롱가 파이리츠전 결승골 · 1–0 승', 'Winner against Karonga Pirates in the FA Cup (1–0)', 'Golo lopambana ndi Karonga Pirates mu FA Cup (1–0)', 'KA2'],
+        ['2026-08-21', '젠다 유나이티드전 1골 · 4–0 승', 'One goal in a 4–0 win over Jenda United', 'Golo limodzi pogonjetsa Jenda United 4–0', 'Z'],
+      ],
+    },
+    'Patrick Jiya': {
+      events: [
+        ['2026-12-06', '음벨와컵 친테체전 7분 득점 · 에노시 도움', 'Scored after 7 minutes against Chintheche in the M’mbelwa Cup, assisted by Enosi', 'Anagoletsa pa mphindi 7 ndi Chintheche mu M’mbelwa Cup. Enosi anapereka mpira'],
+        ['2026-05-17', '프리시즌 명단 99번', 'No. 99 on the pre-season roster', 'Nambala 99 pa mndandanda wa nyengo isanayambe', 'S'],
+      ],
+    },
+    'Emmanuel Mkandawire': {
+      events: [
+        ['2026-08-16', '리그 교체 출전 · 치유 9번', 'League substitute for Chizumulu wearing No. 9', 'Analowa m’malo mwa mnzake mu ligi atavala nambala 9 ya Chizumulu'],
+        ['2026-08-11', '에크웬데니전 선발 출전', 'Started against Ekwendeni', 'Anayamba masewera ndi Ekwendeni'],
+      ],
+    },
+  };
+  function profileHistoryDetails(player, moves, field) {
+    const esc = escapeHtml;
+    const ny = !isKorean && (window.IS_CHICHEWA || /^(ny|chichewa)$/i.test(new URLSearchParams(location.search).get('lang') || ''));
+    const tr = (ko, en, ch) => isKorean ? ko : (ny && ch ? ch : en);
+    const record = profileMilestones[player.nameEn] || {};
+    const latest = moves[moves.length - 1];
+    const parent = tr(player.loanClubKo, player.loanClubEn);
+    const previous = record.previous ? tr(...record.previous) : (player.isLoan ? parent : '');
+    const announcement = record.announced;
+    const documented = record.events?.at(-1)?.[0];
+    const term = latest?.contractEndSeason || record.through;
+    let facts = '';
+    if (!player.isLoan || latest || record.previous) {
+      facts += field(tr('이전 소속팀','Previous club','Kalabu yakale'), latest && (latest.date || !announcement) ? tr(latest.clubKo,latest.clubEn) : previous);
+    }
+    if (latest?.date || (!announcement && !documented)) facts += field(tr('입단일','Joined','Tsiku lolowa'), latest?.date);
+    else if (!announcement) facts += field(tr('치유 소속 확인','On record at Chizumulu','Pa mndandanda wa Chizumulu'), documented);
+    if (announcement) facts += field(player.isLoan ? tr('임대 발표일','Loan announced','Tsiku lolengeza ngongole') : tr('영입 발표일','Signing announced','Tsiku lolengeza kulowa'), announcement);
+    if (player.isLoan) facts += field(tr('원소속팀','Parent club','Kalabu yake'), parent);
+    if (term) facts += field(tr('계약 종료 시즌','Contract through','Nyengo yomaliza ya mgwirizano'), term);
+    if (record.otherName) facts += field(tr('다른 표기','Also listed as','Dzina lina'), record.otherName);
+
+    const labels = {
+      signed:tr('영입','Signed','Walowa'), loan:tr('임대','Loan','Ngongole'), returned:tr('복귀','Returned','Wabwerera'),
+      released:tr('방출','Released','Wamasulidwa'), terminated:tr('계약 종료','Contract ended','Mgwirizano watha')
+    };
+    const entries = (record.events || []).map(([when,ko,en,ch,source])=>({when,title:tr(ko,en,ch),source}));
+    if (announcement) {
+      entries.push({when:announcement,title:previous,kind:player.isLoan ? tr('임대 발표','Loan announced','Kulengeza ngongole') : tr('영입 발표','Signing announced','Kulengeza kulowa'),source:record.source});
+    }
+    for (const m of moves.slice().reverse()) {
+      // An undated signing and its announcement describe one move.
+      if (announcement && !m.date && m.type === (player.isLoan ? 'loan' : 'signed') && m.nameEn === player.nameEn && m === latest) continue;
+      entries.push({when:m.date,title:tr(m.clubKo,m.clubEn) || '–',kind:labels[m.type] || m.type});
+    }
+    if (announcement || moves.length) entries.sort((a,b)=>(b.when || '').localeCompare(a.when || ''));
+    const html = entries.length ? '<ol class="dpp-moves">'+entries.map(({when,title,source,kind})=>{
+      const ref = profileReferences[source];
+      const citation = ref ? ' · <a href="'+esc(ref[0])+'" target="_blank" rel="noopener noreferrer">'+esc(tr(...ref[1]))+' ↗</a>' : '';
+      const label = when || tr('영입일 미확인','Date unconfirmed','Tsiku silikudziwika');
+      return '<li><strong>'+esc(title)+'</strong><span>'+esc(label)+(kind?' · '+esc(kind):'')+citation+'</span></li>';
+    }).join('')+'</ol>' : '<p class="dpp-empty">'+tr('등록된 이적 이력이 없어요.','No recorded transfers.','Palibe kusintha kwa timu kolembedwa.')+'</p>';
+    const title = record.events ? tr('선수 이력','Player history','Mbiri ya wosewera') : tr('이적 이력','Transfer history','Mbiri ya kusintha kwa timu');
+    return {facts,html,title};
+  }
   function renderDesktopPlayerProfile() {
     const root = document.getElementById('playerProfileView');
     const context = findProfilePlayer(desktopPlayerIdentifier);
@@ -23775,11 +24024,13 @@
     const seasonTitle = past ? t('확인된 리그 득점','Recorded league goals') : scopeLabel(desktopPlayerScope);
     const seasonHeader = '<div class="dpp-season-header"><span class="dpp-season-scope">'+esc(seasonTitle)+'</span>'+seasonSelector+'</div>'+
       (!past ? '<div class="club-comp-filter" id="dppScope"></div>' : '');
-    const archiveNote = t('지난 시즌 리그 득점자 자료만 집계합니다. 출전·선발·도움 및 컵·친선 기록은 미확인(–)이며, 기록된 득점 수는 실제 전체 득점과 다를 수 있습니다.','Only recorded prior-season league scorers are counted. Appearances, starts, assists, cup and friendly stats are unknown (–); recorded goals may differ from the actual total.');
+    const disputed = past && p.nameEn === 'Steve Phiri' && archived?.histories.some(h=>h.date==='2026-01-04');
+    const archiveNote = t('지난 시즌 리그 득점자 자료만 집계합니다. 출전·선발·도움 및 컵·친선 기록은 미확인(–)이며, 기록된 득점 수는 실제 전체 득점과 다를 수 있습니다.','Only recorded prior-season league scorers are counted. Appearances, starts, assists, cup and friendly stats are unknown (–); recorded goals may differ from the actual total.') +
+      (disputed ? (window.IS_CHICHEWA && !isKorean ? ' Pa 2026-01-04, kaundula wa timu akuti Steve Phiri koma NRFA imati Mark Phiri.' :
+        t(' 2026년 1월 4일 치하메전은 사이트에 스티브 피리, 북부협회에 마크 피리로 기록돼 득점자 확인이 필요합니다.', ' The 4 January 2026 goal against Chihame is disputed. The site lists Steve Phiri and the NRFA lists Mark Phiri.')) : '');
     const archiveStatus = archived ? '' : '<p class="dpp-empty" role="status">'+(desktopPlayerArchiveStatus==='loading'?t('지난 시즌 기록 불러오는 중…','Loading previous season…'):t('지난 시즌 기록을 불러올 수 없어요.','Previous-season data unavailable.'))+(desktopPlayerArchiveStatus==='error'?' <button type="button" data-dpp-season-retry>'+t('다시 시도','Retry')+'</button>':'')+'</p>';
     const special = isFormer ? (FORMER_STATUS_LABEL[p.status] || FORMER_STATUS_LABEL.released) : null;
     const move = (typeof squadMoveHistory !== 'undefined' ? squadMoveHistory : []).filter(e => e.nameEn === p.nameEn);
-    const latestMove = move[move.length-1];
     const club = leagueData.find(team => team.nameEn === REPORT_TEAM_EN);
     const clubName = club ? t(club.nameKo,club.nameEn) : REPORT_TEAM_EN;
     const position = POSITION_LABEL[p.position] || {};
@@ -23819,9 +24070,8 @@
         return '<tr><td><div class="dpp-match-date">'+esc(h.date || round || empty)+'</div><small>'+esc(desktopPlayerCompetition(h.cupId,true))+'</small></td><td><span class="dpp-opponent">'+(crest?'<img src="'+esc(crest)+'" alt="" loading="lazy">':'')+esc(name || empty)+'</span></td><td>'+esc(result)+'</td><td data-dpp-label="'+t('출전','Role')+'">'+t(h.wasStarter?'선발':h._friendly?'출전':'교체',h.wasStarter?'Start':h._friendly?'Played':'Sub')+'</td><td data-dpp-label="'+t('득점','Goals')+'">'+val(h,'goals')+'</td><td data-dpp-label="'+t('도움','Assists')+'">'+(h._friendly?empty:val(h,'assists'))+'</td></tr>';
       }).join('')+'</tbody></table></div>';
     };
-    const info = '<dl class="dpp-facts">'+field(t('구단','Club'),clubName)+field(t('포지션','Position'),positionName)+field(t('등번호','Number'),hasNumber?String(p.number):empty)+field(t('국적','Nationality'),p.nationalityKo || p.nationalityEn ? t(p.nationalityKo,p.nationalityEn):empty)+field(t('이전 소속팀','Previous club'),latestMove?t(latestMove.clubKo,latestMove.clubEn):empty)+field(t('입단일','Joined'),latestMove?.date)+
-      (p.isLoan?field(t('원소속팀','Parent club'),t(p.loanClubKo,p.loanClubEn)):'')+(latestMove?.contractEndSeason?field(t('계약 종료 시즌','Contract through'),latestMove.contractEndSeason):'')+'</dl>';
-    const moveHtml = move.length ? '<ol class="dpp-moves">'+move.slice().reverse().map(m => '<li><strong>'+esc(t(m.clubKo,m.clubEn) || empty)+'</strong><span>'+esc(m.date || t('영입일 미확인','Date unconfirmed'))+' · '+esc(({signed:t('영입','Signed'),loan:t('임대','Loan'),returned:t('복귀','Returned'),released:t('방출','Released'),terminated:t('계약종료','Terminated')})[m.type] || m.type)+'</span></li>').join('')+'</ol>' : '<p class="dpp-empty">'+t('등록된 이적 이력이 없어요.','No recorded transfers.')+'</p>';
+    const profileHistory = profileHistoryDetails(p, move, field);
+    const info = '<dl class="dpp-facts">'+field(t('구단','Club'),clubName)+field(t('포지션','Position'),positionName)+field(t('등번호','Number'),hasNumber?String(p.number):empty)+field(t('국적','Nationality'),p.nationalityKo || p.nationalityEn ? t(p.nationalityKo,p.nationalityEn):empty)+profileHistory.facts+'</dl>';
     const labels = {overview:t('개요','Overview'),season:t('시즌 기록','Season stats'),history:t('경기 기록','Match history'),news:t('관련 뉴스','Related news')};
     const panel = (key,body) => '<section id="dpp-panel-'+key+'" role="tabpanel" data-dpp-panel="'+key+'" aria-labelledby="dpp-tab-'+key+'"'+(key!==desktopPlayerTab?' hidden':'')+'>'+body+'</section>';
     const league = stats.league;
@@ -23853,7 +24103,7 @@
       '<header class="dpp-hero"><div class="dpp-hero-number" aria-hidden="true">'+esc(hasNumber?String(p.number):'')+'</div><div class="dpp-hero-copy"><div class="dpp-team"><img src="'+esc(club?.logoSrc || 'dd.svg')+'" alt="">'+esc(clubName)+'</div><div class="dpp-kicker">'+esc(hasNumber?String(p.number):empty)+' <span>|</span> '+esc(p.position || empty)+'</div><h2 id="dpp-player-name">'+esc(p.nameEn || profileName)+'</h2>'+(isKorean&&p.nameKo?'<p class="dpp-korean-name">'+esc(p.nameKo)+'</p>':'')+'<div class="dpp-tags"><span>'+esc(positionName)+'</span>'+(p.isCaptain?'<span>'+t('주장','Captain')+'</span>':'')+(p.isLoan?'<span>'+t('임대','On loan')+'</span>':'')+(p.isInjured?'<span>'+t('부상','Injured')+'</span>':'')+(special?'<span>'+esc(t(special.ko,special.en))+'</span>':'')+(p.nationalBadge?'<span>'+esc(t(p.nationalBadge.labelKo,p.nationalBadge.labelEn))+'</span>':'')+'</div></div><div class="dpp-portrait"><span class="dpp-placeholder" aria-hidden="true"></span><img id="dpp-player-photo" alt="'+esc(profileName)+'" hidden></div></header>'+
       '<section class="dpp-season-card">'+seasonHeader+'<div class="dpp-stat-strip" aria-label="'+esc(seasonTitle)+'">'+[[t('출전','Apps'),'appearances'],[t('선발','Starts'),'starts'],[t('득점','Goals'),'goals'],[t('도움','Assists'),'assists']].map(([label,key])=>'<div><span>'+label+'</span><strong>'+(!past && desktopPlayerScope === 'friendly' && key === 'assists' ? empty : val(selectedStats,key))+'</strong></div>').join('')+'</div></section>'+
       '<div class="dpp-tabs" role="tablist" aria-label="'+t('선수 정보','Player information')+'">'+desktopPlayerTabs.map(key=>'<button id="dpp-tab-'+key+'" type="button" role="tab" data-dpp-tab="'+key+'" aria-controls="dpp-panel-'+key+'">'+labels[key]+'</button>').join('')+'</div>'+
-      panel('overview','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 기록','Competition stats'),records)+card(past?t('최근 득점 경기','Recent scoring matches'):t('최근 경기','Recent matches'),matches(5))+'</div><div class="dpp-column">'+card(t('선수 정보','Player information'),info)+card(t('관련 뉴스','Related news'),'<div data-dpp-news="3">'+desktopPlayerNewsHtml(context,3)+'</div>')+card(t('이적 이력','Transfer history'),moveHtml)+'</div></div>')+
+      panel('overview','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 기록','Competition stats'),records)+card(past?t('최근 득점 경기','Recent scoring matches'):t('최근 경기','Recent matches'),matches(5))+'</div><div class="dpp-column">'+card(t('선수 정보','Player information'),info)+card(t('관련 뉴스','Related news'),'<div data-dpp-news="3">'+desktopPlayerNewsHtml(context,3)+'</div>')+card(profileHistory.title,profileHistory.html)+'</div></div>')+
       panel('season','<div class="dpp-grid"><div class="dpp-column">'+card(t('대회별 시즌 기록','Season stats by competition'),records)+(past?card(t('득점 경기','Scoring matches'),matches(12)):card(t('최근 출전 흐름','Recent form'),formHtml))+(impactHtml?card(t('선발·결장 때 팀 성적','League team results'),impactHtml):'')+'</div><div class="dpp-column">'+card(seasonTitle,officialMetrics)+(assistHtml?card(t('리그 도움 기록','League assist connections'),assistHtml):'')+'</div></div>')+
       panel('history',card(past?t('경기별 득점 기록','Scoring match history'):t('경기별 출전 기록','Match history'),matches(Infinity)))+
       panel('news',card(t('관련 뉴스','Related news'),'<div data-dpp-news="40">'+desktopPlayerNewsHtml(context,40)+'</div>'));

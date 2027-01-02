@@ -45,6 +45,12 @@ async function visible(p,sel){await p.locator(sel).first().waitFor({state:'visib
 async function checkPlayerSeasons(p,width){
  const open=async id=>{await p.goto(new URL('#/player/'+id,base).href,{waitUntil:'domcontentloaded'});await visible(p,'#playerProfileView');await p.waitForFunction(n=>String(desktopPlayerIdentifier)===String(n),id);};
  await open(22);
+ const notes=p.locator('#dpp-panel-overview .dpp-moves');
+ const facts=p.locator('#dpp-panel-overview .dpp-facts');
+ const lang=await p.locator('#dpp-tab-overview').textContent();
+ const ko=lang==='개요';
+ assert.match(await notes.innerText(),/2024-06-30/);
+ assert.match(await notes.innerText(),ko?/니웅웨전 4골/:/four goals/);
  const card=p.locator('.dpp-season-card');
  const buttons=card.locator('[data-dpp-season]');
  const currentButton=card.locator('[data-dpp-season="26/27"]');
@@ -77,7 +83,24 @@ async function checkPlayerSeasons(p,width){
  await pastButton.focus();await pastButton.press('Enter');
  await p.waitForFunction(()=>document.querySelectorAll('.dpp-stat-strip strong')[2]?.textContent==='0');
  assert.deepEqual(await p.locator('.dpp-stat-strip strong').allTextContents(),['–','–','0','–']);
- for(const id of [21,4,9]){await open(id);assert.equal(await buttons.count(),0,'new arrival must not show past season');assert.equal(await card.locator('.dpp-season-fixed').textContent(),'2026/27');}
+ await open(10);
+ for(const date of ['2024-05-17','2024-08-08']) assert.ok((await notes.innerText()).includes(date));
+ await open(49);
+ assert.match(await facts.innerText(),/Kumbukani Chibaka/);
+ await open('F9');
+ assert.doesNotMatch(await facts.innerText(),/Chilobwe|칠롭웨|2026-09-27/);
+ for(const id of [21,4,9]){
+  await open(id);
+  const date=id===21?'2026-12-05':'2026-09-27';
+  assert.ok((await facts.innerText()).includes(date));
+  assert.match(await facts.innerText(),/2026\/27/);
+  assert.equal(await notes.locator('a[href*="facebook.com"]').count()>=1,true);
+  const lines=await notes.locator('li').allInnerTexts();
+  assert.equal(lines.filter(s=>s.includes(date)&&/발표|announced/i.test(s)).length,1);
+  assert.doesNotMatch(lines.join(' '),/영입일 미확인|Date unconfirmed/);
+  const geometry=await p.locator('#playerProfileView').evaluate(el=>[el.scrollWidth,el.clientWidth]);
+  assert.ok(geometry[0]<=geometry[1]+2,'history overflow #'+id+' at '+width);
+  assert.equal(await buttons.count(),0,'new arrival must not show past season');assert.equal(await card.locator('.dpp-season-fixed').textContent(),'2026/27');}
 }
 async function checkStaffCards(p,width){
  await visible(p,'#teamInfoStaffTab .ti-staff-grid-core');
