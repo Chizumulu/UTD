@@ -1912,7 +1912,15 @@ const scheduledRounds = {
   
   // NRFA Week 21 공지. 1/3·1/5는 요일에 따라 2027년 적용. 시간은 기존 임시값.
   round22: [
-    { fixtureId: "utd-2026.ekwendeni-fc.mafu-stars-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2027-01-02", kickoffTime: "14:30", movedFromWeek: 23, changed: true },
+    { fixtureId: "utd-2026.ekwendeni-fc.mafu-stars-fc", homeKo: "에크웬데니 FC", homeEn: "Ekwendeni FC", awayKo: "마푸 스타즈 FC", awayEn: "Mafu Stars FC", kickoffDate: "2027-01-02", kickoffTime: "14:30", movedFromWeek: 23, changed: true ,
+      "scorersAway": "없음"
+    ,
+      "scorersHome": "VINCENT JERE, WATIPA NYIRENDA"
+    ,
+      "awayScore": 0
+    ,
+      "homeScore": 2
+    },
     { fixtureId: "utd-2026.lube-masters-fc.chihame-all-stars-fc", homeKo: "루베 마스터즈 FC", homeEn: "Lube Masters FC", awayKo: "치하메 올스타즈 FC", awayEn: "Chihame All Stars FC", kickoffDate: "2027-01-02", kickoffTime: "14:30", movedFromWeek: 21, changed: true, postponed: true },
     { fixtureId: "utd-2026.luviri-fc.chilumba-barracks-fc", homeKo: "루비리 FC", homeEn: "Luviri FC", awayKo: "칠룸바 배럭스 FC", awayEn: "Chilumba Barracks FC", kickoffDate: "2027-01-02", kickoffTime: "14:30", movedFromWeek: 21, changed: true ,
       "scorersAway": "BENJAMIN MAPUNDA"
