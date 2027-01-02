@@ -24,17 +24,25 @@ async function checkArchiveScorerSeasons(page) {
  const pane=page.locator('#archiveScorersPane');
  const rows=pane.locator('tbody tr'), search=pane.locator('input');
  const scores=await rows.evaluateAll(rs=>rs.map(r=>[Number(r.cells[0].textContent),Number(r.cells[3].textContent)]));
- assert.equal(scores.length,189);
- assert.equal(scores.reduce((sum,[,g])=>sum+g,0),446);
+ assert.equal(scores.length,225);
+ assert.equal(scores.reduce((sum,[,g])=>sum+g,0),625);
  assert.ok(scores.every(([rank,g],i)=>rank===scores.findIndex(([,v])=>v===g)+1&&(!i||g<=scores[i-1][1])));
  assert.ok(await pane.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'archive scoring table fits');
  assert.equal(await pane.locator('select option').count(),17);
- for(const [key,n] of [['alias',10],['transfer',16]]) {
+ for(const [key,n] of [['alias',31],['transfer',17]]) {
   const btn='[data-scorer-filter="'+key+'"]';
   await clickPastNewsNotice(page,btn);
   assert.equal(await rows.count(),n);
   await clickPastNewsNotice(page,btn);
  }
+ for(const [name,total] of [['Amos Kaunda','4'],['Khumbo Mhone','1'],['Lyson Nkhoma','19'],['Blessings Nkhoma','2'],['Albert Tchova','1'],['Chamma Mkandawire','1'],['Norman Ndhlovu','8']]) {
+  await search.fill(name);
+  assert.equal(await rows.count(),1,name);
+  assert.equal(await rows.locator('.pts').textContent(),total,name);
+ }
+ const corrected=await page.evaluate(()=>ARCHIVE_2526.chizumuluMatches.find(m=>m.date==='2026-02-03').scorers.map(g=>g.n));
+ assert.equal(corrected.filter(n=>n==='디킨스 니렌다').length,2);
+ assert.ok(!corrected.includes('벤자민 니렌다'));
  await search.fill('Shaban Adjoy');
  assert.equal(await rows.count(),1);
  assert.equal(await rows.locator('.pts').textContent(),'2');
@@ -51,10 +59,10 @@ async function checkArchiveScorerSeasons(page) {
   await clickPastNewsNotice(page,'#playerModal .close-btn');
   await page.locator('#playerModal').waitFor({state:'hidden'});
  };
- await open('Norman Ndlovu','6');
+ await open('Norman Ndlovu','8');
  const oldTeam=await page.locator('#playerModalTeam').textContent();
  assert.ok(oldTeam);
- assert.equal(await page.locator('#playerTimeline .timeline-row').count(),6);
+ assert.equal(await page.locator('#playerTimeline .timeline-row').count(),8);
  assert.ok(await page.locator('#playerTimeline .timeline-round-label').evaluateAll(labels=>labels.every(el=>{
   const range=document.createRange();
   range.selectNodeContents(el);
@@ -72,9 +80,9 @@ async function checkArchiveScorerSeasons(page) {
  assert.equal(await page.locator('#scorerSeasons [aria-pressed=true]').textContent(),'26/27');
  await switchTo('25/26');
  assert.equal(await page.locator('#playerModalTeam').textContent(),oldTeam);
- assert.equal(await page.locator('#playerModalTotalGoals').textContent(),'6');
+ assert.equal(await page.locator('#playerModalTotalGoals').textContent(),'8');
  await close();
- await open('Bright Songa','20');
+ await open('Bright Songa','24');
  await switchTo('26/27');
  assert.equal(await page.locator('#playerModalTotalGoals').textContent(),'—');
  assert.equal(await page.locator('#playerModalMatches').textContent(),'—');
@@ -145,7 +153,7 @@ async function checkArchiveClubResults(page) {
    assert.equal(rank,ranking.findIndex(r=>r.goals===goals)+1,team+' tied ranks');
   }
  }
- assert.deepEqual([verified,ownGoals],[402,4],'25/26 verified player goals and own goals');
+ assert.deepEqual([verified,ownGoals],[581,4],'25/26 credited player goals and own goals');
  const expected=['25.10.05 noShow','25.11.23 withheld','26.01.21 withheld','26.02.25 scheduled','26.03.01 scheduled'];
  assert.deepEqual(notes.sort(),expected.flatMap(key=>[key,key]));
 }

@@ -7084,11 +7084,11 @@ ARCHIVE_2526.chizumuluMatches = [
     "m": "54'"
    },
    {
-    "n": "벤자민 니렌다",
+    "n": "디킨스 니렌다",
     "m": "60'"
    },
    {
-    "n": "벤자민 니렌다",
+    "n": "디킨스 니렌다",
     "m": "71'"
    }
   ],
@@ -7473,8 +7473,8 @@ ARCHIVE_2526.otherClubMatches = [
 ];
 
 // 15개 구단의 경기별 득점 기록. 한 항목은 한 골이며 팀·경기일은 위 결과표 기준.
-// 경기별 득점자와 소속이 확인된 경우만 수록. m은 확인된 시간, ownGoal은 상대 자책골.
-// 확인되지 않은 득점, 몰수·불참·순위표 역산 결과에는 선수를 배정하지 않는다.
+// 협회 기록 우선. 구단 자료를 대조하고 승인한 경기별 후보도 포함한다. m은 득점 시간, ownGoal은 상대 자책골.
+// 개인 누계 차이만 있는 골, 몰수·불참·순위표 역산 결과에는 선수를 배정하지 않는다.
 // 각 행의 주석 번호는 아래 경기 기록 및 구단·협회 발표를 가리킨다.
 // [1] https://www.owinna.com/matches?week=2025wk24
 // [2] https://www.facebook.com/permalink.php?story_fbid=pfbid02yy4nS1unGVM6XRZxai51m38PQnnqZ4qnbFSeCWzFmTsgDKXASraLggnqSRNcohnMl&id=100083273735668
@@ -7537,19 +7537,137 @@ ARCHIVE_2526.otherClubMatches = [
 // [59] https://www.facebook.com/permalink.php?story_fbid=pfbid02YUuaAuaCnVkBNDAz6FmLhKYKbccjhvouY76CZsSyYK8sEs1XEuzimdJyMUufGa9bl&id=100083273735668
 // [60] https://www.facebook.com/permalink.php?story_fbid=pfbid033ay6BYWcbM6Zcrsh8i9sPKRwyC5dWadkQnc7ZE719aydvsXGJZXY33m1mjjkCEfjl&id=100083273735668
 // [61] https://owinna.com/?week=2026wk10
+// [62] https://www.facebook.com/permalink.php?story_fbid=pfbid0WPgfHw5RtJGtWMmQn6ZWRfS7tfuSdwkNkVpcPgtfQx2BZMdbhAHLN4B5bzWbdJcnl&id=100083273735668
+// [63] https://www.facebook.com/permalink.php?story_fbid=pfbid0Xby9i2Nb1AUtL7BpGo3Rs7MijZgxEKzwNx3s4i2u6JLEwj65fSaunTdukg8X1bTl&id=100083273735668
+// [64] https://www.facebook.com/permalink.php?story_fbid=pfbid02KeCjPgPvPkgGWDDLAK1o6976NmxWrDmJGTzjf5ieo4tkZQt7LsWsoGXmTB711x79l&id=100076289217293
+// [65] https://www.facebook.com/permalink.php?story_fbid=pfbid022548VcrCgiecYtPmzcijDgVT5dWDGUMm7THkzAmNy3iPnqoqMDEbTJCt7RJQBVHYl&id=100076289217293
+// [66] https://www.facebook.com/permalink.php?story_fbid=pfbid0ZdXV9krtXE1BZTtM4EmmPUWSci4VLHbjt8Nd8jY6DEh1CTD8pHKNUoVVBYE9bcPCl&id=100076289217293
+// [67] https://www.facebook.com/permalink.php?story_fbid=pfbid02bt2n8isQVSBDFD6dqQhoShsqGBAyPN8YtcjT1De2kKoFktoQPn9ucQRzoCUFz5Lsl&id=100083273735668
+// [68] https://www.facebook.com/permalink.php?story_fbid=pfbid0ESto8yczHqsKfKfJnoaXakzmFVL7h69CUnbfjmWah4BHRpczbx29JMkKtjk3yi9rl&id=100083273735668
+// [69] https://www.facebook.com/permalink.php?story_fbid=pfbid0269iK2oMpTrVLa8kg4fjpbaSF4z87FfbiifdtmxMJ3K47vcZzDQLNHSPYoHbSE6Fel&id=100083273735668
+// [70] https://www.facebook.com/permalink.php?story_fbid=pfbid02gnrLVHDdgLjZXdZdTAda9wEpbJ9ijHXGtAbta8paYWXU4KMCDaPyHJ2FQcYoCYs1l&id=100083273735668
+// [71] https://www.facebook.com/permalink.php?story_fbid=pfbid02YeWyrjzNUjoXZadHayN5jobVr3GSCEeqpEpF3EM3VU9WS3nFfymWGNJ9Rx2ejgv8l&id=100083273735668
+// [72] https://www.facebook.com/permalink.php?story_fbid=pfbid0he77buW9oaeeNQUALUj2DUU7JyyGtnKejAxdSxyCP2pZWQLhg2MKnioV62XGDweVl&id=100083273735668
+// [73] https://www.facebook.com/permalink.php?story_fbid=pfbid0oGCzf59BvEdchPRWy1fsGxbBNTjk2Vt2eU3kq8rxFQg2Ctk3QXdtqgMHzmJv3HWwl&id=100083273735668
+// [74] https://www.facebook.com/permalink.php?story_fbid=pfbid0F8s7F9rW5GYMEAtid6n7LYhX3tpYCZScTLvF8Eo7vk2X6dkxWhkkJyTZoqavnh5ql&id=100083273735668
+// [75] https://www.facebook.com/photo/?fbid=704227169191512&set=a.116804137933821
+// [76] https://www.facebook.com/permalink.php?story_fbid=pfbid022Vjf1RRGVwQQsn93dTUeafRzyQkd2CY6YfzXJxm3awUzWPpYd688XtroYoGNM4Pdl&id=100083273735668
+// [77] https://www.facebook.com/permalink.php?story_fbid=pfbid0y3mnXa92Vam6N6kByzuNAZ6WNqMcQBJ5iKYgvqUCi8FrqbDYCTHLBh4i7XeFjeE8l&id=100083273735668
+// [78] https://www.facebook.com/permalink.php?story_fbid=pfbid02asiKiVqkk4Up7oeUZYQrwEonr715caMsYZG52DboUN9By5BzG5t2xnM69AwxwkuVl&id=100083273735668
+// [79] https://www.facebook.com/permalink.php?story_fbid=pfbid02qmtjrD4NvvYRjk6kQCz3BgXdVwDuitcjK1q2LuJTiMt1gUzgkxGx6p5cuhtpXQ4Cl&id=100083273735668
+// [80] https://www.facebook.com/permalink.php?story_fbid=pfbid0ovRxe1JJr8t1UnsXqxraM72R1eu5xtqbzsV4i2xxyMHrZuLwT8VLiMqNwMXBMUutl&id=100083273735668
+// [81] https://www.facebook.com/permalink.php?story_fbid=pfbid0W2iYfVSuKSWjCwRgGQXiDoGEoUDH7tPrV7kV72kcHyJxcdrDB877sN4TBuftwpjAl&id=100083273735668
+// [82] https://www.facebook.com/permalink.php?story_fbid=pfbid0Ui3vVyz1mGrTmdC1C8wZJ9hck1Hkt8yLmVS4t5Ro6H4uCWpoViwGmavqhsHM2XBil&id=100083273735668
+// [83] https://www.facebook.com/permalink.php?story_fbid=pfbid0A298AWEqhGZCVm7gTbrRrU7sSFkKwi9ZSRY3Sk5pYVDkBaQh5Xisdsfsnpb5NT4tl&id=100083273735668
+// [84] https://www.facebook.com/permalink.php?story_fbid=pfbid0WFAcsMr7K4fUSE6qdCfuDvrAYu6gVF4XpU5HdynRbdBf48DFwQ8hh2Snt43HZor7l&id=100076289217293
+// [85] https://www.facebook.com/permalink.php?story_fbid=pfbid0yWJy7auAFCiZfEvKjyvyDtKxtDWHvWFGCCtSq9PFEzCFSVa97UNzvcUKFjLVmtP1l&id=100076289217293
+// [86] https://www.facebook.com/permalink.php?story_fbid=pfbid0e7ZBcJtGy9yDd7jUDkbZesveDe17TPhsVR8PeSTxATn3sgghDpfRyawvcTUYpihFl&id=100076289217293
+// [87] https://www.facebook.com/permalink.php?story_fbid=pfbid025YSNPLacbmphwuSP5B9JXH6bdeeuABoJgQrrfcrNuFSWjDL4LwdSPqFqStqjUVsnl&id=100076289217293
+// [88] https://www.facebook.com/permalink.php?story_fbid=pfbid02isJyA4L9Wb7szmW3aW2wZuXhZBFxqfTDv7W1ChyYcsUeHNhgo51o3TWwvntfmYmEl&id=100076289217293
+// [89] https://www.facebook.com/permalink.php?story_fbid=pfbid0v39RRWKQ2oxniiN3AsWBdE7WatD2SUb1mLbvyJbRva6tmwrgt28QGtvvpUFS7H3Xl&id=100083273735668
+// [90] https://www.facebook.com/photo/?fbid=715104634770432&set=a.116804137933821
+// [91] https://www.facebook.com/permalink.php?story_fbid=pfbid02dN67nRbp3baW47HsdksJedHY82WK16qMYKc7rprszkngqS6HczXG3xyE58ijDWgxl&id=100083273735668
+// [92] https://www.facebook.com/permalink.php?story_fbid=pfbid0276Y5CYEgWETeEm16VmMwujmXjDFkrm3HqGwrYYChKusufGuGogKNsrLJQC8gBXdql&id=100083273735668
+// [93] https://www.facebook.com/permalink.php?story_fbid=pfbid02XiTZNRPvwGuAUGn5JFNWLhEQgPSFkdHnNreKSvPsizTBY1ywn1sWyyDyrJRaSYewl&id=100083273735668
+// [94] https://www.facebook.com/permalink.php?story_fbid=pfbid02furJ9sPyy9DGRfMNoHMCidVbA5UWuxukDSKJkDkpd7B9utXcJF7s6AAjxEYG2GcSl&id=100083273735668
+// [95] https://www.facebook.com/permalink.php?story_fbid=pfbid0XQf9ScGq3baiKszU94mr3DLvojucVn51PKFnAKaYJsUNezZyqRHPGFBWSdqeh63tl&id=100083273735668
+// [96] https://www.facebook.com/permalink.php?story_fbid=pfbid0vGoAqc28Ec4LPM1jdcqbrpotJZJgqc5A3AWMMVWNprrZ34CEmSRXfRSUH5s7AhU1l&id=100083273735668
+// [97] https://www.facebook.com/permalink.php?story_fbid=pfbid02NcY6tj1PCRwsxvigfkvc7CkDxo3fPFHUcgJoSzfnw5KFrRfQqitQ8goqJrfyDUiWl&id=100083273735668
+// [98] https://www.facebook.com/permalink.php?story_fbid=pfbid02A8oT3eNvtp7KQS7bymsrUopSkYHYTkXkLuVcB1ubPmwCzve6bz4WXFCbFDNb9s9zl&id=100083273735668
+// [99] https://www.facebook.com/permalink.php?story_fbid=pfbid02LGni4osXEc868XpKf3XbTc5ZDMj1HMFjzVPx9g8R7qxtr5pv2YhmJ7kJKVMiKQTYl&id=100083273735668
+// [100] https://www.facebook.com/permalink.php?story_fbid=pfbid02wGgEFo8WqootVk4zRc2QCrQiE4YThDTRppsQZBEv88arHBmFmbbJv6D4aLYPi1qDl&id=100083273735668
+// [101] https://www.facebook.com/permalink.php?story_fbid=pfbid0CcddfnGGzCoHngM6agEr8Gw3GfisNyDtS1Z3GwsaXRoTnhJcnzwwwDQdGT4FjETml&id=100092715182960
+// [102] https://www.facebook.com/permalink.php?story_fbid=pfbid028mdAWiCKpn1BLYKvxxixqkcPrmTeNyeWZQfw7uFUn2BBFWoTj9wD8bh8ZD1WWziAl&id=100092715182960
+// [103] https://www.facebook.com/permalink.php?story_fbid=pfbid0k1PDDtqxc1pX58nWb1GnrTgzrxUV1SYar8LsSmagqMML5nvxFVysAK5C7azhcVVql&id=100083273735668
+// [104] https://www.facebook.com/permalink.php?story_fbid=pfbid02nRHDh47zaPWkQisPwsupRieLFiGgreivj6smqvRxjNHgZQok7TcBH8dNRAb5pcM9l&id=100083273735668
+// [105] https://www.facebook.com/permalink.php?story_fbid=pfbid0ekU8zoz6m1hoZ3P4mYLfwJAwSKDC9dkfMXSXDefDxCsRbhtYm4gfDaZj1r5R5d9Dl&id=100083273735668
+// [106] https://www.facebook.com/permalink.php?story_fbid=pfbid02mGE2eciNZEQcAM8RRHksbbTzzWmxTfYwhri8JWng4i5J1fEQmtveR7jTkLZUsWfil&id=100083273735668
+// [107] https://www.facebook.com/permalink.php?story_fbid=pfbid026dztcXUYkUcrktksrpSgBXwDfaXg8cQwfND4rd21j47XAiH8pnkBTjrczXXD6Qtul&id=100083273735668
+// [108] https://www.facebook.com/permalink.php?story_fbid=pfbid0fZeXobfqeoXtHuCTZWXmVA1JzNJBpKizTqhRfFHqgi2kqdYRAssVUAd2DbGktQBLl&id=100083273735668
+// [109] https://www.facebook.com/permalink.php?story_fbid=pfbid02FnS1Teap155oywEcyrUfmvQpiK7zTBUgzjXQyuQhqeQptrn2CraiHmpfXUQveLBGl&id=100083273735668
+// [110] https://www.facebook.com/permalink.php?story_fbid=pfbid028dsSLKcKuqkByA4xnh2bFeD5ciShjZivX84k6zLkSxKbNQaNuqL3YyxZ9EScCHVml&id=100083273735668
+// [111] https://www.facebook.com/permalink.php?story_fbid=pfbid07SxdFfGhYT9sCmaPfBf79XTHKm53XhbYWUDDGTqGHMExwz7MvC4U2SViWJHe7gu8l&id=100083273735668
+// [112] https://www.facebook.com/permalink.php?story_fbid=pfbid02tRLFFipdT8UXZxFePZPRGnkEwmMiDny4GeV44cqvLZHzhyQ8kGEn8osJPmywKAhvl&id=100083273735668
+// [113] https://www.facebook.com/permalink.php?story_fbid=pfbid0KnBDEw2jSBGZTvN1uEvaNYmuzhP5kKcoH7DFLYGcukoAGL6uWbL5Tq1tQHpr4cJxl&id=100083273735668
+// [114] https://www.facebook.com/permalink.php?story_fbid=pfbid02cznya94rrYRpu6536tZP3XqieZ4QoaQWyzZG15VMnZjih15xnP6dvzbRSDQJ5hYyl&id=100083273735668
+// [115] https://www.facebook.com/permalink.php?story_fbid=pfbid0S695259WQGtnjVmiCgrVsbsJev4b4LdbGZwXNUun6cSzdAPLto9CAX23ZUzzHvfbl&id=100083273735668
+// [116] https://www.facebook.com/permalink.php?story_fbid=pfbid0dyanfWnjCTiAM2uNcypxspC6WXYDg6M8FAdFspx2uhTMCeLfF4SVL1vauujv43H3l&id=100083273735668
+// [117] https://www.facebook.com/permalink.php?story_fbid=pfbid02yxr7fcQEQd4CKuhTaNLyKcfmKRFvEeNjTRv2b2UqyfFaCgUijsLzYkcYq3LaK9xrl&id=100083273735668
+// [118] https://www.facebook.com/permalink.php?story_fbid=pfbid036zXdgApv1ce73YP19dm7GUvGd62g9tv1CprLFxBqB4SCAHF8vfGeSwF3cf5US49jl&id=100083273735668
+// [119] https://www.facebook.com/permalink.php?story_fbid=pfbid032rA686exfxGdE6N86oZNUYkK4XsTX7D3auRjNojXToekcvDUeVj3KbN5ms6fWgnPl&id=100083273735668
+// [120] https://www.facebook.com/permalink.php?story_fbid=pfbid02L47wfJKfYU6CfCME9VY5QMen8ZawRvdJD3gghHxgVzbHHPMpoN87zDzCChgK2ipvl&id=100083273735668
+// [121] https://www.facebook.com/permalink.php?story_fbid=pfbid02eSfdZnhmqkiW5XJGndjiS9BWUVvT8hBAegU68U6TtmzcpqCjJFTFJt4HMWd4CUFhl&id=100083273735668
+// [122] https://www.facebook.com/permalink.php?story_fbid=pfbid0SZsygnVN3bidLxPyrfC78v1yLweNuq2WBfKGagvQZPKKQx6rL1ua1qkZkS2rXqjYl&id=100083273735668
+// [123] https://www.facebook.com/permalink.php?story_fbid=pfbid02oFsw3EyhhVp3RbfEkKtnUSU5fxg9Pu1rKE786MUEGXHgC7YcvXhN2uuAA6MayHgBl&id=100083273735668
+// [124] https://www.facebook.com/permalink.php?story_fbid=pfbid033EYbbeNkzBtUhEdTK6poM8VwHPeTaWE6cS4pM3sTcvmbdZKyHpU9EAm4bwaaaLbsl&id=100083273735668
+// [125] https://www.facebook.com/permalink.php?story_fbid=pfbid0jY5e5zXCg6ZBvknsS3yP2rv7p1Zm6n8gGzk5sP9UxWJnTbgvUf6zfoNgSLe5yxUSl&id=100083273735668
+// [126] https://www.facebook.com/permalink.php?story_fbid=pfbid0j3FR2VGhamTPRNWVAMAx7Z7SCknrneRzjvapXp5BgvYdmUKALGAmzieZYkj8Fyuzl&id=100083273735668
+// [127] https://www.facebook.com/permalink.php?story_fbid=pfbid0U2xJtfRoFCZE4APjtKeTmcs35QoLe5cPLb6xJvcwKMSvUceE4b1LZodWLw3smUS7l&id=100083273735668
+// [128] https://www.facebook.com/permalink.php?story_fbid=pfbid0337ECx4orngbYhHzTQgaVY5iSr6XpNJNjsLU9TRcPUpW6njZNbhykWiW7WRJRwXi3l&id=100083273735668
+// [129] https://www.facebook.com/permalink.php?story_fbid=pfbid0xdCZxjgdmjA5RbKGejLLMwW9d7nVo4pjD3ipEFbVXJiNtZZdzKZKUBD1unuxct3vl&id=100083273735668
+// [130] https://www.facebook.com/permalink.php?story_fbid=pfbid02Y8V5b1SMBMAQzpNRxjuYUs3aYESZaSmdsYkt4V36QVWB8ZX4jF4rPaTww8ok9mJ1l&id=100083273735668
+// [131] https://www.facebook.com/permalink.php?story_fbid=pfbid0R87f5LcDz7FA8DnUbjjuE7FengiD5hbswCCG6zTpHkBsZyxKM2p3MgHmZagCqWeKl&id=100083273735668
+// [132] https://www.facebook.com/photo/?fbid=783917734555788&set=a.116804137933821
+// [133] https://www.facebook.com/permalink.php?story_fbid=pfbid0QbRj59tTGyPrthW4K8uFeZYfamjr2yzthRZQFvgTNQqjFffqr3vW5UpBYBh5ZCmrl&id=100083273735668
+// [134] https://www.facebook.com/permalink.php?story_fbid=pfbid02KHtbdDewZ6dNscn95zgUY4AFwc1MCk2MFqutcc2vE8bLyMfSfi4u8Bzx4GS3Gbt1l&id=100083273735668
+// [135] https://www.facebook.com/permalink.php?story_fbid=pfbid02n2EhvHsYh2bMeAnxpCyzG1xnnKw2sYwcMia31EE9i4g6En18i4bFU4KzhhiGvS2Zl&id=100094113206304
+// [136] https://www.facebook.com/permalink.php?story_fbid=pfbid0136kEp3CHKULCdpWRyta9sCAhJu2egMxy2VaqTLtN8dLNfiswpS7Y3a99gZEBE9Vl&id=100094113206304
+// [137] https://www.facebook.com/permalink.php?story_fbid=pfbid034DLNf2qZjp8BDjmwXgiXaeGp2mgeFVwCGdtrXUbhK5sQDUR3vh3zYDVA4R7hKf4ol&id=100083273735668
+// [138] https://www.facebook.com/permalink.php?story_fbid=pfbid0niD5Vh1DuQVRqKzCLsFotw6kAZay7uFQiJjSmocp1iYTf2igdaMydjrDjhhRGzvYl&id=100083273735668
+// [139] https://www.facebook.com/permalink.php?story_fbid=pfbid02mN1jwMiRm2HLiDUcXfAfiyir28y6ngC1Ud6KuSkpZWWBTwsF6GNphRkZ7yiT6S4ul&id=100092715182960
+// [140] https://www.facebook.com/permalink.php?story_fbid=pfbid02fyzyGLSKQdiQYfkxEXdaTYAqBuyeb3YdR6ae8zVh98GoQqN9dqiwcLnFjxES4bUVl&id=100092715182960
+// [141] https://www.facebook.com/permalink.php?story_fbid=pfbid02gQnrbaQFzAb9rQzMM9ib5zV1a2curDdApYgexDe7S7emW2bEyUdHcgsa2szcTjphl&id=100092715182960
+// [142] https://www.facebook.com/permalink.php?story_fbid=pfbid02LG2NPPb6jmuGNk6rhmCXjBhXVqxYQRznWAajNsanz3BodgK8nQMkoPmWjfyaF74rl&id=100092715182960
+// [143] https://www.facebook.com/permalink.php?story_fbid=pfbid0Z1vYMgpMserhynG7NqRsJ6PTx5bDcv1NjuxireSR77KKsQfzbt4Bm7qfg2U3vhj8l&id=100092715182960
+// [144] https://www.facebook.com/permalink.php?story_fbid=pfbid029ByiK99Ah4LgdcCQjbL3cJdDGkGZmge8w5oFb1TJwQVPX8MeFHmczFGFVFqyRxmBl&id=100092715182960
+// [145] https://www.facebook.com/permalink.php?story_fbid=pfbid0WWbtSqXTpJpjxuRJXT2n36KbreTGwVGJ42K63nP8S2BXVEwczjQXdTcEAf8ukJul&id=100092715182960
+// [146] https://www.facebook.com/permalink.php?story_fbid=pfbid02cdc9JpeakQn3gtKgE1ujfawkGZfJhWBM3nEFa9Z3XFRAdFCLHHdM9PkZruQzUs5bl&id=100092715182960
+// [147] https://www.facebook.com/permalink.php?story_fbid=pfbid0jAg94GbNiHpB9j48kCKZwMq2FFnBZSWPwpFk1tAVx9qGmJ7qgD6v3skQdGFqqRhnl&id=100083273735668
+// [148] https://www.owinna.com/matches?week=2025wk48
+// [149] https://www.facebook.com/permalink.php?story_fbid=pfbid0vgPMXP3SmE76tpzbevj9MqZTNRAdNJdfpcgCMa4pxGkhmR7a6yn5uNzCoi8F971xl&id=100083273735668
+// [150] https://www.facebook.com/permalink.php?story_fbid=pfbid021sNNXw6KMFrosbEwiLJqwbJtuRBms6KkdoPVycXwnPptYN1weFTHNNQdwtMeiC2il&id=100083273735668
+// [151] https://www.facebook.com/permalink.php?story_fbid=pfbid0gWgusGn3sVfyQUUF7JMGYngfQNbcgeWY5aEkrpNumisRaj2xUokn7ABweBGX1gn2l&id=100083273735668
+// [152] https://www.facebook.com/permalink.php?story_fbid=pfbid03733Lv4pqCsqa3jufYF7JCK9T4HQ6KBtuG5JDc3UrwAEobxKDDPcH5rwRrCimnvMHl&id=100083273735668
+// [153] https://www.facebook.com/permalink.php?story_fbid=pfbid02GFQZ1i19Jy7zZbt5YSiSLXcrNwA7ZBdfseEECgWjPyotYAMMTmE7eGTUKySWPYr6l&id=100083273735668
+// [154] https://www.facebook.com/permalink.php?story_fbid=pfbid036Fpxzvj32D6KW13RdGSoF1poaWUB6jkti7FcicnFrCRZD3d8YmekE8ziMprYo86ol&id=100083273735668
+// [155] https://www.facebook.com/permalink.php?story_fbid=pfbid02qUCbqNntXt6xoNRprzgbVafHg3Nxc9feg4cCc3ennfWtio6GVFUYede2Rqjn79c8l&id=100083273735668
+// [156] https://www.facebook.com/permalink.php?story_fbid=pfbid0c8zd3iAh7QYQo5E1YWwq6qVSXzGdbFxE4LEQ5DTY8b7HTMHKKLsY827XLYh7bgmZl&id=100083273735668
+// [157] https://www.facebook.com/permalink.php?story_fbid=pfbid02RxAe3Hnu38UFBpCuhnqo4wc1LzYUYgP1e2kpjrttHpB6LZWjvAcXdx9CmZUxtLXfl&id=100083273735668
+// [158] https://www.facebook.com/permalink.php?story_fbid=pfbid0A7AVmpxUQ5QKB3A4qzvceMn2WdMmFWZAXe1CwDCuwuVKAm3B8bBXfoQdjJcTqmLcl&id=100094113206304
+// [159] https://www.facebook.com/permalink.php?story_fbid=pfbid022rNpMj4fxYapAwNEcYiTX4nho21dEQg5bjmCYckUHCTF4cQ8HTmjJvx4dz37jANsl&id=100083273735668
+// [160] https://www.facebook.com/permalink.php?story_fbid=pfbid02ct2EQLdjTJauSWwcjkUneoBrSMrCbQXTE2b3q8BrGv1XAUait1W9X5zk1Kuwi4nDl&id=100083273735668
+// [161] https://www.facebook.com/permalink.php?story_fbid=pfbid0dHqAkyhs7VekiLJuzapU7gqgBMxnPRy9yMpq3CCmnFmLiMnibt4M8hZNssdpdUnMl&id=100083273735668
+// [162] https://www.facebook.com/photo/?fbid=875232475262536&set=a.124811770304614
+// [163] https://www.facebook.com/photo/?fbid=761677713599395&set=a.116420044791835
+// [164] https://www.facebook.com/permalink.php?story_fbid=pfbid023Zz9Cwcofk8pu9RXfuPR2JLbjpTtT7eaBNcx9CJmtpHTB9WMpNBXiQjBjR3ijMrMl&id=100092715182960
+// [165] https://www.facebook.com/permalink.php?story_fbid=pfbid0qcW4Q13vXAffoSiNEdfeXDCvHDkmrh1mbqrYUt3medz5mmNWrkBBHVv7U7C63yRwl&id=100083273735668
+// [166] https://www.facebook.com/permalink.php?story_fbid=pfbid0tCEEDrnwKSFyQYfQSKvrX8aA3xUqYD5bexi3wYhAoWmeC6kpJZAyA6EtvckScuZ1l&id=100083273735668
+// [167] https://www.facebook.com/permalink.php?story_fbid=pfbid02kptXGqFm1qALnor94sZ6vokBRiF7izwzWukUkRDkrLDrYD5r3gfum3NQW1f3NPQMl&id=100083273735668
+// [168] https://www.facebook.com/permalink.php?story_fbid=pfbid02YH19SpJmbGBPqUP5kD9bd55s71AQmpGLN188qfoXAccAptq1DpLg7Y2MmyjCZWSul&id=100083273735668
+// [169] https://www.facebook.com/permalink.php?story_fbid=pfbid0WeRoQXc74G5DWJNz3FUXd6dE7y6NwJ3HZLKjVVD8a1UnNn1f8uaX4GMCRJLbB1v8l&id=100083273735668
+// [170] https://www.facebook.com/EKWENDENIUNITED/posts/pfbid08r6x7UgMA9osd6mwdXkTMemRGTR2cvtcnBwDhvqEY2Z5RiVELTFy2dZgHxWCi78ul
+// [171] https://www.facebook.com/photo/?fbid=1250398213863882&set=a.421715333398845
+// [172] https://www.facebook.com/permalink.php?story_fbid=pfbid0EwHgffrPfhWxUHYKC1z2TJR8JvENW3ZZGwFPUU6UpNeuPEciAz1dEQGof2Kp5fPyl&id=100083273735668
+// [173] https://www.facebook.com/permalink.php?story_fbid=pfbid05Uwjc5KzKkxVJg6ZSAxUk7mSA1ZxboFP3dUj8AQhn4YGtQsGZ5x41Gddg9v51RQ4l&id=100083273735668
 ARCHIVE_2526.clubGoals = {
   "Embangweni United FC": {
     "2025-06-15": [{"n":"Thomas Banda","m":"28′"},{"n":"Wongani Lusale","m":"76′"}], // 1
     "2025-07-13": [{"n":"Eric Phiri","m":"1′"},{"n":"Thomas Banda","m":"65′"},{"n":"Eric Phiri","m":"68′"},{"n":"Thomas Banda","m":"72′"},{"n":"Phenias Chavula","m":"90′"}], // 4
+    "2025-07-20": [{"n":"Chiza Kapira","m":"1′"},{"n":"Saviour Nkhoma","m":"12′"},{"n":"Chiza Kapira","m":"35′"},{"n":"Thomas Banda","m":"63′"}], // 79
     "2025-08-02": [{"n":"Eric Phiri","m":"30′"},{"n":"Mumbo Banda","m":"90′"},{"n":"Saviour Nkhoma","m":"90+5′"}], // 8
     "2025-08-24": [{"n":"Wongani Lusale","m":"22′"},{"n":"Saviour Nkhoma","m":"56′"},{"n":"Saviour Nkhoma","m":"68′"}], // 11
     "2025-09-20": [{"n":"Mambo Banda"},{"n":"Thomas Banda"},{"n":"Wongani Lusale"}], // 16
     "2025-10-12": [{"n":"Wongani Lusale"}], // 26
+    "2025-10-17": [{"n":"Wongani Lusale","m":"16′"}], // 130, 27
     "2025-10-26": [{"n":"Wongani Lusale"},{"n":"Thomas Banda"},{"n":"Mumbo Banda"},{"n":"Gladwell Phiri"}], // 30
     "2025-11-02": [{"n":"Gladwell Phiri"}], // 31, 32
+    "2025-11-22": [{"n":"Petros Kamanga"},{"n":"Isaac Ngulube"},{"n":"Tawera Chunga"}], // 134, 135, 136, 33
+    "2025-11-30": [{"n":"Isaac Ngulube"},{"n":"Ian Jere"},{"n":"Thomas Banda"}], // 149, 148
     "2025-12-07": [{"n":"Wongani Lusale"},{"n":"Thomas Banda"}], // 34
     "2025-12-14": [{"n":"Mumbo Banda","m":"59′"}], // 36
-    "2025-12-21": [{"n":"Gladwell Phiri"}], // 38, 39
+    "2025-12-17": [{"n":"Eric Phiri","m":"37′"}], // 150, 151, 152, 37
+    "2025-12-21": [{"n":"Gladwell Phiri"},{"n":"Isaac Ngulube"}], // 38, 39, 157, 158
+    "2025-12-30": [{"n":"Gradwell Phiri"},{"n":"Tawera Chunga"}], // 160, 42
     "2026-01-04": [{"n":"Petros Kamanga"},{"n":"Godwin Mtonga"},{"n":"Isaac Ngulube"},{"n":"Wongani Lusale"}], // 45
     "2026-01-18": [{"n":"Isaac Ngulube"},{"n":"Tawera Chunga"}], // 51
     "2026-01-25": [{"n":"James Banda"}], // 52
@@ -7558,15 +7676,23 @@ ARCHIVE_2526.clubGoals = {
   },
   "Lube Masters FC": {
     "2025-06-15": [{"n":"Rafick Kabwazi"}], // 1
-    "2025-06-28": [{"n":"Amos Kaunda"}], // 3
+    "2025-06-28": [{"n":"Amos Kaunda"},{"n":"Mphatso Kasonga"}], // 3, 62
+    "2025-07-12": [{"n":"Amos Kaunda","m":"20′"},{"n":"Rafick Kabwazi","m":"60′"},{"n":"Alfred John","m":"83′"}], // 70, 71, 72
+    "2025-07-19": [{"n":"Raffick Kabwazi","m":"87′"}], // 78
+    "2025-07-27": [{"n":"Raphic Kabwazi","m":"30′"}], // 89, 90, 91, 92
     "2025-08-06": [{"n":"Rafick Kabwazi","m":"80′"}], // 10
     "2025-08-09": [{"n":"Aubrey Divala","m":"11′"},{"n":"Kelvin Gondwe","m":"42′"},{"n":"Lema Makamo","m":"50′"},{"n":"Rafick Kabwazi","m":"75′"},{"n":"Rafick Kabwazi","m":"76′"},{"n":"Rafick Kabwazi","m":"90′"}], // 10
-    "2025-08-23": [{"n":"Petros Mwale"},{"n":"Lema Makamo"}], // 11
+    "2025-08-23": [{"n":"Petros Mwale"},{"n":"Lema Makamo"},{"n":"Petros Mwale"}], // 11, 108
     "2025-09-10": [{"n":"Lema Makamo","m":"30′"}], // 14
     "2025-09-20": [{"n":"Kelvin Gondwe"},{"n":"Rafick Kabwazi"},{"n":"Patrick Gama"}], // 16
+    "2025-10-04": [{"n":"Aubrey Divala"},{"n":"Precious Phiri"}], // 18, 125 · 명단·소속 대조 Aubrey Divala, Precious Phiri
+    "2025-10-18": [{"n":"Precious Phiri","m":"73′"}], // 125, 27
     "2025-10-22": [{"n":"Shaban Daud","m":"83′"},{"n":"Christopher Richie","m":"90′"},{"n":"Kelvin Gondwe"}], // 28
     "2025-10-26": [{"n":"Patrick Gama"},{"n":"Patrick Gama"},{"n":"Patrick Gama"}], // 30
+    "2025-11-22": [{"n":"Rafick Kabwazi"}], // 134, 135, 136, 33
+    "2025-11-29": [{"n":"Allan Nkhonjera","m":"17′"},{"n":"Kelvin Gondwe","m":"62′"}], // 147, 148
     "2025-12-21": [{"n":"Madalitso Chione"},{"n":"Kelvin Gondwe"}], // 38
+    "2025-12-30": [{"n":"Amos Kaunda"},{"n":"Kelvin Gondwe"}], // 160, 42 · 명단·소속 대조 Amos Kaunda, Kelvin Gondwe
     "2026-01-03": [{"n":"Willy Gift","m":"59′","ownGoal":true}], // 43, 44
     "2026-01-07": [{"n":"Chawanangwa Mkandawire"},{"n":"Kelvin Gondwe"}], // 47, 48
     "2026-01-10": [{"n":"Kelvin Gondwe"},{"n":"Amos Kaunda"}], // 47, 49
@@ -7576,14 +7702,18 @@ ARCHIVE_2526.clubGoals = {
     "2026-02-27": [{"n":"Madalitso Chione"}], // 58
   },
   "Chibavi Real Stars FC": {
+    "2025-06-29": [{"n":"Issah Hussah"},{"n":"Henderson Kanyika"},{"n":"Henderson Kanyika"}], // 62
+    "2025-07-13": [{"n":"Peter Kamfoloma"},{"n":"Kondwani Chirwa"}], // 4, 75 · 명단·소속 대조 Peter Kamfoloma, Kondwani Chirwa
     "2025-07-20": [{"n":"Clifford Chisale","m":"85′"}], // 5
+    "2025-07-27": [{"n":"Overton Ngulube"},{"n":"Clifford Chisale"},{"n":"Clifford Chisale"},{"n":"Dan Sibale"}], // 89, 90, 91, 92
     "2025-08-09": [{"n":"Kings Kanyika","m":"45′"}], // 10
     "2025-08-27": [{"n":"Lusungu Chione","m":"84′"}], // 12
+    "2025-09-07": [{"n":"Henderson Kanyika","m":"6′"},{"n":"Clifford Chisale","m":"67′"},{"n":"Henderson Kanyika","m":"69′"},{"n":"Henderson Kanyika","m":"82′"}], // 110, 111, 112
     "2025-09-13": [{"n":"Clifford Chisale"},{"n":"Henderson Kanyika"}], // 14
     "2025-09-21": [{"n":"Clifford Chisale","m":"12′"},{"n":"Henderson Kanyika","m":"31′"},{"n":"Clifford Chisale","m":"39′"},{"n":"Daniel Sibale","m":"60′"}], // 16
     "2025-10-05": [{"n":"Henderson Kanyika"},{"n":"Henderson Kanyika"}], // 19
     "2025-10-10": [{"n":"Henderson Kanyika","m":"49′"},{"n":"Shaban Adjoy","m":"59′"}], // 26
-    "2025-10-19": [{"n":"Ephraim Gaucho"},{"n":"Daniel Sibale"},{"n":"Ruben Kanyika"},{"n":"Peter Kapoloma"},{"n":"Peter Kapoloma"},{"n":"Henderson Kanyika"}], // 27
+    "2025-10-19": [{"n":"Ephraim Gaucho"},{"n":"Daniel Siwale"},{"n":"Ruben Kanyika"},{"n":"Peter Kapoloma"},{"n":"Peter Kapoloma"},{"n":"Hendson Kanyika"}], // 27, 131, 132 · 협회 최종 명단 기준
     "2025-10-25": [{"n":"Peter Kamfoloma"},{"n":"Henderson Kanyika"},{"n":"Overton Ngulube"},{"n":"Issah Hassan"},{"n":"Suzgo Nyondo"}], // 30
     "2025-12-17": [{"n":"Daniel Sibale"},{"n":"Shaban Adjoy"},{"n":"Henderson Kanyika"}], // 37
     "2025-12-21": [{"n":"Issah Hassan","m":"29′"}], // 38, 39
@@ -7600,33 +7730,45 @@ ARCHIVE_2526.clubGoals = {
   },
   "Simbowe Stars FC": {
     "2025-06-22": [{"n":"Jimmy James"},{"n":"Bright Songa"},{"n":"Mwayi Simkonda"}], // 2
+    "2025-06-29": [{"n":"Jimmy James"},{"n":"Cheketa Dembele"},{"n":"Bright Songa"}], // 62
+    "2025-07-12": [{"n":"Sheketa Ndembele","m":"38′"}], // 69
     "2025-07-20": [{"n":"Moses Gondwe","m":"90′"}], // 5
     "2025-08-10": [{"n":"Mwayi Simkonda","m":"61′"}], // 10
-    "2025-08-23": [{"n":"Bright Songa"}], // 11
+    "2025-08-23": [{"n":"Bright Songa"},{"n":"Bright Songa"}], // 11, 108
+    "2025-09-07": [{"n":"Mwayi Simkonda","m":"25′"},{"n":"Drie Shonga","m":"47′"}], // 110, 97, 113, 114
+    "2025-09-21": [{"n":"Mwayi Simkonda"}], // 118, 120
     "2025-09-28": [{"n":"Bright Songa","m":"10′"},{"n":"Bright Songa","m":"23′"},{"n":"Bright Songa","m":"52′"},{"n":"Bright Songa","m":"57′"},{"n":"Stack Mhone","m":"80′"},{"n":"Jarman Banda","m":"85′"}], // 17
-    "2025-10-19": [{"n":"Stack Mhone"},{"n":"Bright Songa"},{"n":"Christopher Phiri"}], // 27
+    "2025-10-03": [{"n":"Jahman Banda","m":"40′"}], // 123, 124
+    "2025-10-19": [{"n":"Stack Mhone"},{"n":"Bright Songa"},{"n":"Christopher Phiri"},{"n":"Bright Songa"}], // 27, 131
+    "2025-11-29": [{"n":"Bright Songa"},{"n":"Fodora Innocent"}], // 147, 148 · 명단·소속 대조 Bright Songa, Fodora Innocent
     "2025-12-03": [{"n":"Bright Songa"},{"n":"Bright Songa"}], // 34
     "2025-12-07": [{"n":"Duncan Mphande"},{"n":"Stack Mhone"},{"n":"Bright Songa"}], // 34
     "2025-12-10": [{"n":"Bright Songa"}], // 35
     "2025-12-14": [{"n":"Precious Mwanza","m":"51′"},{"n":"Bright Songa","m":"68′"}], // 36
+    "2025-12-20": [{"n":"Jimmy James"},{"n":"Innocent Fodola"}], // 153, 154, 155, 156
+    "2025-12-30": [{"n":"Innocent Fodola"}], // 160, 42
     "2026-01-18": [{"n":"Bright Songa"},{"n":"Bright Songa"},{"n":"Bright Songa"},{"n":"Innocent Fodola"}], // 51
     "2026-02-01": [{"n":"Bright Songa"},{"n":"Innocent Fodola"},{"n":"Benson Banda"}], // 53
-    "2026-02-08": [{"n":"Bright Songa"},{"n":"Innocent Fodola"}], // 54
+    "2026-02-08": [{"n":"Bright Songa"},{"n":"Innocent Fodola"},{"n":"Innocent Fedola"},{"n":"Innocent Fedola"}], // 54, 168
+    "2026-02-14": [{"n":"Precious Mzanza"}], // 172, 161, 168 · 명단·소속 대조 Precious Mzanza
     "2026-02-22": [{"n":"Bright Songa"},{"n":"Bright Songa"},{"n":"Bright Songa"}], // 57
   },
   "Raiply FC": {
     "2025-06-22": [{"n":"Clever Kayira"},{"n":"Clever Kayira"},{"n":"Limbani Kamanga"},{"n":"Limbani Kamanga"},{"n":"Pearson Nyirenda"}], // 2
+    "2025-07-27": [{"n":"Moses Chipeta"},{"n":"Moses Chipeta"},{"n":"Zakaria Mphamba"},{"n":"Zakaria Mphamba"},{"n":"Limbani Kamanga","m":"75′"},{"n":"Limbani Kamanga","m":"91′"}], // 89, 93, 94, 95, 96 · 명단·소속 대조 Limbani Kamanga
     "2025-08-10": [{"n":"Austin Ngwira","m":"18′"},{"n":"Limbani Kamanga","m":"84′"}], // 10
     "2025-09-10": [{"n":"Joseph Zalimba","m":"32′"},{"n":"Joseph Zalimba","m":"66′"},{"n":"Joseph Zalimba","m":"67′"},{"n":"Pearson Nyirenda","m":"90′"}], // 14
     "2025-09-14": [{"n":"Blessings Ngwira"},{"n":"Zakaria Mphamba"}], // 14
-    "2025-09-20": [{"n":"Zakaria Mphamba"},{"n":"Joseph Zalimba"},{"n":"Limbani Kamanga"},{"n":"Blessings Nyirenda"}], // 16
+    "2025-09-20": [{"n":"Zakaria Mphamba"},{"n":"Joseph Zalimba"},{"n":"Limbani Kamanga"},{"n":"Blessings Nyirenda"},{"n":"Joseph Zalimba"}], // 16, 118, 119
     "2025-10-04": [{"n":"Pearson Nyirenda"},{"n":"Joseph Zalimba"},{"n":"Blessings Nyirenda"}], // 18
-    "2025-10-12": [{"n":"Zakaria Mphamba"}], // 26
-    "2025-10-15": [{"n":"Pearson Nyirenda","m":"61′"},{"n":"Limbani Kamanga","m":"82′"}], // 27
+    "2025-10-12": [{"n":"Zakaria Mphamba"},{"n":"Zachariah Mphamba"},{"n":"Zachariah Mphamba"}], // 26, 128
+    "2025-10-15": [{"n":"Pearson Nyirenda","m":"61′"},{"n":"Limbani Kamanga","m":"82′"},{"n":"Limbani Kamanga"}], // 27, 129
+    "2025-11-30": [{"n":"Zachariah Mphamba"},{"n":"Yamikani Nyirenda"},{"n":"Limbani Kamanga"}], // 149, 148
     "2025-12-03": [{"n":"Zakaria Mphamba"},{"n":"Zakaria Mphamba"}], // 34
     "2025-12-14": [{"n":"Zakaria Mphamba"}], // 36
     "2025-12-21": [{"n":"Pearson Nyirenda","m":"29′"},{"n":"Pearson Nyirenda"},{"n":"Limbani Kamanga"},{"n":"Limbani Kamanga"},{"n":"Joseph Zalimba"}], // 38, 40
     "2025-12-30": [{"n":"Joseph Zalimba"},{"n":"Zakaria Mphamba"}], // 42
+    "2026-01-10": [{"n":"Limbani Kamanga"}], // 49, 47
     "2026-02-01": [{"n":"Dunga Reuben"}], // 53
     "2026-02-08": [{"n":"Pearson Nyirenda"},{"n":"Limbani Kamanga"}], // 54
     "2026-02-18": [{"n":"Joseph Zalimba"},{"n":"Joseph Zalimba"},{"n":"Joseph Zalimba"}], // 57
@@ -7634,58 +7776,76 @@ ARCHIVE_2526.clubGoals = {
   },
   "M'mbelwa Warriors FC": {
     "2025-06-22": [{"n":"Massa Yollam"}], // 2
+    "2025-06-29": [{"n":"Abraham Mkandawire"},{"n":"Tawonga Chihana"},{"n":"Tawonga Chihana"}], // 62, 63 · 명단·소속 대조 Abraham Mkandawire
     "2025-07-13": [{"n":"Levi Silungwe","m":"12′"}], // 4
+    "2025-07-19": [{"n":"Massa Yollam","m":"56′"},{"n":"Tawonga Manda","m":"90+4′"}], // 76, 77
     "2025-08-06": [{"n":"Massa Yollam","m":"17′"},{"n":"Massa Yollam","m":"20′"},{"n":"Massa Yollam","m":"67′ (PK)"}], // 10
     "2025-08-09": [{"n":"Bright Moyo","m":"54′"}], // 10
     "2025-09-06": [{"n":"Abraham Mkandawire","m":"35′"},{"n":"Lenos Serjo","m":"80′"}], // 13
     "2025-10-05": [{"n":"Abraham Mkandawire","m":"20′"},{"n":"Abraham Mkandawire","m":"40′"},{"n":"Mphatso Nkhunda","m":"70′ (PK)"},{"n":"Massa Yollam","m":"82′"}], // 20, 21, 22, 23, 24
     "2025-10-11": [{"n":"Abraham Mkandawire"}], // 26
+    "2025-10-28": [{"n":"Luka Jere"},{"n":"Luka Jere"},{"n":"Abraham Mkandawire"}], // 133
     "2025-11-23": [{"n":"Abraham Mkandawire"},{"n":"Uchizi Chomba"}], // 33
+    "2025-11-30": [{"n":"Joseph Mbewe"}], // 149, 137, 148 · 명단·소속 대조 Joseph Mbewe
     "2025-12-03": [{"n":"Charles Manda"}], // 34
     "2025-12-07": [{"n":"Levison Sulungwe"}], // 34
     "2025-12-14": [{"n":"Charles Manda"},{"n":"Charles Manda"},{"n":"Luke Jere"},{"n":"Luke Jere"}], // 36
-    "2025-12-27": [{"n":"Levi Silungwe"},{"n":"Kelvin Kasamilo"}], // 41
+    "2025-12-27": [{"n":"Levi Silungwe"},{"n":"Kelvin Kasamilo"},{"n":"Joseph Mbewe"},{"n":"Joseph Mbewe"}], // 41, 159
     "2026-01-25": [{"n":"Abraham Mkandawire"}], // 52
-    "2026-02-07": [{"n":"Massa Yollam"}], // 54
+    "2026-02-07": [{"n":"Massa Yollam"},{"n":"Joseph Mbewe"}], // 54, 117
   },
   "Sporting FC": {
     "2025-06-21": [{"n":"Lyson Nkhoma"}], // 2
     "2025-06-28": [{"n":"Samuel Nyirenda","m":"50′"},{"n":"Kingsley Mvula","m":"69′"}], // 3
     "2025-07-26": [{"n":"Kingsley Mvula","m":"79′"}], // 6
-    "2025-08-02": [{"n":"Lyson Nkhoma","m":"23′"},{"n":"Wiseman Manzi","m":"34′"},{"n":"Livingstone Chirambo","m":"46′"}], // 8, 9
+    "2025-08-02": [{"n":"Lyson Nkhoma","m":"23′"},{"n":"Wiseman Manzi","m":"34′"},{"n":"Livingstone Chirambo","m":"46′"},{"n":"Khumbo Mhone","m":"70′"},{"n":"Kingsley Mvula","m":"77′"}], // 8, 9, 97, 62, 98, 99, 100, 101, 102 · NRFA 70′ Khumbo Mhone (구단 78′ Khumbo Mhango)
     "2025-09-03": [{"n":"Kingsley Mvula"},{"n":"Lyson Nkhoma"},{"n":"Lyson Nkhoma"}], // 13
+    "2025-09-07": [{"n":"Kingsley Mvula","m":"26′"},{"n":"Lyson Nkhoma","m":"85′"}], // 110, 97, 113, 114
     "2025-09-13": [{"n":"Kingsley Mvula"},{"n":"Thatson Mkandawire"}], // 14
+    "2025-09-21": [{"n":"Lyson Nkhoma"},{"n":"Lyson Nkhoma"}], // 118 · 명단·소속 대조 Lyson Nkhoma
+    "2025-09-27": [{"n":"Lyson Nkhoma"},{"n":"Charles Kamanga"}], // 121, 122
     "2025-10-04": [{"n":"Austin Ngoma"},{"n":"Austin Ngoma"},{"n":"Austin Ngoma"}], // 18
     "2025-10-11": [{"n":"Austin Ngoma"},{"n":"Lyson Nkhoma"}], // 26
-    "2025-11-22": [{"n":"Nathan Msiska"},{"n":"Charles Kamanga"},{"n":"Lyson Nkhoma"},{"n":"Blessings Nkhoma"},{"n":"Austin Ngoma"}], // 33
+    "2025-10-22": [{"n":"Sydney Phiri"}], // 28 · 명단·소속 대조 Sydney Phiri
+    "2025-11-22": [{"n":"Nathan Msiska","m":"2′"},{"n":"Charles Kamanga","m":"20′"},{"n":"Lyson Nkhoma","m":"24′"},{"n":"Lyson Nkhoma","m":"36′"},{"n":"Blessings Nkhoma","m":"70′"},{"n":"Austin Ngoma","m":"82′"},{"n":"Blessings Nkhoma","m":"87′"}], // 33, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146
+    "2025-11-29": [{"n":"Lyson Nkhoma"}], // 147, 148 · 명단·소속 대조 Lyson Nkhoma
     "2025-12-30": [{"n":"Lyson Nkhoma"},{"n":"Lyson Nkhoma"}], // 42
-    "2026-01-07": [{"n":"Nathan Msiska"}], // 47, 48
+    "2026-01-07": [{"n":"Nathan Msiska"},{"n":"Austin Ngoma"}], // 47, 48
+    "2026-01-25": [{"n":"Lyson Nkhoma"},{"n":"Austin Ng’oma"},{"n":"Albert Tchova"}], // 161, 162, 52, 163, 164 · 명단·소속 대조 Lyson Nkhoma, Austin Ng’oma, Albert Tchova
     "2026-01-28": [{"n":"Austin Ngoma"},{"n":"Austin Ngoma"},{"n":"Nathan Msiska"},{"n":"Lyson Nkhoma"}], // 53
     "2026-02-01": [{"n":"Nathan Msiska"},{"n":"Lyson Nkhoma"},{"n":"Lyson Nkhoma"},{"n":"Austin Ngoma"},{"n":"Austin Ngoma"},{"n":"Sydney Mhone"}], // 53
     "2026-02-07": [{"n":"Austin Ngoma"}], // 54
+    "2026-02-11": [{"n":"Lyson Nkhoma"}], // 169, 170, 171, 55 · 명단·소속 대조 Lyson Nkhoma
   },
   "Chipolopolo Boys FC": {
     "2025-07-13": [{"n":"Jolly Mfune","m":"3′"}], // 4
-    "2025-08-02": [{"n":"Kudali Munthali","m":"23′"},{"n":"Solomon Nkosi","m":"60′"}], // 8
-    "2025-08-23": [{"n":"Zikani Kasambala"}], // 11
+    "2025-08-02": [{"n":"Kudali Munthali","m":"23′"},{"n":"Zikani Kasambala","m":"57′"},{"n":"Solomon Nkosi","m":"60′"}], // 8, 103, 104, 105
+    "2025-08-23": [{"n":"Zikani Kasambala","m":"13′"},{"n":"Zikani Kasambala","m":"31′"}], // 11, 108
     "2025-09-06": [{"n":"Asante Banda","m":"76′"}], // 13
     "2025-09-14": [{"n":"Zikani Kasambala"}], // 14
     "2025-09-24": [{"n":"Zikani Kasambala","m":"18′"},{"n":"Zikani Kasambala","m":"19′"},{"n":"Zikani Kasambala","m":"88′"},{"n":"Jackson Salanga","m":"90+1′"}], // 17
     "2025-09-28": [{"n":"Clement Kadali","m":"26′"}], // 17
-    "2025-10-08": [{"n":"Thoko Kanyenga"}], // 26
+    "2025-10-08": [{"n":"Thoko Kanyenga"},{"n":"Thoko Kanyenga"}], // 26, 126, 127
+    "2025-11-29": [{"n":"Thoko Kanyenda"},{"n":"Jack Salanga"}], // 147, 148 · 명단·소속 대조 Thoko Kanyenda, Jack Salanga
     "2025-12-13": [{"n":"Clement Kadali","m":"26′"},{"n":"Thoko Kanyenda","m":"76′"},{"n":"Zikani Kasambala","m":"80′"}], // 36
+    "2025-12-17": [{"n":"Zikani Kasambala","m":"79′"}], // 150, 151, 152, 37
     "2025-12-21": [{"n":"Zikani Kasambala"},{"n":"Zikani Kasambala"},{"n":"Zikani Kasambala"},{"n":"Jopher Kanyenda"}], // 38
+    "2025-12-30": [{"n":"Thoko Kanyenda"}], // 160, 42 · 명단·소속 대조 Thoko Kanyenda
     "2026-01-18": [{"n":"Clement Kadali"}], // 51
     "2026-01-25": [{"n":"Jeddie Gondwe"},{"n":"Zikani Kasambala"}], // 52
     "2026-02-08": [{"n":"Clement Kadali"}], // 54
     "2026-02-11": [{"n":"Clement Kadali"}], // 55
-    "2026-02-15": [{"n":"Thoko Kanyenda"},{"n":"Mike Nkosi"},{"n":"Thomas Gondwe"}], // 55
+    "2026-02-15": [{"n":"Thoko Kanyenda"},{"n":"Mike Nkosi"},{"n":"Thomas Gondwe"},{"n":"Thoko Kanyenda"}], // 55, 173
   },
   "Ekwaiweni Tafika AS": {
     "2025-06-21": [{"n":"Ephraim Kanyenda"}], // 2
     "2025-06-28": [{"n":"Paul Mulungu","m":"7′ (PK)"},{"n":"Norman Ndlovu","m":"9′"}], // 3
+    "2025-07-12": [{"n":"Raphael Chitaya","m":"21′"},{"n":"Herbert Chirambo","m":"38′"},{"n":"Norman Ndhlovu","m":"45′"}], // 64, 65, 66, 67, 68
+    "2025-07-26": [{"n":"Paul Mulungu"},{"n":"Mphatso Kumwenda"},{"n":"Ephraim Kanyenda"},{"n":"Ephraim Kanyenda"}], // 82, 83, 84, 85, 86, 87, 88
     "2025-08-03": [{"n":"Norman Ndlovu"}], // 8
     "2025-09-06": [{"n":"Norman Ndlovu","m":"48′"}], // 13
+    "2025-09-21": [{"n":"Raphael Chitaya"},{"n":"Norman Ndhlovu"}], // 118, 120
+    "2025-09-27": [{"n":"Hitter Richard"}], // 121, 122
     "2025-10-04": [{"n":"Norman Ndlovu"}], // 18
     "2025-10-25": [{"n":"Joseph Nyirenda"},{"n":"Joseph Nyirenda"}], // 30
     "2025-12-13": [{"n":"Raphael Chitaya","m":"6′"}], // 36
@@ -7697,6 +7857,8 @@ ARCHIVE_2526.clubGoals = {
   },
   "Chihame All Stars": {
     "2025-06-21": [{"n":"Pililani Mtepa"}], // 2
+    "2025-06-29": [{"n":"Kennedy Seme"}], // 62, 63 · 명단·소속 대조 Kennedy Seme
+    "2025-07-13": [{"n":"Pody Gondwe"},{"n":"Pody Gondwe","m":"28′"},{"n":"Paul Nkhata"}], // 4, 73, 74
     "2025-08-09": [{"n":"Ackim Gomile","m":"1′"},{"n":"Ackim Gomile","m":"12′"},{"n":"Yamikani Zinga","m":"38′"}], // 10
     "2025-09-06": [{"n":"Alex Kambuzi","m":"40′"}], // 13
     "2025-09-14": [{"n":"Desire Ngozo"}], // 14
@@ -7704,39 +7866,57 @@ ARCHIVE_2526.clubGoals = {
     "2025-10-05": [{"n":"Ackim Gomile","m":"34′"}], // 25
     "2025-10-22": [{"n":"Elia Munthali","m":"48′"}], // 28, 29
     "2025-10-26": [{"n":"Elia Munthali"}], // 30
+    "2025-11-22": [{"n":"Desire Ngozo","m":"44′"}], // 137, 138, 33, 139, 140, 141, 142, 143, 144, 145, 146 · 명단·소속 대조 Desire Ngozo
+    "2025-11-30": [{"n":"Ackim Banda"},{"n":"Ackim Banda"},{"n":"Desire Ngozo"},{"n":"Innocent Banda"}], // 149, 137, 148 · 명단·소속 대조 Ackim Banda, Desire Ngozo, Innocent Banda
     "2025-12-07": [{"n":"Ackim Gondwe"}], // 34
     "2025-12-27": [{"n":"Desire Ngozo","m":"90′"}], // 41
     "2026-01-04": [{"n":"Desire Ngozo"},{"n":"Innocent Banda"}], // 45
     "2026-01-17": [{"n":"Desire Ngozo"},{"n":"Elia Munthali"}], // 51
     "2026-01-25": [{"n":"Salim Medson"},{"n":"Desire Ngozo"}], // 52
+    "2026-02-07": [{"n":"Salim Medson"}], // 117 · 명단·소속 대조 Salim Medson
     "2026-02-28": [{"n":"Andrew Tembo","m":"18′"}], // 58, 59
   },
   "Euthin Kuseli Veterans FC": {
     "2025-06-22": [{"n":"John Kachigamba"},{"n":"Daniel Kondowe"}], // 2
+    "2025-07-13": [{"n":"John Kachigamba","m":"31′"},{"n":"Raphael Banda","m":"65′"}], // 4, 73, 74
+    "2025-07-26": [{"n":"John Kachigamba"},{"n":"Khwima Kaunda"}], // 82, 83, 84, 85, 86, 87, 88
     "2025-08-10": [{"n":"Elias Botoman","m":"56′"},{"n":"Elias Botoman","m":"66′"}], // 10
+    "2025-08-13": [{"n":"Happy Nthala","m":"80′"}], // 106, 107
     "2025-08-23": [{"n":"Daniel Kondowe","m":"55′"},{"n":"Charles Chawinga","m":"74′"}], // 11
+    "2025-09-07": [{"n":"Chawanangwa Victor","m":"29′"}], // 110, 111, 112
     "2025-10-15": [{"n":"Charles Chawinga","m":"45′"},{"n":"Daniel Kondowe","m":"52′"}], // 27
+    "2025-10-22": [{"n":"Dan Kondowe"}], // 28 · 명단·소속 대조 Dan Kondowe
+    "2025-11-29": [{"n":"Elias Botoman"}], // 147, 148 · 명단·소속 대조 Elias Botoman
     "2025-12-07": [{"n":"Yona Chilombo"},{"n":"Khumbo Nzima"}], // 34
     "2025-12-21": [{"n":"Solomon Chibambo"}], // 38, 40
     "2026-01-14": [{"n":"Khumbo Nzima"}], // 51
     "2026-01-18": [{"n":"Solomon Chirambo"}], // 51
     "2026-01-25": [{"n":"Jack Gama"},{"n":"Emmanuel Lungu"},{"n":"Medson Chavula"}], // 52
     "2026-02-01": [{"n":"Khumbo Nzima"}], // 53
+    "2026-02-14": [{"n":"Emmanuel Lungu"},{"n":"Benjamin Nthala"},{"n":"Elias Botoman"}], // 172
   },
   "Ekwendeni Hardnockers FC": {
     "2025-06-21": [{"n":"Takondwa Banda"}], // 2
+    "2025-07-13": [{"n":"Simon Kambwere"},{"n":"Williams Mwakalinga"},{"n":"Williams Mwakalinga"}], // 4, 75 · 명단·소속 대조 Simon Kambwere, Williams Mwakalinga
+    "2025-07-27": [{"n":"Scotland Namame"},{"n":"Samuel Mbizi"}], // 89, 93, 94, 95, 96 · 명단·소속 대조 Scotland Namame, Samuel Mbizi
+    "2025-09-07": [{"n":"De Bruyne Chunga","m":"38′"},{"n":"Victor Kampunga"}], // 110, 115, 65 · 명단·소속 대조 Victor Kampunga
     "2025-09-13": [{"n":"Debroine Chunga"}], // 14
+    "2025-09-27": [{"n":"Simon Kambwera"},{"n":"De Bruyne Chunga"}], // 121
     "2025-10-12": [{"n":"Comfort Namagowa"},{"n":"Debroine Chunga"}], // 26
     "2025-10-18": [{"n":"Julius Kayuni"}], // 27
     "2025-10-26": [{"n":"Simon Kambwera"},{"n":"Takondwa Banda"}], // 30
+    "2025-12-20": [{"n":"Lindi Sumphi"}], // 153, 154, 155, 156
     "2026-01-14": [{"n":"Simon Kambwera","m":"39′"}], // 51
     "2026-01-24": [{"n":"Simon Kambwera","m":"60′"},{"n":"Taimon Gomeka","m":"72′"}], // 52
     "2026-02-04": [{"n":"Simon Kambwera"}], // 54
   },
   "Ekwendeni United FC": {
-    "2025-08-02": [{"n":"Laurent Nyasulu","m":"79′"}], // 8
+    "2025-07-12": [{"n":"Bannet Phiri","m":"29′"},{"n":"Dumisani Nyandeni","m":"78′"}], // 64, 65, 66, 67, 68
+    "2025-08-02": [{"n":"Burnnet Phiri","m":"34′"},{"n":"Laurent Nyasulu","m":"79′"}], // 8, 103, 104, 105
     "2025-08-10": [{"n":"Burnet Phiri","m":"4′"}], // 10
+    "2025-09-07": [{"n":"Bannet Phiri"}], // 110, 115, 65 · 명단·소속 대조 Bannet Phiri
     "2025-09-14": [{"n":"Christiano Kasambala"},{"n":"Paul Luhanga"}], // 14, 15
+    "2025-09-21": [{"n":"Paul Luhanga"},{"n":"Watopa Nyirenda"}], // 118
     "2025-09-28": [{"n":"Joseph Sibande","m":"15′"},{"n":"Beyard Chilanga","m":"26′"},{"n":"Paul Luhanga","m":"50′"}], // 17
     "2025-10-05": [{"n":"Lusungu Chanazonde"}], // 19
     "2025-10-19": [{"n":"Moses Thundu"}], // 27
@@ -7745,45 +7925,58 @@ ARCHIVE_2526.clubGoals = {
     "2025-12-07": [{"n":"Green Chavula"},{"n":"Adams Matenje"},{"n":"Watipaso Nyirenda"}], // 34
     "2025-12-21": [{"n":"Vincent Jere"},{"n":"Beyard Chilango"}], // 38
     "2026-01-18": [{"n":"Brian Mbewe"}], // 51
+    "2026-02-03": [{"n":"Zida Jefasni","m":"81′"}], // 165, 166, 167, 54 · 홈 2골도 협회 Dickies Nyirenda로 정정
+    "2026-02-11": [{"n":"Watipa Nyirenda"},{"n":"Chamma Mkandawire"}], // 169, 170, 171, 55 · 구단 명단 우선. Lusungu Chama와 별도
     "2026-02-15": [{"n":"Beyard Banda"}], // 55
     "2026-02-18": [{"n":"Titus Mvalo"},{"n":"Christopher Phiri"}], // 57
     "2026-02-28": [{"n":"Frank Mwale","m":"47′"}], // 58, 59
   },
   "Chirambo FC": {
-    "2025-07-23": [{"n":"Lusungu Mhone","m":"17′"},{"n":"Lusungu Mhone","m":"37′"}], // 6, 7
+    "2025-07-23": [{"n":"Lusungu Mhone","m":"17′"},{"n":"Lusungu Mhone","m":"37′"},{"n":"Lusungu Mhone"},{"n":"Lusungu Mhone","m":"82′"},{"n":"Satiel Chirambo","m":"86′"}], // 6, 7, 80, 81
+    "2025-08-02": [{"n":"Lusungu Mhone","m":"49′"}], // 9, 97, 62, 8, 98, 99, 100, 101, 102
     "2025-08-10": [{"n":"Akim Gondwe"},{"n":"Lusungu Mhone"}], // 10
     "2025-08-27": [{"n":"Ephraim Chinula","m":"90+4′"}], // 12
     "2025-09-13": [{"n":"Desirie Munthali"}], // 14
-    "2025-09-20": [{"n":"Paul Luhanga"}], // 16
+    "2025-09-20": [{"n":"Paul Luhanga"},{"n":"Paul Luhanga"}], // 16, 118, 119
+    "2025-10-04": [{"n":"Paul Luhanga"}], // 18, 125 · 명단·소속 대조 Paul Luhanga
     "2025-10-15": [{"n":"Gift Luhanga","m":"5′","ownGoal":true},{"n":"Paul Luhanga","m":"10′"}], // 27
     "2025-10-26": [{"n":"Lusungu Mhone"},{"n":"Paul Luhanga"}], // 30
+    "2025-11-29": [{"n":"Lusungu Chirambo"}], // 147, 148 · 명단·소속 대조 Lusungu Chirambo
     "2025-12-21": [{"n":"Lusungu Mhone"},{"n":"Demaya Nyasulu"},{"n":"Densen Mnthali"}], // 38
     "2026-01-04": [{"n":"Lenford Gondwe"},{"n":"Lenford Gondwe"}], // 45
     "2026-01-10": [{"n":"Rainford Gondwe","m":"25′"}], // 47
     "2026-01-18": [{"n":"Densen Mnthali"}], // 51
     "2026-01-25": [{"n":"Vincent Mkandawire"},{"n":"Frank Nyasulu"}], // 52
     "2026-02-08": [{"n":"Frank Nyasulu"},{"n":"Paul Simwaka"}], // 54
+    "2026-02-14": [{"n":"Frank Nyasulu"}], // 172, 161, 168 · 명단·소속 대조 Frank Nyasulu
   },
   "Chisapa FC": {
     "2025-06-22": [{"n":"Emmanuel Nyirenda"}], // 2
     "2025-06-28": [{"n":"Brave Kayira"}], // 3
-    "2025-09-06": [{"n":"Moses Mtambo","m":"40′"},{"n":"Chifundo Gondwe","m":"65′"}], // 13
-    "2025-09-14": [{"n":"Christian Nyirongo"}], // 14, 15
+    "2025-09-06": [{"n":"Emmanuel Nyirenda","m":"2′"},{"n":"Moses Mtambo","m":"40′"},{"n":"Chifundo Gondwe","m":"65′"},{"n":"Emmanuel Nyirenda","m":"87′"}], // 13, 109
+    "2025-09-14": [{"n":"Christian Nyirongo"},{"n":"Moses Mtambo"}], // 14, 15, 116, 117 · 명단·소속 대조 Moses Mtambo
+    "2025-09-21": [{"n":"Moses Mtambo"},{"n":"Abshai Mtete"},{"n":"Limbani Ngwira"}], // 118 · 명단·소속 대조 Moses Mtambo, Abshai Mtete, Limbani Ngwira
     "2025-10-08": [{"n":"Mark Kumwenda"}], // 26
     "2025-10-12": [{"n":"Mark Kumwenda"}], // 26
     "2025-10-22": [{"n":"Temwa Mtambo","m":"30′"},{"n":"Mark Kumwenda","m":"32′"},{"n":"Emmanuel Nyirenda","m":"55′"}], // 28
+    "2025-11-29": [{"n":"Moses Mtambo"},{"n":"Moses Mtambo"}], // 147, 148 · 명단·소속 대조 Moses Mtambo
     "2026-01-04": [{"n":"Mwayi Nyimbiri"}], // 45
+    "2026-02-07": [{"n":"Moses Mtambo"}], // 117 · 명단·소속 대조 Moses Mtambo
   },
 };
 
 // 선수 이름은 당시 기록을 기준으로 하며 시즌 간 동명이인과 사진을 연결하지 않는다.
 ARCHIVE_2526.clubScorerNamesKo = {
   "Abraham Mkandawire": "에이브러햄 음칸다위레",
+  "Abshai Mtete": "압샤이 음테테",
+  "Ackim Banda": "아킴 반다",
   "Ackim Gomile": "아킴 고밀레",
   "Ackim Gondwe": "아킴 곤드웨",
   "Adams Matenje": "애덤스 마텐제",
   "Akim Gondwe": "아킴 곤드웨",
+  "Albert Tchova": "앨버트 초바",
   "Alex Kambuzi": "알렉스 캄부지",
+  "Alfred John": "앨프리드 존",
   "Alla Nkhonjera": "알라 은콘제라",
   "Allan Nkhonjera": "앨런 은콘제라",
   "Amos Kaunda": "아모스 카운다",
@@ -7793,6 +7986,9 @@ ARCHIVE_2526.clubScorerNamesKo = {
   "Aubrey Divala": "오브리 디발라",
   "Austin Ngoma": "오스틴 응고마",
   "Austin Ngwira": "오스틴 응기라",
+  "Austin Ng’oma": "오스틴 응고마",
+  "Bannet Phiri": "배넷 피리",
+  "Benjamin Nthala": "벤자민 은탈라",
   "Benson Banda": "벤슨 반다",
   "Beyard Banda": "베야드 반다",
   "Beyard Chilanga": "베야드 칠랑가",
@@ -7807,11 +8003,16 @@ ARCHIVE_2526.clubScorerNamesKo = {
   "Bright Moyo": "브라이트 모요",
   "Bright Songa": "브라이트 송가",
   "Burnet Phiri": "버넷 피리",
+  "Burnnet Phiri": "버넷 피리",
+  "Chamma Mkandawire": "차마 음칸다위레",
   "Charles Chawinga": "찰스 차윙가",
   "Charles Kamanga": "찰스 카망가",
   "Charles Manda": "찰스 만다",
   "Chawanangwa Mkandawire": "차와낭과 음칸다위레",
+  "Chawanangwa Victor": "차와낭와 빅터",
+  "Cheketa Dembele": "체케타 뎀벨레",
   "Chifundo Gondwe": "치푼도 곤드웨",
+  "Chiza Kapira": "치자 카피라",
   "Christian Kasambala": "크리스천 카삼발라",
   "Christian Nyirongo": "크리스천 니롱고",
   "Christiano Kasambala": "크리스티아노 카삼발라",
@@ -7821,13 +8022,19 @@ ARCHIVE_2526.clubScorerNamesKo = {
   "Clever Kayira": "클레버 카이라",
   "Clifford Chisale": "클리포드 치살레",
   "Comfort Namagowa": "컴포트 나마고와",
+  "Dan Kondowe": "댄 콘도웨",
+  "Dan Sibale": "댄 시발레",
   "Daniel Kondowe": "다니엘 콘도웨",
   "Daniel Sibale": "다니엘 시발레",
+  "Daniel Siwale": "다니엘 시왈레",
+  "De Bruyne Chunga": "더 브라위너 충가",
   "Debroine Chunga": "데브로인 충가",
   "Demaya Nyasulu": "데마야 냐술루",
   "Densen Mnthali": "덴센 문탈리",
   "Desire Ngozo": "데자이어 응고조",
   "Desirie Munthali": "데지리 문탈리",
+  "Drie Shonga": "드리 숑가",
+  "Dumisani Nyandeni": "두미사니 냔데니",
   "Duncan Mphande": "던컨 음판데",
   "Dunga Reuben": "둥가 루벤",
   "Elia Munthali": "엘리아 문탈리",
@@ -7838,22 +8045,33 @@ ARCHIVE_2526.clubScorerNamesKo = {
   "Ephraim Gaucho": "에프라임 가우초",
   "Ephraim Kanyenda": "에프라임 칸옌다",
   "Eric Phiri": "에릭 피리",
+  "Fodora Innocent": "포도라 이노센트",
+  "Fodorah Innocent": "포도라 이노센트",
   "Frakson Chawinga": "프락슨 차윙가",
   "Frank Mwale": "프랭크 므왈레",
   "Frank Nyasulu": "프랭크 냐술루",
   "Gift Luhanga": "기프트 루항가",
   "Gladwell Phiri": "글래드웰 피리",
   "Godwin Mtonga": "고드윈 음통가",
+  "Gradwell Phiri": "그라드웰 피리",
   "Green Chavula": "그린 차불라",
+  "Happy Nthala": "해피 은탈라",
   "Henderson Kanyika": "헨더슨 칸이카",
+  "Hendson Kanyika": "헨드슨 칸이카",
   "Herbert Chirambo": "허버트 치람보",
+  "Hitter Richard": "히터 리처드",
+  "Ian Jere": "이언 제레",
   "Innocent Banda": "이노센트 반다",
+  "Innocent Fedola": "이노센트 페돌라",
   "Innocent Fodola": "이노센트 포돌라",
   "Isaac James": "아이작 제임스",
   "Isaac Ngulube": "아이작 은굴루베",
   "Issah Hassan": "이사 하산",
+  "Issah Hussah": "이사 후사",
   "Jack Gama": "잭 가마",
+  "Jack Salanga": "잭 살랑가",
   "Jackson Salanga": "잭슨 살랑가",
+  "Jahman Banda": "자만 반다",
   "James Banda": "제임스 반다",
   "Jarman Banda": "자먼 반다",
   "Jeddie Gondwe": "제디 곤드웨",
@@ -7861,15 +8079,20 @@ ARCHIVE_2526.clubScorerNamesKo = {
   "John Kachigamba": "존 카치감바",
   "Jolly Mfune": "졸리 음푸네",
   "Jopher Kanyenda": "조퍼 칸옌다",
+  "Joseph Mbewe": "조셉 음베웨",
   "Joseph Nyirenda": "조셉 니렌다",
   "Joseph Sibande": "조셉 시반데",
   "Joseph Zalimba": "조셉 잘림바",
   "Julius Kayuni": "줄리어스 카유니",
   "Kelvin Gondwe": "켈빈 곤드웨",
   "Kelvin Kasamilo": "켈빈 카사밀로",
+  "Kennedy Seme": "케네디 세메",
+  "Khumbo Mhone": "쿰보 음호네",
   "Khumbo Nzima": "쿰보 은지마",
+  "Khwima Kaunda": "퀴마 카운다",
   "Kings Kanyika": "킹스 칸이카",
   "Kingsley Mvula": "킹슬리 음불라",
+  "Kondwani Chirwa": "콘드와니 치르와",
   "Kudali Munthali": "쿠달리 문탈리",
   "Laurent Nyasulu": "로랑 냐술루",
   "Lema Makamo": "레마 마카모",
@@ -7878,11 +8101,15 @@ ARCHIVE_2526.clubScorerNamesKo = {
   "Levi Silungwe": "레비 실룽웨",
   "Levison Sulungwe": "레비슨 술룽웨",
   "Limbani Kamanga": "림바니 카망가",
+  "Limbani Ngwira": "림바니 응위라",
+  "Lindi Sumphi": "린디 숨피",
   "Livingstone Chirambo": "리빙스턴 치람보",
+  "Luka Jere": "루카 제레",
   "Luke Jere": "루크 제레",
   "Lusungu Chama": "루숭구 차마",
   "Lusungu Chanazonde": "루숭구 차나존데",
   "Lusungu Chione": "루숭구 치오네",
+  "Lusungu Chirambo": "루숭구 치람보",
   "Lusungu Mhone": "루숭구 음호네",
   "Lyson Nkhoma": "라이슨 은코마",
   "Madalitso Chione": "마달리초 치오네",
@@ -7892,15 +8119,18 @@ ARCHIVE_2526.clubScorerNamesKo = {
   "Mathews Lungu": "매슈스 룽구",
   "Medson Chavula": "메드슨 차불라",
   "Mike Nkosi": "마이크 은코시",
+  "Moses Chipeta": "모세스 치페타",
   "Moses Gondwe": "모세스 곤드웨",
   "Moses Mtambo": "모세스 음탐보",
   "Moses Thundu": "모세스 툰두",
+  "Mphatso Kasonga": "음파초 카송가",
   "Mphatso Kumwenda": "음파초 쿰웬다",
   "Mphatso Nkhunda": "음파초 은쿤다",
   "Mumbo Banda": "뭄보 반다",
   "Mwayi Nyimbiri": "음와이 님비리",
   "Mwayi Simkonda": "음와이 심콘다",
   "Nathan Msiska": "네이단 음시스카",
+  "Norman Ndhlovu": "노먼 은들로부",
   "Norman Ndlovu": "노먼 은들로부",
   "Overton Ngulube": "오버턴 은굴루베",
   "Overtone Nguluwe": "오버톤 은굴루웨",
@@ -7918,27 +8148,41 @@ ARCHIVE_2526.clubScorerNamesKo = {
   "Petros Mwale": "페트로스 므왈레",
   "Phenias Chavula": "페니어스 차불라",
   "Pililani Mtepa": "필릴라니 음테파",
+  "Pody Gondwe": "포디 곤드웨",
   "Precious Mwanza": "프레셔스 므완자",
+  "Precious Mzanza": "프레셔스 므잔자",
+  "Precious Phiri": "프레셔스 피리",
+  "Raffick Kabwazi": "라픽 카브와지",
   "Rafick Kabwazi": "라픽 카브와지",
   "Rainford Gondwe": "레인퍼드 곤드웨",
+  "Raphael Banda": "라파엘 반다",
   "Raphael Chitaya": "라파엘 치타야",
+  "Raphic Kabwazi": "라픽 카브와지",
   "Ruben Kanyika": "루벤 칸이카",
   "Salim Medson": "살림 메드슨",
   "Same Sale": "사메 살레",
+  "Samuel Mbizi": "새뮤얼 음비지",
   "Samuel Nyirenda": "사무엘 니렌다",
+  "Satiel Chirambo": "사티엘 치람보",
   "Saviour Nkhoma": "세이비어 은코마",
+  "Scotland Namame": "스코틀랜드 나마메",
   "Shaban Adjoy": "샤반 아조이",
   "Shaban Daud": "샤반 다우드",
+  "Sheketa Ndembele": "셰케타 은뎀벨레",
   "Simon Kambwera": "사이먼 캄브웨라",
+  "Simon Kambwere": "사이먼 캄브웨레",
   "Solomon Chibambo": "솔로몬 치밤보",
   "Solomon Chirambo": "솔로몬 치람보",
   "Solomon Nkosi": "솔로몬 은코시",
   "Stack Mhone": "스택 음호네",
   "Suzgo Nyondo": "수즈고 뇬도",
   "Sydney Mhone": "시드니 모네",
+  "Sydney Phiri": "시드니 피리",
   "Taimon Gomeka": "타이몬 고메카",
   "Takondwa Banda": "타콘드와 반다",
   "Tawera Chunga": "타웨라 충가",
+  "Tawonga Chihana": "타웡가 치하나",
+  "Tawonga Manda": "타웡가 만다",
   "Temwa Mtambo": "템와 음탐보",
   "Thatson Mkandawire": "댓슨 음칸다위레",
   "Thoko Kanyenda": "토코 칸옌다",
@@ -7947,22 +8191,28 @@ ARCHIVE_2526.clubScorerNamesKo = {
   "Thomas Gondwe": "토머스 곤드웨",
   "Titus Mvalo": "타이투스 음발로",
   "Uchizi Chomba": "우치지 촘바",
+  "Victor Kampunga": "빅터 캄풍가",
   "Vincent Jere": "빈센트 제레",
   "Vincent Mkandawire": "빈센트 음칸다위레",
+  "Watipa Nyirenda": "와티파 니렌다",
   "Watipaso Nyirenda": "와티파소 니렌다",
   "Watopa Nyirenda": "와토파 니렌다",
+  "Williams Mwakalinga": "윌리엄스 음와칼링가",
   "Willy Gift": "윌리 기프트",
   "Wiseman Manzi": "와이즈먼 만지",
   "Wongani Lusale": "웡가니 루살레",
+  "Yamikani Nyirenda": "야미카니 니렌다",
   "Yamikani Zinga": "야미카니 징가",
   "Yona Chilombo": "요나 칠롬보",
+  "Zachariah Mphamba": "자카리아 음팜바",
   "Zakaria Mphamba": "자카리아 음팜바",
+  "Zida Jefasni": "지다 제파스니",
   "Zikani Kasambala": "지카니 카삼발라",
 };
 
 // 25/26와 26/27의 선수 연결. 지난 시즌 소속과 원문이 함께 일치할 때만 적용한다.
-// [기존 표기, 대표 영문명, 한글명, 26/27 구단, 추가 검색어]. 소속이 달라진 14건과
-// 이명 10명(소속 변경 2명 포함)은 운영자 지정. 개명은 이적으로 계산하지 않는다.
+// [기존 표기, 대표 영문명, 한글명, 26/27 구단, 추가 검색어]. null은 25/26 구단 안에서만 이명 통합.
+// 같은 이름의 다른 구단 선수와 자동 연결하지 않으며 구단 개명은 이적으로 계산하지 않는다.
 ARCHIVE_2526.scorerIndex = (function () {
   const links = {
     "Lube Masters FC": [
@@ -7970,36 +8220,44 @@ ARCHIVE_2526.scorerIndex = (function () {
       [["Lema Makamo"],"Lema Makamo","레마 마카모","Lube Masters FC"],
       [["Amos Kaunda"],"Amos Kaunda","아모스 카운다","Lube Masters FC"],
       [["Alla Nkhonjera","Allan Nkhonjera"],"Allan Nkhonjera","앨런 은콘제라","Lube Masters FC"],
+      [["Rafick Kabwazi","Raffick Kabwazi","Raphic Kabwazi"],"Rafick Kabwazi","라픽 카브와지",null],
     ],
     "Chibavi Real Stars FC": [
-      [["Henderson Kanyika"],"Henderson Kanyika","헨더슨 칸이카","Chibavi Real Stars FC"],
-      [["Daniel Sibale"],"Daniel Sibale","다니엘 시발레","Chibavi Real Stars FC"],
+      [["Henderson Kanyika","Hendson Kanyika"],"Henderson Kanyika","헨더슨 칸이카","Chibavi Real Stars FC"],
+      [["Daniel Sibale","Dan Sibale","Daniel Siwale"],"Daniel Sibale","다니엘 시발레","Chibavi Real Stars FC"],
       [["Clifford Chisale"],"Clifford Chisale","클리포드 치살레","Chibavi Real Stars FC"],
-      [["Issah Hassan"],"Issah Hassan","이사 하산","Chibavi Real Stars FC"],
+      [["Issah Hassan","Issah Hussah"],"Issah Hassan","이사 하산","Chibavi Real Stars FC"],
       [["Shaban Adjoy"],"Adjoy Shaban","아조이 샤바니","Chibavi Real Stars FC",["Adjoy Shabani","샤비니","아조이 샤비니"]],
       [["Overton Ngulube","Overtone Nguluwe"],"Overton Ngulube Mhone","오버턴 은굴루베","Chibavi Real Stars FC"],
       [["Same Sale"],"Samuel Sale","샘 세일","Chibavi Real Stars FC",["Sam Sale"]],
       [["Suzgo Nyondo"],"Suzgo Nyondo","수즈고 뇬도","Vision S Academy"],
       [["Peter Lungu"],"Peter Lungu","피터 룽구","Chibavi Real Stars FC"],
+      [["Kondwani Chirwa"],"Kondwani Chirwa","콘드와니 치르와","Raiply FC"],
+      [["Peter Kapoloma","Peter Kamfoloma"],"Peter Kapoloma","피터 카폴로마",null],
     ],
     "Simbowe Stars FC": [
       [["Mwayi Simkonda"],"Mwayi Simkonda","음와이 심콘다","Mafu Stars FC"],
-      [["Precious Mwanza"],"Precious Mwanza","프레셔스 므완자","Mafu Stars FC"],
+      [["Precious Mwanza","Precious Mzanza"],"Precious Mwanza","프레셔스 므완자","Mafu Stars FC"],
+      [["Sheketa Ndembele","Cheketa Dembele"],"Sheketa Ndembele","셰케타 은뎀벨레",null],
+      [["Jarman Banda","Jahman Banda"],"Jarman Banda","자먼 반다",null],
+      [["Innocent Fodola","Innocent Fedola","Fodora Innocent","Fodorah Innocent"],"Innocent Fodola","이노센트 포돌라",null],
     ],
     "Raiply FC": [
       [["Limbani Kamanga"],"Limbani Kamanga","림바니 카망가","Raiply FC"],
-      [["Zakaria Mphamba"],"Zakaria Mphamba","자카리아 음팜바","Raiply FC"],
+      [["Zakaria Mphamba","Zachariah Mphamba"],"Zakaria Mphamba","자카리아 음팜바","Raiply FC"],
       [["Pearson Nyirenda"],"Pearson Nyirenda","피어슨 니렌다","Raiply FC"],
       [["Blessings Chinyama"],"Blessings Chinyama","블레싱스 친야마","Raiply FC"],
+      [["Yamikani Nyirenda"],"Yamikani Nyirenda","야미카니 니렌다","Raiply FC"],
     ],
     "M'mbelwa Warriors FC": [
       [["Massa Yollam"],"Massa Yollam","마사 욜람","M'mbelwa Warriors FC"],
       [["Levi Silungwe","Levison Sulungwe"],"Levison Silungwe","레비슨 실룽웨","M'mbelwa Warriors FC"],
       [["Charles Manda"],"Charles Manda","찰스 만다","Chibavi Real Stars FC"],
-      [["Luke Jere"],"Luke Jere","루크 제레","M'mbelwa Warriors FC"],
+      [["Luke Jere","Luka Jere"],"Luke Jere","루크 제레","M'mbelwa Warriors FC"],
+      [["Tawonga Chihana"],"Taonga Chihana","타웡가 치하나","M'mbelwa Warriors FC"],
     ],
     "Sporting FC": [
-      [["Austin Ngoma"],"Austin Ngoma","오스틴 응고마","Chibavi Real Stars FC"],
+      [["Austin Ngoma","Austin Ng’oma"],"Austin Ngoma","오스틴 응고마","Chibavi Real Stars FC"],
       [["Nathan Msiska"],"Nathan Msiska","네이단 음시스카","Vision S Academy"],
       [["Kingsley Mvula"],"Kingsley Mvula","킹슬리 음불라","Chibavi Real Stars FC"],
       [["Sydney Mhone"],"Sydney Mhone","시드니 모네","Chibavi Real Stars FC"],
@@ -8010,9 +8268,11 @@ ARCHIVE_2526.scorerIndex = (function () {
       [["Zikani Kasambala"],"Zikani Kasambala","지카니 카삼발라","Chipolopolo Boys FC"],
       [["Solomon Nkosi"],"Solomon Nkosi","솔로몬 은코시","Euthini Veterans FC"],
       [["Jolly Mfune"],"Jolly Mfune","졸리 음푸네","Ekwendeni FC"],
+      [["Thoko Kanyenda","Thoko Kanyenga"],"Thoko Kanyenda","토코 칸옌다",null],
+      [["Jackson Salanga","Jack Salanga"],"Jackson Salanga","잭슨 살랑가",null],
     ],
     "Ekwaiweni Tafika AS": [
-      [["Norman Ndlovu"],"Norman Ndlovu","노먼 은들로부","Mafu Stars FC"],
+      [["Norman Ndlovu","Norman Ndhlovu"],"Norman Ndlovu","노먼 은들로부","Mafu Stars FC"],
       [["Mphatso Kumwenda"],"Mphatso Kumwenda","음파초 쿰웬다","Ekwendeni FC"],
       [["Herbert Chirambo"],"Herbert Chirambo","허버트 치람보","Mafu Stars FC"],
     ],
@@ -8020,17 +8280,25 @@ ARCHIVE_2526.scorerIndex = (function () {
       [["Desire Ngozo"],"Desire Enosi","디자이어 에노시","Chizumulu United FC",["Desire E Ngozo","Desire Enosi Ngozo","디자이어 에노지","디자이어 응고조"]],
       [["Ackim Gomile"],"Ackim Gomire","아킴 고미레","Chihame All Stars FC"],
       [["Elia Munthali"],"Elia Munthali","엘리아 문탈리","Chihame All Stars FC"],
+      [["Kennedy Seme"],"Kennedy Seme","케네디 세메","Chihame All Stars FC"],
     ],
     "Euthin Kuseli Veterans FC": [
       [["Elias Botoman"],"Elias Bottoman","엘리아스 보토만","Euthini Veterans FC"],
       [["Jack Gama"],"Jack Gama","잭 가마","Euthini Veterans FC"],
+      [["Daniel Kondowe","Dan Kondowe"],"Daniel Kondowe","다니엘 콘도웨",null],
     ],
     "Ekwendeni Hardnockers FC": [
       [["Taimon Gomeka"],"Taimon Gomeka","타이몬 고메카","Lube Masters FC"],
+      [["Simon Kambwera","Simon Kambwere"],"Simon Kambwera","사이먼 캄브웨라",null],
+      [["Debroine Chunga","De Bruyne Chunga"],"Debroine Chunga","데브로인 충가",null],
     ],
     "Ekwendeni United FC": [
-      [["Watopa Nyirenda","Watipaso Nyirenda"],"Watipa Nyirenda","와티파 니렌다","Ekwendeni FC"],
+      [["Watopa Nyirenda","Watipaso Nyirenda","Watipa Nyirenda"],"Watipa Nyirenda","와티파 니렌다","Ekwendeni FC"],
       [["Frank Mwale"],"Frank Mwale","프랭크 므왈레","Lube Masters FC"],
+      [["Burnet Phiri","Bannet Phiri","Burnnet Phiri"],"Burnet Phiri","버넷 피리",null],
+    ],
+    "Embangweni United FC": [
+      [["Gladwell Phiri","Gradwell Phiri"],"Gladwell Phiri","글래드웰 피리",null],
     ],
   };
   const names = ARCHIVE_2526.clubScorerNamesKo;
@@ -8038,7 +8306,7 @@ ARCHIVE_2526.scorerIndex = (function () {
   for (const { team } of ARCHIVE_2526.weeks.at(-1).rows) {
     const identities = new Map();
     for (const [originals, name, ko, current, aliases = []] of links[team] || []) {
-      const transfer = (ARCHIVE_ALIAS_MAP[team] || team) !== current;
+      const transfer = !!current && (ARCHIVE_ALIAS_MAP[team] || team) !== current;
       const identity = { name, ko, current, transfer, originals, aliases };
       for (const original of originals) identities.set(original, identity);
     }
@@ -8058,7 +8326,7 @@ ARCHIVE_2526.scorerIndex = (function () {
             link, goals: 0, history: [], sources: new Map() };
           players.push(row);
           roster.set(name, row);
-          if (link) byCurrent.set(link.current + '|' + name.toUpperCase(), row);
+          if (link?.current) byCurrent.set(link.current + '|' + name.toUpperCase(), row);
         }
         row.goals++;
         row.sources.set(original, (row.sources.get(original) || 0) + 1);
