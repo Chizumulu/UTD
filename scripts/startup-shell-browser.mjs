@@ -255,7 +255,9 @@ async function preApp(p,profile){
   const h=document.getElementById('utdEditorialHeader'),pc=document.getElementById('utdEditorialPcInbox'),side=document.getElementById('appSidebar');
   const visible=e=>!!e&&getComputedStyle(e).display!=='none'&&e.getClientRects().length>0;
   window.__staticMobileHeader=h;window.__staticPcInbox=pc;
-  return {state:document.readyState,appReady:typeof window.openChitekoNews==='function',mobile:visible(h),old:visible(side.querySelector(':scope > .side-crest-row')),oldSeason:visible(side.querySelector('#sideSeasonRow')),pc:visible(pc),mobileInert:h.inert,pcInert:pc.inert,week:h.querySelector('.ue-week strong').textContent,brand:h.querySelector('.ue-brand-name').textContent,news:h.querySelector('.ue-news span').textContent,wide:visible(document.getElementById('desktopHomeEditorial')),width,lang};
+  return {state:document.readyState,appReady:typeof window.openChitekoNews==='function',mobile:visible(h),old:visible(side.querySelector(':scope > .side-crest-row')),oldSeason:visible(side.querySelector('#sideSeasonRow')),pc:visible(pc),mobileInert:h.inert,pcInert:pc.inert,week:h.querySelector('.ue-week strong').textContent,brand:h.querySelector('.ue-brand-name').textContent,news:h.querySelector('.ue-news span').textContent,wide:visible(document.querySelector('#desktopHomeEditorial > .utd-desktop-news')) &&
+    visible(document.getElementById('desktopHomeCups')) && visible(document.getElementById('cuHomeSchedule')) &&
+    visible(document.getElementById('cuHomePoster')),width,lang};
  },{width:profile[1],lang:profile[3]});
 }
 async function comparePreview(a,b,profile){
@@ -604,7 +606,7 @@ try{
    assert.equal(initial.week,'—','stale initial week number');
    assert.equal(initial.brand,lang==='ko'?'치주물루 UTD':'Chizumulu UTD');
    assert.equal(initial.news,lang==='ko'?'치테코 뉴스':'Chiteko News');
-   assert.equal(initial.wide,width>=1200,'old desktop layout exposed before app');
+   assert.equal(initial.wide,width>=1200,'desktop poster, schedule, news and cups must use the same breakpoint before app load');
    const teamInfo=page=>page.evaluate(()=>[...document.querySelectorAll('#nextMatchStrip > .nmh-top > .nmh-team')].map(t=>[
     t.className,t.getAttribute('style'),t.querySelector('img')?.getAttribute('src'),t.querySelector('.nms-opp-rank')?.textContent,
     t.querySelector('.nm-full')?.textContent
