@@ -7523,9 +7523,8 @@
   // - 탭이 숨겨져 있으면 멈춥니다. 동작 줄이기는 이동/숫자 애니메이션만 끄고 정보 순환은 유지합니다.
   const PRS_DWELL_MS = 4000;       // 슬라이드 하나가 머무는 시간
   const PRS_DWELL_LONG_MS = 5500;  // 우승 확률 / 결과별 우승 확률은 읽을 숫자가 많아서 조금 더 오래
-  const PRS_TICK_MS = 100;
   const PRS_MAX_SLIDES = 6;
-  const prsTicker = { idx: 0, key: null, elapsed: 0, paused: false, timer: null, slides: [], html: {}, dotsSig: '', page: 0, core: [], extras: [] };
+  const prsTicker = { idx: 0, key: null, elapsed: 0, startedAt: 0, paused: false, timer: null, animation: null, slides: [], html: {}, dotsSig: '', page: 0, core: [], extras: [] };
 
   function prsReduceMotion() {
     try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
@@ -7563,7 +7562,7 @@
     const target = vp.querySelector('.prs-slide[data-key="' + key + '"]');
     if (!target) return;
     const prev = vp.querySelector('.prs-slide.is-active');
-    T.idx = idx; T.key = key; T.elapsed = 0;
+    T.idx = idx; T.key = key;
     if (prev !== target) {
       if (prev) {
         prev.classList.remove('is-active');
@@ -7583,11 +7582,7 @@
       d.classList.toggle('is-on', on);
       if (on) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
     });
-    const bar = el.querySelector('.prs-progress i');
-    if (bar) {
-      bar.style.transition = 'none';
-      bar.style.width = '0%';
-    }
+    prsSyncClock(el, true);
   }
 
   // dir: +1 다음, -1 이전. 계산 중(pending)인 슬라이드는 건너뜁니다.
@@ -7602,25 +7597,47 @@
     }
   }
 
-  function prsTick() {
-    const el = document.getElementById('promoRaceStrip');
+  // Let the browser interpolate the fill continuously, like the news headline.
+  // Only the slide deadline needs a timer. Keep elapsed time across focus/tab pauses.
+  function prsSyncClock(el, restart = false) {
     const T = prsTicker;
-    if (!el || el.hidden || document.hidden || T.slides.length < 2) return;
-    // Re-evaluate real keyboard focus instead of keeping a stale pause latch.
-    // Reduced motion affects animation only, never whether information advances.
-    const active = document.activeElement;
-    T.paused = !!(active && el.contains(active) && active.matches(':focus-visible'));
-    el.classList.toggle('is-paused', T.paused);
-    if (T.paused) return;
-    T.elapsed += PRS_TICK_MS;
-    const cur = T.slides[T.idx];
-    const dwell = cur && cur.dwell ? cur.dwell : PRS_DWELL_MS;
+    const multi = !el.hidden && T.slides.length > 1 && T.slides.some(s => !s.pending);
+    const run = multi && !T.paused && !document.hidden;
+    if (!restart && multi && run === (T.timer !== null)) return;
+    const dwell = T.slides[T.idx]?.dwell || PRS_DWELL_MS;
+    const now = performance.now();
+    if (restart || !multi) T.elapsed = 0;
+    else if (T.timer !== null) T.elapsed = Math.min(dwell, T.elapsed + now - T.startedAt);
+    clearTimeout(T.timer);
+    T.timer = null;
+    T.animation?.cancel();
+    T.animation = null;
+
     const bar = el.querySelector('.prs-progress i');
+    const from = 'scaleX(' + T.elapsed / dwell + ')';
+    const remaining = dwell - T.elapsed;
     if (bar) {
-      bar.style.removeProperty('transition');
-      bar.style.width = Math.min(100, (T.elapsed / dwell) * 100) + '%';
+      bar.style.transform = from;
+      if (typeof bar.animate !== 'function') {
+        // Older webviews can still tween the transform without polling layout.
+        bar.style.transition = 'none';
+        if (run) {
+          void bar.offsetWidth;
+          bar.style.transition = 'transform ' + remaining + 'ms linear';
+          bar.style.transform = 'scaleX(1)';
+        }
+      } else if (run) {
+        T.animation = bar.animate([{transform: from}, {transform: 'scaleX(1)'}],
+          {duration: remaining, easing: 'linear', fill: 'both'});
+      }
     }
-    if (T.elapsed >= dwell) {
+    if (!run) return;
+    T.startedAt = now;
+    T.timer = setTimeout(() => {
+      if (document.hidden || el.hidden || T.paused || T.slides.length < 2) {
+        prsSyncClock(el);
+        return;
+      }
       const last = T.idx === T.slides.length - 1;
       prsStep(1);
       // 한 바퀴가 끝난 뒤에만 보조 정보를 교체합니다. 수동 이동 중에는 순서가 유지됩니다.
@@ -7628,22 +7645,25 @@
         T.page++;
         prsApplySlides(el, prsPageSlides(T));
       }
-    }
+    }, remaining);
   }
 
   function prsBindTickerOnce(el) {
     if (el._prsBound) return;
     el._prsBound = true;
-    const pause = () => { prsTicker.paused = true; el.classList.add('is-paused'); };
-    const resume = () => { prsTicker.paused = false; el.classList.remove('is-paused'); };
+    const setPaused = paused => {
+      prsTicker.paused = paused;
+      el.classList.toggle('is-paused', paused);
+      prsSyncClock(el);
+    };
     // Hover and pointer clicks must not stop desktop rotation. Keep keyboard accessibility.
     const syncFocus = () => {
       const active = document.activeElement;
-      if (active && el.contains(active) && active.matches(':focus-visible')) pause();
-      else resume();
+      setPaused(!!(active && el.contains(active) && active.matches(':focus-visible')));
     };
     let sx = null, sy = null, swiped = false;
-    el.addEventListener('pointerdown', () => { swiped = false; resume(); });
+    document.addEventListener('visibilitychange', syncFocus);
+    el.addEventListener('pointerdown', () => { swiped = false; setPaused(false); });
     el.addEventListener('focusin', syncFocus);
     el.addEventListener('focusout', () => setTimeout(syncFocus, 0));
     el.addEventListener('keydown', () => { setTimeout(syncFocus, 0); });
@@ -7668,10 +7688,9 @@
       if (btn.classList.contains('prs-prev')) prsStep(-1);
       else if (btn.classList.contains('prs-next-btn')) prsStep(1);
       else if (btn.classList.contains('prs-dot')) prsGoTo(parseInt(btn.getAttribute('data-i'), 10));
-      if (ev.detail > 0) resume();
+      if (ev.detail > 0) setPaused(false);
       else syncFocus();
     });
-    if (!prsTicker.timer) prsTicker.timer = setInterval(prsTick, PRS_TICK_MS);
   }
 
   function prsDetailHref(key) {
@@ -7735,6 +7754,7 @@
     }
     const multi = slides.length > 1;
     el.classList.toggle('is-single', !multi);
+    prsSyncClock(el);
   }
 
   function renderPromoRaceStrip() {
@@ -7743,7 +7763,7 @@
     // 결과별 우승 확률은 이제 티커 안에 있으므로 다음경기 카드 하단 칸은 항상 비워 둡니다.
     const impactSlot = document.getElementById('nmsImpact');
     if (impactSlot) { impactSlot.innerHTML = ''; impactSlot.hidden = true; }
-    const hide = () => { el.hidden = true; el.innerHTML = ''; prsTicker.html = {}; prsTicker.dotsSig = ''; prsTicker.key = null; prsTicker.slides = []; };
+    const hide = () => { el.hidden = true; prsSyncClock(el, true); el.innerHTML = ''; prsTicker.html = {}; prsTicker.dotsSig = ''; prsTicker.key = null; prsTicker.slides = []; };
     try {
       const info = getMyRankedTeam();
       const ranked = getRankedTeams('all');
