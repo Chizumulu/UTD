@@ -1077,6 +1077,72 @@
       if(n.textContent!==text)n.textContent=text;
     });
   }
+  let cupRegionalView = 'bracket'; // 지역 플레이오프 보기 방식: 'bracket'(대진표로 보기) | 'table'(표로 보기)
+  // Follow the site's sidebar breakpoint. Only reset the disclosure when crossing it.
+  const faSeedDesktop = window.matchMedia?.('(min-width: 881px)');
+  faSeedDesktop?.addEventListener?.('change', event => {
+    const fold = document.querySelector('#cupViewContent .cup-seeds');
+    if (fold) fold.open = event.matches;
+  });
+
+  function faSeedGuideHtml(c, ko, open, field) {
+    if (c.id !== 'faCup2627' || !c.nationalSeeds?.length) return '';
+    const tr = (k, e) => ko ? k : e;
+    const teams = new Map(c.bracket[0].entrants.map(t => [t.en, t]));
+    const list = c.nationalSeeds.map((seed, i) => {
+      const team = teams.get(seed.team);
+      const name = field?.drawn ? field.label(seed.team, seed.ko || team?.ko, ko)
+        : (ko ? seed.ko || team?.ko : seed.en || team?.en) || seed.team;
+      const logo = cupLogoSrc(seed.team);
+      return '<li class="cup-rq-team">' + cupRankBadge(i + 1, ko, '12월 27일 1부', 'Premiership · 27 Dec') +
+        (logo ? '<img src="' + cupEsc(logo) + '" alt="" width="36" height="36">' : '') +
+        '<span class="cup-rq-tname">' + cupEsc(name) + '<small>' + tr('시드 ', 'Seed ') + (i + 1) + '</small></span></li>';
+    }).join('');
+    const odds = field?.odds;
+    return '<div class="cup-folds cup-rqb-fold"><details class="cup-fold cup-seeds"' + (open ? ' open' : '') + '>' +
+      '<summary><span class="cup-fold-title">' + tr('32강 시드와 추첨 방식','Round of 32 seeds and draw') + '</span>' +
+      '<span class="cup-fold-toggle"><span class="is-closed">' + tr('펼쳐보기','Show') + '</span><span class="is-open">' + tr('접기','Hide') + '</span></span></summary>' +
+      '<div class="cup-fold-body"><p>' + tr('12월 30일 17:30 KST · 블랜타이어 음피라 빌리지 (현지 10:30)','30 Dec · 10:30 CAT / 17:30 KST · Mpira Village, Blantyre') + '</p>' +
+      '<h4>' + tr('포트 1 · 12월 27일 1부 상위 8팀','Pot 1 · Premiership top eight on 27 December') + '</h4>' +
+      '<ol class="cup-rq-grid">' + list + '</ol>' +
+      '<h4>' + tr('포트 2 · 1부 8팀과 지역 예선 16팀','Pot 2 · Eight Premiership clubs and 16 regional qualifiers') + '</h4>' +
+      '<p>' + tr('시드팀마다 포트 2에서 상대를 한 팀씩 뽑고 홈팀은 별도 추첨해요. 포트 2에 남은 16팀은 두 팀씩 뽑아 먼저 나온 팀이 홈을 맡아요. 실제 경기장은 별도 공지를 따릅니다.',
+        'Each seed draws one team from Pot 2. A separate draw decides the hosts. The other 16 teams pair up in draw order, first out at home. Venues are announced separately.') + '</p>' +
+      (odds ? '<p class="cup-seeds-odds">' + tr('치유의 상대 확률 · 시드팀 ','Chizumulu’s opponent · Seeded ') + odds.seed +
+        tr(' / 비시드 1부 ', ' / Unseeded top flight ') + odds.other +
+        tr(' · 1부 전체 ', ' · All top flight ') + odds.first + tr(' / 하부리그 ', ' / Lower leagues ') + odds.lower + '</p>' : '') +
+      '<h4>' + tr('16강 홈팀과 대진','Last 16 hosts and pairings') + '</h4><p>' +
+      tr('32강 9~16번 경기 승자가 홈팀이에요. 두 경기 번호의 합이 17이 되도록 연결해요. 16강이 끝나면 8강과 4강을 별도로 추첨해요.',
+        'Winners of matches 9–16 host the last 16. Paired match numbers add up to 17. A separate draw for the quarter-finals and semi-finals follows the last 16.') +
+      '</p><div class="fa-pairs" aria-label="' + tr('홈 경기 번호 대 원정 경기 번호','Home match number vs away match number') + '">' +
+      faPairs().map(([home, away], i) => '<span>#' + (i + 1) + ' · ' + home + ' vs ' + away + '</span>').join('') +
+      '</div><p><a href="https://fam.mw/presidential-fa-cup-national-draw-set-for-wednesday/" target="_blank" rel="noopener noreferrer">' +
+      tr('말라위축구협회 공식 추첨 공지 · 12월 29일','FAM draw announcement · 29 December') + '</a></p></div></details></div>';
+  }
+
+  // data.js 에 divisionTwo 가 없을 때 쓰는 FA컵 2부 12팀 기본값 (data.js 의 divisionTwo 가 있으면 그쪽이 우선)
+  const CUP_FA_DIV2_FALLBACK = [
+    { en: 'Songwe Border United FC', ko: '송웨 보더 유나이티드 FC' }, { en: 'Mzuzu City Hammers FC', ko: '음주주 시티 해머스 FC' },
+    { en: 'Extreme FC', ko: '익스트림 FC' }, { en: 'FOMO FC', ko: '포모 FC' },
+    { en: 'Embangweni United FC', ko: '엠방궤니 유나이티드 FC' }, { en: 'Ntaja United FC', ko: '은타자 유나이티드 FC' },
+    { en: 'Chilobwe United FC', ko: '칠롭웨 유나이티드 FC', logo: '칠롭웨.webp' }, { en: 'Namitete Zitha FC', ko: '나미테테 지타 FC' },
+    { en: 'Ndirande Stars FC', ko: '은디란데 스타스 FC' }, { en: 'Mighty Tigers FC', ko: '마이티 타이거스 FC' },
+    { en: 'Bangwe All Stars FC', ko: '방궤 올 스타스 FC' }, { en: 'Changalume Barracks FC', ko: '창갈루메 배럭스 FC' }
+  ];
+  // 2부(내셔널 디비전 리그) 순위: data.js divisionTwo 의 rank → { 팀 영문명: 순위 }
+  function cupDivTwoRanks(c) {
+    const map = new Map();
+    (c && c.divisionTwo || []).forEach(function (t) { if (t && t.en && Number.isInteger(t.rank)) map.set(t.en, t.rank); });
+    return map;
+  }
+  function cupRankBadge(rank, ko, leagueKo, leagueEn) {
+    if (!Number.isInteger(rank)) return '';
+    return '<span class="cup-rq-rank' + (rank <= 3 ? ' is-top' : '') + '" title="' + (ko ? (leagueKo || '리그') + ' ' + rank + '위' : (leagueEn || 'League') + ' #' + rank) + '">' + (ko ? rank + '위' : '#' + rank) + '</span>';
+  }
+  function cupDivisionTwoTeams(c) {
+    return c.divisionTwo?.length ? c.divisionTwo : (c.id === 'faCup2627' ? CUP_FA_DIV2_FALLBACK : []);
+  }
+
   // Shared by the home banner and the deferred cup view. Keep both lookups in the main bundle.
   function cupBracketTeamTiers(c, divisionTwo = c.divisionTwo) {
     const tiers = new Map();
@@ -1143,72 +1209,6 @@
       'Ntaja Rangers': [3,10,4,6,32,20,"WWDWD","12.29","Chanco Radio"],
       'Namikango Mission': [4,8,4,8,31,35,"LLLLW","12.30","Chanco Radio"]
     };
-  }
-
-  let cupRegionalView = 'bracket'; // 지역 플레이오프 보기 방식: 'bracket'(대진표로 보기) | 'table'(표로 보기)
-  // Follow the site's sidebar breakpoint. Only reset the disclosure when crossing it.
-  const faSeedDesktop = window.matchMedia?.('(min-width: 881px)');
-  faSeedDesktop?.addEventListener?.('change', event => {
-    const fold = document.querySelector('#cupViewContent .cup-seeds');
-    if (fold) fold.open = event.matches;
-  });
-
-  function faSeedGuideHtml(c, ko, open, field) {
-    if (c.id !== 'faCup2627' || !c.nationalSeeds?.length) return '';
-    const tr = (k, e) => ko ? k : e;
-    const teams = new Map(c.bracket[0].entrants.map(t => [t.en, t]));
-    const list = c.nationalSeeds.map((seed, i) => {
-      const team = teams.get(seed.team);
-      const name = field?.drawn ? field.label(seed.team, seed.ko || team?.ko, ko)
-        : (ko ? seed.ko || team?.ko : seed.en || team?.en) || seed.team;
-      const logo = cupLogoSrc(seed.team);
-      return '<li class="cup-rq-team">' + cupRankBadge(i + 1, ko, '12월 27일 1부', 'Premiership · 27 Dec') +
-        (logo ? '<img src="' + cupEsc(logo) + '" alt="" width="36" height="36">' : '') +
-        '<span class="cup-rq-tname">' + cupEsc(name) + '<small>' + tr('시드 ', 'Seed ') + (i + 1) + '</small></span></li>';
-    }).join('');
-    const odds = field?.odds;
-    return '<div class="cup-folds cup-rqb-fold"><details class="cup-fold cup-seeds"' + (open ? ' open' : '') + '>' +
-      '<summary><span class="cup-fold-title">' + tr('32강 시드와 추첨 방식','Round of 32 seeds and draw') + '</span>' +
-      '<span class="cup-fold-toggle"><span class="is-closed">' + tr('펼쳐보기','Show') + '</span><span class="is-open">' + tr('접기','Hide') + '</span></span></summary>' +
-      '<div class="cup-fold-body"><p>' + tr('12월 30일 17:30 KST · 블랜타이어 음피라 빌리지 (현지 10:30)','30 Dec · 10:30 CAT / 17:30 KST · Mpira Village, Blantyre') + '</p>' +
-      '<h4>' + tr('포트 1 · 12월 27일 1부 상위 8팀','Pot 1 · Premiership top eight on 27 December') + '</h4>' +
-      '<ol class="cup-rq-grid">' + list + '</ol>' +
-      '<h4>' + tr('포트 2 · 1부 8팀과 지역 예선 16팀','Pot 2 · Eight Premiership clubs and 16 regional qualifiers') + '</h4>' +
-      '<p>' + tr('시드팀마다 포트 2에서 상대를 한 팀씩 뽑고 홈팀은 별도 추첨해요. 포트 2에 남은 16팀은 두 팀씩 뽑아 먼저 나온 팀이 홈을 맡아요. 실제 경기장은 별도 공지를 따릅니다.',
-        'Each seed draws one team from Pot 2. A separate draw decides the hosts. The other 16 teams pair up in draw order, first out at home. Venues are announced separately.') + '</p>' +
-      (odds ? '<p class="cup-seeds-odds">' + tr('치유의 상대 확률 · 시드팀 ','Chizumulu’s opponent · Seeded ') + odds.seed +
-        tr(' / 비시드 1부 ', ' / Unseeded top flight ') + odds.other +
-        tr(' · 1부 전체 ', ' · All top flight ') + odds.first + tr(' / 하부리그 ', ' / Lower leagues ') + odds.lower + '</p>' : '') +
-      '<h4>' + tr('16강 홈팀과 대진','Last 16 hosts and pairings') + '</h4><p>' +
-      tr('32강 9~16번 경기 승자가 홈팀이에요. 두 경기 번호의 합이 17이 되도록 연결해요. 16강이 끝나면 8강과 4강을 별도로 추첨해요.',
-        'Winners of matches 9–16 host the last 16. Paired match numbers add up to 17. A separate draw for the quarter-finals and semi-finals follows the last 16.') +
-      '</p><div class="fa-pairs" aria-label="' + tr('홈 경기 번호 대 원정 경기 번호','Home match number vs away match number') + '">' +
-      faPairs().map(([home, away], i) => '<span>#' + (i + 1) + ' · ' + home + ' vs ' + away + '</span>').join('') +
-      '</div><p><a href="https://fam.mw/presidential-fa-cup-national-draw-set-for-wednesday/" target="_blank" rel="noopener noreferrer">' +
-      tr('말라위축구협회 공식 추첨 공지 · 12월 29일','FAM draw announcement · 29 December') + '</a></p></div></details></div>';
-  }
-
-  // data.js 에 divisionTwo 가 없을 때 쓰는 FA컵 2부 12팀 기본값 (data.js 의 divisionTwo 가 있으면 그쪽이 우선)
-  const CUP_FA_DIV2_FALLBACK = [
-    { en: 'Songwe Border United FC', ko: '송웨 보더 유나이티드 FC' }, { en: 'Mzuzu City Hammers FC', ko: '음주주 시티 해머스 FC' },
-    { en: 'Extreme FC', ko: '익스트림 FC' }, { en: 'FOMO FC', ko: '포모 FC' },
-    { en: 'Embangweni United FC', ko: '엠방궤니 유나이티드 FC' }, { en: 'Ntaja United FC', ko: '은타자 유나이티드 FC' },
-    { en: 'Chilobwe United FC', ko: '칠롭웨 유나이티드 FC', logo: '칠롭웨.webp' }, { en: 'Namitete Zitha FC', ko: '나미테테 지타 FC' },
-    { en: 'Ndirande Stars FC', ko: '은디란데 스타스 FC' }, { en: 'Mighty Tigers FC', ko: '마이티 타이거스 FC' },
-    { en: 'Bangwe All Stars FC', ko: '방궤 올 스타스 FC' }, { en: 'Changalume Barracks FC', ko: '창갈루메 배럭스 FC' }
-  ];
-  // 2부(내셔널 디비전 리그) 순위: data.js divisionTwo 의 rank → { 팀 영문명: 순위 }
-  function cupDivTwoRanks(c) {
-    const map = new Map();
-    (c && c.divisionTwo || []).forEach(function (t) { if (t && t.en && Number.isInteger(t.rank)) map.set(t.en, t.rank); });
-    return map;
-  }
-  function cupRankBadge(rank, ko, leagueKo, leagueEn) {
-    if (!Number.isInteger(rank)) return '';
-    return '<span class="cup-rq-rank' + (rank <= 3 ? ' is-top' : '') + '" title="' + (ko ? (leagueKo || '리그') + ' ' + rank + '위' : (leagueEn || 'League') + ' #' + rank) + '">' + (ko ? rank + '위' : '#' + rank) + '</span>';
-  }
-  function cupDivisionTwoTeams(c) {
-    return c.divisionTwo?.length ? c.divisionTwo : (c.id === 'faCup2627' ? CUP_FA_DIV2_FALLBACK : []);
   }
 
   function setCupTab(id) {

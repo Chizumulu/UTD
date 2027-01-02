@@ -5,7 +5,8 @@ export async function splitCupView(app){
  const unique=s=>{if(app.split(s).length!==2)throw Error('Expected unique cup source: '+s);return app.indexOf(s)};
  const take=(start,end)=>{const a=unique(start),b=unique(end);if(b<=a)throw Error('Invalid cup boundaries');const block=app.slice(a,b);app=app.slice(0,a)+app.slice(b);return block};
  const replace=(before,after)=>{unique(before);app=app.replace(before,()=>after)};
- const tiers=take('  let cupRegionalView =','  function setCupTab(id) {');
+ // The banner needs cupBracketTeamTiers and faLeagueRecords before the cup view loads.
+ const tiers=take('  let cupRegionalView =','  function cupBracketTeamTiers(');
  const money=take('  let cupShowKrw = false;','  const CUP_EXTRA_LOGO_SRC = {');
  const lists=take('  function cupClusterTablesHtml(g, ko) {','  function announcedBenchHtml(lineup) {');
  const progress=take('  function cupProgressHtml(cup, matches) {','  // 컵 카드의 동작은');
