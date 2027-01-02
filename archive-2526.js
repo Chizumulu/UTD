@@ -8367,3 +8367,233 @@ ARCHIVE_2526.scorerIndex = (function () {
     return matches.sort((a, b) => a.date.localeCompare(b.date));
   }
 })();
+
+// 2025/26 men's first-team cups. Keep separate from league rows and player totals.
+// A/B is the order in the source, not home/away. Scores exclude shootouts.
+// A null score is an unresolved result, not a draw. All dates are local to Malawi.
+ARCHIVE_2526.cupHistory = {
+  namesKo: {
+    "Chibavi Real Stars FC": "치바비 리얼 스타즈",
+    "Jenda United FC": "젠다 유나이티드",
+    "Chizumulu United FC": "치주물루 유나이티드",
+    "Chintheche United FC": "친테체 유나이티드",
+    "Chilumba Barracks FC": "칠룸바 배럭스",
+    "Simbowe Stars FC": "심보웨 스타즈",
+    "M'mbelwa Warriors FC": "음벨와 워리어스",
+    "Chipolopolo Boys FC": "치폴로폴로 보이즈",
+    "Ekwendeni United FC": "에크웬데니 유나이티드",
+    "Lube Masters FC": "루베 마스터즈",
+    "Chihame All Stars": "치하메 올스타즈",
+    "Raiply FC": "라이플리",
+    "Euthin Kuseli Veterans FC": "에우티니 쿠셀리 베테랑스",
+    "Vision S Academy": "비전 S 아카데미",
+    "Luviri FC": "루비리",
+    "Embangweni United FC": "엠방웨니 유나이티드",
+    "Sporting FC": "스포르팅",
+    "Ekwaiweni Tafika AS": "에크와이웨니 타피카 AS",
+    "Ekwendeni Hardnockers FC": "에크웬데니 하드녹커스",
+    "Chirambo FC": "치람보",
+    "Chisapa FC": "치사파",
+    "Baka City": "바카 시티",
+    "FCB Nyasa Big Bullets": "FCB 냐샤 빅 불리츠",
+    "Bangwe All Stars": "방웨 올스타즈",
+    "Zingwangwa United": "징광와 유나이티드",
+    "FC Shire / Shire Wimbe": "시레 윔베",
+    "Sonda United": "손다 유나이티드",
+    "Euthini Arrows": "에우티니 애로스",
+    "Mhuju FC": "무주 FC",
+    "Kazomba Hardknockers": "카좀바 하드녹커스",
+    "Luwerezi Pirates": "루웨레지 파이리츠",
+    "Bwabwa United": "브와브와 유나이티드",
+    "Madede FC": "마데데 FC",
+    "Jenda Young Soccer": "젠다 영 사커",
+    "Chitokoto Snipers": "치토코토 스나이퍼스",
+    "Khosolo United": "코솔로 유나이티드",
+    "KK Rangers": "KK 레인저스",
+    "Mphompha United": "음폼파 유나이티드",
+    "Malidade FC": "말리다데 FC",
+    "Hewe / Lahewe": "헤웨",
+    "Chanthomba Academy": "찬톰바 아카데미",
+    "Mpherembe United": "음페렘베 유나이티드",
+    "Young Movers": "영 무버스",
+    "Baula Celtic": "바울라 셀틱",
+    "Home Sweepers": "홈스위퍼스",
+    "Lufita United": "루피타 유나이티드",
+    "Chicago FC": "시카고 FC",
+    "Mighty Tigers": "마이티 타이거스"
+  },
+  sources: {
+    w27: ["Owinna","https://www.owinna.com/?week=2025wk27"],
+    draw: ["Maravi Express","https://www.maraviexpress.com/national-division-league-side-namitete-zitha-date-former-tnm-super-league-side-tn-stars-in-first-preliminary-round-of-fdh-bank-cup-2025/"],
+    n1: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid02ueDBZivZe5uqg3zcvrxjWGyoxtVbWvgZmKE2278FRmcd6SZexsqcT6Qee5EB4t4Hl&id=100083273735668"],
+    et1: ["ETSA","https://www.facebook.com/permalink.php?story_fbid=pfbid02gHuoUorTVxYLGpVB6BdHDXGHyCTvz3GdBy6MHDg8TrQJGbBLozXS8FcdxWijNHqul&id=100076289217293"],
+    g1: ["Chizumulu","https://www.facebook.com/groups/788524383367009/posts/1044075394478572/"],
+    n2: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid02PJj7CYPYgKG5Pk3uFM94X8fhy8JK44oP91NkZfpLUV28ZbNfwwWbJqAd5nTBfku6l&id=100083273735668"],
+    n7: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid0CJwX6BdtRui3stPrGUN6ZyRBvmYraeRLbPUu4GZ8Etja9SmsndXshAbGi1g13pjDl&id=100083273735668"],
+    w28: ["Owinna","https://www.owinna.com/?week=2025wk28"],
+    w29: ["Owinna","https://www.owinna.com/?week=2025wk29"],
+    n3: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid021dVxMRt3HeAqPZ365YYptigFyDDDViSwpEjhNkXKkyY3ux6Gj8TEeGgaEfvLRWR4l&id=100083273735668"],
+    fd: ["FAM","https://fam.mw/2025-fdh-bank-cup-national-draw-procedure/"],
+    n4: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid0xCr3bYNtk2Vzsi34VDfRoPUhPCBau3vgXC8PWrFwJJbKXhQbwhwq3LSontGki2m7l&id=100083273735668"],
+    w30: ["Owinna","https://www.owinna.com/?week=2025wk30"],
+    j1: ["Jenda","https://www.facebook.com/permalink.php?story_fbid=pfbid02AXxKdr2FYj6pbJ4vFXiMRUiptUg2o8NzeeNCMxrZmMsM4hnsJU3tki3q7vz8mdAHl&id=100082885674977"],
+    n6: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid028vMu8vaJ6Zsm9NLuTnDyBWXxz4k34ztLn3o9rayj7ZrMNKDEdvJ9FkbTRJLk3VDul&id=100083273735668"],
+    n5: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid02oY3PhEgM6mQGQmPAMkUDoZAZx41z4tGpwLqb1dYUaiPywmAyF8CyUhxfiS3pXkmrl&id=100083273735668"],
+    w33: ["Owinna","https://www.owinna.com/?week=2025wk33"],
+    a1: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid02uXf8bZe5wJ78coKA58gjf8r1modsBA1fz7Jr8QGBR7zNyx7sLpZ7Lo13H2kx8e7El&id=100083273735668"],
+    et2: ["ETSA","https://www.facebook.com/permalink.php?story_fbid=pfbid02pB4huBB3f2TFEezmydH66x5aqi2KhcuXhSBpiAVyNd7usuF2NgVW55ooHBArcUuNl&id=100076289217293"],
+    a2: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid0N8UJR6aZsszGwkVsgvoqFaaLNap6FXXYsmkrA6Yp1qtSfwn4T41n2t8KRqAFA3qUl&id=100083273735668"],
+    chrb: ["Chirambo","https://www.facebook.com/groups/600529776347784/posts/750029448064482/"],
+    em1: ["Embangweni","https://www.facebook.com/permalink.php?story_fbid=pfbid0CQBZTus4zddPK2wRhTkWfiNRiKEHPRrqjnkXUx2T93Tt6DYpx2pqRdhBDeG9uzcol&id=100094113206304"],
+    a12: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid02Rg7VLGCvj8Cc93Acy312ciMVwaPomPyChkvZzQc2jt311tF8VwKVe25nA26m6aGkl&id=100083273735668"],
+    m1: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid0RNXmc6EUXo7ddP4tRUZodLTahxar3ByjcJsdVY89v3RjH6XxiVADEyFmFdvwuTwzl&id=100083273735668"],
+    yt: ["YouTube","https://www.youtube.com/watch?v=Ad_LTC3szxg"],
+    bb: ["Nyasa Big Bullets","https://nyasabigbullets.com/top-stories/report-bullets-crush-chilumba-5-0-to-reach-fdh-cup-r16"],
+    a3: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid0kS4jjhR2RBadramC1jGR9RQNxQXrUYFwsfF6kCLKMe8ipuFSb2ZUuUbZ2BGNGnZml&id=100083273735668"],
+    draw1: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid0qAjC4Aw7RmUgwA9HwYk4K4EJvkFoffrGgvNvHfUvL64RNDhfD76BoyUWHRtniB1Gl&id=100083273735668"],
+    raiF: ["F. A. Chaula","https://www.facebook.com/permalink.php?story_fbid=pfbid0Qbs4bxuYzGeWckCMW6orT98fXPGHCQukhCC4tpWJ6vUpG9BzwjW97U5tMxMAbc4Vl&id=61555866030943"],
+    a4: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid0gxF8sw2Qx7ipBjbn6Cz9BfWgPg27bEQoA13YfA3vZrFcvmsrFFFjdxF6cJvtAEKPl&id=100083273735668"],
+    w34: ["Owinna","https://www.owinna.com/?week=2025wk34"],
+    bang: ["Maravi Express","https://www.maraviexpress.com/bangwe-all-stars-beat-sporting-fc-to-date-kamuzu-barracks-in-fdh-bank-cup-round-of-16/"],
+    fc: ["FAM","https://fam.mw/fdh-bank-cup-2025-round-of-16-rolls-out-thursday/"],
+    zing: ["Maravi Express","https://www.maraviexpress.com/zingwangwa-united-date-defending-champions-blue-eagles-in-fdh-bank-cup-round-of-16/"],
+    w35: ["Owinna","https://www.owinna.com/?week=2025wk35"],
+    j2: ["Times 360","https://www.facebook.com/Times360Malawi/posts/pfbid0pkNh8DGUEwNyUvzzRhL3Hco2yAbGhWAWZ3kv38bcZd2bw3SH7oZuUtZ5MJPeKF9hl"],
+    change: ["Jenda","https://www.facebook.com/permalink.php?story_fbid=pfbid02wP7yGzJKTQ3nv9ZjTCS9dk6c2VwSVJsrcKQJCztpgZxg5MFVkYFRsAVCWmXaXmnol&id=100082885674977"],
+    a11: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid0c2YuTkdzLXTThvTPWXdFxfQZD2ceshvxidCD3YSCBBEnX6cW6c8LNaH1LgHiEABJl&id=100083273735668"],
+    a5: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid02PR4VQJAUXMjQwgyYz6BCwojya6SBqnaiZ8Rhc6UAXwcSLPFm5wDcqxudiSmXdiLdl&id=100083273735668"],
+    a6: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid02nv7UBo1bWCqm5Vg5U43PXykttCcGsx9ePSi5dPNn74mt5245UNYudw53YXFeYHsCl&id=100083273735668"],
+    ch01: ["Chibavi","https://www.facebook.com/permalink.php?story_fbid=pfbid0dY8vUHwEtVMQctda3LvPuzudNPfLUU5YNhdsDMuimbfSRmAuBoRXEPEZ7Gy2wNYVl&id=100088127064584"],
+    w39: ["Owinna","https://www.owinna.com/?week=2025wk39"],
+    em2: ["Embangweni","https://www.facebook.com/permalink.php?story_fbid=pfbid0Nzbh8817zyQAepHqentwuxcKbxAkJheaF6xHcajUasezZFhAddN83iL1kvzBQZZml&id=100094113206304"],
+    ch02: ["Chibavi","https://www.facebook.com/permalink.php?story_fbid=pfbid02ZcykmXBrSxyd7z9hWRwgRDDf9Fp9MbCKKLpae6ZNefkeTjHP1EyT9LSzcRhCfo1fl&id=100088127064584"],
+    a7: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid02cH5KLikxDXzUyzoCajin3KtqH2LcriBg7Pp7VZAm2qXnYkeymYQAJAYyGfU6vQUil&id=100083273735668"],
+    rep: ["SIR LASCO","https://www.facebook.com/permalink.php?story_fbid=pfbid02NyBGF2enfP9AsuaCGDUWD3SbY9UXtyWRebrZzukSeSBpLM47YXv5eDYMzxhayZmXl&id=61559502957379"],
+    a8: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid02dicyBm8YRGwY6bMQjH7mLex6oYmb6xd247kbnY8Vbta9BYFWHB46oYXWwD4kQzgEl&id=100083273735668"],
+    cd: ["Malawi Guardian","https://malawiguardian.com/nrfa-impressed-with-castel-challenge-cup-competition/"],
+    w44: ["Owinna","https://www.owinna.com/?week=2025wk44"],
+    cd2: ["FAM","https://fam.mw/baka-city-jenda-united-bow-out-of-castel-cup/"],
+    nfr: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid02tQ8cuxoJv5j6bePe7pKFBsVewWrnFHtDBtvoL3V2YaPV7XFZHqnMYgdHkafXJEpEl&id=100083273735668"],
+    chiF: ["Maravi Express","https://www.maraviexpress.com/nbs-bank-ndl-sides-baka-city-and-jenda-united-ousted-from-castel-challenge-cup-2025/"],
+    cd3: ["Maravi Express","https://www.maraviexpress.com/six-nbs-bank-ndl-sides-survive-round-2-of-castel-challenge-cup-2025-regional-qualifiers/"],
+    cam: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid02sgrJDMWVzTzyHirAxiQDYEyEjWoqq7QcD1GBoMe6gzB4szgUETV9oHJVToY8ipHAl&id=100083273735668"],
+    w45: ["Owinna","https://www.owinna.com/?week=2025wk45"],
+    emt: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid02WjtUWg5mt97sBr5g74ues1BsZNjSrjsXWeqETAbaZApzBYpPTXGiDb8oaMRdMjoyl&id=100083273735668"],
+    emp: ["Facebook","https://www.facebook.com/permalink.php?story_fbid=pfbid0235vHG6HpvFnRFBG1dGSP3JFkgMHcb1YorgLrwkdYrdekJzaD2amY8Dj9AhjbnH5ul&id=61555866030943"],
+    em3: ["Embangweni","https://www.facebook.com/permalink.php?story_fbid=pfbid0rzLNfPQGzuifCY7tZV1ygQfWKjMC5HYNHgY8AwcRSKAR7BhvSAoVqVEQ1qcL1RM7l&id=100094113206304"],
+    chi1: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid0ZZNp3HpZ5nV16obBUXKrnKLB3XpLY7MNhrJt44i1t2tLnF9PbbcVjsbML1uzff2jl&id=100083273735668"],
+    chiD: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid032E7qETES9fgxp9EwC28jLLdE4R7kynhQkDsA7oKJkPTxZEWbfUwG4fUDordPTyJ5l&id=100083273735668"],
+    a9: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid037WnE9YXb1YfqnTkYP2Me3BhNq4by5sGB4vXRR7TEU4861Vd3NqRKPAdhcS6k8JGel&id=100083273735668"],
+    refNov: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid0UzsQtRrQaDBTBicaTa8uPNqsbvgmoPkwCsbSegWrq4XGinZXrfTKGPBUggGwyP17l&id=100083273735668"],
+    g2: ["Chizumulu","https://www.facebook.com/groups/788524383367009/posts/1141264088093035/"],
+    a10: ["NRFA","https://www.facebook.com/permalink.php?story_fbid=pfbid0dy39BjexPyrwV5xFHSmB6onwsmmgKWQ6hVrmfJJDzQfUSvRVWo5sBE4b5THhYKaDl&id=100083273735668"],
+    w47: ["Owinna","https://www.owinna.com/?week=2025wk47"],
+    ch03: ["Chibavi","https://www.facebook.com/permalink.php?story_fbid=pfbid02ooSY73jfqZTG2Nw7M3LJzkxzeDMpVdBVd8Y3VtK8UrPjYkyR8ih9WDBGWRyhpyj7l&id=100088127064584"],
+    w52: ["Owinna","https://www.owinna.com/?week=2025wk52"],
+    shi: ["Times","https://times.mw/ndirande-wimbe-through-to-castel-cup-round-of-16/"],
+    w101: ["Owinna","https://www.owinna.com/?week=2026wk01"],
+    tig: ["FAM","https://fam.mw/mighty-wanderers-storm-into-round-of-16-with-six-goal-rout/"],
+    tigr: ["Wa Mpira","https://wampiramw.com/sibale-brace-inspires-tigers-to-emphatic-cup-victory/"],
+    g3: ["Chizumulu","https://www.facebook.com/groups/788524383367009/posts/1092478092971635/"],
+    likoJ: ["Jersey Evening Post","https://jerseyeveningpost.com/sport/2025/11/04/bond-built-between-grouville-fc-and-likoma/"],
+    likoN: ["Grouville FC","https://www.facebook.com/richard.noel.33/posts/pfbid0gympEmbFwuDDHWyPRD2oQDvTEgP239i5nMAcQEhHomQqoYzty8M682MuC1ybwJddl"]
+  },
+  matches: [
+    {"date":"2025-07-04","stage":"F1","a":"Chirambo FC","b":"Baka City","score":[2,4],"refs":["w27","draw","n1"]},
+    {"date":"2025-07-05","stage":"F1","a":"Lube Masters FC","b":"Ekwaiweni Tafika AS","score":[2,1],"refs":["w27","et1","n1"]},
+    {"date":"2025-07-05","stage":"F1","a":"Euthin Kuseli Veterans FC","b":"Chipolopolo Boys FC","score":[3,0],"refs":["w27","n1"]},
+    {"date":"2025-07-05","stage":"F1","a":"Ekwendeni Hardnockers FC","b":"Chisapa FC","score":[2,1],"refs":["w27","n1"]},
+    {"date":"2025-07-05","stage":"F1","a":"Simbowe Stars FC","b":"Chilumba Barracks FC","score":[2,2],"pens":[2,4],"refs":["w27","n1"]},
+    {"date":"2025-07-06","stage":"F1","a":"Raiply FC","b":"Chibavi Real Stars FC","score":[1,0],"aGoals":["블레싱스 치냐마 26′","Blessings Chinyama 26′"],"refs":["w27","g1","n1"]},
+    {"date":"2025-07-06","stage":"F1","a":"Chizumulu United FC","b":"Chintheche United FC","score":[2,1],"aGoals":["다니엘 스쿠카 13′ · 보이드 세기","Daniel Scuka 13′ · Boyd Seggy"],"refs":["w27","g1","n2"]},
+    {"date":"2025-07-06","stage":"F1","a":"Sporting FC","b":"Ekwendeni United FC","score":[1,0],"aGoals":["찰스 카망가 21′","Charles Kamanga 21′"],"refs":["w27","g1","n1"]},
+    {"date":"2025-07-06","stage":"F1","a":"Embangweni United FC","b":"Jenda United FC","score":[1,1],"pens":[2,3],"refs":["w27","g1","n7"]},
+    {"date":"2025-07-07","stage":"F1","a":"Chihame All Stars","b":"M'mbelwa Warriors FC","score":[1,2],"refs":["w28","draw","n1"]},
+    {"date":"2025-07-19","stage":"F2","a":"Ekwendeni Hardnockers FC","b":"Baka City","score":[0,1],"refs":["w29","n3","fd"]},
+    {"date":"2025-07-19","stage":"F2","a":"Sporting FC","b":"Euthin Kuseli Veterans FC","score":[1,1],"pens":[3,2],"refs":["w29","n3","fd"]},
+    {"date":"2025-07-20","stage":"F2","a":"Chizumulu United FC","b":"Chilumba Barracks FC","score":[1,3],"aGoals":["스켈레부 치르와 39′","Skelebu Chirwa 39′"],"refs":["w29","n4","fd"]},
+    {"date":"2025-07-23","stage":"F2","a":"Jenda United FC","b":"Raiply FC","score":[1,1],"pens":[5,4],"refs":["w30","j1","n6","fd"]},
+    {"date":"2025-07-23","stage":"F2","a":"M'mbelwa Warriors FC","b":"Lube Masters FC","score":[4,0],"refs":["w30","n5","fd"]},
+    {"date":"2025-08-15","stage":"C1","a":"Lube Masters FC","b":"Ekwaiweni Tafika AS","score":[2,0],"aGoals":["레마 마카모 ×2","Rhema Makamo ×2"],"refs":["w33","a1","et2"]},
+    {"date":"2025-08-15","stage":"C1","a":"Sonda United","b":"Sporting FC","score":[0,0],"pens":[5,6],"refs":["w33","a1"]},
+    {"date":"2025-08-15","stage":"C1","a":"Chisapa FC","b":"Euthini Arrows","score":[4,1],"refs":["w33","a1"]},
+    {"date":"2025-08-16","stage":"C1","a":"Mhuju FC","b":"Euthin Kuseli Veterans FC","score":[1,1],"pens":[6,5],"refs":["w33","a2"]},
+    {"date":"2025-08-16","stage":"C1","a":"Chirambo FC","b":"Kazomba Hardknockers","score":[4,0],"refs":["w33","a2","chrb"]},
+    {"date":"2025-08-16","stage":"C1","a":"Embangweni United FC","b":"Luviri FC","score":[2,1],"aGoals":["치자 카피라 · 뭄보 반다","Chiza Kapira · Mumbo Banda"],"refs":["w33","a2","em1"]},
+    {"date":"2025-08-16","stage":"C1","a":"Luwerezi Pirates","b":"Chibavi Real Stars FC","score":[0,3],"refs":["w33","a2"]},
+    {"date":"2025-08-16","stage":"C1","a":"Chihame All Stars","b":"Bwabwa United","score":[1,0],"aGoals":["디자이어 응고조 56′","Desire Ngozo 56′"],"refs":["w33","a2","a12"]},
+    {"date":"2025-08-16","stage":"C1","a":"M'mbelwa Warriors FC","b":"Madede FC","score":[3,0],"aGoals":["에이브러햄 음칸다위레 ×2 · 제레","Abraham Mkandawire ×2 · Jere"],"refs":["w33","a2","m1"]},
+    {"date":"2025-08-17","stage":"F3","a":"Chilumba Barracks FC","b":"FCB Nyasa Big Bullets","score":[0,5],"refs":["w33","yt","bb"]},
+    {"date":"2025-08-17","stage":"C1","a":"Chizumulu United FC","b":"Jenda Young Soccer","score":[2,0],"aGoals":["티모시 카타파 ×2","Timothy Katapa ×2"],"refs":["w33","a3","draw1"]},
+    {"date":"2025-08-17","stage":"C1","a":"Ekwendeni Hardnockers FC","b":"Simbowe Stars FC","score":[0,0],"pens":[4,2],"refs":["w33","a3"]},
+    {"date":"2025-08-17","stage":"C1","a":"Chipolopolo Boys FC","b":"Chitokoto Snipers","score":[1,3],"refs":["w33","a3"]},
+    {"date":"2025-08-17","stage":"C1","a":"Khosolo United","b":"Ekwendeni United FC","score":[0,3],"bGoals":["폴 루항가 · 베날드 칠랑가 · 조지프 사칼라","Paul Luhanga · Benald Chilanga · Joseph Sakala"],"refs":["w33","a3"]},
+    {"date":"2025-08-17","stage":"C1","a":"Raiply FC","b":"KK Rangers","score":null,"held":"withheld","advanced":"Raiply FC","refs":["a3","raiF","w33","draw1","a4"]},
+    {"date":"2025-08-21","stage":"F3","a":"Sporting FC","b":"Bangwe All Stars","score":[1,1],"pens":[1,4],"refs":["w34","bang","fc"]},
+    {"date":"2025-08-23","stage":"F3","a":"Zingwangwa United","b":"M'mbelwa Warriors FC","score":[3,0],"refs":["w34","zing","fc"]},
+    {"date":"2025-08-30","stage":"F3","a":"Jenda United FC","b":"FC Shire / Shire Wimbe","score":[1,5],"refs":["w35","j2","fc"]},
+    {"date":"2025-08-30","stage":"C2","a":"Mphompha United","b":"M'mbelwa Warriors FC","score":[1,2],"refs":["w35"]},
+    {"date":"2025-08-30","stage":"C2","a":"Chitokoto Snipers","b":"Chisapa FC","score":[0,2],"refs":["w35"]},
+    {"date":"2025-08-30","stage":"C2","a":"Lube Masters FC","b":"Malidade FC","score":[2,0],"refs":["w35","change"]},
+    {"date":"2025-08-30","stage":"C2","a":"Embangweni United FC","b":"Hewe / Lahewe","score":[5,0],"aGoals":["반다 · 글래드웰 피리 ×2 · 에릭 피리 · 세이비어 은코마","Banda · Gladwell Phiri ×2 · Eric Phiri · Saviour Nkhoma"],"refs":["w35","draw1","change"]},
+    {"date":"2025-08-31","stage":"C2","a":"Chirambo FC","b":"Ekwendeni United FC","score":[1,0],"aGoals":["앨릭 곤드웨 51′ (PK)","Alick Gondwe 51′ (pen.)"],"refs":["w35","a4","a11"]},
+    {"date":"2025-08-31","stage":"C2","a":"Raiply FC","b":"Chanthomba Academy","score":[4,1],"aGoals":["피어슨 니렌다 · 클레버 카이라 ×2 · 모팻 음불라","Pearson Nyirenda · Clever Kayira ×2 · Moffat Mvula"],"refs":["w35","a4","a11"]},
+    {"date":"2025-08-31","stage":"C2","a":"Mhuju FC","b":"Chihame All Stars","score":null,"held":"conflict","advanced":"Mhuju FC","refs":["a5","a4","w35","a6"]},
+    {"date":"2025-08-31","stage":"C2","a":"Ekwendeni Hardnockers FC","b":"Chibavi Real Stars FC","score":[0,3],"bGoals":["다니엘 시발레 · 헨더슨 카니카 · 하산 이사","Daniel Sibale · Henderson Kanyika · Issah Hassan"],"refs":["w35","a4","ch01"]},
+    {"date":"2025-08-31","stage":"C2","a":"Chizumulu United FC","b":"Sporting FC","score":[1,1],"pens":[4,2],"aGoals":["요탐 카통고 54′","Yotam Katongo 54′"],"bGoals":["킹슬리 음불라 23′ (PK)","Kingsley Mvula 23′ (pen.)"],"refs":["w35","a4","a11"]},
+    {"date":"2025-09-27","stage":"C3","a":"Chirambo FC","b":"Embangweni United FC","score":[0,2],"bGoals":["뭄보 반다 3′ · 세이비어 은코마 22′","Mumbo Banda 3′ · Saviour Nkhoma 22′"],"refs":["w39","em2"]},
+    {"date":"2025-09-27","stage":"C3","a":"Chibavi Real Stars FC","b":"Chisapa FC","score":[2,0],"refs":["w39","ch02"]},
+    {"date":"2025-09-28","stage":"C3","a":"Lube Masters FC","b":"Chizumulu United FC","score":[1,1],"pens":[2,4],"aGoals":["P. 피리","P. Phiri"],"bGoals":["찰스 데야 39′","Charles Deya 39′"],"refs":["w39","a6","a7"]},
+    {"date":"2025-09-28","stage":"C3","a":"Mhuju FC","b":"Raiply FC","score":[2,5],"bGoals":["자카리아 음팜바 ×2 · 조지프 잘림바 ×2 · 블레싱스 니렌다","Zakaria Mphamba ×2 · Joseph Zalimba ×2 · Blessings Nyirenda"],"refs":["w39","a6"]},
+    {"date":"2025-10-01","stage":"C3","a":"Mpherembe United","b":"M'mbelwa Warriors FC","score":[1,3],"estimatedDate":true,"refs":["rep","a8","cd"]},
+    {"date":"2025-11-01","stage":"C4","a":"Baka City","b":"Chibavi Real Stars FC","score":[0,2],"refs":["w44","cd2","nfr"]},
+    {"date":"2025-11-02","stage":"C4","a":"Chintheche United FC","b":"Young Movers","score":[3,1],"refs":["w44","cd"]},
+    {"date":"2025-11-02","stage":"C4","a":"M'mbelwa Warriors FC","b":"Baula Celtic","score":[2,2],"pensWinner":"Baula Celtic","aGoals":["루카 제레 · J. 음베웨","Luka Jere · J. Mbewe"],"refs":["w44","cd2","chiF","cd3","cam"]},
+    {"date":"2025-11-08","stage":"C4","a":"Embangweni United FC","b":"Home Sweepers","score":[1,1],"pens":[3,4],"aGoals":["에릭 피리 60′","Eric Phiri 60′"],"refs":["w45","emt","emp","em3"]},
+    {"date":"2025-11-09","stage":"C4","a":"Jenda United FC","b":"Lufita United","score":[0,0],"pens":[3,4],"refs":["w45","cd2"]},
+    {"date":"2025-11-09","stage":"C4","a":"Chicago FC","b":"Raiply FC","score":[1,1],"pens":[2,4],"refs":["cd2","chiF","chi1","w45","chiD","a9","refNov"]},
+    {"date":"2025-11-09","stage":"C4","a":"Chilumba Barracks FC","b":"Chizumulu United FC","score":[2,1],"refs":["w45","g2","a10","cd"]},
+    {"date":"2025-11-22","stage":"C5","a":"Chibavi Real Stars FC","b":"Chintheche United FC","score":[0,1],"refs":["w47","cam","cd3","ch03"]},
+    {"date":"2025-11-22","stage":"C5","a":"Baula Celtic","b":"Chilumba Barracks FC","score":[1,3],"bGoals":["저스틴 므와무사말레 ×3","Justine Mwamusamale ×3"],"refs":["w47","cam","cd3"]},
+    {"date":"2025-11-23","stage":"C5","a":"Raiply FC","b":"Lufita United","score":[2,3],"aGoals":["조지프 잘림바 · 블레싱스 니렌다","Joseph Zalimba · Blessings Nyirenda"],"refs":["w47","a9","cd3"]},
+    {"date":"2025-12-28","stage":"C6","a":"Chintheche United FC","b":"FC Shire / Shire Wimbe","score":[0,4],"refs":["w52","shi"]},
+    {"date":"2026-01-04","stage":"C6","a":"Chilumba Barracks FC","b":"Mighty Tigers","score":[0,4],"refs":["w101","tig","tigr"]}
+  ],
+  // Local event, date and competitive status unverified. Never in cup totals.
+  likomaRefs: ["g3","likoJ","likoN"]
+};
+
+// Resolve current and historical names using the same verified club aliases as the league.
+// Return each match from the selected club's perspective. Never add cup games to scorerIndex.
+ARCHIVE_2526.cupRecordFor = function (team) {
+  const { namesKo, matches } = ARCHIVE_2526.cupHistory;
+  const name = Object.keys(ARCHIVE_ALIAS_MAP).find(old => ARCHIVE_ALIAS_MAP[old] === team) || team;
+  if (!Object.hasOwn(namesKo, name)) return null;
+
+  const rows = matches.filter(m => m.a === name || m.b === name).map(m => {
+    const second = m.b === name;
+    const orient = pair => pair && (second ? [pair[1], pair[0]] : pair);
+    const score = orient(m.score);
+    const pens = orient(m.pens);
+    const shootout = pens ? pens[0] > pens[1] : m.pensWinner ? m.pensWinner === name : null;
+    return { ...m, opponent: second ? m.a : m.b, goals: second ? m.bGoals : m.aGoals, score, pens, shootout };
+  });
+  const total = games => {
+    const s = { played: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pw: 0, pl: 0 };
+    for (const { score, shootout } of games) {
+      if (!score) continue;
+      const [us, them] = score;
+      s.played++;
+      s[us > them ? 'w' : us < them ? 'l' : 'd']++;
+      s.gf += us;
+      s.ga += them;
+      if (shootout !== null) s[shootout ? 'pw' : 'pl']++;
+    }
+    return s;
+  };
+  const cups = ['F', 'C'].map(key => {
+    const games = rows.filter(m => m.stage.startsWith(key));
+    return { key, games, ...total(games) };
+  }).filter(cup => cup.games.length);
+  return { name, cups, ...total(rows) };
+};

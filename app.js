@@ -10594,6 +10594,80 @@
   }
 
   // ===== 직전 시즌(25/26) 기록 보기: 25/26 화면의 '구단정보' 탭으로 이동 =====
+  // 25/26 cup archive is loaded with the existing season file. No league stats are changed.
+  function clubCupHistoryHtml(team) {
+    if (typeof ARCHIVE_2526 === 'undefined' || !ARCHIVE_2526.cupRecordFor) return '';
+    const record = ARCHIVE_2526.cupRecordFor(team);
+    if (!record) return '';
+    const { namesKo, sources, likomaRefs } = ARCHIVE_2526.cupHistory;
+    const tr = clubText, esc = escapeHtml;
+    const name = en => esc(tr(namesKo[en] || en, en));
+    const stage = {
+      F1: tr('북부 1차 예선', 'North qualifying R1', 'Kumpoto · 1'),
+      F2: tr('북부 2차 예선', 'North qualifying R2', 'Kumpoto · 2'),
+      F3: tr('본선 32강', 'Round of 32', 'Matimu 32'),
+      C1: tr('지역리그 예선 1차', 'Regional league R1', 'Chigawo · 1'),
+      C2: tr('지역리그 예선 2차', 'Regional league R2', 'Chigawo · 2'),
+      C3: tr('지역리그 예선 3차', 'Regional league R3', 'Chigawo · 3'),
+      C4: tr('북부 플레이오프', 'Northern play-off', 'Kumpoto · play-off'),
+      C5: tr('북부 대표 결정전', 'Northern qualifying final', 'Fainali ya Kumpoto'),
+      C6: tr('본선 32강', 'Round of 32', 'Matimu 32')
+    };
+    const wdl = s => tr(`${s.w}승 ${s.d}무 ${s.l}패`, `${s.w}W ${s.d}D ${s.l}L`, `${s.w} apambana · ${s.d} afanana · ${s.l} agonja`);
+    const played = s => tr(`${s.played}경기`, `${s.played} ${s.played === 1 ? 'match' : 'matches'}`, `Masewera ${s.played}`);
+    const stats = s => [played(s), wdl(s), tr(`${s.gf}득점 ${s.ga}실점`, `${s.gf} GF / ${s.ga} GA`, `Zigoli ${s.gf}–${s.ga}`),
+      s.pw + s.pl ? tr(`승부차기 ${s.pw}승 ${s.pl}패`, `PK ${s.pw}W ${s.pl}L`, `Mapenate ${s.pw}–${s.pl}`) : ''].filter(Boolean).join(' · ');
+    const sourceLinks = keys => {
+      const seen = new Map();
+      return keys.map(key => {
+        const [author, url] = sources[key];
+        const n = (seen.get(author) || 0) + 1;
+        seen.set(author, n);
+        return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(author)}${n > 1 ? ' ' + n : ''} ↗</a>`;
+      }).join('');
+    };
+    const row = m => {
+      const result = !m.score ? tr('보류', 'Pending', 'Ikuyembekezera') : m.score.join('–');
+      const pen = m.shootout === null ? '' : `<small>${tr('승부차기','PK','Mapenate')} ${m.pens ? m.pens.join('–') + ' ' : ''}${m.shootout ? tr('승','W','apambana') : tr('패','L','agonja')}</small>`;
+      const info = [];
+      if (m.goals) info.push(esc(tr(...m.goals)));
+      if (m.estimatedDate) info.push(tr('현지 보도일 기준', 'Report date, match date uncertain', 'Tsiku la nkhani'));
+      if (m.pensWinner) info.push(tr('승부차기 점수 미확인', 'Shootout score disputed', 'Zigoli za mapenate sizikudziwika'));
+      if (m.held) {
+        info.push(m.held === 'withheld' ? tr('협회 결과 보류', 'Result withheld', 'Zotsatira zaimitsidwa') : tr('협회 발표 간 점수 불일치', 'Conflicting scores', 'Zotsatira zosiyana'));
+        info.push(tr(`${name(m.advanced)} 다음 라운드 출전 · 집계 제외`, `${name(m.advanced)} played the next round · excluded`, `${name(m.advanced)} anapitirira · sizinawerengedwe`));
+      }
+      const date = m.date.slice(2).replace(/-/g, '.');
+      return `<li class="cch-game">
+        <div><time datetime="${m.date}">${date}${m.estimatedDate ? '*' : ''}</time> · ${stage[m.stage]}
+          <strong>${name(m.opponent)}</strong>${info.map(v => `<small>${v}</small>`).join('')}
+        </div>
+        <div class="cch-result"><b>${result}</b>${pen}</div>
+        <div class="cch-sources">${sourceLinks(m.refs)}</div>
+      </li>`;
+    };
+    const cups = record.cups.map(c => `<section class="cch-cup">
+      <h4>${c.key === 'F' ? tr('FDH 뱅크컵','FDH Bank Cup') : tr('카스텔 챌린지컵','Castel Challenge Cup')}</h4>
+      <p>${stats(c)}</p><ul>${c.games.map(row).join('')}</ul>
+    </section>`).join('');
+    const other = record.name === 'Chizumulu United FC' ? `<div class="cch-other">
+      <b>${tr('별도 기록 · 리코마 유나이티드전 0–1', 'Separate result · 0–1 vs Likoma United', 'Padera · 0–1 ndi Likoma United')}</b>
+      <p>${tr('2025년 9월 초 추정 · 저지 리코마 챌린지컵으로 추정되는 지역 대회. 정확한 날짜와 공식전 여부가 확인되지 않아 합계에서 제외했어요.',
+      'Likely the Jersey Likoma Challenge Cup in early September 2025. The date and official status are unconfirmed. Excluded from totals.',
+      'Mwina Jersey Likoma Challenge Cup mu Seputembala 2025. Tsiku ndi udindo wa masewerawa sizinatsimikizidwe. Sanawerengedwe.')}</p>
+      <div class="cch-sources">${sourceLinks(likomaRefs)}</div></div>` : '';
+    const empty = tr('25/26 시즌 성인팀의 컵 출전 기록을 확인하지 못했어요.', 'No verified first-team cup records for 2025/26.', 'Palibe umboni wokwanira wa masewera a chikho mu 2025/26.');
+    return `<details class="team-points-trend-details club-cup-history">
+      <summary class="team-points-trend-summary"><span>${tr('25/26 컵 기록','2025/26 Cup Record','Zikho za 2025/26')}</span>
+        <small>${record.played ? played(record) : tr('미확인','Unverified','Sizikudziwika')}</small></summary>
+      <div class="cch-body">${record.name !== team ? `<p>${tr('당시 구단명','Played as','Dzina lakale')} · ${name(record.name)}</p>` : ''}
+        ${record.played ? `<strong>${stats(record)}</strong>
+        <p>${tr('선택한 구단 기준 · 승부차기 경기는 무승부로 집계합니다.', 'Scores are shown for the selected club. Shootouts count as draws.', 'Zigoli za timu yosankhidwa zili patsogolo. Mapenate amawerengedwa ngati chifani.')}</p>` : `<p>${empty}</p>`}
+        ${cups}${other}
+      </div>
+    </details>`;
+  }
+
   // 올해 팀(leagueData)에 대응하는 25/26 아카이브 팀 이름을 찾습니다. (개명 팀은 ARCHIVE_ALIAS_MAP 으로 연결)
   function archiveNameForTeam(t) {
     if (!t || typeof ARCHIVE_2526 === 'undefined' || !ARCHIVE_2526.weeks) return null;
@@ -14134,6 +14208,8 @@
     renderTeamInfoOverview();
     const magicTarget = document.getElementById('teamInfoMagicNumber');
     const mine = getMyRankedTeam();
+    const pastCups = document.getElementById('teamOverviewPastCups');
+    if (pastCups) pastCups.innerHTML = mine ? clubCupHistoryHtml(mine.team.nameEn) : '';
     if (magicTarget) magicTarget.innerHTML = mine ? buildTeamMagicNumberHtml(mine.team, getRankedTeams('all')) : '';
     renderTeamPointsHistoryChart('teamInfoPointsHistorySvg', mine ? mine.team : null);
     renderTeamInfoByeFlow();
@@ -18566,7 +18642,7 @@
       </details>`;
 
     const { matches } = ARCHIVE_2526.scorerIndex.teams.get(arch);
-    return headerHtml + quickHtml + recordHtml + splitHtml + rankHtml + pointsHtml + buildArchiveScorersHtml(arch, matches) + buildArchiveMatchesHtml(arch, matches);
+    return headerHtml + quickHtml + recordHtml + splitHtml + rankHtml + pointsHtml + clubCupHistoryHtml(arch) + buildArchiveScorersHtml(arch, matches) + buildArchiveMatchesHtml(arch, matches);
   }
 
   function archiveScorerName(arch, name) {
@@ -24962,6 +25038,7 @@
           ${magicNumberHtml}
         </div>
         ${pointsTrendHtml}
+        ${clubCupHistoryHtml(t.nameEn)}
         <div class="ti-section">
           ${byeFlowHtml}
         </div>
