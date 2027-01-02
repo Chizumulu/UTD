@@ -75,6 +75,40 @@ async function checkPromotionStrip(profile,before,page){
   if(row.key==='winout'||row.key==='line')assert.equal(row.href,'#/predict/race');
  }
 }
+async function checkHomeResize(page) {
+ // Keep the sidebar fixed. The old 1440px breakpoint made the centre
+ // column narrower on larger monitors and could leave FC on its own line.
+ let previous=0;
+ for(const [width,height] of [[1440,900],[1441,900],[1536,696],[1600,870],[1920,870]]){
+  await page.setViewportSize({width,height});
+  await page.evaluate(async()=>{
+   await document.fonts.ready;
+   for(let i=0;i<4;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
+  });
+  const home=await page.evaluate(()=>{
+   const q=s=>document.querySelector(s), rect=s=>q(s).getBoundingClientRect();
+   const poster=rect('#cuHomePoster'),canvas=q('#cuHomePoster canvas:not([hidden])');
+   const names=[...document.querySelectorAll('#nextMatchStrip .nmh-team .nm-full')].map(n=>n.parentElement);
+   return {
+    width:rect('#mainContent').width,poster:poster.width/poster.height,art:canvas.width/canvas.height,
+    row:rect('#mainMiniTable tbody tr').height, winner:rect('#cuHomeLeaders .cuw-winner').height,
+    cups:rect('#desktopHomeCups').bottom,sidebar:getComputedStyle(q('#appSidebar')).position,
+    teams:names.map(n=>[n.scrollWidth-n.clientWidth,n.getBoundingClientRect().height/parseFloat(getComputedStyle(n).fontSize)]),
+    extra:['#leagueLiveTicker','#pendingLeagueResults','#nextMatchLiveBar'].some(s=>q(s)?.getBoundingClientRect().height>0)
+   };
+  });
+  const msg=width+'px '+JSON.stringify(home);
+  assert.equal(home.sidebar,'fixed',msg);
+  assert.ok(home.width>=previous-1,msg);
+  previous=home.width;
+  assert.ok(Math.abs(home.art-home.poster)<.01,'distorted poster '+msg);
+  assert.ok(home.row<=42.5&&home.row>=30&&home.winner>=71.5,msg);
+  assert.equal(home.teams.length,2,msg);
+  assert.ok(home.teams.every(([overflow,lines])=>overflow<=1&&lines>0&&lines<1.65),msg);
+  if(!home.extra)assert.ok(home.cups<=height+1,'cups below fold '+msg);
+ }
+ await page.setViewportSize({width:1440,height:900});
+}
 async function checkRankScope(profile){
  const [name]=profile;
  const {ctx,p,url,faults}=await safe(changed,profile);
@@ -651,20 +685,28 @@ try{
    const reference=await homeInfo(a.p),current=await homeInfo(b.p);
    assert.deepEqual(current.standings,reference.standings,'standings changed');
    assert.deepEqual(current.match,reference.match,'fixture changed');
-   // Four fixed news links are shared by desktop and mobile. The older
-   // desktop selects 3–5 by height and the older mobile has no list.
+   // The home-only editorial change reserves links for the latest club story,
+   // player or match, league and cup. Pin all four at the fixed replay clock.
+   // The former selection placed several unrelated league schedules in a row.
    const links=current.articles;
-   const overlap=Math.min(reference.articles.length,4);
-   assert.deepEqual(links.slice(0,overlap),reference.articles.slice(0,overlap),'article destinations changed');
+   const curated=[
+    'video:mlIWGMvFIWg',
+    'faCup2627:north-r2-4',
+    'league:schedule-roundup-855c31246a6739e49c22',
+    'mmbelwaCup:schedule-roundup-3b415ce682c64891f62f'
+   ].map(id=>'#/news/article/'+encodeURIComponent(id));
    assert.equal(new Set(links).size,links.length);
    const allowed=await b.p.evaluate(()=>{
     const f=readChitekoFeed();
     return !f||f.preview?[]:[...f.articles,...f.archive].filter(a=>Date.parse(a.firstPublishedAt)<=Date.now()).map(a=>'#/news/article/'+encodeURIComponent(a.id));
    });
+   if(curated.every(href=>allowed.includes(href)))assert.deepEqual(links,curated,'club/player/league/cup home destinations');
+   else assert.deepEqual(links,reference.articles,'unexpected change outside reviewed feed');
    assert.ok(links.every(href=>allowed.includes(href)),'unpublished article link');
    if(allowed.length>=10)assert.equal(links.length,4,'expected four supporting stories');
    if(width<1200)assert.equal(await b.p.locator('#cuHomeSchedule').isVisible(),false);
    await checkPromotionStrip(profile,a.p,b.p);
+   if(name==='wide-pc-ko')await checkHomeResize(b.p);
    if(name==='mobile-ko'){
     // Compare the actual classic scripts in the two independent Pages builds.
     const matchData=page=>page.evaluate(()=>({

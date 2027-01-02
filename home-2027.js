@@ -1080,7 +1080,7 @@ function stock(c,level){
   for(let i=0;i<data.data.length;i+=4){state=(Math.imul(state,1664525)+1013904223)>>>0;let v=state>>>24;data.data[i]=data.data[i+1]=data.data[i+2]=v;data.data[i+3]=255}
   b.putImageData(data,0,0);fabricBase=a
  }
- c.save();c.scale(.5,.5);c.globalAlpha=level;c.globalCompositeOperation='overlay';c.fillStyle=c.createPattern(fabricBase,'repeat');c.fillRect(0,0,1512,416);c.restore()
+ c.save();c.scale(.5,.5);c.globalAlpha=level;c.globalCompositeOperation='overlay';c.fillStyle=c.createPattern(fabricBase,'repeat');c.fillRect(0,0,c.canvas.width,416);c.restore()
 }
 function type(c,text,x,y,size,col,weight=700,maxW=420,align='left',space=-.04){
  c.save();c.textAlign=align;c.textBaseline='alphabetic';c.fillStyle=col;
@@ -1098,33 +1098,44 @@ function lightPool(c,x,y,rx,ry,color){
  c.save();c.translate(x,y);c.scale(rx,ry);let k=c.createRadialGradient(0,0,0,0,0,1);
  k.addColorStop(0,color);k.addColorStop(1,color.slice(0,7)+'00');c.fillStyle=k;c.fillRect(-1,-1,2,2);c.restore()
 }
+// The artwork uses a 208-unit baseline. Short windows add horizontal space
+// between the photograph and the copy instead of stretching the player.
+function posterFrame(c,reverse=false){
+ const width=c.canvas.width/2,extra=width-756;
+ const inset=extra*(reverse ? .50 : .065);
+ const text=(label,x,y,size,color,weight,max,align,spacing)=>{
+  const scale=Math.min(size>=30?1.065:1.20,1+extra/1300);
+  type(c,label,x+inset,y,size*scale,color,weight,max+extra*(reverse ? .42 : .52),align,spacing);
+ };
+ return {width,extra,inset,text,fill:color=>box(c,0,0,width,208,color)};
+}
 function alternate(c,slide,photos,names){
  const {kit,player:p,match:m,a,b,detail,stats:s}=slide, v=slide.edition||'A',w=kit==='white';
- const t=(...args)=>type(c,...args),fill=col=>box(c,0,0,756,208,col);
+ const {width,extra,inset,text:t,fill}=posterFrame(c,v==='B');
  if(v==='A'){
-  fill(linear(c,[70,16],[754,224],w?[[0,'#fcfdff'],[.55,'#edf4ff'],[1,'#bed8fc']]:[[0,'#410b2b'],[.55,'#921245'],[1,'#ed3d85']]));
-  if(p)figure(c,''+p.id,553,205,267,w?'#366dd02d':'#ffb8d851',-20,321);
+  fill(linear(c,[70,16],[width-2,224],w?[[0,'#fcfdff'],[.55,'#edf4ff'],[1,'#bed8fc']]:[[0,'#410b2b'],[.55,'#921245'],[1,'#ed3d85']]));
+  if(p)figure(c,''+p.id,553+extra*.68,205,267,w?'#366dd02d':'#ffb8d851',-20,321);
   stock(c,w?.061:.085);
-  subject(c,p,photos,'blue');
-  if(p)mark(c,photos.cu,42,29,25);
+  portraitAt(c,p,photos,634+extra*.88);
+  if(p)mark(c,photos.cu,42+inset,29,25);
   t(names,p?65:30,29,13.4,w?'#255293':'#ffe0f0',650,390,'left',-.025);
   let sz=Math.min(41,425/Math.max(1,...[a,b].map(k=>k.replace(/\d| /g,'x').length))*1.24);
   t(a,28,77,sz,w?'#08275b':'#ffffff',850,437,'left',-.055);
   t(b,28,123,sz,w?'#08275b':'#ffffff',850,437,'left',-.055);
   t(detail,31,177,14.5,w?'#36567d':'#ffdaed',510,465);
  }else if(v==='B'){
-  fill(linear(c,[18,0],[756,208],w?[[0,'#b2cbed'],[.37,'#f4f8ff'],[.75,'#fff'],[1,'#fafbfe']]:[[0,'#e83c83'],[.46,'#7e123f'],[.75,'#4b0c2c'],[1,'#310c25']]));
-  c.save();c.translate(128,115);c.rotate(-.24);
+  fill(linear(c,[18,0],[width,208],w?[[0,'#b2cbed'],[.37,'#f4f8ff'],[.75,'#fff'],[1,'#fafbfe']]:[[0,'#e83c83'],[.46,'#7e123f'],[.75,'#4b0c2c'],[1,'#310c25']]));
+  c.save();c.translate(128+extra*.25,115);c.rotate(-.24);
   c.globalCompositeOperation=w?'multiply':'luminosity';c.globalAlpha=w?.135:.19;
   mark(c,photos.cu,0,0,369);c.restore();
-  lightPool(c,149,98,159,168,w?'#f7fcffab':'#ffafc982');
-  box(c,204,0,167,208,linear(c,[204,0],[368,0],w?[[0,'#f4f8ff00'],[.58,'#f7faffd9'],[1,'#f9fbff00']]:[[0,'#860c4300'],[.65,'#851344ba'],[1,'#7e123f00']]));
+  lightPool(c,149+extra*.25,98,159,168,w?'#f7fcffab':'#ffafc982');
+  box(c,204+extra*.25,0,167,208,linear(c,[204+extra*.25,0],[368+extra*.25,0],w?[[0,'#f4f8ff00'],[.58,'#f7faffd9'],[1,'#f9fbff00']]:[[0,'#860c4300'],[.65,'#851344ba'],[1,'#7e123f00']]));
   stock(c,w?.07:.093);
-  portraitAt(c,p,photos,137,1.025);
-  const left=269,right=726;
+  portraitAt(c,p,photos,137+extra*.25,1.025);
+  const left=269,right=width-30;
   t(names,left,29,13.1,w?'#235396':'#ffd6e4',670,396,'left',-.024);
-  if(!slide.live)mark(c,photos.cu,713,28,24);
-  box(c,left,49,right-left,1,w?'#184c932f':'#ffd6e448');
+  if(!slide.live)mark(c,photos.cu,width-43,28,24);
+  box(c,left+inset,49,right-left-inset,1,w?'#184c932f':'#ffd6e448');
   t(a,left-2,80,33.7,w?'#132950':'#fff7fb',730,452,'left',-.052);
   t(b,left-3,124,40.4,w?'#044eb7':'#ffb8d3',885,455,'left',-.055);
   t(detail,left,178,14.1,w?'#465e7f':'#ffe4f2',530,slide.live?456:348,'left',-.032);
@@ -1132,15 +1143,15 @@ function alternate(c,slide,photos,names){
 }
 function paint(c,slide,photos){
  const {match:m,player:p,a,b,detail,kind,kit}=slide;
- const t=(...args)=>type(c,...args),fill=col=>box(c,0,0,756,208,col);
+ const {width,extra,inset,text:t,fill}=posterFrame(c);
  const names=slide.header;
- c.save();c.beginPath();c.rect(0,0,756,208);c.clip();
+ c.save();c.beginPath();c.rect(0,0,width,208);c.clip();
  if(kit==='blue'){
-  fill(linear(c,[70,16],[754,224],[[0,'#061e53'],[.55,'#073892'],[1,'#1762d1']]));
-  if(p)figure(c,''+p.id,553,205,267,'#85b6ff3a',-20,321);
+  fill(linear(c,[70,16],[width-2,224],[[0,'#061e53'],[.55,'#073892'],[1,'#1762d1']]));
+  if(p)figure(c,''+p.id,553+extra*.68,205,267,'#85b6ff3a',-20,321);
   stock(c,.085);
-  subject(c,p,photos,kit);
-  if(p)mark(c,photos.cu,42,29,25);
+  portraitAt(c,p,photos,634+extra*.88);
+  if(p)mark(c,photos.cu,42+inset,29,25);
   t(names,p?65:30,29,13.4,'#d7e7ff',650,390,'left',-.025);
   let sz=Math.min(41,425/Math.max(1,...[a,b].map(k=>k.replace(/\d| /g,'x').length)) * 1.24);
   t(a,28,77,sz,'#ffffff',850,437,'left',-.055);
@@ -1151,23 +1162,37 @@ function paint(c,slide,photos){
 }
 
 
+let posterResize;
 let generation=0,lastKey='',lastRoot=null,timer=0,boundary=0,scheduled=0,paused=reduced.matches;
 function mount(root,list,photosForPaint) {
  clearTimeout(timer);
  let active=0;
  const canvases=list.map((item,i)=>{
   const canvas=document.createElement('canvas');
-  canvas.width=1512;canvas.height=416;
-  const ctx=canvas.getContext('2d');
-  ctx.scale(2,2);
-  paint(ctx,item,photosForPaint);
+  canvas.height=416;
   canvas.hidden=i!==0;
   canvas.setAttribute('role','img');
   canvas.setAttribute('aria-label',[item.header,item.a,item.b,item.detail,item.player?.name].filter(Boolean).join(' · '));
   return canvas;
  });
+ posterResize?.disconnect();
  root.replaceChildren(...canvases);
  root.hidden=false;
+ function repaint(){
+  const {width,height}=root.getBoundingClientRect();
+  if(!height||!width)return;
+  const pixels=Math.max(1512,Math.round(width/height*416));
+  canvases.forEach((canvas,i)=>{
+   if(canvas.width===pixels)return;
+   canvas.width=pixels;
+   const ctx=canvas.getContext('2d');
+   ctx.scale(2,2);
+   paint(ctx,list[i],photosForPaint);
+  });
+ }
+ repaint();
+ posterResize=new ResizeObserver(repaint);
+ posterResize.observe(root);
  if (list.length<2) return;
  const controls=document.createElement('div');
  controls.className='cu-poster-controls';
@@ -1236,7 +1261,7 @@ async function render() {
  lastRoot=root;
  const ticket=++generation;
  clearTimeout(boundary);
- if (!model) {clearTimeout(timer);root.replaceChildren();root.hidden=true;return}
+ if (!model) {clearTimeout(timer);posterResize?.disconnect();root.replaceChildren();root.hidden=true;return}
  if (model.final) boundary=setTimeout(refresh,Math.max(100,model.final.expiresAt-Date.now()+50));
  const {photos,picks}=await getPhotos(model);
  if (document.fonts) await document.fonts.ready;
@@ -1272,6 +1297,52 @@ if (document.readyState==='loading') document.addEventListener('DOMContentLoaded
 else start();
 })();
 
+
+
+
+// Choose one precision for both team names using the actual fonts and grid cells.
+(() => {
+  const strip = document.getElementById('nextMatchStrip');
+  const desktop = matchMedia('(min-width:1200px)');
+  if (!strip) return;
+  function fit() {
+    const names = [...strip.querySelectorAll(':scope > .nmh-top > .nmh-team .nm-full')];
+    if (!desktop.matches || names.length !== 2 || !strip.clientWidth) return;
+    const pair = names.map(name => {
+      const box = name.parentElement, full = name.textContent;
+      const core = full.replace(/\s+F\.?C\.?$/i,'');
+      const range = document.createRange();
+      range.selectNodeContents(name);
+      const space = box.getBoundingClientRect().width - 1;
+      const fits = range.getBoundingClientRect().width <= space;
+      if (name.firstChild?.nodeType === 3 && name.childNodes.length === 1) range.setEnd(name.firstChild,core.length);
+      const compact = range.getBoundingClientRect().width <= space;
+      const short = core.split(' ')[0];
+      const own = box.parentElement.classList.contains('nmh-team-mine');
+      return {box,full,core,short:own ? short+' UTD' : short,level:fits ? 0 : compact ? 1 : 2};
+    });
+    const level = Math.max(...pair.map(side => side.level));
+    for (const {box,full,core,short} of pair) {
+      const label = level === 2 ? short : level === 1 ? core : full;
+      if (label === full) delete box.dataset.cuName;
+      else if (box.dataset.cuName !== label) box.dataset.cuName = label;
+    }
+  }
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+  function bind() {
+    observer?.disconnect();
+    if (!desktop.matches) return;
+    for (const name of strip.querySelectorAll('.nmh-team .nm-full')) observer?.observe(name.parentElement);
+    fit();
+  }
+  new MutationObserver(changes => {
+    if (changes.some(({target}) => target === strip || target.matches?.('.nmh-top,.nmh-team,.nm-full,.nmh-team > span:has(.nm-full)'))) bind();
+  }).observe(strip,{childList:true,subtree:true});
+  desktop.addEventListener('change',bind);
+  if (!observer) window.addEventListener('resize',fit);
+  document.fonts?.addEventListener('loadingdone',fit);
+  bind();
+})();
 
 // Schedule one refresh per data change, even when the strip and the live feed
 // are rendered in the same turn. The app's view router and match feed own state.

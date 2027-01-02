@@ -138,6 +138,8 @@ export function chitekoVideoMedia(article){
 }
 function attachVideoThumbnail(wrap,fallback,media,eager){
  const thumb=newsText('img','ctn-thumb');
+ // Own the full retry chain. app.js must not replace the next quality with a team placeholder on 404.
+ thumb.dataset.fallbackListenerAdded='true';
  thumb.alt='';
  thumb.decoding='async';
  thumb.loading=eager?'eager':'lazy';

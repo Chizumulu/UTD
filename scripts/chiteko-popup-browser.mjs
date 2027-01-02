@@ -721,6 +721,8 @@ try{
   const before=await geometry(poster);
   assert.ok(ratio(before));
   assert.equal(await hub.locator('iframe').count(),0);
+  // Force the app-wide image scan to run while the first video request is in flight.
+  await page.evaluate(()=>window.attachImageFallback());
   hold=false;
   release();
   await poster.locator('.ctn-thumb-ready').waitFor();
