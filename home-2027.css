@@ -163,7 +163,7 @@
 #cuHomeRecent div {margin-left:auto;display:flex;gap:clamp(3px,1.8cqi,7px)}
 #cuHomeRecent .cuw-tag {width:clamp(19px,8cqi,29px);line-height:clamp(21px,8cqi,29px);font-size:clamp(12px,4cqi,15px)}
 
-.cuw-ranks {display:grid;flex:1 1 0;min-height:0;grid-template-rows:29% repeat(4,minmax(0,1fr))}
+.cuw-ranks {display:grid;flex:1 1 0;min-height:0;grid-template-rows:clamp(72px,30%,90px) repeat(4,minmax(0,1fr))}
 .cuw-winner,.cuw-player {display:grid;align-items:center;gap:clamp(4px,1.6cqi,7px)}
 .cuw-winner {
   grid-template-columns:28% minmax(0,1fr) max-content;
@@ -173,7 +173,7 @@
   overflow:hidden;
 }
 :root[data-theme="dark"] .cuw-winner {background:linear-gradient(111deg,#2d4567 0 28%,#253952 28.2%,#20334e)}
-.cuw-winner img {width:100%;height:100%;min-height:0;object-fit:cover;object-position:50% 0;box-sizing:border-box;padding-top:3px}
+.cuw-winner img {width:100%;height:126%;align-self:start;min-height:0;object-fit:contain;object-position:50% 0;box-sizing:border-box;padding-top:3px}
 .cuw-winner div {min-width:0}
 .cuw-winner b {display:block;margin-top:4px;font-size:clamp(14px,5.2cqi,19px);font-weight:820}
 .cuw-winner small {font-size:clamp(11px,3.8cqi,14px);font-weight:780;color:var(--cuw-blue)}
@@ -181,14 +181,15 @@
 .cuw-winner strong {color:var(--cuw-blue);font-size:clamp(25px,10cqi,36px);font-weight:860;line-height:1}
 .cuw-winner strong small {margin-left:2px}
 .cuw-player {
-  grid-template-columns:7% 9% minmax(0,1fr) 11% 16%;
+  grid-template-columns:7% clamp(28px,10%,32px) minmax(0,1fr) 11% 16%;
   font-size:clamp(13px,4.45cqi,16px);
   white-space:nowrap;
   padding-right:1.5%;
 }
+.cuw-player small {font-weight:650;color:var(--color-text-dark)}
 .cuw-player + .cuw-player {border-top:1px solid var(--color-border-light)}
 .cuw-player small,.cuw-player span {font-size:.88em;color:var(--color-text-secondary);text-align:center}
-.cuw-player img {justify-self:center;width:min(100%,27px);max-height:90%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:50%}
+.cuw-player img {justify-self:center;width:min(100%,32px);max-height:90%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:50%}
 @media (hover:hover) {
   #cuHomeActions a:hover,.cuw-match:hover,.cuw-player:hover {background:var(--cuw-subtle)}
   #cuHomeSchedule .cuw-head :is(a,button):hover,.cuw-ranks a:hover b {color:var(--cuw-blue)}
@@ -465,14 +466,18 @@ body:not(.season-archive) #rankView #desktopHomeEditorial{display:contents!impor
 #mainMiniRankWrap #promoRaceStrip :is(.prs-title,.prs-ctrl,.prs-k-long,.prs-opt,.prs-slide:not([data-key="odds"]) .prs-delta){display:none!important}
 #mainMiniRankWrap #promoRaceStrip .prs-k-short{display:inline}
 #mainMiniRankWrap #promoRaceStrip .prs-slide{padding-inline:0}
-#mainMiniRankWrap #promoRaceStrip :is(.prs-k,.prs-v,.prs-sc,.prs-sc b,.prs-sc i){font-size:clamp(11px,3.85cqi,15px);line-height:1.2;letter-spacing:-.035em}
-#mainMiniRankWrap #promoRaceStrip .prs-scs{gap:clamp(3px,1.15cqi,7px)}
-#mainMiniRankWrap #promoRaceStrip .prs-sc{gap:3px;padding:4px clamp(3px,1.5cqi,9px)}
-#mainMiniRankWrap #promoRaceStrip .prs-slide-in{gap:6px}
-#mainMiniRankWrap #promoRaceStrip .prs-item-in{gap:4px}
+#mainMiniRankWrap #promoRaceStrip :is(.prs-k,.prs-sc,.prs-sc i,.prs-delta){font-size:clamp(14px,3.85cqi,15px);line-height:1.2;letter-spacing:-.025em}
+#mainMiniRankWrap #promoRaceStrip :is(.prs-v,.prs-sc b){font-size:clamp(16px,4.4cqi,17px);line-height:1.2;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+#mainMiniRankWrap #promoRaceStrip .prs-progress{height:3px}
+#mainMiniRankWrap #promoRaceStrip .prs-sep{margin-inline:0}
+#mainMiniRankWrap #promoRaceStrip .prs-scs{gap:clamp(5px,2.25cqi,10px)}
+#mainMiniRankWrap #promoRaceStrip .prs-sc{gap:5px;padding:4px clamp(3px,1.15cqi,7px)}
+#mainMiniRankWrap #promoRaceStrip .prs-slide-in{gap:7px}
+#mainMiniRankWrap #promoRaceStrip .prs-slide[data-key="odds"] .prs-slide-in{gap:12px}
+#mainMiniRankWrap #promoRaceStrip .prs-item-in{gap:6px}
 #mainMiniRankWrap #promoRaceStrip .prs-slide[data-key="form"] .prs-k{display:none}
 #rankView #mainMiniRankWrap .mini-rank-more-wrap{display:block;flex:none;margin:0 0 0 auto;padding:0}
-#mainMiniRankWrap .mini-rank-more-btn{height:40px;min-height:40px;display:inline-flex;align-items:center;gap:4px;padding:0 1px 0 10px;border:none;border-radius:0;background:transparent;box-shadow:none;color:var(--color-text-secondary);font-size:clamp(11px,3.55cqi,14px);white-space:nowrap}
+#mainMiniRankWrap .mini-rank-more-btn{height:40px;min-height:40px;display:inline-flex;align-items:center;gap:4px;padding:0 1px 0 10px;border:none;border-radius:0;background:transparent;box-shadow:none;color:var(--color-text-secondary);font-size:clamp(12px,3.85cqi,14px);white-space:nowrap}
 #mainMiniRankWrap .mini-rank-more-btn::after{content:"›";font-size:17px;color:currentColor}
 #rankView #mainMiniTable{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;overflow:visible;letter-spacing:-.024em;line-height:1.1}
 #rankView #mainMiniTable :is(td,th){text-align:center;padding:0 2px;width:11%;font-size:clamp(13px,4.25cqi,16px);white-space:nowrap;vertical-align:middle}
@@ -482,7 +487,7 @@ body:not(.season-archive) #rankView #desktopHomeEditorial{display:contents!impor
 #rankView #mainMiniTable :is(td,th):nth-child(8){width:15%;font-weight:800}
 #rankView #mainMiniTable thead th{position:sticky;top:40px;z-index:4;height:29px;color:var(--color-text-secondary);background:var(--color-surface-alt,#f2f6fa);font-size:clamp(12px,3.9cqi,14px);font-weight:600;border:0}
 :root[data-theme=dark] #rankView #mainMiniTable thead th{background:#22324b}
-#rankView #mainMiniTable tbody td{height:clamp(27px,calc((var(--utd-home-lower-height,420px) - var(--cu-cup-h,108px) - 82px)/6),52px);border-bottom:1px solid var(--color-border-light)}
+#rankView #mainMiniTable tbody td{height:clamp(27px,calc((var(--utd-home-lower-height,420px) - var(--cu-cup-h,108px) - 82px)/6),42px);border-bottom:1px solid var(--color-border-light)}
 #rankView #mainMiniTable .team-logo{width:clamp(17px,5.5cqi,23px);height:clamp(17px,5.5cqi,23px);margin-right:4px;object-fit:contain;vertical-align:middle}
 #rankView #mainMiniTable .team-name-full,#rankView #mainMiniTable .mini-live-chip{display:none!important}
 #rankView #mainMiniTable .team-name-short{display:inline-block!important;max-width:calc(100% - 30px);overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
@@ -493,14 +498,29 @@ body:not(.season-archive) #rankView #desktopHomeEditorial{display:contents!impor
 #rankView .utd-desktop-news-head{min-height:clamp(39px,4.9vh,50px)}
 #rankView .utd-desktop-news-head h2{font-size:clamp(15px,5.5cqi,20px);font-weight:820}
 #rankView #desktopHomeNewsMore{font-size:clamp(12px,3.7cqi,14px);color:var(--color-text-secondary)}
-#rankView #desktopHomeHeadline{height:clamp(40px,5.7vh,58px);min-height:40px}
+#rankView #desktopHomeHeadline{height:clamp(50px,5.7vh,58px);min-height:50px;padding:4px 12px 8px;flex-shrink:0}
+#rankView #desktopHomeHeadlineText.utd-headline-two{
+  min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  white-space:normal;overflow-wrap:anywhere;word-break:keep-all;line-height:1.2
+}
 #rankView #desktopHomeNewsItems a{font-size:clamp(13px,4.05cqi,16px)}
 #rankView #desktopHomeNewsItems a .utd-news-text{font-weight:620}
 @media(min-width:1200px){
+  /* The laptop shell ends at 1440px. Continue from its 1086px main column
+     while the fixed sidebar returns to its regular 240px width. */
   body.utd-wide-home{padding-top:env(safe-area-inset-top,0px)}
+  @media (width > 1440px) {
+    body.utd-wide-home {--cu-home-width:min(1660px,calc(65vw + 412px))}
+    body.utd-wide-home .app-shell {max-width:var(--cu-home-width)}
+    body.utd-wide-home #appSidebar {left:max(10px,calc((100vw - var(--cu-home-width)) / 2))}
+    body.utd-wide-home #mainContent {max-width:none}
+  }
   body.utd-wide-home #mainContent #nmHero{display:grid;align-items:stretch;grid-template-columns:minmax(0,7fr) minmax(0,3fr);grid-template-rows:auto clamp(40px,4.85vh,48px);gap:8px;margin:0 0 8px;width:100%;max-width:none;min-width:0}
   body.utd-wide-home #nmHero .nm-hero-main{grid-area:1/1;display:flex;flex-direction:column;min-width:0;gap:0}
-  #nmHero #cuHomePoster{border-radius:13px 13px 0 0;flex:none}
+  #nmHero #cuHomePoster{border-radius:13px 13px 0 0;flex:none;min-height:0;max-height:clamp(154px,calc(40vh - 121px),230px)}
+  /* Leave the same space for the kickoff strip and both cup cards before
+     and after hydration, also on short screens at higher browser zoom. */
+  #nmHero:lang(en) #cuHomePoster{max-height:clamp(150px,calc(40vh - 134px),230px)}
   #nmHero #cuHomePoster:not([hidden])~:is(#nextMatchStrip,#cuHomeResult){border-top-left-radius:0;border-top-right-radius:0;margin:0}
   body.utd-wide-home #nmHero #nextMatchStrip{width:100%;min-width:0;flex:none}
   #nmHero #cuHomeSchedule{grid-area:1/2;contain:size}
@@ -510,7 +530,7 @@ body:not(.season-archive) #rankView #desktopHomeEditorial{display:contents!impor
     --cu-cup-h:clamp(78px,10.7vh,110px);
     grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,calc((100% - 8px)*.3));
     grid-template-rows:minmax(0,1fr) var(--cu-cup-h);gap:8px;
-    height:var(--utd-home-lower-height,42vh);margin:0;width:100%;min-height:0;
+    height:min(var(--utd-home-lower-height,42vh),calc(334px + var(--cu-cup-h)));margin:0;width:100%;min-height:0;
   }
   #mainMiniRankWrap{grid-area:1/1}
   .utd-desktop-news{grid-area:1/2}
@@ -544,11 +564,24 @@ body:not(.season-archive) #rankView #desktopHomeEditorial{display:contents!impor
   #cuHomeResult .cu-result-side{flex-direction:column;gap:5px;padding:8px 5px}
   .cu-score-final{font-size:12px}
 }
-@container (max-width:320px){
+/* On tight cards the label may wrap above the three results. Respect the
+   fixed 40px strip even with 100% or a longer translated competition name. */
+@container prs-scen (max-width:390px){
+  #mainMiniRankWrap #promoRaceStrip .prs-slide[data-key="scen"] .prs-slide-in{row-gap:0;column-gap:7px;line-height:1.1}
+  #mainMiniRankWrap #promoRaceStrip .prs-slide[data-key="scen"] .prs-sc{padding:0 3px;gap:4px}
+  #mainMiniRankWrap #promoRaceStrip .prs-slide[data-key="scen"] :is(.prs-k,.prs-sc i){font-size:clamp(12px,4.85cqi,14px)}
+  #mainMiniRankWrap #promoRaceStrip .prs-slide[data-key="scen"] .prs-sc b{font-size:clamp(14px,5.45cqi,16px)}
+  #mainMiniRankWrap #promoRaceStrip .prs-slide[data-key="scen"] .prs-scs{gap:clamp(4px,2cqi,8px)}
+}
+@container (max-width:350px){
+  #mainMiniRankWrap #promoRaceStrip .prs-slide-in{gap:6px}
+  #mainMiniRankWrap #promoRaceStrip .prs-slide[data-key="odds"] .prs-slide-in{gap:9px}
+}
+@container (max-width:305px){
   #mainMiniRankWrap #promoRaceStrip .prs-slide-in{gap:3px}
-  #mainMiniRankWrap #promoRaceStrip .prs-sc{padding:3px;gap:2px}
   #mainMiniRankWrap #promoRaceStrip .prs-sep{margin-inline:2px}
-  #mainMiniRankWrap #promoRaceStrip :is(.prs-sc,.prs-sc b,.prs-sc i,.prs-k,.prs-v){font-size:11px}
+  #mainMiniRankWrap #promoRaceStrip :is(.prs-sc,.prs-sc i,.prs-k,.prs-delta){font-size:12px}
+  #mainMiniRankWrap #promoRaceStrip :is(.prs-sc b,.prs-v){font-size:14px}
   #mainMiniRankWrap .mini-rank-more-btn{padding-left:5px}
 }
 @media(min-width:1200px){
@@ -563,7 +596,19 @@ body:not(.season-archive) #rankView #desktopHomeEditorial{display:contents!impor
  body.utd-wide-home #nmHero #nextMatchStrip .nmh-team:first-child{padding-left:18px;padding-right:23px}
  body.utd-wide-home #nmHero #nextMatchStrip .nmh-team:last-child{padding-right:18px;padding-left:23px}
  body.utd-wide-home #nmHero #nextMatchStrip .nmh-team{border-radius:0;column-gap:8px}
- body.utd-wide-home #nmHero #nextMatchStrip .nmh-team .nm-full{word-break:keep-all}
+
+ /* The same single line is reserved before and after the initial fixture hydrates. */
+ #nmHero #nextMatchStrip .nmh-team > span:has(> .nm-full){
+  position:relative;display:block;justify-self:stretch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+ }
+ #nmHero #nextMatchStrip .nmh-team .nm-full{white-space:nowrap}
+ /* Keep both original name nodes available for translation and screen readers. */
+ #nmHero #nextMatchStrip .nmh-team [data-cu-name] > .nm-full{
+  position:absolute;inset-inline-start:0;clip-path:inset(50%);width:1px;height:1px;overflow:hidden
+ }
+ #nmHero #nextMatchStrip .nmh-team [data-cu-name]::after{
+  content:attr(data-cu-name);content:attr(data-cu-name) / ""
+ }
  body.utd-wide-home #nmHero #nextMatchStrip .nmh-team .nms-opp-rank{font-size:19px}
  #desktopHomeCups .nmc-pc-item .nmc-pc-next{align-self:stretch;align-items:center;height:auto;min-height:0}
  #desktopHomeCups .nmc-pc-item .nmc-pc-next :is(.nmc-main,.nmc-opp){font-size:clamp(13px,1.02vw,16px);line-height:1.15;align-self:center;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

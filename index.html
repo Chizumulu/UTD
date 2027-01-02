@@ -4738,6 +4738,10 @@ document.addEventListener('DOMContentLoaded',function(){
  function textFor(a){
   const copy=ko()?a.ko:a.en;
   if(a.type!=='schedule-roundup'||!Array.isArray(copy?.paragraphs))return copy?.title;
+  if(copy.paragraphs.length>1 && copy.paragraphs.every(p=>/일정\s*미확정|schedule details are not yet available/i.test(p))){
+   const count=copy.paragraphs.length;
+   return copy.title+(ko()?' · '+count+'경기 미확정':' · '+count+' dates pending');
+  }
   const games=copy.paragraphs.map(p=>typeof p==='string'&&p.match(ko()
    ?/^([^·]+)·([^·]+?) 맞대결 일정 안내/
    :/^(.+?) vs (.+?) fixture update/));
@@ -4758,6 +4762,55 @@ document.addEventListener('DOMContentLoaded',function(){
   const importance=/result|transfer|promotion|eliminat|qualif/.test(type)||/승격|우승|진출|탈락|영입|이적|승리|패배|promotion|transfer|advance|eliminat/i.test(title)?4:/fixture|schedule|match/.test(type)?2:1;
   return importance*6-Math.log2(1+age)*9;
  }
+ // Select the rotating headlines and the fixed links together. The feed, popup
+ // and full archive keep every original article and its publication order.
+ function selectHomeStories(published,now){
+  const rows=[],seen=new Set();
+  let pending=null;
+  for(const a of published){
+   const copy=[a.ko?.title,a.en?.title,a.ko?.paragraphs?.[0],a.en?.paragraphs?.[0]].join(' ');
+   const undated=!a.eventDate && /^(fixture|schedule|schedule-roundup)$/.test(a.type)
+    && /일정\s*(미확정|미정)|schedule details are not yet available|date (?:tbd|to be confirmed)/i.test(copy);
+   if(undated){
+    // Prefer the published roundup for the same batch, then the club's own
+    // fixture. Do not label a single-match article as an entire draw.
+    if(!pending || (a.competition===pending.competition &&
+      a.firstPublishedAt.slice(0,10)===pending.firstPublishedAt.slice(0,10) &&
+      pending.type!=='schedule-roundup' && (a.type==='schedule-roundup'||(clubArticle(a)&&!clubArticle(pending)))))pending=a;
+    continue;
+   }
+   const label=textFor(a).trim().toLowerCase().replace(/\s+/g,' ');
+   if(!label||seen.has(label))continue;
+   seen.add(label);rows.push(a);
+  }
+  if(pending){
+   rows.push(pending);
+   rows.sort((a,b)=>Date.parse(b.firstPublishedAt)-Date.parse(a.firstPublishedAt));
+  }
+  // Do not displace fresh news with a weeks-old item just to fill a category.
+  const recent=a=>now-Date.parse(a.firstPublishedAt)<=7*86400000;
+  const clubs=rows.filter(a=>a!==pending&&clubArticle(a));
+  const ranked=clubs.filter(recent).sort((a,b)=>priority(b,now)-priority(a,now));
+  const lead=ranked[0]||rows[0];
+  const fixed=[];
+  function take(test){
+   const a=rows.find(a=>a!==lead&&!fixed.includes(a)&&recent(a)&&test(a));
+   if(a)fixed.push(a);
+  }
+  const player=a=>/player|transfer|scorers|lineup/.test(a.type)||/선수 특집|player feature/i.test(a.ko?.title+' '+a.en?.title);
+  take(a=>a!==pending&&clubArticle(a));
+  take(a=>clubArticle(a)&&player(a));
+  if(fixed.length<2)take(a=>a!==pending&&clubArticle(a));
+  take(a=>!clubArticle(a)&&a.competition==='league');
+  take(a=>/cup/i.test(a.competition));
+  for(const a of rows){
+   if(fixed.length===4)break;
+   if(a!==lead&&!fixed.includes(a))fixed.push(a);
+  }
+  const rotation=ranked.filter(a=>!fixed.includes(a)).slice(0,5);
+  if(!rotation.length&&lead)rotation.push(lead);
+  return {rotation,fixed};
+ }
  function stop(){clearTimeout(timer);timer=0;animation?.cancel();animation=null;}
  function visibleNewsCount(){
   // Prefer readable rows to squeezing in another headline. Use the actual
@@ -4769,8 +4822,7 @@ document.addEventListener('DOMContentLoaded',function(){
  }
  function renderList(){
   // A headline change must never move a link out from under the pointer.
-  const rotating=new Set(featured.map(a=>a.id));
-  const list=rows.filter(a=>!rotating.has(a.id)).slice(0,visibleNewsCount());
+  const list=rows.slice(0,visibleNewsCount());
   const sig=JSON.stringify([ko(),list.map(a=>[a.id,textFor(a),category(a)])]);
   if(sig===lastNews)return;lastNews=sig;news.replaceChildren();
   if(!list.length){const p=document.createElement('p');p.textContent=ko()?'최신 소식은 치테코 뉴스에서 확인할 수 있어요.':'View the latest updates in Chiteko News.';news.append(p);return;}
@@ -4790,7 +4842,13 @@ document.addEventListener('DOMContentLoaded',function(){
  }
  function fitHeadline(){
   if(headline.hidden||!headlineText.clientWidth)return;
+  headlineText.classList.remove('utd-headline-two');
   headlineText.style.fontSize='15px';
+  if(headlineText.scrollWidth>headlineText.clientWidth+1 && headline.clientHeight>=48){
+   headlineText.classList.add('utd-headline-two');
+   if(headlineText.scrollHeight>headlineText.clientHeight+1)headlineText.style.fontSize='14px';
+   return;
+  }
   for(let px=14;px>=12&&headlineText.scrollWidth>headlineText.clientWidth+1;px--)headlineText.style.fontSize=px+'px';
  }
  function showHeadline(){
@@ -4805,13 +4863,12 @@ document.addEventListener('DOMContentLoaded',function(){
   if(title.textContent!==heading)title.textContent=heading;
   if(more.textContent!==all)more.textContent=all;
   const feed=typeof readChitekoFeed==='function'?readChitekoFeed():null,now=Date.now();
-  rows=feed&&!feed.preview?[...feed.articles,...feed.archive].filter(a=>a.id&&Number.isFinite(Date.parse(a.firstPublishedAt))&&Date.parse(a.firstPublishedAt)<=now&&textFor(a)).sort((a,b)=>Date.parse(b.firstPublishedAt)-Date.parse(a.firstPublishedAt)).filter((a,i,all)=>all.findIndex(x=>x.id===a.id)===i):[];
-  const key=JSON.stringify([ko(),feed?.revision,rows.map(a=>[a.id,a.firstPublishedAt,textFor(a),a.club,a.type])]);
+  const published=feed&&!feed.preview?[...feed.articles,...feed.archive].filter(a=>a.id&&Number.isFinite(Date.parse(a.firstPublishedAt))&&Date.parse(a.firstPublishedAt)<=now&&textFor(a)).sort((a,b)=>Date.parse(b.firstPublishedAt)-Date.parse(a.firstPublishedAt)).filter((a,i,all)=>all.findIndex(x=>x.id===a.id)===i):[];
+  const key=JSON.stringify([ko(),feed?.revision,published.map(a=>[a.id,a.firstPublishedAt,textFor(a),a.club,a.type,a.competition,a.eventDate])]);
   if(key!==selectionKey||now-selectedAt>=3600000){
    selectionKey=key;selectedAt=now;
-   // Reserve room for up to five fixed links even when the feed is small.
-   const slots=Math.max(1,Math.min(5,rows.length-5));
-   featured=rows.filter(clubArticle).sort((a,b)=>priority(b,now)-priority(a,now)||Date.parse(b.firstPublishedAt)-Date.parse(a.firstPublishedAt)).slice(0,slots);
+   const result=selectHomeStories(published,now);
+   featured=result.rotation;rows=result.fixed;
    current=Math.max(0,featured.findIndex(a=>a.id===shownId));showHeadline();
   }else{renderList();if(!timer)schedule();}
  }
