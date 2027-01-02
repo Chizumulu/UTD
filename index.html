@@ -2193,7 +2193,7 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  #utdFanHome .ur-actions{margin:4px 0}
 }
 </style>
-<link rel="stylesheet" href="home-2027.css?v=1">
+<link rel="stylesheet" href="home-2027.css?v=2">
 <script defer src="home-2027.js?v=1"></script>
 </head>
 <body>
@@ -2743,7 +2743,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <table id="mainMiniTable" class="mini-rank-table">
   <thead>
     <tr>
-      <th class="lbl" data-en="RANK" data-ko="순위">순위</th><th class="lbl" data-en="TEAMS" data-ko="팀">팀</th><th class="lbl" data-en="P" data-ko="경기">경기</th><th class="lbl" data-en="W" data-ko="승">승</th><th class="lbl" data-en="D" data-ko="무">무</th><th class="lbl" data-en="L" data-ko="패">패</th><th class="lbl" data-en="GD" data-ko="득실차">득실차</th><th class="lbl" data-en="PTS" data-ko="승점">승점</th>
+      <th class="lbl" data-en="RANK" data-ko="순위">순위</th><th class="lbl" data-en="TEAMS" data-ko="팀">팀</th><th class="lbl" data-en="P" data-ko="경기">경기</th><th class="lbl" data-en="W" data-ko="승">승</th><th class="lbl" data-en="D" data-ko="무">무</th><th class="lbl" data-en="L" data-ko="패">패</th><th><span class="lbl" data-en="GD" data-ko="득실">득실</span><span class="lbl mini-gd-tail" data-en="" data-ko="차">차</span></th><th class="lbl" data-en="PTS" data-ko="승점">승점</th>
     </tr>
   </thead>
   <tbody id="mainMiniTableBody">
@@ -4942,7 +4942,7 @@ document.addEventListener('DOMContentLoaded',function(){
   if(!active()){clearCups();return;}
   const source=panel.querySelector('.nmc-pcwrap');
   if(source){
-   const entries=[...source.querySelectorAll(':scope > .nmc-pc-item')].sort((a,b)=>Number(b.dataset.cup==='mmbelwaCup')-Number(a.dataset.cup==='mmbelwaCup'));
+   const entries=[...source.querySelectorAll(':scope > .nmc-pc-item')].sort((a,b)=>Number(b.dataset.cup==='faCup2627')-Number(a.dataset.cup==='faCup2627'));
    const html=entries.map(e=>e.outerHTML).join('');
    const key=JSON.stringify([ko(),html]);
    if(key!==lastCups){
@@ -4988,17 +4988,7 @@ document.addEventListener('DOMContentLoaded',function(){
  function size(){
   resizeFrame=0;if(!home())return;fitHeadline();
   if(!active()){renderList();centerMyRank();return;}
-  const bounds=lower.getBoundingClientRect(),top=bounds.top+window.scrollY;
-  // Keep the full cup buttons clear of the fixed support control, including
-  // its caption. Existing outer gutters already provide this room on wide screens.
-  const support=$('coffeeFabWrap')?.getBoundingClientRect();
-  const clearance=(support?.width ? Math.max(0,Math.ceil(bounds.right-support.left+8)) : 0)+'px';
-  if(cards.style.paddingRight!==clearance)cards.style.paddingRight=clearance;
-  const leaders=$('cuHomeLeaders'),inset=parseInt(clearance,10);
-  if(leaders && leaders.style.getPropertyValue('--cu-fab-inset')!==clearance){
-   leaders.style.setProperty('--cu-fab-inset',clearance);
-   leaders.classList.toggle('cu-tight',inset>32);
-  }
+  const top=lower.getBoundingClientRect().top+window.scrollY;
   // Viewport budget; retain usable content if the live/expanded hero needs
   // additional room or the window is unusually short. Never lock page scrolling.
   const value=cuHomeTrackHeight(top);
@@ -5030,7 +5020,7 @@ document.addEventListener('DOMContentLoaded',function(){
  new MutationObserver(sync).observe(rank,{attributes:true,attributeFilter:['style']});
  new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
  const resize=new ResizeObserver(requestSize);
- for(const e of [$('nmHero'),$('leagueLiveTicker'),$('pendingLeagueResults'),rank.querySelector(':scope > .home-matches-row'),promo,news,mini,rankTable,$('coffeeFabWrap')])if(e)resize.observe(e);
+ for(const e of [$('nmHero'),$('leagueLiveTicker'),$('pendingLeagueResults'),rank.querySelector(':scope > .home-matches-row'),promo,news,mini,rankTable])if(e)resize.observe(e);
  mq.addEventListener?.('change',sync);reduced.addEventListener?.('change',schedule);
  window.addEventListener('resize',requestSize);window.addEventListener('focus',sync);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else sync();});

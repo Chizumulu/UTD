@@ -3115,9 +3115,25 @@ try{
     const geometry=await p.evaluate(()=>{
      const select=s=>[...document.querySelectorAll(s)];
      const cards=select('#desktopHomeCups .nmc-pc-item');
-     const support=document.getElementById('coffeeFabWrap').getBoundingClientRect();
+     const support=document.getElementById('coffeeFabWrap');
+     const panel=document.getElementById('desktopHomeCups').getBoundingClientRect();
+     const goals=select('#cuHomeLeaders .cuw-player strong').map(n=>n.getBoundingClientRect().right);
+     const headers=select('#mainMiniTable th');
+     const title=select('#mainMiniTable tbody tr.my-team td');
+     const kickoff=document.querySelector('#nextMatchStrip:not(.nms-live) .nmh-center');
+     const gaps=cards.map(c=>{
+      const row=c.querySelector('.nmc-pc-next'),team=row?.querySelector('.cu-cup-team');
+      if(!team)return null;
+      const r=row.getBoundingClientRect(),t=team.getBoundingClientRect();
+      return Math.abs((r.top+r.bottom-t.top-t.bottom)/2);
+     });
      return {
-      supportGap:Math.floor(support.left-Math.max(...cards.map(n=>n.getBoundingClientRect().right))),
+      floating:getComputedStyle(support).position==='fixed'&&support.getBoundingClientRect().width>0,
+      edge:Math.abs(panel.right-Math.max(...cards.map(n=>n.getBoundingClientRect().right))),
+      aligned:goals.length<2||Math.max(...goals)-Math.min(...goals)<=1,
+      headers:headers.map(n=>n.innerText),columns:headers.length===8&&title.length===8&&[...headers,...title].every(e=>e.clientWidth>0),
+      kickoffGap:kickoff?parseFloat(getComputedStyle(kickoff).rowGap):null,
+      gaps,
       timeFits:cards.every(card=>{
        const date=card.querySelector('.utd-cup-meta-text');
        const details=card.querySelector('.utd-cup-details').getBoundingClientRect();
@@ -3138,7 +3154,12 @@ try{
      };
     });
     assert.ok(geometry.fits.length&&geometry.fits.every(Boolean),JSON.stringify(geometry));
-    assert.ok(geometry.supportGap>=7&&geometry.timeFits,'support clearance or kickoff clipped '+JSON.stringify(geometry));
+    // The support action floats above the complete grid. Neither the cups nor the last scorer reserve its width.
+    assert.ok(geometry.floating&&geometry.edge<=1&&geometry.aligned,'floating support or right alignment '+JSON.stringify(geometry));
+    assert.ok(geometry.timeFits&&geometry.gaps.every(v=>v===null||v<=1.5),'cup kickoff clipped or fixture off centre '+JSON.stringify(geometry));
+    assert.ok(geometry.columns,'hidden home standings column '+JSON.stringify(geometry));
+    if(lang==='ko')assert.deepEqual(geometry.headers,['순위','팀','경기','승','무','패','득실','승점']);
+    if(geometry.kickoffGap!==null)assert.ok(geometry.kickoffGap>=4,'compressed kickoff '+JSON.stringify(geometry));
     assert.ok(geometry.width<=width+1,JSON.stringify(geometry));
     assert.ok(geometry.captions.every(s=>/^(?:\d{2}\.\d{2}|미정|TBD)$/.test(s)),JSON.stringify(geometry.captions));
     if(theme==='dark')assert.ok(geometry.badges.every(c=>c==='rgb(185, 192, 212)'),JSON.stringify(geometry.badges));
@@ -3318,7 +3339,7 @@ try{
     if(!mobile){
      assert.equal(actual.pc.length,2);
      assert.ok(Math.abs(actual.pc[0].box.height-actual.pc[1].box.height)<=1,'summary cards unequal height');
-     assert.deepEqual(actual.pc.map(n=>n.cup),['mmbelwaCup','faCup2627'],'cup order');
+     assert.deepEqual(actual.pc.map(n=>n.cup),['faCup2627','mmbelwaCup'],'desktop cup order');
      assert.deepEqual(actual.rendered.slice().sort((a,b)=>a.cup.localeCompare(b.cup)),actual.source.slice().sort((a,b)=>a.cup.localeCompare(b.cup)),'cup text or original crest changed');
      assert.ok(actual.news.height>0&&actual.news.bottom<=actual.panel.y+1,'news should appear above both cups');
      assert.ok(Math.abs(actual.pc[0].box.y-actual.pc[1].box.y)<=1,'cards must share a row');
