@@ -401,7 +401,8 @@ async function checkRibbon(p,profile,rows){
   const i=matches.findIndex(m=>getLeagueTeamDisplay(m.homeTeam).name===last[0] && getLeagueTeamDisplay(m.awayTeam).name===last[1]);
   if(i<0)throw Error('Displayed score has no matching fixture');
   matches[i]={...matches[i],minute:11,score:{home:1,away:0},goals:[{minuteText:"11'",scorer:'Test Scorer',isHome:true}]};
-  renderLeagueLiveTicker(matches);
+  // Use the same ingest path as a poll. A reconnect redraw must see the goal too.
+  updateLeagueResultViews(matches,[]);
  },last);
  const first=buttons.first();
  assert.deepEqual(await first.locator('.llt-team-name').evaluateAll(teams=>teams.map(n=>n.title)),last);
