@@ -14,10 +14,11 @@ function setup({ rank = 3, played = 19, status = 'alive', remainingGames = 9, ko
   const rival = { nameEn: 'Stars', nameKo: '선두팀', pts: rank === 1 ? 32 : 42, played: 18 };
   const ranked = rank === 1 ? [my, rival] : [rival, {nameEn:'City'}, my];
   const fx = { id: 'game', oppEn: 'Rovers', oppKo: '로버스' };
-  const root = { setAttribute(k,v) { this[k] = v; }, querySelector: () => ({setAttribute(){}}) };
+  const root = { setAttribute(k,v) { this[k] = v; }, querySelector: () => ({style:{}, setAttribute(){}}) };
   const row = { nameEn: my.nameEn, promotePct: 2, avgFinalRank: 3.54, avgFinalPts: 50.24, top3Pct: 54.73 };
   const cache = new Map();
   const box = vm.createContext({
+    performance, clearTimeout, setTimeout,
     ASSET_VERSIONS: { data: 'new' }, LEAGUE_SIMULATION_ITERATIONS: 30000, isKorean: ko,
     document: { getElementById: id => id === 'promoRaceStrip' ? root : null },
     console: { warn: (msg,err) => { if (/renderPromoRaceStrip/.test(msg)) throw err; } },
@@ -105,4 +106,6 @@ test('clinched, eliminated and finished seasons never show live scenarios', () =
   const done=setup({remainingGames:0});
   done.box.renderPromoRaceStrip();
   assert.equal(done.root.hidden,true);
+  assert.equal(done.box.T.timer,null);
+  assert.equal(done.box.T.animation,null);
 });
