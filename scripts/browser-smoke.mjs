@@ -1277,15 +1277,31 @@ try{
     await selectOdds();
     const placement=async()=>card.evaluate(e=>{
      const box=s=>e.querySelector(s).getBoundingClientRect();
-     const row=box('.cu-race-row'),strip=box('#promoRaceStrip'),head=box('thead'),button=box('.cu-race-row .mini-rank-more-btn');
+     const row=box('.cu-race-row'),strip=box('#promoRaceStrip'),button=box('.cu-race-row .mini-rank-more-btn');
+     // The table section itself scrolls under the sticky row; its visible TH cells
+     // stay fixed. Measure every rendered header cell, including on auto-centered standings.
+     const cells=[...e.querySelectorAll('thead th')].map(n=>n.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+     const left=Math.min(...cells.map(r=>r.left)),right=Math.max(...cells.map(r=>r.right));
      const odds=box('.prs-slide[data-key="odds"] .prs-slide-in');
-     return {centerOffset:(odds.left+odds.right-strip.left-strip.right)/2,edgeOffset:row.left-head.left,
-       sizeOffset:row.width-head.width,verticalGap:head.top-row.bottom,stripStart:strip.left-row.left,buttonEnd:button.right-row.right,
-       rowHeight:row.height,headHeight:head.height,oddsFits:odds.width>0&&odds.left>=strip.left-1&&odds.right<=strip.right+1&&strip.right<=button.left+1};
+     return {centerOffset:(odds.left+odds.right-strip.left-strip.right)/2,edgeOffset:row.left-left,
+       sizeOffset:row.width-(right-left),verticalGap:Math.max(...cells.map(r=>Math.abs(r.top-row.bottom))),stripStart:strip.left-row.left,buttonEnd:button.right-row.right,
+       rowHeight:row.height,headHeight:cells[0]?.height,cellCount:cells.length,
+       eachHeaderAligned:cells.every((r,i)=>Math.abs(r.height-29)<=1&&(!i||Math.abs(r.left-cells[i-1].right)<=1)),
+       oddsFits:odds.width>0&&odds.left>=strip.left-1&&odds.right<=strip.right+1&&strip.right<=button.left+1};
     });
+    const assertPlacement=geometry=>{
+     for(const field of ['centerOffset','edgeOffset','sizeOffset','verticalGap','stripStart','buttonEnd'])assert.ok(Math.abs(geometry[field])<=1,JSON.stringify(geometry));
+     assert.ok(Math.abs(geometry.rowHeight-40)<=1&&Math.abs(geometry.headHeight-29)<=1&&geometry.cellCount===(width>=1200?8:6)&&geometry.eachHeaderAligned&&geometry.oddsFits,JSON.stringify(geometry));
+    };
     const geometry=await placement();
-    for(const field of ['centerOffset','edgeOffset','sizeOffset','verticalGap','stripStart','buttonEnd'])assert.ok(Math.abs(geometry[field])<=1,JSON.stringify(geometry));
-    assert.ok(Math.abs(geometry.rowHeight-40)<=1&&Math.abs(geometry.headHeight-29)<=1&&geometry.oddsFits,JSON.stringify(geometry));
+    assertPlacement(geometry);
+    const priorScroll=await card.evaluate(e=>e.scrollTop);
+    await card.evaluate(e=>{e.scrollTop=0});
+    assertPlacement(await placement());
+    await card.evaluate(e=>{e.scrollTop=100});
+    assert.ok(await card.evaluate(e=>e.scrollTop>0),'standings must scroll under fixed header');
+    assertPlacement(await placement());
+    await card.evaluate((e,value)=>{e.scrollTop=value},priorScroll);
     if(await dots.count()>1){
      if(!manualControls)await swipe();
      else await actPastNewsNotice(p,()=>dots.nth(1).click({timeout:5000}));
