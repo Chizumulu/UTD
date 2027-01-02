@@ -19691,6 +19691,14 @@
           : (lv.ended ? 'Full time · final result not yet recorded' : 'Provisional standing based on the live score');
         liveChipHtml = `<span class="mini-live-chip live-${lv.state}${lv.ended ? ' is-ended' : ''}" title="${tip}"><span class="mini-live-dot"></span><span class="lbl mini-live-word" data-en="${w[0]}" data-ko="${w[1]}">${isKorean ? w[1] : w[0]}</span><span class="mini-live-score">${lv.gf}-${lv.ga}</span></span>`;
       }
+      const teamLabel = `
+            <img class="team-logo" src="${team.logoSrc}" data-en-name="${team.nameEn}" alt="${team.nameEn}">
+            <span class="lbl team-name-full" data-en="${team.nameEn}" data-ko="${team.nameKo}">${name}</span>
+            <span class="lbl team-name-short" data-en="${nameShortEn}" data-ko="${nameShortKo}">${nameShort}</span>`;
+      // 임시 순위 반영과 별개로 팀명 옆 스코어는 리그 경기 진행 중에만 표시합니다.
+      const teamHtml = lv && !lv.ended
+        ? `<span class="mini-live-team">${teamLabel}${liveChipHtml}</span>`
+        : teamLabel + liveChipHtml;
       const rb = liveInfo ? null : rollBaseline(team, rank);
       const rankHtml = rb ? rollSpan('mini:rank:' + team.nameEn, rb.rank, rank) : rank;
       const ptsHtml = rb ? rollSpan('mini:pts:' + team.nameEn, rb.pts, team.pts) : team.pts;
@@ -19698,9 +19706,7 @@
         <tr${trClass.trim() ? ` class="${trClass.trim()}"` : ''}>
           <td class="rank-cell">${rankHtml}</td>
           <td class="team team-clickable" onclick="goToTeamInfo('${team.nameEn.replace(/'/g, "\\'")}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToTeamInfo('${team.nameEn.replace(/'/g, "\\'")}')}">
-            <img class="team-logo" src="${team.logoSrc}" data-en-name="${team.nameEn}" alt="${team.nameEn}">
-            <span class="lbl team-name-full" data-en="${team.nameEn}" data-ko="${team.nameKo}">${name}</span>
-            <span class="lbl team-name-short" data-en="${nameShortEn}" data-ko="${nameShortKo}">${nameShort}</span>${liveChipHtml}
+            ${teamHtml}
           </td>
           <td>${team.played}</td>
           <td>${team.won}</td>
