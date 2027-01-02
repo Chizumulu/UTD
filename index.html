@@ -4713,9 +4713,10 @@ document.addEventListener('DOMContentLoaded',function(){
 </script>
 <script id="utdDesktopWideMatchCenter">
 function cuHomeTrackHeight(top) {
- const live=document.getElementById('leagueLiveTicker')?.offsetHeight || document.getElementById('initialLeagueSpace')?.offsetHeight || document.getElementById('cuHomeSchedule')?.classList.contains('cuw-has-live');
- const min=live?372:innerHeight<=800?315:352;
- return Math.min(570,Math.max(min,Math.floor(innerHeight-top-6)))+'px';
+ // A late league report must never shrink the standings or the other rows.
+ const ribbon=document.getElementById('leagueLiveTicker')?.getBoundingClientRect().height || document.getElementById('initialLeagueSpace')?.getBoundingClientRect().height || 0;
+ const min=innerHeight<=800?315:352;
+ return Math.min(570,Math.max(min,Math.floor(innerHeight-top+(ribbon?ribbon+8:0)-6)))+'px';
 }
 if(document.body.classList.contains('utd-wide-home')){
  const lower=document.querySelector('#rankView > .content-row');

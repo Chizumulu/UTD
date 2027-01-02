@@ -487,6 +487,12 @@ async function checkTicker(base,side,profile,now,rows,empty=false){
  try{
   await p.emulateMedia({reducedMotion:'no-preference'});
   await p.clock.setFixedTime(new Date(now));
+  // The replay changes the calendar after safe() registered its December clock.
+  // Snooze both the matchday fallback and the news dialog for the replay date.
+  await p.addInitScript(ms=>{
+   localStorage.setItem('nrfa-matchday-popup-hide-date',new Date(ms+9*3600000).toISOString().slice(0,10));
+   localStorage.setItem('nrfa-chiteko-news-hidden-until-v1',String(ms+86400000));
+  },now);
   await p.route('https://api.chizumulu.net/v1/live',async r=>{
    requests++;
    await gate;
