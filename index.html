@@ -35,7 +35,7 @@
 <script>
   window.ASSET_VERSIONS = {
     style: '113',
-    data: '042',
+    data: '043',
     app: '145',
     chitekoNews: '080',
     report: '004',
@@ -3368,7 +3368,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
       <details class="predict-howto">
         <summary class="lbl" data-en="How it's calculated" data-ko="계산 방법 보기">계산 방법 보기</summary>
-        <p class="lbl" data-en="We simulate the rest of the season 30,000 times using team strength and venue. Cup results carry 25% weight for recent form and head-to-head records. At Chiteko we blend this season’s home record with five games at other teams’ home walkover rate. The visitor’s away forfeits elsewhere get a small weight only if this improves past forecasts. A walkover counts as 3–0. Teams still tied after head-to-head share the tied places equally in the simulation." data-ko="팀 전력과 경기 장소를 반영해 남은 시즌을 3만 번 계산해요. 최근 경기와 상대 전적에서 컵 기록은 리그 경기의 25%로 반영해요. 치테코 홈 몰수승은 이번 시즌 홈 기록에 다른 팀의 홈 몰수승률 5경기분을 더해 추정해요. 과거 경기 예측 오차가 줄었을 때만 상대의 다른 원정 몰수패 기록을 조금 반영해요. 몰수승은 3대0으로 계산해요. 승자승까지 같으면 해당 순위의 확률을 똑같이 나눠요.">팀 전력과 경기 장소를 반영해 남은 시즌을 3만 번 계산해요. 최근 경기와 상대 전적에서 컵 기록은 리그 경기의 25%로 반영해요. 치테코 홈 몰수승은 이번 시즌 홈 기록에 다른 팀의 홈 몰수승률 5경기분을 더해 추정해요. 과거 경기 예측 오차가 줄었을 때만 상대의 다른 원정 몰수패 기록을 조금 반영해요. 몰수승은 3대0으로 계산해요. 승자승까지 같으면 해당 순위의 확률을 똑같이 나눠요.</p>
+        <p class="lbl" data-en="We simulate the remaining season 30,000 times using team strength and venue. Cup matches carry 25% weight in recent form and head-to-head records. The separate 2025/26 cup adjustment uses 10%, 5% or 2.5% depending on opponent tier and strength data, excluding duplicate meetings. At Chiteko we blend this season’s home record with five games at other teams’ home walkover rate. The visitor’s away forfeits elsewhere get a small weight only if this improves past forecasts. A walkover counts as 3–0. Teams still tied after head-to-head share the tied places equally in the simulation." data-ko="팀 전력과 경기 장소를 반영해 남은 시즌을 3만 번 계산해요. 최근 폼과 상대 전적에서 컵 경기는 25%로 반영해요. 25/26 컵 성적은 상대 부수와 전력 자료에 따라 10%·5%·2.5%로 보정하고, 중복 맞대결은 빼요. 치테코 홈 몰수승은 이번 시즌 홈 기록에 다른 팀의 홈 몰수승률 5경기분을 더해 추정해요. 과거 경기 예측 오차가 줄었을 때만 상대의 다른 원정 몰수패 기록을 조금 반영해요. 몰수승은 3대0으로 계산해요. 승자승까지 같으면 해당 순위의 확률을 똑같이 나눠요.">팀 전력과 경기 장소를 반영해 남은 시즌을 3만 번 계산해요. 최근 폼과 상대 전적에서 컵 경기는 25%로 반영해요. 25/26 컵 성적은 상대 부수와 전력 자료에 따라 10%·5%·2.5%로 보정하고, 중복 맞대결은 빼요. 치테코 홈 몰수승은 이번 시즌 홈 기록에 다른 팀의 홈 몰수승률 5경기분을 더해 추정해요. 과거 경기 예측 오차가 줄었을 때만 상대의 다른 원정 몰수패 기록을 조금 반영해요. 몰수승은 3대0으로 계산해요. 승자승까지 같으면 해당 순위의 확률을 똑같이 나눠요.</p>
         <p class="lbl" data-en="Positive chances below 0.1% are shown as less than 0.1%. A value of 0.0% means no occurrences in the simulations. Mathematically impossible promotion or relegation is marked separately." data-ko="0보다 크고 0.1%보다 낮은 확률은 ‘0.1% 미만’으로 표시해요. 0.0%는 모의실험에서 한 번도 나오지 않은 경우예요. 남은 경기로 승격이나 강등이 불가능하면 따로 표시해요.">0보다 크고 0.1%보다 낮은 확률은 ‘0.1% 미만’으로 표시해요. 0.0%는 모의실험에서 한 번도 나오지 않은 경우예요. 남은 경기로 승격이나 강등이 불가능하면 따로 표시해요.</p>
       </details>
     </div>
@@ -4339,7 +4339,7 @@ document.addEventListener('DOMContentLoaded',function () {
    if(['fixture','result'].includes(e.kind)){const [date,time,postponed,cancelled,h,a,w,f]=JSON.parse(e.beforeSig);if(Number.isFinite(h)&&Number.isFinite(a))return h+':'+a+(f?tr(' · 몰수',' · Forfeit'):'');if(postponed)return tr('연기','Postponed');if(cancelled)return tr('취소','Cancelled');if(w)return tr('승패 확정','Result confirmed');return inboxKickoff(date,time);}
   }catch{}return '';
  }
- const forecastKey='utd:forecast-return:v4'; // 모형 변경 전후 수치를 경기 결과에 의한 변화로 표시하지 않습니다.
+ const forecastKey='utd:forecast-return:v5'; // 모형 변경 전후 수치를 경기 결과에 의한 변화로 표시하지 않습니다.
  let forecast=null,forecastChange=null,forecastRef=null;
  try{const stored=JSON.parse(localStorage.getItem(forecastKey)||'null');forecast=stored?.forecast||null;forecastChange=stored?.change||null;}catch{}
  function forecastContext(fixtures){
@@ -5035,7 +5035,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script>
   document.write('<script src="data.js?v=' + window.ASSET_VERSIONS.data + '"><\/script>');
   document.write('<script src="app.js?v=' + window.ASSET_VERSIONS.app + '"><\/script>');
-  document.write('<script src="lang-ny.js?v=010"><\/script>');
+  document.write('<script src="lang-ny.js?v=011"><\/script>');
   document.write('<script src="a11y.js?v=' + window.ASSET_VERSIONS.a11y + '"><\/script>');
 </script>
 </body>
