@@ -86,7 +86,11 @@ async function checkPlayerSeasons(p,width){
  await open(10);
  for(const date of ['2024-05-17','2024-08-08']) assert.ok((await notes.innerText()).includes(date));
  await open(49);
- assert.match(await facts.innerText(),/Kumbukani Chibaka/);
+ const banyaFacts=await facts.innerText();
+ assert.match(banyaFacts,/Kumbukani Chibaka/);
+ assert.match(banyaFacts,/2026-05-17/);
+ assert.doesNotMatch(banyaFacts,/2022/);
+ assert.match(await notes.innerText(),/2022/);
  await open('F9');
  assert.doesNotMatch(await facts.innerText(),/Chilobwe|칠롭웨|2026-09-27/);
  for(const id of [21,4,9]){
