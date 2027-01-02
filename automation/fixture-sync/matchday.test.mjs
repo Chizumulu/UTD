@@ -132,3 +132,21 @@ test('trusted live, half time and full time scores lift an inference without wri
     assert.equal(resume([i],kickoff+6000).source,initial.source);
   }
 });
+
+test('an early start vetoes postponement and can undo an earlier inference',()=>{
+  const score=bulletin([2],955,kickoff-180000);
+  score.latestObservation.text='Live 0-0 #CINRFALeagueOne';
+  score.structured.postType='live_update';
+  Object.assign(score.structured.matches[0],{status:'live',homeScore:0,awayScore:0});
+  assert.equal(planFixtures(base,[bulletin(),score],[],kickoff-60000).source,base);
+  assert.equal(resume([score],kickoff-60000).events[0].kind,'matchday_played');
+});
+
+test('a rolling feed cannot rotate omissions when a correction outlives the original',()=>{
+  const supplement=bulletin([1,2],955,now);
+  const fixed=resume([supplement]);
+  assert.equal(fixed.events.length,1);
+  assert.equal(fixed.events[0].kind,'matchday_listed');
+  assert.deepEqual(planFixtures(fixed.source,[supplement],[...initial.events,...fixed.events],now+1),
+    {source:fixed.source,events:[]});
+});

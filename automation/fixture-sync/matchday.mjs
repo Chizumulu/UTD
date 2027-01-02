@@ -79,7 +79,9 @@ export function matchdayChanges(items,now,fixtures,history,explicit) {
     if (!Number.isFinite(at)) continue;
     const slot = valid.filter(l=>l.day===day && l.kick===kick);
     const listed = slot.find(l=>l.keys.has(key));
-    const played = scores.find(s=>s.key===key && s.day===day && s.published>=at);
+    // Kickoffs can run early. A same-day score always vetoes an omission,
+    // and only evidence newer than the inference can reverse it.
+    const played = scores.find(s=>s.key===key && s.day===day);
     const prev = history.findLast(e=>e.fixtureId===fixtureId);
     const propose = (post,kind,postponed) => changes.push({
       kind,id:post.id,published:post.published,home:m.homeEn,away:m.awayEn,
@@ -100,6 +102,10 @@ export function matchdayChanges(items,now,fixtures,history,explicit) {
       // larger programme cannot by itself postpone most of that programme.
       const known = new Set(slot.flatMap(l=>[...l.keys]));
       const programme = active.filter(f=>f.m.kickoffDate===day && f.m.kickoffTime===kick);
+      // Once a slot was evaluated, a fragment remaining in the rolling feed
+      // may restore an inferred game, but must not omit another set of games.
+      if (history.some(e=>e.kind==='matchday_omission' && e.status==='applied' &&
+          e.after?.date===day && e.after.time===kick)) continue;
       if (known.size*2 < programme.length || programme.some(f=>f.m.postponed && known.has(f.key)) ||
           (prev && Date.parse(prev.published)>=slot[0].published)) continue;
       propose(slot[0],'matchday_omission',true);
