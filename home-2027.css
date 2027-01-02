@@ -489,13 +489,12 @@ body:not(.season-archive) #rankView #desktopHomeEditorial{display:contents!impor
 :root[data-theme=dark] #rankView #mainMiniTable thead th{background:#22324b}
 #rankView #mainMiniTable tbody td{height:clamp(27px,calc((var(--utd-home-lower-height,420px) - var(--cu-cup-h,108px) - 82px)/6),42px);border-bottom:1px solid var(--color-border-light)}
 #rankView #mainMiniTable .team-logo{width:clamp(17px,5.5cqi,23px);height:clamp(17px,5.5cqi,23px);margin-right:4px;object-fit:contain;vertical-align:middle}
-#rankView #mainMiniTable .team-name-full,#rankView #mainMiniTable .mini-live-chip.is-ended{display:none!important}
+#rankView #mainMiniTable .team-name-full{display:none!important}
 #rankView #mainMiniTable .team-name-short{display:inline-block!important;max-width:calc(100% - 30px);overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
 #rankView #mainMiniTable tr.my-team td{color:var(--color-brand-text);font-weight:800;background:#e9f1ff}
 :root[data-theme=dark] #rankView #mainMiniTable tr.my-team td{background:#203c63}
 #rankView #mainMiniTable tr.my-team td:first-child{box-shadow:inset 3px 0 var(--color-brand-text);border-radius:4px 0 0 4px}
-/* A pending final score still contributes to the projected standings. Only an
-   ongoing fixture replaces the star with a team-relative score. */
+/* The score replaces the star until the result is recorded in the standings. */
 #rankView #mainMiniTable .mini-live-team{display:flex;align-items:center;gap:clamp(2px,1cqi,5px)}
 #rankView #mainMiniTable .mini-live-team .team-logo{flex:none;margin:0}
 #rankView #mainMiniTable td.team .mini-live-team .team-name-short{min-width:0;max-width:none}
