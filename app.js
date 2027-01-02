@@ -23786,17 +23786,20 @@
   // A roster entry is evidence of membership, not a signing or debut date.
   const profileMilestones = {
     'Gift Gilbert': {
+      documentedAtClub: '2026-09-13',
       events: [
         ['2026-09-13', '음벨와 워리어스전 후보 골키퍼', 'Reserve goalkeeper against M’mbelwa Warriors', 'Goloboyi wosungira pa masewera ndi M’mbelwa Warriors'],
       ],
     },
     'Ronald Ndalama': {
+      documentedAtClub: '2026-05-17',
       events: [
         ['2026-07-14', '치하메와의 리그 개막전 선발', 'Started the league opener against Chihame', 'Anayamba masewera oyamba a ligi ndi Chihame', 'Y1'],
         ['2026-05-17', '프리시즌 명단 2번', 'No. 2 on the pre-season roster', 'Nambala 2 pa mndandanda wa nyengo isanayambe', 'S'],
       ],
     },
     'Allan Mlongola': {
+      documentedAtClub: '2025-10-17',
       events: [
         ['2025-10-17', '엠방웨니전 23분 결승골 · 2–1 승', 'Scored the winner in the 23rd minute against Embangweni (2–1)', 'Anagoletsa golo lopambana pa mphindi 23 ndi Embangweni (2–1)'],
       ],
@@ -23808,6 +23811,7 @@
       ],
     },
     'Laban Longwe': {
+      documentedAtClub: '2026-05-17',
       otherName: 'Raban Longwe',
       events: [
         ['2026-07-14', '치하메와의 리그 개막전 선발', 'Started the league opener against Chihame', 'Anayamba masewera oyamba a ligi ndi Chihame', 'Y1'],
@@ -23815,17 +23819,20 @@
       ],
     },
     'Benjamin Nyirenda': {
+      documentedAtClub: '2025-09-24',
       events: [
         ['2025/26', '리그 6골 · 루베전과 하드녹커스전에서 두 경기 연속 득점', '6 league goals, scoring in both final matches against Lube and Hardnockers', 'Magolo 6 mu ligi. Anagoletsa pa masewera awiri omaliza ndi Lube ndi Hardnockers', 'YB'],
       ],
     },
     'Dickies Nyirenda': {
+      documentedAtClub: '2026-02-03',
       events: [
         ['2026-02-08', '심보웨전 1분 득점 · 25/26 리그 3골째', 'Scored in the first minute against Simbowe for his third league goal of 2025/26', 'Anagoletsa mu mphindi yoyamba ndi Simbowe. Linali golo lake lachitatu mu ligi ya 2025/26', 'YJ'],
         ['2026-02-03', '에크웬데니 유나이티드전 2골 · 5–1 승', 'Two goals in a 5–1 win over Ekwendeni United', 'Anagoletsa kawiri pogonjetsa Ekwendeni United 5–1', 'E'],
       ],
     },
     'Expert Kamanga': {
+      documentedAtClub: '2025/26',
       events: [
         ['2026-05-17', '프리시즌 명단 8번', 'No. 8 on the pre-season roster', 'Nambala 8 pa mndandanda wa nyengo isanayambe', 'S'],
         ['2025/26', '치주물루 유나이티드 주장', 'Chizumulu United captain', 'Kaputeni wa Chizumulu United'],
@@ -23838,6 +23845,7 @@
       ],
     },
     'Charles Deya': {
+      documentedAtClub: '2024-05-17',
       events: [
         ['2025/26', '리그 6골 · 심보웨전 88분과 후반 추가시간에 2골', '6 league goals, including two late goals against Simbowe', 'Magolo 6 mu ligi, kuphatikiza awiri kumapeto kwa masewera ndi Simbowe'],
         ['2024-08-08', '리그 치하메전 1골 · 1–1 무', 'One league goal in the 1–1 draw with Chihame', 'Golo limodzi mu ligi ndi Chihame (1–1)', 'C2'],
@@ -23845,6 +23853,7 @@
       ],
     },
     'Harry Barton': {
+      documentedAtClub: '2025-08-10',
       otherName: 'Harrison Phiri',
       events: [
         ['2026-10-20', '루비리전 선제골과 TK의 두 골 도움', 'Scored the opener and set up two goals for TK against Luviri', 'Anagoletsa koyamba ndi kupatsira TK mipira ya magolo awiri ndi Luviri', 'Y7'],
@@ -23852,12 +23861,14 @@
       ],
     },
     'Joseph Banda': {
+      documentedAtClub: '2026-05-17',
       events: [
         ['2026-09-13', '음벨와전 디킨스의 결승골 도움', 'Set up the winner for Dickies against M’mbelwa', 'Anapatsira Dickies mpira wa golo lopambana ndi M’mbelwa', 'Y4'],
         ['2026-05-17', '프리시즌 명단 13번', 'No. 13 on the pre-season roster', 'Nambala 13 pa mndandanda wa nyengo isanayambe', 'S'],
       ],
     },
     'Mantoh Kamanga': {
+      documentedAtClub: '2025/26',
       otherName: 'Matins Chilala',
       events: [
         ['2026/27', '치주물루 유나이티드 주장', 'Chizumulu United captain', 'Kaputeni wa Chizumulu United'],
@@ -23865,6 +23876,7 @@
       ],
     },
     'Francis Phiri': {
+      documentedAtClub: '2025-08-22',
       events: [
         ['2025-08-22', '치하메전 72분 추가골 · 2–0 승', 'Scored the second goal against Chihame in the 72nd minute (2–0)', 'Anagoletsa golo lachiwiri pa mphindi 72 ndi Chihame (2–0)'],
       ],
@@ -23879,6 +23891,7 @@
       ],
     },
     'Timothy Katapa': {
+      documentedAtClub: '2024-06-30',
       otherName: 'TK · Teekay',
       events: [
         ['2026-10-20', '루비리전 해트트릭 · 4–0 승', 'Hat-trick in a 4–0 win over Luviri', 'Magolo atatu pogonjetsa Luviri 4–0', 'Y7'],
@@ -23887,12 +23900,14 @@
       ],
     },
     'Movert Katapa': {
+      documentedAtClub: '2026-05-17',
       events: [
         ['2026-08-11', '에크웬데니전 바냐와 스티브의 득점에 모두 도움', 'Assisted both Banya and Steve against Ekwendeni', 'Anapatsira Banya ndi Steve mipira ya magolo awo ndi Ekwendeni'],
         ['2026-05-17', '프리시즌 명단 25번', 'No. 25 on the pre-season roster', 'Nambala 25 pa mndandanda wa nyengo isanayambe', 'S'],
       ],
     },
     'Kumbukani Banya': {
+      documentedAtClub: '2026-05-17',
       otherName: 'Kumbukani Chibaka',
       previous: ['마삼바 아시야나', 'Masamba Asiyana'],
       events: [
@@ -23903,6 +23918,7 @@
       ],
     },
     'Jordon Chirwa': {
+      documentedAtClub: '2025-09-24',
       otherName: 'Jordan Chirwa Masaka · JC',
       events: [
         ['2026-05-28', '구단 명단 66번 · Jordan Chirwa Masaka', 'Listed as No. 66, Jordan Chirwa Masaka', 'Nambala 66 pa mndandanda, Jordan Chirwa Masaka', 'J'],
@@ -23910,6 +23926,7 @@
       ],
     },
     'James Gundogan': {
+      documentedAtClub: '2026-05-17',
       otherName: 'James Phiri',
       events: [
         ['2026-10-20', '루비리전 협회 명단에 James Phiri로 등록 · 77번', 'Listed by the NRFA as No. 77 James Phiri against Luviri', 'Pa mndandanda wa NRFA ndi Luviri anali James Phiri, nambala 77', 'N'],
@@ -23917,11 +23934,13 @@
       ],
     },
     'Daniel Scuka': {
+      documentedAtClub: '2025-06-22',
       events: [
         ['2025/26', '리그 3골 · 개막 후 라이플리전과 하드녹커스전 연속 득점', '3 league goals, scoring against Raiply and Hardnockers in the first two matches', 'Magolo 3 mu ligi. Anagoletsa ndi Raiply komanso Hardnockers pa masewera awiri oyamba'],
       ],
     },
     'Tinashe Kasambala': {
+      documentedAtClub: '2026-05-17',
       otherName: 'Reagan Tinashe Kasambala',
       events: [
         ['2026-09-13', '음벨와전 50분 TK의 선제골 도움', 'Set up TK’s opening goal against M’mbelwa in the 50th minute', 'Anapatsira TK mpira wa golo loyamba pa mphindi 50 ndi M’mbelwa', 'Y4'],
@@ -23929,6 +23948,7 @@
       ],
     },
     'Mayamiko Chiusiwa': {
+      documentedAtClub: '2026-05-17',
       otherName: 'Mayamiko Chisiwa',
       events: [
         ['2026/27', '말라위 U23 대표팀 소집', 'Called up to the Malawi U23 squad', 'Anaitanidwa ku timu ya dziko la Malawi ya U23', 'MK'],
@@ -23937,6 +23957,7 @@
       ],
     },
     'Steve Phiri': {
+      documentedAtClub: '2026-05-17',
       otherName: 'Steven Phiri',
       events: [
         ['2026-12-28', 'FA컵 카롱가 파이리츠전 결승골 · 1–0 승', 'Winner against Karonga Pirates in the FA Cup (1–0)', 'Golo lopambana ndi Karonga Pirates mu FA Cup (1–0)', 'KA2'],
@@ -23944,12 +23965,14 @@
       ],
     },
     'Patrick Jiya': {
+      documentedAtClub: '2026-05-17',
       events: [
         ['2026-12-06', '음벨와컵 친테체전 7분 득점 · 에노시 도움', 'Scored after 7 minutes against Chintheche in the M’mbelwa Cup, assisted by Enosi', 'Anagoletsa pa mphindi 7 ndi Chintheche mu M’mbelwa Cup. Enosi anapereka mpira'],
         ['2026-05-17', '프리시즌 명단 99번', 'No. 99 on the pre-season roster', 'Nambala 99 pa mndandanda wa nyengo isanayambe', 'S'],
       ],
     },
     'Emmanuel Mkandawire': {
+      documentedAtClub: '2026-08-11',
       events: [
         ['2026-08-16', '리그 교체 출전 · 치유 9번', 'League substitute for Chizumulu wearing No. 9', 'Analowa m’malo mwa mnzake mu ligi atavala nambala 9 ya Chizumulu'],
         ['2026-08-11', '에크웬데니전 선발 출전', 'Started against Ekwendeni', 'Anayamba masewera ndi Ekwendeni'],
@@ -23965,7 +23988,8 @@
     const parent = tr(player.loanClubKo, player.loanClubEn);
     const previous = record.previous ? tr(...record.previous) : (player.isLoan ? parent : '');
     const announcement = record.announced;
-    const documented = record.events?.at(-1)?.[0];
+    // The timeline can include former clubs. Only use explicit Chizumulu evidence.
+    const documented = record.documentedAtClub;
     const term = latest?.contractEndSeason || record.through;
     let facts = '';
     if (!player.isLoan || latest || record.previous) {
