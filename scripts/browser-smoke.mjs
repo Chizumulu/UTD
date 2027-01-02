@@ -368,8 +368,8 @@ try{
      assert.ok(logos.length>=10,'responsive league crests missing');
      assert.ok(logos.every(img=>img.src&&!img.src.includes('crest-assets/')),'original fallback lost');
      console.log(label+' responsive crests: '+JSON.stringify(logos));
-     // Mini standings render before home match strips in the initial DOMContentLoaded handler.
-     // Wait for actual strip content, then require raster crests to load responsive candidates.
+     // The legacy strips still supply responsive fixture images. Verify both them
+     // and the active controls on the redesigned home page.
      await page.waitForFunction(()=>['homeRecentStrip','homeUpcomingStrip'].every(id=>document.getElementById(id)?.children.length>0),null,{timeout:20000});
      await page.waitForFunction(()=>Array.from(document.querySelectorAll('#homeRecentStrip img.home-match-crest, #homeUpcomingStrip img.home-match-crest')).some(img=>img.hasAttribute('srcset')&&img.complete&&img.naturalWidth>0&&img.currentSrc.includes('/crest-assets/')),null,{timeout:20000});
      const strips=await page.locator('img.home-match-crest').evaluateAll(imgs=>imgs.filter(img=>/\.(webp|png|jpe?g)(?:[?#].*)?$/i.test(img.getAttribute('src')||'')).map(img=>({src:img.getAttribute('src'),srcset:img.getAttribute('srcset'),current:img.currentSrc})));
@@ -377,6 +377,20 @@ try{
      assert.ok(strips.every(img=>img.srcset),'home match crest missing responsive source');
      console.log(label+' home match crests: '+JSON.stringify(strips));
      assert.equal(await page.locator('img.league-logo[srcset],img.archive-hero-logo[srcset]').count(),2,'static NRFA responsive sources missing');
+     await filled(page,'#cuHomeActions');
+     const actions=await page.locator('#cuHomeActions a').evaluateAll(links=>links.map(a=>a.hash));
+     assert.equal(actions.length,3);
+     assert.match(actions[0],/^#\/(?:match|cup|friendly)\//);
+     assert.deepEqual(actions.slice(1),['#/predict/outlook','#/club/chizumulu-united-fc']);
+     assert.equal(await page.locator('.home-matches-row').first().isVisible(),false);
+     const schedule=page.locator('#cuHomeSchedule');
+     if(mobile)assert.equal(await schedule.locator('.cuw-match').count(),0);
+     else if(!await schedule.locator('.cuw-feed').count()){
+      assert.ok(await schedule.locator('.cuw-head a[href="#/rounds"]').isVisible());
+      assert.equal(await schedule.locator('.cuw-match').first().getAttribute('href'),actions[0]);
+      assert.equal(await page.locator('#cuHomeRecent a').last().getAttribute('href'),actions[0]);
+      assert.ok(await schedule.locator('.cuw-match img').evaluateAll(images=>images.length>0&&images.every(img=>img.getAttribute('src'))));
+     }
      const fonts=await page.evaluate(async()=>{
       const style=document.getElementById('utd-pretendard-fonts');
       const faces=style?.sheet?.cssRules.length||0;
@@ -491,20 +505,32 @@ try{
      try{
       strip.classList.remove('nms-live');const scheduled=read();
       strip.classList.add('nms-live');const live=read();
-      const probe=document.createElement('div');
-      probe.className='nm-hero nm-hero-live';
-      probe.style.cssText='position:fixed;left:-10000px;top:0;width:1014px;transition:none;visibility:hidden';
-      probe.append(document.createElement('div'),document.createElement('div'));
-      document.body.appendChild(probe);
+      // Measure the same schedule slot the view uses for Chizumulu commentary.
+      const hero=document.getElementById('nmHero'),panel=document.getElementById('cuHomeSchedule');
+      const ownLive=findNextMatchStripLiveMatch,context=nmsStripLiveCtx,active=hero.classList.contains('nm-hero-live');
       try{
-       const sizes=[...probe.children].map(e=>e.getBoundingClientRect().width);
-       return {scheduled,live,share:sizes[1]/(sizes[0]+sizes[1])};
-      }finally{probe.remove();}
+       hero.classList.add('nm-hero-live');
+       nmsStripLiveCtx={homeEn:'Chizumulu United FC',awayEn:'Lube Masters FC',kickoffMs:Date.now()};
+       findNextMatchStripLiveMatch=()=>({homeTeam:{name:nmsStripLiveCtx.homeEn},awayTeam:{name:nmsStripLiveCtx.awayEn},
+        status:'live',minute:50,score:{home:0,away:0},events:[{type:'yellow',minuteText:"45+2'",players:['Test booking']}]});
+       renderCuHomeWidgets();
+       const left=strip.getBoundingClientRect(),right=panel.getBoundingClientRect();
+       const feed=panel.querySelector('.cuw-feed[role="region"][tabindex="0"]');
+       return {scheduled,live,share:right.width/(left.width+right.width),gap:right.x-left.right,
+        feed:!!feed?.offsetHeight && feed.querySelector('.cuw-event b')?.textContent.includes('45+2')};
+      }finally{
+       hero.classList.toggle('nm-hero-live',active);
+       findNextMatchStripLiveMatch=ownLive;nmsStripLiveCtx=context;renderCuHomeWidgets();
+      }
      }finally{strip.classList.toggle('nms-live',wasLive);}
     });
     assert.deepEqual(result.scheduled,mobile?{short:true,full:false}:{short:false,full:true});
     assert.deepEqual(result.live,{short:true,full:false});
-    if(!mobile)assert.ok(Math.abs(result.share-.18)<.005,'live feed must occupy 18%: '+JSON.stringify(result));
+    assert.equal(result.feed,true,'live commentary with stoppage time missing');
+    if(!mobile){
+     assert.ok(Math.abs(result.share-.30)<.005,'live feed must occupy 30%: '+JSON.stringify(result));
+     assert.ok(Math.abs(result.gap-8)<=1,'incorrect gap before live feed');
+    }
    });
    if(mobile&&base.hostname==='127.0.0.1') await run(label+' shared mobile crest and name rows',async()=>{
     const result=await page.evaluate(()=>{
@@ -557,21 +583,28 @@ try{
      const originalWindow=isLeagueMatchInLiveWindow,originalCache=leagueLiveRenderedCache;
      const originalOrientation=normalizeLeagueMatchOrientation;
      const wrap=document.getElementById('leagueLiveTicker'),scroller=document.getElementById('leagueLiveTickerScroller');
-     const originalHTML=scroller.innerHTML,originalDisplay=wrap.style.display,originalHidden=scroller.hidden;
+     const disclosure=wrap.querySelector('#utdLeagueScorers');
+     const readScorers=match=>{
+      renderLeagueLiveTicker([match]);
+      const button=scroller.querySelector('button.ur-match');
+      if(!button||!disclosure.hidden||button.getAttribute('aria-expanded')!=='false')throw Error('Scorers must start collapsed');
+      button.click();
+      if(disclosure.hidden||button.getAttribute('aria-expanded')!=='true')throw Error('Scorers did not open');
+      const rows=[...disclosure.querySelectorAll('.ur-side .nmh-live-goal')].map(e=>e.textContent.trim());
+      disclosure.querySelector('.ur-close').click();
+      if(!disclosure.hidden||button.getAttribute('aria-expanded')!=='false')throw Error('Scorers did not close');
+      return rows;
+     };
      let rows=[],actualRows=[];
      try{
       isLeagueMatchInLiveWindow=()=>true;
       normalizeLeagueMatchOrientation=m=>m;
-      renderLeagueLiveTicker([snapshot]);
-      rows=[...scroller.querySelectorAll('.llt-goal-row')].map(e=>e.textContent.trim());
-      renderLeagueLiveTicker([actual]);
-      actualRows=[...scroller.querySelectorAll('.llt-goal-row')].map(e=>e.textContent.trim());
+      rows=readScorers(snapshot);
+      actualRows=readScorers(actual);
      }finally{
       isLeagueMatchInLiveWindow=originalWindow;
       normalizeLeagueMatchOrientation=originalOrientation;
-      leagueLiveRenderedCache=originalCache;
-      scroller.innerHTML=originalHTML;wrap.style.display=originalDisplay;scroller.hidden=originalHidden;
-      syncMiniTableWithLive();
+      renderLeagueLiveTicker(originalCache);
      }
      return {snapshot,normal,brace,summary,alias,rows,actual,actualRows};
     });
@@ -589,8 +622,11 @@ try{
     assert.equal(result.actual.goals.filter(g=>g.isHome).length,1);
     assert.equal(result.actualRows.length,5);
     assert.equal(result.actualRows.filter(r=>/×2/.test(r)).length,1);
-    assert.equal(result.actualRows.filter(r=>/×1/.test(r)).length,4);
-    assert.ok(result.rows.every(r=>/×1/.test(r)),'rendered duplicate scorer counts: '+JSON.stringify(result.rows));
+    // The compact disclosure only prints a multiplier for multiple goals.
+    assert.equal(result.actualRows.filter(r=>r&&!r.includes('×')).length,4);
+    assert.ok(result.rows.every(r=>r&&!r.includes('×')),'rendered duplicate scorer counts: '+JSON.stringify(result.rows));
+    assert.equal(new Set(result.rows).size,4);
+    assert.equal(new Set(result.actualRows).size,5);
     console.log(label+' scorer duplicate reproduction: '+JSON.stringify({score:result.snapshot.score,rows:result.rows,normalMultiGoals:result.normal.goals.length,brace:result.brace.goals.length,summary:result.summary.goals.length,alias:result.alias.goals.length,actualRows:result.actualRows}));
    });
    for(const [view,selector] of [['leagueRank','#leagueTableBody'],['rounds','#roundMatchList'],['scorers','#scorersTableBody'],['squad','#teamInfoRecordTab'],['report','#reportViewContent'],['predict','#predictTableBody']]){
@@ -1171,7 +1207,35 @@ try{
   });
  }
 
- // The promotion ticker shares the ranking card while its odds stay centered.
+ // Single-column home keeps the native scoreboard and rotating cup bar.
+ async function checkCompactHome(page){
+  await visible(page,'#nmCupPanel .nmc-sec.is-active');
+  await visible(page,'#cuHomeActions a');
+  await visible(page,'#cuHomeLeaders .cuw-winner');
+  const compact=await page.evaluate(()=>{
+   const rect=s=>document.querySelector(s).getBoundingClientRect().toJSON();
+   const hidden=s=>!document.querySelector(s).getClientRects().length;
+   return {poster:hidden('#cuHomePoster'),form:hidden('#cuHomeRecent'),cups:hidden('#desktopHomeCups'),
+    schedule:hidden('#cuHomeSchedule'),live:!!document.querySelector('#cuHomeSchedule.cuw-has-live .cuw-feed'),
+    fixtures:document.querySelectorAll('#cuHomeSchedule .cuw-match').length,actions:document.querySelectorAll('#cuHomeActions a').length,
+    panels:[document.querySelector('#cuHomeResult').hidden?'#nextMatchStrip':'#cuHomeResult','#nmCupPanel','#cuHomeActions','#mainMiniRankWrap','.utd-desktop-news','#cuHomeLeaders'].map(rect),
+    width:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth};
+  });
+  assert.ok(compact.poster&&compact.form&&compact.cups,'unexpected desktop panels on compact home');
+  assert.equal(compact.schedule,!compact.live,'only CU commentary is shown on compact home');
+  assert.equal(compact.fixtures,0);
+  assert.equal(compact.actions,3);
+  assert.ok(compact.width<=compact.viewport+1,JSON.stringify(compact));
+  for(const [index,box] of compact.panels.entries()){
+   assert.ok(box.height>0&&box.width>0,'missing compact panel '+index);
+   if(index)assert.ok(box.top>=compact.panels[index-1].bottom-1,'compact panels overlap '+JSON.stringify(compact));
+   if(index>=4){
+    assert.ok(Math.abs(box.top-compact.panels[index-1].bottom-8)<=1,'compact card gap '+JSON.stringify(compact));
+    assert.ok(Math.abs(box.width-compact.panels[3].width)<=1,'compact card width '+JSON.stringify(compact));
+   }
+  }
+ }
+ // Keep promotion odds centered in the available ticker, next to the standings link.
  for(const [width,lang] of [[320,'ko'],[852,'ko'],[1440,'en']]){
   await run('Integrated standings promotion header '+width+' '+lang,async()=>{
    const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width<721,hasTouch:width<721,reducedMotion:'reduce',serviceWorkers:'block',locale:lang==='ko'?'ko-KR':'en-US'});
@@ -1181,6 +1245,7 @@ try{
     await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
     await filled(p,'#mainMiniTableBody');
     await dismiss(p);
+    if(width<1200)await checkCompactHome(p);
     const card=p.locator('#mainMiniRankWrap .mini-rank-card');
     const strip=card.locator('#promoRaceStrip');
     await strip.waitFor({state:'visible'});
@@ -1188,9 +1253,14 @@ try{
     const odds=strip.locator('[data-key="odds"].is-active');
     const dot=strip.getByRole('button',{name:lang==='ko'?'우승 확률':'Title odds',exact:true});
     const dots=strip.locator('.prs-dot');
-    const wideHome=await p.locator('body').evaluate(e=>e.classList.contains('utd-wide-home'));
     const manualControls=await strip.locator('.prs-ctrl').isVisible();
-    if(wideHome){assert.equal(manualControls,false,'desktop home should not show arrows/dots');assert.ok(await strip.locator('.prs-progress').isVisible(),'progress bar must remain visible');}
+    assert.equal(manualControls,false,'the race row has no visible arrow/dot controls');
+    assert.equal(await strip.locator('.prs-title').isVisible(),false,'the duplicate flag and rank must stay hidden');
+    assert.ok(await strip.locator('.prs-progress').isVisible(),'progress bar must remain visible');
+    const details=card.locator('.cu-race-row .mini-rank-more-btn');
+    assert.equal(await details.count(),1);
+    assert.ok(await details.isVisible(),'standings details must be visible');
+    assert.match((await details.innerText()).trim(),lang==='ko'?/^자세히$/:/^Details$/i);
     const swipe=()=>strip.evaluate(el=>{
      const touch=x=>new Touch({identifier:1,target:el,clientX:x,clientY:24});
      el.dispatchEvent(new TouchEvent('touchstart',{touches:[touch(106)],bubbles:true}));
@@ -1207,14 +1277,15 @@ try{
     await selectOdds();
     const placement=async()=>card.evaluate(e=>{
      const box=s=>e.querySelector(s).getBoundingClientRect();
-     const strip=box('#promoRaceStrip'), head=box('thead'), title=box('.prs-title');
-     const odds=box('.prs-slide[data-key="odds"] .prs-slide-in'), controls=box('.prs-ctrl');
-     return {centerOffset:(odds.left+odds.right-head.left-head.right)/2, edgeOffset:strip.left-head.left,
-       sizeOffset:strip.width-head.width, verticalGap:head.top-strip.bottom, oddsFits:title.right<=odds.left+1&&(!controls.width||odds.right<=controls.left+1)};
+     const row=box('.cu-race-row'),strip=box('#promoRaceStrip'),head=box('thead'),button=box('.cu-race-row .mini-rank-more-btn');
+     const odds=box('.prs-slide[data-key="odds"] .prs-slide-in');
+     return {centerOffset:(odds.left+odds.right-strip.left-strip.right)/2,edgeOffset:row.left-head.left,
+       sizeOffset:row.width-head.width,verticalGap:head.top-row.bottom,stripStart:strip.left-row.left,buttonEnd:button.right-row.right,
+       rowHeight:row.height,headHeight:head.height,oddsFits:odds.width>0&&odds.left>=strip.left-1&&odds.right<=strip.right+1&&strip.right<=button.left+1};
     });
     const geometry=await placement();
-    for(const field of ['centerOffset','edgeOffset','sizeOffset','verticalGap'])assert.ok(Math.abs(geometry[field])<=1,JSON.stringify(geometry));
-    assert.ok(geometry.oddsFits,JSON.stringify(geometry));
+    for(const field of ['centerOffset','edgeOffset','sizeOffset','verticalGap','stripStart','buttonEnd'])assert.ok(Math.abs(geometry[field])<=1,JSON.stringify(geometry));
+    assert.ok(Math.abs(geometry.rowHeight-40)<=1&&Math.abs(geometry.headHeight-29)<=1&&geometry.oddsFits,JSON.stringify(geometry));
     if(await dots.count()>1){
      if(!manualControls)await swipe();
      else await actPastNewsNotice(p,()=>dots.nth(1).click({timeout:5000}));
@@ -1233,6 +1304,9 @@ try{
      await advance(await key());
      console.log('Desktop promotion ticker auto-advances with reduced motion, hover and manual click');
     }
+    await actPastNewsNotice(p,()=>details.click({timeout:5000}));
+    await filled(p,'#leagueTableBody');
+    await visible(p,'#leagueRankView');
    }finally{await ctx.close();}
   });
  }
@@ -2780,20 +2854,31 @@ try{
    try{
     await p.goto(new URL('?lang=ko',base).href,{waitUntil:'domcontentloaded',timeout:45000});
     await filled(p,'#mainMiniTableBody');await dismiss(p);await visible(p,'#desktopHomeCups .nmc-pc-item');
+    await visible(p,'#cuHomePoster canvas');
+    await visible(p,'#cuHomeLeaders .cuw-winner');
+    await visible(p,'#cuHomeSchedule .cuw-head');
+    // The dedicated live feed occupies the same track. Test its alternate fixtures tab, too.
+    if(await p.locator('#cuHomeSchedule.cuw-has-live').count()){
+     await visible(p,'#cuHomeSchedule .cuw-feed');
+     await clickPastNewsNotice(p,'#cuHomeSchedule [data-cuw="schedule"]');
+    }
     await p.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0);});
     const geom=()=>p.evaluate(()=>{
-     const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height,width:r.width}};
+     const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height,width:r.width}};
      const sc=document.querySelector('#mainMiniRankWrap .mini-rank-card');
      const rank=rect('#mainMiniRankWrap');
      const extraPanels=['#leagueLiveTicker','#pendingLeagueResults','#nextMatchLiveBar'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.height>0&&r.bottom<=rank.top?r.height+(parseFloat(c.marginTop)||0)+(parseFloat(c.marginBottom)||0):0;}).reduce((a,b)=>a+b,0);
-     return {rank,cups:rect('#desktopHomeCups'),news:rect('.utd-desktop-news'),header:rect('#mainMiniTable thead th'),promo:rect('#promoRaceStrip'),footer:rect('.mini-rank-more-wrap'),scroll:sc.scrollTop,scrollHeight:sc.scrollHeight,client:sc.clientHeight,pageY:window.scrollY,extraPanels,ticker:rect('#leagueLiveTicker'),home:rect('#rankView')};
+     return {rank,cups:rect('#desktopHomeCups'),news:rect('.utd-desktop-news'),header:rect('#mainMiniTable thead th'),promo:rect('.cu-race-row'),details:rect('.cu-race-row .mini-rank-more-btn'),
+      scroll:sc.scrollTop,scrollHeight:sc.scrollHeight,client:sc.clientHeight,pageY:window.scrollY,extraPanels,ticker:rect('#leagueLiveTicker'),home:rect('#rankView'),
+      hero:rect('#nmHero'),poster:rect('#cuHomePoster'),scoreboard:rect(document.querySelector('#cuHomeResult').hidden?'#nextMatchStrip':'#cuHomeResult'),
+      schedule:rect('#cuHomeSchedule'),actions:rect('#cuHomeActions'),recent:rect('#cuHomeRecent'),leaders:rect('#cuHomeLeaders'),live:!!document.querySelector('#cuHomeSchedule.cuw-has-live')};
     });
     // Inspect actual sticky-header viewport geometry, including both bounds.
     // The temporary marker changes below are isolated to this browser page;
     // no rankings, results or source files are changed.
     const centered=()=>p.evaluate(()=>{
      const sc=document.querySelector('#mainMiniRankWrap .mini-rank-card'),body=document.querySelector('#mainMiniTableBody'),row=body.querySelector('tr.my-team');
-     const promo=document.querySelector('#promoRaceStrip'),head=document.querySelector('#mainMiniTable thead');
+     const promo=document.querySelector('.cu-race-row'),head=document.querySelector('#mainMiniTable thead');
      if(!row)return null;
      const reserve=(promo.hidden?0:promo.getBoundingClientRect().height)+head.getBoundingClientRect().height;
      const middle=sc.getBoundingClientRect().top+sc.clientTop+(reserve+sc.clientHeight)/2;
@@ -2804,7 +2889,7 @@ try{
     const settleRank=()=>p.waitForFunction(()=>{
      const sc=document.querySelector('#mainMiniRankWrap .mini-rank-card'),row=document.querySelector('#mainMiniTableBody tr.my-team');
      if(!row||!sc.clientHeight)return false;
-     const promo=document.querySelector('#promoRaceStrip'),head=document.querySelector('#mainMiniTable thead');
+     const promo=document.querySelector('.cu-race-row'),head=document.querySelector('#mainMiniTable thead');
      const reserve=(promo.hidden?0:promo.getBoundingClientRect().height)+head.getBoundingClientRect().height;
      const r=row.getBoundingClientRect(),mid=sc.getBoundingClientRect().top+sc.clientTop+(reserve+sc.clientHeight)/2;
      const target=Math.max(0,Math.min(sc.scrollHeight-sc.clientHeight,sc.scrollTop+r.top+r.height/2-mid));
@@ -2836,25 +2921,89 @@ try{
     const before=await geom();
     const matchRows=await p.evaluate(()=>{
      const r=e=>{const x=e.getBoundingClientRect();return {top:x.top,bottom:x.bottom,left:x.left,right:x.right,height:x.height,width:x.width,center:x.top+x.height/2}};
-     const recent=document.querySelector('#homeRecentStrip'),upcoming=document.querySelector('#homeUpcomingStrip');
-     const rows=el=>[...el.querySelectorAll('.home-match-item')].map(item=>({logo:r(item.querySelector('.home-match-crest')),name:r(item.querySelector('.home-match-name')),round:r(item.querySelector('.home-match-date:last-child')),penalty:!!item.querySelector('.home-match-date:not(:last-child)'),score:item.querySelector('.home-match-score')?r(item.querySelector('.home-match-score')):null,result:item.querySelector('.home-match-result')?r(item.querySelector('.home-match-result')):null,badges:item.querySelector('.home-match-badges')?r(item.querySelector('.home-match-badges')):null}));
-     const button=document.querySelector('.home-match-card--upcoming .home-match-more-btn'),title=document.querySelector('.home-match-card--upcoming .home-match-card-title');
+     const schedule=document.querySelector('#cuHomeSchedule'),recent=document.querySelector('#cuHomeRecent');
+     const fixtures=[...schedule.querySelectorAll('.cuw-match')].map(item=>{
+      const [date,team,badge,score]=item.children,img=team.querySelector('img');
+      return {date:r(date),team:r(team),logo:img?r(img):null,badge:r(badge),score:r(score),label:score.innerText,
+       scoreFits:score.scrollWidth<=score.clientWidth+1,row:r(item),href:item.getAttribute('href')};
+     });
+     const actions=[...document.querySelectorAll('#cuHomeActions a')].map(a=>({href:a.getAttribute('href'),box:r(a)}));
+     const results=[...recent.querySelectorAll('a.cuw-tag')].map(a=>({href:a.getAttribute('href'),box:r(a),label:a.innerText}));
+     const button=schedule.querySelector('.cuw-head a'),title=schedule.querySelector('.cuw-head h2,.cuw-head [aria-pressed="true"]');
      const footer=document.querySelector('#nextMatchStrip.nms-merged > .nmh-bottom'),toggle=document.querySelector('#nextMatchStrip.nms-merged > .nmp-card.nmp-merged > .nmp-toggle');
-     return {recent:rows(recent),upcoming:rows(upcoming),button:r(button),title:r(title),footer:footer?r(footer):null,toggle:toggle?r(toggle):null,panel:footer?r(document.querySelector('#nextMatchStrip > .nmh-top')):null,controls:footer?[...footer.querySelectorAll(':scope > :is(.nms-ha,.match-weather,.nms-action-group)')].filter(e=>e.getBoundingClientRect().height>0).map(r):[]};
+     const expected=getMyRecentMatches(5).map(m=>({W:'승',D:'무',L:'패'})[m.result]);
+     return {fixtures,actions,results,expected,more:button.getAttribute('href'),button:r(button),title:r(title),
+       footer:footer?.clientHeight?r(footer):null,toggle:toggle?.clientHeight?r(toggle):null,panel:footer?r(document.querySelector('#nextMatchStrip > .nmh-top')):null,
+       controls:footer?[...footer.querySelectorAll(':scope > :is(.nms-ha,.match-weather,.nms-action-group)')].filter(e=>e.getBoundingClientRect().height>0).map(r):[]};
     });
-    const entries=[...matchRows.recent,...matchRows.upcoming];
-    if(entries.length){
-     const first=entries[0];
-     for(const e of entries){
-      assert.ok(Math.abs(e.logo.top-first.logo.top)<=2&&Math.abs(e.logo.height-first.logo.height)<=1,'match crest alignment '+JSON.stringify(matchRows));
-      assert.ok(Math.abs(e.name.top-first.name.top)<=2,'match name alignment '+JSON.stringify(matchRows));
-     }
-     for(const e of matchRows.recent.filter(e=>e.score&&e.result))assert.ok(e.score.right<=e.result.left+1&&Math.abs(e.score.center-e.result.center)<=2,'score and result must share a row '+JSON.stringify(e));
-     const ordinary=entries.filter(e=>!e.penalty);
-     for(const e of ordinary)assert.ok(Math.abs(e.round.top-ordinary[0].round.top)<=2,'match round alignment '+JSON.stringify(matchRows));
+    const near=(a,b,message)=>assert.ok(Math.abs(a-b)<=1,message+': '+a+' vs '+b);
+    const gap=(a,b,message)=>near(a-b,8,message);
+    const {poster,scoreboard,schedule,recent,actions,rank,news,leaders,cups,hero}=before;
+    assert.ok(poster.height>0&&scoreboard.height>0&&schedule.height>0,'missing match poster, scoreboard, or fixtures');
+    near(poster.width,(hero.width-8)*.7,'poster width');
+    near(schedule.width,(hero.width-8)*.3,'schedule width');
+    near(poster.top,schedule.top,'top of match panels');
+    near(poster.bottom,scoreboard.top,'poster and scoreboard must touch');
+    near(poster.width,scoreboard.width,'scoreboard spans poster');
+    near(schedule.bottom,scoreboard.bottom,'bottom of match panels');
+    gap(schedule.left,poster.right,'horizontal match gap');
+    gap(actions.top,scoreboard.bottom,'actions gap');
+    gap(recent.top,schedule.bottom,'form gap');
+    near(actions.width,poster.width,'actions track');
+    near(actions.top,recent.top,'shortcut and form panel alignment');
+    near(actions.bottom,recent.bottom,'shortcut and form panel height');
+    near(recent.left,schedule.left,'form track');
+    near(recent.right,schedule.right,'form track end');
+    near(rank.width,news.width,'standings and news split equally');
+    near(rank.left,poster.left,'standings track start');
+    near(news.right,poster.right,'news track end');
+    near(leaders.left,schedule.left,'leaderboard track start');
+    near(leaders.right,schedule.right,'leaderboard track end');
+    gap(news.left,rank.right,'standings to news');
+    gap(leaders.left,news.right,'news to leaderboard');
+    for(const other of [news,leaders]){
+     near(rank.top,other.top,'bottom grid top alignment');
+     near(rank.bottom,other.bottom,'bottom grid bottom alignment');
     }
-    assert.ok(Math.abs(matchRows.button.center-matchRows.title.center)<=2,'upcoming more button must align with header');
-    if(matchRows.footer&&matchRows.toggle){
+    if(!before.extraPanels)gap(rank.top,actions.bottom,'standings below actions');
+    gap(cups.top,rank.bottom,'cups below standings');
+    near(cups.left,rank.left,'cups row left edge');
+    near(cups.right,leaders.right,'cups row right edge');
+    near(before.header.height,29,'fixed table header height');
+    near(before.promo.height,40,'fixed promotion strip height');
+    near(before.promo.bottom,before.header.top,'promotion strip abuts column header');
+    assert.equal(matchRows.more,'#/rounds','schedule destination');
+    assert.deepEqual(matchRows.actions.slice(1).map(a=>a.href),['#/predict/outlook','#/club/chizumulu-united-fc']);
+    assert.equal(matchRows.actions.length,3);
+    for(const link of matchRows.actions)near(link.box.width,actions.width/3,'shortcut widths');
+    assert.deepEqual(matchRows.results.map(a=>a.label),matchRows.expected,'recent match order');
+    for(const badge of matchRows.results){
+     near(badge.box.center,(recent.top+recent.bottom)/2,'form result alignment');
+     assert.ok(badge.box.left>=recent.left-1&&badge.box.right<=recent.right+1,'form result clipped');
+    }
+    const entries=matchRows.fixtures,first=entries[0];
+    assert.ok(entries.length>0,'empty fixture panel');
+    assert.equal(first.href,matchRows.actions[0].href,'the previous match must open the same match centre');
+    assert.equal(first.href,matchRows.results.at(-1).href);
+    assert.ok(first.label.endsWith(matchRows.expected.at(-1)),'score and outcome must share the same cell');
+    if(!before.live)assert.ok(entries.length<=6,'collapsed schedule should show at most six rows');
+    for(const [i,e] of entries.entries()){
+     for(const cell of ['date','team','badge','score']){
+      near(e[cell].left,first[cell].left,cell+' column alignment');
+      near(e[cell].center,e.row.center,cell+' vertical alignment');
+     }
+     if(e.logo){
+      near(e.logo.center,e.row.center,'crest alignment');
+      near(e.logo.left,e.team.left,'crest column');
+      near(e.logo.width,e.logo.height,'square crest');
+     }
+     assert.ok(e.date.right<=e.team.left+1&&e.team.right<=e.badge.left+1&&e.badge.right<=e.score.left+1&&e.scoreFits,'schedule overlap '+JSON.stringify(e));
+     if(!before.live)assert.ok(e.row.bottom<=schedule.bottom+1,'schedule row clipped');
+     if(i)near(e.row.top,entries[i-1].row.bottom,'consecutive fixture rows');
+    }
+    near(matchRows.button.center,matchRows.title.center,'schedule header and link alignment');
+    if(matchRows.footer){
+     assert.ok(matchRows.toggle,'missing match preview control');
      assert.ok(Math.abs(matchRows.footer.height-26)<=1,'preview toolbar height');
      assert.ok(Math.abs(matchRows.footer.center-matchRows.toggle.center)<=2,'preview toolbar vertical alignment '+JSON.stringify({footer:matchRows.footer,toggle:matchRows.toggle,controls:matchRows.controls}));
      assert.ok(matchRows.footer.top>=matchRows.panel.bottom-1,'broadcast panel overlaps toolbar');
@@ -2876,11 +3025,31 @@ try{
     });
     assert.ok(home.heroTop<=12,'desktop top margin excessive '+JSON.stringify(home));
     assert.ok(home.newsScrollWidth<=home.newsWidth+1,'horizontal news overflow '+JSON.stringify(home));
-    assert.ok(home.newsCount<=5&&home.newsFits,'news rows clipped '+JSON.stringify(home));
-    assert.ok(Math.abs(before.rank.bottom-before.cups.bottom)<=2,JSON.stringify(before));
-    // Normal viewport should show both cups; allow explicitly short or expanded hero.
+    assert.ok(home.newsCount<=4&&home.newsFits,'news rows clipped '+JSON.stringify(home));
     if(before.ticker.height>0)assert.ok(before.ticker.bottom<=before.home.top+1,'ticker below desktop home content '+JSON.stringify(before));
-    assert.ok(before.cups.bottom<=height+2+before.extraPanels,JSON.stringify(before));
+    // An active broadcast may push the cups below the fold. The normal layout must fit.
+    if(!before.live&&!before.ticker.height)assert.ok(before.cups.bottom<=height+2+before.extraPanels,JSON.stringify(before));
+    const leadersFor=async metric=>{
+     const button='#cuHomeLeaders button[data-cuw="'+metric+'"]';
+     await clickPastNewsNotice(p,button);
+     assert.equal(await p.locator(button).getAttribute('aria-pressed'),'true');
+     return p.locator('#cuHomeLeaders').evaluate((root,field)=>{
+      const expected=[...squadData,...formerSquadData].map(player=>{
+       const id=(formerSquadData.includes(player)?'F':'')+player.number;
+       return {n:player.number,id,count:squadPlayerStats[id]?.[field]||0};
+      }).filter(p=>p.count>0).sort((a,b)=>b.count-a.count||a.n-b.n).slice(0,5);
+      const rendered=[...root.querySelectorAll('.cuw-ranks a')].map((a,i)=>({
+       rank:i?Number(a.firstElementChild.innerText):1,
+       count:parseInt(a.querySelector('strong').innerText,10),href:a.getAttribute('href'),
+       visible:a.clientHeight>0&&a.getBoundingClientRect().bottom<=root.getBoundingClientRect().bottom+1
+      }));
+      return {rendered,expected:expected.map(p=>({rank:expected.findIndex(q=>q.count===p.count)+1,count:p.count,href:'#/player/'+p.id,visible:true}))};
+     },metric);
+    };
+    for(const metric of ['assists','goals']){
+     const scores=await leadersFor(metric);
+     assert.deepEqual(scores.rendered,scores.expected,'club league top five '+metric);
+    }
     if(before.scrollHeight>before.client+2){
      await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate(e=>{e.dispatchEvent(new WheelEvent('wheel',{deltaY:100}));e.scrollTop=e.scrollHeight;window.dispatchEvent(new Event('resize'));});
      await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -2889,7 +3058,7 @@ try{
      assert.ok(after.scroll>0&&after.pageY===before.pageY,'scroll escaped standings');
      assert.ok(Math.abs(after.header.top-before.header.top)<=2,'header did not stay fixed');
      assert.ok(Math.abs(after.promo.top-before.promo.top)<=2,'promo did not stay fixed');
-     assert.ok(Math.abs(after.footer.top-before.footer.top)<=2,'footer did not stay fixed');
+     assert.ok(Math.abs(after.details.top-before.details.top)<=2,'standings details did not stay fixed');
     }
     await p.locator('#mainMiniRankWrap .mini-rank-card').evaluate((e,y)=>{e.scrollTop=y;},initialCenter.actual);
     await p.screenshot({path:join(out,'desktop-home-'+width+'x'+height+'.png'),animations:'disabled'});
@@ -2903,11 +3072,12 @@ try{
      const first=await p.locator('#desktopHomeHeadline').getAttribute('href');
      assert.match(first,/preview-test%3A[0-4]$/);
      const newsLayout=await p.locator('#desktopHomeNewsItems').evaluate(e=>({height:e.clientHeight,count:e.querySelectorAll('a').length,width:e.clientWidth,scrollWidth:e.scrollWidth}));
-     assert.equal(newsLayout.count,Math.max(0,Math.min(newsLayout.height>=120?5:newsLayout.height>=96?4:3,Math.floor(newsLayout.height/20))));
+     assert.equal(newsLayout.count,4,'the featured headline must have four distinct supporting links');
      assert.ok(newsLayout.scrollWidth<=newsLayout.width+1,'news must not scroll horizontally');
      assert.equal(await p.locator('#desktopHomeNewsItems a[href="'+first+'"]').count(),0);
      const listLinks=()=>p.locator('#desktopHomeNewsItems a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')));
      const stable=await listLinks();
+     assert.equal(new Set(stable).size,4);
      await p.waitForFunction(first=>document.querySelector('#desktopHomeHeadline').getAttribute('href')!==first,first,{timeout:10000});
      assert.deepEqual(await listLinks(),stable,'headline rotation moved list targets');
      const headlineStyle=await p.locator('#desktopHomeHeadlineText').evaluate(e=>({whiteSpace:getComputedStyle(e).whiteSpace,fontSize:parseFloat(getComputedStyle(e).fontSize),height:e.clientHeight,lineHeight:parseFloat(getComputedStyle(e).lineHeight)}));
@@ -2926,7 +3096,7 @@ try{
  }
 
  // Desktop home. Observe the public data without creating favorites, predictions or calendar entries.
- for(const [width,height,lang,theme] of [[1100,900,'en','light'],[1120,760,'ko','dark'],[1200,800,'ko','light'],[1366,768,'en','light'],[1440,900,'ko','light']]){
+ for(const [width,height,lang,theme] of [[1100,900,'en','light'],[1120,760,'ko','dark'],[1199,800,'ko','light'],[1200,800,'ko','light'],[1280,800,'ko','dark'],[1366,768,'en','light'],[1440,900,'ko','light']]){
   await run('PC home cards '+width+' '+lang+' '+theme,async()=>{
    const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce',colorScheme:theme,timezoneId:'Asia/Seoul'});
    await blockAnalytics(ctx);
@@ -2936,10 +3106,12 @@ try{
     await p.addInitScript(theme=>localStorage.setItem('nrfa-theme',theme),theme);
     await p.goto(new URL('?lang='+lang,base).href,{waitUntil:'domcontentloaded',timeout:45000});
     await filled(p,'#mainMiniTableBody');await dismiss(p);
-    await visible(p,'#desktopHomeCups .utd-cup-meta');
+    if(width<1200)await checkCompactHome(p);
+    else await visible(p,'#desktopHomeCups .utd-cup-meta');
     await visible(p,'#coffeeFabWrap.show');
     await p.evaluate(()=>document.fonts.ready);
     await checkDesktopMenu(p,'viewRankBtn',theme);
+    if(width>=1200){
     const geometry=await p.evaluate(()=>{
      const select=s=>[...document.querySelectorAll(s)];
      const cards=select('#desktopHomeCups .nmc-pc-item');
@@ -2948,26 +3120,29 @@ try{
       supportGap:Math.floor(support.left-Math.max(...cards.map(n=>n.getBoundingClientRect().right))),
       timeFits:cards.every(card=>{
        const date=card.querySelector('.utd-cup-meta-text');
-       const bottom=card.querySelector('.utd-cup-details').getBoundingClientRect().top;
+       const details=card.querySelector('.utd-cup-details').getBoundingClientRect();
+       const bounds=card.getBoundingClientRect(),match=card.querySelector('.nmc-pc-next').getBoundingClientRect();
        if(card.hasAttribute('data-fa-qualified')){
         const main=card.querySelector('.nmc-main'),next=card.querySelector('.nmc-pc-next');
         return card.dataset.cup==='faCup2627'&&!date&&!card.querySelector('.nmc-dday')&&
-         main.scrollWidth<=main.clientWidth+1&&next.getBoundingClientRect().bottom<=bottom+1;
+         main.scrollWidth<=main.clientWidth+1&&next.getBoundingClientRect().bottom<=bounds.bottom+1&&match.top>=details.bottom-1;
        }
-       return date.scrollWidth<=date.clientWidth+1 && card.querySelector('.utd-cup-meta').getBoundingClientRect().bottom<=bottom+1;
+       const meta=card.querySelector('.utd-cup-meta').getBoundingClientRect();
+       return date.scrollWidth<=date.clientWidth+1&&meta.top>=details.bottom-1&&meta.bottom<=bounds.bottom+1&&match.right<=meta.left+1;
       }),
       fits:cards.map(c=>c.scrollHeight<=c.clientHeight+2 && c.scrollWidth<=c.clientWidth+2),
       boxes:cards.map(c=>[c.clientWidth,c.clientHeight,c.scrollHeight]),
       width:document.documentElement.scrollWidth,
-      captions:select('#rankView .home-match-date').map(e=>e.innerText),
-      badges:select('#homeUpcomingStrip .home-match-ha.away').map(e=>getComputedStyle(e).color)
+      captions:select('#cuHomeSchedule .cuw-match > span:first-child').map(e=>e.innerText),
+      badges:select('#cuHomeSchedule .cuw-away').map(e=>getComputedStyle(e).color)
      };
     });
     assert.ok(geometry.fits.length&&geometry.fits.every(Boolean),JSON.stringify(geometry));
     assert.ok(geometry.supportGap>=7&&geometry.timeFits,'support clearance or kickoff clipped '+JSON.stringify(geometry));
     assert.ok(geometry.width<=width+1,JSON.stringify(geometry));
-    assert.ok(geometry.captions.every(s=>!/[0-9]{2}[./-][0-9]{2}/.test(s)));
-    if(theme==='dark')assert.ok(geometry.badges.every(c=>c==='rgb(172, 209, 255)'),JSON.stringify(geometry.badges));
+    assert.ok(geometry.captions.every(s=>/^(?:\d{2}\.\d{2}|미정|TBD)$/.test(s)),JSON.stringify(geometry.captions));
+    if(theme==='dark')assert.ok(geometry.badges.every(c=>c==='rgb(185, 192, 212)'),JSON.stringify(geometry.badges));
+    }
     await p.screenshot({path:join(out,'pc-home-'+width+'-'+theme+'.png'),animations:'disabled'});
     await clickPastNewsNotice(p,'#appSidebar .side-week-search');
     const modal=p.locator('#moreSheetModal');
@@ -3019,7 +3194,12 @@ try{
       mobile:[...originalPanel.querySelectorAll(':scope > .nmc-sec')].map(n=>({cup:n.dataset.cup,box:rect(n),logo:rect(n.querySelector('.nmc-logo')),logoLoaded:!!n.querySelector('img.nmc-logo')?.naturalWidth,body:rect(n.querySelector('.nmc-body')),head:rect(n.querySelector('.nmc-head')),stage:rect(n.querySelector('.nmc-stage')),state:rect(n.querySelector('.nmc-state-mobile')),next:rect(n.querySelector('.nmc-next')),button:rect(n.querySelector('.nmc-btn')),opp:(n.querySelector('.nmc-opp-full')||n.querySelector('.nmc-opp'))?.textContent.trim(),visibleOpp:n.querySelector('.nmc-opp-short')&&getComputedStyle(n.querySelector('.nmc-opp-short')).display!=='none'?n.querySelector('.nmc-opp-short').textContent.trim():(n.querySelector('.nmc-opp-full')?.textContent||n.querySelector('.nmc-opp')?.textContent||'').trim().replace(/\s+FC$/i,''),registeredOpp:n.querySelector('.nmc-opp')?.getAttribute('title'),nextFits:n.querySelector('.nmc-next b').scrollWidth<=n.querySelector('.nmc-next b').clientWidth+2,alignSelf:getComputedStyle(n).alignSelf,transform:getComputedStyle(n).transform,overflow:n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2})),
       original:cupTournaments.find(c=>c.id==='mmbelwaCup').rounds.flatMap(r=>r.matches).find(m=>m.id==='mmbelwa-r1-14').home,
       source:[...originalPanel.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),text:[...n.children].map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()})),
-      rendered:[...el.querySelectorAll('.nmc-pc-item')].map(n=>({cup:n.dataset.cup,crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),text:[...n.children].filter(x=>!x.classList.contains('utd-cup-details')&&!x.classList.contains('utd-cup-meta')).map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()})),
+      rendered:[...el.querySelectorAll('.nmc-pc-item')].map(n=>{
+       // Compare every source field separately from desktop-only metadata and the new team prefix.
+       const original=n.cloneNode(true);
+       original.querySelectorAll('.cu-cup-team,.utd-cup-details,.utd-cup-meta').forEach(child=>child.remove());
+       return {cup:n.dataset.cup,crest:n.querySelector('img.nmc-logo')?.getAttribute('src'),text:[...original.children].map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()};
+      }),
       news:rect(document.querySelector('.utd-desktop-news'))};
    },mobile);
    const fullNameFits=async cup=>p.locator('#nmCupPanel > .nmc-sec[data-cup="'+cup+'"] .nmc-next b').evaluate(box=>{
@@ -3037,7 +3217,7 @@ try{
     await p.waitForTimeout(250);
    };
    try{
-    // This regression measures the scheduled cup summary, not the desktop live feed that replaces it during kick-off.
+    // Freeze a scheduled cup-summary state independently of current live updates.
     await p.clock.setFixedTime(new Date('2026-12-20T12:00:00+09:00'));
     const url=new URL(base.href);url.searchParams.set('lang',lang);
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
@@ -3146,11 +3326,24 @@ try{
      assert.ok(actual.pc[0].box.right<=actual.pc[1].box.x+1,'cup cards overlap');
      for(const row of actual.pc){
       assert.ok(row.logoLoaded,'cup crest missing');
-      assert.ok(Math.abs(row.logo.width-48)<=1&&Math.abs(row.logo.height-48)<=1,'enlarged crest geometry');
+      const crestSize=Math.max(24,Math.min(34,p.viewportSize().height*.032));
+      assert.ok(Math.abs(row.logo.width-crestSize)<=1&&Math.abs(row.logo.height-crestSize)<=1,'cup crest geometry '+JSON.stringify(row));
       assert.ok(row.logo.right<=row.head.x+1,'crest overlaps heading');
-      assert.ok(Math.abs(row.stage.x-row.head.x)<=1&&row.stage.y>=row.head.y&&row.stage.bottom<=row.next.y+1,'round must be compact below cup name');
+      assert.ok(row.head.right<=row.stage.x+1&&Math.abs(row.head.y+row.head.height/2-row.stage.y-row.stage.height/2)<=2,'cup stage must follow heading on the same line');
+      assert.ok(row.stage.bottom<=row.next.y+1&&row.logo.bottom<=row.next.y+1,'cup heading overlaps fixture');
       assert.ok(row.head.x>=row.box.x&&row.head.right<=row.box.right+1,'heading outside card');
       assert.ok(row.next.right<=row.box.right+1&&!row.overflow,'summary card overflow');
+     }
+     const prefixes=await p.locator('#desktopHomeCups .nmc-pc-item:not([data-fa-qualified])').evaluateAll(cards=>cards.map(card=>{
+      const team=card.querySelector('.nmc-pc-next .cu-cup-team');
+      const crest=team.querySelector('img');
+      return {name:team.textContent.trim(),logo:crest.getAttribute('src'),width:crest.clientWidth,height:crest.clientHeight};
+     }));
+     assert.ok(prefixes.length>0);
+     for(const prefix of prefixes){
+      assert.equal(prefix.name,lang==='ko'?'치주물루VS':'ChizumuluVS');
+      assert.match(prefix.logo,/(^|\/)dd\.svg$/);
+      assert.ok(prefix.width>=21&&prefix.width===prefix.height,'club crest size '+JSON.stringify(prefix));
      }
      const metadata=await p.evaluate(()=>[...document.querySelectorAll('#desktopHomeCups .nmc-pc-item')].map(card=>{
       const cup=getDisplayCups().find(c=>c.id===card.dataset.cup),next=listMyCupFixtures(cup)[0];
@@ -3160,7 +3353,11 @@ try{
        hasFixtureFields:!!card.querySelector('.utd-cup-meta,.nmc-dday'),next:!!next};
       const meta=card.querySelector('.utd-cup-meta'),rows=[...meta.querySelectorAll('.utd-cup-meta-text')];
       const rect=e=>e.getBoundingClientRect();
-      return {cup:cup.id,date:rows[0].textContent,venue:rows[1]?.textContent,compact:fallback?.drawPending&&!fallback?.postponed&&!next&&(!venue||/^(TBD|TBC|미정)$/i.test(venue.trim())),fields:rows.length,pills:card.querySelectorAll('.nmc-dday.is-tbd').length,expectedVenue:venue,expectedDate:next?.kickoffDate||'',type:card.querySelector('.utd-cup-venue-type')?.textContent||'',expectedType:next?.venueType||'',fits:rect(meta).top>=rect(card.querySelector('.nmc-pc-next')).bottom-1&&rect(meta).bottom<=rect(card.querySelector('.utd-cup-details')).top+1&&rows.every(row=>rect(row).bottom<=rect(card.querySelector('.utd-cup-details')).top+1)};
+      const match=rect(card.querySelector('.nmc-pc-next')),details=rect(card.querySelector('.utd-cup-details')),stage=rect(card.querySelector('.nmc-pc-stage')),bounds=rect(card);
+      const fits=stage.right<=details.left+1&&details.bottom<=rect(meta).top+1&&match.right<=rect(meta).left+1&&
+       Math.abs((match.top+match.bottom-rect(meta).top-rect(meta).bottom)/2)<=1&&rect(meta).bottom<=bounds.bottom+1&&rect(meta).right<=bounds.right+1&&
+       rows.every(row=>rect(row).top>=rect(meta).top-1&&rect(row).bottom<=rect(meta).bottom+1);
+      return {cup:cup.id,date:rows[0].textContent,venue:rows[1]?.textContent,compact:fallback?.drawPending&&!fallback?.postponed&&!next&&(!venue||/^(TBD|TBC|미정)$/i.test(venue.trim())),fields:rows.length,pills:card.querySelectorAll('.nmc-dday.is-tbd').length,expectedVenue:venue,expectedDate:next?.kickoffDate||'',type:card.querySelector('.utd-cup-venue-type')?.textContent||'',expectedType:next?.venueType||'',fits};
      }));
      for(const m of metadata){
       if(m.qualified){
