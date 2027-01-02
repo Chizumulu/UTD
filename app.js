@@ -6182,7 +6182,7 @@
     const m = nmsLiveIsPc() ? findNextMatchStripLiveMatch() : null;
     const rows = m ? nmsLiveFeedRows(m,!!m.cupId) : [];
     // 진행 중이면 소식이 아직 없어도 자리를 잡아두고, 최근 소식/종료는 소식이 있을 때만 보여줍니다.
-    const takeOver = !!m && (rows.length > 0 || (!m.cupId && !m.ended && !m.stale));
+    const takeOver = !window.renderCuHomeWidgets && !!m && (rows.length > 0 || (!m.cupId && !m.ended && !m.stale));
     // 실황 중에는 좌우 비율을 7:3으로 넓혀서 소식이 읽기 편하게 합니다(끝나면 기본 8.5:1.5로 복귀).
     const heroEl = panel.closest('.nm-hero');
     if (heroEl) heroEl.classList.toggle('nm-hero-live', takeOver);
@@ -6242,6 +6242,7 @@
   }
 
   function applyNextMatchStripLive() {
+    window.scheduleCuHomeRefresh?.();
     try { nmsSyncPanelLive(); } catch (e) { console.warn('cup panel live feed', e); }
     const el = document.getElementById('nextMatchStrip');
     if (!el) return;
@@ -9089,6 +9090,7 @@
   }
 
   function renderNextMatchStrip() {
+    window.scheduleCuHomeRefresh?.();
     nmpDetachCard();
     try { renderNextMatchStripInner(); } finally { nmpPlaceCard(); }
     try { renderCupHeroPanel(); } catch (e) { console.warn('cup hero panel', e); }
@@ -11642,6 +11644,7 @@
     const allLiveMatches = matches;
     const stripLiveMatch = findNextMatchStripLiveMatch();
     if (stripLiveMatch) matches = matches.filter(x => x !== stripLiveMatch);
+    if (window.UTDLeagueRibbon) return window.UTDLeagueRibbon(matches, stripLiveMatch);
 
     // 라이브 창은 메인(순위) 화면에서만 노출합니다. 다른 탭에 있을 땐 경기가
     // 진행 중이어도 숨겨두고, rank 화면으로 돌아왔을 때 다시 그립니다(아래 showView 참고).

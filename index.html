@@ -36,7 +36,7 @@
   window.ASSET_VERSIONS = {
     style: '111',
     data: '042',
-    app: '142',
+    app: '143',
     chitekoNews: '080',
     report: '004',
     archive: '204',
@@ -2193,12 +2193,13 @@ button.uf-btn[aria-pressed=true],button.uf-btn:hover{background:color-mix(in srg
  #utdFanHome .ur-actions{margin:4px 0}
 }
 </style>
+<link rel="stylesheet" href="home-2027.css?v=1">
 </head>
 <body>
 <script>
   // Select the existing PC home layout before any home cards can be painted.
   // Its CSS is desktop-only; runtime navigation still owns later mode changes.
-  if (matchMedia('(min-width:1100px)').matches && (!location.hash || /^#\/?$/.test(location.hash))) document.body.classList.add('utd-wide-home');
+  if (matchMedia('(min-width:1200px)').matches && (!location.hash || /^#\/?$/.test(location.hash))) document.body.classList.add('utd-wide-home');
 </script>
 <a class="skip-link lbl" href="#mainContent" data-ko="본문으로 바로가기" data-en="Skip to main content">본문으로 바로가기</a>
 <dialog class="match-alert-confirm" id="enableMatchAlertsDialog" aria-labelledby="enableMatchAlertsTitle" aria-describedby="enableMatchAlertsDescription">
@@ -2549,6 +2550,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div class="container" id="mainContent" role="main" tabindex="-1">
 <div class="nm-hero" id="nmHero" data-home-pending>
 <div class="nm-hero-main">
+<div id="cuHomePoster" aria-label="Chizumulu United"></div>
+<a id="cuHomeResult" hidden></a>
 <div class="next-match-strip nms-merged" id="nextMatchStrip" aria-busy="true">
   <div class="nmh-eyebrow"><span class="skeleton-bar skeleton-bar-eyebrow"></span></div>
   <div class="nmh-top">
@@ -2573,6 +2576,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </div>
 </div>
 <aside class="nmc" id="nmCupPanel" aria-label="컵대회 정보" hidden></aside>
+<section id="cuHomeSchedule"></section>
+<nav id="cuHomeActions"></nav>
+<div id="cuHomeRecent"></div>
 </div>
 <a class="next-match-live-bar" id="nextMatchLiveBar" href="https://www.facebook.com/profile.php?id=100083273735668" target="_blank" rel="noopener noreferrer" style="display:none;">
   <span class="nmlb-dot"></span>
@@ -2727,7 +2733,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <span class="lbl" data-en="LIVE standings · includes current scores of matches in progress" data-ko="실시간 순위 · 진행 중인 경기의 현재 스코어를 반영한 임시 순위예요">실시간 순위 · 진행 중인 경기의 현재 스코어를 반영한 임시 순위예요</span>
 </div>
 <div class="mini-rank-card">
+<div class="cu-race-row">
 <section class="promo-race-strip" id="promoRaceStrip" aria-label="승격 레이스" data-aria-ko="승격 레이스" data-aria-en="Promotion race" aria-live="polite" hidden></section>
+<div class="mini-rank-more-wrap">
+  <button type="button" class="mini-rank-more-btn lbl" data-en="Details" data-ko="자세히" onclick="showView('leagueRank')">자세히</button>
+</div>
+</div>
 <table id="mainMiniTable" class="mini-rank-table">
   <thead>
     <tr>
@@ -2888,9 +2899,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </tbody>
 </table>
 </div>
-<div class="mini-rank-more-wrap">
-  <button type="button" class="mini-rank-more-btn lbl" data-en="View full standings" data-ko="순위표 자세히 보기" onclick="showView('leagueRank')">순위표 자세히 보기</button>
-</div>
 </div>
 <div id="desktopHomeEditorial" class="utd-desktop-editorial" aria-label="Club news and cup competitions">
   <section class="utd-desktop-news" aria-labelledby="desktopHomeNewsTitle">
@@ -2900,6 +2908,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </section>
   <section id="desktopHomeCups" class="utd-desktop-cups" aria-label="Cup competitions"></section>
 </div>
+<section id="cuHomeLeaders"></section>
 </div>
 </div>
 <div id="leagueRankView" style="display:none;">
@@ -4702,14 +4711,24 @@ document.addEventListener('DOMContentLoaded',function(){
 },{once:true});
 </script>
 <script id="utdDesktopWideMatchCenter">
+function cuHomeTrackHeight(top) {
+ const live=document.getElementById('leagueLiveTicker')?.offsetHeight || document.getElementById('initialLeagueSpace')?.offsetHeight || document.getElementById('cuHomeSchedule')?.classList.contains('cuw-has-live');
+ const min=live?372:innerHeight<=800?315:352;
+ return Math.min(570,Math.max(min,Math.floor(innerHeight-top-6)))+'px';
+}
+if(document.body.classList.contains('utd-wide-home')){
+ const lower=document.querySelector('#rankView > .content-row');
+ lower.style.setProperty('--utd-home-lower-height',cuHomeTrackHeight(lower.getBoundingClientRect().top+scrollY));
+}
 document.addEventListener('DOMContentLoaded',function(){
  'use strict';
  const $=id=>document.getElementById(id);
  const panel=$('nmCupPanel'),rank=$('rankView'),cards=$('desktopHomeCups'),news=$('desktopHomeNewsItems'),more=$('desktopHomeNewsMore'),title=$('desktopHomeNewsTitle'),headline=$('desktopHomeHeadline'),headlineText=$('desktopHomeHeadlineText'),progress=$('desktopHomeHeadlineProgress')?.firstElementChild,promo=$('promoRaceStrip'),mini=$('mainMiniRankWrap')?.querySelector('.mini-rank-card'),lower=rank?.querySelector(':scope > .content-row');
  if(!panel||!rank||!cards||!news||!more||!headline||!headlineText||!progress||!mini||!lower||typeof nmsSyncPanelLive!=='function')return;
- const mq=matchMedia('(min-width:1100px)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const mq=matchMedia('(min-width:1200px)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const ko=()=>typeof isKorean==='boolean'?isKorean:document.documentElement.dataset.lang!=='en';
- const active=()=>mq.matches&&!document.body.classList.contains('season-archive')&&(document.body.dataset.view||'rank')==='rank'&&rank.style.display!=='none';
+ const active=()=>mq.matches&&home();
+ const home=()=>!document.body.classList.contains('season-archive')&&(document.body.dataset.view||'rank')==='rank'&&rank.style.display!=='none';
  more.onclick=()=>openChitekoNews();
  let lastNews='',lastCups='',selectionKey='',selectedAt=0,rows=[],featured=[],current=0,shownId='',timer=0,animation=null,resizeFrame=0;
  const DELAY=6000;
@@ -4743,7 +4762,7 @@ document.addEventListener('DOMContentLoaded',function(){
   // remaining list height, accounting for zoom and the cup card allocation.
   // Featured headline is separate; the full feed is always accessible.
   const minRow=innerHeight<=800?18:20;
-  const preferred=news.clientHeight>=120?5:news.clientHeight>=96?4:3;
+  const preferred=4;
   return Math.max(0,Math.min(preferred,Math.floor(news.clientHeight/minRow)));
  }
  function renderList(){
@@ -4763,7 +4782,7 @@ document.addEventListener('DOMContentLoaded',function(){
  }
  function schedule(){
   stop();
-  if(!active()||document.hidden||featured.length<2||headline.matches(':focus-within,:hover'))return;
+  if(!home()||document.hidden||featured.length<2||headline.matches(':focus-within,:hover'))return;
   if(!reduced.matches&&typeof progress.animate==='function')animation=progress.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:DELAY,fill:'forwards',easing:'linear'});
   timer=setTimeout(()=>{current=(current+1)%featured.length;showHeadline();},DELAY);
  }
@@ -4779,7 +4798,7 @@ document.addEventListener('DOMContentLoaded',function(){
   fitHeadline();renderList();schedule();
  }
  function syncNews(){
-  if(!active())return;
+  if(!home())return;
   const heading=ko()?'치테코 뉴스':'Chiteko News',all=ko()?'전체 보기 ›':'All news ›';
   if(title.textContent!==heading)title.textContent=heading;
   if(more.textContent!==all)more.textContent=all;
@@ -4831,12 +4850,23 @@ document.addEventListener('DOMContentLoaded',function(){
   if(!venue||/^(TBD|TBC|미정)$/i.test(venue.trim()))venue=ko()?'구장 미정':'Venue TBD';
   const vt=next?.venueType||(m?cupMyVenueType(cup.id==='faCup2627',m,isMyTeamName(m.home,m.homeKo),cup.id):'unknown');
   const types={home:['홈','Home'],away:['원정','Away'],neutral:['중립','Neutral']};
-  return {awaitingDraw,date:dateText,venue,type:types[vt]?.[ko()?0:1]||''};
+  const opponent=next?.oppEn||(m?.home&&m.away?(isMyTeamName(m.home,m.homeKo)?m.away:m.home):'');
+  return {opponent,awaitingDraw,date:dateText,venue,type:types[vt]?.[ko()?0:1]||''};
  }
  function renderCupMeta(card,meta){
   let el=card.querySelector('.utd-cup-meta');
   if(!el){el=document.createElement('div');el.className='utd-cup-meta';card.insertBefore(el,card.querySelector('.utd-cup-details'));}
   const sig=JSON.stringify(meta);if(el.dataset.meta===sig)return;el.dataset.meta=sig;
+  const matchup=card.querySelector('.nmc-pc-next');
+  if(matchup&&!matchup.querySelector('.cu-cup-team')){
+   const team=document.createElement('span');team.className='cu-cup-team';
+   const img=document.createElement('img');img.alt='';img.src='./dd.svg';
+   const vs=document.createElement('small');vs.textContent='VS';
+   team.append(img,ko()?'치주물루':'Chizumulu',vs);
+   const crest=meta.opponent && cupLogoSrc(meta.opponent);
+   if(crest){const other=new Image();other.alt='';other.src=crest;team.append(other);}
+   matchup.prepend(team);
+  }
   el.replaceChildren();
   const icons=['<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>','<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>'];
   const fields=meta.awaitingDraw?[ko()?'경기 일정과 장소는 아직 미정이에요':'Date and venue to follow']:[meta.date,meta.venue];
@@ -4877,7 +4907,7 @@ document.addEventListener('DOMContentLoaded',function(){
  let rankManual=false;
  const rankBody=$('mainMiniTableBody'),rankTable=$('mainMiniTable');
  function centerMyRank(){
-  if(!active()||rankManual||!rankBody||!rankTable)return;
+  if(!home()||rankManual||!rankBody||!rankTable)return;
   const row=rankBody.querySelector('tr.my-team');
   if(!row||!mini.clientHeight)return;
   const header=rankTable.tHead;
@@ -4888,7 +4918,7 @@ document.addEventListener('DOMContentLoaded',function(){
   const target=Math.max(0,Math.min(mini.scrollHeight-mini.clientHeight,offset+row.getBoundingClientRect().height/2-reserved-area/2));
   if(Math.abs(mini.scrollTop-target)>1)mini.scrollTop=target;
  }
- function preserveManualRank(){if(active())rankManual=true;}
+ function preserveManualRank(){if(home())rankManual=true;}
  mini.addEventListener('wheel',preserveManualRank,{passive:true});
  mini.addEventListener('pointerdown',preserveManualRank,{passive:true});
  mini.addEventListener('touchstart',preserveManualRank,{passive:true});
@@ -4897,18 +4927,22 @@ document.addEventListener('DOMContentLoaded',function(){
  });
  if(rankBody)new MutationObserver(requestSize).observe(rankBody,{childList:true});
  function size(){
-  resizeFrame=0;if(!active())return;fitHeadline();
+  resizeFrame=0;if(!home())return;fitHeadline();
+  if(!active()){renderList();centerMyRank();return;}
   const bounds=lower.getBoundingClientRect(),top=bounds.top+window.scrollY;
   // Keep the full cup buttons clear of the fixed support control, including
   // its caption. Existing outer gutters already provide this room on wide screens.
   const support=$('coffeeFabWrap')?.getBoundingClientRect();
   const clearance=(support?.width ? Math.max(0,Math.ceil(bounds.right-support.left+8)) : 0)+'px';
   if(cards.style.paddingRight!==clearance)cards.style.paddingRight=clearance;
+  const leaders=$('cuHomeLeaders'),inset=parseInt(clearance,10);
+  if(leaders && leaders.style.getPropertyValue('--cu-fab-inset')!==clearance){
+   leaders.style.setProperty('--cu-fab-inset',clearance);
+   leaders.classList.toggle('cu-tight',inset>32);
+  }
   // Viewport budget; retain usable content if the live/expanded hero needs
   // additional room or the window is unusually short. Never lock page scrolling.
-  const min=innerHeight<=800?294:340;
-  const available=Math.max(min,Math.floor(innerHeight-top-12));
-  const value=available+'px';
+  const value=cuHomeTrackHeight(top);
   if(lower.style.getPropertyValue('--utd-home-lower-height')!==value)lower.style.setProperty('--utd-home-lower-height',value);
   const ph=(promo&&!promo.hidden?promo.getBoundingClientRect().height:0)+'px';
   if(mini.style.getPropertyValue('--utd-promo-height')!==ph)mini.style.setProperty('--utd-promo-height',ph);
@@ -4924,12 +4958,13 @@ document.addEventListener('DOMContentLoaded',function(){
   const on=active(),was=document.body.classList.contains('utd-wide-home');
   const entering=firstSync||!was;firstSync=false;
   if(on!==was){rankManual=false;document.body.classList.toggle('utd-wide-home',on);}
-  if(!on){clearCups();stop();mini.removeAttribute('tabindex');mini.removeAttribute('role');mini.removeAttribute('aria-label');return;}
+  if(!on)clearCups();
+  if(!home()){stop();mini.removeAttribute('tabindex');mini.removeAttribute('role');mini.removeAttribute('aria-label');return;}
   if(mini.tabIndex!==0)mini.tabIndex=0;
   if(mini.getAttribute('role')!=='region')mini.setAttribute('role','region');
   const label=ko()?'리그 순위표 스크롤 영역':'Scrollable league standings';
   if(mini.getAttribute('aria-label')!==label)mini.setAttribute('aria-label',label);
-  if(entering&&typeof renderCupHeroPanel==='function'&&!panel.querySelector('.nmc-pcwrap'))renderCupHeroPanel();
+  if(on&&entering&&typeof renderCupHeroPanel==='function'&&!panel.querySelector('.nmc-pcwrap'))renderCupHeroPanel();
   copyCups();syncNews();requestSize();
  }
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
@@ -4943,7 +4978,7 @@ document.addEventListener('DOMContentLoaded',function(){
  headline.addEventListener('mouseenter',stop);headline.addEventListener('mouseleave',schedule);
  headline.addEventListener('focusin',stop);headline.addEventListener('focusout',()=>setTimeout(schedule,0));
  // Local feed only; no new remote requests.
- setInterval(()=>{if(!document.hidden&&active())syncNews();},60000);
+ setInterval(()=>{if(!document.hidden&&home())syncNews();},60000);
  sync();
 },{once:true});
 </script>
@@ -4953,5 +4988,6 @@ document.addEventListener('DOMContentLoaded',function(){
   document.write('<script src="lang-ny.js?v=010"><\/script>');
   document.write('<script src="a11y.js?v=' + window.ASSET_VERSIONS.a11y + '"><\/script>');
 </script>
+<script src="home-2027.js?v=1"></script>
 </body>
 </html>

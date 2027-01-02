@@ -41,7 +41,12 @@ async function checkPromotionStrip(profile,before,page){
  const ref=before.locator('#promoRaceStrip');
  if(await ref.isHidden()&&await strip.isHidden())return; // Off-season
  await page.locator('#promoRaceStrip[aria-busy="false"]').waitFor({state:'visible',timeout:45000});
- const height=await ref.evaluate(el=>el.offsetHeight);
+ assert.equal(await strip.locator('.prs-title').isVisible(),false);
+ const more=page.locator('.cu-race-row .mini-rank-more-btn');
+ assert.ok(await more.isVisible());
+ const button=await more.boundingBox(),race=await strip.boundingBox();
+ assert.ok(Math.abs(button.y+button.height/2-race.y-race.height/2)<=1 && button.x>=race.x+race.width-1);
+ const height=40;
  const rows=await strip.evaluate(el=>{
   const link=el.querySelector('a.prs-viewport');
   const count=el.querySelectorAll('.prs-dot').length;
@@ -49,10 +54,10 @@ async function checkPromotionStrip(profile,before,page){
   return Array.from({length:count},()=>{
    const slide=link.querySelector('.prs-slide.is-active');
    const content=slide.querySelector('.prs-slide-in');
-   const box=el.getBoundingClientRect(),title=el.querySelector('.prs-title').getBoundingClientRect();
+   const box=el.getBoundingClientRect();
    const controls=el.querySelector('.prs-ctrl').getBoundingClientRect();
    const visible=[...content.querySelectorAll('span,i,b,em')].map(n=>n.getBoundingClientRect()).filter(r=>r.width);
-   const overflow=visible.some(r=>r.top<box.top-1||r.bottom>box.bottom+1||r.left<title.right-1||r.right>(controls.width?controls.left:box.right)+1);
+   const overflow=visible.some(r=>r.top<box.top-1||r.bottom>box.bottom+1||r.left<box.left-1||r.right>(controls.width?controls.left:box.right)+1);
    const row={key:slide.dataset.key,height:box.height,overflow,href:link.getAttribute('href'),text:content.innerText};
    link.dispatchEvent(new TouchEvent('touchstart',{touches:[touch(108)],bubbles:true}));
    link.dispatchEvent(new TouchEvent('touchend',{changedTouches:[touch(35)],bubbles:true}));
@@ -230,8 +235,8 @@ async function pickSeason(p,current,next){
 // Compare intended settled shell, not changing news, countdown or live-match content.
 async function snapshot(p,profile){
  const selectors=profile[1]<=880?['#appSidebar','.utd-editorial-header','.ue-top','.ue-logo','.ue-brand-name','.ue-season','.ue-strip','.ue-week','.ue-news','#mainContent']:
-  ['#appSidebar','.side-crest-row','#sideSeasonRow','.utd-editorial-pc-inbox','#mainContent',...(profile[1]>=1200?['#nmHero','#rankView>.content-row','#desktopHomeEditorial']:[])];
- for(const child of ['.nmh-team:first-child','.nmh-center','.nmh-team:last-child']){
+  ['#appSidebar','.side-crest-row','#sideSeasonRow','.utd-editorial-pc-inbox','#mainContent'];
+ if(profile[1]<1200)for(const child of ['.nmh-team:first-child','.nmh-center','.nmh-team:last-child']){
   const sel='#nextMatchStrip > .nmh-top > '+child;
   if(await p.locator(sel).count())selectors.push(sel);
  }
@@ -240,7 +245,7 @@ async function snapshot(p,profile){
   return selectors.map(sel=>{
    const e=document.querySelector(sel),s=getComputedStyle(e),b=e.getBoundingClientRect();
    // Heights of main/body content can vary with runtime article and match data.
-   const geometry=[b.x,b.width,...(sel==='#mainContent'||sel==='#nmHero'||sel.includes('content-row')||sel==='#desktopHomeEditorial'?[]:[b.height])].map(v=>Math.round(v*100)/100);
+   const geometry=[b.x,b.width,...(sel==='#mainContent'?[]:[b.height])].map(v=>Math.round(v*100)/100);
    return {sel,geometry,style:props.map(k=>s.getPropertyValue(k).replaceAll(location.origin,'<origin>'))};
   });
  },selectors);
@@ -274,6 +279,11 @@ async function comparePreview(a,b,profile){
    return [e.tagName,e.innerText?.trim(),e.getAttribute('src'),s.display,s.font,s.color,s.backgroundColor,s.padding,s.borderRadius,Math.round(r.width),Math.round(r.height)];
   }));
  };
+ // Compare all preview controls and their layout at the new column width.
+ if(profile[1]>=1200){
+  const width=await b.p.locator('#nextMatchStrip').evaluate(el=>el.getBoundingClientRect().width);
+  await a.p.locator('#nextMatchStrip').evaluate((el,w)=>el.style.setProperty('width',w+'px','important'),width);
+ }
  const expected=await show(a.p,'before');
  assert.deepEqual(await show(b.p,'after'),expected,'opened preview changed');
  for(const p of [a.p,b.p]){
@@ -287,6 +297,19 @@ async function comparePreview(a,b,profile){
 }
 // Record first-visit shifts separately from the snoozed, settled shell checks.
 // Keep both JS gates deterministic so even a fast local server paints each phase.
+function checkHomeGrid(boxes){
+ const main=boxes['#mainContent'],poster=boxes['#cuHomePoster'],schedule=boxes['#cuHomeSchedule'],strip=boxes['#nextMatchStrip'];
+ const rank=boxes['#mainMiniRankWrap'],news=boxes['.utd-desktop-news'],leaders=boxes['#cuHomeLeaders'];
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<=1,a+' vs '+b+'px');
+ for(const box of [poster,schedule,strip,rank,news,leaders])assert.ok(box?.[2]>0 && box[3]>0,JSON.stringify(boxes));
+ near(poster[0],main[0]);near(poster[1],schedule[1]);
+ near(poster[2],.7*(main[2]-8));near(schedule[2],.3*(main[2]-8));
+ near(schedule[0]-poster[0]-poster[2],8);
+ near(strip[0],poster[0]);near(strip[2],poster[2]);near(strip[1],poster[1]+poster[3]);
+ near(rank[0],poster[0]);near(rank[1],news[1]);near(rank[2],news[2]);
+ near(news[0]-rank[0]-rank[2],8);near(news[0]+news[2],poster[0]+poster[2]);
+ near(leaders[0],schedule[0]);near(leaders[2],schedule[2]);near(leaders[1],news[1]);
+}
 async function entryTrace(base,side,width,height){
  const ctx=await browser.newContext({viewport:{width,height},isMobile:width<=880,hasTouch:width<=880,locale:'ko-KR',timezoneId:'Asia/Seoul',serviceWorkers:'block'});
  try{
@@ -321,7 +344,7 @@ async function entryTrace(base,side,width,height){
    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
    const data=await p.evaluate(()=>{
     const boxes={};
-    for(const sel of ['.app-shell','#mainContent','#nmHero','#nextMatchStrip','#nmCupPanel','#nextMatchPreviewCard','#leagueLiveTicker','#pendingLeagueResults','#rankView','.home-matches-row','#homeRecentStrip','#homeUpcomingStrip','#rankView>.content-row','#mainMiniTable','.my-team','#desktopHomeCups']){
+    for(const sel of ['.app-shell','#mainContent','#nmHero','#nextMatchStrip','#nmCupPanel','#nextMatchPreviewCard','#leagueLiveTicker','#pendingLeagueResults','#rankView','#cuHomePoster','#cuHomeSchedule','#cuHomeLeaders','#mainMiniRankWrap','.utd-desktop-news','#rankView>.content-row','#mainMiniTable','.my-team','#desktopHomeCups']){
      const el=document.querySelector(sel);if(!el)continue;
      const b=el.getBoundingClientRect();
      if(b.width)boxes[sel]=[b.x,b.y,b.width,b.height].map(Math.round);
@@ -351,18 +374,60 @@ async function entryTrace(base,side,width,height){
   await p.screenshot({path:join(out,'first-visit-'+side+'-'+width+'.png'),animations:'disabled'});
   if(side==='after'&&width>=1200){
    const [shell,hero,settled]=stages;
-   for(const boxes of [shell,hero]){
-    const card=boxes['#nextMatchStrip'],main=boxes['#mainContent'];
-    assert.equal(card[0],main[0],'desktop match card shifted sideways');
-    assert.equal(card[2],main[2],'desktop match card lost its column width');
+   for(const boxes of stages)checkHomeGrid(boxes);
+   for(const id of ['#cuHomePoster','#cuHomeSchedule'])for(const boxes of [hero,settled]){
+    assert.deepEqual(boxes[id],shell[id],id+' shifted during startup');
    }
    assert.ok(Math.abs(shell['#rankView'][1]-hero['#rankView'][1])<=4,'desktop standings moved when the match card loaded');
-   assert.ok(Math.abs(shell['.home-matches-row'][3]-settled['.home-matches-row'][3])<=2,'results skeleton has different tracks');
+   assert.ok(Math.abs(shell['#rankView>.content-row'][3]-settled['#rankView>.content-row'][3])<=2,'lower tracks changed on load');
   }
  }finally{await ctx.close();}
 }
 // Keep the ticker above the dashboard for the entire four-hour window,
 // including recorded finals. Only unrecorded results need a later summary.
+async function checkRibbon(p,profile,rows){
+ const ticker=p.locator('#leagueLiveTicker');
+ const {width,height,x}=await ticker.boundingBox(),main=await p.locator('#mainContent').boundingBox();
+ assert.ok(Math.abs(width-main.width)<=1 && Math.abs(x-main.x)<=1,'ribbon spans home grid');
+ const expected=profile[1]<=880?44:Math.max(42,Math.min(50,profile[2]*.0535));
+ assert.ok(Math.abs(height-expected)<=1,'compact ticker height '+height);
+ const buttons=ticker.locator('.ur-match');
+ assert.equal(await buttons.count(),rows.length);
+ assert.equal(await ticker.locator('.ur-detail').isVisible(),false);
+ // Updating the last game should promote it, with one accessible copy of each score.
+ const last=await buttons.last().locator('.llt-team-name').evaluateAll(teams=>teams.map(n=>n.title));
+ await p.evaluate(last=>{
+  const matches=leagueLiveRenderedCache.slice();
+  const i=matches.findIndex(m=>getLeagueTeamDisplay(m.homeTeam).name===last[0] && getLeagueTeamDisplay(m.awayTeam).name===last[1]);
+  if(i<0)throw Error('Displayed score has no matching fixture');
+  matches[i]={...matches[i],minute:11,score:{home:1,away:0},goals:[{minuteText:"11'",scorer:'Test Scorer',isHome:true}]};
+  renderLeagueLiveTicker(matches);
+ },last);
+ const first=buttons.first();
+ assert.deepEqual(await first.locator('.llt-team-name').evaluateAll(teams=>teams.map(n=>n.title)),last);
+ assert.deepEqual(await first.locator('.llt-score-num').allTextContents(),['1','0']);
+ assert.equal(await first.locator('.ur-time').innerText(),'11′');
+ assert.ok(await first.evaluate(el=>el.classList.contains('ur-updated')&&Math.abs(el.getBoundingClientRect().x-el.closest('#leagueLiveTickerScroller').getBoundingClientRect().x)<1));
+ const moving=await ticker.locator('.ur-pause').isVisible();
+ if(rows.length>1 && profile[1]<=880)assert.ok(moving);
+ if(moving){
+  await p.waitForFunction(()=>new DOMMatrix(getComputedStyle(document.querySelector('.ur-rail')).transform).m41 < -5,null,{timeout:8000});
+  await ticker.locator('.ur-pause').press('Enter');
+  const offset=()=>ticker.locator('.ur-rail').evaluate(n=>getComputedStyle(n).transform);
+  const paused=await offset();await p.waitForTimeout(120);assert.equal(await offset(),paused);
+ }
+ await first.press('Enter');
+ assert.equal(await first.getAttribute('aria-expanded'),'true');
+ assert.match(await ticker.locator('.ur-detail').innerText(),/Test Scorer/i);
+ await first.press('Escape');
+ assert.equal(await first.getAttribute('aria-expanded'),'false');
+ assert.equal(await ticker.locator('.ur-detail').isVisible(),false);
+ await p.evaluate(()=>showView('leagueRank'));
+ assert.equal(await ticker.isVisible(),false);
+ await p.evaluate(()=>showView('rank'));
+ assert.equal(await ticker.isVisible(),true);
+ assert.equal(await buttons.count(),rows.length);
+}
 async function checkFinishedTicker(p,profile,now,rows){
  const [name]=profile;
  const [first,...others]=[...rows].sort((a,b)=>a.kickoff-b.kickoff);
@@ -420,6 +485,7 @@ async function checkTicker(base,side,profile,now,rows,empty=false){
  let release,requests=0;
  const gate=new Promise(r=>release=r);
  try{
+  await p.emulateMedia({reducedMotion:'no-preference'});
   await p.clock.setFixedTime(new Date(now));
   await p.route('https://api.chizumulu.net/v1/live',async r=>{
    requests++;
@@ -468,12 +534,20 @@ async function checkTicker(base,side,profile,now,rows,empty=false){
   await p.evaluate(()=>document.fonts.ready);
   const end=await rankTop();
   const settled=await p.locator('#leagueLiveTicker').evaluate(n=>{
-   const b=n.getBoundingClientRect(),s=getComputedStyle(n);
-   return [n.innerText,b.x,b.y,b.width,b.height,s.backgroundColor,s.fontFamily,s.borderRadius];
+   return [...n.querySelectorAll('.llt-card')].map(card=>({
+    teams:[...card.querySelectorAll('.llt-team-name')].map(e=>[e.title,e.textContent]),
+    logos:[...card.querySelectorAll('.llt-team-logo')].map(e=>e.getAttribute('src')),
+    score:[...card.querySelectorAll('.llt-score-num')].map(e=>e.textContent),
+    minute:card.querySelector('.llt-minute').textContent.match(/\d+/)?.[0]
+   }));
   });
   await p.screenshot({path:join(out,'ticker-'+name+'-'+side+'.png'),animations:'disabled'});
   console.log('LIVE-ENTRY',name,side,rows.length,start,end,'shift',end-start);
-  if(side==='after')await checkFinishedTicker(p,profile,now,rows);
+  if(side==='after'){
+   await checkRibbon(p,profile,rows);
+   await checkFinishedTicker(p,profile,now,rows);
+   assert.deepEqual(faults,[]);
+  }
   return {delta:Math.abs(end-start),settled};
  }finally{release();await ctx.close();}
 }
@@ -488,7 +562,7 @@ async function checkMatchday(){
  for(const profile of [profiles[0],profiles[5]]){
   const before=await checkTicker(baseline,'before',profile,now,rows);
   const after=await checkTicker(changed,'after',profile,now,rows);
-  assert.deepEqual(after.settled,before.settled,'live ticker design changed');
+  assert.deepEqual(after.settled,before.settled,'live teams, crests, scores or minutes changed');
   // The pinned baseline already reserves these rows. Zero movement must stay zero.
   assert.equal(after.delta,0,profile[0]+' late live rows displaced the standings');
  }
@@ -559,7 +633,14 @@ try{
    }
    const after=await snapshot(b.p,profile);
    await b.p.screenshot({path:join(out,name+'-settled.png'),animations:'disabled'});
-   assert.deepEqual(after,before,'settled design changed');
+   assert.deepEqual(after,before,'header, sidebar or original match panel changed');
+   const homeInfo=page=>page.evaluate(()=>({
+    standings:[...document.querySelectorAll('#mainMiniTable tr')].map(r=>[...r.cells].map(c=>c.textContent.trim())),
+    articles:[...document.querySelectorAll('#desktopHomeNewsItems a')].map(a=>a.getAttribute('href')),
+    match:[...document.querySelectorAll('#nextMatchStrip > .nmh-top > .nmh-team')].map(t=>[t.textContent.trim(),t.querySelector('img')?.getAttribute('src')])
+   }));
+   assert.deepEqual(await homeInfo(b.p),await homeInfo(a.p),'standings, article links or fixture changed');
+   if(width<1200)assert.equal(await b.p.locator('#cuHomeSchedule').isVisible(),false);
    await checkPromotionStrip(profile,a.p,b.p);
    if(name==='mobile-ko'){
     // Compare the actual classic scripts in the two independent Pages builds.
