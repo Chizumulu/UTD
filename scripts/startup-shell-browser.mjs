@@ -732,13 +732,17 @@ try{
       fa['info'+lang][3][1][4]=rule;
      }
     }
-    // Only the two model migrations may change the seeded forecast. Keep
+    // Only recognized model migrations may change the seeded forecast. Keep
     // standings, results, cups and the complete shipped forecast under test.
     const runs=page=>page.evaluate(()=>LEAGUE_SIMULATION_ITERATIONS);
     const priorSize=page=>page.evaluate(()=>typeof LEAGUE_PRIOR_2526==='undefined'?null:LEAGUE_PRIOR_2526.matches);
     const priorMigration=await runs(a.p)===30000 && await runs(b.p)===30000 &&
      await priorSize(a.p)===null && await priorSize(b.p)===229;
-    if((await runs(a.p)===10000 && await runs(b.p)===30000) || priorMigration){
+    const cupPriorSize=page=>page.evaluate(()=>typeof LEAGUE_CUP_PRIOR_2526==='undefined'?null:Object.keys(LEAGUE_CUP_PRIOR_2526).length);
+    const cupMigration=await runs(a.p)===30000 && await runs(b.p)===30000 &&
+     await priorSize(a.p)===229 && await priorSize(b.p)===229 &&
+     await cupPriorSize(a.p)===null && await cupPriorSize(b.p)===15;
+    if((await runs(a.p)===10000 && await runs(b.p)===30000) || priorMigration || cupMigration){
      const reference=await browser.newPage();
      try{
       await reference.addScriptTag({content:readFileSync(new URL('../data.js',import.meta.url),'utf8')});
@@ -771,6 +775,22 @@ try{
        assert.deepEqual(control,expected.forecast,'non-prior change to the original forecast');
        assert.notDeepEqual(forecast,control,'25/26 prior had no effect');
        console.log('25/26 migration PASS: all baseline forecast fields reproduced without the prior');
+      }
+      if(cupMigration){
+       // Only on first activation. Replay the original league model in an
+       // isolated page, then compare the built forecast to the active source.
+       assert.equal(await cupPriorSize(reference),15);
+       const control=await reference.evaluate(()=>{
+        const original=leagueForecastStrengthsForFixtures;
+        try{
+         leagueForecastStrengthsForFixtures=leagueStrengthsForFixtures;
+         return runMonteCarloSimulation(50,null,1229);
+        }finally{leagueForecastStrengthsForFixtures=original;}
+       });
+       for(const team of control.results)team.logoSrc=crests.get(team.nameEn);
+       assert.deepEqual(control,expected.forecast,'non-cup change to the original league forecast');
+       assert.notDeepEqual(forecast.results,control.results,'25/26 cup prior had no effect');
+       console.log('25/26 cup migration PASS: complete original forecast reproduced with cup adjustment off');
       }
       assert.ok(Math.abs(forecast.results.reduce((s,t)=>s+t.promotePct,0)-100)<1e-8);
       expected.forecast=forecast;
