@@ -6062,6 +6062,67 @@ function computeTeamHomeAwayStrengths(playedMatches = collectPredictionMatches()
   return { teamHomeAway, leagueAvgGoals, homeBaseline, awayBaseline };
 }
 
+// 26/27 리그 전용. 아카이브를 열지 않은 화면과 예측 워커도 같은 요약을 사용한다.
+// scripts/league-prior.test.mjs에서 archive-2526.js 원본과 대조한다.
+// 몰수 5경기, 불참 1경기, 역산 4경기, 미개최 제보 1경기를 제외했다.
+const LEAGUE_PRIOR_2526 = {
+  matches: 229, homeGoals: 467, awayGoals: 226,
+  // 현재 명칭 → 홈 경기·득점·실점, 원정 경기·득점·실점
+  clubs: {
+    "Chibavi Real Stars FC": [15, 38, 10, 15, 24, 25],
+    "Chihame All Stars FC": [14, 22, 13, 15, 12, 33],
+    "Chipolopolo Boys FC": [14, 23, 14, 13, 14, 32],
+    "Chizumulu United FC": [11, 26, 9, 15, 19, 42],
+    "Ekwendeni FC": [13, 18, 15, 15, 16, 38],
+    "Euthini Veterans FC": [15, 26, 15, 13, 10, 35],
+    "Lube Masters FC": [15, 36, 17, 14, 18, 27],
+    "M'mbelwa Warriors FC": [15, 36, 11, 15, 12, 32],
+    "Mafu Stars FC": [15, 38, 12, 15, 17, 19],
+    "Raiply FC": [15, 42, 12, 15, 14, 24],
+  }
+};
+
+// 같은 경기일에 한 번 계산하고 대진에 따라 두 세트 중 하나를 선택한다.
+// 실전 경기 수, 최근 폼, 자동 보정 학습에 가상 경기를 추가하지 않는다.
+function leagueStrengthsForFixtures(current, playedCount) {
+  if (!SEASON_START.startsWith('2026-')) return () => current;
+  const { matches, homeGoals, awayGoals, clubs } = LEAGUE_PRIOR_2526;
+  const homeMean = homeGoals / matches, awayMean = awayGoals / matches;
+  const weight = 30 / (playedCount + 30);
+  const league = {
+    ...current,
+    homeBaseline: (1 - weight) * current.homeBaseline + weight * homeMean,
+    awayBaseline: (1 - weight) * current.awayBaseline + weight * awayMean
+  };
+  const teamHomeAway = { ...current.teamHomeAway };
+  const both = { ...league, teamHomeAway };
+  for (const [name, values] of Object.entries(clubs)) {
+    const team = teamHomeAway[name];
+    if (!team) continue;
+    const [h, hf, ha, a, af, aa] = values;
+    const homeAttack = hf / h / homeMean, homeDefense = ha / h / awayMean;
+    const awayAttack = af / a / awayMean, awayDefense = aa / a / homeMean;
+    const attack = (homeAttack * h + awayAttack * a) / (h + a);
+    const defense = (homeDefense * h + awayDefense * a) / (h + a);
+    // 기존 평균 수축 6경기 중 1.5경기씩 장소별·통합 지수로 대체한다.
+    function adjust(index, sample, venue, overall) {
+      const delta = (1.5 * (venue - 1) + 1.5 * (overall - 1)) / (sample + HOME_AWAY_STRENGTH_PRIOR_WEIGHT);
+      return Math.min(HOME_AWAY_STRENGTH_MAX, Math.max(HOME_AWAY_STRENGTH_MIN, index + delta));
+    }
+    teamHomeAway[name] = {
+      ...team,
+      homeAttack: adjust(team.homeAttack, team.homeSample, homeAttack, attack),
+      homeDefense: adjust(team.homeDefense, team.homeSample, homeDefense, defense),
+      awayAttack: adjust(team.awayAttack, team.awaySample, awayAttack, attack),
+      awayDefense: adjust(team.awayDefense, team.awaySample, awayDefense, defense)
+    };
+  }
+  return (home, away) => {
+    if (!current.teamHomeAway[home] || !current.teamHomeAway[away]) return current;
+    return clubs[home] && clubs[away] ? both : league;
+  };
+}
+
 function rawFixtureExpectations({ teamHomeAway, homeBaseline, awayBaseline }, homeEn, awayEn, homeWeight = 1, awayWeight = 1) {
   const neutral = { homeAttack: 1, homeDefense: 1, awayAttack: 1, awayDefense: 1,
     homeSample: 0, awaySample: 0, recentFormAttackFactor: 1, recentFormDefenseFactor: 1 };
@@ -6536,11 +6597,13 @@ function runMonteCarloSimulation(iterations, overrides, seed, snapshot, { model 
   });
 
   // 대진별 득점 분포는 모든 반복에서 같으므로 한 번 계산합니다.
+  const strengthFor = integrated ? leagueStrengthsForFixtures(strengths, training.length) : () => strengths;
   const scoreSamplers = fixtures.map((fx, idx) => {
+    const fixtureStrengths = strengthFor(fx.home.nameEn, fx.away.nameEn);
     const { homeWeight, awayWeight } = fixtureFormWeights[idx];
-    const raw = rawFixtureExpectations(strengths, fx.home.nameEn, fx.away.nameEn, homeWeight, awayWeight);
+    const raw = rawFixtureExpectations(fixtureStrengths, fx.home.nameEn, fx.away.nameEn, homeWeight, awayWeight);
     const c = correctionForFixture(fx.home.nameEn, fx.away.nameEn);
-    const h2h = integrated ? computeHeadToHeadAdjustment(strengths, fx.home.nameEn, fx.away.nameEn, { rows: playedForm, historyRows, beforeDate, leagueProjection: true }) : { firstFactor: 1, secondFactor: 1 };
+    const h2h = integrated ? computeHeadToHeadAdjustment(fixtureStrengths, fx.home.nameEn, fx.away.nameEn, { rows: playedForm, historyRows, beforeDate, leagueProjection: true }) : { firstFactor: 1, secondFactor: 1 };
     const home = applyGoalCorrection(raw.rawExpectedHomeGoals, c.mode, c.homeFactor, c.homeOffset) * h2h.firstFactor;
     const away = applyGoalCorrection(raw.rawExpectedAwayGoals, c.mode, c.awayFactor, c.awayOffset) * h2h.secondFactor;
     const tilt = Math.max(-0.04, Math.min(0.04, (awardedTrend[fx.home.nameEn] || 0) * homeWeight - (awardedTrend[fx.away.nameEn] || 0) * awayWeight));
@@ -6830,7 +6893,11 @@ function neutralFixtureExpectations(strengths, firstEn, secondEn, weight = 1) {
 
 // Shared recent played-match form; the league season baseline always remains league-only.
 function computeSingleMatchStrengths(training = collectPredictionMatches(), rows = collectOfficialFormMatches(), leagueProjection = false) {
-  const strengths = computeTeamHomeAwayStrengths(training);
+  return applyOfficialRecentForm(computeTeamHomeAwayStrengths(training), rows, leagueProjection);
+}
+
+// 새로 계산한 전력에만 적용한다. 최근 폼 이외의 지수는 바뀌지 않는다.
+function applyOfficialRecentForm(strengths, rows, leagueProjection = false) {
   for (const [name, team] of Object.entries(strengths.teamHomeAway)) {
     const recent = rows.filter(m => m.homeEn === name || m.awayEn === name).slice(-5);
     if (!recent.some(m => m.competition !== 'league')) continue;
@@ -7092,7 +7159,10 @@ function predictSingleMatch(homeEn, homeKo, awayEn, awayKo) {
   // 예: homeHA.homeAttack — 이 팀이 "홈에서" 리그 평균 홈팀 대비 얼마나
   // 더/덜 넣는지. HOME_ADVANTAGE/AWAY_DISADVANTAGE는 homeBaseline/
   // awayBaseline 안에 이미 반영되어 있으므로 별도로 다시 곱하지 않습니다.
-  const strengths = computeSingleMatchStrengths();
+  const training = collectPredictionMatches();
+  const form = collectOfficialFormMatches({ official: training });
+  const current = computeSingleMatchStrengths(training, form);
+  const strengths = leagueStrengthsForFixtures(current, training.length)(homeEn, awayEn);
   const { leagueAvgGoals } = strengths;
   const { homeHA, awayHA, homeAttack, homeDefense, awayAttack, awayDefense, sharedVenue,
     rawExpectedHomeGoals, rawExpectedAwayGoals } = rawFixtureExpectations(strengths, homeEn, awayEn);
@@ -7108,7 +7178,7 @@ function predictSingleMatch(homeEn, homeKo, awayEn, awayKo) {
   // 홈팀의 "홈에서의" 결정력 보정 + 원정팀의 "원정에서의" 결정력 보정을 각각
   // 팀별로 적용합니다(표본이 적은 팀은 리그 전역 계수 쪽으로 축소추정됩니다).
   const correction = getFixtureCorrectionFactors(homeEn, awayEn, track);
-  const h2h = computeHeadToHeadAdjustment(strengths, homeEn, awayEn);
+  const h2h = computeHeadToHeadAdjustment(strengths, homeEn, awayEn, { rows: form });
   const expectedHomeGoals = applyGoalCorrection(rawExpectedHomeGoals, correction.mode, correction.homeFactor, correction.homeOffset) * h2h.firstFactor;
   const expectedAwayGoals = applyGoalCorrection(rawExpectedAwayGoals, correction.mode, correction.awayFactor, correction.awayOffset) * h2h.secondFactor;
 
@@ -7279,8 +7349,10 @@ let _trackRecordCacheKey = null;
 
 function computeAiPredictionTrackRecord() {
   const matches = collectPredictionMatches().filter(m => m.kickoffDate);
-  const key = JSON.stringify(matches.map(m =>
-    [m.roundKey, m.kickoffDate, m.kickoffTime, m.homeEn, m.awayEn, m.homeScore, m.awayScore]));
+  const key = JSON.stringify([
+    matches.map(m => [m.roundKey, m.kickoffDate, m.kickoffTime, m.homeEn, m.awayEn, m.homeScore, m.awayScore]),
+    collectOfficialFormMatches({ official: [] })
+  ]);
   if (_trackRecordCache === null || _trackRecordCacheKey !== key) {
     _trackRecordCache = _computeAiPredictionTrackRecordUncached(matches);
     _trackRecordCacheKey = key;
@@ -7364,26 +7436,41 @@ function _computeAiPredictionTrackRecordUncached(matches = collectPredictionMatc
     };
   }
 
+  function variants(m, strength, model, h2h = { firstFactor: 1, secondFactor: 1 }) {
+    const { rawExpectedHomeGoals: hg, rawExpectedAwayGoals: ag } = rawFixtureExpectations(strength, m.homeEn, m.awayEn);
+    const ratio = getFixtureCorrectionFactors(m.homeEn, m.awayEn, model, 'ratio');
+    const additive = getFixtureCorrectionFactors(m.homeEn, m.awayEn, model, 'additive');
+    const ratioHome = applyGoalCorrection(hg, ratio.mode, ratio.homeFactor, ratio.homeOffset);
+    const ratioAway = applyGoalCorrection(ag, ratio.mode, ratio.awayFactor, ratio.awayOffset);
+    const score = (home, away, rho) => evaluate(m, home * h2h.firstFactor, away * h2h.secondFactor, rho);
+    return {
+      raw: score(hg, ag),
+      corrected: score(ratioHome, ratioAway),
+      add: score(applyGoalCorrection(hg, additive.mode, additive.homeFactor, additive.homeOffset),
+        applyGoalCorrection(ag, additive.mode, additive.awayFactor, additive.awayOffset)),
+      dc: score(ratioHome, ratioAway, model.estimatedDCRho)
+    };
+  }
+
+  const officialRows = collectOfficialFormMatches({ official: matches });
+  const historyRows = computeH2HHistory({ includeCupResults: false });
   let model = calibration();
   for (let start = 0; start < matches.length;) {
     const matchDate = matches[start].kickoffDate;
     let end = start + 1;
     while (end < matches.length && matches[end].kickoffDate === matchDate) end++;
     const day = matches.slice(start, end);
+    // 자동 보정과 ρ는 검증 당시와 같은 이번 시즌 리그 예측 오차로 학습한다.
+    // 화면의 성적표에는 그날 사용 가능했던 공식전 폼·지난 시즌 전력·맞대결도 적용한다.
     const strength = computeTeamHomeAwayStrengths(played);
+    const calibrationForecasts = day.map(m => variants(m, strength, model));
+    const form = officialRows.filter(m => m.kickoffDate ? m.kickoffDate < matchDate : m.recordYear < Number(matchDate.slice(0, 4)));
+    applyOfficialRecentForm(strength, form);
+    const strengthFor = leagueStrengthsForFixtures(strength, played.length);
     const dayRows = day.map(m => {
-      const { rawExpectedHomeGoals: hg, rawExpectedAwayGoals: ag } = rawFixtureExpectations(strength, m.homeEn, m.awayEn);
-      const ratio = getFixtureCorrectionFactors(m.homeEn, m.awayEn, model, 'ratio');
-      const additive = getFixtureCorrectionFactors(m.homeEn, m.awayEn, model, 'additive');
-      const ratioHome = applyGoalCorrection(hg, ratio.mode, ratio.homeFactor, ratio.homeOffset);
-      const ratioAway = applyGoalCorrection(ag, ratio.mode, ratio.awayFactor, ratio.awayOffset);
-      const forecasts = {
-        raw: evaluate(m, hg, ag),
-        corrected: evaluate(m, ratioHome, ratioAway),
-        add: evaluate(m, applyGoalCorrection(hg, additive.mode, additive.homeFactor, additive.homeOffset),
-          applyGoalCorrection(ag, additive.mode, additive.awayFactor, additive.awayOffset)),
-        dc: evaluate(m, ratioHome, ratioAway, model.estimatedDCRho)
-      };
+      const active = strengthFor(m.homeEn, m.awayEn);
+      const h2h = computeHeadToHeadAdjustment(active, m.homeEn, m.awayEn, { rows: form, historyRows, beforeDate: matchDate });
+      const forecasts = variants(m, active, model, h2h);
       return {
         roundKey: m.roundKey, weekNum: Number(m.roundKey.replace('round', '')), kickoffDate: matchDate,
         homeEn: m.homeEn, homeKo: m.homeKo, awayEn: m.awayEn, awayKo: m.awayKo,
@@ -7393,9 +7480,10 @@ function _computeAiPredictionTrackRecordUncached(matches = collectPredictionMatc
       };
     });
     rows.push(...dayRows);
-    dayRows.forEach(r => {
+    dayRows.forEach((r, index) => {
       if (r.lowConfidence) return;
-      const raw = r.forecasts.raw;
+      const forecasts = calibrationForecasts[index];
+      const raw = forecasts.raw;
       totals.n++;
       totals.expHome += raw.expectedHomeGoals;
       totals.actHome += r.homeScore;
@@ -7405,11 +7493,11 @@ function _computeAiPredictionTrackRecordUncached(matches = collectPredictionMatc
       const away = teamSide(r.awayEn, 'away');
       home.n++; home.exp += raw.expectedHomeGoals; home.act += r.homeScore;
       away.n++; away.exp += raw.expectedAwayGoals; away.act += r.awayScore;
-      const ratio = r.forecasts.corrected;
+      const ratio = forecasts.corrected;
       dcHistory.push({ x: r.homeScore, y: r.awayScore, lambda: ratio.expectedHomeGoals, mu: ratio.expectedAwayGoals });
       FORECAST_VARIANTS.forEach(key => {
-        scores[key].brier += r.forecasts[key].brierScore;
-        scores[key].logLoss += r.forecasts[key].logLoss;
+        scores[key].brier += forecasts[key].brierScore;
+        scores[key].logLoss += forecasts[key].logLoss;
       });
     });
     day.forEach(m => {

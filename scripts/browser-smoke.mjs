@@ -748,6 +748,35 @@ try{
      assert.ok(events.every(e=>!e.page_location.includes('#')&&!e.page_location.includes('?')));
     }finally{await deep.close()}
    });
+   await run(label+' league forecast prior and accuracy report',async()=>{
+    const model=await context.newPage();
+    try {
+     await model.goto(new URL('#/predict/model',base).href,{waitUntil:'domcontentloaded',timeout:45000});
+     await visible(model,'#aiTrackSummary .ai-track-chip-val');
+     const result=await model.evaluate(()=>{
+      const track=computeAiPredictionTrackRecord();
+      const home='Chizumulu United FC', away='Euthini Veterans FC';
+      const forecast=predictSingleMatch(home,null,away,null);
+      const prior=leagueStrengthsForFixtures(computeTeamHomeAwayStrengths([]),0)(home,away);
+      const hits=track.rows.filter(r=>!r.lowConfidence&&r.wdlCorrect).length;
+      return {
+       homeBaseline:prior.homeBaseline, awayBaseline:prior.awayBaseline,
+       priorAttack:prior.teamHomeAway[home].homeAttack,
+       chances:[forecast.homeWinPct,forecast.drawPct,forecast.awayWinPct],
+       evaluated:track.summary.n, hits, all:track.summaryAll.n,
+       brier:track.summary.avgBrierScore, scored:collectPredictionMatches().filter(m=>m.kickoffDate).length
+      };
+     });
+     assert.ok(Math.abs(result.homeBaseline-467/229)<1e-10&&Math.abs(result.awayBaseline-226/229)<1e-10);
+     assert.notEqual(result.priorAttack,1);
+     assert.ok(result.chances.every(x=>x>=0&&x<=100));
+     assert.ok(Math.abs(result.chances.reduce((a,b)=>a+b,0)-100)<1e-7);
+     assert.equal(result.all,result.scored);
+     assert.equal(await model.locator('#aiTrackSummary .ai-track-chip-val').first().textContent(),(100*result.hits/result.evaluated).toFixed(1)+'%');
+     assert.equal(await model.locator('#uxTrackErrors .ai-track-chip-val').nth(1).textContent(),result.brier.toFixed(3));
+     console.log(label+' 25/26 prior check '+JSON.stringify(result));
+    }finally{await model.close()}
+   });
    await run(label+' archive navigation and history',async()=>{
     const archive=await context.newPage();
     const archiveErrors=[];
@@ -3634,6 +3663,9 @@ try{
    assert.equal(requests,2);
    assert.deepEqual(faults,[]);
   }finally{await ctx.close()}
+ });
+ if(base.hostname==='127.0.0.1')await run('league prior records, chronology and worker parity',async()=>{
+  execFileSync(process.execPath,['--test','scripts/league-prior.test.mjs'],{stdio:'inherit',timeout:60000});
  });
  if(base.hostname==='127.0.0.1')await run('push repair and next league fixture selection',async()=>{
   execFileSync(process.execPath,['--test','scripts/priority-fixes.test.mjs'],{stdio:'inherit',timeout:30000});
