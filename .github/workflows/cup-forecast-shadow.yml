@@ -1,0 +1,33 @@
+name: League cup forecast comparison
+on:
+  push:
+    branches: [main]
+    paths:
+      - data.js
+      - archive-2526.js
+      - 'scripts/cup-forecast-shadow*'
+      - .github/workflows/cup-forecast-shadow.yml
+  pull_request:
+    paths:
+      - 'scripts/cup-forecast-shadow*'
+      - .github/workflows/cup-forecast-shadow.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify the isolated forecasts
+        run: node --test scripts/cup-forecast-shadow.test.mjs scripts/league-prior.test.mjs scripts/cup-history.test.mjs
+      - name: Compare current and frozen predictions
+        run: node scripts/cup-forecast-shadow.mjs

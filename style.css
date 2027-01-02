@@ -18768,7 +18768,7 @@ a.prs-viewport:focus-visible { outline: 2px solid var(--color-teal); outline-off
 
 /* 다음 슬라이드까지 남은 시간(바 맨 아래 얇은 선) */
 .prs-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none; overflow: hidden; border-radius: 999px; }
-.prs-progress i { display: block; height: 100%; width: 0; background: var(--color-teal); border-radius: 999px; opacity: .65; transition: width .12s linear, opacity .2s ease; }
+.prs-progress i { display: block; height: 100%; width: 100%; transform-origin: left center; transform: scaleX(0); background: var(--color-teal); border-radius: 999px; opacity: .65; transition: opacity .2s ease; }
 .promo-race-strip.is-paused .prs-progress i { opacity: .2; }
 
 /* 좁은 PC 화면: 긴 설명 라벨은 짧게, 보조 정보는 생략 */
@@ -18786,7 +18786,7 @@ a.prs-viewport:focus-visible { outline: 2px solid var(--color-teal); outline-off
 @media (prefers-reduced-motion: reduce) {
   .prs-slide, .prs-slide.is-active, .prs-slide.is-leaving { transform: none !important; transition: opacity .2s ease !important; }
   /* User-facing countdown stays smooth; decorative slide movement stays disabled. */
-  .prs-progress i { transition: width .12s linear; }
+  .prs-progress i { transition: none; }
 }
 
 
